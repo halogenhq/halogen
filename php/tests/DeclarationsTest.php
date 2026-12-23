@@ -18,16 +18,21 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TableColumn;
 use Halogen\Entries\TextEntry;
+use Halogen\Form\Builder as BlockBuilder;
+use Halogen\Form\BuilderBlock;
 use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\Fieldset;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\Group;
 use Halogen\Form\IconPicker;
 use Halogen\Form\Image;
@@ -36,9 +41,12 @@ use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
+use Halogen\Form\Repeater;
+use Halogen\Form\RichEditor;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
+use Halogen\Form\Step;
 use Halogen\Form\Tab;
 use Halogen\Form\Tabs;
 use Halogen\Form\TagsInput;
@@ -54,6 +62,7 @@ use Halogen\Resource;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Table\ColorColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -65,6 +74,7 @@ use Halogen\Tests\Fixtures\Desk\Byline;
 use Halogen\Tests\Fixtures\Desk\LatestStories;
 use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Faults;
+use Halogen\Tests\Fixtures\Festival;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -80,10 +90,12 @@ use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
+use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -215,6 +227,66 @@ it('lists what contradicts in a list', function () {
         "table(): [comments_count] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
+    ]);
+});
+
+it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {
+    expect($column->accepts() === [ValueKind::Json])->toBe($isTaken);
+})->with([
+    'plain' => fn () => [TextColumn::make((new Columns(Post::class))->settings), false],
+    'on lines' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->list(), true],
+    'with bullets' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->bulleted(), true],
+    'cut' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->limitList(2), true],
+]);
+
+it('reports a date format over what holds no moment, and a search of a list', function () {
+    $meetups = new /** @extends Halogen\Resource<Meetup> */ class extends Resource
+    {
+        protected string $model = Meetup::class;
+
+        public function form(Columns $meetup): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $meetup): Table
+        {
+            return Table::make([
+                TextColumn::make($meetup->time_zone)->dateTime(),
+                TextColumn::make($meetup->opens_at)->time(),
+                ColorColumn::make($meetup->color)->searchable(),
+                ColorColumn::make($meetup->topics)->searchable(),
+            ]);
+        }
+
+        public function infolist(Columns $meetup): Infolist
+        {
+            return Infolist::make([TextEntry::make($meetup->seats)->since()]);
+        }
+    };
+    $members = new /** @extends Halogen\Resource<Member> */ class extends Resource
+    {
+        protected string $model = Member::class;
+
+        public function form(Columns $member): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $member): Table
+        {
+            return Table::make([
+                TextColumn::make($member->joined_at)->dateTime()->timezone('Asia/Tokyo'),
+                TextColumn::make($member->born_on)->date()->timezone('Asia/Tokyo'),
+            ]);
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*::(?=table|infolist)/s', '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$meetups, $members]))))->toBe([
+        'infolist(): TextEntry [seats] takes a date, and the column holds a number.',
+        'table(): TextColumn [time_zone] takes a date, and the column holds text.',
+        "table(): ColorColumn [topics] can't be searchable(), since it holds a list, which the search finds no text in.",
+        'table(): TextColumn [born_on] shows a date alone, which no time zone shifts: drop `timezone()`.',
     ]);
 });
 
@@ -532,6 +604,7 @@ it('lists what keeps an action from its place or from a run', function () {
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
                 Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
+                Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
                 UrlAction::make('Read'),
                 DeleteBulkAction::make(),
             ])->toolbarActions([
@@ -558,7 +631,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: two actions are [publish]. Give one a name() of its own.',
         'table() recordActions: [assign] AssignInput takes the ticked rows as $token, which needs to be an array.',
         'table() recordActions: [assign] [token] takes the ticked rows: remove its field from the modal.',
-        'table() recordActions: [assign] AssignInput takes a $author_id, and the modal has no field of it. Let it be null, or give it a default.',
+        'table() recordActions: [assign] AssignInput takes a $author_id, and the form has no field of it. Let it be null, or give it a default.',
         'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
@@ -567,6 +640,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
         'table() recordActions: [wrong]: Toggle [title] takes a boolean, and the input holds text.',
+        'table() recordActions: [Publish now] is no ID for an address: name() it with lowercase letters, digits and hyphens.',
         'table() recordActions: [read] has no URL: name it with url() or urlUsing().',
         "table() recordActions: [delete] can't run there: it runs on the selected records, so place it in the toolbar.",
         "table() toolbarActions: [publish-selected] can't download a file: one record's action alone can.",
@@ -581,6 +655,7 @@ it('lists what keeps an action from its place or from a run', function () {
         "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
         "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
+        "the list's [Publish now] binds mod+shift+p, which runs [retitle]. Give it another key.",
         "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
@@ -620,7 +695,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
     expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), $problems))->toBe([
         'form(): the section [Review] saves itself from its header: move SaveSectionAction to its footer.',
         'form(): the callout [Fees] has no fields to save: remove SaveSectionAction.',
-        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.",
+        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.",
         "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
         'form(): two actions are [praise]. Give one a name() of its own.',
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
@@ -701,6 +776,120 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
         ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
 });
 
+it('passes the lists and the editors whose items the models and the tables hold', function () {
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local')))->toBe([]);
+});
+
+it('reports what the items of a list cannot hold', function () {
+    $festivals = new /** @extends Halogen\Resource<Festival\Festival> */ class extends Resource
+    {
+        protected string $model = Festival\Festival::class;
+
+        public function form(Columns $festival): Form
+        {
+            return Form::make([
+                TextInput::make($festival->title)->required()->distinct(),
+                Repeater::make($festival->speakers, Festival\Speaker::class, fn (Columns $speaker): array => [
+                    TextInput::make($festival->title),
+                    TextInput::make($speaker->topic)->unique(),
+                    TextInput::make($speaker->email)->password(),
+                    TextInput::make($speaker->name)->visibleFor('sing'),
+                    TextInput::make($speaker->name),
+                ])->maxItems(600),
+                BlockBuilder::make($festival->sections)->blocks([
+                    BuilderBlock::make('story', Festival\Story::class, fn (Columns $story): array => [
+                        Select::records($story->band_id, Post::class, fn (Columns $post) => $post->title),
+                        Repeater::hasMany($festival->slots, fn (Columns $slot): array => [TextInput::make($slot->title)]),
+                    ]),
+                ]),
+                Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                    TextInput::make($slot->festival_id)->integer(),
+                    Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)]),
+                ])->orderColumn(fn (Columns $slot) => $slot->title), // @phpstan-ignore argument.type
+                Repeater::belongsToMany($festival->bands->name, Pivot::class, fn (Columns $pivot): array => []),
+                RichEditor::make($festival->programme)->customBlocks(Festival\FaultyBlock::class),
+            ]);
+        }
+
+        public function table(Columns $festival): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$festivals, new Festival\SlotResource, new Festival\BandResource]));
+
+    expect(array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Festival\\', 'Illuminate\Database\Eloquent\Relations\\'], '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
+        'Repeater [speakers] takes more items than its maxItemsForProcessing() reads.',
+        'Repeater [speakers]: two fields write [name] on one page. Keep one, or hide one there.',
+        "Repeater [speakers]: TextInput [title] names a column of Festival, and the item is of Speaker: take it from the closure's argument.",
+        'Repeater [speakers]: TextInput [topic] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
+        'Repeater [speakers]: TextInput [email] is never shown again, so the next save would lose it: keep it on the record.',
+        'Repeater [speakers]: TextInput [name] asks for the ability [sing], which FestivalPolicy lacks.',
+        'Repeater [speakers]: [title] has no parameter of the constructor of Speaker.',
+        'Builder [sections] [story]: Select [band_id]: the panel has no resource of Post, whose query and policy say which records it offers.',
+        'Builder [sections] [story]: Repeater [slots] writes related records, and an item in a column has none.',
+        'Builder [sections] [story]: [slots] has no parameter of the constructor of Story.',
+        'Repeater [slots]: TextInput [festival_id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        'Repeater [slots]: Repeater [cues]: the panel has no resource of Cue, whose query and policy say which records it offers.',
+        'Repeater [slots]: an item writes [festival_id], which the relation sets. Remove the field.',
+        'Repeater [slots]: orderColumn() [title] takes a number, and the column holds text.',
+        "Repeater [bands.name]: the rows of bands() are of Appearance, and the repeater reads Pivot. Name it with the relation's `using()`.",
+        'RichEditor [programme] [faulty]: FaultyBlock takes a $size, and the form has no field of it. Let it be null, or give it a default.',
+        'RichEditor [programme] [faulty]: FileUpload [photo] asks the server as the user fills it in, and the form of a block has only its own values.',
+        "[title] is `distinct()` among the items of a list, and it's in none.",
+    ]);
+});
+
+it('reports what a layout over one related record cannot hold', function () {
+    $gigs = new /** @extends Halogen\Resource<Festival\Gig> */ class extends Resource
+    {
+        protected string $model = Festival\Gig::class;
+
+        public function form(Columns $gig): Form
+        {
+            return Form::make([
+                TextInput::make($gig->title)->required(),
+                TextInput::make($gig->promoter_id)->integer()->nullable(),
+                Group::belongsTo($gig->hall, fn (Columns $hall): array => [
+                    TextInput::make($hall->name)->required()->distinct()->suffixAction(ShortenTitle::class),
+                    Select::records($hall->band_id, Festival\Band::class, fn (Columns $band) => $band->name)->ignoreRecord()->createOptionForm(),
+                    TextInput::make($hall->email)->currentPassword(),
+                    TextInput::make($hall->plan)->visibleFor('sing'),
+                    Group::belongsTo($hall->band, fn (Columns $band): array => [TextInput::make($band->name)->required()]),
+                ])->hiddenOn(Operation::Create),
+                Fieldset::belongsTo($gig->promoter, fn (Columns $promoter): array => [
+                    Wizard::make([Step::make('Name')->schema([TextInput::make($promoter->name)->required()])->afterValidation(fn (FormState $state): FormState => $state)]),
+                ]),
+                Fieldset::hasOne($gig->rider, fn (Columns $rider): array => [TextInput::make($rider->gig_id)->integer()->required(), TextInput::make($rider->contact)]),
+                Fieldset::hasOne($gig->latestRider, fn (Columns $rider): array => [TextInput::make($rider->contact)->required()]),
+            ]);
+        }
+
+        public function table(Columns $gig): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$gigs, new Festival\HallResource, new Festival\RiderResource, new Festival\BandResource, new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource], filesDisk: 'local'));
+
+    expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Festival\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
+        "Related record [hall]: a layout edits the related record of [band], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.",
+        "Related record [hall]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
+        "Related record [hall]: Select [band_id] offers records of Band, which the form doesn't edit: drop `ignoreRecord()`.",
+        'Related record [hall]: TextInput [email] takes the current password without masking it: call `password()` too.',
+        'Related record [hall]: TextInput [email] asks for the current password, which only the form itself does.',
+        'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks.',
+        'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
+        'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
+        'Related record [hall]: [band_id] opens a form or a table of its options, which only a field of the form itself does.',
+        'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
+        "Related record [promoter]: a step runs afterValidation(), which only the form's own wizard does.",
+        'Related record [promoter] edits the related record, and a field writes [promoter_id], which relates another. Keep one of the two.',
+        'Related record [rider]: [gig_id] is the key that the relation sets. Remove the field.',
+        'Related record [latestRider] picks its record among several: edit it in its own resource, or through a HasOne without ofMany().',
+    ]);
+});
+
 it('reports what an infolist shows and cannot, on a page, in a modal and in a form', function () {
     $resource = new /** @extends resource<Post> */ class extends Resource
     {
@@ -723,6 +912,8 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
                 TextEntry::computed('title', fn (Post $post): string => $post->title),
                 KeyValueEntry::make(new Column(Post::class, 'status')),
                 TextEntry::make($post->fee)->suffixAction(Desk\Retitle::class),
+                TextEntry::relationship($post->author->name)->html()->fileAttachmentsDisk('local'),
+                TextEntry::make(new Column(Post::class, 'body'))->markdown()->customBlocks(Festival\BandCard::class),
                 Section::make('Comments')->headerActions([Desk\Publish::class, UrlAction::make('Read')])->footerActions([Agenda\Praise::class])->schema([
                     RepeatableEntry::relationship($post->comments)->schema(Post::class, fn (Columns $item): array => [TextEntry::count($item->comments)])->table([]),
                     RepeatableEntry::make($post->settings)->schema(Comment::class, fn (Columns $item): array => [TextEntry::make($item->body), TextEntry::make($item->id)])->table([TableColumn::make('Text')]),
@@ -752,6 +943,8 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',
         'infolist(): TextEntry [title] asks for the ability [proofread], which PostPolicy lacks.',
         'infolist(): KeyValueEntry [status] takes JSON, and the column holds text.',
+        'infolist(): TextEntry [author__name] shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself.',
+        'infolist(): TextEntry [body] has customBlocks(), or a disk of attached images, without html(), which shows them.',
         'infolist(): RepeatableEntry [comments] shows the columns of its items alone: take the relations and the repeated entries out of its schema().',
         'infolist(): RepeatableEntry [comments] repeats the records of comments(), and its schema() shows Post.',
         "infolist(): RepeatableEntry [settings] has a table() whose columns don't match its schema(), one for each component.",
@@ -833,4 +1026,18 @@ it('refuses two widgets of a name on one page, and an ability that nothing answe
         ->toContain('LatestStories and LatestStories are both [latest-stories] on one page')
         ->toContain('StoryTrend asks for the ability [chart], which PostPolicy lacks')
         ->toContain('Byline runs on no record, and PostPolicy::viewFee() takes one');
+});
+
+it('refuses a file anywhere in the form of a relation manager', function () {
+    Festival\BandFestivals::$attaches = true;
+    try {
+        $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local'));
+    } finally {
+        Festival\BandFestivals::$attaches = false;
+    }
+
+    expect($problems)->toBe([
+        'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): RichEditor [programme] attaches images, which a relation manager doesn\'t take. Leave the attachFiles tool out of its toolbarButtons().',
+        'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): Repeater [slots]: FileUpload [poster] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
+    ]);
 });

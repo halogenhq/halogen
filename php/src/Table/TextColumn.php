@@ -44,7 +44,7 @@ final class TextColumn extends Column
     private bool $opensInNewTab = false;
 
     /**
-     * Shows a boolean as Yes or No. Call `list()` on a column of a list.
+     * Shows a boolean as Yes or No. Call `list()` or `bulleted()` on a column of a list.
      *
      * @param  ModelColumn<Model, string|int|float|bool|BackedEnum|DateTimeInterface|array<mixed>|Collection<array-key, mixed>>  $column
      */
@@ -153,7 +153,8 @@ final class TextColumn extends Column
             return [ValueKind::Number];
         }
 
-        return ($this->isList || $this->listLimit !== null) && $this->column instanceof ModelColumn ? [ValueKind::Json] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date];
+        return ($this->isList || $this->isBulleted || $this->listLimit !== null) && $this->column instanceof ModelColumn ? [ValueKind::Json]
+            : ($this->showsMoment() ? [ValueKind::Date] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date]);
     }
 
     public function problems(): array

@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Action\BoundAction;
+use Halogen\Files\HoldsFiles;
 use Halogen\Files\Uploads;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
 use Halogen\FormPage;
 use Halogen\Http\ActionForm;
+use Halogen\Http\NestedResources;
 use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
-use Halogen\PanelResources;
-use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +34,7 @@ final readonly class UploadController
     public const int PER_MINUTE = 60;
 
     public function __construct(
-        private PanelResources $resources,
+        private NestedResources $nested,
         private ResourceAccess $access,
         private RecordForm $form,
         private ActionForm $actionForm,
@@ -45,7 +45,7 @@ final readonly class UploadController
 
     public function __invoke(Request $request): JsonResponse
     {
-        [$resource, $field, $action] = $this->target($request);
+        [$resource, $field, $place, $action] = $this->target($request);
         $file = $this->validator->make(
             ['file' => $request->file('file')],
             ['file' => ['bail', 'required', 'file', ...$field->fileRules()]],
@@ -53,18 +53,24 @@ final readonly class UploadController
         )->validate()['file'];
         assert($file instanceof UploadedFile);
 
-        return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->path(), $field->name(), $action)));
+        return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->path(), $place, $action)));
     }
 
-    /** @return array{\Halogen\Resource<Model>, FileUpload, BoundAction|null} */
+    /** @return array{\Halogen\Resource<Model>, Field&HoldsFiles, string, BoundAction|null} */
     private function target(Request $request): array
     {
         [$slug, $page, $name, $key, $run] = array_map(fn (string $part): mixed => $request->query($part), ['resource', 'page', 'field', 'record', 'action']);
-        $resource = $page === null
-            ? array_find($this->resources->all(), fn (Resource $resource): bool => $resource->path() === $slug)
-            : array_find($this->resources->pages(), fn (PageResource $resource): bool => $resource->path() === $page && ($resource->page instanceof FormPage || $run !== null));
-        abort_if($resource === null || $request->query->has('page') && ($request->query->has('resource') || $request->query->has('record')) || $key !== null && ! is_string($key) || $run !== null && ! is_string($run), 404);
+        abort_unless($request->query->has('page') xor $request->query->has('resource'), 404);
+        $resource = match (true) {
+            is_string($slug) => $this->nested->at($slug),
+            is_string($page) && $key === null => $this->nested->page($page),
+            default => null,
+        };
+        abort_if($resource === null || $resource instanceof PageResource && ! $resource->page instanceof FormPage && $run === null || $key !== null && ! is_string($key) || $run !== null && ! is_string($run), 404);
 
+        if ($resource instanceof PageResource) {
+            $this->access->authorize($resource, 'viewAny');
+        }
         $record = $key === null ? null : RecordQuery::ofRoute($resource, $key)->firstOrFail();
         $action = match (true) {
             $run === null => null,
@@ -77,14 +83,17 @@ final readonly class UploadController
             default => $this->access->authorizeAction($resource, $action, $record),
         };
         $fields = $action === null ? $this->form->fields($resource, $record) : $this->actionForm->fields($resource, $action);
-        $field = array_find($fields, fn (Field $field): bool => $field->name() === $name);
-        abort_unless($field instanceof FileUpload, 404);
-        abort_unless($field->writesOn(match (true) {
+        // A field of an item is at `speakers.headshot`, whatever the item.
+        $chain = is_string($name) ? FormTree::chain($fields, $name) : [];
+        $field = $chain === [] ? null : $chain[count($chain) - 1];
+        abort_unless($field instanceof HoldsFiles && $field->takesFiles(), 404);
+        $operation = match (true) {
             $action !== null => Operation::Create,
             $resource instanceof PageResource => $resource->operation(),
             default => $record === null ? Operation::Create : Operation::Edit,
-        }), 403);
+        };
+        abort_unless(array_all($chain, fn (Field $one): bool => $one->writesOn($operation)), 403);
 
-        return [$resource, $field, $action];
+        return [$resource, $field, (string) $name, $action];
     }
 }

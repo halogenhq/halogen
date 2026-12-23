@@ -101,7 +101,7 @@ final readonly class ActivityReader
             'activity' => $this->timeline($request, $resource, $record),
             ...($ability === null || ! $this->gate->allows($ability) ? [] : ['activityUrl' => route("halogen.{$this->panel->id}.activity.index", [
                 ...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]),
-                'filter' => ['resource' => [$resource->path()]],
+                'filter' => ['resource' => [$resource->declaredPath()]],
                 'search' => self::text($record->getKey()),
             ], false)]),
         ];
@@ -116,7 +116,7 @@ final readonly class ActivityReader
         $metadata = null;
         $cursor = self::cursor($request);
         $page = function () use ($resource, $record, $cursor, &$metadata): ActivityPage {
-            $found = $this->query()->where('resource', $resource->path())->where('record_key', self::text($record->getKey()))->orderByDesc('id')
+            $found = $this->query()->where('resource', $resource->declaredPath())->where('record_key', self::text($record->getKey()))->orderByDesc('id')
                 // Null would read the request's own.
                 ->cursorPaginate(self::PER_PAGE, cursorName: self::CURSOR, cursor: $cursor ?? '');
             $metadata = new ScrollMetadata(self::CURSOR, $found->previousCursor()?->encode(), $found->nextCursor()?->encode(), $cursor?->encode() ?? 1);

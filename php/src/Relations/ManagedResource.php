@@ -16,10 +16,13 @@ use Halogen\Eloquent\Relation;
 use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
+use Halogen\Form\Group;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RecordsSelect;
+use Halogen\Form\RelatedRecord;
 use Halogen\Imports\Importer;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use LogicException;
+use SensitiveParameter;
 
 /**
  * The related resource, kept to the records that one relation of one owner relates, with the manager's form and table. A
@@ -72,7 +76,14 @@ final class ManagedResource extends Resource
 
     public function form(Columns $columns): Form
     {
-        return $this->registered->manager->form($columns);
+        $form = $this->registered->manager->form($columns);
+        $row = $this->registered->manager->joinRowForm();
+        $join = $row === null ? null : $this->join();
+        if ($row === null || $join === null || ! $this->owner->exists) {
+            return $form;
+        }
+
+        return $form->with(Group::over(RelatedRecord::ofJoinRow($this, $join->getPivotClass(), $row))->hiddenOn(Operation::Create)->columnsOf($row));
     }
 
     public function table(Columns $columns): Table
@@ -99,7 +110,12 @@ final class ManagedResource extends Resource
 
     public function recordTitle(Columns $columns): ?Column
     {
-        return $this->registered->manager->recordTitle($columns) ?? $this->related->recordTitle($columns);
+        return $this->registered->manager->resolveRecordTitle($this->model) ?? $this->related->recordTitle($columns);
+    }
+
+    public function recordTitleUsing(Model $record): ?string
+    {
+        return $this->registered->manager->resolveRecordTitle($this->model) === null ? $this->related->recordTitleUsing($record) : null;
     }
 
     public function version(Columns $columns): ?Column
@@ -119,7 +135,7 @@ final class ManagedResource extends Resource
 
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
     {
-        return $this->related->tenantOwnershipRelationship($columns);
+        return $this->related->resolveTenantOwnershipRelationship();
     }
 
     public function isScopedToTenant(): bool
@@ -193,6 +209,11 @@ final class ManagedResource extends Resource
         $this->registered->manager->beforeCreate($record);
     }
 
+    public function createRecord(Model $record): Model
+    {
+        return $this->registered->manager->createRecord($record);
+    }
+
     public function afterCreate(Model $record): void
     {
         $this->registered->manager->afterCreate($record);
@@ -206,6 +227,11 @@ final class ManagedResource extends Resource
     public function afterSave(Model $record): void
     {
         $this->registered->manager->afterSave($record);
+    }
+
+    public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void
+    {
+        $this->registered->manager->onInputs($record, $inputs);
     }
 
     public function beforeDelete(Model $record): void
@@ -283,6 +309,19 @@ final class ManagedResource extends Resource
         return $this->owner->exists
             ? [RecordsSelect::of($this->linkable($action), $this->pluralModelLabel(), $action->isPreloaded), ...($this->join() === null ? [] : $this->registered->manager->joinRowForm()->fields ?? [])]
             : [];
+    }
+
+    /** The row of the join table that links the record to the owner. */
+    public function joinRow(Model $record, bool $isLocked = false): ?Pivot
+    {
+        $join = $this->join();
+        $key = $record->getAttribute((string) $join?->getRelatedKeyName());
+        if ($join === null || ! $record->exists || $key === null) {
+            return null;
+        }
+        $row = $join->newPivotQuery()->where($join->getQualifiedRelatedPivotKeyName(), $key)->when($isLocked, fn ($query) => $query->lockForUpdate())->first();
+
+        return $row === null ? null : $join->newExistingPivot((array) $row);
     }
 
     /**

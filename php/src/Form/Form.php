@@ -58,6 +58,19 @@ final class Form
         return new self($components);
     }
 
+    /**
+     * The form with another component after its own.
+     *
+     * @internal
+     */
+    public function with(FormComponent $component): self
+    {
+        $form = new self([...$this->components, $component]);
+        [$form->columns, $form->maxWidth, $form->tableOfContents] = [$this->columns, $this->maxWidth, $this->tableOfContents];
+
+        return $form;
+    }
+
     /** @param int|array<string, int> $columns As many columns as fit the container, or how many by its size, as in `['default' => 1, 'md' => 2, 'xl' => 3]`. */
     public function columns(int|array $columns): self
     {
@@ -79,6 +92,22 @@ final class Form
         $this->tableOfContents = true;
 
         return $this;
+    }
+
+    /**
+     * @internal
+     *
+     * @return Map<int>|null
+     */
+    public function resolvedColumns(): ?Map
+    {
+        return $this->columns;
+    }
+
+    /** @internal How many components it lays out, those of a layout as one. */
+    public function count(): int
+    {
+        return count($this->components);
     }
 
     /**

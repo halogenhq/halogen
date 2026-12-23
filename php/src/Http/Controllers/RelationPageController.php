@@ -63,15 +63,15 @@ final readonly class RelationPageController
         $this->access->authorize($related, 'viewAny');
         $managed = $this->managerTables->shown($holder, $registered, $owner) ?? abort(404);
         $title = $registered->manager->shownTitle($registered->owner);
-        $tabs = $this->subNavigation->of($holder, $owner, $registered->manager::class);
-        $icons = IconDrawings::in($tabs, $registered->manager->icon());
+        $tabs = $this->subNavigation->props($holder, $owner, $registered->manager::class);
+        $icons = IconDrawings::in($tabs['subNavigation'], $registered->manager->icon());
 
         return Inertia::render(PageComponent::ResourcesRelated->value, [
             'title' => $title,
             'record' => $this->record($holder, $owner),
             'relation' => $registered->tab(),
             'breadcrumbs' => $this->breadcrumbs($holder, $owner, $title),
-            'subNavigation' => $tabs,
+            ...$tabs,
             'resource' => $this->resource($holder, $owner),
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             $registered->prop() => fn (): array => $this->managerTables->table($request, $managed),

@@ -394,14 +394,13 @@ final class Table
     }
 
     /**
-     * Offers actions of `indexHeaderActions()` in an empty list too.
+     * Offers actions of `indexHeaderActions()` in an empty list too, or none.
      *
-     * @param  class-string<HasDefinition<*, *>>  $action
-     * @param  class-string<HasDefinition<*, *>>  ...$others
+     * @param  class-string<HasDefinition<*, *>>  ...$actions
      */
-    public function emptyStateActions(string $action, string ...$others): self
+    public function emptyStateActions(string ...$actions): self
     {
-        $this->emptyStateActions = array_values([$action, ...$others]);
+        $this->emptyStateActions = array_values($actions);
 
         return $this;
     }

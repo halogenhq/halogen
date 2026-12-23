@@ -1159,6 +1159,20 @@ Amends:
 - **D57 and D66:** the theme contract is at version 3, without `--duration-base`, `--duration-slow`, `--inverse` and `--inverse-foreground`, which nothing read. `--overlay` drives every backdrop at black 10%.
 - **P77 T77.2:** the dashed look of a locked field goes.
 
+### D95: The selection bar covers the table's header
+
+On 2026-12-23 the maintainer chose this from four drawn options, after a comparison of how other design systems and products show a selection:
+
+- **Place:** the bar lies over the table's header at its height, after the header's checkbox, with no box of its own. Cards, a board and a calendar have a row above them for it, which shows the page's checkbox before anything is selected.
+- **Content:** the count and "Select all" at the start, then the bulk actions as text, the destructive ones last and in red, and the button that clears at the end. An action reads "Delete", since the bar says what it runs on, and the confirmation names the number of records and has the only filled red button.
+- **The toolbar stays,** with its search, filters and own actions.
+- **Keyboard:** Escape clears the selection from within the list. The columns' names stay for assistive technology, and their buttons leave the tab order.
+
+Why: the bar in the toolbar's row took the search and the filters away, stood in a box of its own between two others and was far from the checkboxes. The cost is that the columns' names and sorting are out of sight while records are selected.
+
+Amends:
+- **D45:** the selection bar's place and look.
+
 ### D78: The brand is a lit corner, in ink and chlorine
 
 On 2026-12-16 the maintainer found the logo and the colours dated and asked for a rebrand: the logo, the colours and the website, with the panel's look changed only where the result is better. Of three directions drawn over the live panel and site, the maintainer chose this one.

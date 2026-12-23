@@ -220,6 +220,7 @@ export function SelectPageCheckbox() {
         <WithSnapshot source={selection} select={({ page }) => page}>
             {(page) => (
                 <CheckboxRoot
+                    data-select-page=""
                     aria-label={t('table.selection.select_page')}
                     checked={page === 'some' ? 'indeterminate' : page === 'all'}
                     onCheckedChange={(next) => selection.togglePage(next === true)}

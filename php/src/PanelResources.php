@@ -7,10 +7,13 @@ namespace Halogen;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
+use Halogen\Action\Input;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
+use Halogen\Http\Pages\ReadRecordPage;
+use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\PanelActionsPage;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
@@ -23,6 +26,8 @@ use Halogen\Transfers\TransferProblems;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
 
 /**
@@ -39,8 +44,8 @@ final class PanelResources
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
-    /** @var array<string, ManagedResource> */
-    private array $managed = [];
+    /** @var array<string, \Halogen\Resource<Model>> Those that a URL keeps to one record's. */
+    private array $bound = [];
 
     public function __construct(
         private readonly PanelDefinition $panel,
@@ -55,7 +60,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
         }
     }
 
@@ -64,6 +69,7 @@ final class PanelResources
     {
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */
         $resources = [];
+        $panel->plugins->bind($container, $container->make(Panels::class)->all());
         $slugs = array_fill_keys(self::RESERVED, 'the panel');
         if ($panel->activityLog?->ability !== null) {
             $slugs['activity'] = 'the panel';
@@ -85,6 +91,31 @@ final class PanelResources
             throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
         }
         foreach ($resources as $class => $resource) {
+            self::nest($resource, $class, $resources);
+        }
+        foreach ($resources as $class => $resource) {
+            foreach ($resource->resolveLenses() as $lens) {
+                /** @var class-string $name As `get()` takes one. */
+                $name = self::lensName($class, $lens->name);
+                if (isset($resources[$name])) {
+                    throw new LogicException("{$class}::lenses() names [{$lens->name}] twice.");
+                }
+                self::requireKebab($lens->name, "{$class}::lenses()");
+                $resources[$name] = $resource->through($lens);
+            }
+            foreach ($resource->recordSubNavigation() as $item) {
+                if ($item->own !== null) {
+                    /** @var RecordPage<Model, Input> $page */
+                    $page = $container->make($item->own);
+                    $own = new PageResource($page instanceof RecordFormPage ? new SavedRecordPage($page) : new ReadRecordPage($page));
+                    $own->nestIn($resource);
+                    /** @var class-string $name As `get()` takes one. */
+                    $name = PageResource::nameOf($class, $item->own);
+                    $resources[$name] = $own;
+                }
+            }
+        }
+        foreach ($resources as $class => $resource) {
             $cluster = ($resource instanceof PageResource ? $resource->page : $resource)->cluster();
             if ($cluster !== null) {
                 self::requireKebab(Cluster::of($cluster)->slug(), $cluster);
@@ -101,7 +132,7 @@ final class PanelResources
                 continue;
             }
             self::requireKebab($resource->slug(), $class);
-            self::claim($slugs, $resource->path(), $class);
+            self::claim($slugs, self::listPath($resource), $class);
         }
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
@@ -116,6 +147,30 @@ final class PanelResources
         }
 
         return $resources;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     */
+    private static function nest(Resource $resource, string $class, array $resources): void
+    {
+        $relation = $resource->resolveParentRelationship();
+        if ($relation === null) {
+            return;
+        }
+        /** @var string $kind What the host's model has, whatever its types promise. */
+        $kind = $relation->relationType();
+        if (! is_a($kind, BelongsTo::class, true) || is_a($kind, MorphTo::class, true)) {
+            throw new LogicException("{$class} is nested through {$relation->name()}(), a ".class_basename($kind).'. Name a BelongsTo relation with `parentRelationship()`.');
+        }
+        $model = $resource->parentLink()?->getRelated()::class;
+        $parent = array_find($resources, fn (Resource $other): bool => $other->model() === $model)
+            ?? throw new LogicException("{$class} is nested under a {$model}, and the panel has no resource of them.");
+        if ($parent->resolveParentRelationship() !== null) {
+            throw new LogicException("{$class} is nested under ".$parent::class.', which is nested itself. Nest it under a resource that has pages of its own.');
+        }
+        $resource->nestIn($parent);
     }
 
     /** @param array<string, string> $slugs What has each. */
@@ -137,13 +192,47 @@ final class PanelResources
     /** @return array<class-string, \Halogen\Resource<Model>> */
     public function all(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource);
+        return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->lens() === null);
+    }
+
+    /** @param class-string $class The resource's. */
+    public static function lensName(string $class, string $lens): string
+    {
+        return "{$class}#{$lens}";
+    }
+
+    /**
+     * Where a list is, which a lens has under its resource's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public static function listPath(Resource $resource): string
+    {
+        return $resource->declaredPath().($resource->lens() === null ? '' : "/lenses/{$resource->lens()->name}");
+    }
+
+    /**
+     * The URL of the list that a visit came from, the resource's own or a lens's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function listFrom(Resource $resource, string $previous): string
+    {
+        $path = parse_url($previous, PHP_URL_PATH);
+        foreach ($resource->resolveLenses() as $lens) {
+            $url = $this->url($resource->through($lens), 'index');
+            if (parse_url($url, PHP_URL_PATH) === $path) {
+                return $url;
+            }
+        }
+
+        return $this->url($resource, 'index');
     }
 
     /** @return array<class-string, PageResource> */
     public function pages(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && ! $resource->page instanceof PanelActionsPage);
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->page instanceof PanelActionsPage);
     }
 
     /** @return array<class-string, PageResource> What holds the panel's own actions, such as the user menu's. */
@@ -152,17 +241,27 @@ final class PanelResources
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->isPanelsOwn());
     }
 
+    /** @return array<class-string, PageResource> Those of a resource's records. */
+    public function recordPages(): array
+    {
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() !== null);
+    }
+
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
-        return $this->resources[$class] ?? $this->managed[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+        return $this->resources[$class] ?? $this->bound[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
     }
 
-    /** Lets `get()` find the resource under the name that it answers, for the rest of the request. */
-    public function manage(ManagedResource $resource): string
+    /**
+     * Lets `get()` find the resource under the name that it answers, for the rest of the request.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function bind(Resource $resource): string
     {
-        $name = $resource->holder::class."@{$resource->registered->name}";
-        $this->managed[$name] = $resource;
+        $name = $resource instanceof ManagedResource ? "{$resource->holder->path()}@{$resource->registered->name}" : $resource->path();
+        $this->bound[$name] = $resource;
 
         return $name;
     }
@@ -195,6 +294,10 @@ final class PanelResources
             $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
             default => [$verb, $key === null ? [] : ['record' => $key]],
         };
+        $lens = $verb === 'index' ? $resource->lens() : null;
+        if ($lens !== null) {
+            $verb = "lenses.{$lens->name}.index";
+        }
         $isMenu = $resource instanceof PageResource && $resource->page instanceof PanelActionsPage;
         if ($isMenu && $this->panel->tenant !== null && $this->tenant->get() === null) {
             return $this->panel->url();
@@ -202,7 +305,22 @@ final class PanelResources
 
         $isHome = $verb === 'index' && $resource->path() === '';
 
-        return $this->route($isMenu || $isHome ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...$parameters], $isAbsolute);
+        return $this->route($isMenu || $isHome ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...self::parentParameter($resource, $record), ...$parameters], $isAbsolute);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array{}|array{parent: mixed}
+     */
+    public static function parentParameter(Resource $resource, ?Model $record): array
+    {
+        if ($resource->parentResource() === null) {
+            return [];
+        }
+        $parent = $resource->parentRecord() ?? ($record === null ? null : $resource->parentOf($record))
+            ?? throw new LogicException('The pages of '.$resource::class.' are under a record of '.$resource->parentResource()::class.'. Name it, as in `indexUrl(parent: $record)`.');
+
+        return ['parent' => $parent->getRouteKey()];
     }
 
     public function clusterUrl(Cluster $cluster): string
@@ -213,7 +331,7 @@ final class PanelResources
     /** @param \Halogen\Resource<Model> $resource */
     public static function routeName(Resource $resource): string
     {
-        return $resource->path() === '' ? 'dashboard' : str_replace('/', '.', $resource->path());
+        return $resource->declaredPath() === '' ? 'dashboard' : str_replace('/', '.', $resource->declaredPath());
     }
 
     /** @param array<string, mixed> $parameters */

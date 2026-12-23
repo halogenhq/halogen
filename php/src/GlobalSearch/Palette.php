@@ -32,6 +32,7 @@ use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use LogicException;
+use ReflectionMethod;
 
 /**
  * What the panel's search finds, as the user's lists would show it.
@@ -105,9 +106,13 @@ final readonly class Palette
     private function searched(): array
     {
         $searched = [];
-        foreach ($this->resources->all() as $resource) {
+        $all = $this->resources->all();
+        foreach ($all as $resource) {
             $declared = $resource->resolveGlobalSearch();
-            if ($declared !== null) {
+            // One that extends another and inherits its search would find the other's records a second time.
+            $by = (new ReflectionMethod($resource, 'globalSearch'))->class;
+            $isRepeated = $by !== $resource::class && array_any($all, fn (Resource $other): bool => $other::class !== $resource::class && $resource instanceof $other && is_a($other, $by));
+            if ($declared !== null && ! $isRepeated) {
                 $searched[] = [$resource, $declared];
             }
         }

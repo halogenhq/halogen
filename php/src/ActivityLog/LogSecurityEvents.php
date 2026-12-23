@@ -11,8 +11,8 @@ use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Panels;
-use Halogen\Resource;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
@@ -66,10 +66,9 @@ final readonly class LogSecurityEvents
     /** @param array<string, int|string> $details */
     private function transfer(PanelDefinition $panel, LoggedEvent $logged, ExportDownloaded|ImportStarted|ImportEnded $event, array $details, int|string|null $tenant = null): void
     {
-        /** @var Resource<*> $resource */
-        $resource = $this->app->make($event->resource);
-        if ($resource->hasActivityLog()) {
-            $this->recorder->security($panel, $logged, $event->actor, $details, $resource->path(), $tenant === null ? null : (string) $tenant);
+        $resource = PanelResources::build($panel, $this->app)[$event->resource] ?? null;
+        if ($resource?->hasActivityLog() === true) {
+            $this->recorder->security($panel, $logged, $event->actor, $details, $resource->declaredPath(), $tenant === null ? null : (string) $tenant);
         }
     }
 

@@ -25,13 +25,16 @@ use Halogen\Http\DashboardFilters;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageForm;
 use Halogen\Http\PageResource;
+use Halogen\Http\Pages\OfRecord;
 use Halogen\Http\PageSave;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
+use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\StaleRecord;
+use Halogen\Http\SubNavigation;
 use Halogen\I18n\Words;
 use Halogen\Icons\IconDrawings;
 use Halogen\Notification;
@@ -78,6 +81,7 @@ final readonly class PageController
         private ResourceActions $actions,
         private ActionSchema $actionSchema,
         private ActionStates $states,
+        private SubNavigation $tabs,
         #[RouteParameter('resource')] string $resource,
     ) {
         $found = $resources->get($resource);
@@ -93,8 +97,11 @@ final readonly class PageController
         $answer = $page instanceof FormPage ? $this->access->inspect($this->resource, 'update') : null;
         $isSubmitted = $answer?->allowed() ?? false;
         // Read before the data, so that a save in between shows as a conflict and never as this version.
-        $version = $isSubmitted ? $page->version() : null;
+        $version = $isSubmitted && ! $page instanceof OfRecord ? $page->version() : null;
         $mounted = $page->mount();
+        if ($isSubmitted && $page instanceof OfRecord) {
+            $version = self::versionOf($mounted);
+        }
         $fields = $form->fields($this->resource, null);
         $shown = $this->actionSchema->form($this->resource, $fields, null);
         $states = $mounted === null ? new EntryStates(new Map, new Map) : $entries->input($shown, $this->resource->resolveForm()->entries(), $mounted);
@@ -115,11 +122,12 @@ final readonly class PageController
             subheading: $page->subheading() ?? Absent::Property,
             submit: $isSubmitted ?: Absent::Property,
             submitDenial: $answer !== null && $answer->denied() ? ActionStates::reason($answer) ?? Words::text('This action is unauthorized.') : Absent::Property,
-            submitLabel: $isSubmitted ? $page->submitLabel() ?? Absent::Property : Absent::Property,
+            submitLabel: $isSubmitted && $page instanceof FormPage ? $page->submitLabel() ?? Absent::Property : Absent::Property,
         );
         unset($header['headerActions']);
         $drawn = $states->iconNodes;
-        $icons = [...IconDrawings::in($schema, $factors, $formActions, $header['actionStates'])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
+        $above = $this->navigationProps($page->title());
+        $icons = [...IconDrawings::in($schema, $factors, $formActions, $header['actionStates'], $above['subNavigation'] ?? [])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return Inertia::render(PageComponent::PagesShow->value, [
             'page' => $schema,
@@ -134,7 +142,7 @@ final readonly class PageController
             'entryUrls' => $states->urls,
             ...$files->ofForm($this->resource, NoRecord::holding($held ?? []), $fields, $values),
             ...$header,
-            ...$this->navigationProps($page->title()),
+            ...$above,
             ...$icons === [] ? [] : ['iconNodes' => new Map($icons)],
         ]);
     }
@@ -164,6 +172,7 @@ final readonly class PageController
             persistFilters: $page->shouldPersistFilters() ?: Absent::Property,
         );
         unset($header['headerActions']);
+        $navigation = $this->navigationProps($page->title());
 
         return Inertia::render(PageComponent::Dashboard->value, [
             'dashboard' => $dashboard,
@@ -173,8 +182,8 @@ final readonly class PageController
             ...$header,
             ...$data,
             ...$addedData,
-            ...$this->navigationProps($page->title()),
-            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown),
+            ...$navigation,
+            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown, $navigation),
         ]);
     }
 
@@ -196,16 +205,21 @@ final readonly class PageController
         ]);
     }
 
-    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, FileSaves $files, EmailVerification $verification, ActivityRecorder $log): RedirectResponse
+    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer, FileSaves $files, EmailVerification $verification, ActivityRecorder $log): RedirectResponse
     {
         /** @var FormPage<Input> $page */
         $page = $save->page;
         $back = redirect($this->resources->url($save->resource, 'index'));
+        [$holder, $record] = [$save->resource->parentResource(), $save->resource->parentRecord()];
         try {
-            [$toast, $changed] = DB::transaction(function () use ($request, $save, $page, $data, $form, $files, $log): array {
+            $run = function (FormPage $page) use ($request, $save, $data, $form, $files, $log): array {
                 $version = $request->input('version');
-                $current = is_string($version) && $version !== '' ? $page->version() : null;
+                $isCompared = is_string($version) && $version !== '';
+                $current = $isCompared && ! $page instanceof OfRecord ? $page->version() : null;
                 $mounted = $page->mount();
+                if ($isCompared && $page instanceof OfRecord) {
+                    $current = self::versionOf($mounted);
+                }
                 if ($current !== null && ! hash_equals($current, $version)) {
                     $fields = $form->fields($save->resource, null);
                     throw new StaleRecord(new Conflict(new Map($mounted === null ? [] : $data->shown($fields, $mounted)), $current));
@@ -216,10 +230,16 @@ final readonly class PageController
                 $input = InputClass::make($page->data(), [...$held, ...$values]);
                 $toast = $page->submit($input);
                 $changed = array_filter(InputClass::values($input), fn (mixed $value, string $name): bool => $mounted === null || $value !== ($held[$name] ?? null), ARRAY_FILTER_USE_BOTH);
-                $log->savedPage($save->resource, $fields, $held, InputClass::values($input));
+                // A record's page writes the record, whose own entry the writer adds.
+                if (! $page instanceof OfRecord) {
+                    $log->savedPage($save->resource, $fields, $held, InputClass::values($input));
+                }
 
                 return [$toast, array_keys($changed)];
-            });
+            };
+            [$toast, $changed] = $holder === null || $record === null
+                ? DB::transaction(fn (): array => $run($page))
+                : $writer->submit($save->resource, $holder, $record, fn (PageResource $held): array => $held->page instanceof FormPage ? $run($held->page) : throw new LogicException('The page saves nothing.'));
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 
@@ -233,10 +253,18 @@ final readonly class PageController
                 $verification->send($user);
             }
         }
-        event(new PageSaved($panel->id, $page::class, Auth::id(), $changed));
+        if ($record === null) {
+            event(new PageSaved($panel->id, $page::class, Auth::id(), $changed));
+        }
         ($toast ?? Notification::make(Catalog::current()->message('resources.saved'))->status(Status::Success))->send();
 
         return $back;
+    }
+
+    /** The version of a record's page is what it shows, so that a save of the record's other fields overtakes nothing. */
+    private static function versionOf(?Input $mounted): string
+    {
+        return substr(hash_hmac('sha256', serialize($mounted === null ? [] : InputClass::values($mounted)), config()->string('app.key')), 0, 16);
     }
 
     private function accountDeletion(AccountDeletion $deletion): AccountDeletionState
@@ -264,6 +292,10 @@ final readonly class PageController
     private function navigationProps(string $title): array
     {
         $crumbs = $this->navigation->breadcrumbs($this->resource);
+        [$holder, $record] = [$this->resource->parentResource(), $this->resource->parentRecord()];
+        if ($holder !== null && $record !== null) {
+            return ['breadcrumbs' => [...$crumbs, new Breadcrumb($title)], ...$this->tabs->props($holder, $record, $this->resource->declaredClass())];
+        }
 
         return $crumbs === [] ? [] : ['breadcrumbs' => [...$crumbs, new Breadcrumb($title)], ...$this->navigation->clusterProps($this->resource)];
     }

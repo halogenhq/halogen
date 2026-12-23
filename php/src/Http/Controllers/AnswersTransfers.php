@@ -12,7 +12,9 @@ trait AnswersTransfers
 {
     private function slug(): string
     {
-        return PanelResources::routeName($this->resource instanceof ManagedResource ? $this->resource->holder : $this->resource);
+        $lens = $this->resource->lens();
+
+        return PanelResources::routeName($this->resource instanceof ManagedResource ? $this->resource->holder : $this->resource).($lens === null ? '' : ".lenses.{$lens->name}");
     }
 
     private function fileName(): string

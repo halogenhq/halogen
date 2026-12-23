@@ -30,7 +30,7 @@ final readonly class ManagerAccess
         $ability = $isViewing || $manager->isPage ? 'view' : 'update';
         abort_unless($manager->isPage || $manager->isShownOn($isViewing ? Page::View : Page::Edit), 404);
         /** @var Model $owner */
-        $owner = RecordQuery::ofRoute($holder, $key)->firstOrFail();
+        $owner = RecordQuery::ofRoute($holder, $key, isInTrash: $ability === 'view')->firstOrFail();
         $this->access->authorize($holder, $ability, $owner);
         $related = $this->resources->ofModel($manager->related()) ?? abort(404);
         $this->access->authorize($related, 'viewAny');

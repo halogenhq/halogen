@@ -24,7 +24,10 @@ use Halogen\I18n\Words;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Relations\ManagedResource;
+use Halogen\Schema\Width;
 use Halogen\Support\Name;
+use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Widgets\NoFilters;
@@ -34,6 +37,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
+use LogicException;
 
 /**
  * @template TModel of Model
@@ -47,6 +52,13 @@ abstract class Resource
 
     /** @var class-string<TModel> */
     protected string $model;
+
+    /** @var self<Model>|null What the resource is nested in, in the panel that has both. */
+    private ?self $parentResource = null;
+
+    private ?Model $parentRecord = null;
+
+    private ?Lens $lens = null;
 
     /** @param Columns<TModel> $columns */
     abstract public function form(Columns $columns): Form;
@@ -127,6 +139,17 @@ abstract class Resource
     }
 
     /**
+     * What a record goes by where one column doesn't say it, or null for `recordTitle()`. A list asks for it on each row, so
+     * load what it reads in `query()`.
+     *
+     * @param  TModel  $record
+     */
+    public function recordTitleUsing(Model $record): ?string
+    {
+        return null;
+    }
+
+    /**
      * The integer column that counts the record's saves. A save from an older count writes nothing, and the form merges the
      * other save's values. Without one, the version is a hash of the form's columns and of `updated_at`.
      *
@@ -170,6 +193,12 @@ abstract class Resource
         return false;
     }
 
+    /** Whether the panel creates records here. A second resource of a model may leave it to the first. */
+    public function hasCreatePage(): bool
+    {
+        return true;
+    }
+
     /**
      * What holds each record's tenant, in a panel with tenants: a BelongsTo relation to the tenant, or to a record that a
      * tenant owns, or a BelongsToMany relation to the tenants. The panel writes it, so the form has no field of it.
@@ -186,6 +215,19 @@ abstract class Resource
     public function isScopedToTenant(): bool
     {
         return true;
+    }
+
+    /**
+     * Nests the resource under the records of another: the BelongsTo relation to the record whose pages its own go under, as
+     * in `/meetups/6/agenda-items/19`. The panel opens them to whoever may view that record, keeps every read and write to
+     * what belongs to it, and writes the relation itself, so the form has no field of it.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return Relation<BelongsTo<*, *>>|null
+     */
+    public function parentRelationship(Columns $columns): ?Relation
+    {
+        return null;
     }
 
     /**
@@ -283,16 +325,17 @@ abstract class Resource
      * The list's URL in the panel of the request, under its tenant.
      *
      * @param  array<string, mixed>  $query
+     * @param  Model|null  $parent  The record whose pages a nested resource's go under.
      */
-    final public static function indexUrl(array $query = []): string
+    final public static function indexUrl(array $query = [], ?Model $parent = null): string
     {
-        return self::pageUrl('index', query: $query);
+        return self::pageUrl('index', query: $query, parent: $parent);
     }
 
     /** @param array<string, mixed> $query What the form starts with goes in `fill`, as in `['fill' => ['post_id' => $post->id]]`. */
-    final public static function createUrl(array $query = []): string
+    final public static function createUrl(array $query = [], ?Model $parent = null): string
     {
-        return self::pageUrl('create', query: $query);
+        return self::pageUrl('create', query: $query, parent: $parent);
     }
 
     final public static function viewUrl(Model $record): string
@@ -306,11 +349,167 @@ abstract class Resource
     }
 
     /** @param array<string, mixed> $query */
-    private static function pageUrl(string $verb, ?Model $record = null, array $query = []): string
+    private static function pageUrl(string $verb, ?Model $record = null, array $query = [], ?Model $parent = null): string
     {
         $resources = app(PanelResources::class);
+        $resource = $resources->get(static::class);
 
-        return $resources->url($resources->get(static::class), $verb, $record, $query, isAbsolute: true);
+        return $resources->url($parent === null ? $resource : $resource->under($parent), $verb, $record, $query, isAbsolute: true);
+    }
+
+    /** The record of the URL that a nested resource's records belong to. */
+    final public function parentRecord(): ?Model
+    {
+        return $this->parentRecord;
+    }
+
+    /**
+     * @internal
+     *
+     * @param  self<Model>  $parent
+     */
+    final public function nestIn(self $parent): void
+    {
+        $this->parentResource = $parent;
+    }
+
+    /**
+     * @internal
+     *
+     * @return self<Model>|null
+     */
+    final public function parentResource(): ?self
+    {
+        return $this->parentResource;
+    }
+
+    /**
+     * The resource with the records of one parent record alone. The caller has asked whether the user may view it.
+     *
+     * @internal
+     */
+    final public function under(Model $parent): static
+    {
+        if ($this->parentResource === null || ! is_a($parent, $this->parentResource->model())) {
+            throw new LogicException(static::class.' is under no '.$parent::class.'. Name the relation to it with `parentRelationship()`.');
+        }
+        $bound = clone $this;
+        $bound->parentRecord = $parent;
+        $bound->bound($parent);
+
+        return $bound;
+    }
+
+    /** @internal */
+    protected function bound(Model $parent): void {}
+
+    /**
+     * The resource under the parent of its record. Null where a nested resource's record has none, or one in the trash.
+     *
+     * @internal
+     *
+     * @param  TModel  $record
+     */
+    final public function around(Model $record): ?static
+    {
+        if ($this->isPlaced()) {
+            return $this;
+        }
+        $parent = $this->parentOf($record);
+
+        return $parent === null ? null : $this->under($parent);
+    }
+
+    /**
+     * Whether its pages have URLs without a record of its own: a nested resource's need their parent.
+     *
+     * @internal
+     */
+    final public function isPlaced(): bool
+    {
+        return $this->parentResource === null || $this->parentRecord !== null;
+    }
+
+    /**
+     * The parent of a nested resource's record.
+     *
+     * @internal
+     *
+     * @param  TModel  $record
+     */
+    final public function parentOf(Model $record): ?Model
+    {
+        $relation = $this->resolveParentRelationship()?->name();
+        if ($relation === null || $this->parentRecord !== null) {
+            return $this->parentRecord;
+        }
+        if (! $record->relationLoaded($relation)) {
+            $link = $record->{$relation}();
+            assert($link instanceof BelongsTo);
+            $record->setRelation($relation, $link->getResults());
+        }
+        $parent = $record->getRelation($relation);
+
+        return $parent instanceof Model ? $parent : null;
+    }
+
+    /**
+     * The column that holds the parent's key, with the key of the one in the URL.
+     *
+     * @internal
+     *
+     * @return array<string, mixed>
+     */
+    final public function parentKey(): array
+    {
+        $relation = $this->parentLink();
+
+        return $relation === null || $this->parentRecord === null ? [] : [$relation->getForeignKeyName() => $this->parentRecord->getAttribute($relation->getOwnerKeyName())];
+    }
+
+    /**
+     * @internal
+     *
+     * @return BelongsTo<Model, Model>|null
+     */
+    final public function parentLink(): ?BelongsTo
+    {
+        $name = $this->resolveParentRelationship()?->name();
+
+        /** @var BelongsTo<Model, Model>|null */
+        return $name === null ? null : (new $this->model)->{$name}();
+    }
+
+    /**
+     * Its place in the panel's URLs, with the parent's key where the resource is under one.
+     *
+     * @internal
+     */
+    final public function path(): string
+    {
+        if ($this instanceof ManagedResource) {
+            return $this->related->path();
+        }
+        if ($this->parentRecord === null) {
+            return $this->declaredPath();
+        }
+        $key = $this->parentRecord->getRouteKey();
+
+        return "{$this->parentResource?->path()}/".rawurlencode(is_scalar($key) ? (string) $key : '')."/{$this->slug()}";
+    }
+
+    /**
+     * The same for every parent.
+     *
+     * @internal
+     */
+    final public function declaredPath(): string
+    {
+        if ($this instanceof ManagedResource) {
+            return $this->related->declaredPath();
+        }
+
+        return $this->parentResource === null ? $this->clusteredPath() : "{$this->parentResource->path()}/{$this->slug()}";
     }
 
     /** @return class-string<TModel> */
@@ -328,6 +527,69 @@ abstract class Resource
     final public static function relationUrl(Model $record, string $manager): string
     {
         return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
+    }
+
+    /**
+     * Where a create leads. A page that the user may not open gives way to the edit page, the View page, then the list, and
+     * "Create & create another" returns to the create page.
+     *
+     * @param  TModel  $record
+     */
+    public function createPageRedirect(Model $record): RedirectPage
+    {
+        return RedirectPage::Edit;
+    }
+
+    /** How wide the content of the resource's pages is at most, or null for the panel's width. */
+    public function maxContentWidth(): ?Width
+    {
+        return null;
+    }
+
+    /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */
+    public function hasRecordNavigation(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Other lists of the records, which the list's sub-navigation leads to.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return list<Lens>
+     */
+    public function lenses(Columns $columns): array
+    {
+        return [];
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<Lens>
+     */
+    final public function resolveLenses(): array
+    {
+        return $this->lenses(new Columns($this->model));
+    }
+
+    /**
+     * The resource with the lens's list in place of its own.
+     *
+     * @internal
+     */
+    final public function through(Lens $lens): static
+    {
+        $list = clone $this;
+        $list->lens = $lens;
+
+        return $list;
+    }
+
+    /** @internal */
+    final public function lens(): ?Lens
+    {
+        return $this->lens;
     }
 
     /**
@@ -352,13 +614,90 @@ abstract class Resource
      */
     final public function scopedQuery(): Builder
     {
-        /** @var TModel $model */
-        $model = new $this->model;
-        /** @var Builder<TModel> $query */
-        $query = $this->query($model->newQuery());
+        return $this->narrowed((new $this->model)->newQuery());
+    }
 
-        // The tenant's condition comes last, past what `query()` can loosen.
-        return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
+    /**
+     * Those of `scopedQuery()` and the ones in the trash, which a record's pages and runs reach.
+     *
+     * @internal
+     *
+     * @return Builder<TModel>
+     */
+    final public function reachedQuery(): Builder
+    {
+        $query = (new $this->model)->newQuery();
+
+        return $this->narrowed($this->hasTrash() ? $query->withoutGlobalScope(SoftDeletingScope::class) : $query);
+    }
+
+    /**
+     * Whether the user finds the deleted records again. A relation manager shows none.
+     *
+     * @internal
+     */
+    final public function hasTrash(): bool
+    {
+        return ! $this instanceof ManagedResource && $this->model::isSoftDeletable();
+    }
+
+    /**
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private function narrowed(Builder $query): Builder
+    {
+        // The parent's condition and the tenant's come last, past what `query()` can loosen.
+        $query = Eloquent\Conditions::grouped($this->query($query));
+        if ($this->lens !== null) {
+            $query = Eloquent\Conditions::grouped($this->lens->narrow($query));
+        }
+
+        return $this->kept($query);
+    }
+
+    /**
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private function kept(Builder $query): Builder
+    {
+        return app(TenantOwnership::class)->scope($this, $this->keptToParent($query));
+    }
+
+    /**
+     * Those of the host's own query that the resource reaches, in every lens.
+     *
+     * @internal
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    final public function scoped(Builder $query): Builder
+    {
+        return $this->kept(Eloquent\Conditions::narrowed($query, fn (Builder $query): Builder => $this->query($query)));
+    }
+
+    /**
+     * Without the parent of a URL, those of every parent that the user reaches.
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private function keptToParent(Builder $query): Builder
+    {
+        $parents = $this->parentResource;
+        $link = $parents === null ? null : $this->parentLink();
+        if ($parents === null || $link === null) {
+            return $query;
+        }
+        $column = $query->qualifyColumn($link->getForeignKeyName());
+        if ($this->parentRecord !== null) {
+            return $query->where($column, $this->parentKey()[$link->getForeignKeyName()]);
+        }
+        $parents = $parents->scopedQuery();
+
+        return $query->whereIn($column, $parents->select($parents->qualifyColumn($link->getOwnerKeyName()))->toBase()->reorder());
     }
 
     final public function resolveInfolist(): ?Infolist
@@ -372,6 +711,12 @@ abstract class Resource
     }
 
     final public function resolveTable(): Table
+    {
+        return $this->lens === null ? $this->ownTable() : $this->lens->resolveTable();
+    }
+
+    /** @internal */
+    final public function ownTable(): Table
     {
         return $this->table(new Columns($this->model));
     }
@@ -424,7 +769,14 @@ abstract class Resource
     /** @return Relation<BelongsTo<*, *>|BelongsToMany<*, *, *, *>>|null */
     final public function resolveTenantOwnershipRelationship(): ?Relation
     {
-        return $this->tenantOwnershipRelationship(new Columns($this->model));
+        // A nested record is of its parent's tenant.
+        return $this->tenantOwnershipRelationship(new Columns($this->model)) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
+    }
+
+    /** @return Relation<BelongsTo<*, *>>|null */
+    final public function resolveParentRelationship(): ?Relation
+    {
+        return $this->parentRelationship(new Columns($this->model));
     }
 
     private function hasTab(Page $page): bool

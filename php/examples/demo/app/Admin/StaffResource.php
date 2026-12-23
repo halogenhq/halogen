@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use App\Admin\Actions\ChangeRole;
 use App\Admin\Actions\ResetMultiFactorAuthentication;
+use App\Admin\Pages\ContactDetailsPage;
 use App\Admin\RelationManagers\StaffBeats;
 use App\Admin\RelationManagers\StaffPosts;
 use App\Admin\RelationManagers\StaffReviews;
@@ -39,7 +40,9 @@ use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Lens;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -212,9 +215,26 @@ final class StaffResource extends Resource
         ];
     }
 
+    /** The editors thank the quarter's busiest writers at the newsroom's meeting. */
+    public function lenses(Columns $user): array
+    {
+        return [
+            Lens::make('top-writers')
+                ->label(__('Top writers'))
+                ->icon(Icon::Trophy)
+                ->table(fn (): Table => Table::make([
+                    ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
+                    TextColumn::make($user->name)->searchable(),
+                    TextColumn::make($user->role)->badge()->labels(Role::options()),
+                    TextColumn::count($user->postsThisQuarter)->label(__('Posts this quarter'))->numeric(0),
+                ])->defaultSortBy([Sort::count($user->postsThisQuarter)])->emptyStateHeading(__('No posts this quarter yet')))
+                ->queryUsing(fn (Builder $query) => $query->has('postsThisQuarter')),
+        ];
+    }
+
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::page(ContactDetailsPage::class)];
     }
 
     public function relationManagers(): array

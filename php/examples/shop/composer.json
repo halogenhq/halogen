@@ -14,7 +14,8 @@
         "php": "^8.4",
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
-        "laravel/framework": "^13.47"
+        "laravel/framework": "^13.47",
+        "openspout/openspout": "^5.16.1"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",
@@ -33,8 +34,13 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Acme\\SoftTheme\\": "docs/themes/soft/src/",
+            "Acme\\Svelte\\": "docs/svelte/src/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",
+            "App\\Notifications\\": "docs/notifications/",
+            "App\\Plugins\\": "docs/plugins/",
+            "Database\\Factories\\": "docs/database/factories/",
             "Docs\\": "docs/app/",
             "Tests\\": "tests/"
         }

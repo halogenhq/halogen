@@ -36,6 +36,8 @@ Sometimes another field supplies the value. For example, a [file upload](file-up
 
 ::include[../../go/examples/shop/docs/forms/field-basics/hidden/admin/orders.go#forms/field-basics/hidden-2]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/forms/hidden.php#forms/field-basics/hidden-2]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Setting a value on the server
 
 Suppose you want to record who took an order by phone. :rust[Use `Hidden::fill_on_create` to have the server supply the signed-in user's ID:]:go[Use `FillOnCreateFunc` to have the server supply the signed-in user's ID:]:php[You don't need a field for this. Set the value in your resource's `mutateBeforeCreate` method:]

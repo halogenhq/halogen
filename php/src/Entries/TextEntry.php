@@ -13,7 +13,13 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Files\FileStorage;
+use Halogen\Files\FileVisibility;
+use Halogen\Form\Markdown;
 use Halogen\Form\ShownForm;
+use Halogen\RichContent\ContentHtml;
+use Halogen\RichContent\CustomBlock;
+use Halogen\RichContent\RichContentRenderer;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
@@ -33,6 +39,15 @@ final class TextEntry extends Entry
     private ?IconPosition $iconPosition = null;
 
     private bool $isUnwrapped = false;
+
+    private bool $isHtml = false;
+
+    private bool $isMarkdown = false;
+
+    /** @var list<class-string<CustomBlock>> */
+    private array $customBlocks = [];
+
+    private ?FileStorage $storage = null;
 
     /**
      * Shows a boolean as Yes or No, and the values of a list in a row unless `list()` or `bulleted()` sets each on a line of its own.
@@ -120,12 +135,88 @@ final class TextEntry extends Entry
         return $this;
     }
 
+    /** Shows what a rich editor wrote, once the server has sanitized it. */
+    public function html(): self
+    {
+        $this->isHtml = true;
+
+        return $this;
+    }
+
+    /** Shows Markdown as HTML, once the server has sanitized it. */
+    public function markdown(): self
+    {
+        $this->isMarkdown = true;
+
+        return $this;
+    }
+
+    /** @param class-string<CustomBlock> ...$blocks Those of the editor that `html()` shows as they render. It leaves out any other. */
+    public function customBlocks(string ...$blocks): self
+    {
+        $this->customBlocks = [...$this->customBlocks, ...array_values($blocks)];
+
+        return $this;
+    }
+
+    /** The disk of the images that the editor attached, which `html()` leaves out without it. */
+    public function fileAttachmentsDisk(string $name): self
+    {
+        $this->storage = ($this->storage ?? new FileStorage)->onDisk($name);
+
+        return $this;
+    }
+
+    public function fileAttachmentsVisibility(FileVisibility $visibility): self
+    {
+        $this->storage = ($this->storage ?? new FileStorage)->visible($visibility);
+
+        return $this;
+    }
+
+    /** @internal */
+    public function storage(): ?FileStorage
+    {
+        return $this->storage;
+    }
+
+    /** @internal */
+    public function rendersHtml(): bool
+    {
+        return $this->isHtml || $this->isMarkdown;
+    }
+
+    /**
+     * The value as sanitized HTML, or null for a blank one.
+     *
+     * @internal
+     *
+     * @param  Closure(string): (string|null)  $url  Of an attached image, or null for one that the user may not see.
+     */
+    public function render(mixed $value, Closure $url): mixed
+    {
+        // The records of a relation have a value each, and a document is no list.
+        if (is_array($value) && array_is_list($value)) {
+            return array_map(fn (mixed $one): mixed => $this->render($one, $url), $value);
+        }
+        $html = match (true) {
+            $this->isMarkdown => is_string($value) ? Markdown::make($value)->toHtml() : '',
+            is_string($value), is_array($value) => RichContentRenderer::make()->customBlocks(...$this->customBlocks)->render($value, $url),
+            default => '',
+        };
+
+        return ContentHtml::isBlank($html) ? null : $html;
+    }
+
     public function accepts(): array
     {
         return match (true) {
+            $this->isMarkdown => [ValueKind::Text],
+            $this->isHtml => [ValueKind::Text, ValueKind::Json],
             $this->column instanceof Aggregate => [ValueKind::Number],
             ($this->isList || $this->isBulleted) && $this->column instanceof ModelColumn => [ValueKind::Json],
             $this->separator !== null => [ValueKind::Text],
+            $this->showsMoment() => [ValueKind::Date],
             default => ValueKind::cases(),
         };
     }
@@ -136,6 +227,13 @@ final class TextEntry extends Entry
             ...parent::problems(),
             ...$this->formatProblems(),
             ...($this->isUnwrapped && $this->lineClamp !== null ? ['keeps its text on one line, and lineClamp() takes more: keep one of the two.'] : []),
+            ...array_keys(array_filter([
+                'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
+                'has customBlocks(), or a disk of attached images, without html(), which shows them.' => ! $this->isHtml && ($this->customBlocks !== [] || $this->storage !== null),
+                (string) $this->storage?->problem() => $this->storage?->problem() !== null,
+                'shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself.' => ! $this->column instanceof ModelColumn
+                    && $this->storage !== null && $this->storage->problem() === null && ! $this->storage->isPublic(),
+            ])),
         ];
     }
 
@@ -143,7 +241,7 @@ final class TextEntry extends Entry
     {
         return new Schema(
             $base,
-            $this->toFormat($this->column, $this->isUnwrapped ? false : Absent::Property),
+            $this->toFormat($this->column, $this->isUnwrapped ? false : Absent::Property, $this->rendersHtml()),
             iconColor: $this->iconColor ?? Absent::Property,
             iconPosition: $this->iconPosition ?? Absent::Property,
         );

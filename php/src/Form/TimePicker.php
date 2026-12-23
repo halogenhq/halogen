@@ -109,6 +109,11 @@ final class TimePicker extends Field
         ];
     }
 
+    protected function read(string $text): ?string
+    {
+        return self::clock($text);
+    }
+
     protected function toDefault(mixed $value): mixed
     {
         return $this->clean($value);

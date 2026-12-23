@@ -134,7 +134,7 @@ final readonly class Exports
      */
     private function matching(Resource $resource, ListTable $table, ListQuery $list, Selection $asked): Builder
     {
-        $query = ListRecords::matching($resource, $resource->scopedQuery(), $table, $list);
+        $query = ListRecords::matching($resource, ListRecords::listed($resource, $table, $list), $table, $list);
         $name = $query->getModel()->getRouteKeyName();
         $isKey = fn (string $key): bool => Conditions::takesKey($query->getModel(), $name, $key);
         if ($asked->keys !== null) {

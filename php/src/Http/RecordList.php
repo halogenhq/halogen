@@ -6,10 +6,10 @@ namespace Halogen\Http;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Eloquent\Trash;
 use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
-use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
@@ -124,7 +124,7 @@ final class RecordList
     {
         return $this->each(fn (Model $record): array => array_values(array_filter(
             RecordAbility::cases(),
-            fn (RecordAbility $ability): bool => $this->access->allows($this->resource, $ability->value, $record),
+            fn (RecordAbility $ability): bool => ! ($ability === RecordAbility::Delete && Trash::holds($record)) && $this->access->allows($this->resource, $ability->value, $record),
         )));
     }
 
@@ -143,7 +143,7 @@ final class RecordList
         $values = $names === [] ? [] : array_map(fn (ResourceRecord $row): array => array_intersect_key($row->attributes, array_flip($names)), $this->rows());
         $named = array_filter(Arr::flatten($values), is_string(...));
 
-        return IconDrawings::in($this->actions(), array_map(Icon::tryFrom(...), array_values($named))) ?? new Map;
+        return IconDrawings::in($this->actions(), array_map(IconDrawings::icon(...), array_values($named))) ?? new Map;
     }
 
     /**
@@ -252,7 +252,7 @@ final class RecordList
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
     private function fetched(): LengthAwarePaginator|Paginator|CursorPaginator
     {
-        $query = ListRecords::matching($this->resource, $this->records ?? $this->resource->scopedQuery(), $this->table, $this->asked);
+        $query = ListRecords::matching($this->resource, $this->records ?? ListRecords::listed($this->resource, $this->table, $this->asked), $this->table, $this->asked);
         $pagination = $this->table->declared->pagination;
         $perPage = $this->asked->perPage ?? $this->table->declared->defaultPageSize();
 

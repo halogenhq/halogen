@@ -42,7 +42,7 @@ type Props = {
     label?: string;
     // An action run from the menu returns the focus here.
     moreRef?: Ref<HTMLButtonElement>;
-    // The "More" button's height, the small one where the row's controls are small, as in the selection bar.
+    // The "More" button's, a small ghost one where the row's controls are, as in the selection bar.
     size?: 'sm' | 'md';
     // Keeps every item in the "More" menu, whatever the row's room.
     isFolded?: boolean;
@@ -102,7 +102,12 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
                         ref={moreRef}
                         render={
                             size === 'sm' ? (
-                                <Button variant="outline" iconOnly size="sm" className="relative hit-area" />
+                                <Button
+                                    variant="ghost"
+                                    iconOnly
+                                    size="sm"
+                                    className="relative size-control-sm hit-area"
+                                />
                             ) : (
                                 <Button variant="outline" iconOnly className="relative hit-area" />
                             )

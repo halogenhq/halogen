@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use DateTimeInterface;
 use Halogen\Action\ReplicateAction;
 use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\ActivityLog\LoggedEvent;
+use Halogen\Eloquent\Trash;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -25,7 +28,10 @@ use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use LogicException;
+use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -44,6 +50,7 @@ final readonly class RecordWriter
         private TenantOwnership $tenant,
         private FileSaves $files,
         private ActivityRecorder $log,
+        private RelatedItems $items,
     ) {}
 
     /**
@@ -54,29 +61,37 @@ final readonly class RecordWriter
     public function create(Resource $resource, array $attributes, ?Form $form = null): Model
     {
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+        [$record, $linked] = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+            $this->hold($resource);
             if ($resource instanceof ManagedResource) {
-                $this->hold($resource);
                 $this->access->authorizeSave($resource, null);
             }
             $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
-            [$columns, $links] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
-            $record->forceFill([...$columns, ...($resource instanceof ManagedResource ? $resource->foreignKey() : [])]);
+            $attributes = $resource->mutateBeforeCreate($attributes);
+            [$columns, $links, $lists] = $this->split($resource, $attributes);
+            $this->items->authorizeNew($resource, [...$columns, ...$lists]);
+            [$keys] = $this->precede($resource, $record, $lists);
+            $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
-            $record->saveOrFail();
+            $record = $resource->createRecord($record);
+            $record->exists || throw new LogicException($resource::class.'::createRecord() returned a record that it had not saved.');
             $this->tenant->attach($resource, $record);
             if ($resource instanceof ManagedResource) {
-                $resource->join()?->attach($record);
+                $resource->join()?->syncWithoutDetaching($record);
             }
             $this->link($resource, $record, $links);
+            $this->relate($resource, $record, $lists);
             $resource->afterCreate($record);
+            $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
             $this->log->write($resource, LoggedEvent::Created->value, null, $record);
 
-            return $links;
+            return [$record, [...$links, ...self::toldOf($resource, $lists)]];
         });
-        event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+        if ($record->wasRecentlyCreated) {
+            event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+        }
 
         return $record;
     }
@@ -89,11 +104,11 @@ final readonly class RecordWriter
      */
     public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
     {
-        $fields = $this->form->fields($resource, null);
-        // A value that the user doesn't see on the record would show on their copy, and a file is one record's.
-        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload
+        // A value that the user doesn't see on the record would show on their copy, and a file or a related record is one record's.
+        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())
             && $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true)));
-        $values = $this->values->fields($source, $copied);
+        $values = FileSaves::withoutFiles($copied, $this->values->fields($source, $copied));
+        $fields = array_values(array_filter($this->form->fields($resource, null), fn (Field $field): bool => ! $field instanceof RelatedRecord));
         if ($action->mutate !== null) {
             $values = (array) ($action->mutate)($values, $source);
             // The host's closure answers with the dates of the record, and the form checks what a browser sends.
@@ -105,7 +120,7 @@ final readonly class RecordWriter
             }
         }
 
-        return $this->create($resource, $this->form->input($resource, $fields, $values));
+        return $this->create($resource, [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)]);
     }
 
     /**
@@ -122,22 +137,23 @@ final readonly class RecordWriter
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
+            $this->refuseOvertaken($resource, $record, $request);
             $attributes = $this->form->validate($request, $resource, $record, imported: $imported);
             $this->refuseStale($resource, $record, $request);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
-            [$columns, $links] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
-            $record->forceFill($columns);
+            $attributes = $resource->mutateBeforeSave($record, $attributes);
+            [$columns, $links, $lists] = $this->split($resource, $attributes);
+            [$keys, $related] = $this->precede($resource, $record, $lists);
+            $record->forceFill([...$columns, ...$keys]);
             $resource->beforeSave($record);
-            $version = $resource->resolveVersion()?->name();
-            if ($version !== null) {
-                $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
-            }
+            $version = $this->count($resource, $record);
             $record->saveOrFail();
-            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links)];
+            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
             if ($version !== null) {
                 unset($changes[$version]);
             }
             $resource->afterSave($record);
+            $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
             // A save that counts writes a record with no change too.
             $changes = array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) === [] ? [] : $changes;
@@ -156,23 +172,169 @@ final readonly class RecordWriter
     }
 
     /**
+     * Puts a record whose model uses SoftDeletes in the trash, which still holds its files.
+     *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  string|null  $batch  The run that deletes it among others.
      */
     public function delete(Resource $resource, Model $found, ?string $batch = null): void
     {
+        $this->remove($resource, $found, $batch === null ? LoggedEvent::Deleted->value : 'delete', $batch, function (Model $record) use ($resource): bool {
+            $this->access->authorizeRemoval($resource, 'delete', $record);
+            $this->files->delete($resource, $record);
+            $resource->beforeDelete($record);
+            $isDeleted = $record->delete() === true;
+            if ($isDeleted) {
+                $resource->afterDelete($record);
+            }
+
+            return $isDeleted;
+        });
+    }
+
+    /**
+     * Deletes a record of the trash for good. The hooks of a delete ran as it went there.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function forceDelete(Resource $resource, Model $found, ?string $batch = null): void
+    {
+        $this->remove($resource, $found, 'force-delete', $batch, function (Model $record) use ($resource): bool {
+            $this->access->authorizeRemoval($resource, 'force-delete', $record);
+            $this->files->delete($resource, $record);
+
+            return $record->forceDelete() === true;
+        });
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function restore(Resource $resource, Model $found, ?string $batch = null): Model
+    {
+        [$record, $changes] = $found->getConnection()->transaction(function () use ($resource, $found, $batch): array {
+            $record = $this->lock($resource, $found);
+            $before = $this->log->snapshot($resource, $record);
+            $this->access->authorizeRemoval($resource, 'restore', $record);
+            if (! Trash::restore($record)) {
+                throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
+            }
+            $changes = $record->getChanges();
+            $this->tenant->check($resource, $record);
+            $this->log->write($resource, 'restore', $before, $record, $batch);
+
+            return [$record, $changes];
+        });
+        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+
+        return $record;
+    }
+
+    /**
+     * Gives a record back what it held before a run, unless it changed since.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     *
+     * @throws StaleRecord
+     */
+    public function undo(Resource $resource, Undo $undo): Model
+    {
+        $found = $resource->reachedQuery()->whereKey($undo->key)->firstOrFail();
+        if ($undo->previous === null) {
+            return $this->restore($resource, $found);
+        }
+        /** @var array{Model, array<string, mixed>} $saved */
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $undo): array {
+            $record = $this->lock($resource, $found);
+            $this->access->authorizeSave($resource, $record);
+            $before = $this->log->snapshot($resource, $record);
+            if (! hash_equals((string) RecordVersion::of($resource, $record), (string) $undo->version)) {
+                throw $this->conflict($resource, $record);
+            }
+            // As the database held them, past the model's casts.
+            $record->setRawAttributes([...$record->getAttributes(), ...$undo->previous]);
+            $version = $this->count($resource, $record);
+            $record->saveOrFail();
+            $changes = $version === null ? $record->getChanges() : array_diff_key($record->getChanges(), [$version => true]);
+            $this->tenant->check($resource, $record);
+            $this->log->write($resource, LoggedEvent::Updated->value, $before, $record);
+
+            return [$record, $changes];
+        });
+        [$record, $changes] = $saved;
+        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+
+        return $record;
+    }
+
+    /**
+     * Counts a save, where the resource names a column that does.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return string|null The column.
+     */
+    private function count(Resource $resource, Model $record): ?string
+    {
+        $version = $resource->resolveVersion()?->name();
+        if ($version !== null) {
+            $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
+        }
+
+        return $version;
+    }
+
+    /**
+     * Runs what a page of a record saves on its locked row, once the user may still open and save the page.
+     *
+     * @template TResult
+     *
+     * @param  \Halogen\Resource<Model>  $resource  The record's.
+     * @param  Closure(PageResource): TResult  $submit
+     * @return TResult
+     */
+    public function submit(PageResource $page, Resource $resource, Model $found, Closure $submit): mixed
+    {
+        [$record, $changes, $result] = $found->getConnection()->transaction(function () use ($page, $resource, $found, $submit): array {
+            $record = $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+            $held = $page->under($record);
+            $this->access->authorize($held, 'viewAny');
+            $this->access->authorize($held, 'update');
+            $before = $this->log->snapshot($resource, $record);
+            $stored = $record->getRawOriginal();
+            $result = $submit($held);
+            $written = $record->getRawOriginal();
+            $changes = array_filter($written, fn (mixed $value, string $name): bool => ! array_key_exists($name, $stored) || $stored[$name] !== $value, ARRAY_FILTER_USE_BOTH);
+            if ($changes !== [] && $this->count($resource, $record) !== null) {
+                $record->saveOrFail();
+            }
+            $this->tenant->check($resource, $record);
+            $changes = array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) === [] ? [] : $changes;
+            if ($changes !== []) {
+                $this->log->write($resource, LoggedEvent::Updated->value, $before, $record);
+            }
+
+            return [$record, $changes, $result];
+        });
+        if ($changes !== []) {
+            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  string  $event  What the activity log calls it.
+     * @param  Closure(Model): bool  $delete  Runs on the locked row, and is false where a listener of the model stopped it.
+     */
+    private function remove(Resource $resource, Model $found, string $event, ?string $batch, Closure $delete): void
+    {
         try {
-            $record = $found->getConnection()->transaction(function () use ($resource, $found, $batch): Model {
+            $record = $found->getConnection()->transaction(function () use ($resource, $found, $event, $batch, $delete): Model {
                 $record = $this->lock($resource, $found);
                 $before = $this->log->snapshot($resource, $record);
-                $this->access->authorize($resource, 'delete', $record);
-                $this->files->delete($resource, $record);
-                $resource->beforeDelete($record);
-                if ($record->delete() !== true) {
+                if (! $delete($record)) {
                     throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
                 }
-                $resource->afterDelete($record);
-                $this->log->write($resource, $batch === null ? LoggedEvent::Deleted->value : 'delete', $before, null, $batch);
+                $this->log->write($resource, $event, $before, null, $batch);
 
                 return $record;
             });
@@ -190,20 +352,28 @@ final readonly class RecordWriter
     {
         $this->hold($resource);
 
-        return $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+        return $resource->reachedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
     }
 
     /**
-     * Locks the owner of related records before a write of one, and asks for it again. Any other resource has none.
+     * Locks the owner of related records, or the parent of a nested resource's, before a write of one, and asks for it
+     * again. Any other resource has none.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
     public function hold(Resource $resource): void
     {
         if ($resource instanceof ManagedResource) {
-            $owner = $this->lock($resource->holder, $resource->owner);
+            $this->hold($resource->holder);
+            // One in the trash takes no change of what it relates.
+            $owner = $resource->holder->scopedQuery()->whereKey($resource->owner->getKey())->lockForUpdate()->firstOrFail();
             $this->access->authorize($resource->holder, $resource->ability, $owner);
             abort_unless($resource->registered->manager->isVisible($owner), 404);
+        }
+        $parents = $resource->parentResource();
+        $parent = $resource->parentRecord();
+        if ($parents !== null && $parent !== null) {
+            $this->access->authorize($parents, 'view', $parents->scopedQuery()->whereKey($parent->getKey())->lockForUpdate()->firstOrFail());
         }
     }
 
@@ -216,22 +386,146 @@ final readonly class RecordWriter
             return;
         }
 
-        throw new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), $current));
+        throw $this->conflict($resource, $record);
     }
 
     /**
-     * The values of the record's columns, and the keys that each many-to-many field links. An input that no record holds is in neither.
+     * Refuses the values of a related record that another save put another in the place of, before any rule reads them.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     *
+     * @throws StaleRecord
+     */
+    private function refuseOvertaken(Resource $resource, Model $record, Request $request): void
+    {
+        foreach ($this->form->fields($resource, $record) as $field) {
+            $key = $field instanceof RelatedRecord && $field->manager === null && $field->writesOn(Operation::Edit) ? $field->itemForms()[0]->key : null;
+            $sent = $key === null ? null : $request->input("{$field->name()}.{$key}");
+            if ($field instanceof RelatedRecord && is_scalar($sent) && (string) $sent !== RelatedItems::text($this->items->one($record, $field, isLocked: true)?->getKey())) {
+                throw $this->conflict($resource, $record);
+            }
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function conflict(Resource $resource, Model $record): StaleRecord
+    {
+        return new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), RecordVersion::of($resource, $record)));
+    }
+
+    /**
+     * The values of the record's columns, the keys that each many-to-many field links and the items of each list of related
+     * records. An input that no record holds is in none.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
-     * @return array{array<string, mixed>, array<string, list<string>>}
+     * @return array{array<string, mixed>, array<string, list<string>>, array<string, array<array-key, mixed>>}
      */
     private function split(Resource $resource, array $attributes): array
     {
         $attributes = array_diff_key($attributes, array_flip($this->form->inputs($resource)));
         $links = array_intersect_key($attributes, Links::of($resource->resolveForm()->fields));
+        $lists = array_intersect_key($attributes, RelatedItems::of($resource->resolveForm()->fields));
 
-        return [array_diff_key($attributes, $links), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links)];
+        return [array_diff_key($attributes, $links, $lists), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links), array_filter($lists, is_array(...))];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     */
+    private function hand(Resource $resource, Model $record, #[SensitiveParameter] array $attributes): void
+    {
+        $inputs = array_intersect_key($attributes, array_flip($this->form->inputs($resource)));
+        if ($inputs !== []) {
+            $resource->onInputs($record, $inputs);
+        }
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, array<array-key, mixed>>  $lists
+     * @return array<string, array<array-key, mixed>> Those that changed.
+     */
+    private function relate(Resource $resource, Model $record, array $lists): array
+    {
+        $changed = [];
+        foreach (RelatedItems::of($resource->resolveForm()->fields) as $name => $field) {
+            $items = $lists[$name] ?? null;
+            if ($items === null) {
+                continue;
+            }
+            if ($field instanceof RelatedRecord) {
+                /** @var array<string, mixed> $items */
+                if (! $field->isBelongsTo() && $this->items->saveOne($record, $field, $items) !== null) {
+                    $changed[$name] = $items;
+                }
+
+                continue;
+            }
+            /** @var list<array<string, mixed>> $items */
+            if ($this->items->save($record, $field, $items)) {
+                $changed[$name] = $items;
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Writes the related records whose keys the record holds.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, array<array-key, mixed>>  $lists
+     * @return array{array<string, mixed>, array<string, array<array-key, mixed>>} The keys of those that it created, and the values of those that changed.
+     */
+    private function precede(Resource $resource, Model $record, array $lists): array
+    {
+        $keys = $changed = [];
+        foreach (RelatedItems::of($resource->resolveForm()->fields) as $name => $field) {
+            if ($field instanceof RelatedRecord && $field->isBelongsTo() && isset($lists[$name])) {
+                /** @var array<string, mixed> $item */
+                $item = $lists[$name];
+                $created = $this->items->saveOne($record, $field, $item);
+                if ($created !== null) {
+                    [$keys, $changed[$name]] = [[...$keys, ...$created], $item];
+                }
+            }
+        }
+
+        return [$keys, $changed];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, array<array-key, mixed>>  $lists
+     * @return array<string, array<array-key, mixed>>
+     */
+    private static function toldOf(Resource $resource, array $lists): array
+    {
+        $declared = RelatedItems::of($resource->resolveForm()->fields);
+
+        return Arr::map($lists, fn (array $items, string $name): array => RelatedItems::told($declared[$name], $items));
+    }
+
+    /**
+     * The keys of the related records that the form edits with the record. Its copy shares them, also those out of the
+     * user's reach, whose layout the copy hides from them as the record does.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    private function shared(Resource $resource, Model $source, ReplicateAction $action): array
+    {
+        $keys = [];
+        foreach (RelatedItems::of($resource->resolveForm()->fields) as $field) {
+            if ($field instanceof RelatedRecord && $field->isBelongsTo() && ! in_array($field->name(), $action->excluded, true)) {
+                $key = $field->foreignKey();
+                $keys[$key] = $source->getAttribute($key);
+            }
+        }
+
+        return $keys;
     }
 
     /**

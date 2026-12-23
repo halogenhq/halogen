@@ -6,6 +6,7 @@ namespace Halogen\Tests\Parity;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
@@ -29,6 +30,8 @@ use Illuminate\Support\Carbon;
  * @property int $author_id
  * @property string|null $accent_color
  * @property string|null $content
+ * @property string $body
+ * @property list<array<string, mixed>> $blocks
  * @property string|null $icon
  * @property string|null $newsletter_at
  * @property string|null $cover
@@ -52,6 +55,8 @@ final class Post extends Model
     {
         return [
             'tags' => 'array',
+            'credits' => 'array',
+            'blocks' => 'array',
             'published' => 'boolean',
             'featured' => 'boolean',
             'sponsored' => 'boolean',
@@ -64,7 +69,6 @@ final class Post extends Model
             'channels' => 'array',
             'sources' => 'array',
             'links' => 'array',
-            'credits' => 'array',
             'launch_party_at' => 'datetime',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',
@@ -77,6 +81,12 @@ final class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasOne<OpeningTalk, $this> */
+    public function talk(): HasOne
+    {
+        return $this->hasOne(OpeningTalk::class);
     }
 
     /** @return MorphTo<Model, $this> */

@@ -88,11 +88,11 @@ final readonly class ActivityRestoreController
      */
     private function open(string $record, string $entry): array
     {
-        $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
+        $found = RecordQuery::ofRoute($this->resource, $record, isInTrash: false)->firstOrFail();
         abort_unless($this->reader->reads($this->resource, $found), 403);
         $this->access->authorizeSave($this->resource, $found);
         $source = $this->reader->query()->whereKey($entry)
-            ->where('resource', $this->resource->path())->where('record_key', ActivityReader::text($found->getKey()))->firstOrFail();
+            ->where('resource', $this->resource->declaredPath())->where('record_key', ActivityReader::text($found->getKey()))->firstOrFail();
 
         return [$found, ActivityRestore::offered($this->resource, $found, $this->reader->projection($this->resource, $found), $this->access) ?? abort(404), $source];
     }

@@ -61,9 +61,9 @@ final class ActivityListing
     ) {
         $places = $actions = [];
         foreach ([...$resources->all(), ...$resources->pages()] as $resource) {
-            if ($resource->path() !== '' && $recorder->keeps($resource) && $access->allows($resource, 'viewAny')) {
-                $places[$resource->path()] = $resource;
-                $actions[$resource->path()] = $reader->actionsOf($resource);
+            if ($resource->declaredPath() !== '' && $recorder->keeps($resource) && $access->allows($resource, 'viewAny')) {
+                $places[$resource->declaredPath()] = $resource;
+                $actions[$resource->declaredPath()] = $reader->actionsOf($resource);
             }
         }
         $actions[''] = array_merge([], ...array_map($reader->actionsOf(...), array_values([
@@ -195,8 +195,9 @@ final class ActivityListing
             $resource = $this->places[$path];
             $model = new ($resource->model());
             $wanted = array_filter($wanted, fn (string $key): bool => Conditions::takesKey($model, $model->getKeyName(), $key));
-            foreach ($resource->scopedQuery()->whereKey(array_values($wanted))->get() as $record) {
-                if ($this->reader->reads($resource, $record)) {
+            $parent = $resource->resolveParentRelationship()?->name();
+            foreach ($resource->reachedQuery()->with($parent === null ? [] : [$parent])->whereKey(array_values($wanted))->get() as $record) {
+                if ($this->access->reachesParent($resource, $record) && $this->reader->reads($resource, $record)) {
                     $reached[$path][ActivityReader::text($record->getKey())] = $record;
                 }
             }

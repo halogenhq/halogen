@@ -10,6 +10,7 @@ use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Routing\Router;
 
 final class VaultPanelProvider extends PanelProvider
 {
@@ -22,6 +23,7 @@ final class VaultPanelProvider extends PanelProvider
                 ->passkeys()
                 ->provider(Riddle::class)
                 ->requiredFor('hold-the-key'))
-            ->passkeyLogin();
+            ->passkeyLogin()->broadcasting()
+            ->authenticatedRoutes(fn (Router $router) => $router->get('keys.csv', fn (): string => 'key')->name('keys'));
     }
 }

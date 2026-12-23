@@ -16,6 +16,7 @@ use Halogen\Action\HasDefinition;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
+use Halogen\Action\RestoreAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
@@ -24,6 +25,7 @@ use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Table\Lens;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
 
@@ -99,10 +101,24 @@ final readonly class ResourceActions
             && ($action->handler === null ? $action->name === $named->name : $named->handler !== null && $action->handler::class === $named->handler::class));
     }
 
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  class-string  $class
+     */
+    public function placedOnRecord(Resource $resource, string $class): ?BoundAction
+    {
+        $placed = array_merge($this->ofRows($resource)->all(), ...array_map(fn (Closure $page): array => $page()->all(), $this->recordPages($resource)));
+
+        return array_find($placed, fn (BoundAction $action): bool => $action->kind === ActionKind::Record && $action->handler instanceof $class);
+    }
+
     /** @param \Halogen\Resource<*> $resource */
     public function onRecord(Resource $resource, string $name): BoundAction
     {
-        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)]);
+        // The toast of a delete offers it, wherever the resource places it.
+        $restore = $name === 'restore' && $resource->hasTrash() ? [fn (): BoundActions => BoundActions::of([RestoreAction::make()], $resource->model(), $this->container)] : [];
+
+        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$this->lenses($resource, $this->ofRows(...)), ...$restore]);
     }
 
     /**
@@ -141,7 +157,18 @@ final readonly class ResourceActions
             fn (): BoundActions => $this->ofHeader($resource, Page::Create),
             fn (): BoundActions => $this->ofToolbar($resource),
             ...$this->recordPages($resource),
+            ...$this->lenses($resource, $this->ofToolbar(...)),
         ]);
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Closure(\Halogen\Resource<*>): BoundActions  $of
+     * @return list<Closure(): BoundActions>
+     */
+    private function lenses(Resource $resource, Closure $of): array
+    {
+        return array_map(fn (Lens $lens): Closure => fn (): BoundActions => $of($resource->through($lens)), $resource->resolveLenses());
     }
 
     /**

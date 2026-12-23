@@ -145,13 +145,13 @@ As a safeguard, the server refuses more than 500 tags in one field. You may chan
 
 ## Cleaning the tags
 
-If people type characters you don't want to save, you may remove them using :rust[`strip_characters`]:go[`StripCharacters`]. Here `#vip` is saved as `vip`:
+:rust[If people type characters you don't want to save, you may remove them using `strip_characters`. Here `#vip` is saved as `vip`:]:go[If people type characters you don't want to save, you may remove them using `StripCharacters`. Here `#vip` is saved as `vip`:]
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/tags_input/mod.rs#forms/tags-input/11]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/tags-input/admin/customers.go#forms/tags-input/11]{meta='title="admin/customers.go"'}
 
-The input trims the spaces around each tag that the user types. By default, the server trims each tag too, unless your [panel's defaults](fields.md#setting-panel-defaults) turn this off. You may decide it for one field using :rust[`trim` or `without_trim`]:go[`Trim` or `WithoutTrim`], as on a [text input](text-input.md#cleaning-text-before-validation).
+The input trims the spaces around each tag that the user types. By default, the server trims each tag too, unless your [panel's defaults](fields.md#setting-panel-defaults) turn this off. You may decide it for one field using :rust[`trim` or `without_trim`]:go[`Trim` or `WithoutTrim`]:php[`trim` or `withoutTrim`], as on a [text input](text-input.md#cleaning-text-before-validation).
 
 ## Reordering tags
 
@@ -188,6 +188,6 @@ A tags input also has the [methods fields share](fields.md).
 | Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | `minItems`, `maxItems` | Limit the number of tags. |
 | Rules | `tag_rules` | `TagRules` | `tagRules` | Check each tag. |
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Change the limit of 500. |
-| Cleaning | `strip_characters`, `trim`, `without_trim` | `StripCharacters`, `Trim`, `WithoutTrim` |  | Remove characters or surrounding spaces. |
+| Cleaning | `strip_characters`, `trim`, `without_trim` | `StripCharacters`, `Trim`, `WithoutTrim` | `trim`, `withoutTrim` | Remove characters or surrounding spaces. |
 | Order | `reorderable`, `reorderable_with_buttons` | `Reorderable`, `ReorderableWithButtons` | `reorderable`, `reorderableWithButtons` | Move the tags. |
 | Initial value | `default`, `default_with` | `Default`, `DefaultFunc` | `default`, `defaultUsing` | Prefill the create page. |

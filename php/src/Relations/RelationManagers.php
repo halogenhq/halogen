@@ -10,6 +10,7 @@ use Halogen\RelationManager;
 use Halogen\Resource;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
 /**
@@ -84,7 +85,12 @@ final readonly class RelationManagers
         $related ??= $this->container->make(PanelResources::class)->ofModel($registered->related())
             ?? throw new LogicException($registered->manager::class." relates records of {$registered->related()}, and the panel has no resource of them.");
 
-        return new ManagedResource($resource, $registered, $owner, $related, $ability, $isReadOnly);
+        // The records of a nested resource have their pages under the owner that they belong to.
+        $relation = $registered->of($owner);
+        $isParent = $related->parentResource() !== null && $related->parentResource()::class === $resource::class
+            && $relation instanceof HasMany && $relation->getForeignKeyName() === $related->parentLink()?->getForeignKeyName();
+
+        return new ManagedResource($resource, $registered, $owner, $isParent ? $related->under($owner) : $related, $ability, $isReadOnly);
     }
 
     /**

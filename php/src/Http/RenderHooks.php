@@ -9,11 +9,13 @@ use Halogen\HookPage;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
 use Halogen\Schema\RenderHook;
 use Halogen\Schema\RenderHookComponent;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use JsonException;
@@ -40,8 +42,11 @@ final readonly class RenderHooks
     public function __construct(private PanelDefinition $panel, private PanelResources $resources, private ResourceAccess $access) {}
 
     /** @return list<RenderHookComponent> */
-    public function shown(bool $isMember): array
+    public function shown(Request $request, bool $isMember): array
     {
+        $here = $this->resource($request);
+        // A nested resource's pages have the path of their parent.
+        $path = fn (string $class): string => $here !== null && $here::class === $class ? $here->path() : $this->resources->get($class)->declaredPath();
         $shown = [];
         foreach ($this->panel->extensions->hooks as $key => $hook) {
             $resources = $this->resourcesOf($hook);
@@ -54,7 +59,7 @@ final readonly class RenderHooks
                 props: $hook->propsUsing === null ? new Map($hook->props) : null,
                 pages: $hook->pages ?: Absent::Property,
                 propsKey: $hook->propsUsing === null ? Absent::Property : (string) $key,
-                resources: array_map(fn (string $class): string => $this->resources->get($class)->path(), $resources) ?: Absent::Property,
+                resources: array_map($path, $resources) ?: Absent::Property,
             );
         }
 
@@ -116,17 +121,30 @@ final readonly class RenderHooks
         return array_values(array_filter($hook->resources, fn (string $class): bool => isset($this->resources->all()[$class])));
     }
 
+    /** @return \Halogen\Resource<Model>|null What the route is of. */
+    private function resource(Request $request): ?Resource
+    {
+        $route = $request->route();
+        $name = $route instanceof Route ? $route->parameter('resource') : null;
+
+        return is_string($name) ? $this->resources->get($name) : null;
+    }
+
     /** A request may ask for these props in place of a page that would refuse it, so the record is found and checked here. */
     private function page(Request $request): HookPage
     {
-        $route = $request->route();
-        $class = $route instanceof Route ? $route->parameter('resource') : null;
-        $resource = is_string($class) ? $this->resources->all()[$class] ?? null : null;
-        if (! $route instanceof Route || $resource === null) {
+        $resource = $this->resource($request);
+        if ($resource instanceof PageResource) {
+            [$resource, $record] = [$resource->parentResource(), $resource->parentRecord()];
+        } else {
+            $route = $request->route();
+            $key = $route instanceof Route ? $route->parameter('record') : null;
+            // One without its parent is under a record that the user may not view.
+            $record = $resource?->isPlaced() && is_string($key) ? RecordQuery::ofRoute($resource, $key)->first() : null;
+        }
+        if ($resource === null) {
             return new HookPage;
         }
-        $key = $route->parameter('record');
-        $record = is_string($key) ? RecordQuery::ofRoute($resource, $key)->first() : null;
         $opens = $record !== null && ($this->access->allows($resource, 'view', $record) || $this->access->allows($resource, 'update', $record));
 
         return new HookPage($resource::class, $opens ? $record : null);

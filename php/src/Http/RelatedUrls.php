@@ -54,20 +54,23 @@ final readonly class RelatedUrls
     {
         $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
         // What its resource's scope leaves out has no page there.
-        $reached = $resource->scopedQuery()->findMany(array_unique($keys))->getDictionary();
+        $relation = $resource->resolveParentRelationship()?->name();
+        $reached = $resource->scopedQuery()->with($relation === null ? [] : [$relation])->findMany(array_unique($keys))->getDictionary();
         $urls = array_map(fn (Model $one): ?string => $this->page($resource, $one), $reached);
 
         return array_filter(array_map(fn (int|string $key): ?string => $urls[$key] ?? null, $keys));
     }
 
     /**
-     * Where the user opens the record: its page, or else the form that they may save.
+     * Where the user opens the record: its page, or else the form that they may save. A nested resource's is under its
+     * parent's, whose policy answers first.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
     public function page(Resource $resource, Model $record): ?string
     {
         return match (true) {
+            ! $this->access->reachesParent($resource, $record) => null,
             ! $resource->isSimple() && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
             $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
             default => null,

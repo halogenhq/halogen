@@ -106,7 +106,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
-            renderHooks: $this->hooks->shown($isMember) ?: Absent::Property,
+            renderHooks: $this->hooks->shown($request, $isMember) ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
         );
 
@@ -115,6 +115,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
         return [
             ...$props,
+            ...$this->panel->look->props(),
             ...$this->panel->shell,
             ...($isMember ? ['creatableResources' => self::kept('creatableResources', $this->creatable(...))] : []),
             ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => $this->navigation->groups($user))] : []),
@@ -206,7 +207,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $creatable = [];
         foreach ($this->resources->all() as $resource) {
-            if ($this->resourceAccess->allows($resource, 'create')) {
+            if ($resource->isPlaced() && $this->resourceAccess->allows($resource, 'create')) {
                 $creatable[] = new CreatableResource($resource->modelLabel(), $this->resources->url($resource, 'create'));
             }
         }

@@ -45,7 +45,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ActionSchema
 {
-    public function __construct(private ResourceAccess $access, private ResourceActions $actions) {}
+    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -128,9 +128,8 @@ final readonly class ActionSchema
     public function fields(Resource $resource, BoundAction $action): array
     {
         $fields = $resource instanceof ManagedResource && $action->definition instanceof LinkAction ? $resource->linkFields($action->definition) : $action->fields;
-        $seen = array_filter($fields, fn (Field $field): bool => $this->access->shows($resource, $field, null));
 
-        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->lock(), $seen));
+        return $this->fields->seen($resource, $fields, null);
     }
 
     /**
@@ -204,7 +203,9 @@ final readonly class ActionSchema
         $own = $bound->own();
         [$icon, $isDestroying, $isConfirmed] = match (true) {
             ! $shown instanceof BuiltinAction => [null, false, $own->isConfirmed ?? false],
-            $bound->name === 'delete' => [Icon::Trash, true, true],
+            $bound->name === 'delete' => [Icon::Trash, true, ! $this->access->keepsDeleted($resource)],
+            $bound->name === 'force-delete' => [Icon::Trash, true, true],
+            $bound->name === 'restore' => [Icon::RotateCcw, false, false],
             $bound->name === 'replicate' => [Icon::Copy, false, true],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
             $bound->name === 'create' => [Icon::Plus, false, false],

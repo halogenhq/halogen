@@ -17,7 +17,7 @@ use Halogen\Form\Form;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListTables;
-use Halogen\Http\ResourceAccess;
+use Halogen\Http\RecordEntries;
 use Halogen\Http\ResourceSchema;
 use Halogen\Resource;
 use Halogen\Table\Table;
@@ -31,7 +31,7 @@ use function Pest\Laravel\actingAs;
 function samples(): array
 {
     $samples = [];
-    foreach (glob(dirname(__DIR__).'/docs/{forms,tables,infolists,resources}/*.php', GLOB_BRACE) ?: [] as $file) {
+    foreach (glob(dirname(__DIR__).'/docs/{customization,forms,infolists,resources,tables}/*.php', GLOB_BRACE) ?: [] as $file) {
         preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
         foreach ($regions[1] as $id) {
             $samples["{$id} in ".basename($file)] = [$file, $id];
@@ -84,7 +84,7 @@ it('declares what the panel can serve', function (string $file, string $id) {
 it('builds what its preview shows', function (string $file, string $id) {
     // A request makes the panel current, as the fields of related records need.
     actingAs(User::query()->where('email', 'admin@example.com')->firstOrFail())->get('/admin/orders');
-    /** @var array{form?: mixed, resource?: array{form?: mixed, table: array<string, mixed>}, infolist?: mixed} $expected */
+    /** @var array{form?: mixed, resource?: array{form?: mixed, infolist?: mixed, table: array<string, mixed>}, infolist?: mixed, record?: array<string, mixed>} $expected */
     $expected = decoded(json_decode((string) file_get_contents(scene($id))));
     $sample = sample($file, $id);
     $resource = new SampleResource($sample);
@@ -97,7 +97,9 @@ it('builds what its preview shows', function (string $file, string $id) {
     }
 
     if ($sample instanceof Infolist) {
-        expect(decoded($sample->toSchema(app(ResourceAccess::class)->infolist($resource, new ($resource->model()), fn (): array => []))))->toEqual($expected['infolist'] ?? null);
+        // A condition and a button of the record read it.
+        $record = (new ($resource->model()))->forceFill(array_filter($expected['record'] ?? [], is_scalar(...)));
+        expect(decoded(app(RecordEntries::class)->infolist($resource, $sample, $record)->infolist))->toEqual($expected['infolist'] ?? $expected['resource']['infolist'] ?? null);
 
         return;
     }

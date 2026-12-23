@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
@@ -48,6 +49,7 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 use function Pest\Laravel\travel;
+use function Pest\Laravel\withCookie;
 
 uses(LoungeTestCase::class);
 
@@ -65,6 +67,17 @@ function linkIn(MailMessage|Mailable $mail): string
     assert($mail instanceof MailMessage && $mail->actionUrl !== null);
 
     return $mail->actionUrl;
+}
+
+/** @return TestResponse<Response> Of the application's own login, which asks for no password. */
+function social(): TestResponse
+{
+    $ada = Patron::join();
+    // The model would hash an empty one.
+    Patron::query()->update(['password' => '']);
+    Route::middleware('web')->get('/social', fn () => Auth::loginUsingId($ada->id, remember: true) === false ? 'out' : 'in');
+
+    return get('/social')->assertContent('in');
 }
 
 describe('a password reset', function () {
@@ -106,6 +119,7 @@ describe('a password reset', function () {
         $page = get($url)->assertOk();
         propsOf($page, 'AuthResetPasswordProps');
         expect($page->inertiaProps('isExpired'))->toBeFalse()->and($page->inertiaProps('email'))->toBe('ada@example.com');
+        expect($page->inertiaProps('form.components.0'))->toMatchArray(['name' => 'email', 'readOnly' => true, 'required' => false]);
 
         $input = ['token' => $mail->token, 'email' => 'ada@example.com', 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'];
         visits('reset-password', $input)->assertRedirect('/lounge/login');
@@ -373,6 +387,25 @@ describe('a password confirmation', function () {
         actingAs($ada->refresh());
         postJson('/lounge/door/actions/greet')->assertForbidden();
         expect(Greet::$runs)->toBe(0);
+    });
+
+    it('is the login of a user without a password', function () {
+        social();
+        post('/lounge/door/actions/greet')->assertInertiaFlash('toasts.0.title', 'Hello.');
+
+        travel(3)->hours();
+        postJson('/lounge/door/actions/greet')->assertStatus(423);
+        expect(get('/lounge/confirm-password')->inertiaProps('hasPassword'))->toBeFalse();
+    });
+
+    it('is no login that a cookie remembered', function () {
+        $name = Auth::guard()->getRecallerName();
+        withCookie($name, (string) social()->getCookie($name)?->getValue());
+        Session::flush();
+        Auth::forgetGuards();
+
+        get('/lounge/patrons')->assertOk();
+        post('/lounge/door/actions/greet')->assertRedirect('/lounge/confirm-password');
     });
 
     it('is another user\'s no more', function () {

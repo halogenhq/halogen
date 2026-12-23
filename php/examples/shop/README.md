@@ -33,9 +33,11 @@ A page of `docs/` shows a region of a PHP file, between `// #region <id>` and `/
 | Path | What it holds |
 |---|---|
 | `app` | Shop itself. A few pages show its own files |
-| `docs/forms`, `docs/tables`, `docs/resources` | One file for each page. It returns the form or the table of each sample |
-| `docs/app` | The samples that are whole classes, such as a panel, a resource or a policy |
-| `docs/models`, `docs/mail`, `docs/database` | The models, the mail and the tables that only the samples use, with the reader's own migrations in `docs/database/samples` |
+| `docs/actions`, `docs/customization`, `docs/forms`, `docs/infolists`, `docs/panels`, `docs/resources`, `docs/tables`, `docs/widgets` | One file for each page. It returns the form, the table, the infolist, the actions, the notifications or the widgets of each sample |
+| `docs/app` | The samples that are whole classes, such as a panel, a resource, an action or a policy |
+| `docs/plugins` | The Stock alerts and Low stock plugins of the docs |
+| `docs/themes/soft`, `docs/svelte` | A theme and a renderer, each as a package would hold it |
+| `docs/models`, `docs/mail`, `docs/notifications`, `docs/routes`, `docs/database` | The models, the mail, the notifications, the scheduled tasks, the tables and the factories that only the samples use, with the reader's own migrations in `docs/database/samples` |
 
 ## Run the tests
 
@@ -48,6 +50,7 @@ vendor/bin/pest
 The tests start each time from the seed, on SQLite in memory.
 
 - `ConformanceTest` answers the cases of `conformance/http/smoke` and `conformance/http/samples`. `known-missing.json` lists those that PHP doesn't answer yet, each with its task of P78. A listed case that passes fails the run.
-- `SamplesTest` compares each field and column of the docs with its scene in `conformance/previews`.
-- `DocsTest` and `PanelAccessTest` run the samples that are classes.
+- `SamplesTest` compares each field, column and entry of the docs with its scene in `conformance/previews`, and `ActionSamplesTest` each action.
+- `DocsTest` boots the samples that are classes. The other tests run what a page says of them, such as `RelationSamplesTest` for relation managers.
+- `tests/Samples` holds the tests that the docs show.
 - `ShopTest` holds the store's own rules.

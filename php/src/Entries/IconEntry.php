@@ -9,12 +9,14 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Eloquent\ValueKind;
 use Halogen\Form\ShownForm;
 use Halogen\Schema\Absent;
 use Halogen\Schema\EntryBase;
 use Halogen\Schema\IconEntry as Schema;
 use Halogen\Schema\IconSize;
 use Halogen\Support\ShowsIcon;
+use Illuminate\Support\Collection;
 
 final class IconEntry extends Entry
 {
@@ -27,7 +29,7 @@ final class IconEntry extends Entry
     /**
      * Shows the icon that `icons()` gives a value, or that the value names, as `graduation-cap` does.
      *
-     * @param  ModelColumn<*, string|int|bool|BackedEnum>  $column
+     * @param  ModelColumn<*, string|int|bool|BackedEnum|array<mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function make(ModelColumn $column): self
     {
@@ -73,6 +75,12 @@ final class IconEntry extends Entry
         $this->wraps = true;
 
         return $this;
+    }
+
+    // A list shows an icon for each of its items.
+    public function accepts(): array
+    {
+        return $this->isBoolean ? [ValueKind::Boolean] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Json];
     }
 
     protected function draw(EntryBase $base, ShownForm $form): Schema

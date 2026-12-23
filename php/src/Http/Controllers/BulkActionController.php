@@ -16,6 +16,7 @@ use Halogen\Http\Catalog;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
+use Halogen\Http\Undos;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
@@ -42,6 +43,7 @@ final readonly class BulkActionController
         private ActionAnswer $answer,
         private ActionForm $form,
         private ListTables $tables,
+        private Undos $undos,
         private PasswordConfirmation $confirmation,
         private ActionQueue $queue,
         #[RouteParameter('resource')] string $resource,
@@ -71,11 +73,12 @@ final readonly class BulkActionController
 
             return $this->toList();
         }
-        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $this->versions($request));
+        $undo = $bound->undoLog();
+        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $this->versions($request), $undo);
         if ($outcome instanceof ActionResult) {
-            return $this->answer->of($request, $this->resource, $outcome);
+            return $this->answer->of($request, $this->resource, $outcome, $undo);
         }
-        $outcome->toast()->send();
+        ($undo === null ? $outcome->toast() : $this->undos->offer($this->resource, $outcome->toast(), $undo))?->send();
 
         return $this->toList();
     }
@@ -134,7 +137,8 @@ final readonly class BulkActionController
         if (! ListQuery::readsWhole($request, $table)) {
             return null;
         }
-        $query = ListRecords::matching($this->resource, $this->resource->scopedQuery(), $table, ListQuery::read($request, $table));
+        $read = ListQuery::read($request, $table);
+        $query = ListRecords::matching($this->resource, ListRecords::listed($this->resource, $table, $read), $table, $read);
         $key = $query->getModel()->getRouteKeyName();
         $unticked = array_filter($except ?? [], fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one));
         $selected = $query->whereNotIn($query->qualifyColumn($key), $unticked)

@@ -16,6 +16,11 @@ final class OrderPolicy
         return true;
     }
 
+    public function view(User $user, Order $order): bool
+    {
+        return true;
+    }
+
     public function create(User $user): bool
     {
         return true;
@@ -61,4 +66,37 @@ final class OrderPolicy
             : Response::deny('Only an admin cancels unpaid orders.');
     }
     // #endregion resources/pages/1
+
+    public function ship(User $user, Order $order): bool
+    {
+        return $order->status->isOpen();
+    }
+
+    public function refund(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+
+    // #region actions/placing-actions/2
+    public function cancelStale(User $user): Response
+    {
+        return $user->isAdmin()
+            ? Response::allow()
+            : Response::deny('Only an admin cancels orders in bulk.');
+    }
+    // #endregion actions/placing-actions/2
+
+    // #region actions/index/denial-notification
+    public function archive(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+    // #endregion actions/index/denial-notification
+
+    // #region forms/sections/tabs-9
+    public function viewTotal(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+    // #endregion forms/sections/tabs-9
 }

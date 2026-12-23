@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\ActivityLog;
 
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -30,14 +31,13 @@ final readonly class ActivityLog
     {
         $definition = $this->panel($panel);
         $settings = $definition->activityLog ?? throw new LogicException("The [{$definition->id}] panel keeps no activityLog().");
-        /** @var \Halogen\Resource<*> $on */
-        $on = $this->app->make($resource);
+        $on = PanelResources::build($definition, $this->app)[$resource] ?? throw new LogicException("The [{$definition->id}] panel lacks {$resource}.");
         $key = $record->getKey();
         $under = $tenant?->getKey();
         $settings->model::query()->forceCreate([
             'user_id' => $actor === null ? null : (string) $actor,
             'panel' => $definition->id,
-            'resource' => $on->path(),
+            'resource' => $on->declaredPath(),
             'record_key' => is_scalar($key) ? (string) $key : throw new LogicException('A record without a key has no timeline.'),
             'event' => $event,
             'tenant' => is_scalar($under) ? (string) $under : null,

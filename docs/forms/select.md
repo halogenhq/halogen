@@ -275,11 +275,13 @@ If you already know which values to disable, you may pass them to the `disabledO
 
 ### Preventing the same option twice in a repeater
 
-Inside a [repeater](repeater.md), you may want each item to have a different option. The :rust[`distinct_sibling_options`]:go[`DistinctSiblingOptions`] method disables the options that other items have already taken:
+Inside a [repeater](repeater.md), you may want each item to have a different option. The :rust[`distinct_sibling_options`]:go[`DistinctSiblingOptions`]:php[`distinctSiblingOptions`] method disables the options that other items have already taken:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/select.rs#forms/select/distinct-sibling-options]{meta='title="src/admin/resources/customers.rs" preview="Two addresses, the first labelled Home. The open select of the second has Home faded, and offers Work and Warehouse."'}
 
 ::include[../../go/examples/shop/docs/forms/select/admin/customer_forms.go#forms/select/distinct-sibling-options]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/select.php#forms/select/distinct-sibling-options]{meta='title="app/Admin/CustomerResource.php"'}
 
 If two items are submitted with the same option anyway, the later one shows a validation error.
 
@@ -382,7 +384,7 @@ This table lists every method on this page. A select also has the [methods that 
 | List column | `multiple`, `min_items`, `max_items` | `Multiple`, `MinItems`, `MaxItems` | `multiple`, `minItems`, `maxItems` | Declare multiple selection explicitly and bound the count. |
 | Order | `reorderable` | `Reorderable` | `reorderable` | Save the order the user chooses. |
 | Request limit | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Change the 500-value processing limit. |
-| Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | | Disable choices taken by siblings and reject duplicates. |
+| Repeater | `distinct_sibling_options` | `DistinctSiblingOptions` | `distinctSiblingOptions` | Disable choices taken by siblings and reject duplicates. |
 | Search | `searchable`, `search_debounce` | `Searchable`, `SearchDebounce` | `searchable`, `searchDebounce` | Filter labels or set the delay before a search. |
 | Details | `descriptions`, `icons` | `Descriptions`, `Icons`, `EnumIcons` | `descriptions`, `icons` | Explain or illustrate choices. |
 | Unavailable choices | `disabled_options_with` | `DisabledOptionsFunc`, `DisabledOptions` | `disabledOptionsUsing`, `disabledOptions` | Show options the user can't select or save. |

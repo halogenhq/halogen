@@ -41,11 +41,13 @@ import {
 import { ReorderHead, reorderChunk } from '@/components/table/reorder-controls';
 import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
+import { isSelecting } from '@/components/table/selection-strip';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import type { Slot } from '@/hooks/use-slot';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { useFoldedActions, usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
@@ -100,6 +102,10 @@ const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]
 const HEADER =
     'relative z-2 [&_th]:translate-y-(--table-head-offset) [&_th]:bg-card [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
 
+// The selection's bar, over the header but its checkbox, and above the header's own layers.
+const COVER =
+    'absolute start-(--table-head-start) end-0 top-0 z-5 h-(--table-head-height) translate-y-(--table-head-offset)';
+
 const VISIBLE_FROM: Record<ContainerSize, string> = {
     xs: 'hidden @xs:table-cell',
     sm: 'hidden @sm:table-cell',
@@ -126,6 +132,8 @@ type Props = {
     runs: Runs;
     loading: boolean;
     tableRef: RefObject<HTMLTableElement | null>;
+    // Where the selection bar shows, of a list whose records have actions to select them for.
+    bar: Slot | undefined;
     stateOf: RowStateOf;
     // The place of each shown row by row id, which the keyboard moves along.
     rowIndexes: Map<string, number>;
@@ -150,6 +158,7 @@ export function DataTableGrid({
     runs,
     loading,
     tableRef,
+    bar,
     stateOf,
     rowIndexes,
     groupProps,
@@ -163,10 +172,12 @@ export function DataTableGrid({
     // Carries the density and the shadows of the columns that scroll.
     const frame = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLTableSectionElement>(null);
+    const cover = useRef<HTMLDivElement>(null);
+    const headless = !loading && table.getRowModel().rows.length === 0;
     const heading = resource.table.heading;
     const columns = table.getVisibleLeafColumns();
     const { columnPinning } = table.state;
-    useStickyHeader(tableRef, head, rows.selection);
+    useStickyHeader(tableRef, head, cover);
     useScrollEdges(frame, tableRef);
     usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
     const foldKey = JSON.stringify([
@@ -237,6 +248,16 @@ export function DataTableGrid({
             </Suspense>
         ) : null;
 
+    // The selection bar covers the columns' names, which still head their cells for assistive technology, so the focus
+    // skips their controls meanwhile.
+    const uncovered = (control: (tabIndex?: number) => ReactNode) =>
+        bar ? (
+            <WithSnapshot source={rows.selection} select={isSelecting}>
+                {(selecting) => control(selecting ? -1 : undefined)}
+            </WithSnapshot>
+        ) : (
+            control()
+        );
     const headCell = (header: ColumnHeader, rowSpan?: number) => {
         const column = schemaColumns.get(header.column.id);
         const direction = header.column.getIsSorted();
@@ -247,23 +268,26 @@ export function DataTableGrid({
             </span>
         );
         const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
-            <Button
-                variant="ghost"
-                size="sm"
-                // The button's padding and border are the cell's padding, which its margin takes back, so its label lines
-                // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
-                // its arrows before it, so it lines up with the values' end whether the arrows show or not.
-                className={cn(
-                    'px-1.75',
-                    column?.alignment === 'end' ? '-me-2 flex-row-reverse' : '-ms-2',
-                    direction && 'text-foreground',
-                )}
-                onClick={header.column.getToggleSortingHandler()}
-            >
-                <table.FlexRender header={header} />
-                <SortIcon direction={direction} />
-                {level}
-            </Button>
+            uncovered((tabIndex) => (
+                <Button
+                    tabIndex={tabIndex}
+                    variant="ghost"
+                    size="sm"
+                    // The button's padding and border are the cell's padding, which its margin takes back, so its label lines
+                    // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
+                    // its arrows before it, so it lines up with the values' end whether the arrows show or not.
+                    className={cn(
+                        'px-1.75',
+                        column?.alignment === 'end' ? '-me-2 flex-row-reverse' : '-ms-2',
+                        direction && 'text-foreground',
+                    )}
+                    onClick={header.column.getToggleSortingHandler()}
+                >
+                    <table.FlexRender header={header} />
+                    <SortIcon direction={direction} />
+                    {level}
+                </Button>
+            ))
         ) : direction ? (
             // The list's own order may start with a column that the user can't sort by.
             <span
@@ -284,6 +308,7 @@ export function DataTableGrid({
                 key={header.id}
                 rowSpan={rowSpan}
                 data-column={column ? header.column.id : undefined}
+                data-select-head={header.column.id === SELECT ? '' : undefined}
                 {...pinnedProps(header.column)}
                 className={cn(
                     'text-muted-foreground',
@@ -302,7 +327,9 @@ export function DataTableGrid({
                     {content}
                     {column?.headerTooltip && (
                         <Suspense failed={null}>
-                            <HeaderTooltip text={column.headerTooltip} />
+                            {uncovered((tabIndex) => (
+                                <HeaderTooltip text={column.headerTooltip!} tabIndex={tabIndex} />
+                            ))}
                         </Suspense>
                     )}
                 </Fixed>
@@ -388,6 +415,14 @@ export function DataTableGrid({
             >
                 {!startEdge && <ScrollShadow side="start" />}
                 {!endEdge && <ScrollShadow side="end" />}
+                {bar && (
+                    <div
+                        ref={cover}
+                        className={cn('flex border-b bg-card px-2 has-[>:empty]:hidden', headless ? 'h-10' : COVER)}
+                    >
+                        <div ref={bar.ref} className="flex min-w-0 flex-1" />
+                    </div>
+                )}
                 <Table
                     ref={tableRef}
                     aria-busy={loading}
@@ -400,12 +435,7 @@ export function DataTableGrid({
                     {/* Without rows, the empty state stands alone: a header of every column would only widen the table. */}
                     {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
                     its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
-                    <TableHeader
-                        ref={head}
-                        data-halogen-table-header=""
-                        hidden={!loading && table.getRowModel().rows.length === 0}
-                        className={HEADER}
-                    >
+                    <TableHeader ref={head} data-halogen-table-header="" hidden={headless} className={HEADER}>
                         {grouped && (
                             <TableRow className="hover:bg-transparent">
                                 {reordering && <ReorderHead rowSpan={2} />}

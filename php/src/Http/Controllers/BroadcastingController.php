@@ -6,6 +6,7 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Broadcasting\Channels;
 use Halogen\Broadcasting\ReverbServer;
+use Halogen\Http\NestedResources;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\SharedPanel;
@@ -14,10 +15,14 @@ use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Schema\PresenceMember;
+use Halogen\Table\Lens;
+use Halogen\Table\Table;
 use Halogen\Tenancy\CurrentTenant;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Broadcasting\Factory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -30,7 +35,7 @@ use Illuminate\Support\Str;
  */
 final readonly class BroadcastingController
 {
-    public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelResources $resources, private ResourceAccess $access, private CurrentTenant $tenant) {}
+    public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelResources $resources, private NestedResources $nested, private ResourceAccess $access, private CurrentTenant $tenant) {}
 
     public function __invoke(Request $request, Factory $broadcasting, SharedPanel $shared): JsonResponse
     {
@@ -61,24 +66,26 @@ final readonly class BroadcastingController
         }
 
         return $name === $channels->navigation()
+            || $this->lists($name, $channels)
             || $this->listsAny($name, $channels)
             || $this->opensRecord($name);
     }
 
-    /** Whether the user lists the records of a resource whose list follows the channel. */
+    /** Whether the user lists the records of a resource, one of whose lists follows the application's own channel. */
     private function listsAny(string $name, Channels $channels): bool
     {
         return array_any($this->resources->all(), function (Resource $resource) use ($name, $channels): bool {
-            $followed = array_map(fn (array $event): string => $channels->host($event[1]), $resource->resolveTable()->liveEvents);
+            $tables = [$resource->resolveTable(), ...array_map(fn (Lens $lens): Table => $lens->resolveTable(), $resource->resolveLenses())];
+            $followed = array_map(fn (array $event): string => $channels->host($event[1]), array_merge(...array_map(fn (Table $table): array => $table->liveEvents, $tables)));
 
-            return in_array($name, [$channels->resource($resource->path()), ...$followed], true) && $this->access->allows($resource, 'viewAny');
+            return in_array($name, $followed, true) && $this->access->allows($resource, 'viewAny');
         });
     }
 
     private function opensRecord(string $name): bool
     {
         $channels = $this->channels();
-        $resource = $channels === null ? null : array_find($this->resources->all(), fn (Resource $resource): bool => str_starts_with($name, $channels->resource($resource->path()).'.'));
+        $resource = $channels === null ? null : $this->resourceOf($name, $channels);
         if ($channels === null || $resource === null) {
             return false;
         }
@@ -87,6 +94,24 @@ final readonly class BroadcastingController
         $record = $channels->record($resource->path(), $key) === $name ? RecordQuery::whereKeyIs($query, $query->getModel()->getKeyName(), $key)->first() : null;
 
         return $record instanceof Model && ($this->access->allows($resource, 'view', $record) || $this->access->allows($resource, 'update', $record));
+    }
+
+    private function lists(string $name, Channels $channels): bool
+    {
+        $resource = $this->resourceOf($name, $channels);
+
+        return $resource !== null && $channels->resource($resource->path()) === $name && $this->access->allows($resource, 'viewAny');
+    }
+
+    /** @return \Halogen\Resource<Model>|null A nested one is under the parent that the channel names, which the user may view. */
+    private function resourceOf(string $name, Channels $channels): ?Resource
+    {
+        $slug = $channels->slugOf($name);
+        try {
+            return $slug === null ? null : $this->nested->at($slug);
+        } catch (AuthorizationException|ModelNotFoundException) {
+            return null;
+        }
     }
 
     /** Null at the panel's own endpoint where it has tenants, which authorizes the user's channel alone. */

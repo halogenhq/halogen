@@ -6,6 +6,7 @@ namespace Halogen\Support;
 
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\I18n\Timezone;
@@ -135,7 +136,7 @@ trait FormatsText
     /** An amount in the currency of an ISO 4217 code. */
     public function money(string $currency): static
     {
-        $this->numeric = new NumberFormat(currency: $currency);
+        $this->numeric = new NumberFormat(currency: $currency, decimalPlaces: $this->numeric->decimalPlaces ?? Absent::Property);
 
         return $this;
     }
@@ -143,7 +144,7 @@ trait FormatsText
     /** A number in the page's locale. */
     public function numeric(?int $decimalPlaces = null): static
     {
-        $this->numeric = new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property);
+        $this->numeric = new NumberFormat(currency: $this->numeric->currency ?? Absent::Property, decimalPlaces: $decimalPlaces ?? Absent::Property);
 
         return $this;
     }
@@ -359,11 +360,30 @@ trait FormatsText
         return array_keys(array_filter([
             'has a limitList() of no values.' => $this->listLimit !== null && $this->listLimit < 1,
             'has expandableLimitedList() without a limitList().' => $this->isExpandable && $this->listLimit === null,
+            'shows a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && $this->showsDay(),
         ]));
     }
 
+    // A text may hold the time of day that a TimePicker writes.
+    private function showsMoment(): bool
+    {
+        return $this->timezone !== null || $this->dateStyle !== null || $this->dateTooltip !== null
+            || in_array($this->format, [DateFormat::Date, DateFormat::DateTime, DateFormat::Since], true);
+    }
+
+    private function showsDay(): bool
+    {
+        $of = $this->column;
+
+        return match (true) {
+            $of instanceof ModelColumn => ModelCast::isDay($of->cast()),
+            $of instanceof RelatedColumn && $of->relationType() !== null => ModelCast::isDay(ModelCast::of($of->holder(), $of->name())),
+            default => false,
+        };
+    }
+
     /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $of */
-    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of, bool|Absent $wrap): TextFormat
+    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of, bool|Absent $wrap, bool $isHtml = false): TextFormat
     {
         return new TextFormat(
             badge: $this->isBadge ?: Absent::Property,
@@ -376,6 +396,7 @@ trait FormatsText
             expandableLimitedList: $this->isExpandable ?: Absent::Property,
             fontFamily: $this->fontFamily ?? Absent::Property,
             format: $this->format ?? Absent::Property,
+            html: $isHtml ?: Absent::Property,
             icon: $this->icon ?? Absent::Property,
             labels: ByValue::of($of, $this->labels, fn (mixed $value, string $label) => new ValueLabel($label, $value)),
             limit: $this->limit ?? Absent::Property,

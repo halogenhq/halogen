@@ -7,11 +7,13 @@ namespace Halogen;
 use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\ActivityLog\ActivityLogSettings;
+use Halogen\Appearance\Look;
 use Halogen\Form\FormDefaults;
 use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
+use Halogen\Plugins\PanelPlugins;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
@@ -69,12 +71,27 @@ final readonly class PanelDefinition
         public GlobalSearchSettings $globalSearch,
         public ?ActivityLogSettings $activityLog,
         public array $widgets,
+        public PanelPlugins $plugins,
+        public Look $look,
         public bool $isBroadcasting,
     ) {}
 
     public function info(): PanelInfo
     {
         return new PanelInfo($this->id, $this->path, $this->guard, $this->tenant, $this->resources, $this->pages);
+    }
+
+    /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */
+    public function packages(): array
+    {
+        $packages = array_map(fn (Theme $theme): string => $theme->directory, $this->look->presets);
+        foreach ($this->assetModules as $module) {
+            if ($module->directory !== null) {
+                $packages[$module->namespace()] = $module->directory;
+            }
+        }
+
+        return $packages;
     }
 
     public function url(string $path = ''): string

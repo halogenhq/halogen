@@ -86,7 +86,7 @@ When your application starts, Halogen checks everything you registered. If a lin
 The test that the installer writes checks everything you registered. If a field takes a column that its table doesn't have, for example, the test fails with a message that tells you what to fix. Your team never meets the mistake.
 :::
 
-This is the panel of our example store, :rust[with its logo, its sidebar groups and its resources:]:go[with its logo, its sidebar groups and its resources:]:php[with its resources:]
+This is the panel of our example store, :rust[with its logo, its sidebar groups and its resources:]:go[with its logo, its sidebar groups and its resources:]:php[with its resources and its dashboard:]
 
 ::include[../../rust/examples/shop/docs/panels/src/index.rs#panels/index/1]{meta='title="src/admin/mod.rs"'}
 

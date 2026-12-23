@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\FormAction;
@@ -47,6 +48,7 @@ final readonly class FormStateController
         private ResourceAccess $access,
         private RecordForm $form,
         private LiveForm $live,
+        private PasswordConfirmation $confirmation,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -68,6 +70,7 @@ final readonly class FormStateController
         $handler = $bound?->handler;
         abort_if($bound === null || ! $handler instanceof FormAction, 404);
         $this->access->authorizeAction($this->resource, $bound, $record);
+        $this->confirmation->checkAction($request, $bound);
         $throttle->attempt($this->resource, $bound, $record);
 
         $state = $this->live->state($request, $this->resource, $seen, $operation);

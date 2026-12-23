@@ -69,6 +69,8 @@ final class Definition extends Modal
 
     public private(set) bool $isDownload = false;
 
+    public private(set) bool $isUndoable = false;
+
     public private(set) bool $isAtomic = false;
 
     public private(set) bool $isQueued = false;
@@ -127,7 +129,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isPasswordConfirmed && ! $this->isVersioned && ! $this->isDownload && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && ! $this->isUndoable && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
@@ -284,6 +286,17 @@ final class Definition extends Modal
         return $this;
     }
 
+    /**
+     * Offers an undo in the toast of a run, which gives each record the columns that the run changed back, unless the record
+     * changed since. Say so only of an action that changes nothing beside its records' columns.
+     */
+    public function undoable(): static
+    {
+        $this->isUndoable = true;
+
+        return $this;
+    }
+
     /** Lets a record's action answer with `ActionResult::download()`. */
     public function downloads(): static
     {
@@ -414,14 +427,21 @@ final class Definition extends Modal
     public function optimistic(Closure $patch): static
     {
         $this->optimistic = $patch;
+        $this->optimisticOf = null;
 
         return $this;
     }
 
-    /** @param Closure(TModel, Columns<TModel>): RowPatch $patch */
+    /**
+     * As `optimistic()`, from what the record holds. The server refuses one that changed since, as `requiresVersion()` has it.
+     *
+     * @param  Closure(TModel, Columns<TModel>): RowPatch  $patch
+     */
     public function optimisticUsing(Closure $patch): static
     {
+        $this->optimistic = null;
         $this->optimisticOf = $patch;
+        $this->isVersioned = true;
 
         return $this;
     }

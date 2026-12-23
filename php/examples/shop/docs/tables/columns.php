@@ -80,4 +80,9 @@ return [
         TextColumn::make($customer->email)->urlUsing(fn (Customer $customer): string => "mailto:{$customer->email}"),
         // #endregion tables/column-basics/18
     ]),
+    'tables/column-basics/19' => Table::make([
+        // #region tables/column-basics/19
+        TextColumn::relationship($order->customer->name)->urlToRelated()->openUrlInNewTab(),
+        // #endregion tables/column-basics/19
+    ]),
 ];

@@ -8,15 +8,22 @@ use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ExportAction;
 use Halogen\Action\ExportBulkAction;
+use Halogen\Action\ForceDeleteAction;
+use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
 use Halogen\Action\PageAction;
+use Halogen\Action\RestoreAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
+use Halogen\Eloquent\Trash;
 use Halogen\Entries\ShownInfolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Field;
@@ -51,7 +58,20 @@ final readonly class ResourceAccess
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
         if ($resource instanceof PageResource) {
-            return $this->gate->inspect($resource->abilityFor($ability), $resource->abilityModel() ?? []);
+            $asked = $resource->abilityFor($ability);
+            $record = $resource->parentRecord();
+            $holder = $resource->parentResource();
+
+            if ($record === null || $holder === null) {
+                return $this->gate->inspect($asked, $resource->abilityModel() ?? []);
+            }
+            $answer = $this->ofRecord($holder, $record, $asked);
+            $locked = $ability === 'update' && $answer->allowed() ? $holder->formLocked($record) : null;
+
+            return $locked === null ? $answer : Response::deny($locked);
+        }
+        if ($ability === 'create' && ! $resource->hasCreatePage()) {
+            return Response::deny();
         }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
@@ -60,10 +80,38 @@ final readonly class ResourceAccess
         return $this->gate->inspect($ability, $record ?? $resource->model());
     }
 
+    /**
+     * What a page of the record asks for, beside the record's `view`.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function ofRecord(Resource $resource, Model $record, string $asked): Response
+    {
+        $view = $this->inspect($resource, 'view', $record);
+
+        return $view->denied() || $asked === 'view' ? $view : $this->gate->inspect($asked, $record);
+    }
+
     /** @param Resource<*> $resource */
     public function allows(Resource $resource, string $ability, ?Model $record = null): bool
     {
         return $this->inspect($resource, $ability, $record)->allowed();
+    }
+
+    /**
+     * Whether the user may view the record that a nested resource's is under, as each of its pages asks. Any other has none.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function reachesParent(Resource $resource, Model $record): bool
+    {
+        $parents = $resource->parentResource();
+        if ($parents === null) {
+            return true;
+        }
+        $parent = $resource->parentOf($record);
+
+        return $parent !== null && $this->allows($parents, 'view', $parent);
     }
 
     /** @param Resource<*> $resource */
@@ -146,6 +194,8 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
+        $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
+
         return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
     }
@@ -307,8 +357,51 @@ final readonly class ResourceAccess
             // Each record of a link is asked about as it links.
             $shown instanceof LinkAction => Response::allow(),
             $action->isBuiltin('edit'), $action->isBuiltin('detach'), $action->isBuiltin('dissociate') => $this->inspect($resource, 'update', $record),
+            $shown instanceof DeleteAction, $shown instanceof DeleteBulkAction, $shown instanceof RestoreAction, $shown instanceof RestoreBulkAction,
+            $shown instanceof ForceDeleteAction, $shown instanceof ForceDeleteBulkAction => $this->removes($resource, $action->name, $record),
             default => $this->inspect($resource, $action->name, $record),
         };
+    }
+
+    /**
+     * Refuses a delete, a restore or a delete for good that the user may not run on the record.
+     *
+     * @param  Resource<*>  $resource
+     * @param  string  $action  The built-in one's name.
+     */
+    public function authorizeRemoval(Resource $resource, string $action, Model $record): void
+    {
+        $this->removes($resource, $action, $record)->authorize();
+    }
+
+    /** @param Resource<*> $resource */
+    public function mayRestore(Resource $resource, Model $record): bool
+    {
+        return $this->removes($resource, 'restore', $record)->allowed();
+    }
+
+    /**
+     * Whether a record that the user deletes is theirs to take back, so that a delete needs no confirmation.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function keepsDeleted(Resource $resource): bool
+    {
+        return $resource->model()::isSoftDeletable() && $this->hasMethod($resource->model(), 'restore');
+    }
+
+    /**
+     * A record goes to the trash once, and only from there back or for good.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function removes(Resource $resource, string $action, ?Model $record): Response
+    {
+        if ($record === null || Trash::holds($record) === ($action === 'delete')) {
+            return Response::deny();
+        }
+
+        return $this->inspect($resource, $action === 'force-delete' ? 'forceDelete' : $action, $record);
     }
 
     /** @param Resource<*> $resource */

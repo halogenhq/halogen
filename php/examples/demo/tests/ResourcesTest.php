@@ -304,6 +304,7 @@ it("shows a post's pages as tabs, and its header without them", function () {
             ['label' => 'Edit', 'url' => "/admin/forge/posts/{$post->id}/edit", 'icon' => 'pencil', 'isActive' => $page === 'edit'],
             ['label' => 'Comments', 'url' => "/admin/forge/posts/{$post->id}/comments", 'icon' => 'message-square', 'isActive' => false],
             ['label' => 'Tags', 'url' => "/admin/forge/posts/{$post->id}/tags", 'icon' => 'tags', 'isActive' => false],
+            ['label' => 'SEO preview', 'url' => "/admin/forge/posts/{$post->id}/seo-preview", 'icon' => 'search', 'isActive' => false],
         ])
         ->where('headerActions', fn (Collection $actions) => ! $actions->pluck('name')->contains($page === 'view' ? 'edit' : 'view'));
 
@@ -324,7 +325,7 @@ it('shows each reader the facts of a post that they may see', function (Role $ro
     actingAs(persona($role));
 
     $record = (array) get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record');
-    expect([array_key_exists('fee', $record), $record['user__name'], array_key_exists('content', $record)])->toBe([$shown[0], $shown[1] ? $post->user?->name : null, false]);
+    expect([array_key_exists('fee', $record), $record['user__name'], array_key_exists('content', $record)])->toBe([$shown[0], $shown[1] ? $post->user?->name : null, true]);
 })->with([
     'an admin' => [Role::Admin, [true, true]],
     // A moderator has no staff list, which the author's name belongs to.
@@ -362,9 +363,9 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
     $groups = $page->inertiaProps('panel.navigation');
 
     expect(array_map(fn (array $group): array => [$group['label'], ...array_column($group['items'], 'label')], $groups))->toBe([
-        ['Newsroom', 'Posts', 'New post', 'Comments'],
+        ['Newsroom', 'Posts', 'Archived posts', 'New post', 'Comments'],
         ['Events', 'Meetups', 'Venues'],
         ['Audience', 'Overview', 'Subscribers', 'Issues'],
-        ['Administration', 'Staff', 'Website', 'Analytics'],
+        ['Administration', 'Staff', 'Website', 'Analytics', 'Search Console'],
     ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories');
 });

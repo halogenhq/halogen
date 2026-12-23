@@ -112,32 +112,56 @@ In a panel that is [open to guests](authorization.md#guest-access), :rust[`view_
 
 A page of your own asks two questions: who may open it, and who may save its form.
 
+:::rust
 | Page | Open | Save |
 |---|---|---|
-| [Page with a form](../panels/custom-pages.md#access) | :rust[`policy`]:go[The function you pass to `NewPage`] | :rust[`authorize_submit`]:go[`SubmitFor`] |
-| [Page of a record](../resources/record-pages.md) | :rust[`policy`]:go[`VisibleFor`], after the resource's own check | :rust[`authorize_submit`]:go[`SubmitFor`] |
-| [Page with your own component](../panels/custom-pages.md) | :rust[`authorize`]:go[`Authorize`] | :rust[`authorize`]:go[`Authorize`] of each handler |
-| [Dashboard](../widgets/dashboards.md) | :rust[`authorize`]:go[`VisibleFor`] | |
+| [Page with a form](../panels/custom-pages.md#access) | `policy` | `authorize_submit` |
+| [Page of a record](../resources/record-pages.md) | `policy`, after the resource's own check | `authorize_submit` |
+| [Page with your own component](../panels/custom-pages.md) | `authorize` | `authorize` of each handler |
+| [Dashboard](../widgets/dashboards.md) | `authorize` | |
+:::
 
-To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users] who are refused don't see the page in the sidebar.
+:::go
+| Page | Open | Save |
+|---|---|---|
+| [Page with a form](../panels/custom-pages.md#access) | The function you pass to `NewPage` | `SubmitFor` |
+| [Page of a record](../resources/record-pages.md) | `VisibleFor`, after the resource's own check | `SubmitFor` |
+| [Page with your own component](../panels/custom-pages.md) | `Authorize` | `Authorize` of each handler |
+| [Dashboard](../widgets/dashboards.md) | `VisibleFor` | |
+:::
 
-To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]. If you leave it out, everyone who may open the page may save it. On the page of a record, the default is the users who may edit the record. A user who may open the page but not save it sees the form without being able to change it.
+:::php
+| Page | Open | Save |
+|---|---|---|
+| [Page with a form](../panels/custom-pages.md#access) | `ability` | `submitAbility` |
+| [Page with your own component](../panels/custom-pages.md) | `ability` | A check in each handler |
+:::
+
+To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users]:php[its `ability`. The policy of the model in `abilityModel` answers it, or a gate if the page names no model. Users] who are refused don't see the page in the sidebar.
+
+To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`]. If you leave it out, everyone who may open the page may save it. :rust[On the page of a record, the default is the users who may edit the record.]:go[On the page of a record, the default is the users who may edit the record.] A user who may open the page but not save it sees the form without being able to change it.
 
 A handler only runs for a user who may also open the page. The pages linked in the table show an example of each.
 
-A page with a discussion names its moderators with :rust[`moderate_discussion`]:go[`ModerateDiscussionFor`].
+:::rust
+A page with a discussion names its moderators with `moderate_discussion`.
+:::
+
+:::go
+A page with a discussion names its moderators with `ModerateDiscussionFor`.
+:::
 
 ## Access to actions
 
-An [action](../actions/index.md) asks its own :rust[`authorize`]:go[`Authorize`] method, not the resource's policy. The method receives the user and what the action works on:
+An [action](../actions/index.md) :rust[asks its own `authorize` method, not the resource's policy. The method receives the user and what the action works on:]:go[asks its own `Authorize` method, not the resource's policy. The method receives the user and what the action works on:]:php[names an ability in its `ability` method, and Halogen asks the policy for it. The policy's method receives the user and what the action works on:]
 
 - An action on a row, or on a selection, receives each record.
-- An action in a form receives the record, or :rust[`None`]:go[`nil`] on the Create page.
+- An action in a form receives the record:rust[, or `None` on the Create page.]:go[, or `nil` on the Create page.]:php[. On the Create page there is none, so an ability that takes a record keeps the action off that page.]
 - An action of a page, a resource or the panel has no record.
 
-:rust[Which trait you implement decides this:]
-
 :::rust
+Which trait you implement decides this:
+
 | Where the action is | Trait |
 |---|---|
 | A row | `Action` |
@@ -150,11 +174,28 @@ An [action](../actions/index.md) asks its own :rust[`authorize`]:go[`Authorize`]
 | The rows, selections or lists of many resources | `PanelRecordAction`, `PanelBulkAction`, `PanelResourceAction` |
 :::
 
-The built-in actions, such as Edit and Delete, already ask the policy. If your own action needs the same answer, ask the policy too. This one empties the notes of an order, for the users who may edit it:
+:::php
+Which class you extend decides this:
+
+| Where the action is | Class |
+|---|---|
+| A row | `Action` |
+| A selection, one record at a time | `BulkAction` |
+| A selection, all records together | `BulkCollectionAction` |
+| A form | `FormAction` |
+| A list, without a record | `ResourceAction` |
+| A page of your own, or the user menu | `PageAction` |
+
+An action without a record asks the policy of the resource's model. A `PageAction` names the model in `abilityModel`.
+:::
+
+The built-in actions, such as Edit and Delete, already ask the policy. If your own action needs the same answer, :rust[ask the policy too]:go[ask the policy too]:php[name the same ability]. This one empties the notes of an order, for the users who may edit it:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/reuse]{meta='title="src/admin/actions/clear_notes.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/clear_notes.go#users-and-access/policies/reuse]{meta='title="admin/clear_notes.go"'}
+
+::include[../../php/examples/shop/docs/app/Policies/Reuse/ClearNotes.php#users-and-access/policies/reuse]{meta='title="app/Admin/Actions/ClearNotes.php"'}
 
 :::rust
 The `check` method of a resource asks for one record. Use `check_create` to ask whether a user may create one, and `check_export` whether they may export the list.
@@ -208,8 +249,8 @@ These depend on what the resource offers:
 | View | `view` | `View` | `view` | Users who may edit may read. |
 | Copy | `replicate` | `Replicate` |  | Users who may read a record and create one may copy it. They always need both. |
 | History | `view_activity` | `ViewActivity` |  | Users who may read may see it. |
-| Export | `export` | `Export` |  | Users who may list may export. They always need the list. |
-| Import | `import` | `Import` |  | Users who may create may import. If it only updates, users who may list may. |
+| Export | `export` | `Export` | `export` | Users who may list may export. They always need the list. |
+| Import | `import` | `Import` | `import` | Users who may create may import. If it only updates, users who may list may. |
 | Sharing views | `share_views` | `ShareViews` |  | Nobody. |
 | Writing | `discuss` | `Discuss` |  | Users who may read may write. |
 | Moderating | `moderate_discussion` | `ModerateDiscussion` |  | Nobody. |

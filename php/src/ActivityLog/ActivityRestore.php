@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\ActivityLog;
 
+use Halogen\Eloquent\Trash;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
 use Halogen\Http\Catalog;
 use Halogen\Http\Links;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -30,13 +33,13 @@ final readonly class ActivityRestore
     private function __construct(private Resource $resource, private Model $record, private ActivityProjection $projection) {}
 
     /**
-     * Null where the resource isn't restorable, the record is locked or the user may not update it.
+     * Null where the resource isn't restorable, the record is locked or in the trash, or the user may not update it.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
     public static function offered(Resource $resource, Model $record, ActivityProjection $projection, ResourceAccess $access): ?self
     {
-        return $resource->isRestorable() && $resource->formLocked($record) === null && $access->allows($resource, 'update', $record)
+        return $resource->isRestorable() && ! Trash::holds($record) && $resource->formLocked($record) === null && $access->allows($resource, 'update', $record)
             ? new self($resource, $record, $projection)
             : null;
     }
@@ -55,8 +58,8 @@ final readonly class ActivityRestore
         return match (true) {
             $field === null || $field->isInput() && ! $field->isWriteOnly() => 'not_kept',
             $field->isWriteOnly(), $change?->masked === true, ActivityRecorder::isSecret($this->record, $name) => 'secret',
-            $field instanceof FileUpload => 'file',
-            isset(Links::of([$field])[$name]) => 'relation',
+            array_any(iterator_to_array(FormTree::declared([$field])), fn (Field $one): bool => $one instanceof FileUpload) => 'file',
+            isset(Links::of([$field])[$name]), isset(RelatedItems::of([$field])[$name]) => 'relation',
             ! ($this->projection->fields[$name] ?? null)?->writesOn(Operation::Edit) => 'forbidden',
             ! self::keepsEarlier($entry) || $change === null || $change->component === Absent::Property => 'not_kept',
             default => null,

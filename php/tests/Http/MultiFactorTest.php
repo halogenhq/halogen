@@ -10,9 +10,14 @@ use Halogen\Events\SecondFactorChanged;
 use Halogen\Events\SecondFactorFailed;
 use Halogen\Testing\FakeAuthenticator;
 use Halogen\Tests\Fixtures\Vault\Keeper;
+use Halogen\Tests\Fixtures\Vault\ProfilePage;
 use Halogen\Tests\VaultTestCase;
+use Halogen\Transfers\Origin;
+use Halogen\Transfers\PanelSession;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +25,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -38,6 +44,7 @@ use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\travel;
 use function Pest\Laravel\withHeaders;
+use function Pest\Laravel\withSession;
 
 uses(VaultTestCase::class);
 
@@ -328,6 +335,16 @@ describe('setting an app up', function () {
 });
 
 describe('a confirmation', function () {
+    it("isn't the application's own login of who has a second factor and no password", function () {
+        $ada = keeper();
+        Keeper::query()->update(['password' => '']);
+        Route::middleware('web')->get('/social', fn () => Auth::loginUsingId($ada->id) === false ? 'out' : 'in');
+        get('/social')->assertContent('in');
+        withSession(SecondFactorSession::passed('web', $ada->refresh()));
+
+        deleteJson('/vault/multi-factor-authentication/app')->assertStatus(423);
+    });
+
     it('asks for the second factor of who has one, and refuses their password', function () {
         $ada = keeper();
         actsAs($ada);
@@ -378,6 +395,50 @@ describe('a panel that requires a second factor', function () {
         passesPassword();
         travel(4)->hours();
         getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423);
+    });
+});
+
+describe('whoever has not finished with the second factor', function () {
+    dataset('unfinished', [
+        'a login that has not passed the challenge' => [fn () => actingAs(keeper()), 'Enter the code of your second factor'],
+        'a user who has to set one up' => [fn () => actingAs(Keeper::join(with: ['role' => 'admin'])), 'Set up multi-factor authentication before you go on.'],
+    ]);
+
+    it('sends no file', function (Closure $logIn) {
+        $logIn();
+        postJson('/vault/uploads?resource=profile&field=name', ['file' => UploadedFile::fake()->image('key.png')])->assertForbidden()->assertJsonMissingPath('token');
+        Session::invalidate();
+        actsAs(keeper(email: 'grace@example.com'));
+        postJson('/vault/uploads?resource=profile&field=name')->assertNotFound();
+    })->with('unfinished');
+
+    it('listens to no channel', function (Closure $logIn) {
+        $logIn();
+        postJson('/vault/broadcasting/auth', ['channel_name' => 'private-halogen-user.'.Auth::id(), 'socket_id' => '1.2'])->assertForbidden()->assertJsonMissingPath('auth');
+        Session::invalidate();
+        actsAs($grace = keeper(email: 'grace@example.com'));
+        postJson('/vault/broadcasting/auth', ['channel_name' => 'private-halogen-user.'.$grace->id, 'socket_id' => '1.2'])->assertOk()->assertJsonStructure(['auth']);
+    })->with('unfinished');
+
+    it('reaches no route of the application\'s own', function (Closure $logIn) {
+        $logIn();
+        getJson('/vault/keys.csv')->assertForbidden();
+        get('/vault/keys.csv')->assertRedirectContains('/vault/multi-factor-authentication/');
+        Session::invalidate();
+        actsAs(keeper(email: 'grace@example.com'));
+        get('/vault/keys.csv')->assertOk()->assertContent('key');
+    })->with('unfinished');
+
+    it('has no job go on while the panel waits for its set-up', function () {
+        $ada = Keeper::join(with: ['role' => 'admin']);
+        $run = fn (): mixed => app(PanelSession::class)->resume(new Origin('vault', $ada->id, ProfilePage::class, null, null, null, null, null, 'en', 'UTC'), fn (): string => 'ran');
+
+        expect($run)->toThrow(AuthorizationException::class);
+        $ada->forceFill(['app_authentication_secret' => APP_SECRET])->save();
+        expect($run())->toBe('ran');
+        // A role without the ability needs none.
+        $ada->forceFill(['app_authentication_secret' => null, 'role' => 'reader'])->save();
+        expect($run())->toBe('ran');
     });
 });
 

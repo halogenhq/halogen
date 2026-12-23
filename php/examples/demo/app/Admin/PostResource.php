@@ -12,6 +12,8 @@ use App\Admin\Actions\PublishNow;
 use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
+use App\Admin\Blocks\MeetupCard;
+use App\Admin\Pages\SeoPreviewPage;
 use App\Admin\RelationManagers\PostComments;
 use App\Admin\RelationManagers\PostIssues;
 use App\Admin\RelationManagers\PostTags;
@@ -52,12 +54,15 @@ use Halogen\Form\Grid;
 use Halogen\Form\Group;
 use Halogen\Form\Markdown;
 use Halogen\Form\Radio;
+use Halogen\Form\RichEditor;
+use Halogen\Form\RichEditorNode;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
+use Halogen\Form\ToolbarButtonGroup;
 use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
@@ -74,6 +79,7 @@ use Halogen\Schema\FontFamily;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
@@ -92,11 +98,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Post> */
-final class PostResource extends Resource
+class PostResource extends Resource
 {
     use RefusesTakenSlug;
 
@@ -145,6 +152,11 @@ final class PostResource extends Resource
     public function navigationIcon(): Icon
     {
         return Icon::Newspaper;
+    }
+
+    public function maxContentWidth(): Width
+    {
+        return Width::Full;
     }
 
     public function navigationSort(): int
@@ -199,6 +211,7 @@ final class PostResource extends Resource
                         ->requiredIf($post->stage, Stage::Ready)
                         ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
                         ->belowContent(Slot::characterCount()),
+                    $this->content($post),
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
                     // cover slot is 16:9 and 640 pixels wide.
                     FileUpload::make($post->cover)
@@ -215,13 +228,13 @@ final class PostResource extends Resource
                         ->accepted()
                         ->visibleWhen(field($post->cover)->filled()),
                     TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
-                    TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
-                    TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
                     TextInput::make($post->fee)
                         ->money('VND')
                         ->minValue(0)
                         ->helperText(__('What the magazine pays a freelance writer.'))
                         ->visibleFor('viewFee'),
+                    TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
+                    TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
                 ]),
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->headerActions([PublishNow::class])->schema([
@@ -257,12 +270,51 @@ final class PostResource extends Resource
         ])->tableOfContents();
     }
 
+    /**
+     * Images stay on the private disk. Once the editor passes the post as ready, its text is frozen.
+     *
+     * @param  Columns<Post>  $post
+     */
+    private function content(Columns $post): RichEditor
+    {
+        return RichEditor::make($post->content)
+            ->nullable()
+            ->disabledWhen(field($post->stage)->eq(Stage::Ready))
+            ->hint(__('Locked while the post is Ready.'))
+            ->toolbarButtons([
+                [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Strike, RichEditorTool::Code, RichEditorTool::Highlight, RichEditorTool::Small, RichEditorTool::Link],
+                [ToolbarButtonGroup::make(__('Heading'), [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])->textualButtons(), RichEditorTool::Lead],
+                [RichEditorTool::Blockquote, RichEditorTool::CodeBlock, RichEditorTool::BulletList, RichEditorTool::OrderedList],
+                [RichEditorTool::Table, RichEditorTool::Grid, RichEditorTool::Details, RichEditorTool::AttachFiles, RichEditorTool::CustomBlocks],
+                [RichEditorTool::Undo, RichEditorTool::Redo],
+            ])
+            ->floatingToolbar(
+                RichEditorNode::Table,
+                RichEditorTool::TableAddColumnAfter,
+                RichEditorTool::TableDeleteColumn,
+                RichEditorTool::TableAddRowAfter,
+                RichEditorTool::TableDeleteRow,
+                RichEditorTool::TableToggleHeaderRow,
+                RichEditorTool::TableDelete,
+            )
+            ->floatingToolbar(RichEditorNode::Grid, RichEditorTool::GridAddColumnAfter, RichEditorTool::GridDeleteColumn, RichEditorTool::GridDelete)
+            ->customBlocks(MeetupCard::class)
+            ->mentions(User::class, fn (Columns $user) => $user->name, fn (Columns $user): array => [$user->name, $user->email])
+            ->minHeight('20rem')
+            ->resizableImages()
+            ->fileAttachmentsDisk('local')
+            ->fileAttachmentsDirectory('posts')
+            ->fileAttachmentsAcceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
+            ->fileAttachmentsMaxSize(4_096)
+            // Another article may show the same image.
+            ->withoutDeletingFilesWithRecord()
+            ->columnSpanFull();
+    }
+
     public function infolist(Columns $post): Infolist
     {
         return Infolist::make([
             TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
-            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
-            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
             // The post's short facts read across the page.
             Grid::make()->columns(3)->columnSpanFull()->schema([
                 TextEntry::relationship($post->user->name)->label(__('Author'))->suffixAction(ChangeAuthor::class),
@@ -278,6 +330,16 @@ final class PostResource extends Resource
                 IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options()),
             ]),
             TextEntry::make($post->excerpt)->lineClamp(3)->placeholder(__('No excerpt yet'))->columnSpanFull(),
+            // The article as readers get it, whose photos stay on the private disk.
+            TextEntry::make($post->content)
+                ->html()
+                ->customBlocks(MeetupCard::class)
+                ->fileAttachmentsDisk('local')
+                ->label(__('Article'))
+                ->placeholder(__('Not written yet'))
+                ->columnSpanFull(),
+            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
+            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
             Grid::make()->columns(3)->columnSpanFull()->schema([
                 TextEntry::make($post->seo_title)->label(__('SEO title'))->limit(60)->placeholder(__('The title')),
                 TextEntry::make($post->slug)->fontFamily(FontFamily::Mono)->copyable(),
@@ -399,7 +461,7 @@ final class PostResource extends Resource
      * The partners' syndicated articles, from the spreadsheet that their feeds export. Each is filed by its original URL, so
      * the same feed again updates the articles.
      */
-    public function import(Columns $post): Importer
+    public function import(Columns $post): ?Importer
     {
         return Importer::make([
             ImportColumn::make($post->title)->requiredMapping()->example('Async traits land'),
@@ -432,7 +494,7 @@ final class PostResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class)];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class), SubNavigationPage::page(SeoPreviewPage::class)];
     }
 
     public function relationManagers(): array
@@ -451,6 +513,7 @@ final class PostResource extends Resource
             Publish::class,
             ChangeAuthor::class,
             $this->openOriginal(),
+            $this->preview(),
             // As when a reader sends their comment by email and a moderator files it.
             UrlAction::make('Add comment')
                 ->label(__('Add comment'))
@@ -465,6 +528,15 @@ final class PostResource extends Resource
         return UrlAction::make('Open original')->label(__('Open original'))
             ->icon(Icon::ExternalLink)
             ->urlUsing(fn (Post $post): ?string => $post->canonical_url)
+            ->openUrlInNewTab();
+    }
+
+    /** Whoever was interviewed checks their quotes with it, for a day. */
+    private function preview(): UrlAction
+    {
+        return UrlAction::make('Preview')->label(__('Preview'))
+            ->icon(Icon::Eye)
+            ->urlUsing(fn (Post $post): string => URL::temporarySignedRoute('posts.preview', now()->addDay(), ['post' => $post]))
             ->openUrlInNewTab();
     }
 

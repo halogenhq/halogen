@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Events\BulkActionRan;
 use Halogen\Http\BulkOutcome;
 use Halogen\Runs\ActionRun;
@@ -61,7 +62,7 @@ function textOf(mixed $text): string
 }
 
 /** The job that waits first, as the worker reads it. */
-function waiting(): string
+function waitingJob(): string
 {
     return textOf(decrypt(textOf(data_get(json_decode(textOf(DB::table('jobs')->orderBy('id')->value('payload')), true), 'data.command'))));
 }
@@ -113,7 +114,7 @@ it('keeps what the user typed out of plain sight, and the password out of it alt
     packing(orders($publication, 1), 'Top secret note');
     $kept = json_encode([DB::table('jobs')->get(), DB::table('job_batches')->get()], JSON_THROW_ON_ERROR);
     expect($kept)->not->toContain('Top secret note')->and($kept)->not->toContain('secret-password');
-    expect(waiting())->toContain('Top secret note')->and(waiting())->not->toContain('secret-password');
+    expect(waitingJob())->toContain('Top secret note')->and(waitingJob())->not->toContain('secret-password');
     send('/depot/forge/orders/bulk-actions/pack', ['keys' => ['1'], 'input' => ['note' => 'x', 'password' => 'wrong']])->assertSessionHasErrors('password');
     assertDatabaseCount('job_batches', 1);
 });
@@ -173,6 +174,10 @@ it('writes no record twice', function () {
     DB::table('jobs')->insert($copy[0]);
     work();
     expect(told($editor)['title'])->toBe('Pack: done for 150.')->and(sentOrders())->toBe(150);
+    // The log keeps each record once, for the user who started the run.
+    $entries = ActivityLogEntry::query()->where('event', 'pack')->get();
+    expect($entries->pluck('record_key')->unique())->toHaveCount(150)->and($entries)->toHaveCount(150)
+        ->and($entries->pluck('user_id')->unique()->all())->toBe([(string) $editor->id])->and($entries->pluck('batch')->unique())->toHaveCount(1);
     Order::query()->update(['status' => OrderStatus::Open]);
     DB::table('jobs')->insert($copy);
     work();
@@ -182,7 +187,7 @@ it('writes no record twice', function () {
 it('says of a worker that died where it stopped', function () {
     [$publication, $editor] = depot();
     packing(orders($publication, 120));
-    $job = unserialize(waiting());
+    $job = unserialize(waitingJob());
     assert($job instanceof RunAction);
     $run = (new ReflectionProperty($job, 'run'))->getValue($job);
     assert($run instanceof ActionRun);

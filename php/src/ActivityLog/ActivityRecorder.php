@@ -7,10 +7,13 @@ namespace Halogen\ActivityLog;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
+use Halogen\Form\ItemForm;
+use Halogen\Form\ListField;
 use Halogen\Http\Links;
 use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
+use Halogen\Http\RelatedItems;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -33,7 +36,7 @@ use Illuminate\Support\Str;
 #[Scoped]
 final readonly class ActivityRecorder
 {
-    public function __construct(private Application $app, private RecordValues $values, private CurrentTenant $tenant) {}
+    public function __construct(private Application $app, private CurrentTenant $tenant) {}
 
     /** @param \Halogen\Resource<Model> $resource */
     public function keeps(Resource $resource): bool
@@ -63,7 +66,7 @@ final readonly class ActivityRecorder
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $this->add($event, self::own($resource)->path(), $record, $this->changes($resource, $before, $after === null ? null : self::stored($after)), $batch, $restoredFrom);
+        $this->add($event, self::own($resource)->declaredPath(), $record, $this->changes($resource, $before, $after === null ? null : self::stored($after)), $batch, $restoredFrom);
     }
 
     /**
@@ -74,7 +77,7 @@ final readonly class ActivityRecorder
     public function ran(Resource $resource, string $action): void
     {
         if ($this->keeps($resource)) {
-            $this->add($action, $resource instanceof PageResource && $resource->isPanelsOwn() ? null : self::own($resource)->path());
+            $this->add($action, $resource instanceof PageResource && $resource->isPanelsOwn() ? null : self::own($resource)->declaredPath());
         }
     }
 
@@ -97,7 +100,7 @@ final readonly class ActivityRecorder
             }
             $changes[] = $field->isWriteOnly() ? self::masked($name) : ['field' => $name, 'old' => $old, 'new' => $new];
         }
-        $this->add(LoggedEvent::PageSaved->value, $page->path(), changes: $changes);
+        $this->add(LoggedEvent::PageSaved->value, $page->declaredPath(), changes: $changes);
     }
 
     /**
@@ -146,31 +149,57 @@ final readonly class ActivityRecorder
     public function changes(Resource $resource, ?Model $before, ?Model $after): array
     {
         $fields = [...self::own($resource)->resolveForm()->fields, ...($resource instanceof ManagedResource ? $resource->resolveForm()->fields : [])];
-        $links = Links::of($fields);
-        $changes = $names = [];
+        $links = [...Links::of($fields), ...RelatedItems::of($fields)];
+        $changes = $names = $lists = [];
         foreach ($fields as $field) {
             $name = $field->name();
             if ($field->isInput() || $field instanceof FileUpload || isset($links[$name]) || isset($names[$name])) {
                 continue;
             }
+            if ($field instanceof ListField) {
+                $lists[$name] = $field;
+            }
             $names[$name] = $field->isWriteOnly() || self::isSecret($before ?? $after ?? $field->column->holder(), $name);
         }
         $open = array_keys(array_filter($names, fn (bool $isSecret): bool => ! $isSecret));
-        $old = $before === null ? [] : $this->values->attributes($before, $open);
-        $new = $after === null ? [] : $this->values->attributes($after, $open);
+        // A login of the host's own needs the recorder without a panel to read a record in.
+        $values = $this->app->make(RecordValues::class);
+        $old = $before === null ? [] : $values->attributes($before, $open);
+        $new = $after === null ? [] : $values->attributes($after, $open);
         foreach ($names as $name => $isSecret) {
             if ($isSecret) {
                 array_push($changes, ...(self::differs($before, $after, $name) ? [self::masked($name)] : []));
 
                 continue;
             }
-            $change = ['field' => $name, 'old' => self::plain($old[$name] ?? null), 'new' => self::plain($new[$name] ?? null)];
+            $list = $lists[$name] ?? null;
+            $change = ['field' => $name, 'old' => self::plain(self::withoutSecrets($list, $old[$name] ?? null)), 'new' => self::plain(self::withoutSecrets($list, $new[$name] ?? null))];
             if ($change['old'] !== $change['new']) {
                 $changes[] = $change;
             }
         }
 
         return $changes;
+    }
+
+    /** The items of a list without what the form never shows of them, such as a password. */
+    private static function withoutSecrets(?ListField $list, mixed $value): mixed
+    {
+        if ($list === null || ! is_array($value)) {
+            return $value;
+        }
+
+        return $list->map($value, function (array $item, ItemForm $form): array {
+            foreach ($form->form->fields as $field) {
+                if ($field->isWriteOnly()) {
+                    unset($item[$field->name()]);
+                } elseif ($field instanceof ListField && isset($item[$field->name()])) {
+                    $item[$field->name()] = self::withoutSecrets($field, $item[$field->name()]);
+                }
+            }
+
+            return $item;
+        }, keepsOthers: true);
     }
 
     private static function differs(?Model $before, ?Model $after, string $name): bool

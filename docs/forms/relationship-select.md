@@ -343,17 +343,27 @@ Here, `table_select` doesn't take a resource, since the type already names the m
 
 ### Using the field in a repeater
 
-You may use the field in a [repeater](repeater.md) too. Its types can't open forms or tables there, so leave out those methods. Put both columns on the item:
+You may use the field in a [repeater](repeater.md) too. Its types can't open forms or tables there, so leave out those methods. :rust[Put both columns on the item]:go[Put both columns on the item]:php[The items are related records, and their model has the relationship]:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-carousel-model]{meta='title="src/models/carousel.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/models/carousel.go#forms/relationship-select/morph-to-select-carousel-model]{meta='title="models/carousel.go"'}
+
+::include[../../php/examples/shop/docs/app/Models/Slide.php#forms/relationship-select/morph-to-select-carousel-model]{meta='title="app/Models/Slide.php"'}
+
+::include[../../php/examples/shop/docs/app/Models/Carousel.php#forms/relationship-select/morph-to-select-carousel-model]{meta='title="app/Models/Carousel.php"'}
 
 Then add the field to the form of the item:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/relationship_select/morph_to_select.rs#forms/relationship-select/morph-to-select-carousel-form]{meta='title="src/admin/resources/carousels.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/relationship-select/morph-to-select/admin/banners.go#forms/relationship-select/morph-to-select-carousel-form]{meta='title="admin/carousels.go"'}
+
+::include[../../php/examples/shop/docs/app/Repeaters/Guides/CarouselResource.php#forms/relationship-select/morph-to-select-carousel-form]{meta='title="app/Admin/CarouselResource.php"'}
+
+:::php
+The items of a JSON column can't hold this field, since they have no relationship.
+:::
 
 ## Available methods
 

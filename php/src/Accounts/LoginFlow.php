@@ -23,7 +23,6 @@ final readonly class LoginFlow
     public function __construct(
         private PanelDefinition $panel,
         private PanelGuard $guard,
-        private PasswordConfirmation $confirmation,
         private SecondFactors $factors,
         private SecondFactorSession $session,
     ) {}
@@ -50,7 +49,6 @@ final readonly class LoginFlow
     public function logIn(Request $request, Authenticatable $user, bool $isRemembered = false): void
     {
         $this->guard->guard()->login($user, $isRemembered);
-        $this->confirmation->recordLogin($request);
         // Who had none to pass is asked in this browser too once they set one up in another.
         if ($this->factors->isEnabled($user)) {
             $this->session->pass($request, $user);

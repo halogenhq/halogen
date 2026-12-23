@@ -6,15 +6,22 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Color;
+use Halogen\Schema\DateFormat;
+use Halogen\Schema\DateStyle;
+use Halogen\Schema\FontFamily;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
+use Halogen\Schema\TextSize;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 $order = new Columns(Order::class);
 $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
+$user = new Columns(User::class);
 
 return [
     'tables/text-column/1' => Table::make([
@@ -132,5 +139,111 @@ return [
         // #region tables/text-column/22
         TextColumn::make($product->sku)->copyable(),
         // #endregion tables/text-column/22
+    ]),
+    'tables/text-column/9' => Table::make([
+        // #region tables/text-column/9
+        TextColumn::make($order->number)->description($order->shipping_country),
+        // #endregion tables/text-column/9
+    ]),
+    'tables/text-column/27' => Table::make([
+        // #region tables/text-column/27
+        TextColumn::make($product->featured)->labels([true => 'Featured', false => 'Not featured']),
+        // #endregion tables/text-column/27
+    ]),
+    'tables/text-column/text-formatting-4' => Table::make([
+        // #region tables/text-column/text-formatting-4
+        TextColumn::make($order->placed_at)->time(),
+        // #endregion tables/text-column/text-formatting-4
+    ]),
+    'tables/text-column/text-formatting-6' => Table::make([
+        // #region tables/text-column/text-formatting-6
+        TextColumn::make($order->placed_at)->date()->dateStyle(DateStyle::Long),
+        // #endregion tables/text-column/text-formatting-6
+    ]),
+    'tables/text-column/text-formatting-7' => Table::make([
+        // #region tables/text-column/text-formatting-7
+        TextColumn::make($order->placed_at)->dateTime()->timeStyle(DateStyle::Medium),
+        // #endregion tables/text-column/text-formatting-7
+    ]),
+    'tables/text-column/text-formatting-8' => Table::make([
+        // #region tables/text-column/text-formatting-8
+        TextColumn::make($order->placed_at)->since()->dateTooltip(DateFormat::Date),
+        // #endregion tables/text-column/text-formatting-8
+    ]),
+    'tables/text-column/text-formatting-9' => Table::make([
+        // #region tables/text-column/text-formatting-9
+        TextColumn::make($order->placed_at)->since()->dateTooltip(),
+        // #endregion tables/text-column/text-formatting-9
+    ]),
+    'tables/text-column/text-formatting-10' => Table::make([
+        // #region tables/text-column/text-formatting-10
+        TextColumn::make($order->placed_at)->date()->dateTooltip(DateFormat::Time),
+        // #endregion tables/text-column/text-formatting-10
+    ]),
+    'tables/text-column/text-formatting-11' => Table::make([
+        // #region tables/text-column/text-formatting-11
+        TextColumn::make($order->placed_at)->dateTime()->dateTooltip(DateFormat::Since),
+        // #endregion tables/text-column/text-formatting-11
+    ]),
+    'tables/text-column/text-formatting-12' => Table::make([
+        // #region tables/text-column/text-formatting-12
+        TextColumn::make($order->shipped_at)->dateTime()->timezone('Europe/Berlin'),
+        // #endregion tables/text-column/text-formatting-12
+    ]),
+    'tables/text-column/text-formatting-currency' => Table::make([
+        // #region tables/text-column/text-formatting-currency
+        TextColumn::computed('currency', fn (Order $order): string => 'USD')->currencyName(),
+        // #endregion tables/text-column/text-formatting-currency
+    ]),
+    'tables/text-column/text-formatting-team' => Table::make([
+        // #region tables/text-column/text-formatting-team
+        TextColumn::make($user->locale)->languageName(),
+        TextColumn::make($user->timezone)->timeZoneName(),
+        // #endregion tables/text-column/text-formatting-team
+    ]),
+    'tables/text-column/15' => Table::make([
+        // #region tables/text-column/15
+        TextColumn::make($order->notes)->words(12),
+        // #endregion tables/text-column/15
+    ]),
+    'tables/text-column/18' => Table::make([
+        // #region tables/text-column/18
+        TextColumn::make($product->sku)->size(TextSize::Xs),
+        // #endregion tables/text-column/18
+    ]),
+    'tables/text-column/19' => Table::make([
+        // #region tables/text-column/19
+        TextColumn::make($product->name)->weight(FontWeight::Semibold),
+        // #endregion tables/text-column/19
+    ]),
+    'tables/text-column/20' => Table::make([
+        // #region tables/text-column/20
+        TextColumn::make($product->sku)->fontFamily(FontFamily::Mono),
+        // #endregion tables/text-column/20
+    ]),
+    'tables/text-column/text-formatting-18' => Table::make([
+        // #region tables/text-column/text-formatting-18
+        TextColumn::make($product->images)->label('Files')->list(),
+        // #endregion tables/text-column/text-formatting-18
+    ]),
+    'tables/text-column/text-formatting-19' => Table::make([
+        // #region tables/text-column/text-formatting-19
+        TextColumn::make($product->images)->label('Files')->bulleted(),
+        // #endregion tables/text-column/text-formatting-19
+    ]),
+    'tables/text-column/text-formatting-22' => Table::make([
+        // #region tables/text-column/text-formatting-22
+        TextColumn::make($order->notes)->separator(';')->badge(),
+        // #endregion tables/text-column/text-formatting-22
+    ]),
+    'tables/text-column/text-formatting-20' => Table::make([
+        // #region tables/text-column/text-formatting-20
+        TextColumn::make($product->images)->label('Files')->list()->limitList(2),
+        // #endregion tables/text-column/text-formatting-20
+    ]),
+    'tables/text-column/text-formatting-21' => Table::make([
+        // #region tables/text-column/text-formatting-21
+        TextColumn::make($product->images)->list()->limitList(2)->expandableLimitedList(),
+        // #endregion tables/text-column/text-formatting-21
     ]),
 ];

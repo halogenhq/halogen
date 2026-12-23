@@ -14,20 +14,25 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ForceDeleteAction;
+use Halogen\Action\ForceDeleteBulkAction;
+use Halogen\Action\RestoreAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Form\MarkdownEditor;
 use Halogen\Form\Select;
-use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\HasNavigationBadge;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Icon;
+use Halogen\Schema\MarkdownEditorTool;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Table\DateFilter;
@@ -35,6 +40,9 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TrashedFilter;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Comment> */
@@ -45,6 +53,19 @@ final class CommentResource extends Resource implements HasNavigationBadge
     public function recordTitle(Columns $comment): Column
     {
         return $comment->author_name;
+    }
+
+    /** "Comment by Ada on Rust in the kernel": a reader's name alone doesn't tell one comment from another. */
+    public function recordTitleUsing(Model $comment): string
+    {
+        return $comment->post === null
+            ? $comment->author_name
+            : __('Comment by :author on :post', ['author' => $comment->author_name, 'post' => $comment->post->title]);
+    }
+
+    public function query(Builder $query): Builder
+    {
+        return $query->with('post');
     }
 
     public function version(Columns $comment): Column
@@ -85,7 +106,19 @@ final class CommentResource extends Resource implements HasNavigationBadge
             Select::relationship($comment->post->title)->label(__('Post'))->searchable()->tableSelect()->required(),
             TextInput::make($comment->author_name)->required()->maxLength(255),
             TextInput::make($comment->author_email)->email()->required(),
-            Textarea::make($comment->body)->required()->maxLength(10_000)->rows(6)->autosize()->columnSpanFull(),
+            MarkdownEditor::make($comment->body)
+                ->required()
+                ->maxLength(10_000)
+                ->toolbarButtons([
+                    [MarkdownEditorTool::Bold, MarkdownEditorTool::Italic, MarkdownEditorTool::Link],
+                    [MarkdownEditorTool::Blockquote, MarkdownEditorTool::CodeBlock, MarkdownEditorTool::BulletList, MarkdownEditorTool::OrderedList],
+                    [MarkdownEditorTool::AttachFiles],
+                    [MarkdownEditorTool::Undo, MarkdownEditorTool::Redo],
+                ])
+                ->fileAttachmentsDisk('public')
+                ->fileAttachmentsDirectory('comments')
+                ->maxHeight('32rem')
+                ->columnSpanFull(),
             Select::enum($comment->status)->required(),
             TextInput::make($comment->ip_address)->label(__('IP address'))->ip()->nullable()->readOnly(),
         ]);
@@ -103,6 +136,8 @@ final class CommentResource extends Resource implements HasNavigationBadge
         ])->filters([
             SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
             DateFilter::make($comment->created_at)->label(__('Received'))->time(),
+            // Where an editor finds a comment that a moderator deleted by mistake.
+            TrashedFilter::make()->label(__('Deleted comments')),
         ])->tabs([
             Tab::make('pending')
                 ->label(__('Pending'))
@@ -130,9 +165,9 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->recordActions([
                 Approve::class,
                 MarkAsSpam::class,
-                ActionGroup::make([EditAction::make(), DeleteAction::make()]),
+                ActionGroup::make([EditAction::make(), DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()]),
             ])
-            ->toolbarActions([ActionGroup::make([ApproveSelected::class, MarkSelectedAsSpam::class, DeleteBulkAction::make()])]);
+            ->toolbarActions([ActionGroup::make([ApproveSelected::class, MarkSelectedAsSpam::class, DeleteBulkAction::make(), RestoreBulkAction::make(), ForceDeleteBulkAction::make()])]);
     }
 
     /** A moderator who searched the list or left its first tab gets back to the queue. */

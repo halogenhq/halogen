@@ -22,7 +22,7 @@ final readonly class ActivityProblems
     {
         $problems = [];
         foreach ($resources as $class => $resource) {
-            if ($resource->isRestorable() && ($panel->activityLog === null || ! $resource->hasActivityLog())) {
+            if ($resource->lens() === null && $resource->isRestorable() && ($panel->activityLog === null || ! $resource->hasActivityLog())) {
                 $problems[] = "{$class}::isRestorable() puts back what the activity log keeps, and nothing logs the resource: call activityLog() on the panel.";
             }
         }

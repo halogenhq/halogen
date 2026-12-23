@@ -4,16 +4,23 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\AddSpeakers;
+use App\Admin\Actions\AddSpeakersToSelected;
+use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
+use App\Admin\Items\Speaker;
+use App\Admin\RelationManagers\MeetupAgenda;
 use App\Admin\RelationManagers\MeetupIssues;
-use App\Data\Speaker;
 use App\Enums\Audience;
 use App\Enums\Level;
 use App\Enums\MeetupKind;
+use App\Models\AgendaItem;
 use App\Models\Meetup;
 use App\Models\Venue;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\ClientAction;
 use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
@@ -22,7 +29,7 @@ use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
-use Halogen\Entries\TableColumn;
+use Halogen\Entries\TableColumn as EntryColumn;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
@@ -34,9 +41,13 @@ use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\Group;
 use Halogen\Form\Hidden;
+use Halogen\Form\Repeater;
+use Halogen\Form\RichEditor;
 use Halogen\Form\Select;
+use Halogen\Form\TableColumn;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
+use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\GlobalSearch\GlobalSearch;
@@ -50,9 +61,11 @@ use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
+use Halogen\Schema\Width;
 use Halogen\Table\IconColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
@@ -88,6 +101,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function navigationIcon(): Icon
     {
         return Icon::CalendarDays;
+    }
+
+    public function maxContentWidth(): Width
+    {
+        return Width::Full;
     }
 
     public function navigationSort(): int
@@ -217,6 +235,17 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->reorderable()
                 ->default('vi'),
             CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->columns(2)->bulkToggleable(),
+            // The website shows the blurb, so its images keep their public URLs, and it links the chapter's calendar feed.
+            RichEditor::make($meetup->description)
+                ->toolbarButtons([
+                    [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                    [RichEditorTool::BulletList],
+                    [RichEditorTool::AttachFiles],
+                ])
+                ->linkProtocols('webcal')
+                ->fileAttachmentsDisk('public')
+                ->fileAttachmentsDirectory('meetups')
+                ->columnSpanFull(),
             // The event page offers each deck under the name its speaker gave it.
             FileUpload::make($meetup->slides)
                 ->disk('public')
@@ -229,6 +258,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->helperText(__("The speakers' decks, after the meetup."))
                 ->columnSpanFull(),
             Hidden::make($meetup->slide_names),
+            $this->speakers($meetup),
+            $this->agenda($meetup),
         ])->columns(2);
     }
 
@@ -257,10 +288,10 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     IconEntry::boolean($speaker->keynote)->labels([true => __('Keynote'), false => __('Talk')])->iconOnly(),
                 ])
                 ->table([
-                    TableColumn::make(__('Speaker')),
-                    TableColumn::make(__('Topic')),
-                    TableColumn::make(__('Slot'))->alignment(Alignment::End)->width('6rem'),
-                    TableColumn::make(__('Keynote'))->hiddenHeaderLabel()->alignment(Alignment::Center)->width('4rem'),
+                    EntryColumn::make(__('Speaker')),
+                    EntryColumn::make(__('Topic')),
+                    EntryColumn::make(__('Slot'))->alignment(Alignment::End)->width('6rem'),
+                    EntryColumn::make(__('Keynote'))->hiddenHeaderLabel()->alignment(Alignment::Center)->width('4rem'),
                 ])
                 ->columnSpanFull(),
         ])->columns(2);
@@ -284,6 +315,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             TextColumn::make($meetup->starts_at)->dateTime()->timezone(self::TIMEZONE)->sortable(),
             TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
         ])
             ->filters([
                 QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
@@ -291,17 +323,81 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSort($meetup->starts_at, SortDirection::Descending)
-            ->recordActions([ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])]);
+            ->recordActions([AddSpeakers::class, ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])])
+            ->toolbarActions([AddSpeakersToSelected::class, DeleteBulkAction::make()]);
     }
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::resource(AgendaItemResource::class)];
     }
 
     public function relationManagers(): array
     {
-        return [MeetupIssues::class];
+        return [MeetupAgenda::class, MeetupIssues::class];
+    }
+
+    /**
+     * The organisers drag the guest speakers into the order they take the stage.
+     *
+     * @param  Columns<Meetup>  $meetup
+     * @return Repeater<Speaker>
+     */
+    private function speakers(Columns $meetup): Repeater
+    {
+        return Repeater::make($meetup->speakers, Speaker::class, fn (Columns $speaker): array => [
+            TextInput::make($speaker->name)->required()->maxLength(100),
+            TextInput::make($speaker->topic)->required()->maxLength(255),
+            TextInput::make($speaker->minutes)->required()->minValue(5)->maxValue(120),
+            TextInput::make($speaker->github)
+                ->label('GitHub')
+                ->validationAttribute(__('GitHub account'))
+                ->nullable()
+                ->rule('alpha_dash')
+                ->maxLength(39)
+                ->prefix('github.com/')
+                ->distinct(),
+            Toggle::make($speaker->keynote),
+            TextInput::make($speaker->email)->email()->nullable()->requiredIfAccepted($speaker->keynote),
+            FileUpload::make($speaker->headshot)->avatar()->disk('public')->directory('speakers')->maxSize(1_024),
+        ])
+            ->columns(2)
+            ->itemLabel(fn (Columns $speaker) => $speaker->name)
+            ->itemNumbers()
+            ->extraItemActions(fn (Columns $speaker): array => [ClientAction::copy('Copy email', $speaker->email)->label(__('Copy email'))->icon(Icon::Mail)])
+            ->addActionLabel(__('Add speaker'))
+            ->maxItems(Lineup::SIZE)
+            ->cloneable()
+            ->collapsible()
+            ->columnSpanFull();
+    }
+
+    /**
+     * A slot is three short values, so the agenda reads as a running order.
+     *
+     * @param  Columns<Meetup>  $meetup
+     * @return Repeater<AgendaItem>
+     */
+    private function agenda(Columns $meetup): Repeater
+    {
+        return Repeater::hasMany($meetup->agendaItems, fn (Columns $item): array => [
+            TextInput::make($item->title)->required()->maxLength(255),
+            TimePicker::make($item->starts_at)->required()->minutesStep(5),
+            TextInput::make($item->minutes)->minValue(5)->maxValue(240),
+        ])
+            ->table([
+                TableColumn::make(__('Title'))->markAsRequired(),
+                TableColumn::make(__('Starts at'))->markAsRequired()->width('10rem'),
+                TableColumn::make(__('Minutes'))->width('8rem'),
+            ])
+            ->compact()
+            ->label(__('Agenda'))
+            ->itemLabel(fn (Columns $item) => $item->title)
+            ->addActionLabel(__('Add slot'))
+            ->orderColumn(fn (Columns $item) => $item->position)
+            ->maxItems(12)
+            ->cloneable()
+            ->columnSpanFull();
     }
 
     private function nextMonth(): ReplicateAction

@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\Role;
 use Halogen\Accounts\MultiFactorAuthenticatable;
+use Halogen\Redirects\KeepsLinks;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Storage;
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, MustVerifyEmail
+final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, KeepsLinks, MustVerifyEmail
 {
     use MultiFactorAuthenticatable;
     use Notifiable;
@@ -59,6 +60,16 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
+    }
+
+    public function canKeepLinks(): bool
+    {
+        return $this->role->canEdit();
+    }
+
+    public function canReadLinks(): bool
+    {
+        return $this->role->canEdit() || $this->role === Role::Viewer;
     }
 
     public function panelTenants(): Collection
@@ -99,6 +110,16 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
     {
         $drafts = $this->posts()->where('published', false)->count();
         abort_if($drafts >= self::MAX_DRAFTS, 409, __('You have :count drafts. Publish or delete one before starting another.', ['count' => $drafts]));
+    }
+
+    /**
+     * Those of their posts that readers got this quarter.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function postsThisQuarter(): HasMany
+    {
+        return $this->posts()->where('published', true)->whereBetween('published_at', [now()->startOfQuarter(), now()]);
     }
 
     /**

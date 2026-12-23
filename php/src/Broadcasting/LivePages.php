@@ -62,8 +62,10 @@ final readonly class LivePages
     {
         $channels = $this->channels();
 
+        $own = $channels?->resource($resource->path());
+
         return $channels === null ? [] : [
-            new LiveListener($channels->resource($resource->path()), BroadcastEvent::RecordsChanged->value),
+            ...($own === null ? [] : [new LiveListener($own, BroadcastEvent::RecordsChanged->value)]),
             ...self::ofHost($channels, $resource),
         ];
     }

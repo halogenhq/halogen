@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Icons;
 
+use Halogen\Panels;
+use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\IconOptions;
@@ -27,9 +29,15 @@ final class IconDrawings
     /** @return Map<list<IconElement>>|null Null where the value names no icon. */
     public static function of(mixed $value): ?Map
     {
-        $icon = $value instanceof Icon ? $value : (is_string($value) ? Icon::tryFrom($value) : null);
+        $icon = is_string($value) ? self::icon($value) : ($value instanceof Icon ? $value : null);
 
         return $icon === null ? null : self::named([$icon]);
+    }
+
+    /** The icon of a name on the wire, such as `house` or `custom:shop-icons-mark`. */
+    public static function icon(string $name): Icon|CustomIcon|null
+    {
+        return str_starts_with($name, 'custom:') ? new CustomIcon(substr($name, strlen('custom:'))) : Icon::tryFrom($name);
     }
 
     /**
@@ -58,14 +66,14 @@ final class IconDrawings
         $found = IconSearch::find($names, $search);
         $icons = array_map(Icon::from(...), array_slice($found, (min($page, count($found) + 1) - 1) * self::PER_PAGE, self::PER_PAGE));
 
-        return new IconOptions(self::named($icons), $icons, count($found));
+        return new IconOptions(self::named($icons) ?? new Map, $icons, count($found));
     }
 
-    /** @param array<string, Icon> $icons */
+    /** @param array<string, Icon|CustomIcon> $icons */
     private static function collect(mixed $value, array &$icons): void
     {
-        if ($value instanceof Icon) {
-            $icons[$value->value] = $value;
+        if ($value instanceof Icon || $value instanceof CustomIcon) {
+            $icons[self::name($value)] = $value;
 
             return;
         }
@@ -75,20 +83,25 @@ final class IconDrawings
     }
 
     /**
-     * @param  list<Icon>  $icons
-     * @return Map<list<IconElement>>
+     * @param  list<Icon|CustomIcon>  $icons  One of the host's that no set draws is left to the browser's registry.
+     * @return Map<list<IconElement>>|null Null where none is drawn.
      */
-    private static function named(array $icons): Map
+    private static function named(array $icons): ?Map
     {
-        $drawings = $icons === [] ? [] : self::drawings();
         $named = [];
         foreach ($icons as $icon) {
-            if (isset($drawings[$icon->value])) {
-                $named[$icon->value] = array_map(fn (array $element): IconElement => new IconElement($element[0], new Map($element[1])), $drawings[$icon->value]);
+            $drawing = $icon instanceof CustomIcon ? app(Panels::class)->drawing($icon->name) : self::drawings()[$icon->value] ?? null;
+            if ($drawing !== null) {
+                $named[self::name($icon)] = array_map(fn (array $element): IconElement => new IconElement($element[0], new Map($element[1])), $drawing);
             }
         }
 
-        return new Map($named);
+        return $named === [] ? null : new Map($named);
+    }
+
+    private static function name(Icon|CustomIcon $icon): string
+    {
+        return $icon instanceof Icon ? $icon->value : $icon->jsonSerialize();
     }
 
     /** @return array<string, list<array{'circle'|'ellipse'|'line'|'path'|'polygon'|'polyline'|'rect', array<string, string>}>> */
