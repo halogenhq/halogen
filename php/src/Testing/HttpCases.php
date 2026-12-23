@@ -109,7 +109,7 @@ final readonly class HttpCases
      * Sends the case's requests in turn, and fails at the first answer that differs.
      *
      * @param  callable(string): Authenticatable  $persona  The user who first took a role.
-     * @param  (Closure(Request, ?Authenticatable): Response)|null  $serve  What answers a request of the persona's in place of the kernel, such as a worker of Octane's.
+     * @param  (Closure(Request, (Closure(): void)|null): Response)|null  $serve  What answers a request in place of the kernel, such as a worker of Octane's. The closure it gets logs the persona in.
      */
     public function run(string $name, Application $app, callable $persona, ?string $guard = null, ?Closure $serve = null): void
     {

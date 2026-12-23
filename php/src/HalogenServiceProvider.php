@@ -7,6 +7,7 @@ namespace Halogen;
 use Halogen\Accounts\AccountThrottle;
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
+use Halogen\ActivityLog\LogSecurityEvents;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\CacheCommand;
@@ -58,6 +59,7 @@ final class HalogenServiceProvider extends ServiceProvider
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
         Event::listen(Login::class, RecentLogin::class);
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
+        Event::listen(LogSecurityEvents::EVENTS, [LogSecurityEvents::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));

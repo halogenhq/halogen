@@ -64,12 +64,13 @@ it('changes an email address with the current password, once nobody else has it'
     Notification::assertSentTo($an, VerifyEmailLink::class);
 });
 
-it('changes a colleague\'s role once the admin confirms their password', function () {
+it('changes a colleague\'s role once the admin confirms with their app', function () {
     $an = persona(Role::Author);
-    actingAs(persona(Role::Admin));
+    $admin = persona(Role::Admin);
+    actingAs($admin);
 
     postJson("/admin/forge/staff/{$an->id}/actions/change-role", ['role' => 'editor'])->assertStatus(423);
-    post('/admin/confirm-password', ['password' => 'password']);
+    post('/admin/confirm-password', ['code' => TestCase::appAuthenticationCode($admin)]);
     post("/admin/forge/staff/{$an->id}/actions/change-role", ['role' => 'editor'])->assertInertiaFlash('toasts.0.title', 'Role changed.');
     expect($an->refresh()->role)->toBe(Role::Editor);
 });

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Closure;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Http\Kernel;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Session;
 use Inertia\Inertia;
 use stdClass;
 use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
@@ -30,9 +32,14 @@ use Symfony\Component\HttpFoundation\Response;
 final class HttpCase
 {
     // The parts of the format whose phases are ahead.
-    private const array UNSUPPORTED = ['passkey', 'stream'];
+    private const array UNSUPPORTED = ['stream'];
 
     private const int REDIRECTS = 10;
+
+    private readonly FakeAuthenticator $authenticator;
+
+    // What the step before answered.
+    private string $answered = '';
 
     /** @var array<string, array<string, string>> */
     private array $cookies = [];
@@ -45,7 +52,7 @@ final class HttpCase
 
     /**
      * @param  Closure(string): Authenticatable  $persona
-     * @param  (Closure(Request, ?Authenticatable): Response)|null  $serve
+     * @param  (Closure(Request, (Closure(): void)|null): Response)|null  $serve
      */
     public function __construct(
         private readonly string $name,
@@ -56,6 +63,7 @@ final class HttpCase
         private readonly ?Closure $serve,
     ) {
         $this->matcher = new CaseMatcher;
+        $this->authenticator = new FakeAuthenticator;
     }
 
     /** The first step whose answer differs, or null when each is as the case expects. */
@@ -115,7 +123,11 @@ final class HttpCase
         $url = $this->absolute($path).($query === [] ? '' : '?'.http_build_query($query));
         $headers = $this->headers($step);
         $form = array_map($this->text(...), (array) ($step->form ?? []));
-        $body = isset($step->json) ? (string) json_encode($this->matcher->filledJson($step->json)) : $this->text($step->body ?? '');
+        $json = isset($step->json) ? $this->matcher->filledJson($step->json) : null;
+        if (isset($step->passkey)) {
+            $json = (object) [...(array) $json, 'credential' => $step->passkey === 'create' ? $this->authenticator->create($this->answered) : $this->authenticator->get($this->answered)];
+        }
+        $body = $json !== null ? (string) json_encode($json) : $this->text($step->body ?? '');
 
         $response = $this->dispatch($persona, $this->text($step->method), $url, $headers, $form, $this->files($step), $body, $this->text($step->ip ?? '127.0.0.1'));
         for ($followed = 0; ($step->followRedirects ?? false) === true && $response->isRedirect() && $followed < self::REDIRECTS; $followed++) {
@@ -187,8 +199,13 @@ final class HttpCase
      */
     private function dispatch(string $persona, string $method, string $url, array $headers, array $form, array $files, string $body, string $ip): Response
     {
-        // Read again for each request, since the steps before it may have changed the user.
-        $user = $persona === '' ? null : ($this->persona)($persona);
+        $login = $persona === '' ? null : function () use ($persona): void {
+            // Read again for each request, since the steps before it may have changed the user.
+            $user = ($this->persona)($persona);
+            Auth::guard($this->guard)->setUser($user);
+            // Whom the case acts as passed their second factor too.
+            Session::put(SecondFactorSession::passed($this->guard ?? Auth::getDefaultDriver(), $user));
+        };
         $server = ['REMOTE_ADDR' => $ip];
         foreach ($headers as $name => $value) {
             $name = strtoupper(strtr($name, '-', '_'));
@@ -201,7 +218,7 @@ final class HttpCase
         $environment = (string) $this->app->environment();
         $this->app->detectEnvironment(fn (): string => 'Testing');
         try {
-            $response = $this->serve === null ? $this->serve($request, $user) : ($this->serve)($request, $user);
+            $response = $this->serve === null ? $this->serve($request, $login) : ($this->serve)($request, $login);
         } finally {
             $this->app->detectEnvironment(fn (): string => $environment);
         }
@@ -216,11 +233,12 @@ final class HttpCase
         return $response;
     }
 
-    private function serve(Request $request, ?Authenticatable $user): Response
+    /** @param (Closure(): void)|null $login */
+    private function serve(Request $request, ?Closure $login): Response
     {
         $this->forgetRequest();
-        if ($user !== null) {
-            Auth::guard($this->guard)->setUser($user);
+        if ($login !== null) {
+            $login();
         }
         $kernel = $this->app->make(Kernel::class);
         $response = $kernel->handle($request);
@@ -252,7 +270,7 @@ final class HttpCase
     private function check(stdClass $step, stdClass $expected, Response $response): array
     {
         $problems = [];
-        $body = (string) $response->getContent();
+        $body = $this->answered = (string) $response->getContent();
         if ($response->getStatusCode() !== $expected->status) {
             $problems[] = "the status is {$response->getStatusCode()}, not ".$this->text($expected->status).': '.mb_substr($body, 0, 500);
         }

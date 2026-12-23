@@ -6,8 +6,12 @@ namespace Halogen;
 
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
+use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Collaboration\CollaborationProblems;
+use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
+use Halogen\Http\PanelStylesheets;
+use Halogen\Http\RenderHooks;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
@@ -28,6 +32,7 @@ final readonly class PanelChecks
         private Catalogs $catalogs,
         private TransferProblems $transfers,
         private UserNotifications $notifications,
+        private ActivityProblems $activity,
     ) {}
 
     /**
@@ -42,12 +47,16 @@ final readonly class PanelChecks
         $checked = [...$resources, ...AccountResource::of($panel, $this->container)];
         $problems = [
             ...AccountProblems::of($panel),
+            ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
             ...CollaborationProblems::of($panel, $resources),
             ...$modules->problems(),
             ...$panel->look->fileProblems(),
+            ...(new PanelStylesheets($panel))->problems(),
+            ...RenderHooks::problems($panel, $modules),
             ...$this->transfers->declared($panel, $resources),
+            ...$this->activity->declared($panel, $resources),
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
         $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
@@ -62,6 +71,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources)];
+        return [...CollaborationProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
     }
 }

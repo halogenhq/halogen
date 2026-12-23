@@ -11,6 +11,7 @@ use App\Models\Publication;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Models\Venue;
+use Halogen\Schema\Status;
 use Halogen\Testing\HalogenPage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
@@ -386,4 +387,17 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
         ['Audience', 'Overview', 'Subscribers', 'Issues'],
         ['Administration', 'Staff', 'Website', 'Analytics', 'Search Console'],
     ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories');
+});
+
+it('tells whoever saves a live post that the readers see it', function () {
+    /** @var TestCase $this */
+    actingAs(persona(Role::Admin));
+    foreach ([true, false] as $isLive) {
+        $post = Post::query()->whereBelongsTo(magazine())->where('published', $isLive)->firstOrFail();
+        $body = $isLive ? "{$post->title} is live: readers see this version now." : $post->title;
+
+        $this->panel(tenant: magazine())->resource(PostResource::class)->update($post, ['title' => $post->title, 'user_id' => $post->user_id])->assertNotified(Status::Success, 'Post saved');
+        expect(session('inertia.flash_data.toasts.0.body'))->toBe($body)
+            ->and(session('inertia.flash_data.toasts.0.actions.0.url'))->toEndWith("/admin/forge/posts/{$post->id}");
+    }
 });

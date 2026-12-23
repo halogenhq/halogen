@@ -9,7 +9,6 @@ use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
 use App\Admin\Items\Speaker;
-use App\Admin\RelationManagers\MeetupAgenda;
 use App\Admin\RelationManagers\MeetupIssues;
 use App\Enums\Audience;
 use App\Enums\Level;
@@ -50,15 +49,19 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\HasNavigationBadge;
+use Halogen\I18n\Timezone;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\ResourceRelationManager;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
@@ -116,6 +119,16 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         $meetups = $this->scopedQuery()->whereNull('cancelled_at')->whereBetween('starts_at', [now(), now()->addWeek()])->count();
 
         return $meetups === 0 ? null : new NavigationBadge((string) $meetups, tooltip: __('Meetups this week'));
+    }
+
+    public function globalSearch(Columns $meetup): GlobalSearch
+    {
+        return GlobalSearch::make([$meetup->title])
+            ->queryUsing(fn (Builder $query): Builder => $query->with('venue'))
+            ->detailsUsing(fn (Meetup $meetup): array => [
+                __('Venue') => $meetup->venue->name ?? __('Online'),
+                __('Date') => $meetup->starts_at->setTimezone(Timezone::current())->translatedFormat('j M Y, H:i'),
+            ]);
     }
 
     public function form(Columns $meetup): Form
@@ -322,7 +335,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     public function relationManagers(): array
     {
-        return [MeetupAgenda::class, MeetupIssues::class];
+        // The edit form writes the slots itself.
+        return [ResourceRelationManager::make(AgendaItemResource::class)->hiddenOn(Operation::Edit), MeetupIssues::class];
     }
 
     /**

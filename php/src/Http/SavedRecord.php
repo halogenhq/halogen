@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Eloquent\Trash;
 use Halogen\Notification;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\RedirectPage;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Action;
 use Halogen\Schema\Status;
@@ -21,28 +24,61 @@ use Illuminate\Support\Str;
  */
 final readonly class SavedRecord
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values, private Undos $undos) {}
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values, private Undos $undos, private PanelDefinition $panel) {}
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function toast(Resource $resource, string $message, Model $record): void
+    public function created(Resource $resource, Model $record): void
     {
-        $toast = $this->about($resource, $message, $record);
-        if ($this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
-            $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->resources->url($resource, 'show', $record)));
-        }
-        $toast->send();
+        $resource->createdNotification($record, $this->linked($resource, 'resources.notifications.created', $record))?->send();
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function deleted(Resource $resource, Model $record): void
+    public function saved(Resource $resource, Model $record): void
     {
-        $this->undos->offerRestore($resource, $this->about($resource, 'resources.notifications.deleted', $record), $record)->send();
+        $resource->savedNotification($record, $this->linked($resource, 'resources.notifications.saved', $record))?->send();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function linked(Resource $resource, string $message, Model $record): Notification
+    {
+        $toast = $this->about($resource, $message, $record);
+        if (! $resource instanceof ManagedResource && $this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
+            $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->resources->url($resource, 'show', $record)));
+        }
+
+        return $toast;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Model  $deleted  The record after its delete, which the trash may hold.
+     */
+    public function deleted(Resource $resource, Model $record, Model $deleted): void
+    {
+        $toast = $this->about($resource, 'resources.notifications.deleted', $record);
+        (Trash::holds($deleted) ? $this->undos->offerRestore($resource, $toast, $record) : $toast)->send();
     }
 
     /** @param \Halogen\Resource<Model> $resource */
     public function told(Resource $resource, string $message, Model $record): void
     {
         $this->about($resource, $message, $record)->send();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function createdUrl(Resource $resource, Model $record): string
+    {
+        return $this->url($resource, $record, page: $resource->createPageRedirect($record) ?? $this->panel->createPageRedirect);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, string>  $query  What the record's page keeps.
+     * @param  bool  $isPartial  Whether one section saved on its own or the page did by itself, whose user goes on with the form.
+     */
+    public function savedUrl(Resource $resource, Model $record, array $query, bool $isPartial): string
+    {
+        return $this->url($resource, $record, $query, $isPartial ? RedirectPage::Edit : $resource->editPageRedirect($record) ?? $this->panel->editPageRedirect);
     }
 
     /**

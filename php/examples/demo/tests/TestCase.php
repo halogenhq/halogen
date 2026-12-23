@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests;
 
 use Halogen\Testing\InteractsWithPanels;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -30,6 +31,14 @@ abstract class TestCase extends BaseTestCase
         }
 
         return parent::createApplication();
+    }
+
+    /** An admin and an editor have a second factor, which a test of another page takes as passed. */
+    public function actingAs(Authenticatable $user, $guard = null): static
+    {
+        parent::actingAs($user, $guard);
+
+        return $this->withSecondFactorPassed($user, $guard);
     }
 
     protected function beforeRefreshingDatabase(): void

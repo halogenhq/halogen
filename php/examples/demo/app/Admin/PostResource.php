@@ -63,6 +63,7 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\ToolbarButtonGroup;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\SubNavigationPage;
@@ -79,6 +80,7 @@ use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
+use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
@@ -150,6 +152,11 @@ class PostResource extends Resource
         return $post->publication;
     }
 
+    public function isRestorable(): bool
+    {
+        return true;
+    }
+
     public function navigationGroup(): string
     {
         return Desk::Newsroom->value;
@@ -168,6 +175,16 @@ class PostResource extends Resource
     public function navigationSort(): int
     {
         return 1;
+    }
+
+    public function globalSearch(Columns $post): GlobalSearch
+    {
+        return GlobalSearch::make([$post->title, $post->excerpt])
+            ->queryUsing(fn (Builder $query): Builder => $query->with(['user', 'category']))
+            ->detailsUsing(fn (Post $post): array => [
+                __('Author') => $post->user->name ?? '',
+                __('Category') => $post->category->name ?? __('Uncategorized'),
+            ]);
     }
 
     public function form(Columns $post): Form
@@ -554,6 +571,15 @@ class PostResource extends Resource
     public function mutateBeforeSave(Model $post, array $attributes): array
     {
         return $this->published($attributes + ['published' => $post->published, 'published_at' => $post->published_at]);
+    }
+
+    /** Whoever saves a live post reads that the readers see it at once. */
+    public function savedNotification(Model $post, Notification $notification): Notification
+    {
+        return Notification::make(__('Post saved'))
+            ->status(Status::Success)
+            ->body($post->published ? __(':title is live: readers see this version now.', ['title' => $post->title]) : $post->title)
+            ->actions([NotificationAction::make(__('View'))->url(self::viewUrl($post))]);
     }
 
     public function beforeCreate(Model $post): void

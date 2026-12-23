@@ -68,17 +68,21 @@ A form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form)
 
 ## Choosing where to go after saving
 
-By default, the Edit page stays open. To return to the list, use the :rust[`edit_page_redirect`]:go[`EditPageRedirectFunc`] method on the resource:
+By default, the Edit page stays open. To return to the list, use the :rust[`edit_page_redirect`]:go[`EditPageRedirectFunc`]:php[`editPageRedirect`] method on the resource:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-1]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/customers.go#resources/pages/edit-page-1]{meta='title="admin/customers.go"'}
 
-You may set the default for every resource using :rust[`resource_edit_page_redirect`]:go[`ResourceEditPageRedirect`] on the panel:
+::include[../../php/examples/shop/docs/app/Pages/Redirect/CustomerResource.php#resources/pages/edit-page-1]{meta='title="app/Admin/CustomerResource.php"'}
+
+You may set the default for every resource using :rust[`resource_edit_page_redirect`]:go[`ResourceEditPageRedirect`]:php[`resourceEditPageRedirect`] on the panel:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-2]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/panel.go#resources/pages/edit-page-2]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Redirect/AdminPanelProvider.php#resources/pages/edit-page-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 The resource takes precedence. If you opened the record from a list, press `J` on Edit or View to [open the next record](viewing-records.md#move-through-the-list).
 
@@ -90,11 +94,15 @@ By default, a successful save shows a notification. If your team edits both draf
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/products.go#resources/editing-records/message]{meta='title="admin/products.go"'}
 
-Return :rust[`None`]:go[`nil, nil`] to skip the notification. To show it, use :rust[`saved_notification`]:go[`SavedNotificationFunc`] to choose the message from the saved product:
+::include[../../php/examples/shop/docs/app/Pages/Confirmed/ProductResource.php#resources/editing-records/message]{meta='title="app/Admin/ProductResource.php"'}
+
+Return :rust[`None`]:go[`nil, nil`]:php[`null`] to skip the notification. To show it, use :rust[`saved_notification`]:go[`SavedNotificationFunc`]:php[`savedNotification`] to choose the message from the saved product:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-3]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/products.go#resources/pages/edit-page-3]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Confirmed/ProductResource.php#resources/pages/edit-page-3]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Saving automatically
 
@@ -191,8 +199,8 @@ These methods control the Edit page and its saves.
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Explain why the form is read-only and refuse updates. |
 | Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | `footerActions`, `SaveSectionAction` | Save one section on Edit. |
 | Width | `max_width` | `MaxWidth` | `maxWidth` | Set the form's width. |
-| Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | | Choose a page for this resource or the panel. |
-| Confirmation | `saved_notification` | `SavedNotificationFunc` | | Change or omit the notification. |
+| Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | `editPageRedirect`, `resourceEditPageRedirect` | Choose a page for this resource or the panel. |
+| Confirmation | `saved_notification` | `SavedNotificationFunc` | `savedNotification` | Change or omit the notification. |
 | Automatic saves | `autosave` | `Autosave` | | Set how long to wait after a change. |
 | Conflicts | `version`, `without_version_check` | `Version`, `WithoutVersionCheck` | `version` | Use a counter or turn off version checks. |
 | Action | `requires_version` | `RequiresVersion` | `requiresVersion` | Check the version the user saw. |

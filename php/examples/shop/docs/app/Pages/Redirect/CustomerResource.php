@@ -47,4 +47,11 @@ final class CustomerResource extends Resource
         return RedirectPage::Index;
     }
     // #endregion resources/pages/create-page-1
+
+    // #region resources/pages/edit-page-1
+    public function editPageRedirect(Model $customer): RedirectPage
+    {
+        return RedirectPage::Index;
+    }
+    // #endregion resources/pages/edit-page-1
 }

@@ -158,6 +158,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->emptyStateDescription(__('Comments show here once a reader writes one.'))
             ->emptyStateIcon(Icon::MessageSquare)
             ->poll(30)
+            ->pollingToggle()
             ->cursorPaginate()
             ->withoutSplitSearchTerms()
             ->maxSelectableRecords(500)

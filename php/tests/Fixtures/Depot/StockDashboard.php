@@ -6,7 +6,7 @@ namespace Halogen\Tests\Fixtures\Depot;
 
 use Halogen\Dashboard;
 
-final class StockDashboard extends Dashboard
+class StockDashboard extends Dashboard
 {
     public function ability(): string
     {

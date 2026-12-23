@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Tests;
 
-use Illuminate\Contracts\Auth\Authenticatable;
+use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Session\SessionManager;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Laravel\Octane\ApplicationFactory;
 use Laravel\Octane\Events\RequestReceived;
@@ -27,17 +26,19 @@ final class OctaneWorker
 
     private ?Worker $worker = null;
 
-    private ?Authenticatable $user = null;
+    /** @var (Closure(): void)|null */
+    private ?Closure $login = null;
 
     public function __construct(private readonly Application $app)
     {
         $this->client = new FakeClient([]);
     }
 
-    public function serve(Request $request, ?Authenticatable $user = null): Response
+    /** @param (Closure(): void)|null $login */
+    public function serve(Request $request, ?Closure $login = null): Response
     {
         $this->worker ??= $this->boot();
-        $this->user = $user;
+        $this->login = $login;
         $this->worker->handle($request, new RequestContext(['request' => $request]));
         // The test reads the database between two requests, which a worker never does.
         $this->app->make(DatabaseManager::class)->setApplication($this->app);
@@ -74,8 +75,8 @@ final class OctaneWorker
         $worker->boot();
         // After Octane's own, which forget who was logged in.
         Event::listen(function (RequestReceived $event): void {
-            if ($this->user !== null) {
-                Auth::setUser($this->user);
+            if ($this->login !== null) {
+                ($this->login)();
             }
         });
 

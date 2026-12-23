@@ -6,10 +6,12 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountSettings;
+use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Appearance\Look;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
+use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
@@ -58,6 +60,7 @@ final readonly class PanelDefinition
         public Navigation $navigation,
         public Sidebar $sidebar,
         public array $assetModules,
+        public PanelExtensions $extensions,
         public array $shell,
         public string $filesDisk,
         public int $exportsRetention,
@@ -69,15 +72,24 @@ final readonly class PanelDefinition
         public ?FormDefaults $formDefaults,
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
+        public GlobalSearchSettings $globalSearch,
+        public ?ActivityLogSettings $activityLog,
         public array $widgets,
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,
         public bool $hasReadinessRoute,
+        public RedirectPage $createPageRedirect,
+        public RedirectPage $editPageRedirect,
         public ?int $collaborationDrafts,
         public ?DiscussionSettings $discussions,
         public array $discussionMail,
     ) {}
+
+    public function info(): PanelInfo
+    {
+        return new PanelInfo($this->id, $this->path, $this->guard, $this->tenant, $this->resources, $this->pages);
+    }
 
     /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */
     public function packages(): array

@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use Composer\InstalledVersions;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\I18n\Catalogs;
 use Halogen\PanelResources;
 use Halogen\Redirects\Redirects;
@@ -17,9 +18,11 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Session;
 use Tests\OctaneWorker;
 
 use function Pest\Laravel\actingAs;
@@ -86,7 +89,7 @@ it('finds nothing wrong with The Forge', function () {
     $admin = data_get($report, 'panels.0');
 
     expect(data_get($report, 'problems'))->toBe(0)
-        ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => []]])
+        ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'viewAny', 'method' => 'PostPolicy::viewAny'])
         ->and(data_get($admin, 'untranslated.0.locale'))->toBe('vi');
@@ -125,7 +128,10 @@ it('serves two users from one worker, each what is theirs', function () {
     $admin->forceFill(['locale' => 'en'])->save();
     $writer->forceFill(['locale' => 'vi'])->save();
     $page = function (?User $user, string $path = '/admin/forge/posts') use ($worker): ?HalogenPage {
-        return HalogenPage::read((string) $worker->serve(Request::create($path), $user)->getContent());
+        return HalogenPage::read((string) $worker->serve(Request::create($path), $user === null ? null : function () use ($user): void {
+            Auth::setUser($user);
+            Session::put(SecondFactorSession::passed('web', $user));
+        })->getContent());
     };
     $seen = fn (?HalogenPage $page): array => [data_get($page, 'props.panel.locale'), data_get($page, 'props.auth.user.name'), data_get($page, 'props.records.total')];
     $all = Post::query()->whereRelation('publication', 'slug', 'forge')->count();

@@ -23,6 +23,7 @@ use Docs\RecordPages;
 use Docs\RecordPages\Orders\OrderLinks;
 use Docs\RecordPages\Search\SearchPage;
 use Docs\RecordPages\Shelf\ShelfPage;
+use Docs\RecordPages\StockLinks;
 use Docs\RecordPages\StockPage;
 use Halogen\PanelResources;
 use Halogen\RecordPage;
@@ -96,7 +97,8 @@ it('lets the whole team count the stock', function () {
     $products->edit($product)->assertForbidden();
     $products->page(StockPage::class, $product)->assertProp('record.stock', $product->stock);
     $products->savePage(StockPage::class, $product, ['stock' => 7])->assertNotified(Status::Success, "{$product->name} restocked.");
-    expect($product->refresh()->stock)->toBe(7);
+    expect($product->refresh()->stock)->toBe(7)
+        ->and((new StockLinks)->to($product))->toEndWith("/admin/products/{$product->slug}/stock");
 });
 
 /** @param class-string<RecordPage<Product, *>> $page */
@@ -114,7 +116,8 @@ it('names a page of a record', function () {
 
     $page = $this->panel()->resource(ProductPageResource::class)->page(SearchPage::class, $product);
     expect($page->url)->toBe("/admin/products/{$product->slug}/seo")
-        ->and(json_encode($page->props))->toContain('Search engines', 'What people read about the product before they open it.');
+        ->and(json_encode($page->props))->toContain('Search engines', 'What people read about the product before they open it.')
+        ->and($page->prop('page.title'))->toBe("{$product->name} on search engines");
 });
 
 it('moves a product to another shelf', function () {

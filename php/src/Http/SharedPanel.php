@@ -6,8 +6,10 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
+use Halogen\GlobalSearch\Palette;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -50,7 +52,7 @@ use LogicException;
 final readonly class SharedPanel implements ProvidesInertiaProperties
 {
     /** What a page reloads by itself, whatever the page. */
-    public const array RELOADED = ['navigationBadges', 'unreadDatabaseNotificationsCount', 'databaseNotifications', 'queuedRuns'];
+    public const array RELOADED = ['navigationBadges', 'unreadDatabaseNotificationsCount', 'databaseNotifications', 'queuedRuns', 'renderHookProps'];
 
     public function __construct(
         private PanelDefinition $panel,
@@ -65,6 +67,9 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private UserNotifications $notifications,
         private UserRuns $runs,
         private LivePages $live,
+        private SecondFactors $factors,
+        private Palette $palette,
+        private RenderHooks $hooks,
     ) {}
 
     public function auth(): Auth
@@ -84,7 +89,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $catalog = Catalog::current();
         $user = Guard::user();
-        $isMember = $user !== null && $this->isMember($user);
+        $isMember = $user !== null && $this->isMember($request, $user);
         $settings = $this->panel->notifications;
 
         $panel = new Panel(
@@ -101,8 +106,10 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             broadcasting: $isMember && $this->live->isConnected() ? ReverbServer::of($this->panel)?->toSchema("{$this->path()}/broadcasting/auth") ?? Absent::Property : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
+            globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
+            renderHooks: $this->hooks->shown($request, $isMember) ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
         );
 
@@ -127,10 +134,11 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     public function toInertiaProperties(RenderContext $context): array
     {
         $user = Guard::user();
-        $isMember = $user !== null && $this->isMember($user);
+        $isMember = $user !== null && $this->isMember($context->request, $user);
 
         return [
             'navigationBadges' => LivePages::live(Inertia::optional($this->navigationBadges(...)), $isMember ? $this->live->ofNavigation() : []),
+            ...($this->hooks->computesProps() ? ['renderHookProps' => Inertia::optional(fn (): Map => $isMember ? $this->hooks->props($context->request, $user) : new Map)] : []),
             ...($isMember && $this->panel->notifications->isStored ? [
                 'unreadDatabaseNotificationsCount' => LivePages::live(fn (): ?int => $this->notifications->unread($user), $this->live->ofUser($user, BroadcastEvent::HalogenNotification), null),
                 'databaseNotifications' => $this->notifications->page($user, $context->request),
@@ -182,12 +190,12 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $user = Guard::user();
 
-        return $user !== null && $this->isMember($user) ? $this->navigation->badges($user) : new Map;
+        return $user !== null && $this->isMember(request(), $user) ? $this->navigation->badges($user) : new Map;
     }
 
-    private function isMember(?Authenticatable $user): bool
+    private function isMember(Request $request, Authenticatable $user): bool
     {
-        return $this->access->admits($user) && ! $this->verification->holds($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+        return $this->access->admits($user) && ! $this->verification->holds($user) && ! $this->factors->awaitsChallenge($request, $user) && ! $this->factors->awaitsSetUp($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     private static function kept(string $name, Closure $of): OnceProp

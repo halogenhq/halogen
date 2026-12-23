@@ -8,8 +8,8 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Cluster;
 use Halogen\Http\PageResource;
+use Halogen\Http\PanelActionsPage;
 use Halogen\Http\ResourceActions;
-use Halogen\Http\UserMenuPage;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Words;
 use Halogen\Navigation\MenuItem;
@@ -94,7 +94,7 @@ final readonly class UntranslatedWords
         foreach ($resources as $resource) {
             $this->actionsOf($resource);
             if ($resource instanceof PageResource) {
-                if (! $resource->page instanceof UserMenuPage) {
+                if (! $resource->page instanceof PanelActionsPage) {
                     $resource->page->navigationLabel();
                 }
             } else {

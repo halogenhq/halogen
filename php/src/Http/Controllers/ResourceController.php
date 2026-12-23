@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Closure;
+use Halogen\Action\ActionGroup;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\EditAction;
 use Halogen\Action\Page;
+use Halogen\ActivityLog\ActivityReader;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionProp;
@@ -108,6 +111,7 @@ final readonly class ResourceController
         private LivePages $live,
         private DiscussionAccess $discussions,
         private DiscussionProp $discussion,
+        private ActivityReader $activity,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -188,13 +192,13 @@ final readonly class ResourceController
     public function store(Request $request, RecordSave $save): Response
     {
         $record = $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record));
-        $this->saved->toast($this->resource, 'resources.notifications.created', $record);
+        $this->saved->created($this->resource, $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
             return $this->back($this->url('index'));
         }
 
-        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record, page: $this->resource->createPageRedirect($record)));
+        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->createdUrl($this->resource, $record));
     }
 
     public function show(Request $request, string $record): InertiaResponse
@@ -204,6 +208,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesView->value, [
             ...$this->viewProps($request, $found),
+            ...(Reload::asks($request, PageComponent::ResourcesView, 'hasActivity', 'activity', 'activityUrl') ? $this->activity->props($request, $this->resource, $found) : []),
             'canView' => true,
         ]);
     }
@@ -257,15 +262,17 @@ final readonly class ResourceController
     {
         $found = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            $saved = $this->writer->update($this->resource, $found, $request);
+            $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
+            $saved = $this->writer->update($this->resource, $found, $request, write: $edit?->write);
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 
             return $this->back($this->url('edit', $found));
         }
+        $isAutosave = $request->query->getBoolean('_autosave');
         // The bar of the form tells of an automatic save.
-        if (! $request->query->getBoolean('_autosave')) {
-            $this->saved->toast($this->resource, 'resources.notifications.saved', $saved);
+        if (! $isAutosave) {
+            $this->saved->saved($this->resource, $saved);
         }
         if ($this->resource->isSimple()) {
             return $this->back($this->url('index'));
@@ -273,7 +280,7 @@ final readonly class ResourceController
 
         $list = self::list($request);
 
-        return redirect($this->saved->url($this->resource, $saved, $list === null ? [] : ['list' => $list]));
+        return redirect($this->saved->savedUrl($this->resource, $saved, $list === null ? [] : ['list' => $list], isPartial: $isAutosave || $request->query->getBoolean('_section')));
     }
 
     /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
