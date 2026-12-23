@@ -7,6 +7,7 @@ namespace Halogen\Appearance;
 use Halogen\Schema\Density;
 use Halogen\Theme;
 use LogicException;
+use RuntimeException;
 
 /**
  * Holds a theme to the version of the theme contract that it follows, and its tokens to the design system's contrast rules
@@ -142,7 +143,11 @@ final class ThemeCheck
      */
     public static function substitute(array $tokens, string $value, int $depth = 0): ?string
     {
-        if (preg_match('/^(.*?)\bvar(\((?:[^()]++|(?2))*+\))(.*)\z/s', $value, $found) !== 1) {
+        $matches = preg_match('/^(.*?)\bvar(\((?:[^()]++|(?2))*+\))(.*)\z/s', $value, $found);
+        if ($matches === false) {
+            throw new RuntimeException("A token's value can't be read: ".preg_last_error_msg().'.');
+        }
+        if ($matches === 0) {
             return str_contains($value, 'var(') ? null : $value;
         }
         if ($depth > 32) {

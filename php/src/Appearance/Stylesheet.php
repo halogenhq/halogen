@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Appearance;
 
+use RuntimeException;
+
 /**
  * What a stylesheet sets, loads and selects. It skips what doesn't parse, as a browser does.
  *
@@ -15,16 +17,16 @@ namespace Halogen\Appearance;
 final class Stylesheet
 {
     private const string TOKENS = <<<'REGEX'
-        ~/\*.*?(?:\*/|\z)
-        |(?<space>\s++)
-        |(?<string>"(?:\\.|[^"\\])*+"?|'(?:\\.|[^'\\])*+'?)
-        |(?<url>url\(\s*+(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|(?:\\.|[^)\\])*+)\s*+\)?)
-        |(?<number>[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:%|(?:[-_a-z\x80-\xff]|\\.)(?:[-\w\x80-\xff]|\\.)*+)?)
-        |(?<at>@(?:[-\w\x80-\xff]|\\.)++)
-        |(?<hash>\#(?:[-\w\x80-\xff]|\\.)++)
-        |(?<function>(?:[-_a-z\x80-\xff]|\\.)(?:[-\w\x80-\xff]|\\.)*+\()
-        |(?<name>(?:[-_a-z\x80-\xff]|\\.)(?:[-\w\x80-\xff]|\\.)*+)
-        |(?<mark>.)~xsi
+        ~/\*(?:[^*]++|\*(?!/))*+(?:\*/|\z)
+        |\s++(*MARK:space)
+        |(?:"(?:\\.|[^"\\]++)*+"?|'(?:\\.|[^'\\]++)*+'?)(*MARK:string)
+        |url\(\s*+(?:"(?:\\.|[^"\\]++)*+"|'(?:\\.|[^'\\]++)*+'|(?:\\.|[^)\\]++)*+)\s*+\)?(*MARK:url)
+        |[+-]?(?:\d++(?:\.\d++)?|\.\d++)(?:%|(?:[-_a-z\x80-\xff]|\\.)(?:[-\w\x80-\xff]|\\.)*+)?(*MARK:number)
+        |@(?:[-\w\x80-\xff]|\\.)++(*MARK:at)
+        |\#(?:[-\w\x80-\xff]|\\.)++(*MARK:hash)
+        |(?:[-_a-z\x80-\xff]|\\.)(?:[-\w\x80-\xff]|\\.)*+\((*MARK:function)
+        |(?:[-_a-z\x80-\xff]|\\.)(?:[-\w\x80-\xff]|\\.)*+(*MARK:name)
+        |.(*MARK:mark)~Axsi
         REGEX;
 
     // Those whose arguments are selectors too.
@@ -52,12 +54,14 @@ final class Stylesheet
     public static function parse(string $css): self
     {
         $sheet = new self;
-        preg_match_all(self::TOKENS, $css, $found, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
-        foreach ($found as $token) {
-            foreach (['space', 'string', 'url', 'number', 'at', 'hash', 'function', 'name', 'mark'] as $kind) {
-                if (isset($token[$kind])) {
-                    $sheet->tokens[] = [$kind === 'mark' ? $token[$kind] : $kind, $token[$kind]];
-                }
+        // One match at a time: a renderer's stylesheet has 100,000 tokens, and a list of their matches takes over 100 MB.
+        for ($at = 0; $at < strlen($css); $at += strlen($found[0])) {
+            if (preg_match(self::TOKENS, $css, $found, offset: $at) !== 1) {
+                throw new RuntimeException("The stylesheet can't be read at byte {$at}: ".preg_last_error_msg().'.');
+            }
+            $kind = $found['MARK'] ?? null;
+            if ($kind !== null) {
+                $sheet->tokens[] = [$kind === 'mark' ? $found[0] : $kind, $found[0]];
             }
         }
         $sheet->block('style', isNested: false);
@@ -165,7 +169,7 @@ final class Stylesheet
         }
         $declarations = $this->block($kind, isNested: true);
         if (! $isNested) {
-            $this->rules[] = ['selectors' => explode(',', (string) preg_replace('/[\s\'"]+/', '', self::source($prelude))), 'declarations' => $declarations];
+            $this->rules[] = ['selectors' => explode(',', self::read(preg_replace('/[\s\'"]+/', '', self::source($prelude)))), 'declarations' => $declarations];
         }
 
         return [];
@@ -206,7 +210,7 @@ final class Stylesheet
         }
         $this->properties[] = $name;
 
-        return [$name => (string) preg_replace('/\s*!\s*important\z/i', '', self::source($value))];
+        return [$name => self::read(preg_replace('/\s*+!\s*+important\z/i', '', self::source($value)))];
     }
 
     /** @param list<Token> $prelude */
@@ -266,13 +270,19 @@ final class Stylesheet
 
     private static function address(string $kind, string $text): string
     {
-        $text = $kind === 'url' ? trim((string) preg_replace('/^url\(|\)\z/i', '', $text)) : $text;
+        $text = $kind === 'url' ? trim(self::read(preg_replace('/^url\(|\)\z/i', '', $text))) : $text;
 
         return self::unescape(in_array($text[0] ?? '', ['"', "'"], true) ? substr($text, 1, -1) : $text);
     }
 
     private static function unescape(string $text): string
     {
-        return (string) preg_replace_callback('/\\\\(?:([0-9a-f]{1,6})\s?|(.))/si', fn (array $found): string => $found[1] !== '' ? mb_chr((int) hexdec($found[1])) ?: '' : ($found[2] === "\n" ? '' : $found[2]), $text);
+        return self::read(preg_replace_callback('/\\\\(?:([0-9a-f]{1,6})\s?|(.))/si', fn (array $found): string => $found[1] !== '' ? mb_chr((int) hexdec($found[1])) ?: '' : ($found[2] === "\n" ? '' : $found[2]), $text));
+    }
+
+    /** @param string|null $text What a function of preg answered: null is its error, and an empty text would pass every check. */
+    private static function read(?string $text): string
+    {
+        return $text ?? throw new RuntimeException("The stylesheet can't be read: ".preg_last_error_msg().'.');
     }
 }

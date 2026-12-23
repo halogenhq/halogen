@@ -17,7 +17,7 @@ final readonly class CssColor
 
     public function __construct(public float $lightness, public float $chroma, public float $hue, public float $alpha = 1.0) {}
 
-    /** Null where the text is no opaque color in hex, by name, or of `rgb()`, `hsl()`, `hwb()`, `oklab()` or `oklch()`. */
+    /** Null where the text is no opaque color in hex, by name, or of `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()` or `oklch()`. */
     public static function parse(string $color): ?self
     {
         $read = self::read($color);
@@ -36,7 +36,7 @@ final readonly class CssColor
             return self::ofRgb(array_map(fn (string $channel): float => (float) hexdec($channel) / 255, str_split(substr($hex, 0, 6), 2)))
                 ->fade(strlen($hex) === 8 ? hexdec(substr($hex, 6)) / 255 : 1.0);
         }
-        if (preg_match('/^(rgb|hsl|hwb|oklab|oklch)a?\(([^()]+)\)$/D', $color, $found) !== 1) {
+        if (preg_match('/^(rgb|hsl|hwb|lab|lch|oklab|oklch)(?:(?<=rgb|hsl|hwb)a)?\(([^()]+)\)$/D', $color, $found) !== 1) {
             return null;
         }
         $values = preg_split('~\s*[,/]\s*|\s+~', trim($found[2])) ?: [];
@@ -45,7 +45,7 @@ final readonly class CssColor
             return null;
         }
         // What `100%` stands for in each place.
-        $whole = ['rgb' => [255, 255, 255], 'hsl' => [360, 100, 100], 'hwb' => [360, 100, 100], 'oklab' => [1, 0.4, 0.4], 'oklch' => [1, 0.4, 360]][$found[1]];
+        $whole = ['rgb' => [255, 255, 255], 'hsl' => [360, 100, 100], 'hwb' => [360, 100, 100], 'lab' => [100, 125, 125], 'lch' => [100, 150, 360], 'oklab' => [1, 0.4, 0.4], 'oklch' => [1, 0.4, 360]][$found[1]];
         $numbers = array_map(self::number(...), array_slice($values, 0, 3), $whole);
         if (in_array(null, $numbers, true)) {
             return null;
@@ -56,6 +56,8 @@ final readonly class CssColor
             'rgb' => self::ofRgb([$a / 255, $b / 255, $c / 255]),
             'hsl' => self::ofHsl($a, $b / 100, $c / 100),
             'hwb' => self::ofHwb($a, $b / 100, $c / 100),
+            'lab' => self::ofLab($a, $b, $c),
+            'lch' => self::ofLab($a, max($b, 0.0) * cos(deg2rad($c)), max($b, 0.0) * sin(deg2rad($c))),
             'oklab' => self::ofOklab($a, $b, $c),
             'oklch' => new self($a, max($b, 0.0), deg2rad($c)),
         })->fade($alpha);
@@ -117,9 +119,17 @@ final readonly class CssColor
 
             return $channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4;
         }, $rgb);
-        $long = (0.4122214708 * $red + 0.5363325363 * $green + 0.0514459929 * $blue) ** (1 / 3);
-        $medium = (0.2119034982 * $red + 0.6806995451 * $green + 0.1073969566 * $blue) ** (1 / 3);
-        $short = (0.0883024619 * $red + 0.2817188376 * $green + 0.6299787005 * $blue) ** (1 / 3);
+
+        return self::ofLinear($red, $green, $blue);
+    }
+
+    // Outside sRGB, a channel may be negative or over 1.
+    private static function ofLinear(float $red, float $green, float $blue): self
+    {
+        $root = fn (float $cone): float => $cone < 0 ? -((-$cone) ** (1 / 3)) : $cone ** (1 / 3);
+        $long = $root(0.4122214708 * $red + 0.5363325363 * $green + 0.0514459929 * $blue);
+        $medium = $root(0.2119034982 * $red + 0.6806995451 * $green + 0.1073969566 * $blue);
+        $short = $root(0.0883024619 * $red + 0.2817188376 * $green + 0.6299787005 * $blue);
 
         return self::ofOklab(
             0.2104542553 * $long + 0.7936177850 * $medium - 0.0040720468 * $short,
@@ -131,6 +141,20 @@ final readonly class CssColor
     private static function ofOklab(float $lightness, float $a, float $b): self
     {
         return new self($lightness, sqrt($a ** 2 + $b ** 2), atan2($b, $a));
+    }
+
+    // CIE Lab under D50, in which CSS writes `lab()` and `lch()`.
+    private static function ofLab(float $lightness, float $a, float $b): self
+    {
+        $light = (min(max($lightness, 0.0), 100.0) + 16) / 116;
+        $linear = fn (float $value): float => $value > 6 / 29 ? $value ** 3 : ($value - 16 / 116) * 3 * (6 / 29) ** 2;
+        [$x, $y, $z] = [0.96422 * $linear($light + $a / 500), $linear($light), 0.82521 * $linear($light - $b / 200)];
+
+        return self::ofLinear(
+            3.1338561 * $x - 1.6168667 * $y - 0.4906146 * $z,
+            -0.9787684 * $x + 1.9161415 * $y + 0.0334540 * $z,
+            0.0719453 * $x - 0.2289914 * $y + 1.4052427 * $z,
+        );
     }
 
     private static function ofHsl(float $hue, float $saturation, float $lightness): self
@@ -157,6 +181,9 @@ final readonly class CssColor
 
     private static function number(string $value, float $whole): ?float
     {
+        if ($value === 'none') {
+            return 0.0;
+        }
         if (preg_match('/^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%|deg)?$/D', $value, $found) !== 1) {
             return null;
         }

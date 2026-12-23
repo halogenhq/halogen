@@ -50,3 +50,30 @@ it("skips what doesn't parse", function () {
         ->and($sheet->loads)->toBe([['a b.svg', 'img-src'], ['c.png', 'img-src']])
         ->and($sheet->selected)->toBe([['class', 'sm:card']]);
 });
+
+it("reads a renderer's stylesheet in a fraction of PHP's default memory", function () {
+    $css = implode('', array_map(fn (int $at): string => ".sm\\:p-{$at}{padding:calc(var(--spacing) * {$at});color:var(--primary)}", range(1, 4_000)));
+    memory_reset_peak_usage();
+    $before = memory_get_usage();
+    $sheet = Stylesheet::parse($css);
+
+    expect($sheet->selected)->toHaveCount(4_000)
+        ->and(memory_get_peak_usage() - $before)->toBeLessThan(48 * 1024 ** 2);
+});
+
+it('reads a comment and a data URL of any length', function () {
+    $sheet = Stylesheet::parse('/* '.str_repeat('a', 3_000_000).' * */ :root { --radius: 1rem; --grain: url(data:image/png;base64,'.str_repeat('A', 3_000_000).') }');
+
+    expect($sheet->rules[0]['declarations']['--radius'])->toBe('1rem')->and($sheet->loads)->toHaveCount(1);
+});
+
+it('throws where preg fails, which would leave a check nothing to refuse', function () {
+    $limit = (string) ini_set('pcre.backtrack_limit', '1');
+    $jit = (string) ini_set('pcre.jit', '0');
+    try {
+        expect(fn () => Stylesheet::parse(':root { --glow: 1; }'))->toThrow(RuntimeException::class, "The stylesheet can't be read at byte 0: Backtrack limit exhausted.");
+    } finally {
+        ini_set('pcre.backtrack_limit', $limit);
+        ini_set('pcre.jit', $jit);
+    }
+});
