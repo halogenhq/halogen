@@ -7,6 +7,8 @@ namespace Halogen\Accounts;
 use Halogen\PanelDefinition;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use LogicException;
@@ -32,6 +34,9 @@ final class AccountProblems
             } catch (LogicException $none) {
                 $problems[] = "passwordReset(): {$none->getMessage()}";
             }
+        }
+        if (($accounts->resetsPasswords() || $accounts->verifiesEmail) && is_a($user, Model::class, true) && ! method_exists($user, 'routeNotificationFor')) {
+            $problems[] = "passwordReset() and emailVerification() mail the user, and {$user} doesn't use ".Notifiable::class.'.';
         }
         if ($accounts->verifiesEmail && $lacks(MustVerifyEmail::class)) {
             $problems[] = "emailVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', so it would let everyone in.';

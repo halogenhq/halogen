@@ -25,7 +25,7 @@ final class AccountResource extends Resource
 {
     protected string $model = NoRecord::class;
 
-    /** @param AccountPage<Input> $page */
+    /** @param AccountPage<covariant Input> $page */
     public function __construct(public readonly AccountPage $page) {}
 
     /** @return list<self> */

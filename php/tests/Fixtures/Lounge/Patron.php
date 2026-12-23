@@ -7,11 +7,14 @@ namespace Halogen\Tests\Fixtures\Lounge;
 use Halogen\Tests\Fixtures\Models\User;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Date;
 
 #[Table('users')]
 final class Patron extends User implements MustVerifyEmail
 {
+    use Notifiable;
+
     /** @return array<string, string> */
     protected function casts(): array
     {
