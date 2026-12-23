@@ -70,11 +70,16 @@ it('shows what changes of a list beside its secrets', function () {
         ->and(heldIn($changes, 'old-pin'))->toBe([]);
 });
 
-it('counts the related records that a save deletes and unlinks', function (array $kept, array $told) {
+it('counts the related records that a save deletes and unlinks', function (array $keeps, array $told) {
     /** @var BookingTestCase $this */
     $festival = Festival::query()->create(['title' => 'June']);
+    $kept = [];
     foreach (['Opening', 'Main', 'Late'] as $title) {
-        $festival->slots()->create(['title' => $title])->cues()->create(['name' => 'Lights']);
+        $slot = $festival->slots()->create(['title' => $title]);
+        $cue = $slot->cues()->create(['name' => 'Lights']);
+        if (isset($keeps[$title])) {
+            $kept[] = ['id' => $slot->id, 'title' => $title, 'cues' => $keeps[$title] ? [['id' => $cue->id, 'name' => 'Lights']] : []];
+        }
     }
     $festival->bands()->attach([Band::query()->create(['name' => 'One'])->id, Band::query()->create(['name' => 'Two'])->id]);
     [$chat, $asked, $fake] = proposedSave($this, $festival, ['slots' => $kept, 'bands' => []]);
@@ -90,15 +95,15 @@ it('counts the related records that a save deletes and unlinks', function (array
     expect($festival->slots()->count())->toBe(count($kept))->and($festival->bands()->count())->toBe(0);
 })->with([
     'all of them' => [[], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 3 slots'], ['Slots', 'Delete 3 cues']]],
-    'all but one' => [[['id' => 1, 'title' => 'Opening', 'cues' => [['id' => 1, 'name' => 'Lights']]]], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 2 slots'], ['Slots', 'Delete 2 cues']]],
-    'one cue' => [[['id' => 1, 'title' => 'Opening', 'cues' => []], ['id' => 2, 'title' => 'Main', 'cues' => [['id' => 2, 'name' => 'Lights']]], ['id' => 3, 'title' => 'Late', 'cues' => [['id' => 3, 'name' => 'Lights']]]], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 1 cue']]],
+    'all but one' => [['Opening' => true], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 2 slots'], ['Slots', 'Delete 2 cues']]],
+    'one cue' => [['Opening' => false, 'Main' => true, 'Late' => true], [['Bands', 'Detach 2 bands'], ['Slots', 'Delete 1 cue']]],
 ]);
 
 it('says nothing of a deletion where a save keeps each related record', function () {
     /** @var BookingTestCase $this */
     $festival = Festival::query()->create(['title' => 'June']);
-    $festival->slots()->create(['title' => 'Opening']);
-    [, $asked] = proposedSave($this, $festival, ['slots' => [['id' => 1, 'title' => 'Doors', 'cues' => []]]]);
+    $slot = $festival->slots()->create(['title' => 'Opening']);
+    [, $asked] = proposedSave($this, $festival, ['slots' => [['id' => $slot->id, 'title' => 'Doors', 'cues' => []]]]);
 
     $card = data_get($asked->called('tool-approval-request', 'update-record'), '0.approvalDescriptor');
     expect(data_get($card, 'input.*.field'))->toBe(['slots'])->and(data_get($card, 'destructive'))->toBeNull();
