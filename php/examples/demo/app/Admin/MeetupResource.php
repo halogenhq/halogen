@@ -340,13 +340,12 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->toggleableHiddenByDefault(),
             TextColumn::make($meetup->starts_at)
                 ->dateTime()
-                ->timezone(self::TIMEZONE)
                 ->sortable()
                 ->colorUsing(fn (Meetup $meetup): ?Color => $meetup->cancelled_at === null ? null : Color::Danger)
                 ->iconUsing(fn (Meetup $meetup): ?Icon => $meetup->cancelled_at === null ? null : Icon::CalendarX)
                 ->tooltipUsing(fn (Meetup $meetup): ?string => $meetup->cancellation_reason)
                 ->cardMeta(),
-            TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->toggleableHiddenByDefault(),
             ProgressColumn::make($meetup->reserved_seats)
                 ->max($meetup->capacity)
                 ->thresholds([50 => Color::Warning, 100 => Color::Danger])
