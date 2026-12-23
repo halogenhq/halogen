@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Harbor;
 
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -16,8 +18,13 @@ use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Interval;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 use function Halogen\Form\field;
 
@@ -36,6 +43,7 @@ final class PierResource extends Resource
         return Form::make([
             TextInput::make($pier->name)->required(),
             TextInput::make($pier->berths)->numeric()->visibleFor('viewBerths'),
+            TextInput::make($pier->notes)->nullable()->defaultUsing(fn (): string => 'By '.(Auth::user()?->getAuthIdentifierName() ?? 'nobody')),
             ProgressEntry::make($pier->taken)->max($pier->berths),
         ])->disabledWhen(field($pier->name)->eq('Closed')->or(field($pier->taken)->gt(100)));
     }
@@ -57,6 +65,12 @@ final class PierResource extends Resource
 
     public function table(Columns $pier): Table
     {
-        return Table::make([TextColumn::make($pier->name)]);
+        return Table::make([TextColumn::make($pier->name)->sortable()->searchable()])
+            ->filters([
+                TernaryFilter::query('full')->queryUsing(fn (Builder $query, bool $isFull): Builder => $query->whereColumn('taken', $isFull ? '=' : '!=', 'berths')),
+                SelectFilter::make($pier->berths)->options([4 => 'Four', 8 => 'Eight']),
+            ])
+            ->tabs([Tab::make('Busy')->queryUsing(fn (Builder $query): Builder => $query->where('taken', '>', 0))])
+            ->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 }

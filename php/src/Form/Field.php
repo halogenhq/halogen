@@ -501,6 +501,12 @@ abstract class Field
         return $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name());
     }
 
+    /** @internal Whether a closure gives its default, which may differ for each user. */
+    public function hasDefaultUsing(): bool
+    {
+        return $this->defaultUsing !== null;
+    }
+
     /**
      * What a create without the field's value writes.
      *

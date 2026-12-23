@@ -19,7 +19,7 @@ abstract class DepotTestCase extends PanelTestCase
     {
         parent::setUp();
         Storage::fake('local');
-        [OrderResource::$maxRows, OrderResource::$maxBytes, OrderResource::$fails] = [50_000, 1_000_000, null];
+        [OrderResource::$maxRows, OrderResource::$maxBytes, OrderResource::$fails, OrderResource::$formats] = [50_000, 1_000_000, null, null];
     }
 
     protected function defineEnvironment($app): void

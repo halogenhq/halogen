@@ -18,7 +18,7 @@ it('locks the form while its condition holds over the saved record', function (s
 
     $form = get("/harbor/piers/{$closed->id}/edit")->assertOk()->inertiaProps('resource.form');
     expect(data_get($form, 'locked'))->toBeTrue()
-        ->and(data_get($form, 'components.*.component'))->toBe(['TextInput', 'TextInput', 'ProgressEntry'])
+        ->and(data_get($form, 'components.*.component'))->toBe(['TextInput', 'TextInput', 'TextInput', 'ProgressEntry'])
         ->and(data_get($form, 'components.0.readOnly'))->toBeTrue()
         ->and(get("/harbor/piers/{$open->id}/edit")->inertiaProps('resource.form'))->not->toHaveKey('locked');
 

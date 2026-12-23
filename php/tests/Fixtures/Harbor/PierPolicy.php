@@ -25,16 +25,16 @@ final class PierPolicy
 
     public function create(User $user): bool
     {
-        return true;
+        return $user->role !== 'visitor';
     }
 
     public function update(User $user, Pier $pier): bool
     {
-        return true;
+        return $user->role !== 'visitor';
     }
 
     public function delete(User $user, Pier $pier): bool
     {
-        return false;
+        return $user->role === 'admin';
     }
 }
