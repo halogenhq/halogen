@@ -59,6 +59,8 @@ struct Case {
     rust: Option<Accepted>,
     #[serde(rename = "go")]
     _go: Option<Accepted>,
+    #[serde(rename = "php")]
+    _php: Option<Accepted>,
 }
 
 impl DevMcp {

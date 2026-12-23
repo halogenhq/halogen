@@ -27,7 +27,7 @@ jobs:
         working-directory: ui
       - name: Check that each language's package carries the theme
         run: |
-          changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)
+          changed=$(git status --porcelain --ignored --untracked-files=all -- rust go php)
           if [ -n "$changed" ]; then
             echo "::error::A language's files aren't the ones in ui/src: run npm run build in ui, and commit them."
             echo "$changed"

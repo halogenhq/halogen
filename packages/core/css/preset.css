@@ -159,9 +159,6 @@
     --shadow-lg: var(--elevation-lg);
     /* `shadow-scrim` dims what a crop leaves out of an image, in the same tone on either theme. */
     --shadow-scrim: 0 0 0 9999px rgb(0 0 0 / 0.5);
-    /* `inset-shadow-mark` draws a bar in the primary at a box's start, and `inset-shadow-mark-rtl` in right to left. */
-    --inset-shadow-mark: inset 2px 0 0 0 var(--primary);
-    --inset-shadow-mark-rtl: inset -2px 0 0 0 var(--primary);
 
     /*
      * A skeleton holds its room and shows after 200 ms, so that a fast answer draws none, and then pulses.

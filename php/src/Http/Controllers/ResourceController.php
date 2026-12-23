@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
 use Halogen\ActivityLog\ActivityReader;
@@ -15,6 +16,7 @@ use Halogen\Broadcasting\LivePages;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionProp;
 use Halogen\Files\RecordFiles;
+use Halogen\Form\Field;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\FormChoices;
@@ -35,12 +37,14 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedItems;
 use Halogen\Http\RelatedRecords;
+use Halogen\Http\Reload;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SavedRecord;
 use Halogen\Http\StaleRecord;
 use Halogen\Http\SubNavigation;
+use Halogen\Http\ViewedRecord;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagerTables;
@@ -56,6 +60,7 @@ use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordNavigation;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\SavedViews;
 use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
@@ -84,6 +89,10 @@ use Symfony\Component\HttpFoundation\Response;
 /** @internal */
 final readonly class ResourceController
 {
+    private const array HEADER = ['headerActions', 'actionStates', 'actionBadges', 'iconNodes'];
+
+    private const array WIDGETS = ['headerWidgets', 'footerWidgets', 'widget:*'];
+
     /** @var \Halogen\Resource<Model> */
     private Resource $resource;
 
@@ -122,6 +131,9 @@ final readonly class ResourceController
     public function index(Request $request): InertiaResponse|RedirectResponse
     {
         $this->access->authorize($this->resource, 'viewAny');
+        if (Reload::isOfShared($request, PageComponent::ResourcesIndex->value)) {
+            return Inertia::render(PageComponent::ResourcesIndex->value);
+        }
         $table = $this->tables->of($this->resource);
         $opening = $request->query->all() === [] && ! $request->headers->has(Header::PARTIAL_COMPONENT) && $this->views->isKept($table) ? $this->views->opening($this->resource, $table) : null;
         if ($opening !== null) {
@@ -136,21 +148,13 @@ final readonly class ResourceController
         // The next page's join those above them.
         $ofRows = fn (Closure $prop): Closure|DeferProp|MergeProp => $scrolls ? Inertia::merge($prop) : $read($prop);
         $isLazy = LazyValues::columns($table) !== [];
-        $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
-
-        // A nested list is a page of its parent.
-        [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
-        $above = $parents === null || $parent === null ? $this->navigation->listProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
-        $header = $this->headerProps(Page::Index, null, array_values($pageActions));
-        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $above['subNavigation'] ?? []);
+        $asks = fn (string ...$props): bool => Reload::asks($request, PageComponent::ResourcesIndex, ...$props);
 
         return Inertia::render(PageComponent::ResourcesIndex->value, $this->live->ofList($this->resource, [
-            'resource' => $this->resource(null, $table),
-            ...$above,
-            ...$header,
-            ...($icons === null ? [] : ['iconNodes' => $icons]),
+            'resource' => fn (): OnceProp => $this->resource(null, $table),
+            ...($asks('subNavigation', 'subNavigationBadges', ...self::HEADER) ? $this->aboveList($toolbar) : []),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)),
+            ...($asks(...self::WIDGETS) ? $this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
             ...$this->heading(),
             'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
@@ -174,6 +178,18 @@ final readonly class ResourceController
             'savedViews' => $this->views->isKept($table) ? fn (): SavedViews => $this->views->shown($this->resource, $table) : null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
         ]));
+    }
+
+    /** @return array<string, mixed> The tabs over the list and what runs on no record. */
+    private function aboveList(BoundActions $toolbar): array
+    {
+        // A nested list is a page of its parent.
+        [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
+        $tabs = $parents === null || $parent === null ? $this->navigation->listProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
+        $header = $this->headerProps(Page::Index, null, array_values(array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource)));
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs['subNavigation'] ?? []);
+
+        return [...$tabs, ...$header, ...($icons === null ? [] : ['iconNodes' => $icons])];
     }
 
     /** @return array{heading?: PageHeading} */
@@ -222,7 +238,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesView->value, [
             ...$this->viewProps($request, $found),
-            ...$this->activity->props($request, $this->resource, $found),
+            ...(Reload::asks($request, PageComponent::ResourcesView, 'hasActivity', 'activity', 'activityUrl') ? $this->activity->props($request, $this->resource, $found) : []),
             'canView' => true,
         ]);
     }
@@ -266,9 +282,9 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesEdit->value, [
             ...$props,
-            ...$this->live->ofRecord($this->resource, $found, $props['record']),
+            ...(isset($props['record']) ? $this->live->ofRecord($this->resource, $found, $props['record']) : []),
             'canView' => $this->access->allows($this->resource, 'view', $found),
-            'formActions' => $this->form->isLocked($this->resource, $found) ? new Map : $this->formActions($found),
+            'formActions' => fn (): Map => $this->form->isLocked($this->resource, $found) ? new Map : $this->formActions($found),
         ]);
     }
 
@@ -283,14 +299,18 @@ final readonly class ResourceController
 
             return $this->back($this->url('edit', $found));
         }
-        $this->saved->saved($this->resource, $saved);
+        $isAutosave = $request->query->getBoolean('_autosave');
+        // The bar of the form tells of an automatic save.
+        if (! $isAutosave) {
+            $this->saved->saved($this->resource, $saved);
+        }
         if ($this->resource->isSimple()) {
             return $this->back($this->url('index'));
         }
 
         $list = self::list($request);
 
-        return redirect($this->saved->savedUrl($this->resource, $saved, $list === null ? [] : ['list' => $list], isSection: $request->query->getBoolean('_section')));
+        return redirect($this->saved->savedUrl($this->resource, $saved, $list === null ? [] : ['list' => $list], isPartial: $isAutosave || $request->query->getBoolean('_section')));
     }
 
     /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
@@ -374,17 +394,39 @@ final readonly class ResourceController
     /** @return array<string, mixed> */
     private function recordProps(Request $request, Model $record, Page $page): array
     {
-        $fields = $this->form->fields($this->resource, $record);
+        $isShown = self::asks($request, $page, 'record', 'downloadUrls', 'fileUrls', 'fileDetails', 'entryUrls', 'iconNodes');
+        $fields = $isShown || self::asks($request, $page, 'optionLabels') ? $this->form->fields($this->resource, $record) : [];
+
+        return [
+            'resource' => fn (): OnceProp => $this->resource($record, $this->tables->of($this->resource), $page),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
+            ...$this->pageProps($request, $record, $page, $isShown ? $this->shown($record, $fields, $page) : []),
+        ];
+    }
+
+    /**
+     * What the form shows of the record.
+     *
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    private function shown(Model $record, array $fields, Page $page): array
+    {
         $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, $page === Page::Edit ? Operation::Edit : Operation::View);
         $values = $this->values->form($this->resource, $record, $fields, $states->values->entries);
 
-        return [
-            'resource' => $this->resource($record, $this->tables->of($this->resource), $page),
-            'record' => $values,
-            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
-            ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
-            ...$this->pageProps($request, $record, $page, $states),
-        ];
+        return ['record' => $values, ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes), ...self::entries($states)];
+    }
+
+    /** @return array<string, mixed> */
+    private static function entries(EntryStates $states): array
+    {
+        return ['entryUrls' => $states->urls, ...($states->iconNodes instanceof Map ? ['iconNodes' => $states->iconNodes] : [])];
+    }
+
+    private static function asks(Request $request, Page $page, string ...$props): bool
+    {
+        return Reload::asks($request, $page === Page::Edit ? PageComponent::ResourcesEdit : PageComponent::ResourcesView, ...$props);
     }
 
     /** @return array<string, mixed> */
@@ -394,40 +436,41 @@ final readonly class ResourceController
         if ($infolist === null) {
             return $this->recordProps($request, $record, Page::View);
         }
-        $viewed = $this->entries->infolist($this->resource, $infolist, $record);
+        $viewed = proxy(ViewedRecord::class, fn (): ViewedRecord => $this->entries->infolist($this->resource, $infolist, $record));
 
         return [
-            'resource' => $this->once($this->schema->of($this->resource, $this->access->form($this->resource, [], $record), $this->tables->of($this->resource), viewed: $viewed, breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
-            'record' => $this->values->viewed($this->resource, $record, $viewed->states),
+            'resource' => fn (): OnceProp => $this->once($this->schema->of($this->resource, $this->access->form($this->resource, [], $record), $this->tables->of($this->resource), viewed: $viewed, breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
+            'record' => fn (): ResourceRecord => $this->values->viewed($this->resource, $record, $viewed->states),
             // Without a section to load, the page would hold an empty list where the contract has an object.
             ...(str_contains((string) $request->header(Header::PARTIAL_ONLY), 'lazyEntries') ? ['lazyEntries' => array_map(
                 fn (string $section): OptionalProp => Inertia::optional(fn (): EntryStates => $this->entries->section($this->resource, $infolist, $record, $section)),
                 array_combine($viewed->lazy, $viewed->lazy),
             )] : []),
-            ...$this->pageProps($request, $record, Page::View, $viewed->states),
+            ...$this->pageProps($request, $record, Page::View, self::asks($request, Page::View, 'entryUrls', 'iconNodes') ? self::entries($viewed->states) : []),
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function pageProps(Request $request, Model $record, Page $page, EntryStates $entries): array
+    /**
+     * @param  array<string, mixed>  $shown  What the page shows of the record, with the drawings of its icons.
+     * @return array<string, mixed>
+     */
+    private function pageProps(Request $request, Model $record, Page $page, array $shown): array
     {
-        $header = $this->headerProps($page, $record);
-        $tabs = $this->tabs($record, $page);
-        $managers = $this->managers->props($request, $this->resource, $record, $page);
-        $drawn = $entries->iconNodes;
+        $around = self::asks($request, $page, 'subNavigation', 'subNavigationBadges', 'relationManagers', 'relationManagersCombined', 'relationManagerBadges', 'relationManager:*', ...self::HEADER)
+            ? [...$this->headerProps($page, $record), ...$this->tabs($record, $page), ...$this->managers->props($request, $this->resource, $record, $page)]
+            : [];
+        $drawn = $shown['iconNodes'] ?? null;
         $icons = [
-            ...IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs['subNavigation'], $managers['relationManagers'])->entries ?? [],
+            ...IconDrawings::in($around['headerActions'] ?? [], $around['actionStates'] ?? [], $around['subNavigation'] ?? [], $around['relationManagers'] ?? [])->entries ?? [],
             ...$drawn instanceof Map ? $drawn->entries : [],
         ];
 
         return [
-            ...$header,
+            ...$shown,
+            ...$around,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
-            ...$tabs,
-            ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)),
-            ...$managers,
-            'entryUrls' => $entries->urls,
-            ...$this->discussion->of($this->discussions->ofRecord($this->resource, $record)),
+            ...(self::asks($request, $page, ...self::WIDGETS) ? $this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)) : []),
+            ...(self::asks($request, $page, 'discussion') ? $this->discussion->of($this->discussions->ofRecord($this->resource, $record)) : []),
             ...$this->neighbours($request, $record, $page),
         ];
     }

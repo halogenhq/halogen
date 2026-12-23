@@ -68,7 +68,7 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                                 />
                             }
                         >
-                            <TableCell data-halogen-table-cell="" className="w-10 pe-0">
+                            <TableCell data-halogen-table-cell="" className="w-10 ps-(--cell-padding) pe-0">
                                 <SortableHandle
                                     value={key}
                                     label={recordTitle(resource, row.original)}

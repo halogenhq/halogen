@@ -106,6 +106,16 @@ final class ResourceTester
     }
 
     /**
+     * Saves as the edit page of a resource with `autosave()` does by itself.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function autosave(Model|int|string $record, array $values): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->path(WireNames::key($record)).'?_autosave=1', $values, $this->form($record));
+    }
+
+    /**
      * Writes the cell as the list does, from the version that the list showed.
      *
      * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $column

@@ -24,7 +24,7 @@ final class CustomFilter extends FieldsFilter implements DrawnByHost
     public private(set) string $component = '';
 
     /** @var array<string, mixed> */
-    private array $props = [];
+    public private(set) array $props = [];
 
     /**
      * @template TFilter of Input

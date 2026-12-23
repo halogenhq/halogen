@@ -6,6 +6,7 @@ import {
     type Page,
     type PendingVisit,
     type ReloadOptions,
+    type RequestPayload,
     type VisitOptions,
 } from '@inertiajs/core';
 import type { ErrorResponse, Flash, ResourceRecord, ValidationErrorResponse } from './contract.gen';
@@ -174,6 +175,24 @@ export function isConfirmationRequired(failure: unknown): boolean {
         failure.response.status === 423 &&
         !failure.response.headers['retry-after']
     );
+}
+
+let confirming = false;
+
+// Asks for what `requestJson` was refused with `isConfirmationRequired` as a visit, which the server leads to the
+// confirm page: the page knows no address of it.
+export function visitConfirmation(url: string, data: RequestPayload): void {
+    confirming = true;
+    try {
+        router.post(url, data);
+    } finally {
+        confirming = false;
+    }
+}
+
+// Whether the visit that is about to start leaves the page for the confirm page, though it writes.
+export function isVisitingConfirmation(): boolean {
+    return confirming;
 }
 
 // The JSON body of an error answer: a failed request's text, or the body that Precognition parsed already.

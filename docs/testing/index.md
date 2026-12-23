@@ -196,6 +196,8 @@ Your panel may ask for a column or an index that your migrations don't create. T
 
 ::include[../../go/examples/shop/docs/test-and-deploy/set-up-tests/smoke-tests/tests/doctor_test.go#test-and-deploy/set-up-tests/smoke-tests-5]{meta='title="tests/doctor_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/HealthTest.php#test-and-deploy/set-up-tests/smoke-tests-5]{meta='title="tests/Feature/HealthTest.php"'}
+
 ## Testing in a browser
 
 The tests above never open a browser. For the keyboard, the layout or a component of your own, you may use [Playwright](https://playwright.dev). Install it with a package that checks accessibility:

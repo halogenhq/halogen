@@ -927,6 +927,11 @@ final class Declarations
         {
             protected string $model = HttpLogEntry::class;
 
+            public function hasStickyFormActions(): bool
+            {
+                return false;
+            }
+
             public function form(Columns $entry): Form
             {
                 return Form::make([]);
@@ -945,6 +950,11 @@ final class Declarations
         return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
         {
             protected string $model = HttpLogEntry::class;
+
+            public function hasStickyFormActions(): bool
+            {
+                return false;
+            }
 
             public function form(Columns $entry): Form
             {
@@ -1126,6 +1136,11 @@ final class Declarations
         return new /** @extends \Halogen\Resource<Post> */ class($table) extends Resource
         {
             protected string $model = Post::class;
+
+            public function hasStickyFormActions(): bool
+            {
+                return false;
+            }
 
             /** @param Closure(Columns<Post>): Table $build */
             public function __construct(private readonly Closure $build) {}

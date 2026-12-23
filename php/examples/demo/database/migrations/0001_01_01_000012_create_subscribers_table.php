@@ -26,6 +26,7 @@ return new class extends Migration
             $table->unique(['publication_id', 'email']);
             $table->index(['publication_id', 'status', 'created_at']);
             $table->index(['publication_id', 'created_at']);
+            $table->index(['publication_id', 'first_name']);
             $table->index(['publication_id', 'last_name']);
             $table->index(['publication_id', 'confirmed_at']);
         });

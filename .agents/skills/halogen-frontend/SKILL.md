@@ -228,6 +228,7 @@ Three things still need an order, which `writes.ts` keeps for the router's visit
 | `afterWrites` | Before a reload of the page's props |
 | `yieldToWrites(options)` | A reload that its caller asks for again, which a write cancels |
 | `requestJson(config)` | A JSON request, with `errorMessage`, `fieldErrors`, `isUnauthenticated` and `isConfirmationRequired` to read its failure |
+| `visitConfirmation(url, data)` | A JSON write that the server refused until the user confirms who they are: asks for it again as a visit, which leads to the confirm page. A form with changes asks before it leaves |
 | `requestStream(method, url)`, of `./assistant` | A request whose answer is a stream, with the panel's session and CSRF token, which the conversation reads |
 | `withRecordPatch`, `withRecordsPatch`, `withRecordOrder` | An optimistic visit's records |
 | `failed(page)` | Whether a visit that succeeded flashed a refusal |
@@ -339,7 +340,7 @@ Edit the source. CI commits these files so a backend can serve a panel without N
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang` | `go/examples/demo/resources/lang` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
-| `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` |
+| `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`, `php/resources/dev-mcp/docs.json` |
 
 Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages, and CI copies both into each backend. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to Go with the rest of that directory. Keep application labels out of core's keys.
 

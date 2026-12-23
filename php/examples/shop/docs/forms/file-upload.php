@@ -55,6 +55,11 @@ return [
         FileUpload::make($product->images)->disk('public')->directory('products'),
         // #endregion forms/file-upload/disk
     ]),
+    'test-and-deploy/workers/files-1' => Form::make([
+        // #region test-and-deploy/workers/files-1
+        FileUpload::make($product->images)->image()->disk('public')->directory('products')->maxFiles(8),
+        // #endregion test-and-deploy/workers/files-1
+    ]),
     'forms/file-upload/3' => Form::make([
         // #region forms/file-upload/3
         FileUpload::make($product->images)

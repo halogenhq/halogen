@@ -255,6 +255,38 @@ it('asks a search engine for keys, and keeps to what the user reaches', function
         ->and(data_get(bench(), 'resource.table'))->not->toHaveKey('searchMode');
 });
 
+it('asks the engine of each list that a request builds', function () {
+    [$place, $isTaken] = [0, false];
+    repairs(function (Columns $repair) use (&$place): Table {
+        $engine = fn (string $search, int $limit): array => [1];
+        $place = spl_object_id($engine);
+
+        // PHP reuses the last ID that it freed first. These go after the engine, whose ID stays for the next list.
+        $later = array_map(fn (): stdClass => new stdClass, range(1, 100));
+
+        return Table::make([TextColumn::make($repair->title)->searchable()])->searchEngine($engine)->board(Board::enum($repair->stage)->canMoveUsing(fn (Repair $repair): bool => ! in_array($repair, $later, true)));
+    });
+    mechanics(function (Columns $mechanic) use (&$place, &$isTaken): Table {
+        $others = [];
+        do {
+            $others[] = $engine = fn (string $search, int $limit): array => [2];
+            $isTaken = spl_object_id($engine) === $place;
+        } while (! $isTaken && count($others) < 1000);
+
+        return Table::make([TextColumn::make($mechanic->name)->searchable()])->searchEngine($engine);
+    });
+    foreach (['A', 'B'] as $name) {
+        repair(['title' => $name]);
+        mechanic($name);
+    }
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('workshop'), 'X-Inertia-Partial-Component' => 'Halogen/Dashboard', 'X-Inertia-Partial-Data' => 'widget:repair-table,widget:mechanic-table'];
+    $props = get('/workshop/overview?repair-table[search]=x&mechanic-table[search]=x', $headers)->assertOk()->json('props');
+
+    expect($isTaken)->toBeTrue()
+        ->and(data_get($props, 'widget:repair-table.records.data.*.title'))->toBe(['A'])
+        ->and(data_get($props, 'widget:mechanic-table.records.data.*.name'))->toBe(['B']);
+});
+
 it('searches as the host does', function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()])->defaultSort($repair->id)
         ->searchUsing(fn (Builder $query, string $search) => $query->where('title', $search)->orWhere('title', 'G')));

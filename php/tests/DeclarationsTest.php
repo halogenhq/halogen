@@ -188,6 +188,7 @@ it('lists the columns that the tables lack too', function () {
 it('lists what contradicts in a list', function () {
     $of = Faults\ArchiveResource::class.'::';
     expect(array_map(fn (string $problem): string => str_replace($of, '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\ArchiveResource]))))->toBe([
+        'autosave() needs a second at least.',
         'table(): TextColumn [settings] takes text or a number or a boolean or a date, and the column holds JSON.',
         'table(): TextColumn [title] takes JSON, and the column holds text.',
         'table(): TextColumn [title] has a sortableBy() or a searchableBy(), which only a computed column takes.',

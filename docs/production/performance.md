@@ -14,11 +14,13 @@ related:
 
 A panel is fast by default for thousands of records. As your tables grow, a few parts of a list become slow, most often the count, the search and the order.
 
-This list of orders covers all three. It stops counting at 10,000, and the latest orders come first. On PostgreSQL, it also searches through an index:
+This list of orders :rust[covers all three. It stops counting at 10,000, and the latest orders come first. On PostgreSQL, it also searches through an index:]:go[covers all three. It stops counting at 10,000, and the latest orders come first. On PostgreSQL, it also searches through an index:]:php[doesn't count, and the latest orders come first. Only the order number is searched:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/1]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/admin/orders.go#test-and-deploy/performance/1]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/performance.php#test-and-deploy/performance/1]{meta='title="app/Admin/OrderResource.php"'}
 
 The sections below explain each part, and the indexes your database needs for them.
 
@@ -26,7 +28,7 @@ The sections below explain each part, and the indexes your database needs for th
 
 Measure before you change anything. Use a copy of your real data, and log in as somebody who sees most of it. Look at the first visit to a page and at a change of filter separately, since they do different work.
 
-To see where a request spends its time, turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other. If a page runs more queries when it shows more rows, look for:
+To see where a request spends its time, :rust[turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other.]:go[turn on [tracing](health-checks.md#observability). It shows the permission checks, the queries and the writes apart from each other.]:php[open it in [a tool such as Telescope](health-checks.md#observability). It shows the permission checks and the queries. Run `php artisan optimize` first, or you measure the [work that the cache saves](#caching-the-panels-files).] If a page runs more queries when it shows more rows, look for:
 
 - A policy that reads the database for each record.
 - A column or a value of your own that loads a related record for each row.
@@ -46,6 +48,8 @@ An index lets the database find rows without reading the whole table. Add one fo
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#test-and-deploy/performance/large-tables-1]{meta='title="database/migrations/migrations.go"'}
 
+::include[../../php/examples/shop/database/migrations/0001_01_01_000006_create_orders_table.php#test-and-deploy/performance/large-tables-1]{meta='title="database/migrations/0001_01_01_000006_create_orders_table.php"'}
+
 The index on `placed_at` serves the whole list. The one on `status` and then `placed_at` serves a tab such as **Pending**.
 
 Halogen always sorts by the record's key last, so that records with equal values keep one order. For a large table, end the index of your default order with the key as well, such as `(placed_at, id)`. If the list belongs to one tenant or one parent record, put that column first, as in `(store_id, placed_at, id)`.
@@ -54,9 +58,23 @@ The [health checks](health-checks.md) tell you when a column your list sorts by 
 
 ### Counting less
 
-To show the last page, the database counts every record that matches. If your team doesn't need an exact total, stop the count early with :rust[`count_limit`]:go[`CountLimit`], as in the first example. A longer list then shows `10,000+` and has no last page, while a shorter one keeps its exact total. The counts on your tabs stop there too.
+To show the last page, the database counts every record that matches.
 
-You may also [leave out the count](../tables/sorting-and-pagination.md#skipping-the-count) with :rust[`simple_paginate`]:go[`SimplePaginate`]. The list then has no total at all. You can't combine it with a count limit.
+:::rust
+If your team doesn't need an exact total, stop the count early with `count_limit`, as in the first example. A longer list then shows `10,000+` and has no last page, while a shorter one keeps its exact total. The counts on your tabs stop there too.
+
+You may also [leave out the count](../tables/sorting-and-pagination.md#skipping-the-count) with `simple_paginate`. The list then has no total at all. You can't combine it with a count limit.
+:::
+
+:::go
+If your team doesn't need an exact total, stop the count early with `CountLimit`, as in the first example. A longer list then shows `10,000+` and has no last page, while a shorter one keeps its exact total. The counts on your tabs stop there too.
+
+You may also [leave out the count](../tables/sorting-and-pagination.md#skipping-the-count) with `SimplePaginate`. The list then has no total at all. You can't combine it with a count limit.
+:::
+
+:::php
+If your team doesn't need the total, [leave out the count](../tables/sorting-and-pagination.md#skipping-the-count) with `simplePaginate`, as in the first example. The list then has buttons to the next and the previous page alone.
+:::
 
 ### Reading far into a list
 
@@ -65,6 +83,8 @@ With page numbers, the database reads past every earlier record to reach a page.
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/performance.rs#test-and-deploy/performance/large-tables-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/admin/orders.go#test-and-deploy/performance/large-tables-3]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/performance.php#test-and-deploy/performance/large-tables-3]{meta='title="app/Admin/OrderResource.php"'}
 
 The list has no total or page numbers then. This works only with [columns that can't be empty](../tables/sorting-and-pagination.md#keep-a-cursor-stable).
 
@@ -99,12 +119,12 @@ A test may check both steps. Check first that the page has no records, because :
 
 These settings also make a page lighter. Each link leads to the page that explains one:
 
-- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using :rust[`lazy`]:go[`Lazy`].
-- A relationship select loads 50 options at a time, [as your team searches](../forms/relationship-select.md#loading-the-options). Change this number with :rust[`options_limit`]:go[`OptionsLimit`]. If you call :rust[`preload`]:go[`Preload`], they come with the page.
-- A bulk action runs on 1,000 records at most. You may [lower this](../tables/sorting-and-pagination.md#limiting-bulk-selection) with :rust[`max_selectable_records`]:go[`MaxSelectableRecords`].
-- An [export](../resources/exporting.md#exporting-in-the-background) above 50,000 rows runs on the queue, if the panel has database notifications. Without them, your team has to narrow the list. Change the limit with :rust[`max_rows`]:go[`MaxRows`], or queue every export with :rust[`queued`]:go[`Queued`].
+:rust[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `lazy`.]:go[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `Lazy`.]
+- A relationship select loads 50 options at a time, [as your team searches](../forms/relationship-select.md#loading-the-options). Change this number with :rust[`options_limit`]:go[`OptionsLimit`]:php[`optionsLimit`]. If you call :rust[`preload`]:go[`Preload`]:php[`preload`], they come with the page.
+- A bulk action runs on 1,000 records at most. You may [lower this](../tables/sorting-and-pagination.md#limiting-bulk-selection) with :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]:php[`maxSelectableRecords`].
+- An [export](../resources/exporting.md#exporting-in-the-background) above 50,000 rows runs on the queue, if the panel has database notifications. Without them, your team has to narrow the list. Change the limit with :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`], or queue every export with :rust[`queued`]:go[`Queued`]:php[`queued`].
 
-A page receives only the values it shows, the record's key and its title. If you turn this off with :rust[the `without_projection` option of `#[halogen::resource]`]:go[`WithoutProjection`], each page [sends whole records](security.md#sending-whole-records).
+A page receives only the values it shows, the record's key and its title.:rust[ If you turn this off with the `without_projection` option of `#[halogen::resource]`, each page [sends whole records](security.md#sending-whole-records).]:go[ If you turn this off with `WithoutProjection`, each page [sends whole records](security.md#sending-whole-records).]
 
 ## Keeping the results of a widget
 
@@ -114,15 +134,23 @@ A dashboard adds up its numbers each time somebody opens it. You may keep a [wid
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/admin/dashboard.go#test-and-deploy/performance/2]{meta='title="admin/dashboard.go"'}
 
+::include[../../php/examples/shop/docs/app/Production/ShopDashboard.php#test-and-deploy/performance/2]{meta='title="app/Admin/Dashboards/ShopDashboard.php"'}
+
 The revenue stays as it is for ten minutes. For the rest of the hour, the old result still shows at once while a fresh one is prepared. Each user has a result of their own.
 
-Widgets load after the page by default. The overview is quick to read, so :rust[`eager`]:go[`Eager`] sends it with the page.
+Widgets load after the page by default. The overview is quick to read, so :rust[`eager`]:go[`Eager`]:php[`eager`] sends it with the page.
 
 ## Caching the panel's files
 
+:::php
+PHP starts your application again for each request, and your panel with it. In production, `php artisan optimize` caches your configuration, events, routes and views, and the panel's words and list of scripts. Run it [in each release](deployment.md#building-the-application). To cache the panel alone, use `halogen:cache`, and use `halogen:clear` to delete that cache.
+
+Turn on [OPcache](https://www.php.net/manual/en/book.opcache.php) too, so that PHP doesn't read its files again for each request. [Laravel Octane](https://laravel.com/docs/octane) goes further and keeps your application in memory. The panel runs on it without a change.
+:::
+
 Browsers keep the panel's scripts and fonts for a year. This applies to a file whose address changes with its content, through its name or an `id` at the end. For any other file, the browser asks each time whether it has changed.
 
-If a proxy stands in front of your application, let the `ETag` and `Vary` headers through. It should also leave the compression as it is.
+If a proxy stands in front of your application, let the `ETag` and `Vary` headers through. It should also leave the compression as it is.:php[ Halogen compresses its pages itself, unless PHP's `zlib.output_compression` is on.]
 
 :::warning
 Never let a proxy or a CDN cache the panel's pages. They hold one user's data, and the next visitor would see it. [Using a CDN](deployment.md#using-a-cdn) lists what it may keep.
@@ -177,27 +205,27 @@ All panels that use this must share one renderer. The one for React supports it.
 
 These methods go on a table:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Count | `count_limit`, `simple_paginate` | `CountLimit`, `SimplePaginate` | Stop counting at a limit, or don't count. |
-| Deep pages | `cursor_paginate` | `CursorPaginate` | Continue from the last record shown. |
-| Search | `search_mode` | `SearchMode` | Choose a search that uses an index. |
-| Loading | `lazy_loaded` | `LazyLoaded` | Show the page before its records. |
-| Selection | `max_selectable_records` | `MaxSelectableRecords` | Limit how many records a bulk action runs on. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Count | `count_limit`, `simple_paginate` | `CountLimit`, `SimplePaginate` | `simplePaginate` | Stop counting at a limit, or don't count. |
+| Deep pages | `cursor_paginate` | `CursorPaginate` | `cursorPaginate` | Continue from the last record shown. |
+| Search | `search_mode` | `SearchMode` | | Choose a search that uses an index. |
+| Loading | `lazy_loaded` | `LazyLoaded` | | Show the page before its records. |
+| Selection | `max_selectable_records` | `MaxSelectableRecords` | `maxSelectableRecords` | Limit how many records a bulk action runs on. |
 
 This one goes on a column, and the next two on a widget:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Column | `lazy` | `Lazy` | Load an expensive column after the rest. |
-| Cache | `cache` | `Cache` | Keep a widget's result for a while. |
-| First page | `eager` | `Eager` | Send a widget with the page. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Column | `lazy` | `Lazy` | | Load an expensive column after the rest. |
+| Cache | `cache` | `Cache` | `cache` | Keep a widget's result for a while. |
+| First page | `eager` | `Eager` | `eager` | Send a widget with the page. |
 
 These go on a select, an export, a resource and the panel:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Options | `options_limit`, `preload` | `OptionsLimit`, `Preload` | Choose how many options load, or send them with the page. |
-| Export | `max_rows`, `queued` | `MaxRows`, `Queued` | Choose when an export runs on the queue. |
-| Whole records | `without_projection` | `WithoutProjection` | Send every column of a record. |
-| Server rendering | `ssr` | `SSR` | Draw the first page on the server. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Options | `options_limit`, `preload` | `OptionsLimit`, `Preload` | `optionsLimit`, `preload` | Choose how many options load, or send them with the page. |
+| Export | `max_rows`, `queued` | `MaxRows`, `Queued` | `maxRows`, `queued` | Choose when an export runs on the queue. |
+| Whole records | `without_projection` | `WithoutProjection` | | Send every column of a record. |
+| Server rendering | `ssr` | `SSR` | | Draw the first page on the server. |

@@ -141,6 +141,12 @@ class PostResource extends Resource
         };
     }
 
+    /** A closed tab never costs a writer the post that they are drafting. */
+    public function autosave(): int
+    {
+        return 5;
+    }
+
     /** The writer and the reviewer talk a post over beside its text. */
     public function hasDiscussions(): bool
     {

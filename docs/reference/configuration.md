@@ -14,25 +14,26 @@ related:
 
 You set up a panel in two places. What belongs to your code, such as its pages and colors, goes in the [panel's methods](panel-methods.md). What differs between your computer and your server, such as a password, goes in the environment.
 
-This page lists the environment. Laravel reads most of these variables, and the panel uses the result. A plugin may [read variables of its own](#settings-of-a-plugin).
+This page lists the environment. Laravel reads :rust[most of these variables]:go[most of these variables]:php[these variables in the files of `config`], and the panel uses the result. A plugin may [read variables of its own](#settings-of-a-plugin).
 
-You may keep them in the `.env` file on your computer. After a change, restart your web server and your queue workers.
+You may keep them in the `.env` file on your computer. After a change, :rust[restart your web server and your queue workers.]:go[restart your web server and your queue workers.]:php[restart your queue workers, and Octane if you use it. In production, run `php artisan optimize` again too, since the application reads its [cache](../production/performance.md#caching-the-panels-files).]
 
 ## Application
 
 | Variable | Does |
 |---|---|
-| `APP_NAME` | Names your application. The panel shows it unless you set :rust[`brand_name`]:go[`BrandName`]. |
+| `APP_NAME` | Names your application. The panel shows it unless you set :rust[`brand_name`]:go[`BrandName`]:php[`brandName`]. |
 | `APP_ENV` | Says where the application runs. Use `production` on your server. A few tools for developers only work with `local` or `testing`. |
 | `APP_DEBUG` | Shows the details of an error. Use `false` in production. |
 | `APP_KEY` | Encrypts cookies and secrets. Every server needs the same key. |
 | `APP_PREVIOUS_KEYS` | Lists older keys, separated by commas, so that you can change `APP_KEY`. |
 | `APP_URL` | Gives your public address. Emails and passkeys use it. |
 | `APP_BASE_PATH` | Gives your application's directory, if your server starts it from another one. |
-| `DATABASE_URL` | Connects to [your database](databases.md). |
-| `INERTIA_SSR` | Turns on [drawing pages on the server](../production/performance.md#server-rendering) with `true`. The panel also needs :rust[`ssr`]:go[`SSR`], and the script from `halogen:ssr` has to run. |
+| :rust[`DATABASE_URL`]:go[`DATABASE_URL`]:php[`DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`] | Connects to [your database](databases.md). |
 
-`APP_URL` doesn't limit where the panel answers. To give the panel an address of its own, use the :rust[`domain`]:go[`Domain`] method.
+:rust[To [draw pages on the server](../production/performance.md#server-rendering), set `INERTIA_SSR` to `true`. The panel also needs `ssr`, and the script from `halogen:ssr` has to run.]:go[To [draw pages on the server](../production/performance.md#server-rendering), set `INERTIA_SSR` to `true`. The panel also needs `SSR`, and the script from `halogen:ssr` has to run.]
+
+`APP_URL` doesn't limit where the panel answers.:rust[ To give the panel an address of its own, use the `domain` method.]:go[ To give the panel an address of its own, use the `Domain` method.]
 
 :::rust
 Exports to Excel write a temporary file. If the usual directory is full or read-only, choose another with `TMPDIR`.
@@ -52,14 +53,14 @@ Exports to Excel write a temporary file. If the usual directory is full or read-
 
 | Variable | Does |
 |---|---|
-| `FILESYSTEM_DISK` | Chooses the disk for uploads and exports. The default is `local`. You may choose another with :rust[`files_disk`]:go[`FilesDisk`]. |
+| `FILESYSTEM_DISK` | Chooses the disk for uploads and exports. The default is `local`. You may choose another with :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`]. |
 | `QUEUE_CONNECTION` | Chooses the queue. With `sync`, jobs run inside the request. |
 | `BROADCAST_CONNECTION` | Set it to `reverb` for [live updates](../panels/realtime.md). |
 | `REVERB_APP_ID`, `REVERB_APP_SECRET` | Identify your application to Reverb. |
 | `REVERB_APP_KEY`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Tell the browser where to connect. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | Limits the size of a message from the browser. The default is 10,000 bytes. |
 
-By default, the panel doesn't start with a public disk, since anyone with the address can download a file from it. If you accept that, call :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]. See [keeping private files private](../production/queues-and-files.md#files).
+By default, the panel doesn't start with a public disk, since anyone with the address can download a file from it.:rust[ If you accept that, call `allow_public_files_disk`.]:go[ If you accept that, call `AllowPublicFilesDisk`.] See [keeping private files private](../production/queues-and-files.md#files).
 
 ## Logging in with another service
 
@@ -111,6 +112,8 @@ A plugin may read its own settings. This one reads the stock level below which i
 
 ::include[../../go/examples/shop/admin/plugins/stock_alerts.go#reference/configuration/1]{meta='title="admin/plugins/stock_alerts.go"'}
 
+::include[../../php/examples/shop/docs/plugins/config/stock-alerts.php#reference/configuration/1]{meta='title="config/stock-alerts.php"'}
+
 If you leave the variable out, the level is 10.
 
 :::rust
@@ -121,27 +124,31 @@ Set the plugin's `Config` to this type. Halogen then passes the settings to its 
 Your application calls `Install` once, when it starts. The plugin reads the settings later with `laravel.ServicesOf[*Settings](ctx)`.
 :::
 
+:::php
+The plugin's service provider merges this file into your configuration with `mergeConfigFrom`. The plugin then reads the level with `config('stock-alerts.threshold')`.
+:::
+
 The guide on [building a plugin](../plugins/build-a-plugin.md#adding-settings) shows how the plugin uses it.
 
 ## Reading the settings in your code
 
-You may read what Laravel understood with :rust[`laravel::config()`]:go[`config.From(ctx)`]. These are the parts that matter to a panel:
+You may read what Laravel understood with :rust[`laravel::config()`]:go[`config.From(ctx)`]:php[`config()`, as in `config('app.name')`. In your code, never call `env()` outside the files of `config`, because it returns `null` once the configuration is cached]. These are the parts that matter to a panel:
 
 | Part | Holds |
 |---|---|
-| :rust[`app`]:go[`App`] | The name, address and environment |
-| :rust[`session`]:go[`Session`] | How sessions are kept |
-| :rust[`database`]:go[`Database`] | The database connections |
-| :rust[`cache`]:go[`Cache`] | The cache stores |
-| :rust[`filesystems`]:go[`Filesystems`] | The disks |
-| :rust[`queue`]:go[`Queue`] | The queue connections |
-| :rust[`broadcasting`]:go[`Broadcasting`, `Reverb`] | Live updates |
-| :rust[`mail`]:go[`Mail`] | How emails are sent |
-| :rust[`social`]:go[`Social`] | The services to log in with |
+| :rust[`app`]:go[`App`]:php[`app`] | The name, address and environment |
+| :rust[`session`]:go[`Session`]:php[`session`] | How sessions are kept |
+| :rust[`database`]:go[`Database`]:php[`database`] | The database connections |
+| :rust[`cache`]:go[`Cache`]:php[`cache`] | The cache stores |
+| :rust[`filesystems`]:go[`Filesystems`]:php[`filesystems`] | The disks |
+| :rust[`queue`]:go[`Queue`]:php[`queue`] | The queue connections |
+| :rust[`broadcasting`]:go[`Broadcasting`, `Reverb`]:php[`broadcasting`, `reverb`] | Live updates |
+| :rust[`mail`]:go[`Mail`]:php[`mail`] | How emails are sent |
+| :rust[`social`]:go[`Social`]:php[`services`] | The services to log in with |
 
 ## Optional features
 
-Some features add code that not every application needs. You may leave them out for a smaller build, or turn on the ones that are off.
+Some features add code that not every application needs. :rust[You may leave them out for a smaller build, or turn on the ones that are off.]:go[You may leave them out for a smaller build, or turn on the ones that are off.]:php[You turn these on by adding a package to your application:]
 
 :::rust
 Each is a Cargo feature of the `halogen` crate:
@@ -176,6 +183,15 @@ You turn most of them on by importing a package:
 If you import neither `xlsx` package, your binary doesn't contain the Excel library. To see what it contains, run `go list -deps .`.
 
 The `halogentest` package checks each response in your tests without any setup. It also has `NewFakeAuthenticator`, which stands in for a passkey, and `NewFakeIdentityProvider`, which stands in for your company's login.
+:::
+
+:::php
+| Feature | Package |
+|---|---|
+| Excel files in [exports](../resources/exporting.md#choosing-the-format) and [imports](../resources/importing.md#reading-excel-workbooks) | `openspout/openspout` |
+| [Live updates](../panels/realtime.md) | `laravel/reverb` |
+| An application that [stays in memory](../production/performance.md#caching-the-panels-files) | `laravel/octane` |
+| Files in an S3 bucket | `league/flysystem-aws-s3-v3` |
 :::
 
 You choose the [database driver](databases.md) in your application too.

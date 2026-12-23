@@ -1,0 +1,25 @@
+  # The npm package, through trusted publishing, which attaches its provenance: its settings on npm name this repository
+  # and this workflow. npm trusts a workflow only for a package that it has, so the first version goes out by hand, and
+  # its tag finds the package published.
+  npm:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+          registry-url: https://registry.npmjs.org
+      - name: Publish the package unless npm has the version
+        working-directory: ui
+        run: |
+          if [ -z "$(npm view "{{ name }}@${TAG#v}" version 2>/dev/null)" ]; then
+            npm publish --access public
+          fi

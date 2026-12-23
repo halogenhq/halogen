@@ -482,6 +482,7 @@
     "values.true": "Có",
     "values.false": "Không",
     "values.empty": "Trống",
+    "values.no_image": "Không có ảnh",
     "values.progress": ":value trên :max",
     "values.sparkline": "Thấp nhất :min, cao nhất :max, gần nhất :last",
 

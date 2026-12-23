@@ -183,7 +183,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	)
 	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"),
 		"run: npm run build",
-		"changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)",
+		"changed=$(git status --porcelain --ignored --untracked-files=all -- rust go php)",
 		"run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'\n",
 	)
 	assertHolds(t, read(t, base, root+".github/dependabot.yml"), "  - package-ecosystem: gomod\n    directory: /go\n", "      default-days: 7\n  - package-ecosystem: npm\n    directory: /ui\n")
@@ -200,7 +200,7 @@ func TestMakePluginWritesAModuleOfItsOwn(t *testing.T) {
 	assertHolds(t, read(t, base, root+"ui/vite.config.ts"), "outDir: 'dist'", "entry: 'src/link-checker.ts'", "fileName: () => 'link-checker.js'")
 	assertHolds(t, read(t, base, root+"ui/package.json"),
 		`"name": "acme-halogen-link-checker"`,
-		`"build": "vite build && npm run copy:rust --if-present && npm run copy:go --if-present"`,
+		`"build": "vite build && npm run copy:rust --if-present && npm run copy:go --if-present && npm run copy:php --if-present"`,
 		`"copy:go": "rm -rf ../go/dist ../go/resources/js && cp -R dist ../go/dist && cp -R resources/js ../go/resources/js"`,
 	)
 	assertHolds(t, read(t, base, root+"README.md"),
@@ -255,7 +255,7 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+"ui/README.md"), "@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';")
 	assertHolds(t, read(t, base, root+"go/README.md"), "ThemePreset(softtheme.New())")
 	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
-	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "ui/package.json is at $version")
+	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "package-manager-cache: false", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
 		"      language: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",

@@ -4,7 +4,7 @@
     "type": "module",
     "scripts": {
 {{ copies }}
-        "build": "npm run copy:rust --if-present && npm run copy:go --if-present",
+        "build": "npm run copy:rust --if-present && npm run copy:go --if-present && npm run copy:php --if-present",
         "test": "vitest run"
     }
 }

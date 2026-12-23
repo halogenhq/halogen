@@ -3,8 +3,10 @@ parameters:
     parseModelCastsMethod: true
     databaseMigrationsPath:
         - database/migrations
+        - docs/announcements/database/migrations
         - docs/database/migrations
     configDirectories:
+        - docs/maintenance-banner/config
         - docs/plugins/config
     paths:
         - app

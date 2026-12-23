@@ -33,6 +33,7 @@ use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordWriter;
+use Halogen\Http\Reload;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\StaleRecord;
@@ -98,6 +99,9 @@ final readonly class PageController
         if (! $page instanceof Page) {
             throw new LogicException($page::class.' shows no form.');
         }
+        if (Reload::isOfShared($request, PageComponent::PagesShow->value)) {
+            return Inertia::render(PageComponent::PagesShow->value);
+        }
         $answer = $page instanceof FormPage ? $this->access->inspect($this->resource, 'update') : null;
         $isSubmitted = $answer?->allowed() ?? false;
         // Read before the data, so that a save in between shows as a conflict and never as this version.
@@ -159,6 +163,9 @@ final readonly class PageController
         if (! $page instanceof Dashboard) {
             throw new LogicException($page::class.' shows no widgets.');
         }
+        if (Reload::isOfShared($request, PageComponent::Dashboard->value)) {
+            return Inertia::render(PageComponent::Dashboard->value);
+        }
         $fields = $form->fields($this->resource, null);
         [$input, $values, $errors] = $filters->read($request, $this->resource, $page, $fields);
         [$shown, $data] = $widgets->of($request, WidgetProps::placed($page->widgets()), new Context($input));
@@ -198,6 +205,9 @@ final readonly class PageController
         $page = $this->resource->page;
         if (! $page instanceof CustomPage) {
             throw new LogicException($page::class.' names no component.');
+        }
+        if (Reload::isOfShared($request, $page->component())) {
+            return Inertia::render($page->component());
         }
         $header = $this->header();
 

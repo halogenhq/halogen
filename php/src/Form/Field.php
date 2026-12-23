@@ -114,6 +114,8 @@ abstract class Field
     /** @var (Closure(): mixed)|null */
     private ?Closure $defaultUsing = null;
 
+    private static bool $withholdsDefaults = false;
+
     /** What the create page's URL starts the field with. */
     private mixed $started = null;
 
@@ -519,7 +521,11 @@ abstract class Field
         if ($this->started !== null) {
             return [$this->name() => $this->started];
         }
-        $default = $this->defaultUsing === null ? $this->default : ($this->defaultUsing)();
+        $default = match (true) {
+            $this->defaultUsing === null => $this->default,
+            self::$withholdsDefaults => null,
+            default => ($this->defaultUsing)(),
+        };
 
         return $default === null ? [] : [$this->name() => $this->toDefault($default)];
     }
@@ -719,11 +725,32 @@ abstract class Field
         return false;
     }
 
+    /**
+     * Describes forms without what `defaultUsing()` works out from the user.
+     *
+     * @internal
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $run
+     * @return TResult
+     */
+    public static function withholdingDefaults(Closure $run): mixed
+    {
+        self::$withholdsDefaults = true;
+        try {
+            return $run();
+        } finally {
+            self::$withholdsDefaults = false;
+        }
+    }
+
     /** @internal */
     public function base(): FieldBase
     {
         $default = $this->defaults();
-        $isChosen = $default === [] && $this->requiredWhen === null && $this->needsChoice();
+        $isWithheld = self::$withholdsDefaults && $this->defaultUsing !== null;
+        $isChosen = $default === [] && ! $isWithheld && $this->requiredWhen === null && $this->needsChoice();
         $requiredOn = array_values(array_filter([Operation::Create, Operation::Edit], fn (Operation $operation): bool => $this->requiresOn($operation) || $isChosen && $this->takesOn($operation)));
         $isRequired = count($requiredOn) === 2;
         $hiddenOn = $this->hiddenOperations();
@@ -739,7 +766,11 @@ abstract class Field
             columnOrder: $this->columnOrder,
             columnSpan: $this->columnSpan,
             columnStart: $this->columnStart,
-            default: $default === [] ? Absent::Property : $this->encode($default[$this->name()]),
+            default: match (true) {
+                $isWithheld => '[defaultUsing]',
+                $default === [] => Absent::Property,
+                default => $this->encode($default[$this->name()]),
+            },
             dehydratedWhenHidden: $flag($this->isDehydratedWhenHidden),
             deriveFrom: $this->deriveFrom ?? Absent::Property,
             disabled: $flag($this->isDisabled),
