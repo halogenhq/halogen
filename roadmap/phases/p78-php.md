@@ -279,7 +279,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
 | T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | todo |
 | T78.32 | **PH7's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
-| T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. | `php/src/Broadcast*` | todo |
+| T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. See the notes below. | `php/src/Broadcasting/**` | done |
 | T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | done |
 | T78.35 | **Global search, the activity log, MFA and extension points (P12, P53, P15, P18 T18.4–T18.5).** | `php/src/{GlobalSearch,ActivityLog,Accounts}/**` | todo |
 | T78.36 | **PH8's pages.** | `docs/**`'s PHP text | todo |
@@ -560,7 +560,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The bell** shows a user their own notifications of the type `halogen`, whichever tenant they were about. They stay until the user removes them. A host prunes the table on its own schedule.
 - **`runUrl()` isn't signed.** The run authorizes, limits and locks as a press on the page does. It refuses an action with a form.
 - **A morph map** that a host enforces names its user model too, since a notification stores the user's type.
-- **Left for their tasks:** a table widget's summaries (T78.30), widgets that follow a record's changes and broadcast toasts (T78.33), and in The Forge `AgendaOverview` (T78.31) and `IssueReach`, which follows a send (T78.34).
+- **Left for their tasks:** a table widget's summaries (T78.30), and in The Forge `AgendaOverview` (T78.31).
 
 **T78.22 notes**
 - **Done, accounts:** the login page, the password reset, the registration, the verified address, the profile with its password form, the password confirmation and the account's deletion, each with its page to extend; a page's `FileUpload`; and `make:halogen-page --profile` and `--registration`.
@@ -590,6 +590,17 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`halogen:cache`** runs in `php artisan optimize` through `optimizes()`, as `filament:optimize` does. It runs every check, caches discovery and refuses to cache a panel with problems, which fails a deploy as a compile error would.
 - **`halogen:doctor`** reports a production application with no cache.
 - **The benchmark** measures a list and an edit page under PHP-FPM and Octane against Rust and Go on P74's scenarios.
+
+**T78.33 notes**
+- **`broadcasting()`** tells the open pages of each write of the panel's, through the application's default broadcast connection. Lists, their counts, the sidebar's badges, clusters' badges, the bell, the queued runs, the widgets with `live()` and the Edit page's record are inertia-laravel's live props. Without a Reverb connection they poll as they are set to.
+- **`RecordsChanged`** holds keys and the user's ID, never a value. A run on many records sends one for each 100 records or 9,000 bytes, since Reverb refuses a request over 10,000. The write's own page doesn't hear it.
+- **The panel authorizes its channels itself,** at `broadcasting/auth` under the tenant, with the policies and the scope of the pages. The panel's own endpoint takes the user's channel alone. The application's `routes/channels.php` never sees them.
+- **The boot checks `liveOnChannel()`:** an event that broadcasts under a fixed name, a channel outside `halogen.` and `halogen-`, and `{tenant}` once in a panel with tenants.
+- **A queued run's progress** is broadcast by its worker (`ShouldBroadcastNow`). On the queue it would wait behind the run's own jobs.
+- **`halogen.navigation-badges`** arrives with `[]` where the contract has `{}`: Laravel PHP broadcasts an array. The page reads no payload of it.
+- **On the `sync` queue** an import tells of its records one by one, since their events wait for the batch's transaction.
+- **In The Forge:** a send that the desk watches, the moderators' queue, and the toast of a published post. `CommentPosted` waits for the website's comments. Collaborative text (T78.38) and discussions bring their own channels.
+- **Left for their tasks:** a list's reorder calls `WriteAnnouncer::gather()` (T78.29).
 
 **T78.34 notes**
 - **A queued action** is a batch of Laravel PHP's: a job for each 100 records of a selection, or one job for an atomic action, a collection, a record or a page. `queued()`, `queue()`, `timeout()` and `withoutOverlapping()` set it up, and the panel needs `databaseNotifications()`.

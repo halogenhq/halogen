@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\SendIssue;
+use App\Admin\Widgets\IssueReach;
 use App\Enums\IssueStatus;
+use App\Events\IssueReachedReaders;
 use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
 use Halogen\Action\EditAction;
+use Halogen\Action\Page;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -134,6 +137,16 @@ final class IssueResource extends Resource
             ]),
             TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->timezone(self::TIMEZONE)->sortable(),
             TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
-        ])->defaultSort($issue->number, SortDirection::Descending);
+        ])
+            ->defaultSort($issue->number, SortDirection::Descending)
+            // The desk watches a send reach its readers.
+            ->liveOnChannel(IssueReachedReaders::class, 'issues.{tenant}')
+            ->autoRefresh();
+    }
+
+    /** The editor follows the send on the page where they started it. */
+    public function headerWidgets(): array
+    {
+        return [IssueReach::make()->on(Page::View)->eager()->live(Issue::class)];
     }
 }

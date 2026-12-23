@@ -10,6 +10,7 @@ use App\Admin\Widgets\NextMeetup;
 use App\Admin\Widgets\PendingComments;
 use App\Admin\Widgets\PostsByCategory;
 use App\Admin\Widgets\WriterFees;
+use App\Models\Comment;
 use App\Models\Post;
 use App\Models\Subscriber;
 use Halogen\Dashboard;
@@ -55,7 +56,7 @@ final class AdminDashboard extends Dashboard
     {
         return [
             // The morning's figures show with the page.
-            AudienceOverview::make()->eager()->columnSpanFull(),
+            AudienceOverview::make()->eager()->columnSpanFull()->live(Comment::class),
             WriterFees::make()->visibleFor('viewFee', Post::class),
             // Counting the subscribers by day is expensive, and changes slowly.
             NewSubscribers::make()->visibleFor('viewAny', Subscriber::class)->cache(600, 3600),
