@@ -9,12 +9,15 @@ use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
+use Halogen\Form\Layout;
 use Halogen\Form\Lookup;
 use Halogen\Form\MorphKey;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
+use Halogen\Form\Step;
 use Halogen\Form\SubmittedForm;
 use Halogen\Form\TextInput;
 use Halogen\Icons\IconDrawings;
@@ -26,9 +29,9 @@ use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
 use Halogen\Tenancy\TenantOwnership;
-use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -46,7 +49,7 @@ final readonly class RecordForm
     public function __construct(
         private PanelResources $resources,
         private ResourceAccess $access,
-        private Factory $validator,
+        private PanelValidator $validator,
         private RelatedRecords $related,
         private RecordValues $values,
         private TenantOwnership $tenant,
@@ -86,7 +89,7 @@ final readonly class RecordForm
     /**
      * Checks what a request submits before the write starts, or answers a live validation.
      *
-     * @param  Resource<*>  $resource
+     * @param  resource<Model>  $resource
      *
      * @throws ValidationException
      */
@@ -103,7 +106,7 @@ final readonly class RecordForm
      * What a live validation asks: whether the fields that it names are valid, or all of them. The current password isn't
      * checked, so that nobody tries passwords this way.
      *
-     * @param  Resource<*>  $resource
+     * @param  resource<Model>  $resource
      *
      * @throws ValidationException
      */
@@ -118,6 +121,41 @@ final readonly class RecordForm
             if ($errors !== []) {
                 throw ValidationException::withMessages($errors);
             }
+        }
+        if ($only !== null) {
+            $this->passStep($request, $resource, $record, $form, $only);
+        }
+    }
+
+    /**
+     * Runs the `afterValidation()` of the wizard's step whose fields a live validation names. The page takes what it sets
+     * before the next step opens.
+     *
+     * @param  resource<Model>  $resource
+     * @param  list<string>  $only
+     */
+    private function passStep(Request $request, Resource $resource, ?Model $record, ?Form $form, array $only): void
+    {
+        $operation = self::operation($record);
+        $seen = array_values(array_filter($this->fields($resource, $record, $form), fn (Field $field): bool => $field->showsOn($operation)));
+        $fields = array_combine(self::names($seen), $seen);
+        /** @var array<string, mixed> $values */
+        $values = $request->only(array_keys($fields));
+        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $seen), new FormValues($values));
+        $shown = array_diff_key($fields, array_flip($states->excluded));
+        foreach (array_filter(($form ?? $resource->resolveForm())->layouts(), fn (Layout $layout): bool => $layout instanceof Step) as $step) {
+            $names = self::names($step->fields());
+            if ($step->afterValidation === null || array_intersect($names, array_keys($shown)) === [] || array_diff($only, $names) !== [] || array_diff(array_intersect($names, array_keys($shown)), $only) !== []) {
+                continue;
+            }
+            $state = new FormState($operation, $this, $resource, $fields, $values);
+            ($step->afterValidation)($state);
+
+            // A 204 has no body.
+            throw new HttpResponseException(response()->noContent(headers: [
+                'Precognition-Success' => 'true',
+                'Halogen-Form-State' => rawurlencode((string) json_encode($state->patch(), JSON_THROW_ON_ERROR)),
+            ]));
         }
     }
 
@@ -295,6 +333,10 @@ final readonly class RecordForm
     private function choiceRules(Field $field, ?Model $record, SubmittedForm $form): array
     {
         $isRelated = $field instanceof ChoosesRecords && ($field->relatedRecords() !== null || $field instanceof MorphKey);
+        // A type that the field doesn't offer has its own refusal, which says it all.
+        if ($field instanceof MorphKey && filled($type = $form->values->get($field->typeName))) {
+            $isRelated = is_string($type) && $field->relatedRecords($type) !== null;
+        }
 
         return [...$field->choiceRules($form), ...($isRelated ? [$this->related->rule($field, $record, $form)] : [])];
     }

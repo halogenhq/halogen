@@ -7,10 +7,10 @@ namespace Halogen\Table;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\BuiltinFilter;
 use Halogen\Schema\FilterBase;
-use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -27,7 +27,7 @@ abstract class Filter
     final protected function __construct(public readonly ModelColumn|RelatedColumn $column)
     {
         $this->name = $column instanceof RelatedColumn ? $column->relation() : $column->name();
-        $this->label = (new Name($this->name))->label();
+        $this->label = Words::column($this->name);
     }
 
     /** @return list<ValueKind> */

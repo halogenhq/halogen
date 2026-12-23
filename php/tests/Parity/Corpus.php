@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Tests\Parity;
 
 use Halogen\Form\Form;
+use Halogen\Form\ShownForm;
 use Halogen\Tests\Contract\Contract;
 use stdClass;
 
@@ -57,7 +58,7 @@ final class Corpus
     /** @return array<array-key, mixed> */
     public static function form(Form $form): array
     {
-        return self::decode($form->toSchema($form->fields));
+        return self::decode($form->toSchema(new ShownForm($form->fields, fn (): bool => true)));
     }
 
     /**

@@ -1,0 +1,5 @@
+{
+    "auth.login.failed": "Sai rồi.",
+    "validation.attributes.title": "tên",
+    "validation.attributes.level": "cấp độ"
+}

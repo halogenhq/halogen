@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Form\Field;
+use Halogen\Form\ShownForm;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Illuminate\Auth\Access\Response;
@@ -50,7 +51,16 @@ final readonly class ResourceAccess
      */
     public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
     {
-        return $this->lets($resource, $item->ability, $record);
+        return array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $fields  Those that the user sees.
+     */
+    public function form(Resource $resource, array $fields, ?Model $record): ShownForm
+    {
+        return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
 
     /**
@@ -77,7 +87,7 @@ final readonly class ResourceAccess
     public function mayLetEdit(Resource $resource, Field $field): bool
     {
         return array_all(
-            array_filter([$field->ability, $field->editableAbility]),
+            array_filter([...$field->abilitiesToSee(), $field->editableAbility]),
             fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
         );
     }
@@ -96,6 +106,12 @@ final readonly class ResourceAccess
 
         return is_object($policy) && method_exists($policy, $ability)
             && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
+    }
+
+    /** @return list<string> */
+    private static function abilities(Field|Column $item): array
+    {
+        return $item instanceof Field ? $item->abilitiesToSee() : array_filter([$item->ability]);
     }
 
     /** @param class-string<Model> $model */

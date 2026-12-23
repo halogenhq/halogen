@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
@@ -25,6 +26,7 @@ use Halogen\Schema\TextFormat;
 use Halogen\Schema\ValueColor;
 use Halogen\Schema\ValueLabel;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 use function Illuminate\Support\enum_value;
 
@@ -34,6 +36,8 @@ final class TextColumn extends Column
     public private(set) bool $isBadge = false;
 
     private ?DateFormat $format = null;
+
+    private ?string $timezone = null;
 
     private ?NumberFormat $numeric = null;
 
@@ -106,6 +110,17 @@ final class TextColumn extends Column
     public function dateTime(): self
     {
         $this->format = DateFormat::DateTime;
+
+        return $this;
+    }
+
+    /** Shows its times in this IANA zone, such as `Asia/Ho_Chi_Minh`, wherever the user is. */
+    public function timezone(string $timezone): self
+    {
+        if (! Timezone::isKnown($timezone)) {
+            throw new InvalidArgumentException("[{$timezone}] is no time zone that PHP knows.");
+        }
+        $this->timezone = $timezone;
 
         return $this;
     }
@@ -296,6 +311,7 @@ final class TextColumn extends Column
                 phone: $this->phone ?? Absent::Property,
                 prefix: $this->prefix ?? Absent::Property,
                 suffix: $this->suffix ?? Absent::Property,
+                timezone: $this->timezone ?? Absent::Property,
                 wrap: $this->wraps ? true : Absent::Property,
             ),
             default: $this->default ?? Absent::Property,

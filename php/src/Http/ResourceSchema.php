@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\ShownForm;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Action;
@@ -42,12 +43,11 @@ final readonly class ResourceSchema
 
     /**
      * @param  Resource<*>  $resource
-     * @param  list<Field>  $fields
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
      */
-    public function of(Resource $resource, array $fields, ListTable $table, ?Closure $grant = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null): Schema
     {
-        return $this->schema($resource, $resource->resolveForm()->toSchema($fields, $grant), $this->table($table, $resource->resolveRecordTitle()?->name()));
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name()));
     }
 
     /**

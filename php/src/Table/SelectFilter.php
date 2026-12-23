@@ -10,6 +10,7 @@ use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\HasLabel;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\FilterRelationship;
 use Halogen\Schema\Map;
@@ -69,7 +70,7 @@ final class SelectFilter extends Filter
         if (is_string($enum) && is_a($enum, BackedEnum::class, true)) {
             $filter->options = [];
             foreach ($enum::cases() as $case) {
-                $filter->options[$case->value] = $case instanceof HasLabel ? $case->label() : (new Name($case->name))->label();
+                $filter->options[$case->value] = $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label());
             }
         }
 

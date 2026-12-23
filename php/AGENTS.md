@@ -8,8 +8,9 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
-| `src/Form`, `src/Table` | The builders of fields, columns and filters, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Form`, `src/Table` | The builders of fields, layouts, columns and filters, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Console`, `stubs` | `halogen:install`, `make:halogen-resource` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
+| `src/I18n` | The messages in each language with a panel's own (`Catalogs`), the names that Halogen derives (`Words`), the validator's messages (`PanelTranslator`) and the zone that a page shows its times in |
 | `src/Icons`, `src/Widgets` | An icon picker's search and drawings, an icon set's rules and a stat's ranges |
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields and writes, the pages' shared props, the bundle and the root view |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
@@ -58,6 +59,9 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Validate and authorize a write in `RecordSave`, or in `OptionSave` for an option form,** which the container resolves before the controller. A Precognition request ends there, so whatever writes or counts stays out of it.
 - **Read a submitted form through `SubmittedForm`** in a rule that compares fields. A message may show another field's value only where the user sees that field.
 - **Read a form's texts as they were typed.** `TakesText` trims them, and Laravel's `TrimStrings` skips the routes that take a form, which `HalogenServiceProvider` names. Otherwise `withoutTrim()` would do nothing.
+- **Read a form's fields from `Form::$fields`,** which holds those inside its layouts. Each has its layouts' conditions and abilities already, so a check of a field needs no look at what holds it.
+- **Give each reader a `ShownForm`** from `ResourceAccess::form()`. It leaves out a field or a layout that the user may not see.
+- **Take the page's zone from `Timezone::current()`,** and a message of Halogen's from `Catalog::current()`. The panel leaves the application's own locale as it was once the request ends.
 - **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the definition's name and the wire's property names. `tests/Contract` compares each with its definition.
   - A property that may be absent takes `Absent`. An object whose keys are data is a `Map`.
   - `TAGS` holds the constants that every value writes, such as `component`. `SPREADS` names the properties whose own properties the wire holds in their place, such as a field's `fieldBase`.

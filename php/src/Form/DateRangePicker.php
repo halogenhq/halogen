@@ -10,27 +10,18 @@ use Halogen\Eloquent\Column;
 use Halogen\Schema\Absent;
 use Halogen\Schema\DateRangePicker as Schema;
 use Halogen\Schema\Expr;
-use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Visibility;
-use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 
 /** Picks a start and an end in one calendar. The user fills in both or neither, and the end is never before the start. */
 final class DateRangePicker implements FormComponent
 {
+    use TakesPlace;
+
     private ?string $label = null;
 
     private ?string $helperText = null;
-
-    /** @var Map<'full'|int>|null */
-    private ?Map $columnSpan = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnStart = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnOrder = null;
 
     private function __construct(private readonly DateTimePicker $start, private readonly DateTimePicker $end) {}
 
@@ -99,6 +90,12 @@ final class DateRangePicker implements FormComponent
         return $this->both(fn (DateTimePicker $end) => $end->withoutTime());
     }
 
+    /** Shows the seconds, where the panel's form defaults leave them out. */
+    public function seconds(): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->seconds());
+    }
+
     public function withoutSeconds(): self
     {
         return $this->both(fn (DateTimePicker $end) => $end->withoutSeconds());
@@ -109,7 +106,7 @@ final class DateRangePicker implements FormComponent
         return $this->both(fn (DateTimePicker $end) => $end->withoutTimezone());
     }
 
-    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
+    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The panel's, unless set. */
     public function timezone(string $timezone): self
     {
         return $this->both(fn (DateTimePicker $end) => $end->timezone($timezone));
@@ -187,36 +184,6 @@ final class DateRangePicker implements FormComponent
         return $this->both(fn (DateTimePicker $end) => $end->editableFor($ability));
     }
 
-    public function columnSpan(int $columns): self
-    {
-        $this->columnSpan = Responsive::counts($columns);
-
-        return $this;
-    }
-
-    public function columnSpanFull(): self
-    {
-        $this->columnSpan = new Map(['default' => 'full']);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $start One column, or one by the container's size, as in `['default' => 1, 'xl' => 2]`. */
-    public function columnStart(int|array $start): self
-    {
-        $this->columnStart = Responsive::counts($start);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $order One place, or one by the container's size, as in `['default' => 0, 'xl' => -1]`. */
-    public function columnOrder(int|array $order): self
-    {
-        $this->columnOrder = Responsive::counts($order);
-
-        return $this;
-    }
-
     /**
      * @internal
      *
@@ -227,22 +194,28 @@ final class DateRangePicker implements FormComponent
         return [$this->start, $this->end];
     }
 
-    /**
-     * @internal
-     *
-     * @param  non-empty-list<Field>  $fields
-     */
-    public function toSchema(array $fields): Schema
+    /** @internal */
+    public function hideWithin(Shown $outer): void
     {
+        array_map(fn (Field $field) => $field->hideWithin($outer), $this->fields());
+    }
+
+    /** @internal */
+    public function toSchema(ShownForm $form): ?Schema
+    {
+        $children = $form->draw($this->fields());
+        if ($children === []) {
+            return null;
+        }
         $start = $this->start->base();
 
         return new Schema(
-            children: array_map(fn (Field $end) => $end->toSchema(), $fields),
+            children: $children,
             label: $this->label ?? $start->label,
             visibility: new Visibility($start->hiddenOn, $start->hiddenWhen, $start->visibleWhen),
-            columnOrder: $this->columnOrder ?? Absent::Property,
-            columnSpan: $this->columnSpan ?? Absent::Property,
-            columnStart: $this->columnStart ?? Absent::Property,
+            columnOrder: $this->columnOrder,
+            columnSpan: $this->columnSpan,
+            columnStart: $this->columnStart,
             helperText: $this->helperText ?? Absent::Property,
         );
     }

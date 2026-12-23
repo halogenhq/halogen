@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Closure;
+use Halogen\Form\FormDefaults;
 use Halogen\Tenancy\Tenant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 
 /**
  * What a panel's builder set, which its requests read.
@@ -18,6 +21,9 @@ final readonly class PanelDefinition
      * @param  string  $path  Without slashes around it, and empty at the root.
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
+     * @param  (Closure(Request): ?string)|null  $localeUsing
+     * @param  array<string, string>  $translations  The path of each language's.
+     * @param  (Closure(Request): ?string)|null  $timezoneUsing
      */
     public function __construct(
         public string $id,
@@ -29,6 +35,12 @@ final readonly class PanelDefinition
         public int $loginRateLimit,
         public ?string $tenant,
         public array $resources,
+        public ?string $locale,
+        public ?Closure $localeUsing,
+        public array $translations,
+        public ?string $timezone,
+        public ?Closure $timezoneUsing,
+        public ?FormDefaults $formDefaults,
     ) {}
 
     public function url(string $path = ''): string

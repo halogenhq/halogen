@@ -337,6 +337,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | An enum's or a boolean's options | `Select::new(Product::status).enum_options()`, `.boolean()` | A named constructor, `Select::enum($product->status)` or `Radio::boolean($product->active)`, so that analysis checks the column's type |
 | A tree or a polymorphic relation | `Select::tree`, `MorphToSelect::new` | `TreeSelect::relationship($product->category->name, $product->category->parent_id)` and `MorphToSelect::make($post->lead, [MorphType::make(Article::class, fn ($article) => $article->title)])`. The relation gives both of its columns, and names no model, so each type does |
 | Options from other fields | `options_with(parents, closure)` | `optionsUsing(fn (string $country) => [...], $venue->country)`, whose fields come last, since PHP takes a variable number of arguments there |
+| A tab's or a step's key | The label in English, from its `Label` | The label, unless `key('profile')` sets it. `__()` returns the translation alone, so a translated label needs a key for one URL in every language |
 | Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
 | State that a save changes | `dehydrate_state_with`, `mutate_dehydrated_state_with` | `dehydrateStateUsing()`, before validation, and `mutateDehydratedStateUsing()`, after it |

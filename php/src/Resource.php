@@ -8,6 +8,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\I18n\Words;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
@@ -38,17 +39,17 @@ abstract class Resource
 
     public function modelLabel(): string
     {
-        return $this->name()->modelLabel();
+        return Words::text($this->name()->modelLabel());
     }
 
     public function pluralModelLabel(): string
     {
-        return $this->name()->pluralModelLabel();
+        return Words::text($this->name()->pluralModelLabel());
     }
 
     public function navigationLabel(): string
     {
-        return $this->name()->navigationLabel();
+        return Words::text($this->name()->navigationLabel());
     }
 
     /**

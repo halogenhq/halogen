@@ -8,12 +8,12 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\BuiltinColumn;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\ColumnBase;
-use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class Column
@@ -91,7 +91,7 @@ abstract class Column
     protected function base(CardRole|Absent $card): ColumnBase
     {
         return new ColumnBase(
-            $this->label ?? (new Name($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()))->label(),
+            $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()),
             $this->name(),
             searchable: $this->isSearchable,
             sortable: $this->isSortable,

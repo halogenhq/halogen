@@ -8,11 +8,11 @@ use Carbon\CarbonInterface;
 use Carbon\WeekDay;
 use Closure;
 use DateTimeInterface;
-use DateTimeZone;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Http\Catalog;
+use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\DateTimePicker as Schema;
@@ -73,7 +73,7 @@ final class DateTimePicker extends Field
         return $this;
     }
 
-    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
+    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The panel's, unless set. */
     public function timezone(string $timezone): self
     {
         $this->timezone = $timezone;
@@ -194,7 +194,7 @@ final class DateTimePicker extends Field
             prefixIcon: $this->prefixIcon ?? Absent::Property,
             suffixIcon: $this->suffixIcon ?? Absent::Property,
             timezone: $this->timezone ?? Absent::Property,
-            withoutSeconds: $this->picksTime() && (! $this->hasSeconds || $this->minutesStep !== null) ?: Absent::Property,
+            withoutSeconds: $this->picksTime() && $this->leavesOutSeconds() ?: Absent::Property,
             withoutTime: $this->picksTime() ? Absent::Property : true,
             withoutTimezone: $this->hasTimezone ? Absent::Property : true,
         );
@@ -268,7 +268,7 @@ final class DateTimePicker extends Field
     {
         return array_keys(array_filter([
             "needs a date from the model: cast it to 'datetime' or 'date'." => ! ModelCast::isDate($this->cast()),
-            "has the time zone [{$this->timezone}], which isn't in the IANA database." => $this->timezone !== null && ! in_array($this->timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true),
+            "has the time zone [{$this->timezone}], which isn't in the IANA database." => $this->timezone !== null && ! Timezone::isKnown($this->timezone),
             'picks a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && ! $this->picksTime(),
             'picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.' => $this->timezone !== null && $this->picksTime() && ! $this->hasTimezone,
             'picks a date alone, which has no minutes and no time zone: drop `minutesStep()` and `withoutTimezone()`.' => ! $this->picksTime() && ($this->minutesStep !== null || ! $this->hasTimezone),
@@ -312,7 +312,7 @@ final class DateTimePicker extends Field
     {
         $moment = Date::parse($value, 'UTC');
 
-        return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? config()->string('app.timezone')) : $moment;
+        return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? Timezone::current()) : $moment;
     }
 
     /**
@@ -342,7 +342,7 @@ final class DateTimePicker extends Field
 
     private function order(string $value, RelativeDate $date): int
     {
-        $now = Date::now($this->timezone ?? config()->string('app.timezone'));
+        $now = Date::now($this->timezone ?? Timezone::current());
         $isDay = ! $this->picksTime();
         if ($isDay || $date === RelativeDate::Today) {
             $order = $this->shown($value)->format('Y-m-d') <=> $now->format('Y-m-d');

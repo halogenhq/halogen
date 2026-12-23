@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
-use RuntimeException;
+use Closure;
+use Halogen\I18n\Catalogs;
+use MessageFormatter;
 
 /**
  * The renderer's messages in a locale.
@@ -13,35 +15,35 @@ use RuntimeException;
  */
 final class Catalog
 {
+    private string $json {
+        get => $this->json ??= ($this->read)();
+    }
+
     /** @var array<string, string> */
     private array $messages {
         get => $this->messages ??= $this->decode();
     }
 
-    private function __construct(public readonly string $locale, private readonly string $json) {}
+    /**
+     * @param  string  $locale  A BCP 47 tag.
+     * @param  Closure(): string  $read
+     */
+    public function __construct(public readonly string $locale, private readonly Closure $read) {}
 
-    public static function find(string $locale): ?self
-    {
-        $path = dirname(__DIR__, 2)."/resources/lang/{$locale}.json";
-        if (preg_match('/^[A-Za-z0-9-]+$/D', $locale) !== 1 || ! is_file($path)) {
-            return null;
-        }
-
-        return new self($locale, (string) file_get_contents($path));
-    }
-
-    /** The application's locale, or English where Halogen has no messages in it. */
+    /** The one of the request's locale. */
     public static function current(): self
     {
-        $locale = str_replace('_', '-', app()->getLocale());
-
-        return self::find($locale) ?? self::find(explode('-', $locale)[0]) ?? self::find('en')
-            ?? throw new RuntimeException('Halogen has no messages in English.');
+        return app(Catalogs::class)->current();
     }
 
     public function module(): string
     {
         return "export default {$this->json};\n";
+    }
+
+    public function find(string $key): ?string
+    {
+        return $this->messages[$key] ?? null;
     }
 
     /** @param array<string, string|int> $replace */
@@ -60,9 +62,19 @@ final class Catalog
 
     public function choice(string $key, int $count): string
     {
-        $form = $count === 1 && isset($this->messages["{$key}.one"]) ? 'one' : 'other';
+        $form = $this->form($count);
 
-        return $this->message("{$key}.{$form}", ['count' => $count]);
+        return $this->message($key.'.'.(isset($this->messages["{$key}.{$form}"]) ? $form : 'other'), ['count' => $count]);
+    }
+
+    /** The plural form that the language gives the count. Without the intl extension, English's. */
+    private function form(int $count): string
+    {
+        $form = class_exists(MessageFormatter::class)
+            ? MessageFormatter::formatMessage($this->locale, '{0, plural, zero{zero} one{one} two{two} few{few} many{many} other{other}}', [$count])
+            : false;
+
+        return $form ?: ($count === 1 ? 'one' : 'other');
     }
 
     /** @return array<string, string> */

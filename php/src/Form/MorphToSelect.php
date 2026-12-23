@@ -6,13 +6,11 @@ namespace Halogen\Form;
 
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Relation;
-use Halogen\Schema\Absent;
+use Halogen\I18n\Words;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FusedGroup;
-use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Visibility;
-use Halogen\Support\Name;
 use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -20,22 +18,13 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 /** Chooses the record of a polymorphic relation: its type, then one of that type's records. */
 final class MorphToSelect implements FormComponent
 {
+    use TakesPlace;
+
     private string $label;
-
-    /** @var Map<'full'|int>|null */
-    private ?Map $columnSpan = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnStart = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnOrder = null;
 
     private function __construct(private readonly Select $type, private readonly MorphKey $key, string $relation)
     {
-        $label = (new Name($relation))->label();
-        $this->type->label("{$label} type");
-        $this->label($label);
+        $this->label(Words::column($relation));
     }
 
     /**
@@ -148,36 +137,6 @@ final class MorphToSelect implements FormComponent
         return $this->both(fn (Field $field) => $field->editableFor($ability));
     }
 
-    public function columnSpan(int $columns): self
-    {
-        $this->columnSpan = Responsive::counts($columns);
-
-        return $this;
-    }
-
-    public function columnSpanFull(): self
-    {
-        $this->columnSpan = new Map(['default' => 'full']);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $start One column, or one by the container's size, as in `['default' => 1, 'xl' => 2]`. */
-    public function columnStart(int|array $start): self
-    {
-        $this->columnStart = Responsive::counts($start);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $order One place, or one by the container's size, as in `['default' => 0, 'xl' => -1]`. */
-    public function columnOrder(int|array $order): self
-    {
-        $this->columnOrder = Responsive::counts($order);
-
-        return $this;
-    }
-
     /**
      * @internal
      *
@@ -188,22 +147,28 @@ final class MorphToSelect implements FormComponent
         return [$this->type, $this->key];
     }
 
-    /**
-     * @internal
-     *
-     * @param  non-empty-list<Field>  $fields
-     */
-    public function toSchema(array $fields): FusedGroup
+    /** @internal */
+    public function hideWithin(Shown $outer): void
     {
+        array_map(fn (Field $field) => $field->hideWithin($outer), $this->fields());
+    }
+
+    /** @internal */
+    public function toSchema(ShownForm $form): ?FusedGroup
+    {
+        $children = $form->draw($this->fields());
+        if ($children === []) {
+            return null;
+        }
         $key = $this->key->base();
 
         return new FusedGroup(
-            children: array_map(fn (Field $field) => $field->toSchema(), $fields),
+            children: $children,
             label: $this->label,
             visibility: new Visibility($key->hiddenOn, $key->hiddenWhen, $key->visibleWhen),
-            columnOrder: $this->columnOrder ?? Absent::Property,
-            columnSpan: $this->columnSpan ?? Absent::Property,
-            columnStart: $this->columnStart ?? Absent::Property,
+            columnOrder: $this->columnOrder,
+            columnSpan: $this->columnSpan,
+            columnStart: $this->columnStart,
             columns: Responsive::columns(3),
         );
     }

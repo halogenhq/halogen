@@ -8,10 +8,13 @@ use Closure;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\ChoosesRecords;
+use Halogen\Form\Condition;
 use Halogen\Form\Field;
+use Halogen\Form\Form;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
+use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
@@ -50,13 +53,14 @@ final class Declarations
      *
      * @param  iterable<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
+     * @param  list<string>  $problems  Those of the panel's own settings.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = []): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants);
+        $this->run([...$resources], $tenants, $problems);
     }
 
     /**
@@ -64,27 +68,31 @@ final class Declarations
      *
      * @param  iterable<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
+     * @param  list<string>  $problems  Those of the panel's own settings.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = []): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants);
+        $this->run([...$resources], $tenants, $problems);
     }
 
     /**
      * @param  array<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
+     * @param  list<string>  $problems
      */
-    private function run(array $resources, ?string $tenants): void
+    private function run(array $resources, ?string $tenants, array $problems): void
     {
-        [$this->problems, $this->resources, $this->tenants] = [[], $resources, $tenants];
+        [$this->problems, $this->resources, $this->tenants] = [$problems, $resources, $tenants];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
             $this->version($resource);
-            $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
+            if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
+                $this->form($resource::class.'::form()', $resource, $resource->resolveForm());
+            }
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
         }
@@ -168,10 +176,12 @@ final class Declarations
     }
 
     /**
+     * Whether PHP could build the part at all.
+     *
      * @param  Resource<*>  $resource
      * @param  Closure(): list<Field|Column|Filter>  $build
      */
-    private function each(Resource $resource, string $part, Closure $build): void
+    private function each(Resource $resource, string $part, Closure $build): bool
     {
         $at = $resource::class.'::'.$part.'()';
         try {
@@ -180,7 +190,7 @@ final class Declarations
             // PHP stops at a column given for a relation, so the part's other problems wait for the next run.
             $this->problems[] = "{$at}: {$error->getMessage()}";
 
-            return;
+            return false;
         }
         $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && $this->isNamed($item)));
         foreach ($items as $item) {
@@ -189,6 +199,67 @@ final class Declarations
                 $this->problems[] = "{$at}: Select [{$item->name()}] finds its options from [".implode('], [', array_diff($item->parentsOfOptions(), $names)).'], which the form has no field of.';
             }
         }
+
+        return true;
+    }
+
+    /** @param Resource<*> $resource */
+    private function form(string $at, Resource $resource, Form $form): void
+    {
+        $written = array_merge([], ...array_map(fn (Operation $operation): array => self::repeated(array_filter(
+            $form->fields,
+            fn (Field $field): bool => $this->isNamed($field) && $field->writesOn($operation),
+        )), [Operation::Create, Operation::Edit]));
+        foreach (array_unique($written) as $name) {
+            $this->problems[] = "{$at}: two fields write [{$name}] on one page. Keep one, or hide one there.";
+        }
+        $abilities = [];
+        foreach ($form->layouts() as $layout) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $layout->misuses()));
+            foreach (array_diff($layout->shown->abilities, $abilities) as $ability) {
+                $this->ability("{$at}: ".class_basename($layout), $resource->model(), $ability);
+                $abilities[] = $ability;
+            }
+        }
+        $cycle = self::cycle(array_filter($form->fields, $this->isNamed(...)));
+        if ($cycle !== []) {
+            $this->problems[] = "{$at}: the conditions that hide or disable [".implode('] and [', $cycle).'] read these fields themselves, so the form never settles which of them it submits.';
+        }
+    }
+
+    /**
+     * Fields whose conditions read one another in a circle, or none. A layout's conditions are its fields' too.
+     *
+     * @param  array<Field>  $fields
+     * @return list<string>
+     */
+    private static function cycle(array $fields): array
+    {
+        $reads = [];
+        foreach ($fields as $field) {
+            $base = $field->base();
+            $conditions = array_filter([$base->visibleWhen, $base->hiddenWhen, $base->disabledWhen], fn (mixed $condition): bool => $condition instanceof Expr);
+            $reads[$field->name()] = array_merge($reads[$field->name()] ?? [], ...array_map(Condition::fields(...), array_values($conditions)));
+        }
+        // Those that read none of the rest, or that none of the rest reads, are in no circle.
+        do {
+            $before = count($reads);
+            $read = array_merge([], ...array_values($reads));
+            $reads = array_filter($reads, fn (array $names, int|string $name): bool => array_intersect_key(array_flip($names), $reads) !== [] && in_array((string) $name, $read, true), ARRAY_FILTER_USE_BOTH);
+        } while (count($reads) < $before);
+
+        return array_map(strval(...), array_keys($reads));
+    }
+
+    /**
+     * @param  array<Field>  $fields
+     * @return list<string>
+     */
+    private static function repeated(array $fields): array
+    {
+        $names = array_map(fn (Field $field): string => $field->name(), $fields);
+
+        return array_values(array_unique(array_diff_key($names, array_unique($names))));
     }
 
     /** @param Resource<*> $resource */
@@ -284,13 +355,19 @@ final class Declarations
             return;
         }
 
-        foreach (array_filter([$item->ability, $item instanceof Field ? $item->editableAbility : null]) as $ability) {
-            $policy = $this->gate->getPolicyFor($model);
-            if (! is_object($policy)) {
-                $this->problems[] = "{$at} asks for the ability [{$ability}], and ".$model::class.' has no policy.';
-            } elseif (! is_callable([$policy, $ability])) {
-                $this->problems[] = "{$at} asks for the ability [{$ability}], which ".$policy::class.' lacks.';
-            }
+        foreach (array_unique(array_filter($item instanceof Field ? [...$item->abilities, $item->editableAbility] : [$item->ability])) as $ability) {
+            $this->ability($at, $model::class, $ability);
+        }
+    }
+
+    /** @param class-string<Model> $model */
+    private function ability(string $at, string $model, string $ability): void
+    {
+        $policy = $this->gate->getPolicyFor($model);
+        if (! is_object($policy)) {
+            $this->problems[] = "{$at} asks for the ability [{$ability}], and {$model} has no policy.";
+        } elseif (! is_callable([$policy, $ability])) {
+            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".$policy::class.' lacks.';
         }
     }
 
@@ -359,11 +436,12 @@ final class Declarations
 
             return;
         }
+        $this->form($at, $related, $form);
         $own = [];
         foreach ($related->resolveForm()->fields as $field) {
             $own[$field->name()] = $field;
         }
-        $names = array_map(fn (Field $field): string => $field->name(), $form->fields);
+        $names = array_map(fn (Field $field): string => $field->name(), array_filter($form->fields, $this->isNamed(...)));
         $unknown = array_diff($names, array_keys($own));
         $missing = array_diff(array_keys(array_filter($own, fn (Field $field): bool => $field->requiresOn(Operation::Create) && $field->writesOn(Operation::Create) && $field->defaults() === [])), $names);
         if ($unknown !== []) {

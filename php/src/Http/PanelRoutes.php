@@ -27,6 +27,7 @@ use Halogen\Http\Middleware\RedirectMember;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
+use Halogen\Http\Middleware\UseLocale;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -51,6 +52,7 @@ final readonly class PanelRoutes
         StartSession::class,
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
+        UseLocale::class,
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.
         HandlePanelRequests::class,
@@ -71,7 +73,7 @@ final readonly class PanelRoutes
         $this->router->get("vendor/halogen-{$panel->renderer->id}/{file}", BundleController::class)
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
-        $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->name("halogen.{$panel->id}.lang");
+        $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
 
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {

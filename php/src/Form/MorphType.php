@@ -7,6 +7,7 @@ namespace Halogen\Form;
 use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\I18n\Words;
 use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Model;
 
@@ -59,7 +60,7 @@ final class MorphType
     /** @internal */
     public function resolvedLabel(): string
     {
-        return $this->label ?? (new Name(class_basename($this->name())))->label();
+        return $this->label ?? Words::text((new Name(class_basename($this->name())))->label());
     }
 
     /** @internal */

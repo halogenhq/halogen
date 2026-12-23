@@ -9,6 +9,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\BuiltinComponent;
 use Halogen\Schema\Color;
@@ -21,10 +22,7 @@ use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Schema\FieldSlot;
 use Halogen\Schema\Icon;
-use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
-use Halogen\Support\Name;
-use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -32,9 +30,13 @@ use function Illuminate\Support\enum_value;
 
 abstract class Field
 {
-    use HasRules, HasState;
+    use HasRules, HasState, TakesPlace;
 
-    public private(set) ?string $ability = null;
+    /** @var list<string> What the policy must let a user do before they see the field. */
+    public private(set) array $abilities = [];
+
+    /** @var list<string> What the layouts around it ask for. */
+    private array $layoutAbilities = [];
 
     public private(set) ?string $editableAbility = null;
 
@@ -72,9 +74,9 @@ abstract class Field
 
     private ?string $placeholder = null;
 
-    private ?string $helperText = null;
+    private string|Markdown|null $helperText = null;
 
-    private ?string $hint = null;
+    private string|Markdown|null $hint = null;
 
     private Icon|CustomIcon|null $hintIcon = null;
 
@@ -95,15 +97,6 @@ abstract class Field
     private ?bool $isLivelyValidated = null;
 
     private bool $hasAutofocus = false;
-
-    /** @var Map<'full'|int>|null */
-    private ?Map $columnSpan = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnStart = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnOrder = null;
 
     private ?DeriveFrom $deriveFrom = null;
 
@@ -198,14 +191,14 @@ abstract class Field
         return $this;
     }
 
-    public function helperText(string $text): static
+    public function helperText(string|Markdown $text): static
     {
         $this->helperText = $text;
 
         return $this;
     }
 
-    public function hint(string $hint): static
+    public function hint(string|Markdown $hint): static
     {
         $this->hint = $hint;
 
@@ -356,7 +349,7 @@ abstract class Field
 
     public function visibleFor(string $ability): static
     {
-        $this->ability = $ability;
+        $this->abilities[] = $ability;
 
         return $this;
     }
@@ -365,36 +358,6 @@ abstract class Field
     public function editableFor(string $ability): static
     {
         $this->editableAbility = $ability;
-
-        return $this;
-    }
-
-    public function columnSpan(int $columns): static
-    {
-        $this->columnSpan = Responsive::counts($columns);
-
-        return $this;
-    }
-
-    public function columnSpanFull(): static
-    {
-        $this->columnSpan = new Map(['default' => 'full']);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $start One column, or one by the container's size, as in `['default' => 1, 'xl' => 2]`. */
-    public function columnStart(int|array $start): static
-    {
-        $this->columnStart = Responsive::counts($start);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $order One place, or one by the container's size, as in `['default' => 0, 'xl' => -1]`. */
-    public function columnOrder(int|array $order): static
-    {
-        $this->columnOrder = Responsive::counts($order);
 
         return $this;
     }
@@ -445,7 +408,7 @@ abstract class Field
     /** @internal */
     public function resolvedLabel(): string
     {
-        return $this->label ?? (new Name($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()))->label();
+        return $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name());
     }
 
     /**
@@ -520,6 +483,33 @@ abstract class Field
     public function dehydrate(mixed $value): mixed
     {
         return $value;
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string> Those that the policy must all allow before a user sees the field.
+     */
+    public function abilitiesToSee(): array
+    {
+        return [...$this->abilities, ...$this->layoutAbilities];
+    }
+
+    /**
+     * Shows the field only where the layout around it shows. While the layout is hidden, the field submits nothing.
+     *
+     * @internal
+     */
+    public function hideWithin(Shown $outer): void
+    {
+        $this->layoutAbilities = $outer->abilities;
+        $this->hiddenOn(...$outer->hiddenOn);
+        if ($outer->visibleWhen !== null) {
+            $this->visibleWhen = $this->visibleWhen?->and($outer->visibleWhen) ?? $outer->visibleWhen;
+        }
+        if ($outer->hiddenWhen !== null) {
+            $this->hiddenWhen = $this->hiddenWhen?->or($outer->hiddenWhen) ?? $outer->hiddenWhen;
+        }
     }
 
     /** @internal */
@@ -597,31 +587,33 @@ abstract class Field
             afterLabel: self::slots($this->afterLabel),
             autofocus: $flag($this->hasAutofocus),
             belowContent: self::slots($this->belowContent),
-            columnOrder: $this->columnOrder ?? Absent::Property,
-            columnSpan: $this->columnSpan ?? Absent::Property,
-            columnStart: $this->columnStart ?? Absent::Property,
+            columnOrder: $this->columnOrder,
+            columnSpan: $this->columnSpan,
+            columnStart: $this->columnStart,
             default: $default === [] ? Absent::Property : $this->encode($default[$this->name()]),
             dehydratedWhenHidden: $flag($this->isDehydratedWhenHidden),
             deriveFrom: $this->deriveFrom ?? Absent::Property,
             disabled: $flag($this->isDisabled),
             disabledOn: $this->disabledOn === [] || $this->isDisabled ? Absent::Property : $this->disabledOn,
             disabledWhen: $this->disabledWhen ?? Absent::Property,
-            helperText: $this->helperText ?? Absent::Property,
+            helperText: is_string($this->helperText) ? $this->helperText : Absent::Property,
+            helperTextHtml: $this->helperText instanceof Markdown ? $this->helperText->toHtml() : Absent::Property,
             hiddenLabel: $flag($this->hasHiddenLabel),
             hiddenOn: $hiddenOn === [] ? Absent::Property : $hiddenOn,
             hiddenWhen: $this->hiddenWhen ?? Absent::Property,
-            hint: $this->hint ?? Absent::Property,
+            hint: is_string($this->hint) ? $this->hint : Absent::Property,
+            hintHtml: $this->hint instanceof Markdown ? $this->hint->toHtml() : Absent::Property,
             hintColor: $this->hintColor ?? Absent::Property,
             hintIcon: $this->hintIcon ?? Absent::Property,
             hintIconTooltip: $this->hintIconTooltip ?? Absent::Property,
             inlineLabel: $flag($this->hasInlineLabel),
             live: $this->liveField(),
-            liveValidation: $this->isLivelyValidated ?? Absent::Property,
+            liveValidation: $this->isLivelyValidated ?? (FormDefaults::current()->isLivelyValidated ?: Absent::Property),
             placeholder: $this->placeholder ?? Absent::Property,
             readOnly: $flag($this->isReadOnly),
             requiredOn: $isRequired || $this->requiredOn === [] ? Absent::Property : $this->requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
-            visibleTo: $flag($this->ability !== null),
+            visibleTo: $flag($this->abilities !== []),
             visibleWhen: $this->visibleWhen ?? Absent::Property,
             withoutRequiredMark: $flag(! $this->hasRequiredMark),
         );

@@ -217,7 +217,7 @@ final readonly class ResourceController
      */
     private function resource(?Model $record, ListTable $table): OnceProp
     {
-        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $table, $this->choices->grant());
+        $schema = $this->schema->of($this->resource, $this->access->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant());
 
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
     }

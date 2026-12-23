@@ -25,7 +25,6 @@ use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
-use Halogen\Form\Slot;
 use Halogen\Form\TagsInput;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -65,6 +64,7 @@ final class Declarations
         $article = new Columns(Article::class);
 
         return [
+            ...Layouts::forms(),
             'select' => [
                 Form::make([
                     Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),
@@ -400,12 +400,7 @@ final class Declarations
         $post = new Columns(Post::class);
 
         return [
-            'field-presentation' => [
-                1 => Form::make([
-                    TextInput::make($post->slug)->required()->withoutRequiredMark()->afterLabel(Slot::text('Public')->icon(Icon::Globe)->color(Color::Info)),
-                    TextInput::make($post->excerpt)->nullable()->maxLength(160)->belowContent(Slot::characterCount()),
-                ]),
-            ],
+            ...Layouts::partialForms(),
             'codes' => [
                 0 => Form::make([
                     Select::country($post->category)->nullable()->label('Country')->only('SG', 'TH', 'VN')->preferred('VN'),

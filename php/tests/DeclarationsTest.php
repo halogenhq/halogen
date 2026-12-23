@@ -10,20 +10,26 @@ use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
+use Halogen\Form\Group;
 use Halogen\Form\IconPicker;
+use Halogen\Form\Image;
 use Halogen\Form\MorphToSelect;
 use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
+use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
+use Halogen\Form\Tab;
+use Halogen\Form\Tabs;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
+use Halogen\Form\Wizard;
 use Halogen\InvalidDeclarations;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
@@ -51,6 +57,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+
+use function Halogen\Form\field;
 
 uses(TestCase::class);
 
@@ -83,6 +91,7 @@ it('lists every problem that the models show in PHP, with no query', function ()
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
+        'form(): two fields write [title] on one page. Keep one, or hide one there.',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
         'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
@@ -110,6 +119,7 @@ it('lists the columns that the tables lack too', function () {
         'form(): Select [author.nmae]: the table [users] has no column [nmae].',
         'form(): TextInput [exists]: the table [posts] has no column [exists].',
         'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
+        'form(): two fields write [title] on one page. Keep one, or hide one there.',
         'table(): TextColumn [comments_count]: the table [posts] has no column [comments_count].',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
@@ -357,6 +367,52 @@ it('reports what a field that chooses records cannot offer', function () {
         'MorphToSelect [lead_id]: the panel has no resource of Venue, whose query and policy say which records it offers.',
         'Select [beat] finds its options from [desk], which the form has no field of.',
         'Select [city] finds its options as the user types and labels none of them: add `optionLabelsUsing()`, which names the values that it holds and checks those of a write.',
+    ]);
+});
+
+it('checks the fields that layouts hold, and the layouts', function () {
+    $posts = new /** @extends resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([
+                Tabs::make([
+                    Tab::make('Text')->visibleFor('proofread')->schema([
+                        Section::make('Titles')->visibleFor('proofread')->schema([TextInput::make($post->title), DateTimePicker::make($post->created_at)->timezone('Mars/Olympus')]),
+                    ]),
+                    Tab::make('Text'),
+                    Tab::make('…'),
+                ])->activeTab(4),
+                Wizard::make([])->startOnStep(2),
+                Section::make('Status')->visibleWhen(field($post->status)->eq('live'))->schema([Select::enum($post->status)]),
+                Section::make('Fee')->hiddenWhen(field($post->featured)->isTrue())->schema([TextInput::make($post->fee)->nullable()]),
+                Toggle::make($post->featured)->disabledWhen(field($post->fee)->filled()),
+                Group::make()->hiddenOn(Operation::Edit)->schema([DateTimePicker::make($post->published_at)]),
+                Group::make()->hiddenOn(Operation::Create)->schema([DateTimePicker::make($post->published_at)]),
+                TextInput::make($post->title)->hiddenOn(Operation::Create),
+                Image::decorative('/rule.png')->width(-1),
+            ]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$posts]));
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, '(): ') + 4), $problems))->toBe([
+        "DateTimePicker [created_at] has the time zone [Mars/Olympus], which isn't in the IANA database.",
+        'two fields write [title] on one page. Keep one, or hide one there.',
+        'Tabs has a tab without a letter or a digit in its label: give it a `key()`.',
+        'Tabs has two tabs with the key [text]: give one a `key()`.',
+        'Tabs opens at the tab 4, and has 3: give `activeTab()` a position from 1.',
+        'Tab asks for the ability [proofread], which PostPolicy lacks.',
+        'Wizard has no step.',
+        'The image [/rule.png] has a width below 0.',
+        'the conditions that hide or disable [status] and [fee] and [featured] read these fields themselves, so the form never settles which of them it submits.',
     ]);
 });
 

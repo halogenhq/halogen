@@ -64,7 +64,7 @@ final class TimePicker extends Field
             minTime: $this->minTime === null ? Absent::Property : self::clock($this->minTime) ?? $this->minTime,
             minutesStep: $this->minutesStep ?? Absent::Property,
             native: $this->isNative ?: Absent::Property,
-            withoutSeconds: ! $this->hasSeconds || $this->minutesStep !== null ?: Absent::Property,
+            withoutSeconds: $this->leavesOutSeconds() ?: Absent::Property,
         );
     }
 

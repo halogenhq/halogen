@@ -13,6 +13,7 @@ use Halogen\Http\RecordForm;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
+use Halogen\Http\ResourceAccess;
 use Halogen\Http\StaleRecord;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -44,6 +45,7 @@ final readonly class OptionFormController
         private PanelResources $resources,
         private FormChoices $choices,
         private RelatedRecords $related,
+        private ResourceAccess $access,
         private RecordForm $form,
         private RecordValues $values,
         private RecordWriter $writer,
@@ -61,7 +63,7 @@ final readonly class OptionFormController
         return response()->json(new OptionForm(
             downloadUrls: new Map,
             fileUrls: new Map,
-            form: $form->toSchema($fields, $this->choices->grant()),
+            form: $form->toSchema($this->access->form($related, $fields, null), $this->choices->grant()),
             heading: $this->heading('resources.pages.create.title', ['label' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, null),
             resource: $related->slug(),
@@ -86,7 +88,7 @@ final readonly class OptionFormController
         return response()->json(new OptionForm(
             downloadUrls: new Map,
             fileUrls: new Map,
-            form: $related->resolveForm()->toSchema($fields, $this->choices->grant()),
+            form: $related->resolveForm()->toSchema($this->access->form($related, $fields, $record), $this->choices->grant()),
             heading: $this->heading('resources.pages.edit.title', ['title' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, $record),
             resource: $related->slug(),
