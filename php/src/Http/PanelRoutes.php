@@ -32,6 +32,7 @@ use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\PackageFileController;
 use Halogen\Http\Controllers\PageController;
 use Halogen\Http\Controllers\PasswordResetController;
+use Halogen\Http\Controllers\PeekController;
 use Halogen\Http\Controllers\ProfileController;
 use Halogen\Http\Controllers\QueuedRunController;
 use Halogen\Http\Controllers\RegistrationController;
@@ -276,6 +277,7 @@ final readonly class PanelRoutes
             ]),
             'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
+            'peek' => $router->get("{$slug}/{record}/peek", PeekController::class),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
             'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),

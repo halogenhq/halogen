@@ -6,6 +6,7 @@ namespace Halogen\Tests\Parity;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
@@ -27,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property bool $sponsored
  * @property float|null $fee
  * @property int|null $reading_time
+ * @property int $position
  * @property int $author_id
  * @property string|null $accent_color
  * @property string|null $content
@@ -62,6 +64,7 @@ final class Post extends Model
             'sponsored' => 'boolean',
             'fee' => 'float',
             'reading_time' => 'integer',
+            'position' => 'integer',
             'author_id' => 'integer',
             'gallery' => 'array',
             'schema_markup' => 'array',
@@ -81,6 +84,12 @@ final class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasMany<Comment, $this> */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
     }
 
     /** @return HasOne<OpeningTalk, $this> */

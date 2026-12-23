@@ -27,6 +27,7 @@ use Halogen\Schema\TextSize;
 use Halogen\Schema\ValueColor;
 use Halogen\Schema\ValueLabel;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 use InvalidArgumentException;
 
 /**
@@ -382,8 +383,8 @@ trait FormatsText
         };
     }
 
-    /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $of */
-    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of, bool|Absent $wrap, bool $isHtml = false): TextFormat
+    /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend $of */
+    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $of, bool|Absent $wrap, bool $isHtml = false): TextFormat
     {
         return new TextFormat(
             badge: $this->isBadge ?: Absent::Property,

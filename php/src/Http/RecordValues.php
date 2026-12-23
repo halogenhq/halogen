@@ -27,6 +27,7 @@ use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\TextColumn;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -75,13 +76,13 @@ final readonly class RecordValues
     /**
      * What the sources hold of the record, by the name that each goes by, after its own attributes of the names.
      *
-     * @param  array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed>  $sources
+     * @param  array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend>  $sources
      * @param  list<string>  $names
      * @return array<string, mixed>
      */
     public function read(Model $record, array $sources, array $names = []): array
     {
-        $own = array_filter($sources, fn (ModelColumn|RelatedColumn|Aggregate|Computed $source): bool => $source instanceof ModelColumn && ! ManagedResource::isOfJoinRow($source));
+        $own = array_filter($sources, fn (ModelColumn|RelatedColumn|Aggregate|Computed|RelatedTrend $source): bool => $source instanceof ModelColumn && ! ManagedResource::isOfJoinRow($source));
         $values = $this->attributes($record, [...array_keys($own), ...$names]);
         foreach (array_diff_key($sources, $own) as $name => $source) {
             $values[$name] = $source instanceof ModelColumn ? $this->ofJoinRow($record, $source->name()) : $this->of($record, $source);
@@ -262,12 +263,14 @@ final readonly class RecordValues
         return $values;
     }
 
-    /** @param RelatedColumn<*, mixed>|Aggregate|Computed $source */
-    public function of(Model $record, RelatedColumn|Aggregate|Computed $source): mixed
+    /** @param RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend $source */
+    public function of(Model $record, RelatedColumn|Aggregate|Computed|RelatedTrend $source): mixed
     {
         return match (true) {
             $source instanceof RelatedColumn => $this->related($record, $source),
             $source instanceof Aggregate => $source->read($record),
+            // What `RelatedTrends` loaded.
+            $source instanceof RelatedTrend => $record->getAttribute($source->name()),
             default => $this->computed(($source->state)($record)),
         };
     }

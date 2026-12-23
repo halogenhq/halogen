@@ -127,9 +127,9 @@ final readonly class ResourceAccess
      * @param  Resource<*>  $resource
      * @param  Closure(list<Item|class-string<Action<*, *>>>): list<EntryAction>  $actions
      */
-    public function infolist(Resource $resource, Model $record, Closure $actions): ShownInfolist
+    public function infolist(Resource $resource, Model $record, Closure $actions, bool $leavesOutLazy = false): ShownInfolist
     {
-        return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
+        return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions, $leavesOutLazy);
     }
 
     /**

@@ -37,6 +37,7 @@ use Halogen\Broadcasting\Channels;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
@@ -44,6 +45,7 @@ use Halogen\Entries\Entry;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
+use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
 use Halogen\Export\ExportColumn;
@@ -103,6 +105,7 @@ use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Transfers\TransferProblems;
 use Halogen\Widgets\Placement;
+use Halogen\Widgets\RelatedTrend;
 use Halogen\Widgets\TableWidget;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -127,7 +130,7 @@ use TypeError;
 final class Declarations
 {
     // What a record's own paths take after its key.
-    private const array RECORD_SEGMENTS = ['create', 'edit', 'record-view', 'action-modal', 'action-downloads', 'actions', 'fields', 'relations'];
+    private const array RECORD_SEGMENTS = ['create', 'edit', 'record-view', 'peek', 'action-modal', 'action-downloads', 'actions', 'fields', 'relations'];
 
     /** @var list<string> */
     private array $problems = [];
@@ -834,7 +837,7 @@ final class Declarations
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $entry->problems()));
         $this->shownFor($at, $resource, $entry->shown->abilities, $isModal);
         $source = $entry->column;
-        if ($isModal && ($entry->shown->lazy !== null || $entry->suffixAction !== null || $source instanceof Aggregate || $source instanceof RelatedColumn || $source instanceof Relation)) {
+        if ($isModal && ($entry->shown->lazy !== null || $entry->suffixAction !== null || $source instanceof Aggregate || $source instanceof RelatedTrend || $source instanceof RelatedColumn || $source instanceof Relation)) {
             $this->problems[] = "{$at} shows in a modal, which reads the record's own columns at once: leave out relations, aggregates, actions and lazy() sections.";
 
             return;
@@ -847,15 +850,82 @@ final class Declarations
         match (true) {
             $source instanceof Computed => null,
             $source instanceof Aggregate => $this->aggregate($at, $entry, $source),
+            $source instanceof RelatedTrend => $this->trend($at, $source),
             $source instanceof Relation => null,
             $source instanceof ModelColumn => $this->column($at, $source->holder(), $source->name(), $entry->accepts()),
             default => ($holder = $this->related($at, $source)) === null ? null : $this->column($at, $holder, $source->name(), $entry->accepts()),
         };
+        if ($entry instanceof ProgressEntry && $entry->maximum instanceof ModelColumn) {
+            $this->maximum("{$at}: max()", $resource->model(), $entry->maximum);
+        }
+        if ($entry instanceof TextEntry) {
+            $this->peek($at, $entry->column, $entry->peeks, $entry->peeked);
+        }
         if ($entry instanceof FileEntry && $entry->names !== null) {
             $this->column("{$at}: fileNames()", $entry->names->holder(), $entry->names->name(), [ValueKind::Text, ValueKind::Json]);
         }
         if ($entry instanceof RepeatableEntry && $entry->item !== null) {
             $this->itemEntries($at, $entry, $entry->item);
+        }
+    }
+
+    /**
+     * @param  class-string<Model>  $model
+     * @param  ModelColumn<*, mixed>  $column
+     */
+    private function maximum(string $at, string $model, ModelColumn $column): void
+    {
+        if ($column->model() !== $model) {
+            $this->problems[] = "{$at} names a column of {$column->model()}, and the bar shows one of {$model}.";
+        } else {
+            $this->column($at, $column->holder(), $column->name(), [ValueKind::Number]);
+        }
+    }
+
+    private function trend(string $at, RelatedTrend $trend): void
+    {
+        $holder = $this->related($at, $trend->date);
+        if ($holder === null) {
+            return;
+        }
+        if (! $trend->isReadable()) {
+            $this->problems[] = "{$at} draws a HasMany, a MorphMany or a relation through a join table, and {$trend->date->relation()}() is a ".class_basename((string) $trend->date->relationType()).'.';
+        }
+        $value = $trend->value;
+        if ($value !== null && ($value->model() !== $trend->model() || $value->relation() !== $trend->date->relation())) {
+            $this->problems[] = "{$at} draws {$trend->date->relation()}() over time and adds up {$value->relation()}(). Name a column of the first.";
+
+            return;
+        }
+        foreach (array_filter([[$trend->date, ValueKind::Date], $value === null ? null : [$value, ValueKind::Number]]) as [$column, $kind]) {
+            $this->column($at, $holder, $column->name(), [$kind]);
+            if (in_array($column->name(), $holder->getHidden(), true)) {
+                $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+            }
+        }
+        if (ValueKind::ofCast((string) ModelCast::of($holder, $trend->date->name())) !== ValueKind::Date) {
+            $this->problems[] = "{$at} draws [{$trend->date->name()}] over time, which needs a cast to a date or a datetime.";
+        }
+    }
+
+    /** @param list<string> $entries */
+    private function peek(string $at, mixed $column, bool $peeks, array $entries): void
+    {
+        if (! $peeks || ! $column instanceof RelatedColumn || $column->relationType() === null) {
+            return;
+        }
+        $model = $column->holder()::class;
+        $resource = $this->resourceOf($model);
+        $infolist = $resource === null || $resource->parentResource() !== null ? null : $resource->resolveInfolist();
+        if ($resource === null || $infolist === null) {
+            $this->problems[] = "{$at} peeks at a {$model}, and the panel has no resource of it with an infolist, or only one nested under a parent. Give the model's resource an infolist().";
+
+            return;
+        }
+        foreach ($entries as $name) {
+            if (! array_any($infolist->entries, fn (Entry $entry): bool => $entry->name() === $name)) {
+                $this->problems[] = "{$at} peeks at [{$name}], and ".$resource::class.'::infolist() has no such entry.';
+            }
         }
     }
 
@@ -877,6 +947,12 @@ final class Declarations
             }
             $place = "{$at}: ".class_basename($child)." [{$child->name()}]";
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$place} {$problem}", $child->problems()));
+            if ($child instanceof ProgressEntry && $child->maximum instanceof ModelColumn && is_a($item, Model::class, true)) {
+                $this->maximum("{$place}: max()", $item, $child->maximum);
+            }
+            if ($child instanceof TextEntry && $child->peeks) {
+                $this->problems[] = "{$place} peeks at a related record, which an item shows none of.";
+            }
             if ($column->model() !== $item) {
                 $this->problems[] = "{$place} names a column of {$column->model()}, and the items are {$item}.";
             } elseif (is_a($item, Model::class, true)) {
@@ -925,7 +1001,7 @@ final class Declarations
                 }
             } elseif ($isModal) {
                 $this->problems[] = "{$at}: {$name} shows the record among an action's fields: move it to the modal's content().";
-            } elseif ($entry->suffixAction !== null || $entry->column instanceof RelatedColumn || $entry->column instanceof Relation || $entry->column instanceof Aggregate) {
+            } elseif ($entry->suffixAction !== null || $entry->column instanceof RelatedColumn || $entry->column instanceof Relation || $entry->column instanceof Aggregate || $entry->column instanceof RelatedTrend) {
                 $this->problems[] = "{$at}: {$name} shows a relation, an aggregate or an action, which an infolist's entry alone does.";
             } else {
                 $this->entry("{$at}: ".class_basename($entry), $resource, $entry, isModal: false);

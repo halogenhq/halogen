@@ -27,12 +27,13 @@ use Halogen\Schema\EntryBase;
 use Halogen\Schema\IconPosition;
 use Halogen\Schema\TextEntry as Schema;
 use Halogen\Support\FormatsText;
+use Halogen\Support\PeeksAtRelated;
 use Halogen\Table\Computed;
 use Illuminate\Support\Collection;
 
 final class TextEntry extends Entry
 {
-    use FormatsText;
+    use FormatsText, PeeksAtRelated;
 
     private Color|CustomColor|null $iconColor = null;
 
@@ -226,6 +227,7 @@ final class TextEntry extends Entry
         return [
             ...parent::problems(),
             ...$this->formatProblems(),
+            ...$this->peekProblems(),
             ...($this->isUnwrapped && $this->lineClamp !== null ? ['keeps its text on one line, and lineClamp() takes more: keep one of the two.'] : []),
             ...array_keys(array_filter([
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,

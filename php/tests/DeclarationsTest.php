@@ -21,7 +21,9 @@ use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
+use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\SparklineEntry;
 use Halogen\Entries\TableColumn;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Builder as BlockBuilder;
@@ -59,6 +61,7 @@ use Halogen\Form\Wizard;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\Schema\Color;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
@@ -75,6 +78,7 @@ use Halogen\Tests\Fixtures\Desk\LatestStories;
 use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Festival;
+use Halogen\Tests\Fixtures\Harbor;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -1039,5 +1043,52 @@ it('refuses a file anywhere in the form of a relation manager', function () {
     expect($problems)->toBe([
         'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): RichEditor [programme] attaches images, which a relation manager doesn\'t take. Leave the attachFiles tool out of its toolbarButtons().',
         'Halogen\Tests\Fixtures\Festival\BandFestivals::form(): Repeater [slots]: FileUpload [poster] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
+    ]);
+});
+
+it('lists what no bar fills, no sparkline draws and no card shows', function () {
+    $boats = new /** @extends resource<Harbor\Boat> */ class extends Resource
+    {
+        protected string $model = Harbor\Boat::class;
+
+        public function form(Columns $boat): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $boat): Table
+        {
+            return Table::make([]);
+        }
+
+        public function infolist(Columns $boat): Infolist
+        {
+            $pier = new Columns(Harbor\Pier::class);
+
+            return Infolist::make([
+                ProgressEntry::make($boat->weight),
+                ProgressEntry::make($boat->id)->maxValue(0)->thresholds([-1 => Color::Danger]),
+                ProgressEntry::make($boat->pier_id)->max($pier->berths),
+                SparklineEntry::trend($boat->pier->created_at),
+                SparklineEntry::loaded('tides', fn (): array => [])->last(3),
+                TextEntry::make($boat->name)->peek(),
+                TextEntry::relationship($boat->owner->name)->peek(),
+                TextEntry::relationship($boat->pier->name)->peekUsing(Harbor\Boat::class, fn (Columns $of): array => [$of->name, 'weight']),
+            ]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$boats, new Harbor\PierResource]));
+
+    expect(array_values(array_filter(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::(?=infolist)/s', '', $problem), $problems), fn (string $problem): bool => str_starts_with($problem, 'infolist'))))->toBe([
+        'infolist(): ProgressEntry [weight] has nothing that fills its bar: set it with maxValue(), max() or maxUsing().',
+        'infolist(): ProgressEntry [id] has a maxValue() that no bar fills at: give it a number above zero.',
+        'infolist(): ProgressEntry [id] has a threshold below 0%.',
+        'infolist(): ProgressEntry [pier_id]: max() names a column of Halogen\Tests\Fixtures\Harbor\Pier, and the bar shows one of Halogen\Tests\Fixtures\Harbor\Boat.',
+        'infolist(): SparklineEntry [pier_trend_created_at] draws a HasMany, a MorphMany or a relation through a join table, and pier() is a BelongsTo.',
+        "infolist(): SparklineEntry [tides] loads its numbers, which per(), last(), sum(), avg(), min() and max() don't change.",
+        'infolist(): TextEntry [name] peeks at no related record: peek() and peekUsing() need a column of a relation to one record.',
+        "infolist(): TextEntry [owner__name] peeks at a User, and the panel has no resource of it with an infolist, or only one nested under a parent. Give the model's resource an infolist().",
+        "infolist(): TextEntry [pier__name] chooses what it peeks at of another model than the related record's.",
+        'infolist(): TextEntry [pier__name] peeks at [weight], and Halogen\Tests\Fixtures\Harbor\PierResource::infolist() has no such entry.',
     ]);
 });

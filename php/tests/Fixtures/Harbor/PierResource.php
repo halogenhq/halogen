@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Tests\Fixtures\Harbor;
+
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\ProgressEntry;
+use Halogen\Entries\SparklineEntry;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Form;
+use Halogen\Form\Section;
+use Halogen\Form\TextInput;
+use Halogen\Resource;
+use Halogen\Schema\Color;
+use Halogen\Schema\Interval;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+/** @extends \Halogen\Resource<Pier> */
+final class PierResource extends Resource
+{
+    protected string $model = Pier::class;
+
+    public function recordTitle(Columns $pier): Column
+    {
+        return $pier->name;
+    }
+
+    public function form(Columns $pier): Form
+    {
+        return Form::make([
+            TextInput::make($pier->name)->required(),
+            TextInput::make($pier->berths)->numeric()->visibleFor('viewBerths'),
+            ProgressEntry::make($pier->taken)->max($pier->berths),
+        ]);
+    }
+
+    public function infolist(Columns $pier): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($pier->name),
+            ProgressEntry::make($pier->taken)->max($pier->berths)->lowerIsBetter(),
+            ProgressEntry::make($pier->depth)->maxValue(40)->color(Color::Info)->thresholds([50 => Color::Warning]),
+            ProgressEntry::count($pier->boats)->maxUsing(fn (Pier $pier): ?int => $pier->name === 'Dry' ? null : 10),
+            ProgressEntry::sum($pier->boats->weight)->maxValue(1000),
+            SparklineEntry::trend($pier->boats->moored_at)->per(Interval::Month)->last(3),
+            SparklineEntry::trend($pier->wardens->created_at)->last(2),
+            SparklineEntry::loaded('tides', Tides::of(...))->placeholder('No gauge'),
+            Section::make('Notes')->lazy()->schema([TextEntry::make($pier->notes)]),
+        ]);
+    }
+
+    public function table(Columns $pier): Table
+    {
+        return Table::make([TextColumn::make($pier->name)]);
+    }
+}
