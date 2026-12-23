@@ -51,6 +51,9 @@ it('writes code that analysis accepts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
     foreach (['Article', 'User', 'Form'] as $model) {
         ScratchTestCase::command('make:halogen-resource', ['model' => $model])->assertSuccessful();
+        ScratchTestCase::command('make:halogen-action', ['name' => "Mark{$model}", '--model' => $model])->assertSuccessful();
+        ScratchTestCase::command('make:halogen-action', ['name' => "Note{$model}", '--model' => $model, '--input' => true])->assertSuccessful();
+        ScratchTestCase::command('make:halogen-action', ['name' => "Mark{$model}s", '--model' => $model, '--bulk' => true, '--input' => true])->assertSuccessful();
     }
     $root = dirname(__DIR__, 2);
     File::put(base_path('autoload.php'), "<?php\n\n(require '{$root}/vendor/autoload.php')->addPsr4('App\\\\', __DIR__.'/app');\n");
