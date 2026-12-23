@@ -56,6 +56,6 @@ final readonly class ImpersonationController
         Inertia::clearHistory();
         Notification::make(Catalog::current()->message('auth.impersonation.stopped'))->status(Status::Success)->send();
 
-        return redirect($this->panel->url(), 303);
+        return redirect($this->panel->url());
     }
 }
