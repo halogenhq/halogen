@@ -274,6 +274,68 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     Ok(())
 }
 
+/// The application also answers on the subdomains of `APP_URL`'s host, where another server may be a client of the same
+/// identity provider.
+#[laravel::test(app = with_identity_provider)]
+async fn an_assertion_is_for_the_panel_at_the_application_s_url_whatever_the_request_s_host(
+    app: Application,
+) -> laravel::Result<()> {
+    const OTHER: &str = "http://staging.localhost";
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let now = laravel::now().timestamp().as_second();
+    let present = async |jti: &str, aud: &str, resource: &str| {
+        let assertion = idp.id_jag(json!({
+            "jti": jti,
+            "sub": "00u-minh",
+            "email": minh.email,
+            "email_verified": true,
+            "aud": aud,
+            "resource": resource,
+            "client_id": CLAUDE,
+            "exp": now + 300,
+            "iat": now,
+            "scope": "read write",
+        }));
+        app.post(format!("{OTHER}/admin/oauth/token"))
+            .form(json!({ "grant_type": JWT_BEARER, "client_id": CLAUDE, "assertion": assertion }))
+            .await
+    };
+    let (other, other_mcp) = (format!("{OTHER}/admin"), format!("{OTHER}/admin/mcp"));
+    for (jti, aud, resource) in [
+        ("1", other.as_str(), other_mcp.as_str()),
+        ("2", AUTHORIZATION_SERVER, other_mcp.as_str()),
+    ] {
+        present(jti, aud, resource)
+            .await
+            .assert_status(400)
+            .assert_json_path("error", "invalid_grant");
+    }
+
+    // The panel's own assertion works there, for the panel's own server.
+    let issued = present("3", AUTHORIZATION_SERVER, MCP).await;
+    issued.assert_ok();
+    let access_token = issued.json()["access_token"].as_str().unwrap().to_owned();
+    call(&app, &minh, &access_token).await.assert_ok();
+
+    // Its metadata offers the grant only where an assertion for that very server works.
+    let grants = async |issuer: &str| {
+        let root = issuer.trim_end_matches("/admin");
+        let metadata = app
+            .get(format!("{root}/.well-known/oauth-authorization-server/admin"))
+            .await;
+        metadata.assert_ok().assert_json_path("issuer", issuer);
+        metadata.json()["grant_types_supported"].clone()
+    };
+    assert_eq!(
+        grants(AUTHORIZATION_SERVER).await,
+        json!(["authorization_code", "refresh_token", JWT_BEARER])
+    );
+    assert_eq!(grants(&other).await, json!(["authorization_code", "refresh_token"]));
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_identity_provider_without_its_keys_or_with_a_shared_secret_stops_the_boot() {
     let refused = async |envs: Vec<(&'static str, &'static str)>| {
