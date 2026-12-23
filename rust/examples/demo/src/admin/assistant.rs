@@ -51,11 +51,15 @@ struct Step {
     count: Option<String>,
     #[serde(default)]
     calls: Vec<Call>,
+    // The words in place of the step, which the script ends with, once each of its calls is left out.
+    none: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct Call {
     tool: String,
+    // The `{n/pointer}` of a number that leaves the call out at 0, as the `count` of an empty list.
+    when: Option<String>,
     input: Value,
 }
 
@@ -261,10 +265,14 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
         .map(|result| serde_json::from_str(&result.output).unwrap_or(Value::Null))
         .collect();
     // Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
-    let calls = step
+    let calls: Vec<ToolCall> = step
         .calls
         .iter()
         .enumerate()
+        .filter(|(_, call)| {
+            let count = call.when.as_deref().and_then(|when| looked_up(when, &outputs));
+            count.and_then(|count| count.as_u64()) != Some(0)
+        })
         .map(|(index, call)| {
             Ok(ToolCall {
                 id: format!("call_{index}"),
@@ -273,6 +281,9 @@ fn answer(messages: &[Message], role: crate::models::Role) -> laravel::Result<Ve
             })
         })
         .collect::<laravel::Result<_>>()?;
+    if let Some(none) = step.none.as_ref().filter(|_| calls.is_empty()) {
+        return Ok(finish(lang::get!(none), calls));
+    }
     let words = match (&step.say, &step.count) {
         (Some(words), Some(count)) => {
             let count = looked_up(count, &outputs)
@@ -536,6 +547,30 @@ mod tests {
         };
         assert_eq!(published(1), "Published the post that was ready.");
         assert_eq!(published(3), "Published the 3 posts that were ready.");
+    }
+
+    // The script asks for no write of a list that came back empty.
+    #[laravel::test(app = crate::testing::create)]
+    fn a_step_leaves_out_the_calls_of_an_empty_list_and_says_so(_app: laravel::Application) {
+        let after = |question: &str, role, counts: &[u64]| {
+            let read: Vec<_> = counts
+                .iter()
+                .map(|count| (json!({ "count": count, "records": [] }), false))
+                .collect();
+            answer(&[Message::user(question), results(&read)], role).unwrap()
+        };
+        let nothing = after("Publish the ready ones", Staff::Editor, &[0]);
+        assert_eq!(text_of(&nothing), "There is nothing ready to publish.");
+        let Some(StepEvent::Finish(response)) = nothing.last() else {
+            panic!("the step ends with its response");
+        };
+        assert!(response.tool_calls.is_empty());
+        let spam = after("Clear the comment queue", Staff::Moderator, &[0, 2]);
+        let Some(StepEvent::Finish(response)) = spam.last() else {
+            panic!("the step ends with its response");
+        };
+        assert_eq!(response.tool_calls.len(), 1);
+        assert_eq!(response.tool_calls[0].arguments["selection"]["read"], "spam");
     }
 
     #[laravel::test(app = crate::testing::create)]
