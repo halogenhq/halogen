@@ -44,6 +44,10 @@ class ActivityLogEntry extends Model
      */
     public function changed(string $field): bool
     {
-        return array_any($this->changes, fn (array $change): bool => $change['field'] === $field);
+        // Eloquent keeps what the last save changed in a property of the same name.
+        /** @var list<array{field: string}> $changes */
+        $changes = $this->getAttribute('changes');
+
+        return array_any($changes, fn (array $change): bool => $change['field'] === $field);
     }
 }

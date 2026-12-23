@@ -293,9 +293,7 @@ export function ListTable({
         if (checkbox) checkbox.focus();
         else focusCaption();
     };
-    useClearOnEscape(list, !!bar && !board && !calendar, () =>
-        clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)),
-    );
+    useClearOnEscape(list, !!bar, () => clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)));
     const narrowed =
         toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
     const { tabs } = resource.table;

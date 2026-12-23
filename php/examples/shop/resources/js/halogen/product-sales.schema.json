@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "ProductSalesProps",
+    "description": "What the `ProductSales` component receives from the panel's `HookComponent`.",
+    "type": "object",
+    "properties": {
+        "orderLines": {
+            "type": "integer"
+        }
+    },
+    "required": ["orderLines"],
+    "additionalProperties": false
+}

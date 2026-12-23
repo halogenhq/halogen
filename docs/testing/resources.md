@@ -121,7 +121,7 @@ For a [lens](../resources/lenses.md), call `lens` with its name before `index`.
 
 ### Testing the global search
 
-The page about [global search](../resources/global-search.md#testing-global-search) has a test that finds a record. Send the search with :rust[`global_search`]:go[`GlobalSearch`] and read the answer with :rust[`assert_global_search`]:go[`AssertGlobalSearch`]. Then check the results:
+The page about [global search](../resources/global-search.md#testing-global-search) has a test that finds a record. :rust[Send the search with `global_search` and read the answer with `assert_global_search`. Then check the results:]:go[Send the search with `GlobalSearch` and read the answer with `AssertGlobalSearch`. Then check the results:]:php[Send the search with `globalSearch`, which returns the groups that the user finds. Then check the results:]
 
 :::rust
 - Check that a resource found something with `assert_global_search_group`, or nothing with `assert_global_search_group_missing`.
@@ -133,6 +133,12 @@ The page about [global search](../resources/global-search.md#testing-global-sear
 - Read what a resource found with `AssertGlobalSearchGroup`, or check that it found nothing with `AssertGlobalSearchGroupMissing`.
 - Check the page that a result opens with `AssertGlobalSearchResultURL`.
 - Check that no result opens a page with `AssertGlobalSearchResultMissing`.
+:::
+
+:::php
+- Read the name of a group from its `label`, and what it found from its `results`.
+- Read the `title`, the `url` and the `details` of a result.
+- If a search must find nothing, check that `globalSearch` returns an empty array.
 :::
 
 ### Testing an editable column
@@ -612,7 +618,7 @@ Open a [record page](../resources/record-pages.md) with `page`, and save it with
 
 ### Testing a render hook
 
-If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]. It compares them with the schema file of the component. :rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers).]
+If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]:php[`assertRenderHookProps`]. It compares them with the schema file of the component. :rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers).]:php[Pass the name of the component, the path of the file and the page to visit, as in `assertRenderHookProps('ProductSales', resource_path('js/halogen/product-sales.schema.json'), "products/{$product->id}/edit")`.]
 
 ## Available methods
 
@@ -624,7 +630,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Page values | `prop`, `equals`, `has`, `has_count`, `missing`, `flash` | `AssertProp`, `AssertPropMissing` | `prop`, `assertProp`, `assertMissingProp` | Check any value of the page. |
 | List query | `search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named`, `query` | The address | `search`, `sort`, `filter`, `tab`, `query` | Search, sort and filter the list. |
 | Lens, parent | `lens`, `under`, `in_cluster` | The address | `lens`, `under` | Open a lens, a nested resource or a cluster. |
-| Global search | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL`, `AssertGlobalSearchResultMissing` | | Search the whole panel. |
+| Global search | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL`, `AssertGlobalSearchResultMissing` | `globalSearch` | Search the whole panel. |
 | Rows | `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records` | `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords`, `AssertCountTableRecords`, `Keys` | `assertCanSeeTableRecords`, `assertCanNotSeeTableRecords`, `assertCountTableRecords`, `recordKeys` | Check the rows on the page. |
 | Columns, filters | `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `AssertTableColumnExists`, `AssertTableFilterExists` | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
 | Late rows | `load_table`, `reload_only` | `LoadTable` | | Load what the page leaves for later. |
@@ -655,4 +661,4 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Import workflow | `run_import_workflow` | `RunImportWorkflow` | | Run a durable import, up to its next jobs. |
 | Pages | `page`, `submit`, `record_page`, `submit_record_page` | `Get`, `Patch` | `get`, `page`, `savePage` | Open and save a page. |
 | Widgets | `widget_data`, `assert_widget_visible`, `assert_widget_hidden` | `StatsOverviewData`, `ChartData`, `TableWidgetData`, `CustomWidgetData`, `AssertWidgetVisible`, `AssertWidgetHidden` | | Check a widget. |
-| Render hook | `assert_render_hook_props` | `AssertRenderHookProps` | | Check the values of a render hook. |
+| Render hook | `assert_render_hook_props` | `AssertRenderHookProps` | `assertRenderHookProps` | Check the values of a render hook. |
