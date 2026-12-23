@@ -56,6 +56,7 @@ trait SetsServing
     public function homeUrlUsing(Closure $url): self
     {
         $this->plugins->hostSets(__FUNCTION__);
+        /** @var Closure(Authenticatable): ?string $url */
         $this->serving->homeUrl = $url;
 
         return $this;

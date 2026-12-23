@@ -18,6 +18,7 @@ use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\PanelActionsPage;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
+use Halogen\Http\TenantMenuPage;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\TranslationProblems;
 use Halogen\Navigation\NavigationProblems;
@@ -41,9 +42,6 @@ use LogicException;
 #[Scoped]
 final class PanelResources
 {
-    /** The name of the tenant menu, as the page that its actions run on. */
-    public const string TENANT_MENU = PanelActionsPage::class.'#tenant-menu';
-
     /** The panel's own pages. */
     public const array RESERVED = ['auth', 'broadcasting', 'confirm-password', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'locale', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'register', 'reset-password', 'tenant-menu', 'uploads', 'user-menu', 'verify-email'];
 
@@ -76,7 +74,7 @@ final class PanelResources
         }
     }
 
-    /** @return array<string, \Halogen\Resource<Model>> The resources, then the pages. */
+    /** @return array<class-string, \Halogen\Resource<Model>> The resources, then the pages. */
     public static function build(PanelDefinition $panel, Container $container): array
     {
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */
@@ -155,7 +153,7 @@ final class PanelResources
         }
         $actions = $panel->tenancy->hasMenu ? $panel->tenancy->menuActions() : [];
         if ($actions !== []) {
-            $resources[self::TENANT_MENU] = new PageResource(new PanelActionsPage('tenant-menu', $panel->access, $actions));
+            $resources[TenantMenuPage::class] = new PageResource(new TenantMenuPage('tenant-menu', $panel->access, $actions));
         }
         foreach ($panel->accounts->multiFactor->order ?? [] as $factor) {
             if (is_a($factor, MultiFactorAuthenticationProvider::class, true)) {

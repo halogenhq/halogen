@@ -100,7 +100,9 @@ it('writes numbers as the panel or the request says', function () {
 
     expect(data_get(wire(pageOf(get('/glossary/terms'))->props ?? null), 'panel.formattingLocale'))->toBe('de-DE')
         ->and(data_get(wire(pageOf(get('/glossary/terms?format=es-ES'))->props ?? null), 'panel.formattingLocale'))->toBe('es-ES');
-    expect(app()->make('read'))->toBe('es-ES')
+    /** @var string $read */
+    $read = app('read');
+    expect($read)->toBe('es-ES')
         ->and(data_get(wire(pageOf(get('/glossary/terms?format=%3Cscript%3E'))->props ?? null), 'panel.formattingLocale'))->toBe('de-DE');
 });
 

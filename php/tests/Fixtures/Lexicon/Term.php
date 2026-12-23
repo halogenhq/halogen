@@ -8,7 +8,10 @@ use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
 
-/** @property array<string, string>|null $summary */
+/**
+ * @property array<string, string>|null $summary
+ * @property array<string, string>|null $body
+ */
 #[Unguarded]
 #[UsePolicy(TermPolicy::class)]
 class Term extends Model

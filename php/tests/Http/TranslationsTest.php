@@ -216,6 +216,7 @@ it('copies every language of a record', function () {
 });
 
 it('refuses translated fields that nothing reads', function () {
+    /** @param class-string<\Halogen\Resource<*>> $resource */
     $faults = function (?Closure $set, string $id, string $resource = TermResource::class): string {
         lexicon($set, $resource, $id);
         config(['app.debug' => true]);

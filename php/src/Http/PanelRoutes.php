@@ -370,7 +370,7 @@ final readonly class PanelRoutes
             $router->get('/', DashboardController::class)->name('dashboard');
         }
         // A tenant that hasn't paid still has its profile, its user's and the menus.
-        $open = array_filter([$panel->accounts->profile, $panel->tenancy->profile, PanelActionsPage::class, PanelResources::TENANT_MENU]);
+        $open = array_filter([$panel->accounts->profile, $panel->tenancy->profile, PanelActionsPage::class, TenantMenuPage::class]);
         foreach ($resources as $class => $resource) {
             if (is_a($class, MultiFactorAuthenticationProvider::class, true)) {
                 continue;
