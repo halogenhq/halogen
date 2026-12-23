@@ -63,6 +63,9 @@ final readonly class ResourceAccess
 
             return $locked === null ? $answer : Response::deny($locked);
         }
+        if ($ability === 'create' && ! $resource->hasCreatePage()) {
+            return Response::deny();
+        }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
         }

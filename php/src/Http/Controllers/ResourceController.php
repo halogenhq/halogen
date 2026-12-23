@@ -19,6 +19,7 @@ use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
+use Halogen\Http\RecordNeighbours;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
@@ -40,8 +41,10 @@ use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PageComponent;
+use Halogen\Schema\PageHeading;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
+use Halogen\Schema\RecordNavigation;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Table\Filter;
@@ -82,6 +85,7 @@ final readonly class ResourceController
         private SavedRecord $saved,
         private FormChoices $choices,
         private SubNavigation $subNavigation,
+        private RecordNeighbours $neighbours,
         private ManagerTables $managers,
         private RecordEntries $entries,
         private PanelNavigation $navigation,
@@ -101,7 +105,7 @@ final readonly class ResourceController
 
         // A nested list is a page of its parent.
         [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
-        $above = $parents === null || $parent === null ? $this->navigation->clusterProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
+        $above = $parents === null || $parent === null ? $this->navigation->listProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
         $header = $this->headerProps(Page::Index, null, array_values($pageActions));
         $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $above['subNavigation'] ?? []);
 
@@ -113,6 +117,7 @@ final readonly class ResourceController
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             'footerWidgets' => [],
             'headerWidgets' => [],
+            ...$this->heading(),
             'records' => $list->records(...),
             'query' => $list->query(...),
             'can' => $list->can(...),
@@ -129,6 +134,14 @@ final readonly class ResourceController
             'savedViews' => null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
         ]);
+    }
+
+    /** @return array{heading?: PageHeading} */
+    private function heading(): array
+    {
+        $label = $this->resource->lens()?->shownLabel();
+
+        return $label === null ? [] : ['heading' => new PageHeading(breadcrumb: $label, title: $label)];
     }
 
     public function create(): InertiaResponse
@@ -225,7 +238,9 @@ final readonly class ResourceController
             return $this->back($this->url('index'));
         }
 
-        return redirect($this->saved->url($this->resource, $saved));
+        $list = self::list($request);
+
+        return redirect($this->saved->url($this->resource, $saved, $list === null ? [] : ['list' => $list]));
     }
 
     /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
@@ -363,7 +378,26 @@ final readonly class ResourceController
             'footerWidgets' => [],
             ...$managers,
             'entryUrls' => $entries->urls,
+            ...$this->neighbours($request, $record, $page),
         ];
+    }
+
+    /** The query string of the list that the record's page was opened from. Laravel reads an empty one, the list as it opens, as null. */
+    private static function list(Request $request): ?string
+    {
+        $list = $request->query->all()['list'] ?? '';
+
+        return $request->query->has('list') && is_string($list) ? $list : null;
+    }
+
+    /** @return array{recordNavigation?: OptionalProp} */
+    private function neighbours(Request $request, Model $record, Page $page): array
+    {
+        $list = self::list($request);
+
+        return $list !== null && $this->resource->hasRecordNavigation()
+            ? ['recordNavigation' => Inertia::optional(fn (): ?RecordNavigation => $this->neighbours->of($this->resource, $record, $list, $page === Page::Edit ? 'update' : 'view'))]
+            : [];
     }
 
     /**

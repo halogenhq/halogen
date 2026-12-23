@@ -74,6 +74,15 @@ final class PanelResources
             self::nest($resource, $class, $resources);
         }
         foreach ($resources as $class => $resource) {
+            foreach ($resource->resolveLenses() as $lens) {
+                /** @var class-string $name As `get()` takes one. */
+                $name = self::lensName($class, $lens->name);
+                if (isset($resources[$name])) {
+                    throw new LogicException("{$class}::lenses() names [{$lens->name}] twice.");
+                }
+                self::requireKebab($lens->name, "{$class}::lenses()");
+                $resources[$name] = $resource->through($lens);
+            }
             foreach ($resource->recordSubNavigation() as $item) {
                 if ($item->own !== null) {
                     /** @var RecordPage<Model, Input> $page */
@@ -93,7 +102,7 @@ final class PanelResources
                 self::claim($slugs, Cluster::of($cluster)->slug(), $cluster);
             }
             self::requireKebab($resource->slug(), $class);
-            self::claim($slugs, $resource->declaredPath(), $class);
+            self::claim($slugs, self::listPath($resource), $class);
         }
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
@@ -146,7 +155,41 @@ final class PanelResources
     /** @return array<class-string, \Halogen\Resource<Model>> */
     public function all(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource);
+        return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->lens() === null);
+    }
+
+    /** @param class-string $class The resource's. */
+    public static function lensName(string $class, string $lens): string
+    {
+        return "{$class}#{$lens}";
+    }
+
+    /**
+     * Where a list is, which a lens has under its resource's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public static function listPath(Resource $resource): string
+    {
+        return $resource->declaredPath().($resource->lens() === null ? '' : "/lenses/{$resource->lens()->name}");
+    }
+
+    /**
+     * The URL of the list that a visit came from, the resource's own or a lens's.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function listFrom(Resource $resource, string $previous): string
+    {
+        $path = parse_url($previous, PHP_URL_PATH);
+        foreach ($resource->resolveLenses() as $lens) {
+            $url = $this->url($resource->through($lens), 'index');
+            if (parse_url($url, PHP_URL_PATH) === $path) {
+                return $url;
+            }
+        }
+
+        return $this->url($resource, 'index');
     }
 
     /** @return array<class-string, PageResource> */
@@ -202,6 +245,10 @@ final class PanelResources
             $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
             default => [$verb, $key === null ? [] : ['record' => $key]],
         };
+        $lens = $verb === 'index' ? $resource->lens() : null;
+        if ($lens !== null) {
+            $verb = "lenses.{$lens->name}.index";
+        }
         $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
 
         return $this->route($isMenu ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...self::parentParameter($resource, $record), ...$parameters], $isAbsolute);

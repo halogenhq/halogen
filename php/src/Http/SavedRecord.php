@@ -44,13 +44,16 @@ final readonly class SavedRecord
         $this->about($resource, $message, $record)->send();
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
-    public function url(Resource $resource, Model $record): string
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, string>  $query  What the record's page keeps.
+     */
+    public function url(Resource $resource, Model $record, array $query = []): string
     {
         return match (true) {
             ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
-            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record),
-            $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record),
+            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, $query),
+            $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
             default => $this->resources->url($resource, 'index'),
         };
     }

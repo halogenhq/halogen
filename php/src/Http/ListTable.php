@@ -44,7 +44,7 @@ final readonly class ListTable
     public function sortOf(string $name): array
     {
         return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->sortColumns()
-            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->column, $this->defaultSort), fn (ModelColumn $column): bool => $column->name() === $name));
+            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->column, $this->defaultSort), fn (ModelColumn|Aggregate $column): bool => $column->name() === $name));
     }
 
     /** @return list<SortLevel> */

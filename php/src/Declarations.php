@@ -81,6 +81,7 @@ use Halogen\Table\Filter;
 use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
+use Halogen\Table\Tab as ListTab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TrashedFilter;
@@ -112,6 +113,9 @@ final class Declarations
 
     /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>>|null */
     private ?array $tables = null;
+
+    /** @var array<PageResource> */
+    private array $pages = [];
 
     /** @var array<\Halogen\Resource<Model>> */
     private array $resources = [];
@@ -167,8 +171,9 @@ final class Declarations
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
-        $resources = array_diff_key($resources, $pages);
-        [$this->problems, $this->resources, $this->tenants, $this->drawn, $this->hasUploads] = [$problems, $resources, $tenants, [], false];
+        $lenses = array_filter($resources, fn (Resource $resource): bool => $resource->lens() !== null);
+        $resources = array_diff_key($resources, $pages, $lenses);
+        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads] = [$problems, $resources, $pages, $tenants, [], false];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -184,6 +189,7 @@ final class Declarations
             $this->actions($resource);
             $this->managers($resource);
         }
+        array_map($this->lens(...), $lenses);
         array_map($this->page(...), $pages);
         if ($filesDisk !== null) {
             $this->filesDisk($filesDisk);
@@ -214,6 +220,35 @@ final class Declarations
                 $this->drawn[] = [$at, $part->component, false];
             }
         }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function lens(Resource $resource): void
+    {
+        $at = self::at($resource);
+        $name = $resource->lens()->name ?? '';
+        if ($resource->parentResource() !== null) {
+            $this->problems[] = "{$at}: the list of a nested resource is a page of its parent, so it has no lenses. Give its table a tab.";
+        }
+        $this->recordSegment($at, $resource, $name);
+        foreach ([...$this->resources, ...$this->pages] as $other) {
+            if ($other->parentResource() !== null && $other->parentResource()::class === $resource::class && $other->slug() === $name) {
+                $this->problems[] = "{$at} has the slug of ".($other instanceof PageResource ? $other->declaredClass() : $other::class).', whose routes are under a record of the same resource. Name it otherwise.';
+            }
+        }
+        try {
+            if ($resource->resolveTable()->columns === []) {
+                $this->problems[] = "{$at} has no columns: give it some with `table()`.";
+            }
+            if (array_any($resource->ownTable()->tabs, fn (ListTab $tab): bool => $tab->name === $name)) {
+                $this->problems[] = "{$at} has the name of a tab of the list. Name it otherwise.";
+            }
+        } catch (TypeError) {
+            // `each()` says which column it is.
+        }
+        $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
+        $this->list($resource);
+        $this->actions($resource);
     }
 
     private function page(PageResource $resource): void
@@ -357,7 +392,11 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private static function at(Resource $resource): string
     {
-        return $resource instanceof ManagedResource ? $resource->registered->manager::class : $resource::class;
+        return match (true) {
+            $resource instanceof ManagedResource => $resource->registered->manager::class,
+            $resource->lens() !== null => $resource::class."'s {$resource->lens()->name} lens",
+            default => $resource::class,
+        };
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -370,7 +409,7 @@ final class Declarations
             return;
         }
         // Laravel denies what a policy leaves out, without asking its `before()`.
-        $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
+        $missing = array_filter(['viewAny', ...($resource->hasCreatePage() ? ['create'] : []), 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== []) {
             $this->problems[] = self::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
@@ -828,7 +867,11 @@ final class Declarations
             $this->problems[] = "{$at}: TrashedFilter ".$this->withoutTrash($resource);
         }
         foreach ($table->defaultSort as $level) {
-            $this->named($resource, "{$at}: defaultSort()", $level->column);
+            if (! $level->column instanceof Aggregate) {
+                $this->named($resource, "{$at}: defaultSort()", $level->column);
+            } elseif (! array_any($table->columns, fn (Column $column): bool => $column->column instanceof Aggregate && $column->name() === $level->column->name())) {
+                $this->problems[] = "{$at}: defaultSort() counts [{$level->column->relation()}], which no column of the list shows. Add a TextColumn::count().";
+            }
         }
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
@@ -1304,6 +1347,9 @@ final class Declarations
         foreach ($places as $place => [$build, $kinds]) {
             $at = self::at($resource).'::'.($resource instanceof ManagedResource && $place === 'indexHeaderActions()' ? 'headerActions()' : $place);
             $isPage = in_array($place, ['createHeaderActions()', 'editHeaderActions()'], true);
+            if ($resource->lens() !== null && ($isPage || $place === 'viewHeaderActions()')) {
+                continue;
+            }
             if ($resource->isSimple() && $isPage) {
                 if ((new ReflectionMethod($resource, rtrim($place, '()')))->getDeclaringClass()->getName() !== Resource::class) {
                     $this->problems[] = "{$at}: a simple resource has no such page. Place its actions on the table or in indexHeaderActions().";

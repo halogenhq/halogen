@@ -20,6 +20,7 @@ use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Table\Lens;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -109,7 +110,7 @@ final readonly class ResourceActions
         // The toast of a delete offers it, wherever the resource places it.
         $restore = $name === 'restore' && $resource->hasTrash() ? [fn (): BoundActions => BoundActions::of([RestoreAction::make()], $resource->model(), $this->container)] : [];
 
-        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$restore]);
+        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$this->lenses($resource, $this->ofRows(...)), ...$restore]);
     }
 
     /** @param \Halogen\Resource<*> $resource */
@@ -126,7 +127,18 @@ final readonly class ResourceActions
             fn (): BoundActions => $this->ofHeader($resource, Page::Create),
             fn (): BoundActions => $this->ofToolbar($resource),
             ...$this->recordPages($resource),
+            ...$this->lenses($resource, $this->ofToolbar(...)),
         ]);
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Closure(\Halogen\Resource<*>): BoundActions  $of
+     * @return list<Closure(): BoundActions>
+     */
+    private function lenses(Resource $resource, Closure $of): array
+    {
+        return array_map(fn (Lens $lens): Closure => fn (): BoundActions => $of($resource->through($lens)), $resource->resolveLenses());
     }
 
     /**

@@ -28,6 +28,7 @@ use Halogen\Schema\NavigationGroup as Group;
 use Halogen\Schema\SubNavigationItem;
 use Halogen\Schema\UserMenu;
 use Halogen\Support\RecordKey;
+use Halogen\Table\Lens;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -113,14 +114,51 @@ final readonly class PanelNavigation
         $isBadged = array_any($entries, fn (NavigationEntry $entry): bool => $entry->badge !== null);
 
         return [
-            'subNavigation' => array_map(fn (NavigationEntry $entry): SubNavigationItem => new SubNavigationItem(
-                $entry->label,
-                $entry->url,
-                $entry->icon ?? Absent::Property,
-                $entry->url === $active ?: Absent::Property,
-            ), $entries),
+            'subNavigation' => array_merge([], ...array_map(fn (NavigationEntry $entry): array => [
+                new SubNavigationItem(
+                    $entry->label,
+                    $entry->url,
+                    $entry->icon ?? Absent::Property,
+                    $entry->url === $active ?: Absent::Property,
+                ),
+                ...($entry->target === null ? [] : $this->lenses($this->resources->get($entry->target), $active)),
+            ], $entries)),
             ...($isBadged ? ['subNavigationBadges' => Inertia::defer(fn (): Map => new Map(NavigationEntry::badges($entries)))] : []),
         ];
+    }
+
+    /**
+     * The tabs of a list: its cluster's members with their lenses, or else itself and its own.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    public function listProps(Resource $resource): array
+    {
+        $props = $this->clusterProps($resource);
+        if ($props !== [] || $resource->resolveLenses() === []) {
+            return $props;
+        }
+        $active = $this->resources->url($resource, 'index');
+        $url = $this->resources->url($this->resources->get($resource::class), 'index');
+
+        return ['subNavigation' => [
+            new SubNavigationItem($resource->navigationLabel(), $url, $resource->navigationIcon() ?? Absent::Property, $url === $active ?: Absent::Property),
+            ...$this->lenses($resource, $active),
+        ]];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<SubNavigationItem>
+     */
+    private function lenses(Resource $resource, string $active): array
+    {
+        return array_map(function (Lens $lens) use ($resource, $active): SubNavigationItem {
+            $url = $this->resources->url($resource->through($lens), 'index');
+
+            return new SubNavigationItem($lens->shownLabel(), $url, $lens->icon ?? Absent::Property, $url === $active ?: Absent::Property);
+        }, $resource->resolveLenses());
     }
 
     /**
@@ -139,6 +177,11 @@ final readonly class PanelNavigation
                 new Breadcrumb($parents->navigationLabel(), $this->resources->url($parents, 'index')),
                 new Breadcrumb($this->values->title($parents, $parent) ?? (string) RecordKey::of($parent->getRouteKey()), $this->resources->url($parents, 'show', $parent)),
             ];
+        }
+        if ($resource->lens() !== null) {
+            $list = $this->resources->get($resource::class);
+
+            return [...$this->breadcrumbs($list), new Breadcrumb($list->navigationLabel(), $this->resources->url($list, 'index'))];
         }
         $cluster = $resource->cluster();
 

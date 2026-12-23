@@ -49,6 +49,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Halogen\Table\Lens;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
@@ -128,7 +129,11 @@ final readonly class PanelRoutes
             ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         $resources = PanelResources::build($panel, $this->container);
         foreach ($resources as $class => $resource) {
-            $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource);
+            match (true) {
+                $resource instanceof PageResource => $this->page($router, $class, $resource),
+                $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
+                default => $this->resource($router, $class, $resource),
+            };
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
             $slug = Cluster::of($cluster)->slug();
@@ -151,6 +156,26 @@ final readonly class PanelRoutes
             return;
         }
         $router->middleware(BindParent::class)->group(fn (Router $router) => $this->records($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}"));
+    }
+
+    /**
+     * What a lens's list asks for. Its records' pages and actions are the resource's.
+     *
+     * @param  class-string  $class
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function lens(Router $router, string $class, Resource $resource, Lens $lens): void
+    {
+        $slug = PanelResources::listPath($resource);
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $routes = [
+            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware([$throttle, HandlePrecognitiveRequests::class]),
+            'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
+            'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
+            'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
+        ];
+        self::name(array_combine(array_map(fn (string $verb): string => "lenses.{$lens->name}.{$verb}", array_keys($routes)), $routes), $class, $resource);
     }
 
     /**

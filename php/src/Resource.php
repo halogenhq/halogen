@@ -22,6 +22,7 @@ use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Support\Name;
+use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,6 +49,8 @@ abstract class Resource
     private ?self $parentResource = null;
 
     private ?Model $parentRecord = null;
+
+    private ?Lens $lens = null;
 
     /** @param Columns<TModel> $columns */
     abstract public function form(Columns $columns): Form;
@@ -135,6 +138,12 @@ abstract class Resource
     public function isSimple(): bool
     {
         return false;
+    }
+
+    /** Whether the panel creates records here. A second resource of a model may leave it to the first. */
+    public function hasCreatePage(): bool
+    {
+        return true;
     }
 
     /**
@@ -430,6 +439,52 @@ abstract class Resource
         return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
     }
 
+    /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */
+    public function hasRecordNavigation(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Other lists of the records, which the list's sub-navigation leads to.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return list<Lens>
+     */
+    public function lenses(Columns $columns): array
+    {
+        return [];
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<Lens>
+     */
+    final public function resolveLenses(): array
+    {
+        return $this->lenses(new Columns($this->model));
+    }
+
+    /**
+     * The resource with the lens's list in place of its own.
+     *
+     * @internal
+     */
+    final public function through(Lens $lens): static
+    {
+        $list = clone $this;
+        $list->lens = $lens;
+
+        return $list;
+    }
+
+    /** @internal */
+    final public function lens(): ?Lens
+    {
+        return $this->lens;
+    }
+
     /**
      * What `query()` leaves the user of the request's tenant's records, for a query of your own.
      *
@@ -471,7 +526,12 @@ abstract class Resource
     private function narrowed(Builder $query): Builder
     {
         // The parent's condition and the tenant's come last, past what `query()` can loosen.
-        return app(TenantOwnership::class)->scope($this, $this->keptToParent(Eloquent\Conditions::grouped($this->query($query))));
+        $query = Eloquent\Conditions::grouped($this->query($query));
+        if ($this->lens !== null) {
+            $query = Eloquent\Conditions::grouped($this->lens->narrow($query));
+        }
+
+        return app(TenantOwnership::class)->scope($this, $this->keptToParent($query));
     }
 
     /**
@@ -507,6 +567,12 @@ abstract class Resource
     }
 
     final public function resolveTable(): Table
+    {
+        return $this->lens === null ? $this->ownTable() : $this->lens->resolveTable();
+    }
+
+    /** @internal */
+    final public function ownTable(): Table
     {
         return $this->table(new Columns($this->model));
     }

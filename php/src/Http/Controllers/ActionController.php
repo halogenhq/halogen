@@ -226,7 +226,7 @@ final readonly class ActionController
         }
 
         // The list keeps its page, and the record's own page is gone.
-        return redirect(ActionAnswer::keepQuery($request, $this->resources->url($this->resource, 'index')));
+        return redirect(ActionAnswer::keepQuery($request, $this->resources->listFrom($this->resource, url()->previous())));
     }
 
     private function replicate(RecordWriter $writer, SavedRecord $saved, BoundAction $bound, ReplicateAction $action, Model $found): Response

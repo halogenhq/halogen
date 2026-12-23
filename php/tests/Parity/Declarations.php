@@ -700,6 +700,30 @@ final class Declarations
         };
     }
 
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function apart(): Resource
+    {
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
+
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+
+            public function hasRecordNavigation(): bool
+            {
+                return false;
+            }
+        };
+    }
+
     /**
      * A resource of posts, whose form holds the action.
      *

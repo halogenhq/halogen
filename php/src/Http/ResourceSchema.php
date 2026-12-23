@@ -100,7 +100,9 @@ final readonly class ResourceSchema
             breadcrumbs: $breadcrumbs ?: Absent::Property,
             iconNodes: $icons === [] ? Absent::Property : new Map($icons),
             infolist: $infolist,
+            lens: $resource->lens()->name ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
+            withoutRecordNavigation: $resource->hasRecordNavigation() ? Absent::Property : true,
         );
     }
 

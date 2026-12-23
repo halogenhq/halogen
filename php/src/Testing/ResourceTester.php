@@ -15,6 +15,7 @@ use Halogen\RelationManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Halogen\Table\Lens;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Testing\TestResponse;
 use LogicException;
@@ -36,6 +37,14 @@ final class ResourceTester
     public function under(Model $parent): self
     {
         return new self($this->panel, $this->resource->under($parent));
+    }
+
+    /** The resource with the lens's list in place of its own. */
+    public function lens(string $name): self
+    {
+        $lens = array_find($this->resource->resolveLenses(), fn (Lens $lens): bool => $lens->name === $name);
+
+        return new self($this->panel, $this->resource->through($lens ?? throw new LogicException($this->resource::class." has no lens [{$name}].")));
     }
 
     public function index(): HalogenPage
@@ -202,7 +211,9 @@ final class ResourceTester
 
     private function list(string $path = ''): string
     {
-        return $this->path($path).($this->query === [] ? '' : '?'.http_build_query($this->query));
+        $lens = $this->resource->lens() === null ? '' : "lenses/{$this->resource->lens()->name}".($path === '' ? '' : '/');
+
+        return $this->path($lens.$path).($this->query === [] ? '' : '?'.http_build_query($this->query));
     }
 
     private function path(string $path = ''): string
