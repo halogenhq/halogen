@@ -54,7 +54,7 @@ export function DataTableDisplay(props: Props) {
             {props.viewsMenu}
             {props.columnManager && (
                 <>
-                    <DensityChoice {...props.columnManager} />
+                    {props.layout !== 'board' && <DensityChoice {...props.columnManager} />}
                     <ColumnManager
                         {...props.columnManager}
                         columns={table.columns}
