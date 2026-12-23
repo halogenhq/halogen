@@ -12,6 +12,7 @@ use Halogen\Ai\Grant;
 use Halogen\Ai\IdentityProvider;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
+use Halogen\Assistant\Assistant;
 use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Panel;
@@ -142,6 +143,7 @@ final class Snippets
         // #region integrations/resource-access/panel-action
         return $panel
             ->userMenuItems([MenuItem::action(CancelUnpaidOrders::class)])
+            ->assistant(Assistant::make()->action(CancelUnpaidOrders::class))
             ->mcp(Mcp::make()->action(CancelUnpaidOrders::class))
             ->api(Api::make()->action(CancelUnpaidOrders::class));
         // #endregion integrations/resource-access/panel-action

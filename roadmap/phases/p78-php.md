@@ -139,7 +139,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 ## AI and MCP
 
-- **The assistant (P56)** runs on `laravel/ai` 1.x. It streams the AI SDK's UI message stream through `usingVercelDataProtocol()`, the protocol of `conformance/assistant/streams`. Its provider cases replay through `Http::fake()`, since the SDK sends through Laravel's `Http`. As in Rust on Laravel's SDK, `sends` is read only for whether a request goes out. It is stable from its first release, since D53 lets only Go's provider layer ship experimental.
+- **The assistant (P56)** runs on `laravel/ai` 1.x. It streams the AI SDK's UI message stream, the protocol of `conformance/assistant/streams`, through a writer of its own: the package's `usingVercelDataProtocol()` writes another set of chunks. Its provider cases replay through `Http::fake()`, since the SDK sends through Laravel's `Http`. As in Rust on Laravel's SDK, `sends` is read only for whether a request goes out. It is stable from its first release, since D53 lets only Go's provider layer ship experimental.
 - **The panel's MCP server (P55)** runs on `laravel/mcp` with `Mcp::web` on the panel's middleware and P54's credentials, not `Mcp::oauthRoutes()`, whose single `mcp:use` scope can't carry Halogen's.
 - **The development server (P57)** is `halogen:mcp` on `Mcp::local`, with the tools of `conformance/dev-mcp/server.json`.
 - **The skill** ships for Boost in `resources/boost/skills/halogen-development/SKILL.md`, with Boost's guidelines in `resources/boost/guidelines/core.blade.php`. `halogen:install --agents` writes it for a host without Boost.
@@ -297,8 +297,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**`, `php/src/Ai/Tools/**` | done |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
-| T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
-| T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | in progress |
+| T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/{Assistant,Screens}/**`, `php/examples/demo/app/Admin/Assistant` | done |
+| T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | done |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
 | T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
@@ -871,8 +871,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **PHP's time limit** of 30 seconds a request ends a slow page on a busy machine, and the scenario sees a dialog that never opens. The server runs with `max_execution_time=300`.
 - **The setup project passes:** every role logs in, the admin with a recovery code and the editor with the app's code.
 - **Waits for T78.42:** both scenarios of `login-first-paint.spec.ts`, since the root view paints no shell and no plain login form.
-- **Waits for T78.51:** the assistant's scenarios.
-- **To run on an idle machine:** the accessibility scenarios, `auth-pages`, `multi-factor-authentication`, `password-confirmation` and `login-throttle`. On a loaded one they end at the 5 seconds that an expectation waits.
+- **To run on an idle machine:** the accessibility scenarios, the assistant's, `screens`, `auth-pages`, `multi-factor-authentication`, `password-confirmation` and `login-throttle`. On a loaded one they end at the 5 seconds that an expectation waits.
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
@@ -942,12 +941,21 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.
 - **The provider cases** of `conformance/assistant/providers` replay through `Http::fake()`, and the stream cases pass.
+- **What the package gives:** the providers of `config/ai.php`, the messages, the gateways of the three wires, one step at a time, and `useTextGateway()`, where the test kit and a host's own model answer. Its agents, their loop, their approvals and their conversation store stay out: a proposal here freezes the records and the versions that the user saw, and a conversation belongs to a panel and a tenant.
+- **`Assistant::provider()`** names a provider of `config/ai.php`, and `providerUsing()` takes one for each user. Without a name or a key the assistant is off, and the doctor says why. Another driver of the package's fails the boot.
+- **A call runs through the MCP server's `Toolbox`,** under the same exposure, policies and tenant, with no grant between. A write waits for its approval as a frozen call, asks everything again as it runs, and claims its answer once.
+- **A run stays in its request,** as P56 decided: it goes on once the reader leaves, writes its row as it streams, and another page follows the row. No queue runs it.
+- **The conversations** keep `{panel}/{tenant}` and the user beside their text, which is encrypted. `halogen:prune` deletes them after `retention()`.
+- **A screen keeps queries alone.** `ScreenReader` reads each part as its viewer through the tools' gates and the list's own query, and a part that they may not read is a notice.
+- **An undo's toast** stays until it's closed after a delete or a run on one record, and for the usual time after a bulk run, as in the shared cases.
+- **In The Forge:** the script and the administrators' shared screen of the quarter. `AI_PROVIDER` names a provider in the script's place, with no script behind a busy one, which only the public demo needs.
+- **Left:** the sidebar's order waits for the plugins (T78.45).
 
 **T78.52 notes**
 - **Done:** the HTTP API, the MCP server, access tokens, OAuth and what AI can do, the sections on testing the server and the API, and those of actions, panels and policies that waited for them.
 - **`panel()->mcp($token)`** in the test kit is an AI client: it lists the tools, runs one and answers the server's question. The API needs no helper beside Laravel's own HTTP tests.
 - **`Grant::with()`** joins grants, for scopes that cover different resources.
-- **Left:** the assistant and its screens, with the introduction of the section and of its tests, once T78.51 has landed.
+- **The assistant's pages** name the gates in place of a rule, and `config/ai.php` in place of the environment's `AI_PROVIDER`.
 
 **T78.53 notes**
 - **The release check** (Packaging and release, above) runs on each push to a release branch.

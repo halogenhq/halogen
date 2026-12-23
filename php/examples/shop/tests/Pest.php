@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin;
 use App\Admin\CategoryResource;
 use App\Admin\CustomerResource;
 use App\Admin\OrderItemResource;
@@ -11,6 +12,7 @@ use App\Enums\Role;
 use App\Models\User;
 use Docs\Integrations\OrderResource;
 use Docs\Integrations\Snippets;
+use Halogen\Assistant\Assistant;
 use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Tests\ServesPanel;
@@ -57,6 +59,11 @@ function toastButton(): string
 function servesPrograms(Panel $panel, string $orders = OrderResource::class): void
 {
     ServesPanel::serve($panel->databaseNotifications()->resources([$orders, CustomerResource::class, OrderItemResource::class, ProductResource::class, CategoryResource::class, TagResource::class]));
+}
+
+function servesAssistant(): void
+{
+    servesPrograms(ServesPanel::panel()->assistant(Assistant::make()), Admin\OrderResource::class);
 }
 
 function servesOrdersToPrograms(): void

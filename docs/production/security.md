@@ -102,9 +102,9 @@ The token remembers the tenant itself, not its address. If another store takes o
 
 The [assistant](../ai-and-api/assistant.md) sends your team's questions, the page they share and the records it reads to an AI provider. It reads only what the user may read.
 
-By default, everyone uses the provider in your environment. To choose one in code, use :rust[`provider`]:go[`Provider`] for the whole panel. If each tenant has a key of its own, use :rust[`provider_with`]:go[`ProviderFunc`], which [chooses for each user](../ai-and-api/assistant.md#choosing-a-provider-for-each-user).
+:rust[By default, everyone uses the provider in your environment. To choose one in code, use `provider` for the whole panel.]:go[By default, everyone uses the provider in your environment. To choose one in code, use `Provider` for the whole panel.]:php[Everyone uses the provider that you name with `provider`.] If each tenant has a key of its own, use :rust[`provider_with`]:go[`ProviderFunc`]:php[`providerUsing`], which [chooses for each user](../ai-and-api/assistant.md#choosing-a-provider-for-each-user).
 
-To keep a field from every AI client, such as private notes on an order, use :rust[`without_fields`]:go[`WithoutFields`] in the [resource's access](../ai-and-api/resource-access.md).
+To keep a field from every AI client, such as private notes on an order, use :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`] in the [resource's access](../ai-and-api/resource-access.md).
 
 The assistant asks before it changes anything. An approval counts for one change, with the values the user saw. Halogen checks the permission and the record again before it writes. If the same approval arrives twice, one of them gets a `409`.
 

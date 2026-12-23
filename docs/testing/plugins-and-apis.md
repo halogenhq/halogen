@@ -303,15 +303,17 @@ Every other address of the API works the same way. Use `postJson` and `deleteJso
 
 ### Scripting the answers
 
-With a fake model, your tests need no key and no network. Install it with :rust[`fake_assistant`]:go[`FakeAssistant`] before you create the assistant, or the test may call the real one. Then write what the model answers, and check what it was sent:
+With a fake model, your tests need no key and no network. Install it with :rust[`fake_assistant`]:go[`FakeAssistant`]:php[`fakeAssistant`] before you create the assistant, or the test may call the real one. Then write what the model answers, and check what it was sent:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-answer]{meta='title="tests/assistant.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/answer_test.go#test-and-deploy/test-extensions/assistant-answer]{meta='title="tests/answer_test.go"'}
 
-The last line matters most. The AI may not read the notes of an order, so the model must never receive them. To look at everything the model was sent, use :rust[`sent`]:go[`Sent`].
+::include[../../php/examples/shop/tests/Samples/AssistantAnswerTest.php#test-and-deploy/test-extensions/assistant-answer]{meta='title="tests/Feature/AssistantAnswerTest.php"'}
 
-A model may also use several tools at once, or write a text first. Script this with :rust[`Reply::calls` and `Reply::step`]:go[`CallsReply` and `StepReply`].
+The last line matters most. The AI may not read the notes of an order, so the model must never receive them. :rust[To look at everything the model was sent, use `sent`.]:go[To look at everything the model was sent, use `Sent`.]:php[You may also check the tools it was offered with `assertOffered`, and how often it was asked with `assertSteps`.]
+
+:rust[A model may also use several tools at once, or write a text first. Script this with `Reply::calls` and `Reply::step`.]:go[A model may also use several tools at once, or write a text first. Script this with `CallsReply` and `StepReply`.]:php[A model may also use several tools at once. Script this with `andCall`, as in `Reply::call('get-shared-context')->andCall('list-records', ['resource' => 'orders'])`. If a call needs what the last one read, pass a function, which receives that result.]
 
 ### Approving a change
 
@@ -320,6 +322,8 @@ The assistant asks before it changes a record. Check that nothing has changed ye
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/assistant.rs#test-and-deploy/test-extensions/assistant-approval]{meta='title="tests/assistant.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/approval_test.go#test-and-deploy/test-extensions/assistant-approval]{meta='title="tests/approval_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/AssistantApprovalTest.php#test-and-deploy/test-extensions/assistant-approval]{meta='title="tests/Feature/AssistantApprovalTest.php"'}
 
 The second approval must answer `409`, so the order ships once.
 
@@ -331,6 +335,8 @@ If the user says no, the record stays and the model learns why:
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/decline_test.go#test-and-deploy/test-extensions/assistant-decline]{meta='title="tests/decline_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/AssistantDeclineTest.php#test-and-deploy/test-extensions/assistant-decline]{meta='title="tests/Feature/AssistantDeclineTest.php"'}
+
 ### Sharing the open page
 
 A user may share what they look at with the assistant. This test shares an order, and checks that its notes stay private:
@@ -339,7 +345,9 @@ A user may share what they look at with the assistant. This test shares an order
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/shared_context_test.go#test-and-deploy/test-extensions/assistant-shared-context]{meta='title="tests/shared_context_test.go"'}
 
-You may also share a list, the selected rows or an open form, with :rust[`share_list`, `share_selection` and `share_form`]:go[`ShareList`, `ShareSelection` and `ShareForm`]. If the record is under a parent, build what you share yourself and pass it to :rust[`share`]:go[`Share`].
+::include[../../php/examples/shop/tests/Samples/AssistantSharedPageTest.php#test-and-deploy/test-extensions/assistant-shared-context]{meta='title="tests/Feature/AssistantSharedPageTest.php"'}
+
+You may also share a list, the selected rows or an open form, with :rust[`share_list`, `share_selection` and `share_form`]:go[`ShareList`, `ShareSelection` and `ShareForm`]:php[`shareList`, `shareSelection` and `shareForm`]. If the record is under a parent, build what you share yourself and pass it to :rust[`share`]:go[`Share`]:php[`share`].
 
 ### Testing limits and failures
 
@@ -349,22 +357,51 @@ By default, a user may send ten messages a minute. The first of these tests send
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/assistant/tests/limits_test.go#test-and-deploy/test-extensions/assistant-limits]{meta='title="tests/limits_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/AssistantLimitsTest.php#test-and-deploy/test-extensions/assistant-limits]{meta='title="tests/Feature/AssistantLimitsTest.php"'}
+
 A few other cases have a helper:
 
-- A model that refuses with an HTTP status is :rust[`Reply::refusal`]:go[`RefusalReply`].
-- The tokens that count for the user's budget are set with :rust[`usage`]:go[`Usage`].
-- A slow answer is :rust[`held`]:go[`Held`]. Stop it with :rust[`stop`]:go[`Stop`], or let it go on with :rust[`release`]:go[`Release`].
-- An answer that goes on after a lost connection is read with :rust[`follow`]:go[`Follow`].
-- An answer that failed is checked with :rust[`assert_failed`]:go[`AssertFailed`] and its message.
-- A wait for the provider is checked with :rust[`assert_waited`]:go[`AssertWaited`] and its seconds. :go[Script the wait with `Waited`.]
-- The saved messages are read with :rust[`show`]:go[`Show`], and any other request is sent with :rust[`request_to`]:go[`RequestTo`].
-- An older conversation continues with :rust[`in_conversation`]:go[`InConversation`] and its ID. The ID of the current one is in :rust[`conversation`]:go[`Conversation`].
+:::rust
+- A model that refuses with an HTTP status is `Reply::refusal`.
+- The tokens that count for the user's budget are set with `usage`.
+- A slow answer is `held`. Stop it with `stop`, or let it go on with `release`.
+- An answer that goes on after a lost connection is read with `follow`.
+- An answer that failed is checked with `assert_failed` and its message.
+- A wait for the provider is checked with `assert_waited` and its seconds.
+- The saved messages are read with `show`, and any other request is sent with `request_to`.
+- An older conversation continues with `in_conversation` and its ID. The ID of the current one is in `conversation`.
 
-You may also read an answer yourself. The :rust[`text`]:go[`Text`] method returns its text, and :rust[`waiting`]:go[`Waiting`] the changes that wait for the user. :rust[The pieces of the message are in `parts`, the stream that brought them in `chunks` and the status of the request in `http_status`.]:go[The whole message is in `Message`.]
+You may also read an answer yourself. The `text` method returns its text, and `waiting` the changes that wait for the user. The pieces of the message are in `parts`, the stream that brought them in `chunks` and the status of the request in `http_status`.
+:::
+
+:::go
+- A model that refuses with an HTTP status is `RefusalReply`.
+- The tokens that count for the user's budget are set with `Usage`.
+- A slow answer is `Held`. Stop it with `Stop`, or let it go on with `Release`.
+- An answer that goes on after a lost connection is read with `Follow`.
+- An answer that failed is checked with `AssertFailed` and its message.
+- A wait for the provider is checked with `AssertWaited` and its seconds. Script the wait with `Waited`.
+- The saved messages are read with `Show`, and any other request is sent with `RequestTo`.
+- An older conversation continues with `InConversation` and its ID. The ID of the current one is in `Conversation`.
+
+You may also read an answer yourself. The `Text` method returns its text, and `Waiting` the changes that wait for the user. The whole message is in `Message`.
+:::
+
+:::php
+- A model that refuses with an HTTP status is `Reply::failure` with that status.
+- The tokens that count for the user's budget are set with `usage`.
+- To run code while an answer is on its way, such as a `stop`, pass a function to `during`.
+- An answer that goes on in another page is read with `follow`.
+- An answer that failed is checked with `assertFailed` and its message.
+- The saved messages are read with `show`, and any other request is sent with `request`.
+- An older conversation continues with `in` and its ID. The ID of the current one is in `conversation`.
+
+You may also read an answer yourself. The `text` method returns its text, and `waiting` the changes that wait for the user. The stream that brought it is in `chunks`, and the response in `response`.
+:::
 
 ### Testing a screen
 
-The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) instead of text. To test one without a model, pass it to :rust[`resolve_screen`]:go[`ResolveScreen`] with a user. Check that this user may see it with :rust[`assert_resolved`]:go[`AssertResolved`]. If it names a value that they may not read, check the refusal with :rust[`assert_fault`]:go[`AssertFault`], which takes the place and the message. :go[To check what the screen shows, use `AssertScreen`.]
+The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) instead of text. To test one without a model, pass it to :rust[`resolve_screen`]:go[`ResolveScreen`]:php[`resolveScreen`] with a user. Check that this user may see it with :rust[`assert_resolved`]:go[`AssertResolved`]:php[`assertResolved`]. If it names a value that they may not read, check the refusal with :rust[`assert_fault`]:go[`AssertFault`]:php[`assertFault`], which takes the place and the message.:go[ To check what the screen shows, use `AssertScreen`.]:php[ What it shows is in the resolution's `view`.]
 
 ## Available methods
 
@@ -387,11 +424,11 @@ The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) ins
 | MCP checks | `assert_listed`, `assert_not_listed`, `assert_ok`, `assert_structured`, `assert_untrusted`, `assert_input_required`, `assert_input_required_at`, `assert_error_code`, `assert_tool_error` | `AssertListed`, `AssertNotListed`, `AssertOK`, `AssertStructured`, `AssertUntrusted`, `AssertInputRequired`, `AssertInputRequiredAt`, `AssertErrorCode`, `AssertToolError` |  | Check an answer of the MCP server. |
 | API client | `api`, `index`, `get`, `post`, `patch`, `delete`, `action`, `search`, `openapi`, `run`, `request`, `header`, `json`, `build` | `NewAPI`, `Index`, `Get`, `Post`, `Patch`, `Delete`, `Action`, `Search`, `OpenAPI`, `Run`, `Request`, `WithHeader` |  | Send a request to the API. |
 | API checks | `assert_problem`, `assert_problem_status`, `assert_precondition_required`, `assert_precondition_failed`, `assert_accepted` | `AssertProblem`, `AssertProblemStatus`, `AssertPreconditionRequired`, `AssertPreconditionFailed`, `AssertRunQueued` |  | Check an answer of the API. |
-| Model | `fake_assistant`, `script`, `release`, `sent`, `assert_sent`, `assert_not_prompted` | `FakeAssistant`, `Script`, `Release`, `Sent`, `AssertSent`, `AssertNotPrompted` |  | Stand in for the AI model. |
-| Reply | `Reply::text`, `Reply::call`, `Reply::calls`, `Reply::step`, `Reply::failure`, `Reply::refusal` | `TextReply`, `CallReply`, `CallsReply`, `StepReply`, `FailureReply`, `RefusalReply` |  | Write what the model answers. |
-| Slow or counted reply | `held`, `usage` | `Held`, `Waited`, `Usage` |  | Hold a reply, or count its tokens. |
-| Conversation | `assistant`, `send`, `approve`, `decline`, `stop`, `follow`, `show`, `conversation`, `in_conversation`, `request_to` | `NewAssistant`, `Send`, `Approve`, `Decline`, `Stop`, `Follow`, `Show`, `Conversation`, `InConversation`, `RequestTo` |  | Talk to the assistant. |
-| Shared page | `share_record`, `share_list`, `share_selection`, `share_form`, `share` | `ShareRecord`, `ShareList`, `ShareSelection`, `ShareForm`, `Share` |  | Share what the user looks at. |
-| Answer | `assert_status`, `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed`, `assert_nothing_proposed`, `assert_failed`, `assert_waited`, `assert_http_status` | `AssertStatus`, `AssertText`, `AssertToolCalled`, `AssertToolError`, `AssertProposed`, `AssertNothingProposed`, `AssertFailed`, `AssertWaited`, `AssertHTTPStatus` |  | Check an answer of the assistant. |
-| Read an answer | `text`, `waiting`, `parts`, `chunks`, `http_status` | `Text`, `Waiting` |  | Read an answer of the assistant yourself. |
-| Screen | `resolve_screen`, `assert_resolved`, `assert_fault` | `ResolveScreen`, `AssertResolved`, `AssertFault`, `AssertScreen` |  | Check a screen that the assistant draws. |
+| Model | `fake_assistant`, `script`, `release`, `sent`, `assert_sent`, `assert_not_prompted` | `FakeAssistant`, `Script`, `Release`, `Sent`, `AssertSent`, `AssertNotPrompted` | `fakeAssistant`, `script`, `assertPrompted`, `assertNotPrompted`, `assertOffered`, `assertSteps` | Stand in for the AI model. |
+| Reply | `Reply::text`, `Reply::call`, `Reply::calls`, `Reply::step`, `Reply::failure`, `Reply::refusal` | `TextReply`, `CallReply`, `CallsReply`, `StepReply`, `FailureReply`, `RefusalReply` | `Reply::text`, `Reply::call`, `andCall`, `Reply::failure` | Write what the model answers. |
+| Slow or counted reply | `held`, `usage` | `Held`, `Waited`, `Usage` | `during`, `usage` | Hold a reply, or count its tokens. |
+| Conversation | `assistant`, `send`, `approve`, `decline`, `stop`, `follow`, `show`, `conversation`, `in_conversation`, `request_to` | `NewAssistant`, `Send`, `Approve`, `Decline`, `Stop`, `Follow`, `Show`, `Conversation`, `InConversation`, `RequestTo` | `assistant`, `send`, `approve`, `decline`, `stop`, `follow`, `show`, `conversation`, `in`, `request` | Talk to the assistant. |
+| Shared page | `share_record`, `share_list`, `share_selection`, `share_form`, `share` | `ShareRecord`, `ShareList`, `ShareSelection`, `ShareForm`, `Share` | `shareRecord`, `shareList`, `shareSelection`, `shareForm`, `share` | Share what the user looks at. |
+| Answer | `assert_status`, `assert_text`, `assert_tool_called`, `assert_tool_error`, `assert_proposed`, `assert_nothing_proposed`, `assert_failed`, `assert_waited`, `assert_http_status` | `AssertStatus`, `AssertText`, `AssertToolCalled`, `AssertToolError`, `AssertProposed`, `AssertNothingProposed`, `AssertFailed`, `AssertWaited`, `AssertHTTPStatus` | `assertStatus`, `assertText`, `assertToolCalled`, `assertToolError`, `assertProposed`, `assertNothingProposed`, `assertFailed`, `assertHttpStatus` | Check an answer of the assistant. |
+| Read an answer | `text`, `waiting`, `parts`, `chunks`, `http_status` | `Text`, `Waiting` | `text`, `waiting`, `chunks` | Read an answer of the assistant yourself. |
+| Screen | `resolve_screen`, `assert_resolved`, `assert_fault` | `ResolveScreen`, `AssertResolved`, `AssertFault`, `AssertScreen` | `resolveScreen`, `assertResolved`, `assertFault` | Check a screen that the assistant draws. |
