@@ -47,7 +47,8 @@ final class CommentResource extends Resource
             TextInput::make($comment->author_name)->required()->maxLength(255),
             TextInput::make($comment->author_email)->email()->required(),
             Textarea::make($comment->body)->required()->maxLength(10_000)->rows(6)->autosize()->columnSpanFull(),
-            TextInput::make($comment->ip_address)->label(__('IP address'))->nullable()->readOnly(),
+            Select::enum($comment->status)->required(),
+            TextInput::make($comment->ip_address)->label(__('IP address'))->ip()->nullable()->readOnly(),
         ]);
     }
 

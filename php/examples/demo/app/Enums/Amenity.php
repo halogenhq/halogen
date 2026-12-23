@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+use Halogen\HasIcon;
 use Halogen\HasLabel;
+use Halogen\Schema\Icon;
 
-enum Amenity: string implements HasLabel
+enum Amenity: string implements HasIcon, HasLabel
 {
     use Labelled {
         label as private named;
@@ -23,6 +25,16 @@ enum Amenity: string implements HasLabel
             self::Wifi => __('Wi-Fi'),
             self::StepFreeAccess => __('Step-free access'),
             default => $this->named(),
+        };
+    }
+
+    public function icon(): Icon
+    {
+        return match ($this) {
+            self::Wifi => Icon::Wifi,
+            self::StepFreeAccess => Icon::PersonWheelchair,
+            self::Projector => Icon::Projector,
+            self::Parking => Icon::Car,
         };
     }
 }

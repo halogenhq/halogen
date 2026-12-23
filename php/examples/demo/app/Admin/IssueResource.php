@@ -9,7 +9,10 @@ use App\Models\Issue;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
+use Halogen\Form\Radio;
+use Halogen\Form\RelativeDate;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
@@ -17,12 +20,17 @@ use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Date;
 use SortDirection;
+
+use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Issue> */
 final class IssueResource extends Resource
 {
     protected string $model = Issue::class;
+
+    private const string TIMEZONE = 'Asia/Ho_Chi_Minh';
 
     public function recordTitle(Columns $issue): Column
     {
@@ -39,6 +47,16 @@ final class IssueResource extends Resource
         return Form::make([
             TextInput::make($issue->number)->required()->minValue(1)->unique()->disabledOn(Operation::Edit),
             TextInput::make($issue->subject)->required()->maxLength(150),
+            // The mailing alone marks an issue sent.
+            Radio::enum($issue->status)->disabledOptions(IssueStatus::Sent)->inline()->required()->default(IssueStatus::Draft),
+            // The newsletter goes out on Monday mornings, by the newsroom's clock.
+            DateTimePicker::make($issue->send_at)
+                ->timezone(self::TIMEZONE)
+                ->withoutSeconds()
+                ->default(Date::now(self::TIMEZONE)->next('Monday')->setTime(8, 0))
+                ->afterDate(RelativeDate::Now)
+                ->visibleWhen(field($issue->status)->eq(IssueStatus::Scheduled))
+                ->requiredWhen(field($issue->status)->eq(IssueStatus::Scheduled)),
         ]);
     }
 

@@ -6,10 +6,13 @@ use App\Enums\Role;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\User;
+use App\Models\Venue;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
@@ -30,10 +33,10 @@ it('creates a record of each resource', function (string $slug, array $input) {
     postJson("/admin/forge/{$slug}", $input)->assertStatus(302)->assertSessionHasNoErrors();
 })->with([
     ['posts', ['title' => 'Hello']],
-    ['comments', ['post_id' => 1, 'author_name' => 'Ada', 'author_email' => 'ada@example.net', 'body' => 'Thanks']],
+    ['comments', ['post_id' => 1, 'author_name' => 'Ada', 'author_email' => 'ada@example.net', 'body' => 'Thanks', 'status' => 'pending']],
     ['categories', ['name' => 'Hardware', 'slug' => 'hardware']],
     ['tags', ['name' => 'Zig', 'handle' => 'zig']],
-    ['meetups', ['title' => 'Rust night', 'starts_at' => '2027-03-01T11:00:00Z', 'venue_id' => 1, 'capacity' => 40, 'reserved_seats' => 4]],
+    ['meetups', ['title' => 'Rust night', 'level' => 'open', 'starts_at' => '2027-03-01T11:00:00Z', 'ends_at' => '2027-03-01T13:00:00Z', 'venue_id' => 1, 'capacity' => 40, 'reserved_seats' => 4]],
     ['venues', ['name' => 'Hall', 'capacity' => 10, 'address' => '1 Le Loi', 'city' => 'Hue', 'country_code' => 'VN']],
     ['subscribers', ['email' => 'ada@example.net', 'first_name' => 'Ada']],
     ['issues', ['number' => 90, 'subject' => 'Spring']],
@@ -85,12 +88,12 @@ it('dates a post that an editor publishes', function () {
     expect(Post::query()->findOrFail(5)->published_at?->isToday())->toBeTrue();
 });
 
-it('invites a colleague to the title as an author whose password nobody knows', function () {
+it('invites a colleague to the title with a role, and a password that nobody knows', function () {
     actingAs(persona(Role::Admin));
 
-    postJson('/admin/forge/staff', ['name' => 'Ada', 'email' => 'ada@example.net', 'role' => 'admin', 'password' => 'chosen'])->assertStatus(302);
+    postJson('/admin/forge/staff', ['name' => 'Ada', 'email' => 'ada@example.net', 'role' => 'contributor', 'password' => 'chosen'])->assertStatus(302);
     $ada = User::query()->where('email', 'ada@example.net')->firstOrFail();
-    expect($ada->role)->toBe(Role::Author)->and($ada->publications()->pluck('slug')->all())->toBe(['forge']);
+    expect($ada->role)->toBe(Role::Contributor)->and($ada->publications()->pluck('slug')->all())->toBe(['forge']);
     post('/admin/logout');
     post('/admin/login', ['email' => $ada->email, 'password' => 'chosen'])->assertSessionHasErrors('email');
 });
@@ -112,7 +115,7 @@ it('lets no member in before they verify their address', function () {
 it('keeps a meetup on Hanoi time, and its stream key out of the page and the database', function () {
     actingAs(persona(Role::Moderator));
 
-    postJson('/admin/forge/meetups', ['title' => 'Rust night', 'starts_at' => '2027-03-01T11:30:00Z', 'online' => true, 'stream_url' => 'https://live.example.com', 'stream_key' => 'rtmp-key', 'venue_id' => 1])->assertStatus(302)->assertSessionHasNoErrors();
+    postJson('/admin/forge/meetups', ['title' => 'Rust night', 'level' => 'open', 'starts_at' => '2027-03-01T11:30:00Z', 'ends_at' => '2027-03-01T13:00:00Z', 'online' => true, 'stream_url' => 'https://live.example.com', 'stream_key' => 'rtmp-key', 'venue_id' => 1])->assertStatus(302)->assertSessionHasNoErrors();
     $meetup = Meetup::query()->where('title', 'Rust night')->firstOrFail();
     expect($meetup->starts_at->toJSON())->toBe('2027-03-01T11:30:00.000000Z')
         ->and($meetup->stream_key)->toBe('rtmp-key')
@@ -139,4 +142,83 @@ it('labels each enum in the lists, and keeps the confirmed readers first', funct
         get("/admin/forge/{$slug}")->assertOk()->assertSee($label);
     }
     get('/admin/forge/subscribers')->assertInertia(fn (AssertableInertia $page) => $page->where('query.filters', ['confirmed_at' => '1', 'status' => 'subscribed'])->etc());
+});
+
+it('changes the role of nobody, and a password that is typed twice', function () {
+    actingAs(persona(Role::Admin));
+    $writer = persona(Role::Author);
+    $save = fn (array $input) => patchJson("/admin/forge/staff/{$writer->id}", ['name' => $writer->name, 'email' => $writer->email, 'role' => 'admin', ...$input]);
+
+    $save(['password' => ''])->assertStatus(302);
+    expect($writer->refresh()->role)->toBe(Role::Author)->and(Hash::check('password', $writer->password))->toBeTrue();
+    $save(['password' => 'new-password', 'password_confirmation' => 'another'])->assertOnlyJsonValidationErrors('password');
+    $save(['password' => 'new-password', 'password_confirmation' => 'new-password'])->assertStatus(302);
+    expect(Hash::check('new-password', $writer->refresh()->password))->toBeTrue();
+});
+
+it('names a section once among the top ones', function () {
+    actingAs(persona(Role::Admin));
+    $write = fn (string $slug, array $input = []) => postJson('/admin/forge/categories', ['name' => 'News', 'slug' => $slug, ...$input]);
+
+    $write('latest')->assertOnlyJsonValidationErrors(['name' => 'A top-level category already has this name.']);
+    $write('admin', ['name' => 'Desk'])->assertOnlyJsonValidationErrors('slug');
+    $write('Two Words', ['name' => 'Desk'])->assertOnlyJsonValidationErrors('slug');
+    $write('tin-tức', ['name' => 'Tin tức'])->assertStatus(302);
+});
+
+it('keeps a tag, an address and an IP to their forms', function (string $slug, array $input, string $field) {
+    actingAs(persona(Role::Admin));
+
+    postJson("/admin/forge/{$slug}", $input)->assertUnprocessable()->assertJsonValidationErrorFor($field);
+})->with([
+    ['tags', ['name' => 'Web 3', 'handle' => 'web-3'], 'handle'],
+    ['venues', ['name' => 'Hall', 'postal_code' => '12'], 'postal_code'],
+    ['venues', ['name' => 'Hall', 'country_code' => 'FR'], 'country_code'],
+    ['issues', ['number' => 91, 'subject' => 'Late', 'status' => 'scheduled', 'send_at' => '2020-01-01T00:00:00Z'], 'send_at'],
+    ['issues', ['number' => 91, 'subject' => 'Late', 'status' => 'sent'], 'status'],
+    ['posts', ['title' => 'Ready', 'stage' => 'ready'], 'excerpt'],
+]);
+
+it('stores the address of a reader in lower case', function () {
+    actingAs(persona(Role::Admin));
+    $add = fn (string $email) => postJson('/admin/forge/subscribers', ['email' => $email, 'first_name' => 'Ada', 'status' => 'pending']);
+
+    $add(' Ada@Example.NET ')->assertStatus(302);
+    assertDatabaseHas('subscribers', ['email' => 'ada@example.net']);
+    $add('ADA@example.net')->assertOnlyJsonValidationErrors('email');
+});
+
+it('keeps the numbers and the dates of a meetup together', function (array $input, ?string $field) {
+    actingAs(persona(Role::Moderator));
+    $response = postJson('/admin/forge/meetups', [
+        'title' => 'Rust night', 'level' => 'open', 'starts_at' => '2027-03-01T11:00:00Z', 'ends_at' => '2027-03-01T13:00:00Z', 'venue_id' => 1, 'capacity' => 40, ...$input,
+    ]);
+
+    $field === null ? $response->assertStatus(302) : $response->assertOnlyJsonValidationErrors($field);
+})->with([
+    'more sponsors than seats' => [['reserved_seats' => 41], 'reserved_seats'],
+    'a late registration' => [['registration_closes_at' => '2027-03-01T11:15:00Z'], 'registration_closes_at'],
+    'a paid entry without a price' => [['paid' => true], 'price'],
+    'a price of odd dong' => [['paid' => true, 'price' => 50_500], 'price'],
+    'a paid entry' => [['paid' => true, 'price' => 50_000], null],
+    'a stream without https' => [['online' => true, 'stream_url' => 'http://live.example.com'], 'stream_url'],
+    'a hashtag of two words' => [['hashtags' => ['rust', 'two words']], 'hashtags.1'],
+    'a masterclass' => [['level' => 'masterclass'], 'level'],
+]);
+
+it('fills the room of the venue that a meetup moves to', function () {
+    actingAs(persona(Role::Moderator));
+    $venue = Venue::query()->firstOrFail();
+
+    postJson('/admin/forge/meetups/form-state', ['action' => 'create', 'field' => 'venue_id', 'state' => ['title' => 'Rust night', 'venue_id' => $venue->id]])
+        ->assertOk()->assertJsonPath('state.capacity', $venue->capacity);
+});
+
+it('shows the fields of an editor to a contributor, who cannot change them', function () {
+    $contributor = persona(Role::Contributor);
+    actingAs($contributor);
+    $post = Post::query()->whereBelongsTo($contributor)->where('published', false)->firstOrFail();
+
+    patchJson("/admin/forge/posts/{$post->id}", ['title' => $post->title, 'stage' => 'in_review', 'published' => true, 'reviewer_id' => $contributor->id])->assertStatus(302);
+    expect($post->refresh()->published)->toBeFalse()->and($post->reviewer_id)->not->toBe($contributor->id);
 });

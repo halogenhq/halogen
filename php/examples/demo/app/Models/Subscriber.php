@@ -16,6 +16,14 @@ final class Subscriber extends Model
         return $this->belongsTo(Publication::class);
     }
 
+    /** The newsletters that a reader picks among. */
+    public const array EDITIONS = [
+        'weekly' => 'The Weekly Forge',
+        'releases' => 'Release notes',
+        'events' => 'Meetups and events',
+        'careers' => 'Careers',
+    ];
+
     protected function casts(): array
     {
         return [

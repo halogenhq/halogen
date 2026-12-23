@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
+use App\Enums\Role;
 use App\Models\User;
 use App\Models\Venue;
 use Illuminate\Auth\Access\Response;
@@ -33,6 +34,11 @@ final class VenuePolicy
     public function delete(User $user, Venue $venue): Response
     {
         return $this->books($user);
+    }
+
+    public function viewDetails(User $user): bool
+    {
+        return $user->role === Role::Admin || $user->role === Role::Moderator;
     }
 
     private function books(User $user): Response
