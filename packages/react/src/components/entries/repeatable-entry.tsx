@@ -97,11 +97,18 @@ export function RepeatableEntryContent({
     const columns = gridColumns(component.columns);
     // First and last items only mark the outside edges in a single column.
     const grid = Object.values(component.grid ?? {}).some((count) => count > 1);
-    const apart = nested && contained && (grid ? 'entry-grid gap-3' : 'entry-rows gap-y-0');
+    const rows = nested && contained && !grid;
+    const frame = !contained
+        ? undefined
+        : !nested
+          ? 'rounded-lg border p-4'
+          : grid
+            ? 'border-t pt-3'
+            : 'border-b py-3 first:pt-0 last:border-b-0 last:pb-0';
     return (
-        <GridLayout columns={gridColumns(component.grid ?? {})} className={apart || 'gap-3'}>
+        <GridLayout columns={gridColumns(component.grid ?? {})} className={rows ? 'gap-y-0' : 'gap-3'}>
             {items.map((item, index) => (
-                <div key={index} className={cn('min-w-0', contained && !nested && 'rounded-lg border p-4')}>
+                <div key={index} className={cn('min-w-0', frame)}>
                     {renderSchema(component.children, columns, item)}
                 </div>
             ))}

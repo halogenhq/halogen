@@ -132,7 +132,6 @@ describe('InfolistRenderer', () => {
         const record: ResourceRecord = { comments: [{ values: { body: 'First!' }, urls: {} }] };
         render(<InfolistRenderer infolist={section} record={record} entryUrls={{}} fillsPage />);
         const card = screen.getByRole('group', { name: 'Body' }).closest('[data-halogen-card]')!;
-        expect(card.querySelector('.entry-rows')).not.toBeNull();
         expect(card.querySelector('[data-halogen-card]')).toBeNull();
     });
 

@@ -304,27 +304,20 @@ describe('an entry’s presentation', () => {
                 />,
             );
             const shown = ['First!', 'Second'].map((body) => screen.getByText(body).parentElement!);
-            const list = shown[0].parentElement!.className;
             cleanup();
-            return { list, item: shown[0].className };
+            return shown[0].className.split(' ');
         };
-        const rows = items(comments, true);
-        expect(rows.list).toContain('entry-rows');
-        expect(rows.item).not.toMatch(/\b(rounded-lg|border|p-4)\b/);
+        const card = 'rounded-lg';
+        expect(items(comments, true)).toContain('border-b');
+        expect(items(comments, true)).not.toContain(card);
         // In a grid inside a card, each item sits under a hairline, so that one never runs into the next.
-        const grid = items({ ...comments, grid: { default: 2 } } as EntryComponent, true);
-        expect(grid.list).not.toContain('entry-rows');
-        expect(grid.list).toContain('entry-grid');
-        expect(grid.item).not.toContain('border');
-        const plainGrid = items({ ...comments, grid: { default: 2 }, contained: false } as EntryComponent, true);
-        expect(plainGrid.list).not.toContain('entry-grid');
-        const cards = items(comments);
-        expect(cards.list).not.toContain('entry-rows');
-        expect(cards.item).toContain('rounded-lg');
-        expect(cards.item).toContain('border');
-        const plain = items({ ...comments, contained: false } as EntryComponent, true);
-        expect(plain.list).not.toContain('entry-rows');
-        expect(plain.item).not.toContain('border');
+        const grid = { ...comments, grid: { default: 2 } } as EntryComponent;
+        expect(items(grid, true)).toContain('border-t');
+        expect(items(grid, true)).not.toContain(card);
+        expect(items(comments)).toEqual(expect.arrayContaining([card, 'border']));
+        for (const plain of [comments, grid]) {
+            expect(items({ ...plain, contained: false } as EntryComponent, true).join(' ')).not.toMatch(/\bborder/);
+        }
     });
 
     it('aligns a table column’s cells as its header', () => {

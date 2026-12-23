@@ -5,7 +5,7 @@ import { Placeholder } from '@/components/columns/placeholder';
 import { DownloadLink } from '@/components/files/download-link';
 import { useFileViewer, type FileOpeners } from '@/components/files/use-file-viewer';
 import { Button } from '@/components/patterns/button';
-import { cn } from '@/lib/cn';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -23,7 +23,7 @@ export function FileEntryContent({ component, value }: { component: FileEntry; v
     if (!files.length) return <Placeholder text={component.placeholder} />;
     return (
         <>
-            <ul className="flex w-full max-w-xl min-w-0 flex-col divide-y rounded-md border text-sm">
+            <ul className="flex w-full max-w-xl min-w-0 flex-col gap-2">
                 {files.map((file, index) => (
                     <FileRow key={index} file={file} open={canShow(file) ? opener(shown.indexOf(file)) : undefined} />
                 ))}
@@ -35,9 +35,6 @@ export function FileEntryContent({ component, value }: { component: FileEntry; v
 
 type FileRowProps = { file: FileDetails; open?: ReturnType<FileOpeners['opener']> };
 
-const NAME =
-    'relative hit-area min-w-0 truncate rounded-sm text-start font-medium underline underline-offset-4 outline-ring focus-visible:outline-2 focus-visible:outline-offset-2';
-
 function FileRow({ file, open }: FileRowProps) {
     const t = useTranslator();
     const locale = useFormattingLocale();
@@ -47,28 +44,35 @@ function FileRow({ file, open }: FileRowProps) {
         ? [fileKind(file) ?? t('files.kind'), file.size !== undefined && formatBytes(file.size, locale)]
         : [t('files.missing')];
     return (
-        <li className="flex min-w-0 items-center gap-3 p-2 ps-3">
-            <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            <div className="flex min-w-0 flex-1 flex-col items-start">
-                {open ? (
-                    <button
-                        type="button"
-                        aria-label={t('files.open', { name: file.name })}
-                        className={cn(NAME, 'max-w-full')}
-                        {...open}
-                    >
-                        {file.name}
-                    </button>
-                ) : (
-                    <span className="max-w-full truncate font-medium">{file.name}</span>
-                )}
-                <span className="text-xs text-muted-foreground">{facts.filter(Boolean).join(' · ')}</span>
-            </div>
+        <Item variant="outline" size="sm" render={<li />}>
+            <ItemMedia variant="icon">
+                <Icon aria-hidden="true" />
+            </ItemMedia>
+            <ItemContent className="min-w-0">
+                <ItemTitle className="max-w-full">
+                    {open ? (
+                        <Button
+                            type="button"
+                            variant="link"
+                            aria-label={t('files.open', { name: file.name })}
+                            className="h-auto min-w-0 shrink p-0"
+                            {...open}
+                        >
+                            <span className="truncate">{file.name}</span>
+                        </Button>
+                    ) : (
+                        <span className="truncate">{file.name}</span>
+                    )}
+                </ItemTitle>
+                <ItemDescription>{facts.filter(Boolean).join(' · ')}</ItemDescription>
+            </ItemContent>
             {file.downloadUrl && (
-                <Button variant="ghost" size="icon-sm" aria-label={download} render={<DownloadLink file={file} />}>
-                    <DownloadIcon aria-hidden="true" />
-                </Button>
+                <ItemActions>
+                    <Button variant="ghost" size="icon-sm" aria-label={download} render={<DownloadLink file={file} />}>
+                        <DownloadIcon aria-hidden="true" />
+                    </Button>
+                </ItemActions>
             )}
-        </li>
+        </Item>
     );
 }
