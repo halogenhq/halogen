@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Events\BulkActionRan;
 use Halogen\Http\BulkOutcome;
 use Halogen\Runs\ActionRun;
@@ -13,6 +14,7 @@ use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\Pack;
 use Halogen\Tests\Fixtures\Depot\PackTogether;
+use Halogen\Tests\Fixtures\Depot\StockDashboard;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Support\Facades\Artisan;
@@ -173,6 +175,10 @@ it('writes no record twice', function () {
     DB::table('jobs')->insert($copy[0]);
     work();
     expect(told($editor)['title'])->toBe('Pack: done for 150.')->and(sentOrders())->toBe(150);
+    // The log keeps each record once, for the user who started the run.
+    $entries = ActivityLogEntry::query()->where('event', 'pack')->get();
+    expect($entries->pluck('record_key')->unique())->toHaveCount(150)->and($entries)->toHaveCount(150)
+        ->and($entries->pluck('user_id')->unique()->all())->toBe([(string) $editor->id])->and($entries->pluck('batch')->unique())->toHaveCount(1);
     Order::query()->update(['status' => OrderStatus::Open]);
     DB::table('jobs')->insert($copy);
     work();
@@ -273,6 +279,25 @@ it('runs in the request on a connection that has no worker', function () {
     $order->forceFill(['status' => OrderStatus::Open])->save();
     send("/depot/forge/orders/{$order->id}/actions/weigh", ['note' => 'break'])->assertRedirect();
     expect(told($editor)['title'])->toBe('Weigh didn\'t finish.');
+});
+
+it('finds a resource and a page that the container builds of another class', function () {
+    app()->bind(OrderResource::class, fn (): OrderResource => new class extends OrderResource {});
+    app()->bind(StockDashboard::class, fn (): StockDashboard => new class extends StockDashboard
+    {
+        public function slug(): string
+        {
+            return 'stock';
+        }
+    });
+    [$publication, $editor] = depot();
+    packing(orders($publication, 1));
+    work();
+    expect(told($editor)['title'])->toBe('Pack: done for 1.')->and(sentOrders())->toBe(1);
+    $editor->notifications()->delete();
+    send('/depot/forge/stock/actions/recount', [])->assertStatus(302);
+    work();
+    expect(told($editor)['title'])->toBe('1 on the shelf.');
 });
 
 it('tells the test kit what it queued', function () {

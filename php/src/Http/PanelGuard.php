@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\PanelDefinition;
+use Illuminate\Auth\Events\Attempting;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Validated;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\Factory;
+use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Support\Timebox;
 use LogicException;
 use SensitiveParameter;
@@ -34,14 +39,49 @@ final readonly class PanelGuard
             : throw new LogicException("The [{$this->panel->id}] panel needs a guard of the `session` driver.");
     }
 
-    /** A user whom the panel refuses fails as a wrong password does. */
-    public function login(string $login, #[SensitiveParameter] string $password, bool $remember): bool
+    /** The user whose password it is, whom nothing logs in yet. One whom the panel refuses fails as a wrong password does. */
+    public function check(string $login, #[SensitiveParameter] string $password, bool $isRemembered): ?Authenticatable
     {
-        return $this->timebox->call(fn (): bool => $this->guard()->attemptWhen(
-            ['email' => $login, 'password' => $password],
-            fn (Authenticatable $user): bool => $this->admits($user),
-            $remember,
-        ), self::LOGIN_MICROSECONDS);
+        return $this->attempt(['email' => $login, 'password' => $password], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user): ?Authenticatable {
+            $user = $users->retrieveByCredentials($credentials);
+            if ($user === null || ! $users->validateCredentials($user, $credentials) || ! $this->admits($user)) {
+                return null;
+            }
+            event(new Validated($this->panel->guard, $user));
+            if (config()->boolean('hashing.rehash_on_login', true)) {
+                $users->rehashPasswordIfRequired($user, $credentials);
+            }
+
+            return $user;
+        });
+    }
+
+    /** @param Closure(UserProvider): ?Authenticatable $find The user whose passkey answered. */
+    public function checkPasskey(Closure $find, bool $isRemembered): ?Authenticatable
+    {
+        return $this->attempt([], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user) use ($find): ?Authenticatable {
+            $user = $find($users);
+
+            return $user !== null && $this->admits($user) ? $user : null;
+        });
+    }
+
+    /**
+     * @param  array<string, string>  $credentials
+     * @param  Closure(UserProvider, array<string, string>, ?Authenticatable): ?Authenticatable  $check  Sets its last argument to the user that it found.
+     */
+    private function attempt(#[SensitiveParameter] array $credentials, bool $isRemembered, Closure $check): ?Authenticatable
+    {
+        return $this->timebox->call(function () use ($credentials, $isRemembered, $check): ?Authenticatable {
+            event(new Attempting($this->panel->guard, $credentials, $isRemembered));
+            $found = null;
+            $user = $check($this->guard()->getProvider(), $credentials, $found);
+            if ($user === null) {
+                event(new Failed($this->panel->guard, $found, $credentials));
+            }
+
+            return $user;
+        }, self::LOGIN_MICROSECONDS);
     }
 
     // The page tells a refusal and a wrong password alike, so only the event tells them apart.

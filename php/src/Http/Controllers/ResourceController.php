@@ -10,6 +10,7 @@ use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
+use Halogen\ActivityLog\ActivityReader;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionProp;
@@ -101,6 +102,7 @@ final readonly class ResourceController
         private LivePages $live,
         private DiscussionAccess $discussions,
         private DiscussionProp $discussion,
+        private ActivityReader $activity,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -192,6 +194,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesView->value, [
             ...$this->viewProps($request, $found),
+            ...$this->activity->props($request, $this->resource, $found),
             'canView' => true,
         ]);
     }

@@ -49,7 +49,9 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\HasNavigationBadge;
+use Halogen\I18n\Timezone;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\ResourceRelationManager;
@@ -117,6 +119,16 @@ final class MeetupResource extends Resource implements HasNavigationBadge
         $meetups = $this->scopedQuery()->whereNull('cancelled_at')->whereBetween('starts_at', [now(), now()->addWeek()])->count();
 
         return $meetups === 0 ? null : new NavigationBadge((string) $meetups, tooltip: __('Meetups this week'));
+    }
+
+    public function globalSearch(Columns $meetup): GlobalSearch
+    {
+        return GlobalSearch::make([$meetup->title])
+            ->queryUsing(fn (Builder $query): Builder => $query->with('venue'))
+            ->detailsUsing(fn (Meetup $meetup): array => [
+                __('Venue') => $meetup->venue->name ?? __('Online'),
+                __('Date') => $meetup->starts_at->setTimezone(Timezone::current())->translatedFormat('j M Y, H:i'),
+            ]);
     }
 
     public function form(Columns $meetup): Form

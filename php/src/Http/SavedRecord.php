@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Eloquent\Trash;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -48,10 +49,14 @@ final readonly class SavedRecord
         return $toast;
     }
 
-    /** @param \Halogen\Resource<Model> $resource */
-    public function deleted(Resource $resource, Model $record): void
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Model  $deleted  The record after its delete, which the trash may hold.
+     */
+    public function deleted(Resource $resource, Model $record, Model $deleted): void
     {
-        $this->undos->offerRestore($resource, $this->about($resource, 'resources.notifications.deleted', $record), $record)->send();
+        $toast = $this->about($resource, 'resources.notifications.deleted', $record);
+        (Trash::holds($deleted) ? $this->undos->offerRestore($resource, $toast, $record) : $toast)->send();
     }
 
     /** @param \Halogen\Resource<Model> $resource */

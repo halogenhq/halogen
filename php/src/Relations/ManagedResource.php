@@ -51,7 +51,7 @@ use SensitiveParameter;
 final class ManagedResource extends Resource
 {
     /** @var RelationManager<Model, Model>|\Halogen\Resource<Model> What the host wrote the form, the table and the hooks on. */
-    private readonly RelationManager|Resource $host;
+    public readonly RelationManager|Resource $host;
 
     /**
      * @param  \Halogen\Resource<Model>  $holder  The owner's resource.
@@ -138,6 +138,11 @@ final class ManagedResource extends Resource
     public function formLocked(Model $record): ?string
     {
         return $this->related->formLocked($record);
+    }
+
+    public function hasActivityLog(): bool
+    {
+        return $this->related->hasActivityLog();
     }
 
     public function tenantOwnershipRelationship(Columns $columns): ?Relation

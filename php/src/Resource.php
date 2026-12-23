@@ -18,6 +18,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Form;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Imports\Importer;
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use LogicException;
+use ReflectionMethod;
 
 /**
  * @template TModel of Model
@@ -81,6 +83,16 @@ abstract class Resource
      * @param  Columns<TModel>  $columns
      */
     public function import(Columns $columns): ?Importer
+    {
+        return null;
+    }
+
+    /**
+     * How the command palette finds a record. Null leaves the resource out of it.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function globalSearch(Columns $columns): ?GlobalSearch
     {
         return null;
     }
@@ -159,6 +171,21 @@ abstract class Resource
     public function formLocked(Model $record): ?string
     {
         return null;
+    }
+
+    /** Whether the panel's activity log keeps the records' writes, which the View page shows. */
+    public function hasActivityLog(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Whether a user who reads a record's timeline, and may update the record, can put back the earlier values of a change.
+     * The restore goes through the form, as a save does.
+     */
+    public function isRestorable(): bool
+    {
+        return false;
     }
 
     /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
@@ -408,6 +435,18 @@ abstract class Resource
     final public function isPlaced(): bool
     {
         return $this->parentResource === null || $this->parentRecord !== null;
+    }
+
+    /**
+     * Whether the host wrote a `saveRecord()` of its own, here or on the relation manager.
+     *
+     * @internal
+     */
+    final public function replacesSave(): bool
+    {
+        $host = $this instanceof ManagedResource ? $this->host : $this;
+
+        return ! in_array((new ReflectionMethod($host, 'saveRecord'))->getDeclaringClass()->getName(), [self::class, RelationManager::class], true);
     }
 
     /**
@@ -710,6 +749,12 @@ abstract class Resource
     final public function ownTable(): Table
     {
         return $this->table(new Columns($this->model));
+    }
+
+    /** @internal */
+    final public function resolveGlobalSearch(): ?GlobalSearch
+    {
+        return $this->globalSearch(new Columns($this->model));
     }
 
     /** @internal */

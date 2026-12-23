@@ -8,6 +8,7 @@ use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\FormAction;
+use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\ActionRan;
 use Halogen\Http\ActionSchema;
@@ -60,7 +61,7 @@ final readonly class FormStateController
         return $this->live->answer($request, $this->resource, $this->form->fields($this->resource, $record), $this->operation($record));
     }
 
-    public function run(Request $request, ActionSchema $schema, ResourceActions $actions, ActionThrottle $throttle, PanelDefinition $panel, #[RouteParameter('action')] string $action): JsonResponse
+    public function run(Request $request, ActionSchema $schema, ResourceActions $actions, ActionThrottle $throttle, PanelDefinition $panel, ActivityRecorder $log, #[RouteParameter('action')] string $action): JsonResponse
     {
         $record = $this->saved($request);
         $operation = $this->operation($record);
@@ -75,6 +76,7 @@ final readonly class FormStateController
         $state = $this->live->state($request, $this->resource, $seen, $operation);
         $result = $handler->handle($state, new Columns($handler->model()));
         $redirect = self::redirect($bound, $result);
+        $record === null ? $log->ran($this->resource, $bound->name) : $log->write($this->resource, $bound->name, $record, $record);
         event($record === null
             ? PageResource::ran($panel->id, $this->resource, $bound->name)
             : new ActionRan($panel->id, $this->resource::class, $record, $bound->name, Auth::id(), []));

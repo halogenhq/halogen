@@ -76,9 +76,9 @@ use Halogen\Http\FieldOptions;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
+use Halogen\Http\PanelActionsPage;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
-use Halogen\Http\UserMenuPage;
 use Halogen\Imports\Importer;
 use Halogen\Imports\Imports;
 use Halogen\Navigation\SubNavigationPage;
@@ -330,7 +330,7 @@ final class Declarations
         if ($holder !== null) {
             $this->recordSegment($at, $holder, $resource->slug());
         }
-        $places = $page instanceof UserMenuPage ? 'userMenuItems()' : "{$at}::headerActions()";
+        $places = $page instanceof PanelActionsPage ? ($page->slug() === 'user-menu' ? 'userMenuItems()' : 'a multi-factor authentication provider') : "{$at}::headerActions()";
         try {
             $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
         } catch (LogicException|TypeError|BindingResolutionException $error) {
@@ -1075,6 +1075,14 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function transfers(Resource $resource): void
     {
+        $at = self::at($resource).'::globalSearch()';
+        try {
+            foreach ($resource->resolveGlobalSearch()->columns ?? [] as $column) {
+                $this->named($resource, $at, $column, isSearched: true);
+            }
+        } catch (LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
         foreach (['export' => $resource->resolveExporter(...), 'import' => $resource->resolveImporter(...)] as $transfer => $resolve) {
             $at = self::at($resource)."::{$transfer}()";
             try {
@@ -1733,7 +1741,7 @@ final class Declarations
         $own = $action->own();
         if ($own !== null && $own->isQueued) {
             $this->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
-            if ($resource instanceof PageResource && $resource->page instanceof UserMenuPage) {
+            if ($resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
                 $this->problems[] = "{$at} runs on the queue, which an action of the user menu can't.";
             }
         }

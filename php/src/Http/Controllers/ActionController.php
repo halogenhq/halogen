@@ -216,8 +216,8 @@ final readonly class ActionController
     private function manage(ManagedResource $resource, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, BoundAction $bound, Model $found): Response
     {
         if ($bound->isBuiltin('delete')) {
-            $this->runner->onLocked($resource, $bound, $found, fn (Model $record) => $writer->delete($resource, $record, $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
-            $saved->deleted($resource, $found);
+            $deleted = $this->runner->onLocked($resource, $bound, $found, fn (Model $record): Model => $writer->delete($resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
+            $saved->deleted($resource, $found, $deleted);
 
             return $this->answer->back($resource);
         }
@@ -237,8 +237,8 @@ final readonly class ActionController
     private function delete(Request $request, RecordWriter $writer, SavedRecord $saved, BoundAction $bound, Model $found): Response
     {
         if ($bound->isBuiltin('delete')) {
-            $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->delete($this->resource, $record, $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
-            $saved->deleted($this->resource, $found);
+            $deleted = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->delete($this->resource, $record, write: $bound->definition instanceof DeleteAction ? $bound->definition->write : null));
+            $saved->deleted($this->resource, $found, $deleted);
         } else {
             $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->forceDelete($this->resource, $record));
             $saved->told($this->resource, 'resources.notifications.force_deleted', $found);
