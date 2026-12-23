@@ -18,7 +18,7 @@ it('exports the pending orders alone', function () {
     /** @var TestCase $this */
     actingAs(User::query()->where('role', Role::Staff)->firstOrFail());
 
-    $pending = Order::query()->where('status', OrderStatus::Pending)->pluck('number')->map(fn (string $number): string => "#{$number}");
+    $pending = Order::query()->where('status', OrderStatus::Pending)->get()->map(fn (Order $order): string => "#{$order->number}");
 
     $rows = $this->panel()->resource(OrderResource::class)->tab('pending')->exportRows(columns: ['number']);
 
