@@ -113,8 +113,9 @@ func (p *panel) isServedElsewhere(resource string) bool {
 	return owner != nil && owner != p
 }
 
-// The panel that serves resource, at its own URL or under a tenant, or nil for a URL that no panel has any more. The
-// panels on the host that resource names come first, since one without a domain answers on any.
+// The panel that serves resource, at its own URL or under a tenant, or nil for a URL that no panel has any more, in the
+// router's order: a panel's domain, then the tenants' domains, then the panels without one, and in each a fixed path
+// before a parameter.
 func (p *panel) serverOwner(resource string) *panel {
 	server, ok := tokenServerOf(resource)
 	address, err := url.Parse(resource)
@@ -124,11 +125,11 @@ func (p *panel) serverOwner(resource string) *panel {
 	host, base := strings.ToLower(address.Hostname()), strings.TrimSuffix(address.EscapedPath(), server.path())
 	for _, serves := range []func(*panel) bool{
 		func(o *panel) bool { return strings.EqualFold(o.serving.domain, host) && o.basePath() == base },
+		func(o *panel) bool { return strings.EqualFold(o.serving.domain, host) && o.isTenantBase(base) },
 		func(o *panel) bool {
 			return o.tenancy != nil && o.tenantOptions.domain != "" && isTenantHost(o.tenantOptions.domain, host) && o.basePath() == base
 		},
 		func(o *panel) bool { return o.serving.domain == "" && o.basePath() == base },
-		func(o *panel) bool { return strings.EqualFold(o.serving.domain, host) && o.isTenantBase(base) },
 		func(o *panel) bool { return o.serving.domain == "" && o.isTenantBase(base) },
 	} {
 		for _, other := range p.siblings.All() {

@@ -81,6 +81,10 @@ func TestAServersURLBelongsToOnePanel(t *testing.T) {
 	root := mounted("root", "", "/", under("", ""))
 	write := mounted("write", "", "/write", under("t", ""))
 	press := mounted("press", "Press.example.com", "/write", under("", "{tenant}.press.example.com"))
+	// A fixed domain goes before a tenants', whichever registered first.
+	first := mounted("first", "", "/print", under("", "{tenant}.example.org"))
+	desk := mounted("desk", "desk.example.org", "/", under("", ""))
+	sister := mounted("sister", "desk.example.org", "/desk", nil)
 
 	for resource, want := range map[string]*panel{
 		"https://example.com/mcp":                     root,
@@ -92,6 +96,13 @@ func TestAServersURLBelongsToOnePanel(t *testing.T) {
 		"https://press.example.com/write/api":         press,
 		"https://forge.press.example.com/write/mcp":   press,
 		"https://press.example.com/write/t/forge/mcp": write,
+		"https://press.example.com/forge/mcp":         root,
+		"https://desk.example.org/mcp":                desk,
+		"https://desk.example.org/forge/api":          desk,
+		"https://desk.example.org/write/mcp":          desk,
+		"https://desk.example.org/desk/mcp":           sister,
+		"https://desk.example.org/print/mcp":          desk,
+		"https://forge.example.org/print/mcp":         first,
 		"https://example.com/gone/for/good/mcp":       nil,
 		"https://example.com/write":                   nil,
 	} {
