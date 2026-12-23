@@ -80,6 +80,11 @@ final class IconPicker extends Field
         return $this->only;
     }
 
+    protected function needsChoice(): bool
+    {
+        return ! $this->isNullable;
+    }
+
     private function offers(Icon $icon): bool
     {
         return $this->only === [] || in_array($icon, $this->only, true);
