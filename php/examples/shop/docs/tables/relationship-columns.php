@@ -53,4 +53,22 @@ return [
             ->searchableBy($customer->phone, $customer->email),
         // #endregion tables/relationship-columns/7
     ]),
+    'tables/relationship-columns/peek' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/relationship-columns/peek
+        TextColumn::relationship($order->customer->name)->label('Customer')->peek(),
+        // #endregion tables/relationship-columns/peek
+    ]),
+    'tables/relationship-columns/peek-with' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/relationship-columns/peek-with
+        TextColumn::relationship($order->customer->name)
+            ->label('Customer')
+            ->peekUsing(Customer::class, fn (Columns $customer): array => [
+                $customer->email,
+                $customer->phone,
+                $customer->country,
+            ]),
+        // #endregion tables/relationship-columns/peek-with
+    ]),
 ];
