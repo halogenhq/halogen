@@ -41,6 +41,10 @@ class StaffResource extends Resource
 
     public function table(Columns $editor): Table
     {
-        return Table::make([TextColumn::make($editor->name)]);
+        return Table::make([
+            TextColumn::make($editor->name),
+            TextColumn::relationship($editor->articles->title)->searchable(),
+            TextColumn::count($editor->articles)->sortable(),
+        ]);
     }
 }

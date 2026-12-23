@@ -16,6 +16,8 @@ use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Table\ColorColumn;
+use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Query\Builder;
@@ -72,8 +74,11 @@ final class CategoryResource extends Resource
     public function table(Columns $category): Table
     {
         return Table::make([
+            IconColumn::make($category->icon),
             TextColumn::make($category->name)->sortable()->searchable(),
             TextColumn::make($category->slug),
+            ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
+            TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
         ])->defaultSort($category->position);
     }
 }

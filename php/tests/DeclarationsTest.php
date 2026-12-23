@@ -2,34 +2,57 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Definition;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\Key;
+use Halogen\Action\KeyBinding;
+use Halogen\Action\RowPatch;
+use Halogen\Action\SaveSectionAction;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Declarations;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
+use Halogen\Form\Group;
 use Halogen\Form\IconPicker;
+use Halogen\Form\Image;
 use Halogen\Form\MorphToSelect;
 use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
+use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
+use Halogen\Form\Tab;
+use Halogen\Form\Tabs;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
+use Halogen\Form\Wizard;
 use Halogen\InvalidDeclarations;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
+use Halogen\Tests\Fixtures\Agenda;
+use Halogen\Tests\Fixtures\Agenda\Talk;
+use Halogen\Tests\Fixtures\Desk;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
@@ -47,10 +70,13 @@ use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\TestCase;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+
+use function Halogen\Form\field;
 
 uses(TestCase::class);
 
@@ -83,6 +109,7 @@ it('lists every problem that the models show in PHP, with no query', function ()
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
         'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
+        'form(): two fields write [title] on one page. Keep one, or hide one there.',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
         'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
@@ -110,6 +137,7 @@ it('lists the columns that the tables lack too', function () {
         'form(): Select [author.nmae]: the table [users] has no column [nmae].',
         'form(): TextInput [exists]: the table [posts] has no column [exists].',
         'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
+        'form(): two fields write [title] on one page. Keep one, or hide one there.',
         'table(): TextColumn [comments_count]: the table [posts] has no column [comments_count].',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
@@ -126,6 +154,56 @@ it('lists the columns that the tables lack too', function () {
         'table(): two filters are [title]. Give one a name() of its own.',
         'table(): two filters are [heading]. Give one a name() of its own.',
         'table(): defaultSort() [rank]: the table [posts] has no column [rank].',
+    ]);
+});
+
+it('lists what contradicts in a list', function () {
+    $of = Faults\ArchiveResource::class.'::';
+    expect(array_map(fn (string $problem): string => str_replace($of, '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\ArchiveResource]))))->toBe([
+        'table(): TextColumn [settings] takes text or a number or a boolean or a date, and the column holds JSON.',
+        'table(): TextColumn [title] takes JSON, and the column holds text.',
+        'table(): TextColumn [title] has a sortableBy() or a searchableBy(), which only a computed column takes.',
+        'table(): TextColumn [title] has openUrlInNewTab() without a URL: call urlUsing().',
+        'table(): TextColumn [title]: description() [summary]: the table [posts] has no column [summary].',
+        'table(): TextColumn [author_sum_name] takes a number, and the column holds text.',
+        "table(): TextColumn [author_sum_name] can't be sortable(). Of what the database computes, a list sorts by a count alone.",
+        'table(): TextColumn [author_avg_password] takes a number, and the column holds text.',
+        'table(): TextColumn [author_avg_password] would tell what User hides.',
+        "table(): TextColumn [author_avg_password] can't be searchable(), since the database computes it.",
+        "table(): TextColumn [byline] can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy().",
+        "table(): TextColumn [byline] can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy().",
+        "table(): TextColumn [byline]: sortableBy() [comments.id] can't order the list, since comments() is a HasMany.",
+        'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides.',
+        "table(): IconColumn [comments_exists] can't be sortable(). Of what the database computes, a list sorts by a count alone.",
+        'table(): ImageColumn [fee] takes text or JSON, and the column holds a number.',
+        'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the page says what they show.',
+        'table(): ImageColumn [id] takes JSON, and the column holds a number.',
+        'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
+        'table(): ImageColumn [id] has a size or a limit() under one.',
+        'table(): DateFilter [title] takes a date, and the column holds text.',
+        'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
+        'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
+        'table(): TernaryFilter [featured] keeps a column, so its queryUsing() never runs. Make it with query().',
+        'table(): SelectFilter [section] has no query to keep: call queryUsing().',
+        'table(): SelectFilter [section] needs both searchResultsUsing() and optionLabelsUsing().',
+        "table(): SelectFilter [section] can't have an emptyOption(), which keeps the records whose column holds nothing.",
+        'table(): SelectFilter [status] has no options.',
+        'table(): SelectFilter [status] keeps a column, so its queryUsing() never runs. Make it with query().',
+        'table(): SelectFilter [status] needs both searchResultsUsing() and optionLabelsUsing().',
+        'table(): two columns are [byline].',
+        'table(): paginated() needs a size of one record at least.',
+        'table(): a page of 5000 records is more than the 1000 that a selection takes. Lower it, or raise maxSelectableRecords().',
+        'table(): defaultPaginationPageOption() [25] is none of the page sizes.',
+        'table(): poll() needs a second at least.',
+        'table(): two tabs have one name.',
+        'table(): defaultTab() [drafts] is none of the tabs.',
+        'table(): searchable() [author.nickname]: the table [users] has no column [nickname].',
+        'table(): searchable() [author.password] would tell what User hides.',
+        'table(): the tab [live] [stage]: the table [posts] has no column [stage].',
+        "table(): [author_sum_name] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
+        "table(): [comments_count] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
+        "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
+        "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
     ]);
 });
 
@@ -360,6 +438,52 @@ it('reports what a field that chooses records cannot offer', function () {
     ]);
 });
 
+it('checks the fields that layouts hold, and the layouts', function () {
+    $posts = new /** @extends resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([
+                Tabs::make([
+                    Tab::make('Text')->visibleFor('proofread')->schema([
+                        Section::make('Titles')->visibleFor('proofread')->schema([TextInput::make($post->title), DateTimePicker::make($post->created_at)->timezone('Mars/Olympus')]),
+                    ]),
+                    Tab::make('Text'),
+                    Tab::make('…'),
+                ])->activeTab(4),
+                Wizard::make([])->startOnStep(2),
+                Section::make('Status')->visibleWhen(field($post->status)->eq('live'))->schema([Select::enum($post->status)]),
+                Section::make('Fee')->hiddenWhen(field($post->featured)->isTrue())->schema([TextInput::make($post->fee)->nullable()]),
+                Toggle::make($post->featured)->disabledWhen(field($post->fee)->filled()),
+                Group::make()->hiddenOn(Operation::Edit)->schema([DateTimePicker::make($post->published_at)]),
+                Group::make()->hiddenOn(Operation::Create)->schema([DateTimePicker::make($post->published_at)]),
+                TextInput::make($post->title)->hiddenOn(Operation::Create),
+                Image::decorative('/rule.png')->width(-1),
+            ]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$posts]));
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, '(): ') + 4), $problems))->toBe([
+        "DateTimePicker [created_at] has the time zone [Mars/Olympus], which isn't in the IANA database.",
+        'two fields write [title] on one page. Keep one, or hide one there.',
+        'Tabs has a tab without a letter or a digit in its label: give it a `key()`.',
+        'Tabs has two tabs with the key [text]: give one a `key()`.',
+        'Tabs opens at the tab 4, and has 3: give `activeTab()` a position from 1.',
+        'Tab asks for the ability [proofread], which PostPolicy lacks.',
+        'Wizard has no step.',
+        'The image [/rule.png] has a width below 0.',
+        'the conditions that hide or disable [status] and [fee] and [featured] read these fields themselves, so the form never settles which of them it submits.',
+    ]);
+});
+
 it('refuses a template whose fields and braces do not match', function (string $template, string $message) {
     $member = new Columns(Member::class);
 
@@ -369,3 +493,193 @@ it('refuses a template whose fields and braces do not match', function (string $
     ['none', 'a `{}` for each'],
     ['{handle}', 'a lone `{`'],
 ]);
+
+it('lists what keeps an action from its place or from a run', function () {
+    $resource = new class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([])->recordActions([
+                Desk\Publish::class,
+                Desk\Publish::using(fn (Definition $action): Definition => $action->label('Again')),
+                Desk\Retitle::using(fn (Definition $action): Definition => $action->keyBindings(KeyBinding::make(Key::K)->primary(), KeyBinding::make(Key::P)->primary()->shift(), KeyBinding::make(Key::Enter))),
+                Desk\Assign::using(fn (Definition $action): Definition => $action->schema(Desk\AssignInput::class, fn (Columns $input): array => [
+                    TextInput::make($input->token)->unique()->confirmed(),
+                    TextInput::make($input->fee)->visibleFor('viewFee'),
+                ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
+                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
+                Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
+                UrlAction::make('Read'),
+                DeleteBulkAction::make(),
+            ])->toolbarActions([
+                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->keyBindings(KeyBinding::make(Key::A))->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
+                UrlAction::make('Guide')->url('/guide'),
+            ]);
+        }
+
+        public function indexHeaderActions(): array
+        {
+            return [
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()),
+                UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
+                UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
+            ];
+        }
+    };
+    $found = array_map(
+        fn (string $problem): string => (string) preg_replace('/^.*?(?:::|: )/', '', str_replace(['Halogen\Tests\Fixtures\Desk\\', $resource::class], ['', 'It'], $problem)),
+        problems(fn (Declarations $declarations) => $declarations->check([$resource, new Admin\UserResource])),
+    );
+
+    expect($found)->toBe([
+        'table() recordActions: two actions are [publish]. Give one a name() of its own.',
+        'table() recordActions: [assign] AssignInput takes the ticked rows as $token, which needs to be an array.',
+        'table() recordActions: [assign] [token] takes the ticked rows: remove its field from the modal.',
+        'table() recordActions: [assign] AssignInput takes a $author_id, and the modal has no field of it. Let it be null, or give it a default.',
+        'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
+        'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
+        'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        "table() recordActions: [export] can't be atomic(): it runs once.",
+        'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
+        'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
+        'table() recordActions: [wrong]: Toggle [title] takes a boolean, and the input holds text.',
+        'table() recordActions: [read] has no URL: name it with url() or urlUsing().',
+        "table() recordActions: [delete] can't run there: it runs on the selected records, so place it in the toolbar.",
+        "table() toolbarActions: [publish-selected] can't download a file: one record's action alone can.",
+        'table() toolbarActions: [publish-selected] reads its modal from one record, and runs on none, or on many.',
+        "table() toolbarActions: [publish-selected] patches each row by its record with optimisticUsing(), which a bulk action can't: call optimistic().",
+        "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
+        'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
+        'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
+        'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one.',
+        'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks.',
+        "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
+        "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
+        "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
+        "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
+    ]);
+});
+
+it('lists what keeps an action from a form, and a form from a modal', function () {
+    $talks = new /** @extends resource<Talk> */ class extends Resource
+    {
+        protected string $model = Talk::class;
+
+        public function form(Columns $talk): Form
+        {
+            return Form::make([
+                Section::make('Review')->headerActions([
+                    Agenda\Praise::using(fn (Definition $action): Definition => $action->label('Praise it')->visibleUsing(fn (Talk $talk): bool => true)),
+                    Agenda\Praise::class,
+                    SaveSectionAction::make(),
+                    DeleteAction::make(),
+                ])->footerActions([SaveSectionAction::make()]),
+                Callout::make('Fees')->footerActions([SaveSectionAction::make()]),
+            ]);
+        }
+
+        public function table(Columns $talk): Table
+        {
+            return Table::make([])->recordActions([
+                Agenda\Plan::using(fn (Definition $action): Definition => $action->schema(Agenda\PlanInput::class, fn (Columns $input): array => [
+                    TextInput::make($input->title)->required()->disabledWhen(field($input->link)->filled()),
+                    Toggle::make($input->is_remote),
+                    Section::make('Stream')->visibleWhen(field($input->title)->filled())->visibleFor('pay')->schema([TextInput::make($input->link), TextInput::make($input->link)])->headerActions([Agenda\Praise::class]),
+                    Tabs::make([]),
+                ])),
+            ]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$talks]));
+
+    expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), $problems))->toBe([
+        'form(): the section [Review] saves itself from its header: move SaveSectionAction to its footer.',
+        'form(): the callout [Fees] has no fields to save: remove SaveSectionAction.',
+        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.",
+        "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
+        'form(): two actions are [praise]. Give one a name() of its own.',
+        'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
+        'table() recordActions: [plan]: Section runs on no record, and Halogen\Tests\Fixtures\Agenda\TalkPolicy::pay() takes one.',
+        'table() recordActions: [plan]: Tabs has no tab.',
+        "table() recordActions: [plan]: only the form of a resource's create and edit pages runs its layouts' actions. Remove them.",
+        'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits.',
+    ]);
+});
+
+it('refuses an action of a page that a simple resource lacks', function () {
+    $resource = new class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function isSimple(): bool
+        {
+            return true;
+        }
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([])->recordActions([ViewAction::make()]);
+        }
+
+        public function editHeaderActions(Columns $post): array
+        {
+            return [];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [SubNavigationPage::view()];
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
+        'It::recordSubNavigation(): a simple resource has no page of a record.',
+        'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
+        'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
+    ]);
+});
+
+it('refuses a tab listed twice, and more promoted filters than a list has room for', function () {
+    $resource = fn (FiltersLayout $layout): Resource => new class($layout) extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function __construct(private readonly FiltersLayout $layout) {}
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            $filters = array_map(fn (string $name): QueryFilter => QueryFilter::make($name)->queryUsing(fn (Builder $query) => $query)->promoted(), ['a', 'b', 'c', 'd']);
+
+            return Table::make([])->filtersLayout($this->layout)->filters($this->layout === FiltersLayout::Modal ? $filters : [$filters[0]]);
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::view()];
+        }
+    };
+    $found = fn (FiltersLayout $layout): array => array_map(
+        fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem),
+        problems(fn (Declarations $declarations) => $declarations->check([$resource($layout)])),
+    );
+
+    expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
+        ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
+});

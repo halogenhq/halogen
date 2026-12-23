@@ -4,11 +4,21 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Action\Action;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\HasDefinition;
+use Halogen\Action\Item;
+use Halogen\Action\Page;
+use Halogen\Action\ResourceAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
+use Halogen\I18n\Words;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
@@ -39,17 +49,17 @@ abstract class Resource
 
     public function modelLabel(): string
     {
-        return $this->name()->modelLabel();
+        return Words::text($this->name()->modelLabel());
     }
 
     public function pluralModelLabel(): string
     {
-        return $this->name()->pluralModelLabel();
+        return Words::text($this->name()->pluralModelLabel());
     }
 
     public function navigationLabel(): string
     {
-        return $this->name()->navigationLabel();
+        return Words::text($this->name()->navigationLabel());
     }
 
     /**
@@ -107,6 +117,54 @@ abstract class Resource
     public function isScopedToTenant(): bool
     {
         return true;
+    }
+
+    /**
+     * The actions in the list's header, which run on no record.
+     *
+     * @return list<Item|class-string<ResourceAction<*, *>>>
+     */
+    public function indexHeaderActions(): array
+    {
+        return [];
+    }
+
+    /** @return list<Item|class-string<ResourceAction<*, *>>> */
+    public function createHeaderActions(): array
+    {
+        return [];
+    }
+
+    /**
+     * The pages of a record that its other pages lead to as tabs, in order.
+     *
+     * @return list<SubNavigationPage>
+     */
+    public function recordSubNavigation(): array
+    {
+        return [];
+    }
+
+    /**
+     * Edit, unless the record's tabs lead to its edit page.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
+     */
+    public function viewHeaderActions(Columns $columns): array
+    {
+        return $this->hasTab(Page::Edit) ? [] : [EditAction::make()];
+    }
+
+    /**
+     * Delete, after View unless the record's tabs lead to its View page.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
+     */
+    public function editHeaderActions(Columns $columns): array
+    {
+        return [...($this->hasTab(Page::View) ? [] : [ViewAction::make()]), DeleteAction::make()];
     }
 
     /**
@@ -214,6 +272,21 @@ abstract class Resource
         return $this->table(new Columns($this->model));
     }
 
+    /**
+     * @internal
+     *
+     * @return list<Item|class-string<HasDefinition<*, *>>>
+     */
+    final public function resolveHeaderActions(Page $page): array
+    {
+        return match ($page) {
+            Page::Index => $this->indexHeaderActions(),
+            Page::Create => $this->createHeaderActions(),
+            Page::View => $this->viewHeaderActions(new Columns($this->model)),
+            Page::Edit => $this->editHeaderActions(new Columns($this->model)),
+        };
+    }
+
     /** @return Column<TModel, mixed>|null */
     final public function resolveRecordTitle(): ?Column
     {
@@ -230,6 +303,11 @@ abstract class Resource
     final public function resolveTenantOwnershipRelationship(): ?Relation
     {
         return $this->tenantOwnershipRelationship(new Columns($this->model));
+    }
+
+    private function hasTab(Page $page): bool
+    {
+        return array_any($this->recordSubNavigation(), fn (SubNavigationPage $tab): bool => $tab->page === $page);
     }
 
     private function name(): Name

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Files;
 
+use Halogen\Action\BoundAction;
 use Halogen\PanelDefinition;
 use Halogen\Schema\UploadToken;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -18,7 +19,7 @@ use RuntimeException;
 
 /**
  * Where a file waits for its form's save. The token that stands for it is encrypted, and only the user who sent the file
- * can save it: in the same panel and session, in the same field, within a day.
+ * can save it: in the same panel and session, in the same field of the same form or modal, within a day.
  *
  * @internal
  */
@@ -39,9 +40,9 @@ final readonly class Uploads
     }
 
     /** What a field's uploads are for, which their tokens bind to. */
-    public static function target(string $resource, string $field): string
+    public static function target(string $resource, string $field, ?BoundAction $action = null): string
     {
-        return "resource:{$resource}:field:{$field}";
+        return "resource:{$resource}:".($action === null ? '' : "action:{$action->path()}:")."field:{$field}";
     }
 
     public function keep(UploadedFile $file, string $target): UploadToken

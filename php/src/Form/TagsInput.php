@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
@@ -49,7 +50,7 @@ final class TagsInput extends Field
     /**
      * Keeps the tags in a list of the model.
      *
-     * @param  Column<Model, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function make(Column $column): self
     {
@@ -59,7 +60,7 @@ final class TagsInput extends Field
     /**
      * Keeps the tags in a text, joined by the separator.
      *
-     * @param  Column<Model, string>  $column
+     * @param  Column<Model|Input, string>  $column
      */
     public static function separated(Column $column, string $separator): self
     {

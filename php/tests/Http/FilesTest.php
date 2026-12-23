@@ -50,6 +50,7 @@ function surfaces(): array
     return [
         'the list' => fn (int $paper): string => $page('/archive/papers'),
         'the edit page' => fn (int $paper): string => $page("/archive/papers/{$paper}/edit"),
+        'the view modal' => fn (int $paper): string => (string) getJson("/archive/papers/{$paper}/record-view")->assertOk()->getContent(),
         'a simple list' => fn (): string => $page('/archive/binders'),
         'the edit modal' => fn (int $paper, int $binder): string => $page("/archive/binders?edit={$binder}"),
         'the form of an option' => fn (int $paper, int $binder): string => (string) getJson("/archive/papers/fields/binder_id/option-form/{$binder}")->assertOk()->getContent(),
@@ -75,7 +76,7 @@ it('signs a private file on each surface for a user who may view its record', fu
     foreach (array_filter($links, fn (string $link): bool => ! str_contains($link, 'gone.pdf')) as $link) {
         get($link)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     }
-})->with(['the list', 'the edit page', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select']);
+})->with(['the list', 'the edit page', 'the view modal', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select']);
 
 it('signs none on any surface for a user who may not', function (string $surface) {
     [$paper, $binder] = archive(isSecret: true);
@@ -97,10 +98,13 @@ it('refuses the View page, and then its entries show files', function () {
     [$paper] = archive(isSecret: true);
     actingAs(user('editor'));
     get("/reading/papers/{$paper}")->assertForbidden();
+    getJson("/reading/papers/{$paper}/record-view")->assertForbidden();
 
     switchTo(user('admin', 'grace@example.com'));
     $page = "/reading/papers/{$paper}";
     $scans = data_get(shown($page), 'record.scans');
+    expect(array_column((array) getJson("{$page}/record-view")->assertOk()->json('resource.infolist.components'), 'name'))->toBe(['cover', 'scans', 'poster'])
+        ->and(getJson("{$page}/record-view")->json('record.scans.0.name'))->toBe('Ledger 1.pdf');
 
     expect(shownAt($page, 'record', 'cover'))->toStartWith('/reading/uploads/file?')
         ->and(shownAt($page, 'record', 'poster'))->toStartWith('/storage/posters/')

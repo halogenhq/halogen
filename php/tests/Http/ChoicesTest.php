@@ -89,9 +89,9 @@ function seriesPage(Series $series, string $tenant = 'forge'): array
 function shownFields(mixed $components): array
 {
     $fields = [];
-    /** @var list<array{name: string, children?: mixed}> $components */
+    /** @var list<array{name?: string, children?: mixed}> $components */
     foreach ($components as $component) {
-        $fields = [...$fields, ...(isset($component['children']) ? shownFields($component['children']) : [$component['name'] => $component])];
+        $fields = [...$fields, ...(isset($component['name']) ? [$component['name'] => $component] : shownFields($component['children'] ?? []))];
     }
 
     return $fields;
@@ -391,11 +391,11 @@ it('takes only the declared types of a lead, with a record of the type', functio
     foreach (['', '?parent=', '?parent='.urlencode(Tag::class), '?parent[]=', '?parent[][x]=1'] as $query) {
         getJson("/newsroom/forge/series/fields/lead_id/options{$query}")->assertOk()->assertExactJson([]);
     }
-    refuses($series, ['lead_type' => Tag::class, 'lead_id' => $forge->tag->id], ['lead_type', 'lead_id']);
+    refuses($series, ['lead_type' => Tag::class, 'lead_id' => $forge->tag->id], ['lead_type']);
     refuses($series, ['lead_type' => Venue::class], ['lead_id']);
     refuses($series, ['lead_type' => Venue::class, 'lead_id' => null], ['lead_id']);
     refuses($series, ['lead_id' => $forge->venue->id], ['lead_type', 'lead_id']);
-    refuses($series, ['lead_type' => [Venue::class], 'lead_id' => $forge->venue->id], ['lead_type', 'lead_id']);
+    refuses($series, ['lead_type' => [Venue::class], 'lead_id' => $forge->venue->id], ['lead_type']);
 
     saves($series, ['lead_type' => Venue::class, 'lead_id' => (string) $forge->venue->id]);
     expect(data_get(seriesPage($series), 'optionLabels.lead_id'))->toBe('Hall forge');

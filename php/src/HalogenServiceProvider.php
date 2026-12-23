@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\ResourceMakeCommand;
@@ -28,7 +29,7 @@ final class HalogenServiceProvider extends ServiceProvider
         // A field trims its own text, unless it says otherwise.
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class, PruneCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, InstallCommand::class, PruneCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
         }
     }
@@ -36,7 +37,7 @@ final class HalogenServiceProvider extends ServiceProvider
     private function takesForm(Request $request): bool
     {
         try {
-            return $this->app->make(Router::class)->getRoutes()->match($request)->named('halogen.*.store', 'halogen.*.update', 'halogen.*.form-state');
+            return $this->app->make(Router::class)->getRoutes()->match($request)->named('halogen.*.store', 'halogen.*.update', 'halogen.*-action', 'halogen.*.form-state');
         } catch (HttpExceptionInterface) {
             return false;
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Files\FileStorage;
@@ -95,14 +96,14 @@ final class FileUpload extends Field
     /**
      * @internal
      *
-     * @var Column<Model, mixed>|null
+     * @var Column<Model|Input, mixed>|null
      */
     public private(set) ?Column $names = null;
 
     /** @var (Closure(string): string)|null */
     private ?Closure $fileName = null;
 
-    /** @param Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>> $column */
+    /** @param Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>> $column */
     public static function make(Column $column): self
     {
         $field = new self($column);
@@ -314,7 +315,7 @@ final class FileUpload extends Field
      * Keeps the names that the files had on the user's computer, which the field shows and downloads them under. A field of
      * one file needs a text column, and a list needs one that the model casts to an array. No request writes the column.
      *
-     * @param  Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public function storeFileNamesIn(Column $column): self
     {
@@ -431,7 +432,7 @@ final class FileUpload extends Field
     {
         $counts = [$this->minFiles, $this->maxFiles, $this->maxParallelUploads, $this->minSize, $this->maxSize, $this->resizeTo];
         $isForLists = $this->minFiles !== null || $this->maxFiles !== null || $this->isReorderable || $this->appendsFiles;
-        $namesKind = $this->names === null ? null : ValueKind::ofCast((new ($this->names->model()))->getCasts()[$this->names->name()] ?? 'string');
+        $namesKind = $this->names === null ? null : ValueKind::ofCast($this->names->cast() ?? 'string');
 
         return array_keys(array_filter([
             'takes a count or a size under one.' => array_any($counts, fn (?int $count): bool => $count !== null && $count < 1),

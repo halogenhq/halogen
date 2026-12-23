@@ -8,11 +8,12 @@ use Carbon\CarbonInterface;
 use Carbon\WeekDay;
 use Closure;
 use DateTimeInterface;
-use DateTimeZone;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Http\Catalog;
+use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\DateTimePicker as Schema;
@@ -54,7 +55,7 @@ final class DateTimePicker extends Field
 
     private Icon|CustomIcon|null $suffixIcon = null;
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -73,7 +74,7 @@ final class DateTimePicker extends Field
         return $this;
     }
 
-    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
+    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The panel's, unless set. */
     public function timezone(string $timezone): self
     {
         $this->timezone = $timezone;
@@ -135,26 +136,26 @@ final class DateTimePicker extends Field
     /**
      * Takes a value after another field's, which leaves it free while it has none.
      *
-     * @param  Column<Model, DateTimeInterface>  $column
+     * @param  Column<Model|Input, DateTimeInterface>  $column
      */
     public function after(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::After, fn (int $order): bool => $order > 0);
     }
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public function afterOrEqual(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::AfterOrEqual, fn (int $order): bool => $order >= 0);
     }
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public function before(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::Before, fn (int $order): bool => $order < 0);
     }
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public function beforeOrEqual(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::BeforeOrEqual, fn (int $order): bool => $order <= 0);
@@ -194,7 +195,7 @@ final class DateTimePicker extends Field
             prefixIcon: $this->prefixIcon ?? Absent::Property,
             suffixIcon: $this->suffixIcon ?? Absent::Property,
             timezone: $this->timezone ?? Absent::Property,
-            withoutSeconds: $this->picksTime() && (! $this->hasSeconds || $this->minutesStep !== null) ?: Absent::Property,
+            withoutSeconds: $this->picksTime() && $this->leavesOutSeconds() ?: Absent::Property,
             withoutTime: $this->picksTime() ? Absent::Property : true,
             withoutTimezone: $this->hasTimezone ? Absent::Property : true,
         );
@@ -223,6 +224,12 @@ final class DateTimePicker extends Field
         ];
     }
 
+    public function messages(): array
+    {
+        // The format is the browser's, which says nothing to the user.
+        return ["{$this->name()}.date_format" => Catalog::current()->message('validation.date'), ...parent::messages()];
+    }
+
     public function rulesBeside(SubmittedForm $form): array
     {
         $rules = parent::rulesBeside($form);
@@ -243,7 +250,11 @@ final class DateTimePicker extends Field
 
     public function hydrate(mixed $value, Model $record): mixed
     {
-        return is_string($value) && ! $this->isDay() ? $this->onWire(Date::parse($value)) : $value;
+        return match (true) {
+            $value instanceof DateTimeInterface => $this->isDay() ? $value->format('Y-m-d') : $this->onWire(Date::instance($value)),
+            is_string($value) && ! $this->isDay() => $this->onWire(Date::parse($value)),
+            default => $value,
+        };
     }
 
     public function dehydrate(mixed $value): mixed
@@ -268,7 +279,7 @@ final class DateTimePicker extends Field
     {
         return array_keys(array_filter([
             "needs a date from the model: cast it to 'datetime' or 'date'." => ! ModelCast::isDate($this->cast()),
-            "has the time zone [{$this->timezone}], which isn't in the IANA database." => $this->timezone !== null && ! in_array($this->timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true),
+            "has the time zone [{$this->timezone}], which isn't in the IANA database." => $this->timezone !== null && ! Timezone::isKnown($this->timezone),
             'picks a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && ! $this->picksTime(),
             'picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.' => $this->timezone !== null && $this->picksTime() && ! $this->hasTimezone,
             'picks a date alone, which has no minutes and no time zone: drop `minutesStep()` and `withoutTimezone()`.' => ! $this->picksTime() && ($this->minutesStep !== null || ! $this->hasTimezone),
@@ -295,7 +306,8 @@ final class DateTimePicker extends Field
 
     private function isDay(): bool
     {
-        return ModelCast::isDay($this->cast());
+        // An input's type tells no day from a time.
+        return ModelCast::isDay($this->cast()) || ! $this->hasTime && $this->isInput();
     }
 
     private function onWire(CarbonInterface $moment): string
@@ -312,11 +324,11 @@ final class DateTimePicker extends Field
     {
         $moment = Date::parse($value, 'UTC');
 
-        return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? config()->string('app.timezone')) : $moment;
+        return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? Timezone::current()) : $moment;
     }
 
     /**
-     * @param  Column<Model, DateTimeInterface>  $column
+     * @param  Column<Model|Input, DateTimeInterface>  $column
      * @param  Closure(int): bool  $holds
      */
     private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self
@@ -342,7 +354,7 @@ final class DateTimePicker extends Field
 
     private function order(string $value, RelativeDate $date): int
     {
-        $now = Date::now($this->timezone ?? config()->string('app.timezone'));
+        $now = Date::now($this->timezone ?? Timezone::current());
         $isDay = ! $this->picksTime();
         if ($isDay || $date === RelativeDate::Today) {
             $order = $this->shown($value)->format('Y-m-d') <=> $now->format('Y-m-d');

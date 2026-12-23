@@ -11,8 +11,9 @@ use App\Admin\TagResource;
 use App\Models\User;
 use Halogen\Declarations;
 use Halogen\Form\Form;
+use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
-use Halogen\Http\ListTable;
+use Halogen\Http\ListTables;
 use Halogen\Http\ResourceSchema;
 use Halogen\Resource;
 use Halogen\Table\Table;
@@ -75,13 +76,13 @@ it('builds what its preview shows', function (string $file, string $id) {
     $sample = sample($file, $id);
     $resource = new SampleResource($sample);
     if ($sample instanceof Form) {
-        expect(decoded($sample->toSchema($sample->fields, app(FormChoices::class)->grant())))->toEqual($expected['form'] ?? $expected['resource']['form'] ?? null);
+        expect(decoded($sample->toSchema(app(ActionSchema::class)->form($resource, $sample->fields, null), app(FormChoices::class)->grant())))->toEqual($expected['form'] ?? $expected['resource']['form'] ?? null);
 
         return;
     }
 
     /** @var array{table: array<string, mixed>} $schema */
-    $schema = decoded((new ResourceSchema)->of($resource, [], new ListTable($sample->columns, $sample->filters, null, null)));
+    $schema = decoded(app(ResourceSchema::class)->of($resource, app(ActionSchema::class)->form($resource, [], null), app(ListTables::class)->of($resource)));
     // Each list edits and deletes its records until a builder places the actions (T78.13).
     $placed = ['recordActions' => [], 'toolbarActions' => [], 'headerActions' => []];
     expect([...$schema['table'], ...$placed])->toEqual([...$expected['resource']['table'] ?? [], ...$placed]);

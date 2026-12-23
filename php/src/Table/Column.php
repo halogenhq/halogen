@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\BuiltinColumn;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\ColumnBase;
-use Halogen\Support\Name;
+use Halogen\Schema\ContainerSize;
 use Illuminate\Database\Eloquent\Model;
 
 abstract class Column
@@ -23,7 +26,10 @@ abstract class Column
     /** Whether the list's search looks in the column. */
     public protected(set) bool $isSearchable = false;
 
-    public private(set) bool $isSortable = false;
+    public protected(set) bool $isSortable = false;
+
+    /** @internal */
+    public private(set) bool $isHidden = false;
 
     /** @internal */
     public private(set) bool $isToggledHidden = false;
@@ -34,8 +40,14 @@ abstract class Column
 
     protected ?Alignment $alignment = null;
 
-    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed> $column */
-    final protected function __construct(public readonly ModelColumn|RelatedColumn $column) {}
+    private ?string $width = null;
+
+    private ?ContainerSize $visibleFrom = null;
+
+    private ?string $headerTooltip = null;
+
+    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed $column */
+    final protected function __construct(public readonly ModelColumn|RelatedColumn|Aggregate|Computed $column) {}
 
     /** @return list<ValueKind> */
     abstract public function accepts(): array;
@@ -49,12 +61,59 @@ abstract class Column
         return $this->column instanceof RelatedColumn ? "{$this->column->relation()}__{$this->column->name()}" : $this->column->name();
     }
 
+    /**
+     * The columns that a sort by this one orders by, in turn.
+     *
+     * @internal
+     *
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate>
+     */
+    public function sortColumns(): array
+    {
+        return $this->isSortable && ! $this->column instanceof Computed ? [$this->column] : [];
+    }
+
+    /**
+     * The columns that the list's search looks in for this one.
+     *
+     * @internal
+     *
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    public function searchColumns(): array
+    {
+        return $this->isSearchable && ! $this->column instanceof Computed && ! $this->column instanceof Aggregate ? [$this->column] : [];
+    }
+
+    /**
+     * What the column's setters contradict.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function problems(): array
+    {
+        return array_keys(array_filter([
+            "can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy()." => $this->isSortable && $this->column instanceof Computed && $this->sortColumns() === [],
+            "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
+            "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
+            "can't be sortable(). Of what the database computes, a list sorts by a count alone." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function !== AggregateFunction::Count,
+        ]));
+    }
+
     /** Replaces the label that the column's name gives. */
     public function label(string $label): static
     {
         $this->label = $label;
 
         return $this;
+    }
+
+    /** @internal */
+    public function shownLabel(): string
+    {
+        return $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name());
     }
 
     /** The user sorts the list by the column. A related record's needs a relation to one. */
@@ -88,29 +147,51 @@ abstract class Column
         return $this;
     }
 
-    /**
-     * What the column asks for that it can't have, for the boot check.
-     *
-     * @internal
-     *
-     * @return list<string>
-     */
-    public function problems(): array
+    /** The CSS width, as in `40%` or `12rem`. */
+    public function width(string $width): static
     {
-        return [];
+        $this->width = $width;
+
+        return $this;
+    }
+
+    /** Hides the column while the table is narrower. */
+    public function visibleFrom(ContainerSize $size): static
+    {
+        $this->visibleFrom = $size;
+
+        return $this;
+    }
+
+    public function headerTooltip(string $tooltip): static
+    {
+        $this->headerTooltip = $tooltip;
+
+        return $this;
+    }
+
+    /** Leaves the column out for everyone, and out of the list's search, sort and filters. */
+    public function hidden(): static
+    {
+        $this->isHidden = true;
+
+        return $this;
     }
 
     protected function base(CardRole|Absent $card): ColumnBase
     {
         return new ColumnBase(
-            $this->label ?? (new Name($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()))->label(),
+            $this->shownLabel(),
             $this->name(),
             searchable: $this->isSearchable,
             sortable: $this->isSortable,
             toggleable: $this->isToggleable,
             alignment: $this->alignment ?? Absent::Property,
             card: $card,
+            headerTooltip: $this->headerTooltip ?? Absent::Property,
             toggledHiddenByDefault: $this->isToggledHidden ? true : Absent::Property,
+            visibleFrom: $this->visibleFrom ?? Absent::Property,
+            width: $this->width ?? Absent::Property,
         );
     }
 
@@ -126,7 +207,7 @@ abstract class Column
      */
     protected function byValue(array $shown, callable $make): array|Absent
     {
-        $cast = $this->column instanceof RelatedColumn ? null : ModelCast::of(new ($this->column->model()), $this->column->name());
+        $cast = $this->column instanceof ModelColumn ? $this->column->cast() : null;
         $kind = $cast === null ? null : ValueKind::ofCast($cast);
         $values = array_map(fn (int|string $key): mixed => match ($kind) {
             ValueKind::Boolean => (bool) $key,

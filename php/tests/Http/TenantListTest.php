@@ -154,3 +154,17 @@ it("answers a list's routes under the tenant's URL alone", function (string $slu
     }
     expect(count($theirs))->toBe(($slug === 'tags' ? Tag::query()->whereNotNull('parent_id') : Article::query())->count());
 })->with([['articles', 'issue_id', 'issue'], ['tags', 'parent_id', 'parent']]);
+
+it("shows, counts and searches the open tenant's records alone in a list that the tenants share", function () {
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs($editor = editor($forge, $anvil));
+    written('articles', $forge, $editor);
+    Article::query()->create(['issue_id' => issue($anvil, 'Autumn')->id, 'author_id' => $editor->id, 'title' => 'Embargoed']);
+
+    foreach (['forge' => ['Rust one', 'Rust two'], 'anvil' => ['Embargoed']] as $tenant => $titles) {
+        $rows = (array) data_get(wire(propsOf(get("/newsroom/{$tenant}/staff?sort=-articles_count"), 'ResourcesIndexProps')), 'records.data');
+        expect(data_get($rows, '0.articles__title'))->toBe($titles)->and(data_get($rows, '0.articles_count'))->toBe(count($titles));
+    }
+    expect(listed('/newsroom/forge/staff?search=embargoed'))->toBe([])
+        ->and(listed('/newsroom/anvil/staff?search=embargoed'))->toBe([$editor->id]);
+});

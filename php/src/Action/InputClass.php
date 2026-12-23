@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Action;
+
+use BackedEnum;
+use DateTime;
+use DateTimeImmutable;
+use DateTimeInterface;
+use Halogen\Eloquent\Column;
+use Halogen\Form\Field;
+use Illuminate\Support\Facades\Date;
+use LogicException;
+use ReflectionClass;
+use ReflectionNamedType;
+use ReflectionParameter;
+
+/**
+ * What the constructor of an action's input takes, which types the fields of its modal.
+ *
+ * @internal
+ */
+final class InputClass
+{
+    /**
+     * The cast that a model would give a property of the type, or null where the type doesn't tell.
+     *
+     * @param  class-string<Input>  $input
+     */
+    public static function castOf(string $input, string $name): ?string
+    {
+        $type = self::typeOf(self::parameters($input)[$name] ?? null);
+
+        return match (true) {
+            $type === null => null,
+            is_a($type, DateTimeInterface::class, true) => 'datetime',
+            is_a($type, BackedEnum::class, true) => $type,
+            default => ['string' => 'string', 'int' => 'integer', 'float' => 'float', 'bool' => 'boolean', 'array' => 'array'][$type] ?? null,
+        };
+    }
+
+    /**
+     * @template TInput of Input
+     *
+     * @param  class-string<TInput>  $input
+     * @param  array<string, mixed>  $values
+     * @return TInput
+     */
+    public static function make(string $input, array $values): Input
+    {
+        $arguments = [];
+        foreach (self::parameters($input) as $name => $parameter) {
+            $value = $values[$name] ?? null;
+            if ($value === null && $parameter->isDefaultValueAvailable()) {
+                continue;
+            }
+            if ($value === null && ! $parameter->allowsNull()) {
+                $value = self::typeOf($parameter) === 'string' ? '' : throw new LogicException("{$input} takes a \${$name}, and its modal gave none. Let it be null, or give it a default.");
+            }
+            $arguments[$name] = $value === null ? null : self::cast($value, self::typeOf($parameter));
+        }
+
+        return new $input(...$arguments);
+    }
+
+    /**
+     * What a modal starts from, by field.
+     *
+     * @return array<string, mixed>
+     */
+    public static function values(Input $input): array
+    {
+        $values = [];
+        foreach (array_keys(self::parameters($input::class)) as $name) {
+            $values[$name] = self::wire($input->{$name});
+        }
+
+        return $values;
+    }
+
+    public static function wire(mixed $value): mixed
+    {
+        return match (true) {
+            $value instanceof BackedEnum => $value->value,
+            $value instanceof DateTimeInterface => Date::instance($value)->toJSON(),
+            default => $value,
+        };
+    }
+
+    /**
+     * A field's value as the input's parameter of its name holds it.
+     *
+     * @param  class-string<Input>  $input
+     */
+    public static function held(string $input, string $name, mixed $value): mixed
+    {
+        return $value === null ? null : self::cast($value, self::typeOf(self::parameters($input)[$name] ?? null));
+    }
+
+    /**
+     * What keeps the fields from filling the input.
+     *
+     * @param  class-string<Input>  $input
+     * @param  list<Field>  $fields
+     * @param  string|null  $selected  The parameter that takes the ticked rows.
+     * @return list<string>
+     */
+    public static function problems(string $input, array $fields, ?string $selected = null): array
+    {
+        $parameters = self::parameters($input);
+        // What `input()` names is for the modal's own rules, and the action has no part of it.
+        $fields = array_values(array_filter($fields, fn (Field $field): bool => ! $field->column instanceof Column || ! $field->column->isInput));
+        $names = array_map(fn (Field $field): string => $field->name(), $fields);
+        $problems = array_map(
+            fn (string $name): string => "[{$name}] has no parameter of the constructor of {$input}.",
+            array_values(array_diff($names, array_keys($parameters))),
+        );
+        if ($selected !== null && self::typeOf($parameters[$selected] ?? null) !== 'array') {
+            $problems[] = "{$input} takes the ticked rows as \${$selected}, which needs to be an array.";
+        }
+        if (in_array($selected, $names, true)) {
+            $problems[] = "[{$selected}] takes the ticked rows: remove its field from the modal.";
+        }
+        foreach ($parameters as $name => $parameter) {
+            $field = array_find($fields, fn (Field $field): bool => $field->name() === $name);
+            if (! $parameter->isPromoted() || ! $parameter->getDeclaringClass()?->getProperty($name)->isPublic()) {
+                $problems[] = "{$input} takes \${$name}, which is no public property that the constructor promotes.";
+            } elseif ($field === null && $name !== $selected && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
+                $problems[] = "{$input} takes a \${$name}, and the modal has no field of it. Let it be null, or give it a default.";
+            } elseif ($field !== null && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable() && self::typeOf($parameter) !== 'string' && $field->mayBeMissing()) {
+                $problems[] = "[{$name}] may have no value, and {$input} takes no null for it. Let it be null, give it a default, or make the field `required()`.";
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  class-string<Input>  $input
+     * @return array<string, ReflectionParameter>
+     */
+    private static function parameters(string $input): array
+    {
+        $parameters = (new ReflectionClass($input))->getConstructor()?->getParameters() ?? [];
+
+        return array_combine(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters), $parameters);
+    }
+
+    private static function typeOf(?ReflectionParameter $parameter): ?string
+    {
+        $type = $parameter?->getType();
+
+        return $type instanceof ReflectionNamedType ? $type->getName() : null;
+    }
+
+    private static function cast(mixed $value, ?string $type): mixed
+    {
+        if ($type !== null && is_a($type, DateTimeInterface::class, true) && ($value instanceof DateTimeInterface || is_string($value))) {
+            $date = $value instanceof DateTimeInterface ? $value : Date::parse($value);
+
+            return match (true) {
+                is_a($date, $type) => $date,
+                is_a($type, DateTime::class, true), is_a($type, DateTimeImmutable::class, true) => $type::createFromInterface($date),
+                default => $date,
+            };
+        }
+        if ($type !== null && is_a($type, BackedEnum::class, true) && (is_int($value) || is_string($value))) {
+            return $type::from($value);
+        }
+
+        return match (true) {
+            ! is_scalar($value) => $value,
+            $type === 'int' => (int) $value,
+            $type === 'float' => (float) $value,
+            $type === 'bool' => (bool) $value,
+            $type === 'string' => (string) $value,
+            default => $value,
+        };
+    }
+}

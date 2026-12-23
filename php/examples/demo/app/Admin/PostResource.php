@@ -4,11 +4,26 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\ChangeAuthor;
+use App\Admin\Actions\CopyCategoryToSelected;
+use App\Admin\Actions\Feature;
+use App\Admin\Actions\Publish;
+use App\Admin\Actions\PublishNow;
+use App\Admin\Actions\PublishSelected;
+use App\Admin\Actions\SubmitForReview;
+use App\Admin\Actions\SyncPartnerFeed;
+use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Tag;
 use App\Models\User;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -16,23 +31,35 @@ use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\FileUpload;
+use Halogen\Form\Flex;
 use Halogen\Form\Form;
+use Halogen\Form\Grid;
+use Halogen\Form\Group;
+use Halogen\Form\Markdown;
 use Halogen\Form\Radio;
+use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
-use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
+use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Derive;
+use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\Width;
+use Halogen\Table\DateFilter;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sort;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -42,7 +69,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use SortDirection;
 
 use function Halogen\Form\field;
 
@@ -88,91 +114,100 @@ final class PostResource extends Resource
         $reviewer = new Columns(User::class);
 
         return Form::make([
-            Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
-            TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
-            ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
-            Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
-            Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
-            Select::make($post->subcategory_id)
-                ->label(__('Subcategory'))
-                ->nullable()
-                ->optionsUsing($this->subcategories(...), $post->category_id)
-                ->editableFor('filePosts'),
-            Select::relationship($post->reviewer->name)
-                ->label(__('Reviewer'))
-                ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
-                ->searchableColumns($reviewer->name, $reviewer->email)
-                ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
-                ->editableFor('assignReviewer')
-                ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
-            Textarea::make($post->excerpt)
-                ->rows(3)
-                ->autosize()
-                ->nullable()
-                ->maxLength(500)
-                ->requiredIf($post->stage, Stage::Ready)
-                ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
-                ->belowContent(Slot::characterCount())
-                ->columnSpanFull(),
-            // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
-            // cover slot is 16:9 and 640 pixels wide.
-            FileUpload::make($post->cover)
-                ->image()
-                ->disk('local')
-                ->directory('covers')
-                ->acceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
-                ->maxSize(2_048)
-                ->imageAspectRatio('16:9')
-                ->imageDimensions(minWidth: 640)
-                ->columnSpanFull(),
-            Checkbox::make($post->cover_licensed)
-                ->label(__('Licensed cover'))
-                ->helperText(__('The magazine holds the rights to this cover.'))
-                ->accepted()
-                ->visibleWhen(field($post->cover)->filled()),
-            TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
-            TextInput::make($post->fee)
-                ->money('VND')
-                ->minValue(0)
-                ->helperText(__('What the magazine pays a freelance writer.'))
-                ->visibleFor('viewFee'),
-            Toggle::make($post->published)
-                ->onIcon(Icon::Eye)
-                ->offIcon(Icon::EyeOff)
-                ->onColor(Color::Success)
-                ->editableFor('publishPosts'),
-            DateTimePicker::make($post->published_at)
-                ->minDate(Carbon::parse(self::FOUNDED_ON))
-                ->visibleWhen(field($post->published)->isTrue())
-                ->editableFor('publishPosts'),
-            DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
-            Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
-            Radio::boolean($post->comments_enabled)->label(__('Comments'))->default(true),
-            Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
-            TextInput::make($post->seo_title)
-                ->label(__('SEO title'))
-                ->deriveFrom($post->title, Derive::Copy)
-                ->nullable()
-                ->maxLength(255)
-                ->helperText(__('Follows the title until edited.')),
-            TextInput::make($post->canonical_url)
-                ->label(__('Canonical URL'))
-                ->url()
-                ->nullable()
-                ->disabled()
-                ->hint(__('Set on import'))
-                ->hintColor(Color::Info)
-                ->hintIcon(Icon::Lock)
-                ->hintIconTooltip(__('An imported post points search engines at the address where it first ran.')),
-        ]);
+            // Side by side once the form has 48 rem, which leaves the writing column a readable measure.
+            Flex::make()->from(ContainerSize::ThreeXl)->schema([
+                Section::make(__('Content'))->schema([
+                    Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
+                    TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
+                    Grid::make()->schema([
+                        ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
+                        Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
+                    ]),
+                    Grid::make()->schema([
+                        Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+                        Select::make($post->subcategory_id)
+                            ->label(__('Subcategory'))
+                            ->nullable()
+                            ->optionsUsing($this->subcategories(...), $post->category_id)
+                            ->editableFor('filePosts'),
+                    ]),
+                    Select::relationship($post->reviewer->name)
+                        ->label(__('Reviewer'))
+                        ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
+                        ->searchableColumns($reviewer->name, $reviewer->email)
+                        ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
+                        ->editableFor('assignReviewer')
+                        ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
+                    Textarea::make($post->excerpt)
+                        ->rows(3)
+                        ->autosize()
+                        ->nullable()
+                        ->maxLength(500)
+                        ->requiredIf($post->stage, Stage::Ready)
+                        ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                        ->belowContent(Slot::characterCount()),
+                    // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
+                    // cover slot is 16:9 and 640 pixels wide.
+                    FileUpload::make($post->cover)
+                        ->image()
+                        ->disk('local')
+                        ->directory('covers')
+                        ->acceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
+                        ->maxSize(2_048)
+                        ->imageAspectRatio('16:9')
+                        ->imageDimensions(minWidth: 640),
+                    Checkbox::make($post->cover_licensed)
+                        ->label(__('Licensed cover'))
+                        ->helperText(__('The magazine holds the rights to this cover.'))
+                        ->accepted()
+                        ->visibleWhen(field($post->cover)->filled()),
+                    TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+                    TextInput::make($post->fee)
+                        ->money('VND')
+                        ->minValue(0)
+                        ->helperText(__('What the magazine pays a freelance writer.'))
+                        ->visibleFor('viewFee'),
+                ]),
+                Group::make()->withoutGrow()->schema([
+                    Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->headerActions([PublishNow::class])->schema([
+                        Checkbox::make($post->published)->editableFor('publishPosts'),
+                        DateTimePicker::make($post->published_at)
+                            ->minDate(Carbon::parse(self::FOUNDED_ON))
+                            ->visibleWhen(field($post->published)->isTrue())
+                            ->editableFor('publishPosts'),
+                        DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
+                        Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
+                        Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
+                        Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
+                    ]),
+                    Section::make(__('Search engines'))->icon(Icon::Search)->compact()->collapsed()->schema([
+                        TextInput::make($post->seo_title)
+                            ->label(__('SEO title'))
+                            ->deriveFrom($post->title, Derive::Copy)
+                            ->nullable()
+                            ->maxLength(255)
+                            ->helperText(__('Follows the title until edited.')),
+                        TextInput::make($post->canonical_url)
+                            ->label(__('Canonical URL'))
+                            ->url()
+                            ->nullable()
+                            ->disabled()
+                            ->hint(Markdown::make(__('Set on **import**')))
+                            ->hintColor(Color::Info)
+                            ->hintIcon(Icon::Lock)
+                            ->hintIconTooltip(__('An imported post points search engines at the address where it first ran.')),
+                    ]),
+                ]),
+            ]),
+        ])->tableOfContents();
     }
 
     public function table(Columns $post): Table
     {
         return Table::make([
-            TextColumn::make($post->id)->label(__('ID'))->sortable()->searchable()->toggleableHiddenByDefault(),
-            TextColumn::make($post->title)->sortable()->searchable(),
-            TextColumn::make($post->slug)->searchable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->title)->description($post->excerpt)->sortable()->searchable(),
+            TextColumn::make($post->slug)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
             IconColumn::boolean($post->published)->alignment(Alignment::Center),
@@ -182,6 +217,7 @@ final class PostResource extends Resource
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
             // Covers are landscape, as the website crops them.
             ImageColumn::make($post->cover)->alt(__('Cover'))->disk('local')->imageWidth(48)->imageHeight(32)->toggleableHiddenByDefault(),
+            TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
             TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
             TernaryFilter::make($post->published),
@@ -189,14 +225,87 @@ final class PostResource extends Resource
                 ->placeholder(__('With or without a cover'))
                 ->trueLabel(__('With a cover'))
                 ->falseLabel(__('Without a cover')),
-            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
-            SelectFilter::relationship($post->user->name)->label(__('Author')),
+            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage'))->promoted(),
+            // Only a writer signs a post, and the desk plans the freelancers' apart.
+            SelectFilter::relationship($post->user->name)
+                ->label(__('Author'))
+                ->queryUsing(fn (Builder $staff) => $staff->whereIn('role', [Role::Author, Role::Contributor]))
+                ->optionLabelUsing(fn (User $writer): string => $writer->role === Role::Contributor ? __(':name (freelance)', ['name' => $writer->name]) : $writer->name),
             SelectFilter::relationship($post->category->name)
                 ->label(__('Category'))
                 ->preload()
                 ->emptyOption()
                 ->emptyOptionLabel(__('Uncategorized')),
-        ])->defaultSort($post->id, SortDirection::Descending);
+            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
+            DateFilter::make($post->submitted_at)->label(__('Submitted for review')),
+            TernaryFilter::query('has_comments')
+                ->label(__('Has comments'))
+                ->queryUsing(fn (Builder $query, bool $isAnswered) => $isAnswered ? $query->has('comments') : $query->doesntHave('comments')),
+        ])->tabs([
+            Tab::make('all')->label(__('All'))->icon(Icon::List),
+            Tab::make('needs_review')
+                ->label(__('No reviewer'))
+                ->icon(Icon::ScanEye)
+                ->filter($post->stage, Stage::InReview)
+                ->filter($post->reviewer_id, null)
+                ->badgeCount()
+                ->badgeColor(Color::Warning),
+            Tab::make('scheduled')
+                ->label(__('Scheduled'))
+                ->icon(Icon::Clock)
+                ->queryUsing(fn (Builder $query) => $query->where('published_at', '>', now()))
+                ->badgeCount(),
+        ])
+            // An editor finds a post by its text, its address or the subject of an issue that led with it.
+            ->searchable([$post->id, $post->slug, $post->excerpt, $post->content, $post->issues->subject])
+            // By stage, then the newest published.
+            ->defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])
+            ->filtersLayout(FiltersLayout::Modal)
+            ->filtersFormColumns(['default' => 1, 'sm' => 2, '3xl' => 3])
+            ->filtersFormWidth(Width::FourXl)
+            ->recordActions([
+                Publish::class,
+                SubmitForReview::class,
+                ActionGroup::make([
+                    ActionGroup::make([Feature::class, ChangeAuthor::class, CopyCategoryToSelected::class])->label(__('Editorial')),
+                    $this->openOriginal(),
+                    EditAction::make(),
+                    DeleteAction::make(),
+                ]),
+            ])
+            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()]);
+    }
+
+    public function indexHeaderActions(): array
+    {
+        return [
+            SyncPartnerFeed::class,
+            UrlAction::make('Tags')->label(__('Tags'))->url('tags')->visibleFor('viewAny', Tag::class),
+        ];
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
+    public function editHeaderActions(Columns $post): array
+    {
+        return [Publish::class, ChangeAuthor::class, $this->openOriginal(), DeleteAction::make()];
+    }
+
+    public function viewHeaderActions(Columns $post): array
+    {
+        return [Publish::class, ChangeAuthor::class, $this->openOriginal()];
+    }
+
+    /** A syndicated post keeps the address where it first ran. */
+    private function openOriginal(): UrlAction
+    {
+        return UrlAction::make('Open original')->label(__('Open original'))
+            ->icon(Icon::ExternalLink)
+            ->urlUsing(fn (Post $post): ?string => $post->canonical_url)
+            ->openUrlInNewTab();
     }
 
     /** Readers read about 200 words a minute, which estimates the time that no editor set. */

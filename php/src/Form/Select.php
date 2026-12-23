@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use BackedEnum;
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
@@ -80,7 +81,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Give it its `options()` or its `optionGroups()`.
      *
-     * @param  Column<Model, string|int|float|BackedEnum|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|int|float|BackedEnum|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function make(Column $column): self
     {
@@ -90,7 +91,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Offers the cases of the enum that the model casts the column to, with the icons that they have.
      *
-     * @param  Column<Model, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     * @param  Column<Model|Input, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
      */
     public static function enum(Column $column): self
     {
@@ -103,7 +104,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Offers yes and no.
      *
-     * @param  Column<Model, bool>  $column
+     * @param  Column<Model|Input, bool>  $column
      */
     public static function boolean(Column $column): self
     {
@@ -147,7 +148,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Offers the time zones of the IANA database, such as `Asia/Ho_Chi_Minh`.
      *
-     * @param  Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function timeZone(Column $column): self
     {
@@ -157,7 +158,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Offers the countries of ISO 3166-1, such as `VN`.
      *
-     * @param  Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function country(Column $column): self
     {
@@ -167,7 +168,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Offers the currencies of ISO 4217, such as `VND`.
      *
-     * @param  Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function currency(Column $column): self
     {
@@ -177,7 +178,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /**
      * Offers the languages of two letters, such as `vi`. Name others, such as `pt-BR`, with `only()`.
      *
-     * @param  Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function language(Column $column): self
     {
@@ -490,7 +491,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         );
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     private static function ofCodes(Column $column, CodeKind $kind): self
     {
         $field = new self($column);

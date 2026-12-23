@@ -6,6 +6,7 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Files\RecordFiles;
 use Halogen\Form\OfferedRecords;
+use Halogen\Http\ActionSchema;
 use Halogen\Http\Catalog;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
@@ -15,6 +16,7 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\StaleRecord;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -45,6 +47,7 @@ final readonly class OptionFormController
         private PanelResources $resources,
         private FormChoices $choices,
         private RelatedRecords $related,
+        private ActionSchema $actionSchema,
         private RecordForm $form,
         private RecordValues $values,
         private RecordWriter $writer,
@@ -60,13 +63,16 @@ final readonly class OptionFormController
         $form = $offered->createForm() ?? $related->resolveForm();
         $fields = $this->form->fields($related, null, $offered->createForm());
 
+        $schema = $form->toSchema($this->actionSchema->form($related, $fields, null), $this->choices->grant());
+
         return response()->json(new OptionForm(
             ...$this->files->ofForm($related, null, $fields, []),
-            form: $form->toSchema($fields, $this->choices->grant()),
+            form: $schema,
             heading: $this->heading('resources.pages.create.title', ['label' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, null),
             resource: $related->slug(),
             resourceUrl: $this->resources->url($related, 'index'),
+            iconNodes: IconDrawings::in($schema) ?? Absent::Property,
         ));
     }
 
@@ -84,13 +90,16 @@ final readonly class OptionFormController
         $fields = $this->form->fields($related, $record);
         $values = $this->values->form($related, $record, $fields);
 
+        $schema = $related->resolveForm()->toSchema($this->actionSchema->form($related, $fields, $record), $this->choices->grant());
+
         return response()->json(new OptionForm(
             ...$this->files->ofForm($related, $record, $fields, $values->attributes),
-            form: $related->resolveForm()->toSchema($fields, $this->choices->grant()),
+            form: $schema,
             heading: $this->heading('resources.pages.edit.title', ['title' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, $record),
             resource: $related->slug(),
             resourceUrl: $this->resources->url($related, 'index'),
+            iconNodes: IconDrawings::in($schema) ?? Absent::Property,
             // The page around the modal has a version of its own record, so this one sends none.
             record: new Map(array_diff_key($values->attributes, ['version' => true])),
             recordKey: $this->routeKey($record),

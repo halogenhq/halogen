@@ -26,8 +26,9 @@ use Docs\Subcategories;
 use Docs\Tenancy;
 use Docs\Users\Development\AppServiceProvider;
 use Halogen\Declarations;
+use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
-use Halogen\Http\ListTable;
+use Halogen\Http\ListTables;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceSchema;
 use Halogen\PanelProvider;
@@ -97,8 +98,8 @@ it('builds the page that the preview shows', function (string $class, string $id
     $scene = decoded(json_decode((string) file_get_contents(scene($id))));
     $resource = resource($class);
     $fields = app(RecordForm::class)->fields($resource, null);
-    $table = $resource->resolveTable();
-    $schema = decoded((new ResourceSchema)->of($resource, $fields, new ListTable($table->columns, $table->filters, null, null), app(FormChoices::class)->grant()));
+    $form = app(ActionSchema::class)->form($resource, $fields, null);
+    $schema = decoded(app(ResourceSchema::class)->of($resource, $form, app(ListTables::class)->of($resource), app(FormChoices::class)->grant()));
 
     expect($schema['form'])->toEqual($scene['form'] ?? $scene['resource']['form'] ?? null);
     if (isset($scene['resource'])) {

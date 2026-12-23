@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Http\RecordForm;
 use Halogen\Resource;
@@ -47,7 +48,7 @@ final class FormState
      *
      * @template TValue
      *
-     * @param  Column<Model, TValue>  $column
+     * @param  Column<Model|Input, TValue>  $column
      * @return TValue|null
      */
     public function get(Column $column): mixed
@@ -65,7 +66,7 @@ final class FormState
      *
      * @template TValue
      *
-     * @param  Column<Model, TValue>  $column
+     * @param  Column<Model|Input, TValue>  $column
      * @param  TValue|null  $value
      */
     public function set(Column $column, mixed $value): self
@@ -81,7 +82,7 @@ final class FormState
     /**
      * Narrows what a select offers. A save still takes any of the select's own options.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      * @param  array<string>  $options  Each option's label, by its value.
      */
     public function setOptions(Column $column, array $options): self
@@ -93,19 +94,19 @@ final class FormState
         )]);
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function setHidden(Column $column, bool $isHidden): self
     {
         return $this->change($column, ['hidden' => $isHidden]);
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function setDisabled(Column $column, bool $isDisabled): self
     {
         return $this->change($column, ['disabled' => $isDisabled]);
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public function setRequired(Column $column, bool $isRequired): self
     {
         return $this->change($column, ['required' => $isRequired]);
@@ -121,7 +122,7 @@ final class FormState
     }
 
     /**
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      * @param  array{disabled?: bool, hidden?: bool, options?: list<SelectOption>, required?: bool}  $change
      */
     private function change(Column $column, array $change): self

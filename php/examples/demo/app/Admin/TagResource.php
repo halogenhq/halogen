@@ -48,6 +48,7 @@ final class TagResource extends Resource
         return Table::make([
             TextColumn::make($tag->name)->sortable()->searchable(),
             TextColumn::make($tag->handle)->prefix('#')->copyable(),
+            TextColumn::count($tag->posts)->label(__('Posts'))->sortable(),
         ]);
     }
 }

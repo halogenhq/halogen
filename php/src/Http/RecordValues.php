@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use DateTimeInterface;
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Entries\Entry;
@@ -15,10 +17,13 @@ use Halogen\Form\Field;
 use Halogen\Form\Link;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
+use Halogen\Schema\CellState;
+use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -39,13 +44,24 @@ final readonly class RecordValues
      */
     public function row(Resource $resource, Model $record, array $columns): ResourceRecord
     {
-        $values = $this->attributes($record, array_map(
-            fn (Column $column): string => $column->column->name(),
-            array_values(array_filter($columns, fn (Column $column): bool => ! $column->column instanceof RelatedColumn)),
-        ));
+        $names = $cells = [];
         foreach ($columns as $column) {
-            if ($column->column instanceof RelatedColumn) {
-                $values[$column->name()] = $this->related($record, $column->column);
+            $names[] = $column->column instanceof ModelColumn ? $column->name() : null;
+            $names[] = $column instanceof TextColumn ? $column->description?->name() : null;
+        }
+        $values = $this->attributes($record, array_values(array_filter($names, is_string(...))));
+        foreach ($columns as $column) {
+            $source = $column->column;
+            if (! $source instanceof ModelColumn) {
+                $values[$column->name()] = match (true) {
+                    $source instanceof RelatedColumn => $this->related($record, $source),
+                    $source instanceof Aggregate => $source->read($record),
+                    default => $this->computed(($source->state)($record)),
+                };
+            }
+            $url = $column instanceof TextColumn && $column->url !== null ? ($column->url)($record) : null;
+            if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
+                $cells[$column->name()] = new CellState(url: $url);
             }
         }
 
@@ -56,7 +72,7 @@ final readonly class RecordValues
             }
         }
 
-        return $this->record($resource, $record, $values);
+        return $this->record($resource, $record, $values, $cells);
     }
 
     /**
@@ -144,13 +160,14 @@ final readonly class RecordValues
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $values
+     * @param  array<string, CellState>  $cells
      */
-    private function record(Resource $resource, Model $record, array $values): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = []): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
 
-        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property);
+        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells));
     }
 
     /**
@@ -175,7 +192,7 @@ final readonly class RecordValues
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
-    private function hydrate(Model $record, array $fields, array $values): array
+    public function hydrate(Model $record, array $fields, array $values): array
     {
         $hydrated = [];
         foreach ($fields as $field) {
@@ -187,12 +204,21 @@ final readonly class RecordValues
         return $hydrated;
     }
 
+    private function computed(mixed $value): mixed
+    {
+        return match (true) {
+            is_int($value) => RecordKey::of($value),
+            $value instanceof DateTimeInterface => Date::instance($value)->toJSON(),
+            default => $value,
+        };
+    }
+
     /**
      * @param  list<Field>  $fields
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
-    private function encode(array $fields, array $values): array
+    public function encode(array $fields, array $values): array
     {
         foreach ($fields as $field) {
             if (array_key_exists($field->name(), $values)) {

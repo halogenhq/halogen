@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Action\BoundAction;
 use Halogen\Notification;
 use Halogen\Schema\Outcome;
 use Halogen\Schema\Status;
@@ -19,34 +20,76 @@ final class BulkOutcome
 
     private const int GIVEN_REASONS = 3;
 
-    private int $succeeded = 0;
+    /** @var list<array{key: string, title: string|null}> */
+    private array $succeeded = [];
 
-    /** @var list<array{outcome: Outcome, reason: string|null, title: string|null}> */
+    /** @var list<array{key: string, outcome: Outcome, reason: string|null, title: string|null}> */
     private array $left = [];
 
-    public function succeed(): void
+    public function __construct(private readonly BoundAction $action) {}
+
+    public function succeed(string $key, ?string $title): void
     {
-        $this->succeeded++;
+        $this->succeeded[] = ['key' => $key, 'title' => $title];
     }
 
-    /** @param Outcome::Rejected|Outcome::Failed $outcome */
-    public function leave(Outcome $outcome, ?string $title = null, ?string $reason = null): void
+    /** @param Outcome::Rejected|Outcome::Failed|Outcome::NotAttempted $outcome */
+    public function leave(Outcome $outcome, string $key, ?string $title = null, ?string $reason = null): void
     {
-        $this->left[] = ['outcome' => $outcome, 'reason' => $reason === null || $reason === '' ? null : rtrim($reason, '.'), 'title' => $title];
+        $this->left[] = ['key' => $key, 'outcome' => $outcome, 'reason' => $reason === null || $reason === '' ? null : rtrim($reason, '.'), 'title' => $title];
+    }
+
+    public function hasFailed(): bool
+    {
+        return $this->failure() !== null;
+    }
+
+    /**
+     * Counts the records that a failure rolled back, and those that the run never reached, as not attempted for its reason.
+     *
+     * @param  list<string>  $keys
+     */
+    public function undo(array $keys): void
+    {
+        $reason = $this->failure()['reason'] ?? null;
+        $titles = array_column($this->succeeded, 'title', 'key');
+        $this->succeeded = [];
+        foreach (array_diff($keys, array_column($this->left, 'key')) as $key) {
+            $this->leave(Outcome::NotAttempted, $key, $titles[$key] ?? null, $reason);
+        }
     }
 
     public function toast(): Notification
     {
-        $catalog = Catalog::current();
         $skipped = count($this->left);
-        $toast = Notification::make($catalog->message($skipped === 0 ? 'bulk_actions.deleted' : 'bulk_actions.deleted_and_skipped', ['deleted' => $this->succeeded, 'skipped' => $skipped]))
-            ->status(match (true) {
-                $skipped === 0 => Status::Success,
-                $this->succeeded === 0 => Status::Danger,
-                default => Status::Warning,
-            });
+        $toast = Notification::make($this->title($skipped))->status(match (true) {
+            $skipped === 0 => Status::Success,
+            $this->succeeded === [] => Status::Danger,
+            default => Status::Warning,
+        });
 
         return $skipped === 0 ? $toast : $toast->body(implode(' ', array_map($this->sentence(...), $this->groups())));
+    }
+
+    private function title(int $skipped): string
+    {
+        $own = $this->action->own();
+        $written = $skipped === 0 ? $own?->successNotificationTitle : $own?->failureNotificationTitle;
+        $key = $this->action->isBuiltin('delete') ? 'bulk_actions.deleted' : 'bulk_actions.ran';
+        $done = count($this->succeeded);
+
+        return $written ?? Catalog::current()->message($skipped === 0 ? $key : "{$key}_and_skipped", [
+            'label' => $this->action->label(),
+            'count' => $done,
+            'deleted' => $done,
+            'skipped' => $skipped,
+        ]);
+    }
+
+    /** @return array{key: string, outcome: Outcome, reason: string|null, title: string|null}|null */
+    private function failure(): ?array
+    {
+        return array_find($this->left, fn (array $one): bool => $one['outcome'] === Outcome::Failed);
     }
 
     /**
@@ -71,7 +114,11 @@ final class BulkOutcome
     /** @param array{outcome: Outcome, reason: string|null, titles: list<string|null>} $group */
     private function sentence(array $group): string
     {
-        $key = $group['outcome'] === Outcome::Failed ? 'bulk_actions.failed' : 'bulk_actions.skipped';
+        $key = match ($group['outcome']) {
+            Outcome::Failed => 'bulk_actions.failed',
+            Outcome::NotAttempted => 'bulk_actions.not_attempted',
+            default => 'bulk_actions.skipped',
+        };
         $records = $this->named($group['titles']);
 
         return $group['reason'] === null

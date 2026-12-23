@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
@@ -27,7 +28,7 @@ final class Toggle extends Field
 
     private bool $isInline = true;
 
-    /** @param Column<Model, bool> $column */
+    /** @param Column<Model|Input, bool> $column */
     public static function make(Column $column): self
     {
         return new self($column);
