@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Admin\CustomerResource;
+use App\Enums\OrderStatus;
+use App\Enums\ProductStatus;
+use App\Enums\Role;
+use App\Mail\OrderConfirmation;
+use App\Models\Category;
+use App\Models\Coupon;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Redemption;
+use App\Models\Store;
+use App\Models\Supplier;
+use App\Models\User;
+use Docs\Authorization;
+use Docs\Hooks;
+use Docs\Installation\AdminPanelProvider;
+use Docs\Labels;
+use Docs\Policies;
+use Docs\Resources;
+use Docs\Subcategories;
+use Docs\Tenancy;
+use Docs\Users\Development\AppServiceProvider;
+use Halogen\Declarations;
+use Halogen\Http\FormChoices;
+use Halogen\Http\ListTable;
+use Halogen\Http\RecordForm;
+use Halogen\Http\ResourceSchema;
+use Halogen\PanelProvider;
+use Halogen\Resource;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\ServiceProvider;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+use function Pest\Laravel\actingAs;
+
+// The samples of docs/app, which are classes rather than one form or table.
+
+/** @return \Halogen\Resource<*> */
+function resource(string $class): Resource
+{
+    /** @var \Halogen\Resource<*> */
+    return app()->make($class);
+}
+
+beforeEach(function () {
+    Gate::policy(Customer::class, Policies\CustomerPolicy::class);
+    Gate::policy(Order::class, Policies\OrderPolicy::class);
+    Gate::policy(Product::class, Policies\ProductPolicy::class);
+    Gate::policy(User::class, Policies\UserPolicy::class);
+    foreach ([Coupon::class, Redemption::class, Supplier::class] as $model) {
+        Gate::policy($model, Policies\StorePolicy::class);
+    }
+});
+
+/** @var list<class-string<\Halogen\Resource<*>>> $classes */
+$classes = [
+    Authorization\CustomerResource::class,
+    Authorization\OrderResource::class,
+    Authorization\ProductResource::class,
+    Hooks\CategoryResource::class,
+    Hooks\CustomerResource::class,
+    Hooks\Extra\OrderResource::class,
+    Hooks\Fill\OrderResource::class,
+    Hooks\OrderResource::class,
+    Hooks\ProductResource::class,
+    Labels\UserResource::class,
+    Resources\CustomerResource::class,
+];
+
+it('declares what a panel can serve', function (string $class) {
+    $resource = resource($class);
+    app(Declarations::class)->checkWithSchema($resource->model() === Customer::class ? [$resource] : [$resource, new CustomerResource]);
+
+    expect($resource->model())->toBeString();
+})->with($classes);
+
+it('declares what a panel with stores can serve', function () {
+    app(Declarations::class)->checkWithSchema([
+        new Tenancy\CouponResource, new Tenancy\RedemptionResource, new Tenancy\SupplierResource, new Tenancy\CategoryResource,
+    ], Store::class);
+
+    expect((new Tenancy\AdminPanelProvider(app()))->panel()->definition()->tenant)->toBe(Store::class);
+});
+
+it('builds the page that the preview shows', function (string $class, string $id) {
+    actingAs(member(Role::Staff))->get('/admin/orders');
+    /** @var array{resource?: array{form: mixed, table: array<string, mixed>}, form?: mixed} $scene */
+    $scene = decoded(json_decode((string) file_get_contents(scene($id))));
+    $resource = resource($class);
+    $fields = app(RecordForm::class)->fields($resource, null);
+    $table = $resource->resolveTable();
+    $schema = decoded((new ResourceSchema)->of($resource, $fields, new ListTable($table->columns, $table->filters, null, null), app(FormChoices::class)->grant()));
+
+    expect($schema['form'])->toEqual($scene['form'] ?? $scene['resource']['form'] ?? null);
+    if (isset($scene['resource'])) {
+        expect($schema)->toMatchArray(array_diff_key($scene['resource'], array_flip(['table', 'formActionsAreSticky'])))
+            ->and(data_get($schema, 'table.columns'))->toEqual($scene['resource']['table']['columns']);
+    }
+})->with([
+    [Authorization\OrderResource::class, 'users-and-access/authorization/field-authorization-1'],
+    [Hooks\Fill\OrderResource::class, 'resources/lifecycle-hooks/4'],
+    [Labels\UserResource::class, 'resources/labels-and-urls/1'],
+]);
+
+it('keeps a customer whose order has to ship', function () {
+    $customer = Customer::query()->whereRelation('orders', 'status', OrderStatus::Pending)->firstOrFail();
+
+    expect(fn () => (new Hooks\CustomerResource)->beforeDelete($customer))->toThrow(ConflictHttpException::class, 'Ship or cancel them first.');
+});
+
+it('dates a shipment', function () {
+    $orders = new Hooks\OrderResource;
+
+    expect($orders->mutateBeforeCreate(['status' => 'shipped', 'shipped_at' => null])['shipped_at'])->not->toBeNull()
+        ->and($orders->mutateBeforeCreate(['status' => 'shipped', 'shipped_at' => '2026-12-01'])['shipped_at'])->toBe('2026-12-01')
+        ->and($orders->mutateBeforeCreate(['status' => 'shipped']))->not->toHaveKey('shipped_at')
+        ->and($orders->mutateBeforeCreate(['status' => 'pending', 'shipped_at' => null])['shipped_at'])->toBeNull();
+});
+
+it('suggests when an order without a time was shipped', function () {
+    $order = Order::query()->where('status', OrderStatus::Shipped)->firstOrFail();
+
+    expect((new Hooks\Fill\OrderResource)->mutateBeforeFill($order, ['shipped_at' => null])['shipped_at'])->toEqual($order->placed_at);
+});
+
+it('emails the customer a confirmation, unless the form says not to', function (bool $isSent) {
+    Mail::fake();
+    request()->merge(['send_confirmation' => $isSent]);
+    $order = Order::query()->whereHas('customer')->firstOrFail();
+
+    (new Hooks\Extra\OrderResource)->afterCreate($order);
+
+    $isSent ? Mail::assertQueued(OrderConfirmation::class, $order->customer->email ?? '') : Mail::assertNothingQueued();
+})->with([true, false]);
+
+it('waits for the menu to publish, and reloads it', function () {
+    Cache::put('storefront.menu', 'old');
+    $categories = new Hooks\CategoryResource;
+    $categories->afterSave(new Category);
+    expect(Cache::has('storefront.menu'))->toBeFalse();
+
+    Cache::put('storefront.publishing', true);
+    expect(fn () => $categories->beforeSave(new Category))->toThrow(ConflictHttpException::class);
+});
+
+it('keeps the archived products from the staff', function (Role $role, bool $isSeen) {
+    Product::query()->firstOrFail()->forceFill(['status' => ProductStatus::Archived, 'stock' => 3])->save();
+    $archived = fn (): bool => (new Authorization\ProductResource)->scopedQuery()->where('status', ProductStatus::Archived)->exists();
+
+    $low = Product::query()->where('stock', '<', 10)->unless($isSeen, fn (Builder $query) => $query->whereNot('status', ProductStatus::Archived));
+    actingAs(member($role));
+
+    expect($archived())->toBe($isSeen)
+        ->and((new Policies\ViewsProduct)->view(member($role), Product::query()->where('status', ProductStatus::Archived)->firstOrFail()))->toBe($isSeen)
+        ->and((new Authorization\Stock(new Authorization\ProductResource))->runningOut())->toBe($low->count());
+})->with([[Role::Admin, true], [Role::Staff, false]]);
+
+it('decides who opens the panel', function (string $provider, bool $admin, bool $staff) {
+    /** @var class-string<ServiceProvider> $provider */
+    $rule = new $provider(app());
+    if ($rule instanceof PanelProvider) {
+        $rule->register();
+        $rule->callBootingCallbacks();
+    } else {
+        app()->register($rule);
+    }
+    $ability = Gate::has('open-admin') ? 'open-admin' : 'view-panel';
+
+    expect(Gate::forUser(member(Role::Admin))->allows($ability))->toBe($admin)
+        ->and(Gate::forUser(member(Role::Staff))->allows($ability))->toBe($staff);
+})->with([
+    [AdminPanelProvider::class, true, false],
+    [Docs\Installation\Generated\AdminPanelProvider::class, true, true],
+    [AppServiceProvider::class, true, true],
+    [Docs\Users\Refusal\AppServiceProvider::class, true, false],
+    [Docs\Users\Team\AppServiceProvider::class, true, true],
+]);
+
+it('gives each user their stores', function () {
+    $create = fn (string $name): Store => tap((new Store)->forceFill(['name' => $name, 'slug' => strtolower($name)]), fn (Model $store) => $store->save());
+    $home = $create('Home');
+    $audio = $create('Audio');
+    $user = Tenancy\Choosing\User::query()->findOrFail(member(Role::Staff)->id);
+    $user->stores()->attach($home);
+
+    expect($user->panelTenants()->pluck('name')->all())->toBe(['Home'])
+        ->and($user->canAccessTenant($home))->toBeTrue()
+        ->and($user->canAccessTenant($audio))->toBeFalse();
+
+    $admin = Tenancy\Choosing\User::query()->findOrFail(member(Role::Admin)->id);
+    expect($admin->panelTenants()->pluck('name')->all())->toBe(['Audio', 'Home'])
+        ->and($admin->defaultTenant()?->is($home))->toBeTrue()
+        ->and(app(Tenancy\StoreReport::class)->coupons())->toBe(0);
+});
+
+it('lists the categories under another', function () {
+    $child = Category::query()->whereNotNull('parent_id')->firstOrFail();
+
+    expect(Subcategories::under((string) $child->parent_id))->toHaveKey($child->id, $child->name);
+});
