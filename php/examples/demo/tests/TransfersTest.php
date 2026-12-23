@@ -64,7 +64,7 @@ it('starts the double opt-in of a sheet\'s new readers, and keeps those on the l
 
 it('keeps the readers\' addresses out of a sponsor\'s report', function () {
     actAs(Role::Moderator);
-    $lines = download('subscribers', ['columns' => ['email', 'first_name'], 'options' => ['mask_addresses' => true]]);
+    $lines = download('subscribers', ['columns' => ['email', 'name'], 'options' => ['mask_addresses' => true]]);
 
     expect(count($lines))->toBeGreaterThan(1)->and(implode('', $lines))->toMatch('/[a-z0-9]•••@/')->not()->toMatch('/[a-z0-9]{2,}@/');
 });
