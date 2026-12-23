@@ -288,7 +288,7 @@ final readonly class RecordForm
      */
     private function locked(Resource $resource, Field $field, ?Model $record): Field
     {
-        return $this->access->edits($resource, $field, $record) ? $field : $field->readOnly();
+        return $this->access->edits($resource, $field, $record) ? $field : $field->lock();
     }
 
     /** @return list<Closure> */

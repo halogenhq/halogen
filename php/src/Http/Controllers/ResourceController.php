@@ -170,7 +170,7 @@ final readonly class ResourceController
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'delete', $found);
         $this->writer->delete($this->resource, $found);
-        Notification::make(Catalog::current()->message('resources.deleted'))->status(Status::Success)->send();
+        $this->toast('resources.notifications.deleted', $found);
         $list = $this->url('index');
 
         // The list keeps its page, and the record's own page is gone.

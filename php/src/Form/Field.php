@@ -56,6 +56,8 @@ abstract class Field
 
     private bool $isReadOnly = false;
 
+    private bool $isLocked = false;
+
     private bool $isDehydratedWhenHidden = false;
 
     private ?Expr $visibleWhen = null;
@@ -317,6 +319,18 @@ abstract class Field
         return $this;
     }
 
+    /**
+     * Read-only for a user whom the policy refuses the change. The label still marks what the column needs.
+     *
+     * @internal
+     */
+    public function lock(): static
+    {
+        $this->isLocked = true;
+
+        return $this;
+    }
+
     public function hiddenOn(Operation ...$operations): static
     {
         $this->hiddenOn = self::add($this->hiddenOn, $operations);
@@ -525,6 +539,11 @@ abstract class Field
     /** @internal */
     public function writesOn(Operation $operation): bool
     {
+        return ! $this->isLocked && $this->takesOn($operation);
+    }
+
+    private function takesOn(Operation $operation): bool
+    {
         return ! $this->isDisabled && ! $this->isReadOnly && $this->showsOn($operation) && ! in_array($operation, $this->disabledOn, true);
     }
 
@@ -593,7 +612,7 @@ abstract class Field
     {
         $default = $this->defaults();
         $isChosen = $default === [] && $this->requiredWhen === null && $this->needsChoice();
-        $requiredOn = array_values(array_filter([Operation::Create, Operation::Edit], fn (Operation $operation): bool => $this->requiresOn($operation) || $isChosen && $this->writesOn($operation)));
+        $requiredOn = array_values(array_filter([Operation::Create, Operation::Edit], fn (Operation $operation): bool => $this->requiresOn($operation) || $isChosen && $this->takesOn($operation)));
         $isRequired = count($requiredOn) === 2;
         $hiddenOn = $this->hiddenOperations();
         $flag = fn (bool $isSet): bool|Absent => $isSet ? true : Absent::Property;
@@ -626,7 +645,7 @@ abstract class Field
             live: $this->liveField(),
             liveValidation: $this->isLivelyValidated ?? Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
-            readOnly: $flag($this->isReadOnly),
+            readOnly: $flag($this->isReadOnly || $this->isLocked),
             requiredOn: $isRequired || $requiredOn === [] ? Absent::Property : $requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
             visibleTo: $flag($this->ability !== null),
