@@ -7,10 +7,10 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Path | Contents |
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
-| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn` |
-| `src/Form`, `src/Table` | The builders, a form's conditions and a decimal column's average |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
+| `src/Form`, `src/Table` | The builders of fields, columns and filters, a form's conditions and a decimal column's average |
 | `src/Icons`, `src/Widgets` | An icon picker's search, an icon set's rules and a stat's ranges |
-| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages and writes, the pages' shared props, the bundle and the root view |
+| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options and writes, the pages' shared props, the bundle and the root view |
 | `src/Events` | What a listener may log: a record's write and a refusal. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `HalogenPage`, `InteractsWithPanels` and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
 | `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
@@ -43,6 +43,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
+- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort or a filter over it would tell its values.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
