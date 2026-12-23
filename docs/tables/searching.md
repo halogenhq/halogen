@@ -77,35 +77,43 @@ If you show the related field in the table, make its [relationship column](relat
 
 ## Giving a column its own search box
 
-If one search box finds too much, you may give a column its own using the :rust[`searchable_individually`]:go[`SearchableIndividually`] method:
+If one search box finds too much, you may give a column its own using the :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/6]{meta='title="src/admin/resources/customers.rs" preview="A Search Phone box above two more, Search Email and Search Phone, over two customers’ emails and phones."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/6]{meta='title="admin/customers.go"'}
 
-By default, the main search box still searches the column. To keep a column out of the main box, add :rust[`without_global_search`]:go[`WithoutGlobalSearch`], as the email column does.
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/6]{meta='title="app/Admin/CustomerResource.php"'}
+
+By default, the main search box still searches the column. To keep a column out of the main box, add :rust[`without_global_search`]:go[`WithoutGlobalSearch`]:php[`withoutListSearch`], as the email column does.
 
 ## Customizing the search box
 
-If the box searches one or two columns, its placeholder names them. You may write your own using the :rust[`search_placeholder`]:go[`SearchPlaceholder`] method:
+If the box searches one or two columns, its placeholder names them. You may write your own using the :rust[`search_placeholder`]:go[`SearchPlaceholder`]:php[`searchPlaceholder`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/3]{meta='title="src/admin/resources/orders.rs" preview="A Search by order number or note box above orders 10263, 10264 and 10265 with their notes."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/worded.go#tables/search/3]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/3]{meta='title="app/Admin/OrderResource.php"'}
+
 ### Choosing when the search runs
 
-By default, the table searches 500 milliseconds after the last key. You may change this delay using :rust[`search_debounce`]:go[`SearchDebounce`]:
+By default, the table searches 500 milliseconds after the last key. You may change this delay using :rust[`search_debounce`]:go[`SearchDebounce`]:php[`searchDebounce`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/searching/debounce]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/worded.go#tables/searching/debounce]{meta='title="admin/orders.go"'}
 
-If a search takes a while, you may wait until the user has finished typing. With :rust[`search_on_blur`]:go[`SearchOnBlur`], the table searches when the user presses `Enter` or leaves the box:
+::include[../../php/examples/shop/docs/tables/searching.php#tables/searching/debounce]{meta='title="app/Admin/OrderResource.php"'}
+
+If a search takes a while, you may wait until the user has finished typing. With :rust[`search_on_blur`]:go[`SearchOnBlur`]:php[`searchOnBlur`], the table searches when the user presses `Enter` or leaves the box:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/searching/on-blur]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/worded.go#tables/searching/on-blur]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/searching.php#tables/searching/on-blur]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Accents and capital letters
 
@@ -145,7 +153,7 @@ By default, the database reads every row to answer a search. If your searches be
 | Words in longer text | [Full text](#fulltext) |
 | Anything, when you already run a search engine | [Your engine](#engine) |
 
-You may choose a mode using the :rust[`search_mode`]:go[`SearchMode`] method. The default is :rust[`SearchMode::Contains`]:go[`schema.SearchModeContains`].
+You may choose a mode using the :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] method. The default is :rust[`SearchMode::Contains`]:go[`schema.SearchModeContains`]:php[`SearchMode::Contains`].
 
 ### Trigram search [#trigram]
 
@@ -155,29 +163,37 @@ A trigram index helps PostgreSQL find part of a value without reading the whole 
 
 ::include[../../go/examples/shop/docs/tables/search/admin/customers.go#tables/search/8]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/8]{meta='title="app/Admin/CustomerResource.php"'}
+
 Then, create the index in a migration. The `immutable_unaccent` function lets the index ignore accents, as the search does:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/9]{meta='title="database/migrations/2026_12_10_000001_index_customers_email_trigram.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/migrations/index_customers_email_trigram.go#tables/search/9]{meta='title="database/migrations/index_customers_email_trigram.go"'}
 
+::include[../../php/examples/shop/docs/database/samples/2026_12_24_000003_index_customers_email_trigram.php#tables/search/9]{meta='title="database/migrations/2026_12_24_000003_index_customers_email_trigram.php"'}
+
 Create an index like this for each column you search. On other databases, this mode works like the default one.
 
 ### Full-text search [#fulltext]
 
-Full-text search looks for words and puts the best matches first, until the user sorts the table. On PostgreSQL it also knows the language, so "running" finds "run". You may set the language using :rust[`search_language`]:go[`SearchLanguage`]:
+Full-text search looks for words and puts the best matches first, until the user sorts the table. On PostgreSQL it also knows the language, so "running" finds "run". You may set the language using :rust[`search_language`]:go[`SearchLanguage`]:php[`searchLanguage`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/10]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/10]{meta='title="admin/products.go"'}
 
-The default language is `english`, and only PostgreSQL uses it. Next, create one index over all the text columns you search. Leave out any that use :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/10]{meta='title="app/Admin/ProductResource.php"'}
+
+The default language is `english`, and only PostgreSQL uses it. Next, create one index over all the text columns you search.:rust[ Leave out any that use `without_search_folding`:]:go[ Leave out any that use `WithoutSearchFolding`:]:php[ On PostgreSQL, none of them may be `null`:]
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/11]{meta='title="database/migrations/2026_12_10_000002_index_products_full_text.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/migrations/index_products_full_text.go#tables/search/11]{meta='title="database/migrations/index_products_full_text.go"'}
 
-On PostgreSQL, the index and the table must use the same language. If they differ, the database can't use the index. On SQLite, the search reads an FTS5 table named after yours with `_fts` at the end.
+::include[../../php/examples/shop/docs/database/samples/2026_12_24_000004_index_products_full_text.php#tables/search/11]{meta='title="database/migrations/2026_12_24_000004_index_products_full_text.php"'}
+
+On PostgreSQL, the index and the table must use the same language. If they differ, the database can't use the index.:rust[ On SQLite, the search reads an FTS5 table named after yours with `_fts` at the end.]:go[ On SQLite, the search reads an FTS5 table named after yours with `_fts` at the end.]:php[ On SQLite, this mode works like the default one.]
 
 A few searches still look for part of a value, without the index:
 
@@ -189,17 +205,21 @@ Full-text search needs numbered or simple pages. The panel won't start if you co
 
 ### Storing the search vector
 
-To rank the matches, PostgreSQL reads the text of each one again. If the text is long, you may store the result in a column using the :rust[`search_vector`]:go[`SearchVector`] method:
+To rank the matches, PostgreSQL reads the text of each one again. If the text is long:php[ or may be `null`], you may store the result in a column using the :rust[`search_vector`]:go[`SearchVector`]:php[`searchVector`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/stored-vector]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/products.go#tables/search/stored-vector]{meta='title="admin/products.go"'}
 
-The column must be named `search_vector`. Create it in a migration with its own index:
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/stored-vector]{meta='title="app/Admin/ProductResource.php"'}
+
+:rust[The column must be named `search_vector`. Create it]:go[The column must be named `search_vector`. Create it]:php[Create the column] in a migration with its own index:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/stored-vector-migration]{meta='title="database/migrations/2026_12_10_000003_store_products_search_vector.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/migrations/store_products_search_vector.go#tables/search/stored-vector-migration]{meta='title="database/migrations/store_products_search_vector.go"'}
+
+::include[../../php/examples/shop/docs/database/samples/2026_12_24_000005_store_products_search_vector.php#tables/search/stored-vector-migration]{meta='title="database/migrations/2026_12_24_000005_store_products_search_vector.php"'}
 
 This method only works with full-text search, and other databases ignore it.
 
@@ -215,20 +235,30 @@ Turn on Halogen's `search` feature. Then pass your model's search function to th
 Add your model to `Searchable` in your `laravel.Options`. Then choose `schema.SearchModeEngine` with the `SearchMode` method.
 :::
 
+:::php
+Pass a function to `searchEngine`. It receives the search and a limit, and returns the primary keys of the matches. With [Laravel Scout](https://laravel.com/docs/scout), you may pass `fn (string $search, int $limit) => Product::search($search)->take($limit)->keys()`. This also chooses `SearchMode::Engine` for you. Pass the columns that your index holds to `searchable`, so Halogen can check that the user may see them.
+:::
+
 The table reads the first 1,000 matches from the engine. When there are more, a message asks the user to refine the search. If a policy hides an indexed column from the user, the table searches the database instead.
 
 ## Writing your own search
 
-If you need full control, use the :rust[`search_with`]:go[`SearchFunc`] method. It gives you the query, the user and the text they typed. In this example, an order number must match exactly, while a note may match in part:
+If you need full control, use the :rust[`search_with`]:go[`SearchFunc`]:php[`searchUsing`] method. It gives you the query:rust[, the user and the text they typed]:go[, the user and the text they typed]:php[ and the text that the user typed]. In this example, an order number must match exactly, while a note may match in part:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/13]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/number_or_notes.go#tables/search/13]{meta='title="admin/orders.go"'}
 
-Your function replaces the search over columns, so say in the placeholder what the box finds. Always narrow the query you receive and return it, so the resource's scope still applies. To accept either of two conditions, :rust[group them with `any`]:go[use a method such as `OrWhereLike`], as above.
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/13]{meta='title="app/Admin/OrderResource.php"'}
+
+Your function replaces the search over columns, so say in the placeholder what the box finds. :rust[Always narrow the query you receive and return it, so the resource's scope still applies. To accept either of two conditions, group them with `any`, as above.]:go[Always narrow the query you receive and return it, so the resource's scope still applies. To accept either of two conditions, use a method such as `OrWhereLike`, as above.]:php[To accept either of two conditions, use a method such as `orWhereLike`, as above. The resource's scope still applies.]
 
 :::rust
 If the panel has guests, their searches find nothing, since the function needs a user.
+:::
+
+:::php
+Pass the columns that your function reads to `searchable`. If a policy hides one of them from the user, the table searches the others in the default way instead.
 :::
 
 Your own search only works with the default search mode.
@@ -251,18 +281,18 @@ These methods go on the table:
 |---|---|---|---|---|
 | Extra fields | `searchable` | `Searchable`, `NewRelatedSearch` | `searchable` | Search fields without a column, or a related record's fields. |
 | Whole phrase | `without_split_search_terms` | `WithoutSplitSearchTerms` | `withoutSplitSearchTerms` | Look for the typed text as one phrase. |
-| Placeholder | `search_placeholder` | `SearchPlaceholder` | | Change the text inside the search box. |
-| Timing | `search_debounce`, `search_on_blur` | `SearchDebounce`, `SearchOnBlur` | | Change the delay, or wait for `Enter` or for the user to leave the box. |
-| Mode | `search_mode` | `SearchMode` | | Choose how the database finds matches. |
-| Full text | `search_language`, `search_vector` | `SearchLanguage`, `SearchVector` | | Set the PostgreSQL language or read a stored search vector. |
-| Engine | `search_engine` | `SearchMode` | | Search through Laravel's search engine. |
-| Your own search | `search_with` | `SearchFunc` | | Write the query yourself. |
+| Placeholder | `search_placeholder` | `SearchPlaceholder` | `searchPlaceholder` | Change the text inside the search box. |
+| Timing | `search_debounce`, `search_on_blur` | `SearchDebounce`, `SearchOnBlur` | `searchDebounce`, `searchOnBlur` | Change the delay, or wait for `Enter` or for the user to leave the box. |
+| Mode | `search_mode` | `SearchMode` | `searchMode` | Choose how the database finds matches. |
+| Full text | `search_language`, `search_vector` | `SearchLanguage`, `SearchVector` | `searchLanguage`, `searchVector` | Set the PostgreSQL language or read a stored search vector. |
+| Engine | `search_engine` | `SearchMode` | `searchEngine` | Search through Laravel's search engine. |
+| Your own search | `search_with` | `SearchFunc` | `searchUsing` | Write the query yourself. |
 
 These methods go on a column:
 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Search | `searchable` | `Searchable` | `searchable` | Include the column in the table's search box. |
-| Own box | `searchable_individually` | `SearchableIndividually` | | Give the column a search box of its own. |
-| Main box | `without_global_search` | `WithoutGlobalSearch` | | Keep the column out of the main search box. |
+| Own box | `searchable_individually` | `SearchableIndividually` | `searchableIndividually` | Give the column a search box of its own. |
+| Main box | `without_global_search` | `WithoutGlobalSearch` | `withoutListSearch` | Keep the column out of the main search box. |
 | Exact text | `without_search_folding` | `WithoutSearchFolding` | | Tell capital letters and accents apart. |

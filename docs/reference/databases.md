@@ -116,27 +116,27 @@ PostgreSQL needs its `unaccent` extension, even if none of your data has accents
 
 ### Searching with an index
 
-The :rust[`search_mode`]:go[`SearchMode`] method chooses a search that can use an index. Each mode works differently on each database:
+The :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] method chooses a search that can use an index. Each mode works differently on each database:
 
 | Mode | PostgreSQL | MySQL and MariaDB | SQLite |
 |---|---|---|---|
-| :rust[`Contains`]:go[`SearchModeContains`] | Reads every row | Reads every row | Reads every row |
-| :rust[`Trigram`]:go[`SearchModeTrigram`] | A `pg_trgm` index | Works like the first mode | Works like the first mode |
-| :rust[`FullText`]:go[`SearchModeFullText`] | A GIN index | A `FULLTEXT` index | An FTS5 table |
-| :rust[`Engine`]:go[`SearchModeEngine`] | Your search engine | Your search engine | Your search engine |
+| :rust[`Contains`]:go[`SearchModeContains`]:php[`Contains`] | Reads every row | Reads every row | Reads every row |
+| :rust[`Trigram`]:go[`SearchModeTrigram`]:php[`Trigram`] | A `pg_trgm` index | Works like the first mode | Works like the first mode |
+| :rust[`FullText`]:go[`SearchModeFullText`]:php[`FullText`] | A GIN index | A `FULLTEXT` index | :rust[An FTS5 table]:go[An FTS5 table]:php[Works like the first mode] |
+| :rust[`Engine`]:go[`SearchModeEngine`]:php[`Engine`] | Your search engine | Your search engine | Your search engine |
 
 [Searching large tables](../tables/searching.md#searching-large-tables) explains when to use each and shows the migrations.
 
 A full-text search shows the best matches first, unless the user sorts the list. It therefore can't use [cursor pagination](../tables/sorting-and-pagination.md#keep-a-cursor-stable).
 
-Your search engine gives the first 1,000 matches. :rust[To use it, turn on the `search` feature and call `search_engine(Product::search)` on the table, which also sets the mode.]:go[To use it, list the model in `Searchable`, in your `laravel.Options`.] See [using a search engine](../tables/searching.md#engine).
+Your search engine gives the first 1,000 matches. :rust[To use it, turn on the `search` feature and call `search_engine(Product::search)` on the table, which also sets the mode.]:go[To use it, list the model in `Searchable`, in your `laravel.Options`.]:php[To use it, pass a function that returns the keys of the matches to `searchEngine`, which also sets the mode.] See [using a search engine](../tables/searching.md#engine).
 
 These details matter when you write a migration yourself:
 
 - **Trigram.** Index `immutable_unaccent(column)` with `gin_trgm_ops`. You define this function in the same migration, because PostgreSQL can't index `unaccent` itself.
-- **Full text on PostgreSQL.** The index must use the language of :rust[`search_language`]:go[`SearchLanguage`], which is `english` by default. For :rust[`search_vector`]:go[`SearchVector`], add a generated `tsvector` column named `search_vector` with a GIN index.
+- **Full text on PostgreSQL.** The index must use the language of :rust[`search_language`]:go[`SearchLanguage`]:php[`searchLanguage`], which is `english` by default. For :rust[`search_vector`]:go[`SearchVector`]:php[`searchVector`], add a generated `tsvector` column:rust[ named `search_vector`]:go[ named `search_vector`] with a GIN index.:php[ Without it, none of the columns you search may be `null`.]
 - **Full text on MySQL and MariaDB.** Use the `utf8mb4` character set, and list the columns in the order that your table searches them. A row can be found only after its transaction is complete, so a test has to save its records first. The index holds no short words, so Halogen looks for those anywhere in the text instead. A common word such as `the` is ignored when you search for other words too.
-- **Full text on SQLite.** Name the FTS5 table after yours, with `_fts` at the end. Give it the same column names, and use your primary key as its `rowid`. Update it whenever a record changes. To ignore accents, create it with `unicode61 remove_diacritics 2`.
+:rust[- **Full text on SQLite.** Name the FTS5 table after yours, with `_fts` at the end. Give it the same column names, and use your primary key as its `rowid`. Update it whenever a record changes. To ignore accents, create it with `unicode61 remove_diacritics 2`.]:go[- **Full text on SQLite.** Name the FTS5 table after yours, with `_fts` at the end. Give it the same column names, and use your primary key as its `rowid`. Update it whenever a record changes. To ignore accents, create it with `unicode61 remove_diacritics 2`.]
 
 ## Sorting text
 

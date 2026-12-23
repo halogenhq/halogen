@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array{int, int}|null $stock_levels
  * @property array<string, string>|null $specifications
  * @property list<string>|null $colors
+ * @property string|null $search_vector On PostgreSQL alone, once docs/database/samples adds it.
  */
 final class Product extends Model
 {

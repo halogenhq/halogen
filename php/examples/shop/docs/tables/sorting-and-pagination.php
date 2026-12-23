@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Models\Category;
 use App\Models\Customer;
 use App\Models\Order;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
+$category = new Columns(Category::class);
 $order = new Columns(Order::class);
 $customer = new Columns(Customer::class);
 
@@ -67,6 +71,56 @@ $onePageSelectable = Table::make([
 ])->selectCurrentPageOnly();
 // #endregion tables/sorting-and-pagination/current-page-only
 
+// #region tables/search/sort-3
+$waitingFirst = Table::make([
+    TextColumn::make($order->number),
+    TextColumn::make($order->shipped_at)->dateTime(),
+])->defaultSortBy([
+    Sort::using('waiting_first', fn (Builder $query, SortDirection $direction) => $query
+        ->orderBy(DB::raw('shipped_at is null'), $direction)
+        ->orderBy('placed_at', $direction), SortDirection::Descending),
+]);
+// #endregion tables/search/sort-3
+
+// #region tables/sorting-and-pagination/all-records
+$withAll = Table::make([
+    TextColumn::make($order->number),
+    TextColumn::make($order->total)->money('USD'),
+])->paginated([25, 50])->allPaginationPageOption();
+// #endregion tables/sorting-and-pagination/all-records
+
+// #region tables/search/pagination-6
+$onOnePage = Table::make([
+    TextColumn::make($category->name),
+])->withoutPagination();
+// #endregion tables/search/pagination-6
+
+// #region tables/sorting-and-pagination/extreme-links
+$withEnds = Table::make([
+    TextColumn::make($order->number),
+    TextColumn::make($order->total)->money('USD'),
+])->extremePaginationLinks();
+// #endregion tables/sorting-and-pagination/extreme-links
+
+// #region tables/search/pagination-2
+$countedInPart = Table::make([
+    TextColumn::make($customer->name),
+])->countLimit(10_000);
+// #endregion tables/search/pagination-2
+
+// #region tables/search/pagination-5
+$scrolled = Table::make([
+    TextColumn::make($order->number),
+    TextColumn::make($order->placed_at)->dateTime(),
+])->infiniteScroll()->defaultSort($order->placed_at, SortDirection::Descending);
+// #endregion tables/search/pagination-5
+
+// #region tables/sorting-and-pagination/lazy-loaded
+$lazy = Table::make([
+    TextColumn::make($order->number),
+])->lazyLoaded();
+// #endregion tables/sorting-and-pagination/lazy-loaded
+
 return [
     'tables/search/sort-1' => $sortable,
     'tables/sorting-and-pagination/default-sort' => $latestFirst,
@@ -76,4 +130,11 @@ return [
     'tables/search/pagination-4' => $byCursor,
     'tables/sorting-and-pagination/selection-limit' => $fewSelectable,
     'tables/sorting-and-pagination/current-page-only' => $onePageSelectable,
+    'tables/search/sort-3' => $waitingFirst,
+    'tables/sorting-and-pagination/all-records' => $withAll,
+    'tables/search/pagination-6' => $onOnePage,
+    'tables/sorting-and-pagination/extreme-links' => $withEnds,
+    'tables/search/pagination-2' => $countedInPart,
+    'tables/search/pagination-5' => $scrolled,
+    'tables/sorting-and-pagination/lazy-loaded' => $lazy,
 ];

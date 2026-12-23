@@ -11,6 +11,7 @@ filament: Table
 api:
   rust: halogen::table::Table
   go: halogenhq.dev/halogen/table.Table
+  php: Halogen\Table\Table
 ---
 
 ## Introduction
@@ -47,7 +48,7 @@ The resource's `table` method receives the columns of your model. Pass the ones 
 A property such as `$product->price` tells Halogen which column to read. Halogen checks each column when the panel starts, so a misspelled name stops it from starting.
 :::
 
-A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.:rust[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]:go[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]
+A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.:rust[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]:go[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]:php[ It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.]
 
 :::rust
 You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
@@ -108,5 +109,5 @@ These methods define the table in the examples above. See [columns](columns.md) 
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Table | `Table::new` | `table.New` | `Table::make` | Start a table for a model. |
-| Columns | `columns` | `Columns` | | Add columns in the order they should appear. |
+| Columns | `columns` | `Columns` | `Table::make` | Add columns in the order they should appear. |
 | Filters | `filters` | `Filters` | `filters` | Offer ways to narrow the list. |
