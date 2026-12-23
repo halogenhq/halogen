@@ -19,4 +19,7 @@ interface OfRecord
     public function declared(): RecordPage;
 
     public function withRecord(Model $record): static;
+
+    /** @param Input|null $data What the page shows of its record. */
+    public function heading(?Input $data): ?string;
 }

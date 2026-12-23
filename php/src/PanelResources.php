@@ -318,6 +318,23 @@ final class PanelResources
     }
 
     /**
+     * @param  class-string<RecordPage<*, *>>  $page
+     * @param  class-string<\Halogen\Resource<*>>|null  $resource
+     */
+    public function recordPageUrl(string $page, Model $record, ?string $resource): string
+    {
+        $listed = array_values(array_filter($this->recordPages(), fn (PageResource $one): bool => $one->declaredClass() === $page && is_a($record, (string) $one->parentResource()?->model())
+            && ($resource === null || $one->parentResource() instanceof $resource)));
+        if (count($listed) !== 1) {
+            throw new LogicException($listed === []
+                ? "No resource of the [{$this->panel->id}] panel lists {$page} among the pages of a ".$record::class.'.'
+                : "Several resources of the [{$this->panel->id}] panel list {$page}. Name one, as in `url(\$record, PostResource::class)`.");
+        }
+
+        return $this->url($listed[0]->under($record), 'index', isAbsolute: true);
+    }
+
+    /**
      * @param  class-string<\Halogen\Resource<*>>  $resource
      * @param  class-string<RelationManager<*, *>>  $manager
      */

@@ -21,6 +21,11 @@ final class OutlinePage extends RecordPage
         return Form::make([TextInput::make($invite->title)]);
     }
 
+    public function heading(Model $course, Input $invite): string
+    {
+        return "Outline of {$course->title}, as {$invite->title}";
+    }
+
     public function mount(Model $course): Input
     {
         return new Invite(strtoupper($course->title), null);
