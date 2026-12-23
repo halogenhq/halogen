@@ -2,9 +2,17 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
+use Halogen\Form\Form;
+use Halogen\RelationManager;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
+use Halogen\Tests\Fixtures\Academy\CourseLessons;
 use Halogen\Tests\Fixtures\Academy\Exercise;
+use Halogen\Tests\Fixtures\Academy\Lesson;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Session;
 
@@ -70,4 +78,33 @@ it('hands the inputs that no record holds to the resource, and leads a create wh
     $created = teach("courses/{$course->id}/exercises", ['title' => 'Arpeggios']);
     expect(Exercise::query()->where('title', 'Arpeggios')->sole()->id)->toBe((int) basename((string) $created->headers->get('Location')));
     teach("courses/{$course->id}/exercises?_another=1", ['title' => 'Trills'])->assertRedirect("/academy/forge/courses/{$course->id}/exercises/create");
+});
+
+it('names the record in the trash that another belongs to, where it was shown before', function () {
+    $forge = academy();
+    [$rust, $gone, $kept] = [course($forge), trashed($forge, 'Gone'), course($forge, 'Kept')];
+    app()->bind(CourseLessons::class, fn () => new /** @extends RelationManager<Course, Lesson> */ class extends RelationManager
+    {
+        public function relationship(Columns $course): Relation
+        {
+            return $course->lessons;
+        }
+
+        public function form(Columns $lesson): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $lesson): Table
+        {
+            return Table::make([TextColumn::make($lesson->slug), TextColumn::relationship($lesson->companion->title)->searchable()->sortable()->urlToRelated()]);
+        }
+    });
+    lesson($rust, 'a', ['companion_id' => $kept->id]);
+    lesson($rust, 'b', ['companion_id' => $gone->id]);
+    $rows = fn (string $query = ''): array => (array) data_get(wire(propsOf(get("/academy/forge/courses/{$rust->id}/edit?relation=lessons{$query}"), 'ResourcesEditProps')), 'relationManager:lessons.records.data');
+
+    expect(array_column($rows(), 'companion__title', 'slug'))->toBe(['a' => 'Kept', 'b' => 'Gone'])
+        ->and(array_column($rows('&lessons[sort]=companion__title'), 'slug'))->toBe(['b', 'a'])
+        ->and(array_column($rows('&lessons[search]=Gone'), 'slug'))->toBe(['b']);
 });
