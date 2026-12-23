@@ -27,7 +27,8 @@ final class FileController
     {
         // A link that is over, or that the panel didn't write, tells nothing of the file.
         abort_unless($request->hasValidRelativeSignature(), 404);
-        [$disk, $path, $name] = array_map(fn (string $key): string => $request->string($key)->value(), ['disk', 'file', 'name']);
+        // From the query alone, which is what the signature covers: `input()` would take a JSON body's first.
+        [$disk, $path, $name] = array_map(fn (string $key): string => $request->query->getString($key), ['disk', 'file', 'name']);
         $storage = (new FileStorage)->onDisk($disk);
         try {
             abort_unless($storage->disk()->fileExists($path), 404);

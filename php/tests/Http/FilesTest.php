@@ -13,6 +13,7 @@ use League\Flysystem\Local\LocalFilesystemAdapter as Adapter;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\json;
 use function Pest\Laravel\travel;
 
 uses(ArchiveTestCase::class);
@@ -163,6 +164,18 @@ it('serves no link that the panel did not write, or that is over', function () {
     get($url)->assertOk();
     travel(1)->minutes();
     get($url)->assertNotFound();
+});
+
+it('reads the file from the signed address, whatever the body names', function () {
+    [$paper] = archive(isSecret: false);
+    actingAs(user('editor'));
+    $url = shownAt("/archive/papers/{$paper}/edit", 'fileUrls', 'cover', kept('covers', 'a', 'png'));
+    Storage::disk('local')->put('payroll.csv', 'private');
+
+    $response = json('GET', $url, ['disk' => 'local', 'file' => 'payroll.csv', 'name' => 'payroll.csv'])->assertOk();
+
+    expect($response->headers->get('Content-Type'))->toBe('image/png')
+        ->and($response->headers->get('Content-Disposition'))->not->toContain('payroll');
 });
 
 it('never shows an SVG, a page or a script in the panel', function (string $contents, string $as, string $type) {
