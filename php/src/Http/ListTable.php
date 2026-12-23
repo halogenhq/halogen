@@ -48,7 +48,7 @@ final class ListTable
         public readonly array $searched,
         public readonly ?array $searchLabels,
         private readonly array $defaultSort,
-        public readonly array $groups = [],
+        public private(set) array $groups = [],
         public private(set) ?Board $board = null,
         public private(set) ?Calendar $calendar = null,
         public private(set) bool $isReorderable = false,
@@ -137,11 +137,12 @@ final class ListTable
         return $table;
     }
 
-    /** The table on numbered pages, whichever way the resource's own list pages. */
+    /** The table that a form chooses from: numbered pages without groups, whatever the resource's own list does. */
     public function numbered(): self
     {
         $table = $this->asRows();
         $table->declared = $this->declared->numbered();
+        $table->groups = [];
 
         return $table;
     }

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
-use Halogen\Action\InputClass;
+use Halogen\Action\InputText;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
@@ -111,7 +111,7 @@ final readonly class ListTables
                     function (array $asked) use ($resource, $fields, $input): ?array {
                         try {
                             // The form reads the related records, whose lists read their tables here.
-                            return $this->container->make(RecordForm::class)->input($resource, $fields, DashboardFilters::typed(InputClass::typed($input, $asked), $fields));
+                            return $this->container->make(RecordForm::class)->input($resource, $fields, DashboardFilters::typed(InputText::typed($input, $asked), $fields));
                         } catch (ValidationException) {
                             return null;
                         }

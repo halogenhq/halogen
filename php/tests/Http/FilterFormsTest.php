@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
+use Halogen\Form\CustomField;
 use Halogen\Form\TextInput;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
@@ -108,6 +109,17 @@ it('gives a component of the host the input that the query string writes', funct
         ->and(titlesOf('filter[near][km]=5&filter[near][place][lat]=2'))->toHaveCount(2)
         ->and(titlesOf('filter[near][place][lat]=2&filter[near][place][lng]=1'))->toHaveCount(2)
         ->and(data_get(bench(), 'resource.table.filters.0'))->toEqual(['component' => 'VenueRadius', 'custom' => 'filter', 'label' => 'Near', 'name' => 'near', 'props' => ['zoom' => 11]]);
+});
+
+it('reads a nested input in a form filter, and drops a value that is no number', function () {
+    filtered(fn (): array => [FormFilter::make('near', Near::class, fn (Columns $near): array => [TextInput::make($near->km)->required(), CustomField::make($near->place, 'MapPicker')->required()])
+        ->queryUsing(fn (Builder $query, Near $near) => $query->where('minutes', '<=', (int) ($near->km * $near->place->lat)))]);
+    repair(['title' => 'Close', 'minutes' => 5]);
+    repair(['title' => 'Far', 'minutes' => 50]);
+
+    expect(titlesOf('filter[near][km]=5&filter[near][place][lat]=2.5&filter[near][place][lng]=1'))->toBe(['Close'])
+        ->and(titlesOf('filter[near][km]=5'))->toHaveCount(2)
+        ->and(titlesOf('filter[near][km]=NaN&filter[near][place][lat]=2.5&filter[near][place][lng]=1'))->toHaveCount(2);
 });
 
 describe('the query builder', function () {

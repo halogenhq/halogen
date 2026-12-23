@@ -137,33 +137,6 @@ final class InputClass
     }
 
     /**
-     * The texts of a query string, with the numbers inside a nested input as numbers, as a form's JSON sends them. A text
-     * that is no number stays one, for its field's rule to refuse.
-     *
-     * @param  class-string<Input>  $input
-     * @param  array<mixed>  $texts
-     * @return array<mixed>
-     */
-    public static function typed(string $input, array $texts): array
-    {
-        foreach (self::parameters($input) as $name => $parameter) {
-            $type = self::typeOf($parameter);
-            if ($type === null || ! is_a($type, Input::class, true) || ! is_array($texts[$name] ?? null)) {
-                continue;
-            }
-            $texts[$name] = self::typed($type, $texts[$name]);
-            foreach (self::parameters($type) as $inner => $held) {
-                $text = $texts[$name][$inner] ?? null;
-                if (is_string($text) && is_numeric($text) && in_array(self::typeOf($held), ['int', 'float'], true)) {
-                    $texts[$name][$inner] = $text + 0;
-                }
-            }
-        }
-
-        return $texts;
-    }
-
-    /**
      * A field's value as the input's parameter of its name holds it.
      *
      * @param  class-string<Input>  $input

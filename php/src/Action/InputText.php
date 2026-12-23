@@ -73,6 +73,27 @@ final class InputText
         return new $input(...$arguments);
     }
 
+    /**
+     * The texts, with those of a nested input as a form's JSON sends them. One that isn't of its type stays for the
+     * field's rule to refuse.
+     *
+     * @param  class-string<Input>  $input
+     * @param  array<mixed>  $texts
+     * @return array<mixed>
+     */
+    public static function typed(string $input, array $texts): array
+    {
+        foreach (self::parameters($input) as $name => $parameter) {
+            $type = self::typeOf($parameter);
+            if (is_a($type, Input::class, true) && is_array($texts[$name] ?? null)) {
+                $held = self::decode($type, $texts[$name]);
+                $texts[$name] = $held === null ? $texts[$name] : InputClass::values($held);
+            }
+        }
+
+        return $texts;
+    }
+
     /** @param class-string<Input> $input */
     public static function fills(string $input): bool
     {
