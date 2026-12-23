@@ -2,10 +2,18 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
+use Halogen\Http\RecordValues;
+use Halogen\PanelResources;
+use Halogen\Panels;
+use Halogen\Schema\Absent;
+use Halogen\Table\Column;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Contract\Contract;
+use Halogen\Tests\Fixtures\Admin\PostResource;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\PanelTestCase;
@@ -63,7 +71,7 @@ it('lists the records with what the user may do to each', function () {
     $props = wire(propsOf(actingAs($ada)->get('/admin/posts'), 'ResourcesIndexProps'));
 
     expect(data_get($props, 'records.data.0'))->toEqual([
-        'id' => $own->id, 'title' => 'Rust in production', 'published_at' => null, 'fee' => '120.00', 'featured' => false, 'author__name' => 'Ada Lovelace', '$title' => 'Rust in production',
+        'id' => $own->id, 'title' => 'Rust in production', 'published_at' => null, 'fee' => '120.00', 'featured' => false, 'author__name' => 'Ada Lovelace',
     ])
         // The policy shows a fee to its author.
         ->and(array_key_exists('fee', (array) data_get($props, 'records.data.1')))->toBeFalse()
@@ -180,7 +188,7 @@ it('writes only the fields that the user sees', function () {
     patchJson("/admin/posts/{$other->id}", ['fee' => 900, 'featured' => true])->assertStatus(302);
     expect($other->refresh()->fee)->toBe('10.00')->and($other->featured)->toBeFalse();
     $props = wire(propsOf(get("/admin/posts/{$other->id}/edit"), 'ResourcesEditProps'));
-    expect(array_keys((array) $props['record']))->toEqualCanonicalizing(['id', 'title', 'author_id', 'version', '$title'])
+    expect(array_keys((array) $props['record']))->toEqualCanonicalizing(['id', 'title', 'author_id', 'version'])
         ->and(data_get($props, 'resource.form.components.*.name'))->toBe(['title', 'author_id'])
         ->and($props['optionLabels'])->toBe(['author_id' => 'Ada Lovelace']);
 });
@@ -240,4 +248,12 @@ it('deletes a record that no other holds', function () {
     from('/admin/posts?page=2')->post("/admin/posts/{$post->id}/actions/delete")->assertNotFound();
     assertDatabaseCount('posts', 1);
     Event::assertDispatched(fn (RecordDeleted $event): bool => $event->record->is($post));
+});
+
+it('sends the title apart from the values that lack its column', function () {
+    $post = article();
+    $row = fn (Column ...$columns) => app(RecordValues::class)->row(app(PanelResources::class, ['panel' => app(Panels::class)->get('admin')])->get(PostResource::class), $post, array_values($columns));
+
+    expect($row()->title)->toBe('Rust in production')
+        ->and($row(TextColumn::make((new Columns(Post::class))->title))->title)->toBe(Absent::Property);
 });
