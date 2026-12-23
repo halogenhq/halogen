@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Imports;
 
+use Halogen\Support\StoredName;
 use Halogen\Transfers\Origin;
 use Illuminate\Database\Eloquent\Model;
 
@@ -39,6 +40,18 @@ final readonly class ImportRun
     public function parts(): string
     {
         return "{$this->origin->directory()}/imports/{$this->id}";
+    }
+
+    /** Where the run itself is, for another try. */
+    public static function manifest(Origin $origin, string $id): string
+    {
+        return "{$origin->directory()}/imports/{$id}/run";
+    }
+
+    /** What one import of a user's into a list at a time holds. */
+    public static function lock(Origin $origin): string
+    {
+        return StoredName::key('halogen.imports.turn', $origin->directory());
     }
 
     public function chunk(int $at): string

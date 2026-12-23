@@ -64,6 +64,7 @@ final readonly class PanelDefinition
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
         public array $widgets,
+        public bool $isBroadcasting,
     ) {}
 
     public function url(string $path = ''): string

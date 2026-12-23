@@ -239,8 +239,9 @@ it('stops where the panel or the server fails, and says so', function (Closure $
         work();
         Date::setTestNow(now()->addMinutes(5));
     }
-    expect(told($editor))->toMatchArray(['title' => 'Import stopped', 'status' => 'danger'])->and(Storage::disk('local')->allFiles())->toBe([]);
-    assertDatabaseCount('halogen_import_rows', 0);
+    expect(told($editor))->toMatchArray(['title' => 'Import stopped', 'status' => 'danger'])->and(data_get(told($editor), 'actions.0.label'))->toBe('Try again');
+    // What another try goes on with.
+    expect(Storage::disk('local')->allFiles())->toHaveCount(3);
     Event::assertDispatched(fn (ImportEnded $event): bool => $event->isStopped);
 })->with([
     'the policy' => [fn (Editor $editor) => $editor->forceFill(['role' => 'freelancer'])->save()],
@@ -249,6 +250,113 @@ it('stops where the panel or the server fails, and says so', function (Closure $
         OrderResource::$fails = 'c@example.com';
     }],
 ]);
+
+/** @return TestResponse<Response> */
+function resume(string $url): TestResponse
+{
+    return from('http://localhost/depot/forge/orders')->post($url, [], ['X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
+}
+
+it('goes on after the rows that it wrote', function () {
+    [$publication, $editor] = depot();
+    config(['queue.default' => 'database']);
+    OrderResource::$fails = 'c@example.com';
+    import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com\nF-4,d@example.com\nF-5,e@example.com");
+    [$run] = runsOf();
+    expect($run)->toMatchArray(['label' => 'Import Orders', 'records' => 5, 'progress' => 0, 'isFinished' => false, 'isCancelled' => false])->and($run)->not->toHaveKey('retryUrl');
+    workOnce();
+    expect(runsOf()[0]['progress'])->toBe(40);
+    foreach (range(1, 4) as $try) {
+        work();
+        Date::setTestNow(now()->addMinutes(5));
+    }
+    $id = textOf($run['id']);
+    [$stopped] = runsOf();
+    expect($stopped)->toMatchArray(['isCancelled' => true, 'isFinished' => false, 'retryUrl' => "/depot/forge/orders/imports/retry/{$id}"])
+        ->and(data_get(told($editor), 'actions.0.runUrl'))->toBe($stopped['retryUrl'])->and(Order::query()->count())->toBe(3);
+
+    Order::query()->update(['note' => 'once']);
+    OrderResource::$fails = null;
+    resume(textOf($stopped['retryUrl']))->assertRedirect('http://localhost/depot/forge/orders');
+    expect(toasted())->toMatchArray(['title' => 'Import resumed', 'status' => 'info']);
+    // A second click while it goes on starts nothing.
+    resume(textOf($stopped['retryUrl']));
+    expect(toasted()['title'])->toBe('Import resumed')->and(DB::table('job_batches')->count())->toBe(2)->and(runsOf())->toHaveCount(1);
+    $editor->notifications()->delete();
+    work();
+    expect(Order::query()->orderBy('reference')->pluck('note', 'reference')->all())->toBe(['F-1' => 'once', 'F-2' => 'once', 'F-3' => null, 'F-4' => null, 'F-5' => 'once'])
+        ->and(told($editor))->toMatchArray(['title' => 'Import finished', 'body' => '5 rows imported.'])->and(Storage::disk('local')->allFiles())->toBe([]);
+    assertDatabaseCount('halogen_import_rows', 0);
+
+    resume(textOf($stopped['retryUrl']));
+    expect(toasted())->toMatchArray(['title' => "This import can't be resumed", 'status' => 'warning'])->and(Order::query()->count())->toBe(5)->and($publication->exists)->toBeTrue();
+});
+
+it('resumes the import of nobody else', function () {
+    [$publication, $editor] = depot();
+    config(['queue.default' => 'database']);
+    OrderResource::$fails = 'a@example.com';
+    import("Reference,Email\nF-1,a@example.com");
+    foreach (range(1, 4) as $try) {
+        work();
+        Date::setTestNow(now()->addMinutes(5));
+    }
+    $url = textOf(data_get(told($editor), 'actions.0.runUrl'));
+    resume('/depot/forge/orders/imports/retry/not-an-import')->assertNotFound();
+    resume('/depot/forge/orders/imports/retry/01JQ0000000000000000000000')->assertNotFound();
+    $other = Editor::query()->create(['name' => 'Eve', 'email' => 'eve@example.com', 'password' => 'secret-password', 'role' => 'admin']);
+    $other->publications()->attach([$publication->id, publication('mill')->id]);
+    switchTo($other);
+    resume($url)->assertNotFound();
+    switchTo($editor);
+    $editor->forceFill(['role' => 'freelancer'])->save();
+    resume($url)->assertForbidden();
+    expect(DB::table('job_batches')->count())->toBe(1);
+
+    // What somebody else wrote on the disk is no run.
+    $editor->forceFill(['role' => 'admin'])->save();
+    $manifest = array_find(Storage::disk('local')->allFiles(), fn (string $file): bool => str_ends_with($file, '/run'));
+    Storage::disk('local')->put(textOf($manifest), serialize(['a']));
+    resume($url);
+    expect(toasted()['title'])->toBe("This import can't be resumed");
+});
+
+it('takes one import of a user into a list at a time, and drops one that its user cancels', function () {
+    Event::fake([ImportEnded::class]);
+    [$publication, $editor] = depot();
+    config(['queue.default' => 'database']);
+    import("Reference,Email\nF-1,a@example.com\nF-2,b@example.com\nF-3,c@example.com");
+    import("Reference,Email\nF-8,h@example.com")->assertSessionHasErrors(['file' => 'Your last import here is still running. Import this file once it has finished.']);
+    expect(DB::table('job_batches')->count())->toBe(1);
+    // Another user's is beside it.
+    $other = Editor::query()->create(['name' => 'Eve', 'email' => 'eve@example.com', 'password' => 'secret-password', 'role' => 'admin']);
+    $other->publications()->attach($publication);
+    switchTo($other);
+    import("Reference,Email\nF-9,i@example.com")->assertSessionHasNoErrors();
+    switchTo($editor);
+
+    workOnce();
+    send(textOf(runsOf()[0]['cancelUrl']), [], 'delete');
+    expect(runsOf()[0])->toMatchArray(['isCancelled' => true])->and(runsOf())->toBe([]);
+    work();
+    expect(Order::query()->orderBy('reference')->pluck('reference')->all())->toBe(['F-1', 'F-2', 'F-9'])
+        ->and($editor->notifications()->count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
+    Event::assertDispatched(fn (ImportEnded $event): bool => $event->isStopped && $event->actor === $editor->id);
+    import("Reference,Email\nF-8,h@example.com")->assertSessionHasNoErrors();
+    work();
+    expect(told($editor)['title'])->toBe('Import finished');
+});
+
+it('stops in the request on a connection that has no worker', function () {
+    [, $editor] = depot();
+    config(['queue.default' => 'sync']);
+    OrderResource::$fails = 'a@example.com';
+    import("Reference,Email\nF-1,a@example.com");
+    expect(told($editor)['title'])->toBe('Import stopped');
+    OrderResource::$fails = null;
+    resume(textOf(data_get(told($editor), 'actions.0.runUrl')));
+    expect(Order::query()->sole()->reference)->toBe('F-1');
+});
 
 it('writes related records to their owner alone', function () {
     [$publication, $editor] = depot();

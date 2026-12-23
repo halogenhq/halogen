@@ -15,6 +15,7 @@
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
         "laravel/framework": "^13.47",
+        "laravel/reverb": "^1.15",
         "openspout/openspout": "^5.16.1"
     },
     "require-dev": {

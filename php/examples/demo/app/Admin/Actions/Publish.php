@@ -67,7 +67,9 @@ final class Publish extends Action
 
         $author = $record->user;
         if ($author !== null && ! $author->is(Auth::user())) {
-            PostResource::about($record, Notification::make(fn (): string => __('Published'))->status(Status::Success)->icon(Icon::Send))->sendToDatabase($author);
+            $published = PostResource::about($record, Notification::make(fn (): string => __('Published'))->status(Status::Success)->icon(Icon::Send));
+            $published->sendToDatabase($author);
+            $published->broadcast($author);
         }
 
         return ActionResult::notify(

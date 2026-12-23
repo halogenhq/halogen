@@ -13,6 +13,8 @@ use Halogen\Schema\Status;
  * What a bulk action's run did with each record, and the toast that sums it up.
  *
  * @internal
+ *
+ * @phpstan-type Outcomes array{succeeded: list<array{key: string, title: string|null}>, left: list<array{key: string, outcome: string, reason: string|null, title: string|null}>}
  */
 final class BulkOutcome
 {
@@ -26,7 +28,27 @@ final class BulkOutcome
     /** @var list<array{key: string, outcome: Outcome, reason: string|null, title: string|null}> */
     private array $left = [];
 
-    public function __construct(private readonly BoundAction $action) {}
+    public function __construct(private readonly string $label, private readonly ?string $successTitle = null, private readonly ?string $failureTitle = null, private readonly bool $isDelete = false) {}
+
+    public static function of(BoundAction $action): self
+    {
+        $own = $action->own();
+
+        return new self($action->label(), $own?->successNotificationTitle, $own?->failureNotificationTitle, $action->isBuiltin('delete'));
+    }
+
+    /** @return Outcomes As a cache keeps them. */
+    public function toArray(): array
+    {
+        return ['succeeded' => $this->succeeded, 'left' => array_map(fn (array $one): array => [...$one, 'outcome' => $one['outcome']->value], $this->left)];
+    }
+
+    /** @param Outcomes $outcomes */
+    public function add(array $outcomes): void
+    {
+        array_push($this->succeeded, ...$outcomes['succeeded']);
+        array_push($this->left, ...array_map(fn (array $one): array => [...$one, 'outcome' => Outcome::from($one['outcome'])], $outcomes['left']));
+    }
 
     public function succeed(string $key, ?string $title): void
     {
@@ -73,13 +95,12 @@ final class BulkOutcome
 
     private function title(int $skipped): string
     {
-        $own = $this->action->own();
-        $written = $skipped === 0 ? $own?->successNotificationTitle : $own?->failureNotificationTitle;
-        $key = $this->action->isBuiltin('delete') ? 'bulk_actions.deleted' : 'bulk_actions.ran';
+        $written = $skipped === 0 ? $this->successTitle : $this->failureTitle;
+        $key = $this->isDelete ? 'bulk_actions.deleted' : 'bulk_actions.ran';
         $done = count($this->succeeded);
 
         return $written ?? Catalog::current()->message($skipped === 0 ? $key : "{$key}_and_skipped", [
-            'label' => $this->action->label(),
+            'label' => $this->label,
             'count' => $done,
             'deleted' => $done,
             'skipped' => $skipped,

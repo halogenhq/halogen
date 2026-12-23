@@ -32,7 +32,7 @@ final readonly class PanelSession
     public function __construct(private Application $app, private Panels $panels, private CurrentTenant $tenant) {}
 
     /**
-     * Runs a part of the user's transfer once the panel, the tenant and the owner of related records still admit them.
+     * Runs a job of the user's once the panel, the tenant and the owner of related records still admit them.
      *
      * @template TResult
      *

@@ -20,6 +20,7 @@ use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Status;
 use Halogen\Support\RecordKey;
 use Illuminate\Container\Attributes\RouteParameter;
@@ -42,6 +43,7 @@ final readonly class BulkActionController
         private ActionForm $form,
         private ListTables $tables,
         private PasswordConfirmation $confirmation,
+        private ActionQueue $queue,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -51,23 +53,35 @@ final readonly class BulkActionController
     {
         $bound = $asked->action;
         $this->confirmation->checkAction($request, $bound);
-        $keys = $this->selected($request);
+        $isQueued = $bound->own()->isQueued ?? false;
+        $most = $isQueued ? ActionQueue::MAX_RECORDS : $this->resource->resolveTable()->maxSelectableRecords;
+        $keys = $this->selected($request, $most);
         if ($keys === null) {
             return $this->refused('bulk_actions.stale_list');
         }
         if ($request->request->get('all') === true && $bound->isVersioned()) {
             return $this->refused('bulk_actions.requires_selection');
         }
-        $most = $this->resource->resolveTable()->maxSelectableRecords;
         if (count($keys) > $most) {
             return $this->refused('bulk_actions.too_many', ['max' => $most]);
         }
         $this->throttle->attempt($this->resource, $bound);
+        if ($isQueued) {
+            $this->queue->start($this->resource, $bound, $keys, $asked->input(), $this->versions($request));
+
+            return $this->toList();
+        }
         $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->form->input($this->resource, $bound, $asked->input()), $this->versions($request));
         if ($outcome instanceof ActionResult) {
             return $this->answer->of($request, $this->resource, $outcome);
         }
         $outcome->toast()->send();
+
+        return $this->toList();
+    }
+
+    private function toList(): Response
+    {
         if ($this->resource instanceof ManagedResource) {
             return $this->answer->back($this->resource);
         }
@@ -104,7 +118,7 @@ final readonly class BulkActionController
      *
      * @return list<string>|null
      */
-    private function selected(Request $request): ?array
+    private function selected(Request $request, int $most): ?array
     {
         $sent = $request->request->all();
         $keys = $this->keys($sent, 'keys');
@@ -125,10 +139,11 @@ final readonly class BulkActionController
         $unticked = array_filter($except ?? [], fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one));
         $selected = $query->whereNotIn($query->qualifyColumn($key), $unticked)
             ->orderBy($query->getModel()->getQualifiedKeyName())
-            ->limit($table->declared->maxSelectableRecords + 1)
-            ->get();
+            ->limit($most + 1)
+            // One model at a time, as a queued run takes many.
+            ->cursor();
 
-        return array_values($selected->map(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()))->all());
+        return array_values(iterator_to_array($selected->map(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()))));
     }
 
     /**

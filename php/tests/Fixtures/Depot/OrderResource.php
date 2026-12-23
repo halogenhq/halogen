@@ -79,7 +79,12 @@ final class OrderResource extends Resource
             TextColumn::make($order->sent_on)->date(),
             TextColumn::make($order->paid_at)->dateTime(),
             TextColumn::make($order->note)->toggleableHiddenByDefault(),
-        ])->filters([SelectFilter::enum($order->status)])->defaultSort($order->reference)->toolbarActions([ExportBulkAction::make()]);
+        ])->filters([SelectFilter::enum($order->status)])->defaultSort($order->reference)->toolbarActions([ExportBulkAction::make(), Pack::class, PackTogether::class])->recordActions([Weigh::class]);
+    }
+
+    public function indexHeaderActions(): array
+    {
+        return [CountStock::class];
     }
 
     public function export(Columns $order): Exporter

@@ -20,7 +20,7 @@ final class SessionUse
 
     public static function isReadOnly(Request $request): bool
     {
-        return self::isReload($request) || $request->isMethod('GET') && ($request->prefetch() || self::isJson($request)) || LiveRequests::isLive($request);
+        return self::isReload($request) || $request->isMethod('GET') && ($request->prefetch() || self::isJson($request)) || LiveRequests::isLive($request) || $request->routeIs('halogen.*.broadcasting.auth');
     }
 
     // What a field reads beside its page, such as its options.
