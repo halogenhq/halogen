@@ -58,7 +58,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
-- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
+- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Read a searched text through `ListSearch`. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
 - **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.
 - **Run an action through `ActionRunner`,** which asks for its visibility and its ability again on the locked row. Look one up through `ResourceActions`, which finds only what a page places. Mark a parameter that holds what a user typed as `#[SensitiveParameter]`, and keep it out of events.
 - **Reach a related record through its owner.** `BindRelationManager` finds the owner in its own scope and asks its policy first. A related record outside the relation is a 404. `RelationLinks` attaches and associates: it asks the policies of both sides, in one transaction over locked rows.
@@ -66,6 +66,8 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Read and write the records of a repeater, of a layout over one related record and of a join row through `RelatedItems`.** It scopes them to their own resource, asks its policy before each write and checks the tenant after it.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
+- **Write a cell, a card's move or an order through `RecordWriter`,** with what `CellWrite` says of the column. The answers come from the locked row and the form's field, never from what the list showed.
+- **Feed a table that no model stores through `TableSource`.** `SourceResource` gives it the checks of a resource, with the page's abilities.
 - **Read an infolist's values through `RecordEntries`,** on every surface that shows one. It leaves out what the reader may not see, with its label and its icon.
 - **Refuse a locked record's save through `authorizeSave()`,** which every write, upload and live field of a record asks. A relation manager's record is locked as its own resource locks it.
 - **Treat a page as `PageResource` does.** A `FormPage` goes through the resource's forms, options, live fields and actions, with no record.
