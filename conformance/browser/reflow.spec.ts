@@ -261,7 +261,7 @@ function layout(page: Page) {
         }
 
         // A segment doesn't clip, so a value wider than its box, as a 12-hour clock's PM, runs over the next one.
-        for (const segment of document.querySelectorAll('[data-slot="time-input-segment"], [data-slot="date-input-segment"]')) {
+        for (const segment of document.querySelectorAll('[role="spinbutton"][data-type]')) {
             if (shown(segment) && segment.scrollWidth > segment.clientWidth + 1) {
                 findings.push(`"${segment.textContent?.trim()}" runs out of its segment`);
             }
@@ -269,7 +269,7 @@ function layout(page: Page) {
         // An input keeps the width of its `size` whatever it holds, which spreads a time's segments apart.
         const context = document.createElement('canvas').getContext('2d')!;
         for (const segment of document.querySelectorAll(
-            '[data-slot="time-input-segment"]:not([data-type="literal"]), [data-slot="date-input-segment"]:not([data-type="literal"])',
+            '[role="spinbutton"][data-type]',
         )) {
             if (!shown(segment)) continue;
             const text =
