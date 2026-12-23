@@ -58,11 +58,9 @@ describe('TagsInputField', () => {
             <TagsInputField component={{ ...component, reorderableWithButtons: true }} {...props} />
         ));
         const back = screen.getByRole('button', { name: 'Move rust back' });
-        expect(back.hasAttribute('disabled')).toBe(true);
-        // The chip at the start keeps its look and its other buttons, though it can't move back.
-        const chip = back.parentElement!;
-        expect(chip.className).toContain('has-disabled:opacity-100');
-        expect(chip.className).not.toContain('has-disabled:opacity-50');
+        expect(back.getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(back);
+        expect(buttons.onChange).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: 'Move rust forward' }));
         expect(buttons.onChange).toHaveBeenLastCalledWith(['laravel', 'rust']);
     });

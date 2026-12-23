@@ -229,7 +229,7 @@ To put the icon at the other end, use :rust[`suffix_icon`]:go[`SuffixIcon`]:
 
 ## Copying the value
 
-You may let your team copy a phone number to the clipboard using :rust[`copyable`]:go[`Copyable`]:
+You may let your team copy a phone number to the clipboard using :rust[`copyable`]:go[`Copyable`]. The copy button shows once the input holds a value:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/21]{meta='title="src/admin/resources/customers.rs" preview="A Phone input holding +1 415 555 0142 with a copy button."'}
 

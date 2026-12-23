@@ -146,7 +146,7 @@ describe('RowActions', () => {
         renderRow({ edit: {}, delete: {} });
         expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
         expect(document.querySelector('.invisible[aria-hidden]')?.textContent).toBe('Publish');
-        expect(screen.getByRole('button', { name: 'Open actions' })).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Open actions for Hello' })).not.toBeNull();
     });
 
     // A card's first line is a line of text: its joined buttons and its menu keep that high, as one trigger does.
@@ -170,16 +170,16 @@ describe('RowActions', () => {
             );
         }
         render(<Card />);
-        for (const name of ['Archive', 'Publish', 'Open actions']) {
+        for (const name of ['Archive', 'Publish', 'Open actions for Hello']) {
             const classes = screen.getByRole('button', { name }).className.split(' ');
             expect(classes).toEqual(expect.arrayContaining(['relative', 'hit-area']));
             expect(classes).not.toEqual(expect.arrayContaining(['h-control-sm']));
             expect(classes).not.toEqual(expect.arrayContaining(['size-control-sm']));
         }
         expect(screen.getByRole('button', { name: 'Archive' }).className.split(' ')).toContain('h-6');
-        expect(screen.getByRole('button', { name: 'Open actions' }).className.split(' ')).toContain('size-6');
+        expect(screen.getByRole('button', { name: 'Open actions for Hello' }).className.split(' ')).toContain('size-6');
         // P72: in the line-high box, the text and the glyphs stay a row's, which the registry's extra small sizes shrink.
-        for (const name of ['Archive', 'Publish', 'Open actions']) {
+        for (const name of ['Archive', 'Publish', 'Open actions for Hello']) {
             const classes = screen.getByRole('button', { name }).className.split(' ');
             expect(classes).not.toContain('text-xs');
             expect(classes.filter((each) => each.endsWith(':size-3'))).toEqual([]);
@@ -230,6 +230,16 @@ describe('RecordActions', () => {
             {},
             expect.objectContaining({ invalidateCacheTags: 'halogen:posts', preserveScroll: true }),
         );
+    });
+
+    it('keeps the label in place under the spinner while the action runs', () => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([archive], { archive: {} });
+        const trigger = screen.getByRole('button', { name: 'Archive' });
+        fireEvent.click(trigger);
+        expect(trigger.getAttribute('aria-busy')).toBe('true');
+        expect(trigger.textContent).toBe('Archive');
+        expect(trigger.querySelector('svg')!.classList).toContain('absolute');
     });
 
     it('asks to confirm by naming the record, with its button on the action, before it runs', async () => {
@@ -766,7 +776,7 @@ describe('ActionTrigger', () => {
     it('draws a link without a color as a neutral ghost button, which names no color', () => {
         render(<ActionTrigger action={archive} state={{}} view="link" running={false} onRun={() => {}} />);
         const trigger = screen.getByRole('button', { name: 'Archive' });
-        expect(trigger.className).toContain('hover:bg-muted');
+        expect(trigger.className).toContain('hover:bg-accent');
         expect(trigger.className).not.toMatch(/(^|\s)color-|underline-offset|(^|\s)px-0(\s|$)/);
         expect(trigger.getAttribute('data-halogen-button')).toBe('link');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
@@ -800,7 +810,7 @@ describe('ActionTrigger', () => {
             expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'link-underline', 'relative', 'hit-area']),
         );
         expect(classes).not.toContain('h-control-sm');
-        expect(classes).not.toContain('hover:bg-muted');
+        expect(classes).not.toContain('hover:bg-accent');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
         cleanup();
         render(
@@ -838,11 +848,11 @@ describe('ActionTrigger', () => {
         }
         const { rerender } = render(<Card action={archive} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(classes).toEqual(expect.arrayContaining(['hover:bg-muted', 'h-6', 'relative', 'hit-area']));
+        expect(classes).toEqual(expect.arrayContaining(['hover:bg-accent', 'h-6', 'relative', 'hit-area']));
         expect(classes.filter((name) => /^color-|underline/.test(name))).toEqual([]);
         rerender(<Card action={{ ...archive, color: 'success' }} />);
         const coloured = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
-        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-muted', 'color-success']));
+        expect(coloured).toEqual(expect.arrayContaining(['hover:bg-accent', 'color-success']));
         expect(coloured.filter((name) => /underline/.test(name))).toEqual([]);
     });
 

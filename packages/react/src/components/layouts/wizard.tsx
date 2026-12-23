@@ -4,11 +4,11 @@ import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { CheckIcon } from 'lucide-react';
 import { Fragment, use, useId, useRef, useState, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/components/icon';
 import { WizardActions } from '@/components/layouts/wizard-actions';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { cn } from '@/lib/cn';
@@ -105,7 +105,26 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
             go(index + 1);
         }
     };
-    const last = index === steps.length - 1;
+    const back = index > 0 && (
+        <Button type="button" variant="outline" onClick={() => go(index - 1)}>
+            {t('forms.wizard.back')}
+        </Button>
+    );
+    const forward =
+        index === steps.length - 1 ? (
+            actions?.submit(component.submitLabel ?? undefined)
+        ) : (
+            // The form's default button, so that Enter in a field goes to the next step rather than saving.
+            <SubmitButton
+                pending={validating}
+                onClick={(event) => {
+                    event.preventDefault();
+                    next();
+                }}
+            >
+                {t('forms.wizard.next')}
+            </SubmitButton>
+        );
 
     return (
         <div className="flex flex-col gap-6">
@@ -166,33 +185,24 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
             <div key={open} ref={body}>
                 {renderStep(steps[index].step)}
             </div>
-            <div className="flex flex-wrap gap-2">
-                {index > 0 && (
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => go(index - 1)}
-                    >
-                        {t('forms.wizard.back')}
-                    </Button>
-                )}
-                {last ? (
-                    actions?.submit(component.submitLabel ?? undefined)
-                ) : (
-                    // The form's default button, so that Enter in a field goes to the next step rather than saving.
-                    <SubmitButton
-                        pending={validating}
-                        onClick={(event) => {
-                            event.preventDefault();
-                            next();
-                        }}
-                    >
-                        {t('forms.wizard.next')}
-                    </SubmitButton>
-                )}
-                {actions?.cancel}
-            </div>
+            {actions?.footer === undefined ? (
+                <div className="flex flex-wrap gap-2">
+                    {back}
+                    {forward}
+                    {actions?.cancel}
+                </div>
+            ) : (
+                actions.footer &&
+                // The footer is in the same form, so Enter in a field still presses the wizard's button.
+                createPortal(
+                    <>
+                        {actions.cancel}
+                        {back}
+                        {forward}
+                    </>,
+                    actions.footer,
+                )
+            )}
         </div>
     );
 }

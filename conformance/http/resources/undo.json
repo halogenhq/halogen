@@ -13,7 +13,20 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "$etc": true },
-                "flash": { "toasts": [{ "title": "Đã duyệt bình luận.", "actions": [{ "name": "undo", "label": "Hoàn tác", "runUrl": "$any", "close": true, "$etc": true }], "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Đã duyệt bình luận.", "actions": [{ "name": "undo", "label": "Hoàn tác", "runUrl": { "$capture": "undo" }, "close": true, "$etc": true }], "$etc": true }], "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "POST", "path": "{undo}", "from": "/admin/forge/comments", "json": {} },
+            "response": { "status": 302, "redirect": "/admin/forge/comments" }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "approved" } },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "$etc": true },
+                "flash": { "toasts": [{ "title": "Đã hoàn tác thay đổi", "body": "Bình luận của Thu Ha Nguyen về Rust 1.92 in practice", "status": "success", "$etc": true }], "$etc": true }
             }
         },
         {

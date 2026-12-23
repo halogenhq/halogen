@@ -21,6 +21,10 @@ pub struct Action {
     /// The trigger's text, and the modal's heading unless `modalHeading` sets another. The default
     /// of a built-in action, such as `Delete`, or `New post` for a create, shows in the panel's own words.
     pub label: String,
+    /// What the activity log says of a run, as `Approved` for an action labelled `Approve`. It stays
+    /// on the server.
+    #[serde(skip)]
+    pub past_label: Option<String>,
     /// The trigger's icon.
     pub icon: Option<Icon>,
     /// The trigger's color.

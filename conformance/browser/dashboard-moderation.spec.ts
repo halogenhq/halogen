@@ -4,7 +4,7 @@
 // It files three pending comments from readers named for the run, approves one and marks the others as spam.
 import type { Page, Request } from "@playwright/test";
 
-import { expect, records, staff, test, toast } from "./support";
+import { expect, records, runRowAction, staff, test, toast } from "./support";
 
 test.use({ storageState: staff("admin") });
 
@@ -87,10 +87,7 @@ test("the pending comments are moderated from the dashboard without reloading it
   await expect(rows, "the approved comment leaves the Pending tab").toHaveCount(2);
 
   for (const reader of others) {
-    await rows
-      .filter({ hasText: reader })
-      .getByRole("button", { name: "Mark as spam", exact: true })
-      .click();
+    await runRowAction(rows.filter({ hasText: reader }), "Mark as spam");
     await expect(
       rows.filter({ hasText: reader }),
       "the comment marked as spam leaves the tab",

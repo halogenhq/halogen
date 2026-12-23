@@ -56,7 +56,7 @@ type ResetMultiFactorAuthentication struct{}
 
 // Definition offers the reset only for a colleague who has a second factor.
 func (ResetMultiFactorAuthentication) Definition(d *action.Definition[models.User, struct{}]) *action.Definition[models.User, struct{}] {
-	return d.Label("Reset multi-factor authentication").Icon(schema.IconShieldOff).Color(schema.ColorDanger).
+	return d.Label("Reset multi-factor authentication").PastLabel("Reset their multi-factor authentication").Icon(schema.IconShieldOff).Color(schema.ColorDanger).
 		RequiresConfirmation().ModalDescription("They set up a new second factor as they next log in.").VisibleFunc(hasSecondFactor)
 }
 

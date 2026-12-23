@@ -36,7 +36,7 @@
                         "inline": true,
                         "name": "sponsored",
                         "label": "Sponsored",
-                        "required": false,
+                        "required": true,
                         "boolean": true
                     }
                 ]

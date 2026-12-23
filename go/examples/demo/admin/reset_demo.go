@@ -31,7 +31,7 @@ func resetDemo() (ResetDemo, bool) {
 
 // Definition asks the visitor to confirm, and says what they lose.
 func (ResetDemo) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Reset the demo").
+	return d.Label("Reset the demo").PastLabel("Reset the demo's data").
 		Icon(schema.IconRotateCcw).
 		Color(schema.ColorDanger).
 		RequiresConfirmation().

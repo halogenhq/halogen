@@ -1,250 +1,179 @@
 import {
+    foldSearch,
     isBlankText,
-    sameJson,
-    colorClass,
     MAX_COLUMN_WIDTH,
     MIN_COLUMN_WIDTH,
     orderedColumns,
+    sameLayout,
     withMoved,
+    withOrder,
     withPinned,
     withVisibility,
     withWidth,
     type Column,
-    type ColumnManagerLayout,
-    type TableDensity,
     type TableLayout,
 } from '@halogenhq/core';
-import { ArrowDownIcon, ArrowUpIcon, PinIcon } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import { ArrowDownIcon, ArrowUpIcon, EllipsisVerticalIcon, PinIcon, SearchIcon } from 'lucide-react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { fieldSurface } from '@/components/fields/control-state';
+import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
+import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
 
 // How much an arrow key in a column's width field changes it, in pixels.
 const WIDTH_STEP = 16;
 
-const GRID_COLUMNS: Record<number, string> = {
-    1: '',
-    2: '@xl:grid-cols-2',
-    3: '@xl:grid-cols-2 @4xl:grid-cols-3',
-    4: '@xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4',
-};
-
-const DROPDOWN_WIDTHS: Record<number, string> = {
-    1: 'w-sm',
-    2: 'w-3xl',
-    3: 'w-5xl',
-    4: 'w-7xl',
-};
-
-const MODAL_WIDTHS: Record<number, string> = {
-    1: 'sm:max-w-md',
-    2: 'sm:max-w-3xl',
-    3: 'sm:max-w-5xl',
-    4: 'sm:max-w-7xl',
-};
+// As many columns as a list shows without a search.
+const SEARCHED_FROM = 10;
 
 type Props = {
     columns: Column[];
     layout: TableLayout;
     // What Reset returns to.
     defaultLayout: TableLayout;
-    managerLayout?: ColumnManagerLayout;
-    managerColumns?: number;
     // Pinning a column keeps the width it renders at.
     measure: (id: string) => number | undefined;
     // The table keeps the column that names each row after the pinned ones while the viewer doesn't pin it.
     title?: string;
-    onApply: (layout: TableLayout) => void;
-    className?: string;
-};
-
-// Apply hands the table the draft once the manager has closed, so the table's new layout renders after the exit.
-export function ColumnManager({
-    columns,
-    layout,
-    defaultLayout,
-    managerLayout,
-    managerColumns = 1,
-    measure,
-    title,
-    onApply,
-    className,
-}: Props) {
-    const t = useTranslator();
-    const [open, setOpen] = useState(false);
-    const [draft, setDraft] = useState(layout);
-    const applied = useRef<TableLayout | null>(null);
-    const change = (next: boolean) => {
-        if (next) setDraft(layout);
-        setOpen(next);
-    };
-    const apply = () => {
-        applied.current = draft;
-        setOpen(false);
-    };
-    const flush = () => {
-        const next = applied.current;
-        applied.current = null;
-        if (next) onApply(next);
-    };
-    const complete = (next: boolean) => {
-        if (!next) flush();
-    };
-    // A manager that leaves the page before its exit ends, with the View it sits in, still applies its draft.
-    const leave = useEffectEvent(flush);
-    useEffect(() => () => leave(), []);
-    const trigger = (
-        <Button variant="outline" className={cn('h-control', controlSurface, className)}>
-            {t('table.columns')}
-        </Button>
-    );
-    const body = (
-        <Draft
-            columns={columns}
-            draft={draft}
-            gridColumns={managerColumns}
-            measure={measure}
-            title={title}
-            onChange={setDraft}
-        />
-    );
-    const buttons = (
-        <Buttons
-            isDefault={sameJson(draft, defaultLayout)}
-            isChanged={!sameJson(draft, layout)}
-            onReset={() => setDraft(defaultLayout)}
-            onApply={apply}
-        />
-    );
-
-    if (managerLayout === 'modal') {
-        return (
-            <ResponsiveDialog open={open} onOpenChange={change} onOpenChangeComplete={complete}>
-                <DialogTrigger render={trigger} />
-                <ResponsiveDialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
-                    <DialogHeader>
-                        <DialogTitle>{t('table.columns')}</DialogTitle>
-                    </DialogHeader>
-                    {body}
-                    <DialogFooter>{buttons}</DialogFooter>
-                </ResponsiveDialogContent>
-            </ResponsiveDialog>
-        );
-    }
-    return (
-        <Popover open={open} onOpenChange={change} onOpenChangeComplete={complete}>
-            <PopoverTrigger render={trigger} />
-            <PopoverContent
-                align="end"
-                className={cn(
-                    'responsive-dialog @container max-w-(--available-width) gap-3',
-                    DROPDOWN_WIDTHS[managerColumns],
-                )}
-            >
-                {body}
-                <Separator />
-                {buttons}
-            </PopoverContent>
-        </Popover>
-    );
-}
-
-type DraftProps = {
-    columns: Column[];
-    draft: TableLayout;
-    gridColumns: number;
-    measure: (id: string) => number | undefined;
-    title?: string;
     onChange: (layout: TableLayout) => void;
 };
 
-function Draft({ columns, draft, gridColumns, measure, title, onChange }: DraftProps) {
+// The columns in the table's order, which each change lays out at once.
+export function ColumnManager({ columns, layout, defaultLayout, measure, title, onChange }: Props) {
     const t = useTranslator();
     const id = useId();
+    const [search, setSearch] = useState('');
     const byName = new Map(columns.map((column) => [column.name, column]));
     const names = columns.map((column) => column.name);
-    const kept = title !== undefined && names.includes(title) && !draft.pinned.includes(title) ? title : undefined;
-    const ordered = withKept(orderedColumns(draft, names), draft.pinned, kept);
+    const kept = title !== undefined && names.includes(title) && !layout.pinned.includes(title) ? title : undefined;
+    const ordered = withKept(orderedColumns(layout, names), layout.pinned, kept);
     const movable = names.filter((name) => name !== kept);
+    const wanted = foldSearch(search.trim());
+    const found = ordered.filter((name) => foldSearch(byName.get(name)!.label).includes(wanted));
+    // A drag among the columns that a search found says nothing of the others.
+    const sorts = wanted === '' && movable.length > 1;
     return (
-        <>
-            <ul className={cn('grid gap-x-6 gap-y-1', GRID_COLUMNS[gridColumns])} aria-label={t('table.columns')}>
-                {ordered.map((name, index) => {
-                    const column = byName.get(name)!;
-                    const isKept = name === kept;
-                    const pinned = isKept || draft.pinned.includes(name);
-                    // A pinned column moves among the pinned ones, and any other among the rest.
-                    const group = ordered.filter(
-                        (other) => other !== kept && draft.pinned.includes(other) === draft.pinned.includes(name),
-                    );
-                    const place = group.indexOf(name);
-                    return (
-                        <li key={name} data-column={name} className="flex items-center gap-2">
-                            <Checkbox
-                                id={`${id}-${index}`}
-                                checked={draft.columnVisibility[name] !== false}
-                                disabled={!column.toggleable}
-                                onCheckedChange={(checked) => onChange(withVisibility(draft, name, checked === true))}
-                            />
-                            <Label htmlFor={`${id}-${index}`} className="min-w-0 flex-1 truncate font-normal">
-                                {column.label}
-                            </Label>
-                            <WidthField
-                                width={draft.columnSizing[name]}
-                                label={t('table.layout.width', { label: column.label })}
-                                placeholder={t('table.layout.auto')}
-                                onChange={(width) => onChange(withWidth(draft, name, width))}
-                            />
-                            <IconButton
-                                label={t('table.layout.pin', { label: column.label })}
-                                aria-pressed={pinned}
-                                disabled={isKept}
-                                onClick={() => onChange(withPinned(draft, name, !pinned, measure(name)))}
-                            >
-                                <PinIcon className={pinned ? 'text-primary-text' : 'text-muted-foreground'} />
-                            </IconButton>
-                            <IconButton
-                                label={t('table.layout.move_up', { label: column.label })}
-                                disabled={isKept || place === 0}
-                                onClick={() => onChange(withMoved(draft, movable, name, -1))}
-                            >
-                                <ArrowUpIcon />
-                            </IconButton>
-                            <IconButton
-                                label={t('table.layout.move_down', { label: column.label })}
-                                disabled={isKept || place === group.length - 1}
-                                onClick={() => onChange(withMoved(draft, movable, name, 1))}
-                            >
-                                <ArrowDownIcon />
-                            </IconButton>
-                        </li>
-                    );
-                })}
-            </ul>
-            <ToggleGroup
-                aria-label={t('table.layout.density')}
-                variant="outline"
-                size="sm"
-                spacing={0}
-                deselectable={false}
-                value={[draft.density]}
-                onValueChange={([next]) => onChange({ ...draft, density: next as TableDensity })}
+        <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2">
+            <div className="flex min-h-control-sm items-center justify-between gap-2">
+                <h3 id={`${id}-heading`} className="text-sm font-medium">
+                    {t('table.columns')}
+                </h3>
+                {!sameLayout(layout, defaultLayout, columns) && (
+                    <Button variant="ghost" size="sm" className="-me-2" onClick={() => onChange(defaultLayout)}>
+                        {t('table.layout.reset')}
+                    </Button>
+                )}
+            </div>
+            {columns.length >= SEARCHED_FROM && (
+                <div className="relative">
+                    <SearchIcon
+                        aria-hidden="true"
+                        className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                        value={search}
+                        onValueChange={setSearch}
+                        aria-label={t('table.layout.search')}
+                        placeholder={t('table.layout.search')}
+                        className={cn('h-control ps-8', fieldSurface)}
+                    />
+                </div>
+            )}
+            <SortableInstructions id={`${id}-instructions`} />
+            {found.length === 0 && (
+                <p role="status" className="py-2 text-sm text-muted-foreground">
+                    {t('table.layout.no_columns')}
+                </p>
+            )}
+            <SortableList
+                keys={found.filter((name) => name !== kept)}
+                onReorder={(order) => onChange(withOrder(layout, order))}
+                render={<ul aria-labelledby={`${id}-heading`} />}
+                className="-mx-1 flex flex-col"
             >
-                <ToggleGroupItem value="compact">{t('table.layout.compact')}</ToggleGroupItem>
-                <ToggleGroupItem value="comfortable">{t('table.layout.comfortable')}</ToggleGroupItem>
-            </ToggleGroup>
-        </>
+                {(order) =>
+                    withKept(order, layout.pinned, found.includes(kept ?? '') ? kept : undefined).map((name) => {
+                        const { label, toggleable } = byName.get(name)!;
+                        const isKept = name === kept;
+                        const isPinned = isKept || layout.pinned.includes(name);
+                        const checkbox = `${id}-${name}`;
+                        const row = (
+                            <>
+                                {sorts &&
+                                    (isKept ? (
+                                        <span className="size-6 shrink-0" />
+                                    ) : (
+                                        <SortableHandle
+                                            value={name}
+                                            label={label}
+                                            instructions={`${id}-instructions`}
+                                            size="xs"
+                                            className="relative hit-area text-muted-foreground"
+                                        />
+                                    ))}
+                                <Checkbox
+                                    id={checkbox}
+                                    checked={layout.columnVisibility[name] !== false}
+                                    disabled={!toggleable}
+                                    onCheckedChange={(checked) =>
+                                        onChange(withVisibility(layout, name, checked === true))
+                                    }
+                                />
+                                <Label
+                                    htmlFor={checkbox}
+                                    className="min-w-0 flex-1 self-stretch py-1.5 leading-5 font-normal"
+                                >
+                                    <span className="truncate">{label}</span>
+                                </Label>
+                                <IconButton
+                                    label={t('table.layout.pin', { label })}
+                                    aria-pressed={isPinned}
+                                    disabled={isKept}
+                                    onClick={() => onChange(withPinned(layout, name, !isPinned, measure(name)))}
+                                >
+                                    <PinIcon className={isPinned ? 'text-primary-text' : 'text-muted-foreground'} />
+                                </IconButton>
+                                <ColumnOptions
+                                    label={label}
+                                    width={layout.columnSizing[name]}
+                                    onWidth={(width) => onChange(withWidth(layout, name, width))}
+                                    // A pinned column moves among the pinned ones, and any other among the rest.
+                                    group={ordered.filter(
+                                        (other) =>
+                                            other !== kept &&
+                                            layout.pinned.includes(other) === layout.pinned.includes(name),
+                                    )}
+                                    name={name}
+                                    onMove={(offset) => onChange(withMoved(layout, movable, name, offset))}
+                                />
+                            </>
+                        );
+                        const place = 'flex min-h-8 items-center gap-2 rounded-md px-1 has-[label:hover]:bg-inset';
+                        return isKept ? (
+                            <li key={name} data-column={name} className={place}>
+                                {row}
+                            </li>
+                        ) : (
+                            <SortableItem
+                                key={name}
+                                value={name}
+                                data-column={name}
+                                render={<li />}
+                                className={cn(place, 'data-dragging:bg-popover')}
+                            >
+                                {row}
+                            </SortableItem>
+                        );
+                    })
+                }
+            </SortableList>
+        </section>
     );
 }
 
@@ -253,6 +182,72 @@ function withKept(ordered: string[], pinned: string[], kept: string | undefined)
     const rest = ordered.filter((name) => name !== kept);
     const at = rest.filter((name) => pinned.includes(name)).length;
     return [...rest.slice(0, at), kept, ...rest.slice(at)];
+}
+
+type OptionsProps = {
+    label: string;
+    name: string;
+    group: string[];
+    width: number | undefined;
+    onWidth: (width: number | undefined) => void;
+    onMove: (offset: -1 | 1) => void;
+};
+
+// The width is a field, which a menu can't hold.
+function ColumnOptions({ label, name, group, width, onWidth, onMove }: OptionsProps) {
+    const t = useTranslator();
+    const place = group.indexOf(name);
+    const moves = [
+        { offset: -1, text: t('table.layout.move_up', { label }), icon: ArrowUpIcon, disabled: place <= 0 },
+        {
+            offset: 1,
+            text: t('table.layout.move_down', { label }),
+            icon: ArrowDownIcon,
+            disabled: place < 0 || place === group.length - 1,
+        },
+    ] as const;
+    return (
+        <Popover>
+            <Tooltip type="label">
+                <TooltipTrigger
+                    render={
+                        <PopoverTrigger
+                            render={
+                                <Button
+                                    variant="ghost"
+                                    iconOnly
+                                    size="xs"
+                                    className="relative hit-area text-muted-foreground"
+                                />
+                            }
+                        />
+                    }
+                >
+                    <EllipsisVerticalIcon aria-hidden="true" />
+                </TooltipTrigger>
+                <TooltipContent>{t('table.layout.options', { label })}</TooltipContent>
+            </Tooltip>
+            <PopoverContent align="end" aria-label={label} className="w-60 gap-3 p-3">
+                <WidthField width={width} label={t('table.layout.width', { label })} onChange={onWidth} />
+                <div className="flex flex-col gap-2">
+                    {moves.map(({ offset, text, icon: MoveIcon, disabled }) => (
+                        <Button
+                            key={offset}
+                            variant="outline"
+                            size="sm"
+                            className="justify-start"
+                            focusableWhenDisabled
+                            disabled={disabled}
+                            onClick={() => onMove(offset)}
+                        >
+                            <MoveIcon aria-hidden="true" />
+                            <span className="truncate">{text}</span>
+                        </Button>
+                    ))}
+                </div>
+            </PopoverContent>
+        </Popover>
+    );
 }
 
 // Disabled ones keep the focus, so that their tooltip shows.
@@ -264,7 +259,17 @@ function IconButton({
     return (
         <Tooltip type="label">
             <TooltipTrigger
-                render={<Button variant="ghost" size="icon-sm" aria-label={label} focusableWhenDisabled {...props} />}
+                render={
+                    <Button
+                        variant="ghost"
+                        iconOnly
+                        size="xs"
+                        className="relative hit-area"
+                        aria-label={label}
+                        focusableWhenDisabled
+                        {...props}
+                    />
+                }
             >
                 {children}
             </TooltipTrigger>
@@ -273,36 +278,16 @@ function IconButton({
     );
 }
 
-type ButtonsProps = { isDefault: boolean; isChanged: boolean; onReset: () => void; onApply: () => void };
-
-function Buttons({ isDefault, isChanged, onReset, onApply }: ButtonsProps): ReactNode {
-    const t = useTranslator();
-    return (
-        <div className="flex items-center justify-end gap-2">
-            <Button variant="ghost" size="sm" disabled={isDefault} onClick={onReset}>
-                {t('table.layout.reset')}
-            </Button>
-            <Button
-                size="sm"
-                className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                disabled={!isChanged}
-                onClick={onApply}
-            >
-                {t('table.layout.apply')}
-            </Button>
-        </div>
-    );
-}
-
 type WidthFieldProps = {
     width: number | undefined;
     label: string;
-    placeholder: string;
     onChange: (width: number | undefined) => void;
 };
 
 // An empty field gives the column its own width again.
-function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
+function WidthField({ width, label, onChange }: WidthFieldProps) {
+    const t = useTranslator();
+    const id = useId();
     const [typed, setTyped] = useState<string | null>(null);
     const commit = () => {
         if (typed === null) return;
@@ -311,19 +296,22 @@ function WidthField({ width, label, placeholder, onChange }: WidthFieldProps) {
         setTyped(null);
     };
     return (
-        <Input
-            type="number"
-            inputMode="numeric"
-            min={MIN_COLUMN_WIDTH}
-            max={MAX_COLUMN_WIDTH}
-            step={WIDTH_STEP}
-            aria-label={label}
-            placeholder={placeholder}
-            value={typed ?? (width === undefined ? '' : String(width))}
-            onValueChange={setTyped}
-            onBlur={commit}
-            onKeyDown={(event) => event.key === 'Enter' && commit()}
-            className={cn('h-control-sm w-20 px-2 text-xs', fieldSurface)}
-        />
+        <div className="flex flex-col gap-1.5">
+            <Label htmlFor={id}>{label}</Label>
+            <Input
+                id={id}
+                type="number"
+                inputMode="numeric"
+                min={MIN_COLUMN_WIDTH}
+                max={MAX_COLUMN_WIDTH}
+                step={WIDTH_STEP}
+                placeholder={t('table.layout.auto')}
+                value={typed ?? (width === undefined ? '' : String(width))}
+                onValueChange={setTyped}
+                onBlur={commit}
+                onKeyDown={(event) => event.key === 'Enter' && commit()}
+                className={cn('h-control', fieldSurface)}
+            />
+        </div>
     );
 }

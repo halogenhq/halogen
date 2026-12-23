@@ -88,11 +88,13 @@ You may test that a tab holds the right records by opening it in a test:
 
 ## Saving views [#saved-views]
 
-A saved view lets someone return to a list the way they left it. It keeps the search, filters, sort, grouping, tab, page size and column layout under a name. The menu is under **View** and **Views** on each list:
+A saved view lets someone return to a list the way they left it. It keeps the search, filters, sort, grouping, tab, page size and column layout under a name. The **Views** menu sits before the tabs, or before the search if the list has none. On a phone, it's under **Display**:
 
 ::include[../../rust/examples/shop/docs/tables/src/saved_views/mod.rs#tables/saved-views/views]{meta='title="src/admin/resources/orders.rs" preview="The open Views menu with Highest totals as the user’s default view and By country shared with the team."'}
 
 ::include[../../go/examples/shop/docs/tables/saved-views/admin/orders.go#tables/saved-views/views]{meta='title="admin/orders.go"'}
+
+While a list is in a view, the menu carries the view's name. If the user changes the list, **Edited** shows beside the name. They may save the change into the view, or choose the view again to undo it.
 
 The person who saved a view may rename, update or delete it. They may also make it the view that the list opens with. This applies when they open the list without a query string.
 

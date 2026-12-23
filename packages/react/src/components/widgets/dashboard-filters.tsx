@@ -1,17 +1,15 @@
-import { colorClass, type Dashboard, type FormValues, type OptionLabels, type ResourceRecord } from '@halogenhq/core';
+import { type Dashboard, type FormValues, type OptionLabels, type ResourceRecord } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldGroup } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
 import { applied, FILTERS_ROW } from '@/components/widgets/dashboard-filters-loading';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFormStore } from '@/hooks/use-form-store';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -31,15 +29,16 @@ export function DashboardFilters(props: Props) {
     if (phone) return <DashboardFilterTrigger {...props} />;
     return (
         <FiltersForm key={JSON.stringify([props.values, resetCount])} {...props} inline>
-            <SubmitButton>{t('widgets.filters.apply')}</SubmitButton>
-            <Button
-                type="button"
-                variant="outline"
-                className={cn('h-control', controlSurface)}
-                onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
-            >
-                {t('widgets.filters.reset')}
-            </Button>
+            <SubmitButton variant="outline">{t('widgets.filters.apply')}</SubmitButton>
+            {Object.keys(applied(props.values)).length > 0 && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => visit(props.dashboard, {}, () => setResetCount((count) => count + 1))}
+                >
+                    {t('widgets.filters.reset')}
+                </Button>
+            )}
         </FiltersForm>
     );
 }
@@ -68,7 +67,7 @@ export function DashboardFilterTrigger(props: Props) {
                         )}
                     </div>
                     <FiltersForm key={JSON.stringify(props.values)} {...props} onApplied={() => setOpen(false)}>
-                        <Button type="submit" className={cn('h-control self-end', colorClass('primary', 'solid'))}>
+                        <Button type="submit" className="self-end">
                             {t('widgets.filters.apply')}
                         </Button>
                     </FiltersForm>

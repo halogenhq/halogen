@@ -497,8 +497,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     list.assert_record_action_visible::<SendTestIssue>(ready.id)
         .equals(&format!("recordActions.{}.send-test-issue.disabled", empty.id), true)
         .missing(&format!("recordActions.{}.send-test-issue.disabled", ready.id));
-    list.equals("resource.table.recordActions.0.name", "send-test-issue")
-        .equals("resource.table.recordActions.0.view", "button");
+    list.equals("resource.table.recordActions.0.name", "send-test-issue");
 
     // An issue without a section has nothing to send.
     app.halogen()

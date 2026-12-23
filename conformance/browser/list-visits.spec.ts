@@ -40,13 +40,13 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     // filters' indicators, whether the search stopped at its cap, the sum of the page's fees, the query, and the header
     // widget, which all follow the list's search. The sum of every match's fees follows in a request of its own.
     await page.goto('/admin/forge/posts');
-    await page.getByLabel('Search').waitFor();
+    await page.getByRole('textbox', { name: 'Search', exact: true }).waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
     const summed = page.waitForRequest(
         (request) =>
             request.url().includes('search=') && request.headers()['x-inertia-partial-data'] === 'allSummaries',
     );
-    await page.getByLabel('Search').fill('a');
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('a');
     const request = await searched;
     const headers = request.headers();
     expect(headers['x-inertia-partial-component'], 'the search reloads the list').toBe('Halogen/Resources/Index');
@@ -105,7 +105,7 @@ test("a list returns to the user's last search, which a logout forgets for the n
     });
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL(/search=rust/);
-    await expect(page.getByLabel('Search'), 'the sidebar returns to the last search').toHaveValue('rust');
+    await expect(page.getByRole('textbox', { name: 'Search', exact: true }), 'the sidebar returns to the last search').toHaveValue('rust');
     // The link's prefetch may go out beside the click's visit.
     expect([...asked], "the sidebar's link asks for the last search alone, never for the bare list").toEqual([
         '?search=rust',
@@ -113,12 +113,12 @@ test("a list returns to the user's last search, which a logout forgets for the n
 
     // Subscribers are searched by their email addresses, which the browser never keeps.
     await page.goto('/admin/forge/subscribers?search=example.net');
-    await page.getByLabel('Search', { exact: true }).waitFor();
+    await page.getByRole('textbox', { name: 'Search', exact: true }).waitFor();
     await sidebarLink(page, 'Dashboard').click();
     await page.waitForURL('/admin/forge');
     await sidebarLink(page, 'Subscribers').click();
     await page.waitForURL('/admin/forge/subscribers');
-    await expect(page.getByLabel('Search', { exact: true }), 'the subscribers list forgets its search').toHaveValue(
+    await expect(page.getByRole('textbox', { name: 'Search', exact: true }), 'the subscribers list forgets its search').toHaveValue(
         '',
     );
 

@@ -13,6 +13,7 @@ import type { LayoutProps } from '@/types';
 
 type Props = LayoutProps & { children: ReactNode };
 
+// The card starts at one height on every page and grows down, so that its title stays from step to step.
 export default function AuthLayout(props: Props) {
     return (
         <PanelProvider>
@@ -27,7 +28,7 @@ function Shell({ title, description, children }: Props) {
     return (
         <main
             data-halogen-density={panel.density}
-            className="flex min-h-svh flex-col items-center justify-center gap-region bg-background p-page"
+            className="flex min-h-svh flex-col items-center gap-region bg-background p-page pt-[max(var(--page-padding),16svh)]"
         >
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />

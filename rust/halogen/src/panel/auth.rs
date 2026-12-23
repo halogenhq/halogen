@@ -248,7 +248,7 @@ impl<U: PanelUser, I: PanelId> Panel<U, I> {
         self
     }
 
-    /// Offers **Sign in with a passkey** on the login page, and the browser's passkey autofill in its
+    /// Offers **Log in with a passkey** on the login page, and the browser's passkey autofill in its
     /// login field: a passkey that the user added on their profile signs them in without a password,
     /// past the second factor, since it proves possession of the device and its biometric or PIN.
     ///

@@ -29,7 +29,7 @@ impl Action<MeetupResource> for UploadSlides {
     fn definition(
         definition: ActionDefinition<Meetup, UploadSlidesInput>,
     ) -> ActionDefinition<Meetup, UploadSlidesInput> {
-        definition.label("Upload slides").schema((
+        definition.label("Upload slides").past_label("Uploaded slides").schema((
             FileUpload::new(UploadSlidesInput::slides)
                 .disk("public")
                 .directory("slides")

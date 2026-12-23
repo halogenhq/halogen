@@ -23,7 +23,7 @@
                 ],
                 "name": "shipping_method",
                 "label": "Shipping method",
-                "required": false
+                "required": true
             }
         ]
     },

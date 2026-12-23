@@ -1,4 +1,4 @@
-import { colorClass, type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
+import { type ConversationMessageWrite, type MessageStatus } from '@halogenhq/core';
 import {
     contextOfferId,
     contextOffers,
@@ -9,8 +9,8 @@ import {
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import { ArrowUpIcon, CheckIcon, SquareIcon } from 'lucide-react';
 import { useId, useState, useSyncExternalStore, type KeyboardEvent, type Ref } from 'react';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { fieldSurface } from '@/components/fields/control-state';
+import { Button } from '@/components/patterns/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
 import { cn } from '@/lib/cn';
@@ -65,7 +65,7 @@ export function Composer({ ref, status, reading, error, waiting, failure, onSend
             <p role="status" className="text-xs text-muted-foreground empty:sr-only">
                 {state(t, status, working, error, failure, waiting)}
                 {(status === 'failed' || status === 'interrupted') && !working && (
-                    <Button variant="link" size="sm" className="h-auto px-1" onClick={onRetry}>
+                    <Button variant="link" size="sm" className="px-1" onClick={onRetry}>
                         {t('assistant.try_again')}
                     </Button>
                 )}
@@ -101,22 +101,13 @@ export function Composer({ ref, status, reading, error, waiting, failure, onSend
                     aria-describedby={over > 0 ? tooLong : undefined}
                 />
                 {working ? (
-                    <Button
-                        size="icon"
-                        variant="outline"
-                        className={cn('size-control', controlSurface)}
-                        aria-label={t('assistant.stop')}
-                        onClick={onStop}
-                    >
+                    <Button iconOnly variant="outline" aria-label={t('assistant.stop')} onClick={onStop}>
                         <SquareIcon aria-hidden="true" />
                     </Button>
                 ) : (
                     <Button
-                        size="icon"
-                        className={cn(
-                            'size-control data-disabled:cursor-not-allowed data-disabled:opacity-50',
-                            colorClass('primary', 'solid'),
-                        )}
+                        iconOnly
+                        className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
                         aria-label={t('assistant.send')}
                         disabled={!canSend}
                         // Stop turns into Send as the answer ends, and keeps the focus.

@@ -13,7 +13,6 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { PanelLink } from '@/components/panel-link';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
-import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardFiltersLoading, DashboardFilterTriggerLoading } from '@/components/widgets/dashboard-filters-loading';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
@@ -78,11 +77,9 @@ function NavigationCards() {
                 .flatMap((group) => group.items)
                 .map((item) => (
                     <PanelLink key={item.url} href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)}>
-                        <Card className="transition-colors hover:bg-accent">
-                            <CardHeader>
-                                <CardTitle>{item.label}</CardTitle>
-                            </CardHeader>
-                        </Card>
+                        <div data-variant="compact" className="section-card transition-colors hover:bg-accent">
+                            <span className="p-(--section-inset) text-section-title">{item.label}</span>
+                        </div>
                     </PanelLink>
                 ))}
         </div>
@@ -122,7 +119,10 @@ Dashboard.layout = (props: Props & SharedProps): PageLayout => {
             breadcrumbs: breadcrumbItems(props.breadcrumbs),
             actions,
             headerFilters: filters && !dashboard.filtersInModal && (
-                <Suspense key={dashboard.url} fallback={<DashboardFiltersLoading filters={dashboard.filters!} />}>
+                <Suspense
+                    key={dashboard.url}
+                    fallback={<DashboardFiltersLoading filters={dashboard.filters!} values={filters.values} />}
+                >
                     <DashboardFilters {...filters} />
                 </Suspense>
             ),

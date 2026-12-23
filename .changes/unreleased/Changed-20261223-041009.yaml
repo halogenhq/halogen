@@ -1,0 +1,3 @@
+kind: Changed
+body: A form without an aside is at most 48 rem wide, which the token `--form-width` sets. A section of repeaters or editors alone still fills the page, and `max_width` in Rust and `MaxWidth` in Go set another width, such as the full page.
+time: 2026-12-23T04:10:09.000000+07:00

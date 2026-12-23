@@ -27,7 +27,7 @@ import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
 import { Suspense } from '@/components/suspense';
 import { Tip } from '@/components/patterns/tip';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
@@ -69,6 +69,9 @@ export const CELL_ITEMS =
 // A crowded table would squeeze a description to its longest word, so it keeps to the title's measure.
 export const CELL_DESCRIPTION =
     'whitespace-normal group-data-fluid/cell:w-max group-data-fluid/cell:max-w-48 @3xl:group-data-fluid/cell:max-w-80';
+
+// A table narrows a text that wraps to its longest word before it scrolls, so the text keeps a readable measure.
+const WRAPPED = 'whitespace-normal group-data-fluid/cell:min-w-64';
 
 // A `truncate` cell, such as a table's title, keeps its value and description to one line each.
 export function TextColumnCell({
@@ -129,7 +132,7 @@ export function TextColumnCell({
         // The server rendered the Markdown, or took the HTML, and sanitized it with the rich editor's allow-list.
         content = (
             <div
-                className={cn('rich-content whitespace-normal', type, clamp && LINE_CLAMP)}
+                className={cn('rich-content', WRAPPED, type, clamp && LINE_CLAMP)}
                 style={clamp}
                 dangerouslySetInnerHTML={{ __html: String(state) }}
             />
@@ -151,7 +154,7 @@ export function TextColumnCell({
         const layout = column.list
             ? cn('flex flex-col gap-1', CELL_ITEMS)
             : column.wrap
-              ? 'block whitespace-normal break-words'
+              ? cn('block break-words', WRAPPED)
               : truncate
                 ? 'block truncate'
                 : 'inline-flex flex-wrap items-center gap-1';
@@ -223,13 +226,7 @@ export function TextColumnCell({
                 </span>
             )}
             {hidden > 0 && column.expandableLimitedList && (
-                <Button
-                    variant="link"
-                    size="xs"
-                    className="h-auto px-0 text-primary-text link-underline"
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded(!expanded)}
-                >
+                <Button variant="link" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
                     {expanded ? t('table.list.show_less') : t('table.list.show_more', { count: hidden })}
                 </Button>
             )}
@@ -250,7 +247,8 @@ export function TextColumnCell({
             {column.copyable && (
                 <Button
                     variant="ghost"
-                    size="icon-xs"
+                    iconOnly
+                    size="xs"
                     aria-label={t('table.copy', { label: column.label })}
                     onClick={() => copyText(items.map(valueText).join(', '), t)}
                 >

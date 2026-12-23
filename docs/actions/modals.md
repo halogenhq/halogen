@@ -28,13 +28,15 @@ The modal opens because the action has a :rust[`schema`]:go[`Schema`]. If someon
 
 ## Asking for confirmation [#confirmation]
 
-Use :rust[`requires_confirmation`]:go[`RequiresConfirmation`] to ask before an action runs. By default, the modal says "Are you sure you would like to do this?". You may write something more helpful with :rust[`modal_description`]:go[`ModalDescription`] and name the button with :rust[`modal_submit_action_label`]:go[`ModalSubmitActionLabel`]:
+Use :rust[`requires_confirmation`]:go[`RequiresConfirmation`] to ask before an action runs. The modal shows the action's name and the record's title. Say what the action does with :rust[`modal_description`]:go[`ModalDescription`], and name the button with :rust[`modal_submit_action_label`]:go[`ModalSubmitActionLabel`]:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-1]{meta='title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel the order button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/cancel_order.go#actions/modals/confirmation-1]{meta='title="admin/cancel_order.go"'}
 
 You don't need this method if the action has fields. Your team already has to submit those.
+
+The [built-in actions](built-in-actions.md) that delete records for good ask on their own. If someone selects every record that a list matches, they also type how many there are before the button works.
 
 ### Changing the heading
 
@@ -116,11 +118,11 @@ Uploads don't work in bulk actions, queued actions, relation managers or the use
 
 If there are many fields, you may ask for them a few at a time. :rust[Use `steps` in place of `schema`:]:go[Return a `form.NewWizard` from `Schema`:]
 
-::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/5]{meta='title="src/admin/actions/take_phone_order.rs" preview="The first of two steps of a Take phone order modal for Poppy Turner, with Number and Total fields and Next and Cancel buttons."'}
+::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/5]{meta='title="src/admin/actions/take_phone_order.rs" preview="The first of two steps of a Take phone order modal for Poppy Turner, with Number and Total fields and Cancel and Next buttons."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/admin/take_phone_order.go#actions/modals/5]{meta='title="admin/take_phone_order.go"'}
 
-The handler runs once, after the last step. The server validates every step again before that.
+**Next** checks the step and opens the one after it. From the second step on, **Back** returns to the one before. The handler runs once, after the last step. The server validates every step again before that.
 
 This sample lets everyone place an order. In your own action, ask your policy whether the user may create one.
 
@@ -129,6 +131,8 @@ An action has either `steps` or a `schema`. The panel won't start with both.
 :::
 
 ## Customizing the modal
+
+A modal opens as soon as someone presses the button. If its fields, heading or description come from the record, it shows gray placeholders until they arrive.
 
 Use :rust[`modal_icon`]:go[`ModalIcon`] to choose the icon beside the heading and :rust[`modal_icon_color`]:go[`ModalIconColor`] to color it. You may also set the width. This confirmation is small and centered, with a green parcel:
 

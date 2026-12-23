@@ -3,7 +3,9 @@ import {
     defaultLayout,
     orderedColumns,
     readLayout,
+    sameLayout,
     withMoved,
+    withOrder,
     withPinned,
     withVisibility,
     withWidth,
@@ -112,6 +114,25 @@ describe("a draft of the viewer's layout", () => {
         const movable = names.filter((name) => name !== names[1]);
         const moved = withMoved(kept, movable, names[2], -1);
         expect(moved.columnOrder).toEqual([names[2], names[1], names[0], ...names.slice(3)]);
+    });
+
+    it('takes a drag’s order, which keeps the pinned columns first', () => {
+        const pinned = withPinned(defaultLayout(columns), 'id', true);
+        const dragged = withOrder(pinned, ['status', 'id', 'title']);
+        expect(orderedColumns(dragged, names)).toEqual(['id', 'status', 'title']);
+        expect(dragged.pinned).toEqual(['id']);
+    });
+
+    it('tells two layouts that show the columns alike, however they are written', () => {
+        const layout = defaultLayout(columns);
+        const written = {
+            ...layout,
+            columnOrder: [...names, 'dropped'],
+            columnVisibility: { ...layout.columnVisibility, title: true },
+        };
+        expect(sameLayout(layout, written, columns)).toBe(true);
+        expect(sameLayout(layout, withVisibility(layout, 'title', false), columns)).toBe(false);
+        expect(sameLayout(layout, withMoved(layout, names, 'title', 1), columns)).toBe(false);
     });
 
     it('shows or hides a column, and gives it a width within the bounds or its own again', () => {

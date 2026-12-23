@@ -36,7 +36,7 @@ type ChangeAuthor struct {
 
 // Definition asks for the new author, starting from the current one.
 func (ChangeAuthor) Definition(d *action.Definition[models.Post, ChangeAuthorInput]) *action.Definition[models.Post, ChangeAuthorInput] {
-	return d.Label("Change author").
+	return d.Label("Change author").PastLabel("Changed the author").
 		Icon(schema.IconUserPen).
 		Schema(func(in *ChangeAuthorInput) []form.Component {
 			return []form.Component{form.NewSelect(&in.UserID).Relationship(&in.User, "name").Label("New author").Required()}

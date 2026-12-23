@@ -115,8 +115,8 @@ type Input struct {
 	Messages map[string]i18n.Label
 	// RequiredOn lists the operations on which the field requires a value.
 	RequiredOn []schema.Operation
-	// NeedsValue is whether the column can't hold that nothing is chosen, so
-	// that a write that sends no choice fails.
+	// NeedsValue is whether the column can't be empty, so that a write that
+	// sends null for it fails.
 	NeedsValue bool
 	// HiddenOn lists the operations whose pages don't show the field.
 	HiddenOn []schema.Operation

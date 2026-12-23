@@ -29,15 +29,15 @@ test("a lens is another list of the resource's records", async ({ page }) => {
     const searched = page.waitForRequest(
         (request) => request.url().includes('search=') && !!request.headers()['x-inertia'],
     );
-    await page.getByLabel('Search').fill('minh');
+    await page.getByRole('textbox', { name: 'Search', exact: true }).fill('minh');
     expect(new URL((await searched).url()).pathname, "the search asks for the lens's list").toBe(LENS);
     await page.waitForURL(searchedLens);
 
     await breadcrumbs(page).getByRole('link', { name: 'Staff' }).click();
     await page.waitForURL(STAFF);
-    await expect(page.getByLabel('Search'), "the staff list has none of the lens's search").toHaveValue('');
+    await expect(page.getByRole('textbox', { name: 'Search', exact: true }), "the staff list has none of the lens's search").toHaveValue('');
 
     await lists(page).getByRole('tab', { name: 'Top writers' }).click();
     await page.waitForURL(searchedLens);
-    await expect(page.getByLabel('Search')).toHaveValue('minh');
+    await expect(page.getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('minh');
 });

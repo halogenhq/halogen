@@ -1,0 +1,3 @@
+kind: Changed
+body: The status beside a form's buttons says that a save runs, how many fields have an error, with a click that goes to the next one, and whether the changes are saved. A wizard shows it too.
+time: 2026-12-23T04:10:03.000000+07:00

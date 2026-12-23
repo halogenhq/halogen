@@ -20,6 +20,19 @@ func OrdersTable(o *models.Order) *table.Table {
 
 //#endregion tables/filters/1
 
+//#region tables/filters/promoted
+
+// StatusInReach puts the status beside the search.
+func StatusInReach(o *models.Order) *table.Table {
+	return table.New(table.NewTextColumn(&o.Number)).Filters(
+		table.NewSelectFilter(&o.Status).EnumOptions(models.OrderStatuses...).Promoted(),
+		table.NewDateFilter(&o.PlacedAt).Label("Placed"),
+		table.NewTernaryFilter(&o.ShippedAt).Label("Shipped"),
+	)
+}
+
+//#endregion tables/filters/promoted
+
 //#region tables/filters/always-visible
 
 // StatusFirst keeps the status in view and offers the other filters on request.

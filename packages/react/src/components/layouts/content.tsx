@@ -8,6 +8,7 @@ import {
     type UnorderedList,
 } from '@halogenhq/core';
 import { Icon } from '@/components/icon';
+import { EmptyState as EmptyStatePattern } from '@/components/patterns/empty-state';
 import { cn } from '@/lib/cn';
 
 // The muted text's unless the prime sets one.
@@ -15,17 +16,17 @@ function textColor(color: Color | null | undefined): string {
     return color ? colorClass(color, 'text') : 'text-muted-foreground';
 }
 
+// Dashed, since the form's own content surrounds the place that it holds.
 export function EmptyStateView({ component }: { component: EmptyState }) {
     return (
-        <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center">
-            {component.icon && (
-                <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <Icon name={component.icon} aria-hidden="true" className="size-5" />
-                </div>
-            )}
-            <p className="text-sm font-medium">{component.heading}</p>
-            {component.description && <p className="max-w-sm text-sm text-muted-foreground">{component.description}</p>}
-        </div>
+        <EmptyStatePattern
+            icon={component.icon && <Icon name={component.icon} />}
+            title={component.heading}
+            // A heading of the page or of its section names the place.
+            titleAs="p"
+            description={component.description}
+            className="rounded-lg border border-dashed"
+        />
     );
 }
 

@@ -77,7 +77,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     expect((await english).ok(), "the visit loads English's messages").toBe(true);
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.waitForURL('/admin/forge/posts');
-    await page.getByRole('textbox', { name: 'Search' }).waitFor();
+    await page.getByRole('textbox', { name: 'Search', exact: true }).waitFor();
     await expect(html, 'once the editor chooses English, a visit sets <html lang="en">').toHaveAttribute('lang', 'en');
 
     await chooseLanguage(page, 'Tiếng Việt', 'Save changes', 'Lưu thay đổi');

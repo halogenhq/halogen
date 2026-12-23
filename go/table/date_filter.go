@@ -52,6 +52,14 @@ func (f *DateFilter) AlwaysVisible() *DateFilter {
 	return f
 }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (f *DateFilter) Promoted() *DateFilter {
+	f.promoted = true
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its column's name gives.
 func (f *DateFilter) Label[T i18n.Words](label T) *DateFilter {
 	f.label, f.labelKey = messages.WordsOf(label)

@@ -58,7 +58,7 @@ type AddSpeakers struct{}
 // Definition asks for the speakers in a slide-over, which a click beside it
 // leaves open: a long list of speakers is costly to type again.
 func (AddSpeakers) Definition(d *action.Definition[models.Meetup, AddSpeakersInput]) *action.Definition[models.Meetup, AddSpeakersInput] {
-	return d.Label("Add speakers").SlideOver().WithoutClosingByClickingAway().Schema(lineup)
+	return d.Label("Add speakers").PastLabel("Added speakers").SlideOver().WithoutClosingByClickingAway().Schema(lineup)
 }
 
 // Authorize admits the staff who may edit the meetup.
@@ -85,7 +85,7 @@ type AddSpeakersToSelected struct{}
 // Definition asks for up to eight speakers in a slide-over, and runs the
 // whole selection or none of it.
 func (AddSpeakersToSelected) Definition(d *action.Definition[models.Meetup, AddSpeakersInput]) *action.Definition[models.Meetup, AddSpeakersInput] {
-	return d.Label("Add speakers").
+	return d.Label("Add speakers").PastLabel("Added speakers").
 		Icon(schema.IconUserPlus).
 		SlideOver().
 		Schema(lineup).

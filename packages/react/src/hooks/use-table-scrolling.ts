@@ -1,5 +1,5 @@
 import type { Selection } from '@halogenhq/core/table';
-import { useEffect, useLayoutEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 
 // How a list's table scrolls: sideways in its box, under its pinned columns and their shadows, and down the page under
 // its header, which stays in view.
@@ -56,9 +56,38 @@ export function usePinnedOffsets(table: TableRef, key: string) {
     }, [table, key]);
 }
 
+// The table that didn't fit its box: the width it needs with its rows' actions in words, and the columns it showed.
+type Fold = { key: string; width: number; columns: number };
+
+// Whether the rows' actions fold because the table would scroll with their words. It compares the width that the table
+// needs with them rather than its width as it is, which folding them shrinks. `key` names what the width comes from,
+// whose change measures it anew.
+export function useFoldedActions(table: TableRef, key: string) {
+    const [fold, setFold] = useState<Fold | null>(null);
+    const folded = fold?.key === key;
+    useLayoutEffect(() => {
+        const box = boxOf(table);
+        if (!box) return;
+        // A container query shows some columns by the box's width.
+        const columns = () =>
+            [...box.querySelectorAll<HTMLElement>('thead th')].filter((head) => head.offsetWidth > 0).length;
+        const measure = () => {
+            if (!folded) {
+                if (box.scrollWidth > box.clientWidth) setFold({ key, width: box.scrollWidth, columns: columns() });
+            } else if (box.clientWidth >= fold.width || columns() !== fold.columns) setFold(null);
+        };
+        const observer = new ResizeObserver(measure);
+        observer.observe(box);
+        if (table.current) observer.observe(table.current);
+        measure();
+        return () => observer.disconnect();
+    }, [table, key, folded, fold]);
+    return folded;
+}
+
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
-// table's top has gone under the page's top bar, or the selection's under it, and no further than the table's last row: its cells read the offset
-// from `--table-head-offset`.
+// table's top has gone under the page's top bar, or the selection's under it, and no further than the table's last row: its
+// cells read the offset from `--table-head-offset`.
 export function useStickyHeader(
     table: TableRef,
     head: RefObject<HTMLTableSectionElement | null>,

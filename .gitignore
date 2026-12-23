@@ -9,3 +9,8 @@ node_modules/
 /packages/conformance/dist/
 /packages/react/dist/
 /packages/react/preview/dist/
+
+# skills:start
+/.agents/skills/table-state
+/.agents/skills/ui-sdk
+# skills:end

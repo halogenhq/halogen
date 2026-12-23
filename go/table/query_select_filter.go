@@ -128,6 +128,14 @@ func (f *QuerySelectFilter) AlwaysVisible() *QuerySelectFilter {
 	return f
 }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (f *QuerySelectFilter) Promoted() *QuerySelectFilter {
+	f.promoted = true
+
+	return f
+}
+
 // Label sets the filter's label in place of the one its name gives.
 func (f *QuerySelectFilter) Label[T i18n.Words](label T) *QuerySelectFilter {
 	f.label, f.labelKey = messages.WordsOf(label)

@@ -18,6 +18,7 @@ impl Action<StaffResource> for ResetMultiFactorAuthentication {
     fn definition(definition: ActionDefinition<User, ()>) -> ActionDefinition<User, ()> {
         definition
             .label("Reset multi-factor authentication")
+            .past_label("Reset their multi-factor authentication")
             .icon(Icon::ShieldOff)
             .color(Color::Danger)
             .requires_confirmation()

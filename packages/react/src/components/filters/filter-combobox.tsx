@@ -9,20 +9,17 @@ import {
     type FilterOption,
 } from '@halogenhq/core/filters';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
-import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
-import { useCallback, useId, useRef, useState } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
-import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
-import { PopupSearch } from '@/components/patterns/popup-search';
-import { Button } from '@/components/ui/button';
 import {
-    Combobox,
-    ComboboxContent,
-    ComboboxEmpty,
-    ComboboxItem,
-    ComboboxList,
-    ComboboxTrigger,
-} from '@/components/ui/combobox';
+    ComboboxList as ListPrimitive,
+    ComboboxTrigger as BareTrigger,
+    type ComboboxQueryChangeReason,
+} from '@ui-sdk/react/combobox';
+import { useCallback, useId, useRef, useState } from 'react';
+import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
+import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
+import { PopupSearch } from '@/components/patterns/popup-search';
+import { SelectButton } from '@/components/patterns/select';
+import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
@@ -38,10 +35,11 @@ export function FilterCombobox({
     filter,
     value,
     onChange,
-    labels,
+    labels: given,
     optionsUrl,
     labelId,
     options,
+    popup,
 }: FilterProps<FilterOf<'SelectFilter'>> & { options: FilterOption[] }) {
     const t = useTranslator();
     const announcement = useListAnnouncement();
@@ -60,9 +58,11 @@ export function FilterCombobox({
     const summaryId = useId();
     const all: FilterOption = { value: '', label: placeholder(filter, t) };
     const withAll = (choices: FilterOption[]) => (multiple ? choices : [all, ...choices]);
-    const items = withAll(
-        remote ? [...options.filter((option) => option.value === EMPTY_OPTION), ...found.items] : options,
-    );
+    const items = !remote
+        ? withAll(options)
+        : query === ''
+          ? withAll([...options.filter((option) => option.value === EMPTY_OPTION), ...found.items])
+          : found.items;
     const virtual = items.length > VIRTUALIZE_THRESHOLD;
     const scroller = useRef<HTMLDivElement>(null);
     const [scrollTop, setScrollTop] = useState(0);
@@ -72,12 +72,27 @@ export function FilterCombobox({
         if (option?.offsetHeight) setRow(option.offsetHeight);
     }, []);
     const chosen = toList(value);
-    const empty =
+    // The server names a choice once the list is filtered by it, and a popup's Apply may wait until then.
+    const [picked, setPicked] = useState<Record<string, string>>({});
+    const labels = { ...picked, ...given };
+    const choose = (keys: string[]) =>
+        setPicked(
+            Object.fromEntries(
+                keys.map((key) => [key, items.find((item) => item.value === key)?.label ?? labels[key] ?? key]),
+            ),
+        );
+    const message =
         found.status === 'loading'
             ? t('forms.fields.select.searching')
             : found.status === 'error'
               ? t('forms.fields.select.failed')
               : t('forms.fields.select.empty');
+
+    // Beside "All" or what an earlier search found.
+    const noted =
+        remote &&
+        items.length > 0 &&
+        (found.status === 'error' || (found.status === 'loading' && found.items.length === 0 && !preloaded));
 
     const option = (choice: FilterOption, index?: number) => (
         <ComboboxItem
@@ -96,32 +111,30 @@ export function FilterCombobox({
 
     const content = (
         <>
-            {/* A button named by the filter's label above and by what it keeps, which it shows. */}
-            <ComboboxTrigger
-                ref={setButton}
-                aria-labelledby={`${labelId} ${summaryId}`}
-                render={
-                    <Button
-                        variant="outline"
-                        className={cn(
-                            'h-control w-full justify-between border-input font-normal',
-                            fieldSurface,
-                            value === undefined && 'text-muted-foreground',
-                        )}
-                    />
-                }
+            {popup ? (
+                <BareTrigger ref={setButton} aria-label={popup.label} render={popup.trigger} />
+            ) : (
+                // A button named by the filter's label above and by what it keeps, which it shows.
+                <ComboboxTrigger
+                    ref={setButton}
+                    aria-labelledby={`${labelId} ${summaryId}`}
+                    render={<SelectButton className={cn(value === undefined && 'text-muted-foreground')} />}
+                >
+                    <span id={summaryId} className="truncate">
+                        {chosenSummary(filter, value, labels, t)}
+                    </span>
+                </ComboboxTrigger>
+            )}
+            <ComboboxContent
+                anchor={button}
+                className={cn('responsive-dialog data-[presentation=sheet]:h-dvh', popup && 'w-72')}
             >
-                <span id={summaryId} className="truncate">
-                    {chosenSummary(filter, value, labels, t)}
-                </span>
-            </ComboboxTrigger>
-            <ComboboxContent anchor={button} className="responsive-dialog data-[presentation=sheet]:h-dvh">
                 <PopupSearch
                     autoFocus={!sheet}
                     label={t('table.filters.search', { label: filter.label })}
                     placeholder={t('table.filters.search', { label: filter.label })}
                 />
-                <ComboboxEmpty>{empty}</ComboboxEmpty>
+                <ComboboxEmpty>{message}</ComboboxEmpty>
                 {virtual ? (
                     <ListPrimitive
                         ref={scroller}
@@ -145,6 +158,7 @@ export function FilterCombobox({
                         {(choice: FilterOption) => option(choice)}
                     </ComboboxList>
                 )}
+                {noted && <ComboboxNote>{message}</ComboboxNote>}
             </ComboboxContent>
         </>
     );
@@ -161,7 +175,9 @@ export function FilterCombobox({
             setQuery(text);
             if (remote && details.reason === 'input-change') found.setQuery(text);
         },
+        defaultOpen: popup?.defaultOpen,
         onOpenChange: (open: boolean) => {
+            popup?.onOpenChange?.(open);
             if (!open) return;
             setQuery('');
             setScrollTop(0);
@@ -169,6 +185,7 @@ export function FilterCombobox({
         },
         onOpenChangeComplete: (open: boolean) => {
             if (!open) button?.focus();
+            popup?.onOpenChangeComplete?.(open);
         },
         // A virtualized list scrolls the highlighted row into its view, which renders it.
         onHighlight: virtual
@@ -190,7 +207,10 @@ export function FilterCombobox({
                 announcement={announcement}
                 multiple
                 value={chosen}
-                onValueChange={(next) => onChange(next.length ? next : undefined)}
+                onValueChange={(next) => {
+                    choose(next);
+                    onChange(next.length ? next : undefined);
+                }}
             >
                 {content}
             </Combobox>
@@ -203,7 +223,9 @@ export function FilterCombobox({
             value={chosen[0] ?? ''}
             onValueChange={(next) => {
                 const key = next || undefined;
-                if (key !== value) onChange(key);
+                if (key === value) return;
+                choose(key ? [key] : []);
+                onChange(key);
             }}
         >
             {content}

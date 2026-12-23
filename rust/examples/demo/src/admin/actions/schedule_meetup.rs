@@ -33,6 +33,7 @@ impl Action<VenueResource> for ScheduleMeetup {
     ) -> ActionDefinition<Venue, ScheduleMeetupInput> {
         definition
             .label("Schedule a meetup")
+            .past_label("Scheduled a meetup")
             .steps([
                 Step::new("Event").schema((
                     TextInput::new(ScheduleMeetupInput::title).required().max_length(255),

@@ -2,7 +2,7 @@
 import type { MarkdownEditor } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { setPlatform } from '@ui-sdk/core/testing';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownEditorField, markdownEdit } from '@/components/fields/markdown-editor';
 import { base, controlled } from '@/test/fields';
@@ -64,6 +64,17 @@ describe('MarkdownEditorField', () => {
         expect(onChange).toHaveBeenLastCalledWith('Hello world');
         fireEvent.change(textarea, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it("shows a button's name and shortcut in a tooltip as the keyboard reaches it", async () => {
+        controlled('', (props) => <MarkdownEditorField component={notes} {...props} />);
+        const bold = screen.getByRole('button', { name: 'Bold' });
+        expect(bold.getAttribute('aria-keyshortcuts')).toBe('Control+B');
+        fireEvent.keyDown(document.body, { key: 'Tab' });
+        act(() => bold.focus());
+        const tooltip = await screen.findByRole('tooltip');
+        expect(tooltip.textContent).toContain('Bold');
+        expect(tooltip.querySelector('kbd')?.textContent).toContain('Ctrl+B');
     });
 
     it('attaches an uploaded image as Markdown with its token, which the preview shows from the file', async () => {

@@ -25,6 +25,7 @@ impl Action<PostResource> for CopyCategoryToSelected {
     fn definition(definition: ActionDefinition<Post, CopyCategoryInput>) -> ActionDefinition<Post, CopyCategoryInput> {
         definition
             .label("Copy category to selected")
+            .past_label("Copied the category to other posts")
             .icon(Icon::FolderInput)
             .requires_confirmation()
             .modal_description("The selected posts take this post's category and subcategory.")

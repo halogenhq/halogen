@@ -1,0 +1,3 @@
+kind: Changed
+body: A short fact of an infolist, such as a text, an icon, an image or a progress bar, takes one of the infolist's columns instead of the whole row. Rich text, lists, clamped text, code, key-value pairs, repeated records, custom entries and sections still take the row. Use `column_span_full` (`ColumnSpanFull` in Go) to keep a row to itself
+time: 2026-12-23T03:32:46.751796+07:00

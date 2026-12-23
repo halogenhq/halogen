@@ -1,8 +1,6 @@
 import type { RecordChange } from '@halogenhq/core/realtime';
-import { controlSurface } from '@/components/fields/control-state';
 import { Banner } from '@/components/patterns/banner';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 
 // Shows where another user's save changed a field that the user changed too, or once they deleted the record. A save
@@ -24,13 +22,7 @@ export function RecordChangedBanner({
         <Banner
             tone="warning"
             actions={
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className={cn('h-control-sm', controlSurface)}
-                    onClick={onReview}
-                >
+                <Button type="button" variant="outline" size="sm" onClick={onReview}>
                     {t('realtime.review_changes')}
                 </Button>
             }

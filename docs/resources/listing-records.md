@@ -191,5 +191,5 @@ These methods arrange the list and extend the resources on a panel.
 | Feedback | `success_notification_title`, `failure_notification_title` | `SuccessNotificationTitle`, `FailureNotificationTitle` | Set the result messages. |
 | Filter | `add_filter`, `PanelFilter::new` | `AddFilter`, `NewPanelFilter` | Select matching primary keys. |
 | Text | `label`, `placeholder` | `Label`, `Placeholder` | Set column or filter text. |
-| Choices | `multiple`, `always_visible`, `options` | `Multiple`, `AlwaysVisible`, `Options` | Allow several values, keep the control visible or supply choices. |
+| Choices | `multiple`, `always_visible`, `promoted`, `options` | `Multiple`, `AlwaysVisible`, `Promoted`, `Options` | Allow several values, keep the control visible, put it beside the search or supply choices. |
 | Search | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Search and resolve selected values. |

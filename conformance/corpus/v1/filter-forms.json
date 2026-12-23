@@ -1,5 +1,5 @@
 {
-    "description": "A table's query builder, a custom filter's form, the filters form's parts, filters always on, deferred filters, and the sidebar, below and modal layouts.",
+    "description": "A table's query builder, a custom filter's form, the filters form's parts, filters always on, a promoted one, deferred filters, and the sidebar, below and modal layouts.",
     "cases": [
         {
             "name": "a query builder in a collapsible sidebar, in a section, that waits for Apply",
@@ -390,7 +390,8 @@
                         {
                             "component": "TernaryFilter",
                             "name": "featured",
-                            "label": "Featured"
+                            "label": "Featured",
+                            "promoted": true
                         }
                     ],
                     "recordActions": [],
@@ -459,6 +460,10 @@
                     "name": {
                         "message": "table.filters.label"
                     }
+                },
+                {
+                    "role": "combobox",
+                    "name": "Featured"
                 }
             ]
         }

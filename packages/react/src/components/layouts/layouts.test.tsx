@@ -129,6 +129,27 @@ describe('TabsLayout', () => {
         expect(screen.getByRole('tab', { name: 'Recovery' }).getAttribute('aria-selected')).toBe('true');
     });
 
+    it('opens every tab around the first field that a save refused, and focuses it', async () => {
+        const outer = [
+            {
+                component: 'Tabs',
+                activeTab: 'summary',
+                children: [
+                    { component: 'Tab', key: 'summary', label: 'Summary', children: [text('title', 'Title')] },
+                    { component: 'Tab', key: 'account', label: 'Account', children: tabs },
+                ],
+            },
+        ] as Component[];
+        const { rerender } = render(<Form schema={outer} overrides={{ processing: true }} />);
+        const hint = await screen.findByLabelText('Hint');
+        act(() => form.store!.setErrors({ hint: 'Too short.' }));
+        rerender(<Form schema={outer} overrides={{ processing: false }} />);
+        await vi.waitFor(() => expect(document.activeElement).toBe(hint));
+        for (const name of ['Account, 1 error', 'Recovery, 1 error']) {
+            expect(screen.getByRole('tab', { name }).getAttribute('aria-selected')).toBe('true');
+        }
+    });
+
     it("follows WAI-ARIA's tabs pattern, with every tab's panel and keys", async () => {
         render(<Form schema={tabs} overrides={{}} />);
         const tablist = await screen.findByRole('tablist');
@@ -307,7 +328,8 @@ describe('WizardLayout', () => {
         expect(document.activeElement).toBe(next);
         act(() => form.store!.setErrors({ post_id: 'Required.' }));
         rerender(<Form schema={wizard} overrides={{ validate, validating: false }} />);
-        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Post' }));
+        const post = screen.getByRole('textbox', { name: 'Post' });
+        await vi.waitFor(() => expect(document.activeElement).toBe(post));
     });
 
     it("leaves the focus alone when a field's own check fails, with no Next pressed", async () => {

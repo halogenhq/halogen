@@ -1,0 +1,3 @@
+kind: Fixed
+body: A list's tabs start at their first tab where they overflow, so a phone can scroll to all of them.
+time: 2026-12-23T07:50:01.000000+07:00

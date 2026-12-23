@@ -178,7 +178,6 @@ func withoutEmptyChoice(input *bind.Input, column reflect.Type, options []string
 	if bind.IsList(column) || slices.Contains(options, "") {
 		return
 	}
-	input.NeedsValue = !isNullable(column)
 	input.Clean = func(_ context.Context, value any) any {
 		if value == "" {
 			return nil

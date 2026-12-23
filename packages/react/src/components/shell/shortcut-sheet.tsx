@@ -15,6 +15,7 @@ import {
     type KeyBinding,
 } from '@/hooks/use-key-bindings';
 import { useHasRowNavigation } from '@/hooks/use-row-navigation';
+import { SIDEBAR_KEYS, useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
 // As UI SDK writes the keys for the platform, `⇧⌘P` on a Mac and `Ctrl+Shift+P` elsewhere, with the names that
@@ -109,6 +110,10 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         if (open) setListed(runnable(bindings));
     }
     const page = pageKeyBindings(listed);
+    // The registry binds the sidebar's own keys, which a binding here would run twice.
+    const { hasToggle } = useShellSidebar();
+    const panel: Listed[] = listed.filter((binding) => binding.isPanel);
+    if (hasToggle) panel.push({ id: 'halogen:sidebar', label: t('layout.sidebar.toggle'), keys: SIDEBAR_KEYS });
     return (
         <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
             <ResponsiveDialogContent className="sm:max-w-lg" initialFocus="content">
@@ -116,11 +121,11 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                     <DialogTitle>{t('shortcuts.title')}</DialogTitle>
                     <DialogDescription>{t('shortcuts.description')}</DialogDescription>
                 </DialogHeader>
-                <ShortcutList heading={t('shortcuts.panel')} bindings={listed.filter((binding) => binding.isPanel)} />
+                <ShortcutList heading={t('shortcuts.panel')} bindings={panel} />
                 {page.length > 0 ? (
                     <ShortcutList heading={t('shortcuts.page')} bindings={page} />
                 ) : (
-                    <p className="text-muted-foreground">{t('shortcuts.none')}</p>
+                    !hasRows && <p className="text-muted-foreground">{t('shortcuts.none')}</p>
                 )}
                 {hasRows && <ShortcutList heading={t('shortcuts.rows')} bindings={rowKeys(t)} />}
                 <Field orientation="horizontal">

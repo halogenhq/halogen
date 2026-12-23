@@ -190,7 +190,7 @@ type Action struct {
 	LabelFunc func(ctx context.Context) string
 	// Texts return, by their schema's key, the action's words
 	// in the language of ctx: tooltip,
-	// modalHeading, modalDescription, modalSubmitActionLabel,
+	// pastLabel, modalHeading, modalDescription, modalSubmitActionLabel,
 	// deniedMessage, successTitle and failureTitle.
 	Texts   map[string]func(ctx context.Context) string
 	Builtin Builtin
@@ -555,6 +555,7 @@ func (a *Action) Wording() func(ctx context.Context, action *schema.Action) {
 		}
 		for key, field := range map[string]**string{
 			"tooltip":                &action.Tooltip,
+			"pastLabel":              &action.PastLabel,
 			"modalHeading":           &action.ModalHeading,
 			"modalDescription":       &action.ModalDescription,
 			"modalSubmitActionLabel": &action.ModalSubmitActionLabel,

@@ -2,9 +2,7 @@ import { isWriting } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { RefreshCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { RECORDS_CHANGED, type RecordsChanged } from '@halogenhq/core';
 
@@ -72,11 +70,7 @@ export function DataTableLive({ resource, auto, only, reset }: Props) {
     );
     if (changed.size === 0) return null;
     return (
-        <Button
-            variant="outline"
-            className={cn('h-control', controlSurface)}
-            onClick={() => router.reload({ only, reset })}
-        >
+        <Button variant="outline" onClick={() => router.reload({ only, reset })}>
             <RefreshCwIcon aria-hidden="true" />
             {t('table.live.updated', { count: changed.size })} · {t('table.live.refresh')}
         </Button>

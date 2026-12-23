@@ -1,6 +1,8 @@
 import {
     MAX_WIDTHS,
+    navigationItems,
     navigationPlace,
+    pathOf,
     watchSlowVisits,
     type BreadcrumbItem,
     type SubNavigationItem,
@@ -23,6 +25,7 @@ import { PageFailed } from '@/components/page-failed';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/shell/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/shell/app-sidebar-header';
+import { ShellSidebarProvider } from '@/components/shell/shell-sidebar-provider';
 import { EnvironmentBadge, EnvironmentLine } from '@/components/environment-indicator';
 import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
@@ -30,7 +33,7 @@ import { AssistantOwner } from '@/components/assistant/assistant-button';
 import { PageHeader } from '@/components/patterns/page-header';
 import { SidePanelDock, SidePanelProvider } from '@/components/patterns/side-panel';
 import { needsHeadingProps, RenderHook, renderHooksOn, useRenderHook } from '@/components/render-hook';
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarInset } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { useIsHydrated } from '@/hooks/use-hydrated';
@@ -38,6 +41,7 @@ import { useKeptList } from '@/hooks/use-kept-list';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
+import { useScrolledPast } from '@/hooks/use-scrolled-past';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -90,11 +94,21 @@ function Shell({
     const heading = useRef<HTMLElement | null>(null);
     // Transfer focus from the placeholder only if the user left it there.
     const focused = useRef(false);
-    const headingRef = useCallback((node: HTMLElement | null) => {
-        if (!node) focused.current = heading.current === document.activeElement;
-        else if (focused.current) node.focus({ preventScroll: true });
-        heading.current = node;
-    }, []);
+    const [isHeadingPast, watchHeading] = useScrolledPast();
+    const headingRef = useCallback(
+        (node: HTMLElement | null) => {
+            if (!node) return;
+            if (focused.current) node.focus({ preventScroll: true });
+            heading.current = node;
+            const stop = watchHeading(node);
+            return () => {
+                focused.current = node === document.activeElement;
+                heading.current = null;
+                stop?.();
+            };
+        },
+        [watchHeading],
+    );
     const [palette, setPalette] = useState({ open: false, loaded: false });
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
@@ -102,7 +116,8 @@ function Shell({
     const search = useCallback(() => openPalette(true), [openPalette]);
     const actionsBefore = useRenderHook('pageHeaderActionsBefore');
     const actionsAfter = useRenderHook('pageHeaderActionsAfter');
-    const slowVisit = useSlowVisit();
+    const slowUrl = useSlowVisit();
+    const slowVisit = slowUrl !== undefined;
     useRouteFocus(heading, pageTitle, slowVisit);
     useRecentRecordTracking();
     // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
@@ -126,12 +141,7 @@ function Shell({
             data-halogen-page-header=""
             breadcrumbs={
                 (panel.withoutTopbar || place === 'topbar') && (
-                    <ContentBreadcrumbs
-                        title={title}
-                        breadcrumbs={crumbs}
-                        tabs={tabs}
-                        withToggle={!!panel.withoutTopbar && place !== 'none'}
-                    />
+                    <ContentBreadcrumbs title={title} breadcrumbs={crumbs} tabs={tabs} />
                 )
             }
             title={headingText ?? title}
@@ -154,19 +164,18 @@ function Shell({
         />
     );
     return (
-        <SidebarProvider
-            data-halogen-layout=""
-            data-halogen-density={panel.density}
-            data-without-topbar={panel.withoutTopbar ? '' : undefined}
-            defaultOpen={!panel.sidebar?.isCollapsed}
-            style={
-                {
-                    ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
-                    ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
-                } as CSSProperties
-            }
-        >
-            <SidePanelProvider>
+        <SidePanelProvider>
+            <ShellSidebarProvider
+                data-halogen-layout=""
+                data-halogen-density={panel.density}
+                data-without-topbar={panel.withoutTopbar ? '' : undefined}
+                style={
+                    {
+                        '--sidebar-width': panel.sidebar?.width ?? 'var(--sidebar-width-open)',
+                        '--sidebar-width-icon': panel.sidebar?.collapsedWidth ?? 'var(--sidebar-width-rail)',
+                    } as CSSProperties
+                }
+            >
                 <Head title={pageTitle} />
                 <RenderHook hook="headEnd" />
                 <a
@@ -192,6 +201,7 @@ function Shell({
                             breadcrumbs={crumbs}
                             tabs={tabs}
                             place={place}
+                            isHeadingPast={isHeadingPast}
                             onSearch={search}
                         />
                     )}
@@ -206,7 +216,7 @@ function Shell({
                             )}
                             aria-busy={slowVisit || undefined}
                         >
-                            {slowVisit && <PageSkeleton />}
+                            {slowUrl !== undefined && <PageSkeleton url={slowUrl} />}
                             <div hidden={slowVisit} className="contents">
                                 <RenderHook hook="contentBefore" />
                                 {renderHooksOn(page).some(needsHeadingProps) ? (
@@ -254,8 +264,8 @@ function Shell({
                     </Suspense>
                 )}
                 <RenderHook hook="bodyEnd" />
-            </SidePanelProvider>
-        </SidebarProvider>
+            </ShellSidebarProvider>
+        </SidePanelProvider>
     );
 }
 
@@ -266,20 +276,31 @@ function PageContent(props: ComponentProps<'div'>) {
 }
 
 function useSlowVisit() {
-    const [slow, setSlow] = useState(false);
-    useEffect(() => watchSlowVisits(setSlow), []);
-    return slow;
+    const [url, setUrl] = useState<string>();
+    useEffect(() => watchSlowVisits(setUrl), []);
+    return url;
 }
 
-function PageSkeleton() {
+// A page of the navigation has its title before it lands, from its item's label.
+function PageSkeleton({ url }: { url: string }) {
     const t = useTranslator();
+    const { path, homeUrl, navigation = [] } = usePanel();
+    const pathname = (address: string) => pathOf(address).split('?')[0];
+    const target = pathname(url);
+    const title =
+        !homeUrl && target === (path || '/')
+            ? t('pages.dashboard.title')
+            : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
-        <div role="status" className="flex flex-col gap-region">
-            <span className="sr-only">{t('controls.pending')}</span>
-            <Skeleton aria-hidden className="h-8 w-48" />
-            <Skeleton aria-hidden className="h-8 w-full max-w-96" />
-            <Skeleton aria-hidden className="h-80 w-full" />
-        </div>
+        <>
+            {title && <h1 className="page-title">{title}</h1>}
+            <div role="status" className="flex flex-col gap-region [--skeleton-delay:0s]">
+                <span className="sr-only">{t('controls.pending')}</span>
+                {!title && <Skeleton aria-hidden className="h-8 w-48" />}
+                <Skeleton aria-hidden className="h-8 w-full max-w-96" />
+                <Skeleton aria-hidden className="h-80 w-full" />
+            </div>
+        </>
     );
 }
 
@@ -289,26 +310,21 @@ function MobileSidebar() {
     return overPage ? <AppSidebar /> : null;
 }
 
-// A sidebar that never collapses has its toggle only where it opens over the page, and a panel without navigation has
-// none.
 function ContentBreadcrumbs({
     title,
     breadcrumbs,
     tabs,
-    withToggle,
 }: {
     title: string;
     breadcrumbs: BreadcrumbItem[];
     tabs: SubNavigationItem[] | undefined;
-    withToggle: boolean;
 }) {
     const panel = usePanel();
-    const { overPage } = useShellSidebar();
-    const toggle = withToggle && (overPage || panel.sidebar?.collapsible !== 'none');
+    const { hasToggle } = useShellSidebar();
 
     return (
         <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
-            {toggle && <SidebarToggle />}
+            {panel.withoutTopbar && hasToggle && <SidebarToggle />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
             {panel.withoutTopbar && <EnvironmentBadge className="ms-auto" />}
         </div>

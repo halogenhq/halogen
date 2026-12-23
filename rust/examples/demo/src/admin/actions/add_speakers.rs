@@ -78,6 +78,7 @@ impl Action<MeetupResource> for AddSpeakers {
         // type again, so a stray click beside the panel leaves it open.
         definition
             .label("Add speakers")
+            .past_label("Added speakers")
             .slide_over()
             .without_closing_by_clicking_away()
             .schema((speakers(),))
@@ -108,6 +109,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
     ) -> ActionDefinition<Meetup, AddSpeakersInput> {
         definition
             .label("Add speakers")
+            .past_label("Added speakers")
             .slide_over()
             .schema((speakers(),))
             .atomic()

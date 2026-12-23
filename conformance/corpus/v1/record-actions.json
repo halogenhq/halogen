@@ -115,7 +115,10 @@
             "click": {
                 "role": "button",
                 "name": {
-                    "message": "table.actions.open"
+                    "message": "table.actions.open_for",
+                    "replace": {
+                        "title": "Rust in production"
+                    }
                 }
             }
         },
@@ -207,7 +210,10 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "table.actions.open"
+                        "message": "table.actions.open_for",
+                        "replace": {
+                            "title": "Rust in production"
+                        }
                     }
                 },
                 {
@@ -305,7 +311,10 @@
                 {
                     "role": "button",
                     "name": {
-                        "message": "table.actions.open"
+                        "message": "table.actions.open_for",
+                        "replace": {
+                            "title": "Rust in production"
+                        }
                     }
                 },
                 {
@@ -432,7 +441,10 @@
             "click": {
                 "role": "button",
                 "name": {
-                    "message": "table.actions.open"
+                    "message": "table.actions.open_for",
+                    "replace": {
+                        "title": "Rust in production"
+                    }
                 }
             }
         },
@@ -758,7 +770,10 @@
             "click": {
                 "role": "button",
                 "name": {
-                    "message": "table.actions.open"
+                    "message": "table.actions.open_for",
+                    "replace": {
+                        "title": "Rust in production"
+                    }
                 }
             }
         }

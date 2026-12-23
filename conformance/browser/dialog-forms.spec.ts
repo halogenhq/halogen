@@ -7,7 +7,7 @@
 // such a dialog open holds a form inside another. A comment's post is chosen from the posts' own table too, which
 // searches in its dialog without a visit.
 import type { Page } from '@playwright/test';
-import { expect, records, staff, test, toast } from './support';
+import { expect, records, SELECT_RECORD, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -104,7 +104,7 @@ test("a comment's post chosen from the posts' table fills the field", async ({ p
     await expect(rows, 'the search runs in the dialog').toHaveCount(1);
     await expect(rows.first()).toContainText('React 19 in practice');
     expect(await nestedForms(page), 'the dialog sits outside the page form').toBe(0);
-    await rows.first().getByRole('checkbox', { name: 'Select row' }).check();
+    await rows.first().getByRole('checkbox', { name: SELECT_RECORD }).check();
     await dialog.getByRole('button', { name: 'Choose', exact: true }).click();
 
     await expect(dialog, 'the choice closes the dialog').toHaveCount(0);

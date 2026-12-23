@@ -81,8 +81,8 @@ func Comments() *Resource[models.Comment] {
 				// The magazine has thousands of posts, so a moderator searches
 				// them, or narrows their own table by author, section and date.
 				form.NewSelect(&c.PostID).Relationship(&c.Post, "title").Label("Post").Searchable().TableSelect().Required(),
-				form.NewTextInput(&c.AuthorName).Required().MaxLength(255),
-				form.NewTextInput(&c.AuthorEmail).Email().Required(),
+				form.NewTextInput(&c.AuthorName).Required().MaxLength(255).ColumnSpan(1),
+				form.NewTextInput(&c.AuthorEmail).Email().Required().ColumnSpan(1),
 				form.NewMarkdownEditor(&c.Body).Required().MaxLength(10000).
 					ToolbarButtons(
 						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolBold, schema.MarkdownEditorToolItalic, schema.MarkdownEditorToolLink},
@@ -91,9 +91,9 @@ func Comments() *Resource[models.Comment] {
 						[]schema.MarkdownEditorTool{schema.MarkdownEditorToolUndo, schema.MarkdownEditorToolRedo},
 					).
 					FileAttachmentsDirectory("comments").MaxHeight("32rem"),
-				form.NewSelect(&c.Status).EnumOptions(moderation...).Required(),
-				form.NewTextInput(&c.IPAddress).Label("IP address").ReadOnly(),
-			)
+				form.NewSelect(&c.Status).EnumOptions(moderation...).Required().ColumnSpan(1),
+				form.NewTextInput(&c.IPAddress).Label("IP address").ReadOnly().ColumnSpan(1),
+			).Columns(2)
 		}).
 		// The queue picks up new comments while a moderator works through it:
 		// a reader's comment as the website announces it, the other
@@ -103,7 +103,8 @@ func Comments() *Resource[models.Comment] {
 		Table(func(c *models.Comment) *table.Table {
 			return table.New(
 				table.NewTextColumn(&c.AuthorName).Label("Author").Searchable().Description(&c.AuthorEmail).CardTitle(),
-				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription(),
+				table.NewTextColumn(&c.Body).Searchable().Markdown().LineClamp(2).Grow().CardDescription().
+					Summarize(table.NewCount().Label("Comments")),
 				// What the comment answers, whose headline, stage and writer open
 				// beside it before a moderator approves it.
 				table.NewRelationshipTextColumn(&c.Post, "title").Label("Post").Limit(40).
@@ -111,8 +112,9 @@ func Comments() *Resource[models.Comment] {
 						return entries.NewPeek(&p.Title, &p.Stage).Relationship(&p.User, "name")
 					}).CardMeta(),
 				table.NewSelectColumn(&c.Status).EnumOptions(moderation...).DisabledFunc(func(c *models.Comment) bool { return c.DeletedAt != nil }).Width("8rem").CardMeta(),
-				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().CardMeta().
-					Summarize(table.NewCount().Label("Comments")),
+				// The groups name the day already, so a narrow list leaves the
+				// room to the comment.
+				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().VisibleFrom(schema.ContainerSize5XL).CardMeta(),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
 				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
@@ -146,11 +148,11 @@ func Comments() *Resource[models.Comment] {
 			}).
 			VisibleFor(policies.CreateComment).
 			CountBadgeFunc(waiting)).
-		RecordActions(action.NewActionGroup(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{})).ButtonGroup(),
+		RecordActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}),
 			action.NewActionGroup(action.NewEditAction(), action.NewDeleteAction(), action.NewRestoreAction(), action.NewForceDeleteAction())).
 		// A long comment is judged on its page, with its post and its sender in view, and the next one of the tab is a
 		// key away.
-		EditHeaderActions(action.NewRecordAction(Approve{}).Button(), action.NewRecordAction(MarkAsSpam{}).Button(), action.NewViewAction(), action.NewDeleteAction()).
+		EditHeaderActions(action.NewRecordAction(Approve{}), action.NewRecordAction(MarkAsSpam{}), action.NewViewAction(), action.NewDeleteAction()).
 		ToolbarActions(action.NewActionGroup(action.NewBulkAction(ApproveSelected{}), action.NewBulkAction(MarkSelectedAsSpam{}), action.NewDeleteBulkAction(), action.NewRestoreBulkAction(), action.NewForceDeleteBulkAction()))
 }
 
@@ -194,9 +196,9 @@ func decision(d *action.Definition[models.Comment, struct{}], status models.Comm
 	d.VisibleFunc(func(c *models.Comment) bool { return c.Status != status }).
 		Optimistic(func(c *models.Comment) *action.RowPatch { return action.NewRowPatch().Set(&c.Status, status) })
 	if status == models.CommentStatusApproved {
-		return d.Label("Approve").Undoable()
+		return d.Label("Approve").PastLabel("Approved").Undoable()
 	}
-	return d.Label("Mark as spam")
+	return d.Label("Mark as spam").PastLabel("Marked as spam")
 }
 
 // Approve shows a comment on the website, from the comment queue or a
@@ -208,7 +210,7 @@ type Approve struct{ moderate }
 // Definition shows the comment and when it was posted in the modal, and
 // offers to undo an approval.
 func (Approve) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).IconButton().Tooltip("Show on the website").
+	return decision(d, models.CommentStatusApproved).Icon(schema.IconCheck).Color(schema.ColorSuccess).Tooltip("Show on the website").
 		ModalHeadingFunc(func(_ context.Context, c *models.Comment) i18n.Label {
 			return i18n.LabelWith("Approve :author's comment?", "author", c.AuthorName)
 		}).
@@ -247,7 +249,7 @@ type MarkAsSpam struct{ moderate }
 // Definition hides the action on spam, and sets it apart from a deletion
 // in the warning color.
 func (MarkAsSpam) Definition(d *action.Definition[models.Comment, struct{}]) *action.Definition[models.Comment, struct{}] {
-	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).IconButton().Tooltip("Hide from the website as spam")
+	return decision(d, models.CommentStatusSpam).Icon(schema.IconShieldX).Color(schema.ColorWarning).Tooltip("Hide from the website as spam")
 }
 
 // Handle marks one comment as spam.

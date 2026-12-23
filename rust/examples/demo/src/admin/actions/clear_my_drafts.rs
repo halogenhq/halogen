@@ -17,6 +17,7 @@ impl PanelAction<User> for ClearMyDrafts {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Clear my drafts")
+            .past_label("Cleared their drafts")
             .icon(Icon::Trash)
             .color(Color::Danger)
             .requires_confirmation()

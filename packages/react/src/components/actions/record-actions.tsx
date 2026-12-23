@@ -89,6 +89,15 @@ export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlot
     return { primary, menu };
 }
 
+// The slots of a table too narrow for its actions' words: the icon stands for the action that has one, and the menu
+// takes the one that has none.
+export function foldedSlots({ primary, menu }: RowSlots): RowSlots {
+    if (!primary || 'group' in primary) return { primary, menu };
+    if (primary.icon) return { primary: { ...primary, view: 'iconButton' }, menu };
+    if (!menu) return { menu: { group: [primary] } };
+    return { menu: { ...menu, group: [primary, ...menu.group] } };
+}
+
 export function isShown(item: ActionItem, states: Record<string, RecordActionState>) {
     return actionsOf([item]).some((action) => states[action.name]);
 }
@@ -103,7 +112,8 @@ type RowProps = Props & {
 export function RowActions(props: RowProps) {
     const { view, slots, reserved, inline } = props;
     const shown = recordActionRun(props, useTranslator());
-    const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record) };
+    const title = recordTitle(props.resource, props.record);
+    const drawn = { ...shown, view, inline, row: recordKey(props.resource, props.record), title };
     const slot = (item: ActionItem | undefined, isReserved: boolean, render: (item: ActionItem) => ReactNode) => {
         if (!item) return null;
         if (isShown(item, shown.states)) return render(item);
@@ -117,7 +127,7 @@ export function RowActions(props: RowProps) {
         );
     };
     return (
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-3 [&_[data-halogen-button=link]]:text-sm">
             {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, drawn))}
             {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>
@@ -127,11 +137,12 @@ export function RowActions(props: RowProps) {
 type Drawn = ActionRun & {
     view: ActionView;
     inline?: boolean;
-    // The key of the table's row that they are on.
+    // The key of the table's row that they are on, and the title of its record.
     row?: string;
+    title?: string;
 };
 
-function trigger(item: ActionItem, index: number, { states, view, running, run, inline, row }: Drawn) {
+function trigger(item: ActionItem, index: number, { states, view, running, run, inline, row, title }: Drawn) {
     if ('group' in item)
         return (
             <ActionGroupMenu
@@ -142,6 +153,7 @@ function trigger(item: ActionItem, index: number, { states, view, running, run, 
                 onRun={run}
                 inline={inline}
                 row={row}
+                title={title}
             />
         );
     return (
@@ -280,9 +292,10 @@ function awaitingSelection(
 // The built-in Delete's says what goes, with a button that names it. A label of the host's words both.
 function wording(action: Action, resource: Resource, record: ResourceRecord, t: Translator): RunOptions {
     const title = recordTitle(resource, record);
-    if (builtinName(action) !== 'delete') return { record: title };
+    const builtin = builtinName(action);
+    if (builtin !== 'delete' && builtin !== 'force-delete') return { record: title };
     const description = t('table.delete.description', { label: resource.modelLabel });
-    if (builtinLabel(action, t) === undefined) return { record: title, description };
+    if (builtin === 'force-delete' || builtinLabel(action, t) === undefined) return { record: title, description };
     return {
         heading: t('table.delete.heading', { title }),
         description,

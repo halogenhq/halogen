@@ -36,7 +36,7 @@
                                 "entry": {
                                     "kind": "action",
                                     "event": "send-test-email",
-                                    "label": "Send a test email",
+                                    "label": "Sent a test email",
                                     "resource": "website/settings",
                                     "changes": [],
                                     "$etc": true

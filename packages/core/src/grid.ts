@@ -147,6 +147,16 @@ export function balancedColumns(widths: readonly number[], gap: number, room: nu
     return null;
 }
 
+// The columns of `count` like tiles: two from 24rem, three from 42rem and four from 56rem, or one fewer where the last
+// tile would otherwise stand alone.
+export function statColumns(count: number): ResponsiveCount {
+    const columns = (most: number) => {
+        const held = Math.min(most, count);
+        return held > 2 && count % held === 1 ? held - 1 : held;
+    };
+    return { default: 1, sm: columns(2), '2xl': columns(3), '4xl': columns(4) };
+}
+
 // The span of each item at each size, where an item that its row would hold alone, with room left beside it, spans the
 // row, as the grid places them in order. An item absent below a size leaves its place to the next there. Items placed
 // by a start or an order keep their own spans, since the order of the rows is theirs.

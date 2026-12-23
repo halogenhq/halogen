@@ -16,15 +16,15 @@ Grouping puts records with the same value together under a heading. You may offe
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/1]{meta='title="admin/orders.go"'}
 
-Your team chooses a group under **View**, in the **Group by** select. The table isn't grouped until they do.
+Your team chooses a group under **Display**, in the **Group by** select. The table isn't grouped until they do.
 
 The groups come in order, and your [sorting](sorting-and-pagination.md) then applies inside each one. If a group doesn't fit on one page, it continues on the next.
 
 ## Grouping by default
 
-To open the table with a group already chosen, use the :rust[`default_group`]:go[`DefaultGroup`] method. Here the **View** panel shows the choice:
+To open the table with a group already chosen, use the :rust[`default_group`]:go[`DefaultGroup`] method. Here the **Display** panel shows the choice:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/default]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Shipping country, ascending."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/default]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the Display panel open and Group by set to Shipping country, ascending."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/default]{meta='title="admin/orders.go"'}
 
@@ -34,7 +34,7 @@ You don't need to list this group again. It comes first in the select, before th
 
 Halogen names a group after its column or its relationship. You may choose another name for the select using the :rust[`label`]:go[`Label`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/label]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the View panel open and Group by set to Destination."'}
+::include[../../rust/examples/shop/docs/tables/src/grouping/mod.rs#tables/grouping/label]{meta='title="src/admin/resources/orders.rs" preview="Orders grouped by country, with the Display panel open and Group by set to Destination."'}
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/label]{meta='title="admin/orders.go"'}
 
@@ -60,7 +60,7 @@ If you group by a date and time, almost every record gets its own group. To put 
 
 ::include[../../go/examples/shop/docs/tables/grouping/admin/orders.go#tables/grouping/3]{meta='title="admin/orders.go"'}
 
-Days start and end in the user's time zone. The :rust[`descending`]:go[`Descending`] method puts the latest day first, and your team may reverse the order under **View**.
+Days start and end in the user's time zone. The :rust[`descending`]:go[`Descending`] method puts the latest day first, and your team may reverse the order under **Display**.
 
 ## Grouping by a related record
 
@@ -90,7 +90,7 @@ You don't need :rust[`collapsible`]:go[`Collapsible`] beside it.
 
 ## Adding totals to a group
 
-If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category. If only one column has a summary, it's in the group's heading. With more, each group ends with a row of its own.
+If your columns have [summaries](summaries.md), each group shows its own. For example, you may see the units in stock for each category. If only one column has a summary, it's in the group's heading. With more, an open group ends with a row of its own, and a closed one shows them all in its heading.
 
 ## Available methods
 

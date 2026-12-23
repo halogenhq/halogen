@@ -9,7 +9,7 @@ pub mod layer_theme_crate {
 
         impl Theme for Soft {
             const ID: &'static str = "acme-halogen-soft-theme";
-            const CONTRACT: u32 = 2;
+            const CONTRACT: u32 = 3;
             const ASSETS: Embedded = laravel::embed!("../../public");
         }
     }
@@ -57,7 +57,7 @@ pub mod write_theme_crate {
 
     impl Theme for Soft {
         const ID: &'static str = "acme-halogen-soft-theme";
-        const CONTRACT: u32 = 2;
+        const CONTRACT: u32 = 3;
         const ASSETS: Embedded = FILES;
         const DENSITY: Option<Density> = Some(Density::Compact);
 

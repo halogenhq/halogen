@@ -89,8 +89,6 @@
             ],
             "defaultPaginationPageOption": 10,
             "maxSelectableRecords": 1000,
-            "columnManagerLayout": "modal",
-            "columnManagerColumns": 2,
             "filtersLayout": "dropdown",
             "filtersFormColumns": {
                 "default": 1,
@@ -183,8 +181,7 @@
     ],
     "props": {
         "press": [
-            "View",
-            "Columns"
+            "Display"
         ]
     }
 }

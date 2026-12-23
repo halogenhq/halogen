@@ -30,7 +30,7 @@ type CancelMeetup struct{}
 // Definition asks for the reason in a slide-over, which keeps the venue's
 // page in view, on the meetups still to come.
 func (CancelMeetup) Definition(d *action.Definition[models.Meetup, CancelMeetupInput]) *action.Definition[models.Meetup, CancelMeetupInput] {
-	return d.Label("Cancel meetup").
+	return d.Label("Cancel meetup").PastLabel("Cancelled the meetup").
 		Color(schema.ColorDanger).
 		SlideOver().
 		ModalDescriptionFunc(func(ctx context.Context, meetup *models.Meetup) string {

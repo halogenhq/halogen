@@ -1,4 +1,5 @@
-import type { SavedView } from './contract.gen';
+import type { Column, SavedView, TableLayout } from './contract.gen';
+import { sameLayout } from './table-layout';
 
 // A view doesn't keep the list's page, nor how far a board's columns loaded.
 const PAGING = /^(page|cursor|limits\[.*\])$/;
@@ -31,6 +32,23 @@ export function sameViewQuery(a: string, b: string): boolean {
 // The user's own views come first, so their own wins over a shared one alike.
 export function activeView(views: SavedView[], url: string): SavedView | undefined {
     return views.find((view) => sameViewQuery(view.state.query, url));
+}
+
+// The view that the list is in, and whether the list still shows it as it was saved. `chosen` is the last one that the
+// list showed so, which the user stays in while they change the list, until they leave it for the bare list.
+export function shownView(
+    views: SavedView[],
+    list: { url: string; layout: TableLayout; columns: Pick<Column, 'name'>[] },
+    chosen: string | undefined,
+): { view: SavedView; isEdited: boolean } | undefined {
+    const alike = views.filter((view) => sameViewQuery(view.state.query, list.url));
+    const isExact = ({ state }: SavedView) => !state.layout || sameLayout(state.layout, list.layout, list.columns);
+    const last = views.find((view) => view.id === chosen);
+    const exact = last && alike.includes(last) && isExact(last) ? last : alike.find(isExact);
+    if (exact) return { view: exact, isEdited: false };
+    const isBare = viewQuery(list.url) === '';
+    const edited = last && (!isBare || last.state.query === '') ? last : isBare ? undefined : alike[0];
+    return edited && { view: edited, isEdited: true };
 }
 
 export function viewGroups(views: SavedView[]): { mine: SavedView[]; shared: SavedView[] } {

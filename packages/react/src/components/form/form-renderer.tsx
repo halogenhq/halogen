@@ -25,7 +25,6 @@ import {
     type FieldState,
     type Flex,
     type FormField,
-    type FormSnapshot,
     type FormStore,
     type FormValues,
     type LayoutComponent,
@@ -35,10 +34,11 @@ import {
     type ResponsiveCount,
     type Tab,
 } from '@halogenhq/core';
-import { pageCards } from '@halogenhq/core/page-cards';
+import { pageCards, type PageCard } from '@halogenhq/core/page-cards';
 import { gridColumns, gridItem, type PerSize } from '@halogenhq/core/grid';
 import { router } from '@inertiajs/react';
 import { memo, type CSSProperties, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { isBlank } from '@/components/columns/placeholder';
 import { Suspense } from '@/components/suspense';
 import { ActionsRow, FormActionsProvider } from '@/components/fields/form-actions';
 import { GridLayout } from '@/components/fields/grid';
@@ -133,7 +133,8 @@ export function FormRenderer({
 }: Props) {
     const components = useFormSelector(store, (form) => form.components);
     const operation = useFormSelector(store, (form) => form.operation);
-    const processing = useFormSelector(store, (form) => form.processing);
+    // The form's own save moves no focus, since the user goes on typing.
+    const submitting = useFormSelector(store, (form) => form.processing && form.autosave !== 'saving');
     const failed = useFormSelector(store, (form) => Object.keys(form.errors).length > 0);
     const focused = useFormSelector(store, (form) => form.fields.find((field) => field.autofocus)?.name);
     const translates = useFormSelector(store, (form) => form.locales !== undefined);
@@ -151,7 +152,7 @@ export function FormRenderer({
         [given, store, operation],
     );
     const root = useRef<HTMLDivElement>(null);
-    useFocusFirstError(root, processing, failed);
+    useFocusFirstError(root, submitting, failed);
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => preload(components, operation), [components, operation]);
     const fields = row ? (
@@ -197,7 +198,7 @@ export function FormRenderer({
 // A form whose sections sit beside each other in a row, from its flex's size, shows them all at once and hides it. It
 // stays in the form's chunk: a chunk of its own would cost Edit a request for about a kilobyte.
 function Contents({ store }: { store: FormStore }) {
-    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, form, form.operation));
+    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
     const row = useFormSelector(store, (form) =>
         form.components.find(
             (component): component is Extract<typeof component, { component: 'Flex' }> =>
@@ -227,6 +228,7 @@ const Items = memo(function Items({
     context,
     flex: row,
     wraps = false,
+    className: held,
 }: {
     components: Component[];
     columns: PerSize<number>;
@@ -234,6 +236,7 @@ const Items = memo(function Items({
     context: FormContext;
     flex?: Flex;
     wraps?: boolean;
+    className?: string;
 }) {
     const placeOf = (component: Component): Place => {
         if (wraps) return { className: 'min-w-column max-w-full' };
@@ -243,7 +246,7 @@ const Items = memo(function Items({
             isBuiltin(component) ? placement(component) : component,
             fallback,
         );
-        return { className, style: style as CSSProperties };
+        return { className: cn(className, held), style: style as CSSProperties };
     };
     return shownComponents(components, context.operation).map((component, index) => {
         const place = placeOf(component);
@@ -379,7 +382,7 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
 
 function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, (form) => isHidden(component, form, operation));
+    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
     // Each component it holds is a slot of its own, in a grid of one column.
     const slots = useMemo(
         () =>
@@ -399,7 +402,7 @@ function CustomLayoutItem({ component, place, context }: ItemProps<CustomLayout>
 // too.
 function LayoutItem({ component, place, context }: ItemProps<LayoutComponent>) {
     const { store, operation } = context;
-    const hidden = useFormSelector(store, (form) => isHidden(component, form, operation));
+    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
     const inlines = 'inlineLabel' in component && !!component.inlineLabel;
     const inner = useMemo(() => (inlines ? { ...context, inlineLabel: true } : context), [inlines, context]);
     return (
@@ -428,7 +431,8 @@ function RelatedRecord({ component, context }: { component: RelatedLayout; conte
 }
 
 function ContentItem({ component, place, context }: ItemProps<ContentComponent>) {
-    const hidden = useFormSelector(context.store, (form) => isHiddenByConditions(component, form.submitted));
+    const { store, operation } = context;
+    const hidden = useFormSelector(store, () => isHidden(component, store, operation));
     return (
         <div hidden={hidden} className={cn('min-w-0', place.className)} style={place.style}>
             <Content component={component} />
@@ -444,20 +448,26 @@ function Cards({ components, context }: { components: Component[]; context: Form
     const nested = useNested(context);
     return cards.map((card, index) =>
         card.framed ? (
-            <Items key={index} components={card.components} columns={columns} fallback="full" context={context} />
+            <Items
+                key={index}
+                components={card.components}
+                columns={columns}
+                fallback="full"
+                context={context}
+                className={card.fills ? undefined : 'max-w-form'}
+            />
         ) : (
-            <Card key={index} components={card.components} context={nested} />
+            <Card key={index} card={card} context={nested} />
         ),
     );
 }
 
-function Card({ components, context }: { components: Component[]; context: FormContext }) {
+function Card({ card, context }: { card: PageCard; context: FormContext }) {
+    const { components, fills } = card;
     const { store, operation, columns } = context;
-    const hidden = useFormSelector(store, (form) =>
-        components.every((component) => isHidden(component, form, operation)),
-    );
+    const hidden = useFormSelector(store, () => components.every((component) => isHidden(component, store, operation)));
     return (
-        <div hidden={hidden} className="col-span-full min-w-0">
+        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-form')}>
             <div data-halogen-card="" className="section-card">
                 <SectionBody>
                     <GridLayout columns={columns}>
@@ -581,10 +591,16 @@ function FormFusedGroup({ component, context }: { component: FusedGroupComponent
     const errors = useFormSelector(store, (form) =>
         names.flatMap((name) => (hasError(form.errors, name) ? [form.errors[name]] : [])),
     );
+    const blank = useFormSelector(store, (form) => names.every((name) => isBlank(form.values[name])));
     const columns = useMemo(() => fusedGroup.rowColumns(component), [component]);
     const fused = useMemo(() => ({ ...context, fused: true }), [context]);
     return (
-        <fusedGroup.FusedGroupLayout component={component} errors={errors}>
+        <fusedGroup.FusedGroupLayout
+            component={component}
+            errors={errors}
+            readOnly={operation === 'view'}
+            blank={blank}
+        >
             <OwnColumns components={component.children} columns={columns} context={fused} />
         </fusedGroup.FusedGroupLayout>
     );
@@ -649,7 +665,7 @@ function useParts<Part extends TabComponent | StepComponent>(
                 .map((part) => ({ part, fields: fieldNames(part.children, operation) })),
         [children, isPart, operation],
     );
-    const hidden = useFormSelector(store, (form) => parts.map(({ part }) => isHidden(part, form, operation)));
+    const hidden = useFormSelector(store, () => parts.map(({ part }) => isHidden(part, store, operation)));
     const errors = useFormSelector(store, (form) =>
         parts.map(({ fields }) => fields.filter((name) => hasError(form.errors, name)).length),
     );
@@ -692,9 +708,10 @@ function isHiddenByConditions(component: LayoutComponent | CustomLayout | Conten
     return 'visibleWhen' in component || 'hiddenWhen' in component ? fieldState(component, values).hidden : false;
 }
 
-// A layout every one of whose components hides is hidden too, so that no empty layout shows.
-function isHidden(component: Component, form: FormSnapshot, operation: Operation): boolean {
-    const { states, submitted } = form;
+// A layout every one of whose components hides is hidden too, and so is a row of actions none of which shows, so that
+// neither leaves an empty row.
+function isHidden(component: Component, store: FormStore, operation: Operation): boolean {
+    const { states, submitted } = store.getSnapshot();
     if (isCustomField(component)) return states.get(component.name)?.hidden ?? false;
     if (isBuiltin(component) && isRelated(component)) {
         return states.get(component.relationship.name)?.hidden ?? false;
@@ -702,20 +719,24 @@ function isHidden(component: Component, form: FormSnapshot, operation: Operation
     if (isCustomLayout(component) || (isBuiltin(component) && isLayout(component))) {
         if (isHiddenByConditions(component, submitted)) return true;
         const children = shownComponents(component.children, operation);
-        return component.children.length > 0 && children.every((child) => isHidden(child, form, operation));
+        return component.children.length > 0 && children.every((child) => isHidden(child, store, operation));
     }
     if (!isBuiltin(component) || isEntry(component)) return false;
-    if (isContent(component)) return isHiddenByConditions(component, submitted);
+    if (isContent(component)) {
+        if (component.component === 'Actions' && !component.actions.some((action) => store.actionState(action)))
+            return true;
+        return isHiddenByConditions(component, submitted);
+    }
     if (component.component === 'Hidden') return true;
     return states.get(component.name)?.hidden ?? false;
 }
 
 // In the form's order, inside layouts or not, but not those of a related record, whose form is its own.
-function sectionHeadings(components: Component[], form: FormSnapshot, operation: Operation): string[] {
+export function sectionHeadings(components: Component[], store: FormStore, operation: Operation): string[] {
     return shownComponents(components, operation).flatMap((component) => {
         if (!isBuiltin(component) || !isLayout(component) || isRelated(component)) return [];
-        if (isHidden(component, form, operation)) return [];
-        const inner = sectionHeadings(component.children, form, operation);
+        if (isHidden(component, store, operation)) return [];
+        const inner = sectionHeadings(component.children, store, operation);
         return component.component === 'Section' ? [component.heading, ...inner] : inner;
     });
 }

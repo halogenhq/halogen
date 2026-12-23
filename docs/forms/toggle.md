@@ -23,7 +23,7 @@ A toggle is a switch that your team turns on or off. You may add one by passing 
 
 The field saves `true` while the switch is on and `false` while it is off.
 
-If someone needs to confirm a statement rather than change a setting, a [checkbox](checkbox.md) may read better. If you would like to show both answers in words, use [toggle buttons](toggle-buttons.md#boolean-options).
+People expect a switch to take effect as soon as they move it. Use one where that is true: in a form that [saves by itself](drafts-and-autosave.md), in a [toggle column](../tables/editable-columns.md#toggle-column), or where it shows or hides other fields. In a form with a **Save** button, use a [checkbox](checkbox.md). If you would like to show both answers in words, use [toggle buttons](toggle-buttons.md#boolean-options).
 
 Like every field, a toggle also has methods such as :rust[`label`]:go[`Label`] and :rust[`helper_text`]:go[`HelperText`]. You may read about them on the [fields page](fields.md).
 

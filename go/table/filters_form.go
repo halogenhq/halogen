@@ -200,6 +200,27 @@ func (g *FiltersGrid) requestTexts() texts { return nil }
 
 func (s *FiltersSection) requestTexts() texts { return s.texts }
 
+// A list has room for this many beside its search.
+const maxPromoted = 3
+
+func promotedProblems(table *schema.Table) []error {
+	promoted := 0
+	for _, filter := range table.Filters {
+		if _, is := filter.Props["promoted"]; is {
+			promoted++
+		}
+	}
+	var problems []error
+	if promoted > maxPromoted {
+		problems = append(problems, fmt.Errorf("the table promotes %d filters: keep Promoted on %d at most", promoted, maxPromoted))
+	}
+	if promoted > 0 && table.FiltersLayout != schema.FiltersLayoutDropdown && table.FiltersLayout != schema.FiltersLayoutModal {
+		problems = append(problems, errors.New("the table promotes a filter that its FiltersLayout shows on the page already: drop Promoted"))
+	}
+
+	return problems
+}
+
 func (f filtersForm) layOutFilters(bound *bind.Table) error {
 	table := &bound.Schema
 	layout := table.FiltersLayout
@@ -221,7 +242,7 @@ func (f filtersForm) layOutFilters(bound *bind.Table) error {
 	if f.maxHeight != "" {
 		table.FiltersFormMaxHeight = &f.maxHeight
 	}
-	var problems []error
+	problems := promotedProblems(table)
 	var named []string
 	for _, part := range f.parts {
 		component := part.filtersFormPart()

@@ -53,8 +53,6 @@ impl TableSpec {
                 lazy_loaded: self.lazy_loaded,
                 without_saved_views: self.without_saved_views,
                 density: self.density,
-                column_manager_layout: self.column_manager_layout,
-                column_manager_columns: self.column_manager_columns,
                 record_actions_position: self.record_actions_position,
                 tabs: self.tabs.iter().map(TabSpec::to_schema).collect(),
                 filters_layout: layout,

@@ -1,14 +1,12 @@
 import { readJson, slug, writeJson, type EntryAction, type FormAction, type Section } from '@halogenhq/core';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { controlSurface } from '@/components/fields/control-state';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { Section as SectionPattern } from '@/components/patterns/section';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { useRememberedKey } from '@/hooks/use-query-key';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The anchor of a section, which the form's table of contents links to.
@@ -113,13 +111,7 @@ export function SectionLayout({
                 (saves || formActions.length > 0) && (
                     <>
                         {saves && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className={cn('h-control', controlSurface)}
-                                disabled={saving}
-                                onClick={onSave}
-                            >
+                            <Button type="button" variant="outline" disabled={saving} onClick={onSave}>
                                 {t('forms.layouts.section.save')}
                             </Button>
                         )}

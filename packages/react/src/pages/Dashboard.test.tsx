@@ -183,13 +183,19 @@ describe("a dashboard's filters", () => {
     it('holds the place of its fields and buttons while its code loads', () => {
         mockPage();
         const form = { ...filters, components: [...filters.components, hidden] } as unknown as Form;
-        render(<DashboardFiltersLoading filters={form} />);
+        render(<DashboardFiltersLoading filters={form} values={{ q: 'rust' }} />);
         const row = screen.getByRole('status', { name: 'Loading Filters' });
         expect(within(row).getByText('Query')).toBeTruthy();
         expect(within(row).queryByText('Tenant')).toBeNull();
         expect(row.querySelectorAll('[data-slot="field"]')).toHaveLength(1);
         expect(row.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2);
         expect(within(row).queryByRole('button')).toBeNull();
+    });
+
+    it('offers Reset only once a filter is set, and Apply always', async () => {
+        await draw(layoutOf({ ...page({ filters }), filters: {} }).headerFilters);
+        expect(screen.getByRole('button', { name: 'Apply' })).toHaveProperty('disabled', false);
+        expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull();
     });
 
     it('discards unapplied edits on Reset even when the server returns the same defaults', async () => {

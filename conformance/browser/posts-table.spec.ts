@@ -3,19 +3,30 @@
 // gated by the policy, and bulk delete. It creates two drafts and deletes them.
 import type { Locator, Page } from '@playwright/test';
 
-import { columnHeaders, columnIndex, expect, openDashboard, records, signIn, test, toast } from './support';
+import {
+    cellsOf,
+    columnHeaders,
+    columnIndex,
+    expect,
+    openDashboard,
+    records,
+    SELECT_RECORD,
+    signIn,
+    test,
+    toast,
+} from './support';
 
 // Apart from the header widget's table of values.
 const table = (page: Page) => page.getByRole('table', { name: 'Posts', exact: true });
 const rows = (page: Page) => records(table(page));
 
 async function cell(page: Page, row: Locator, header: string) {
-    return row.getByRole('cell').nth(await columnIndex(table(page), header));
+    return cellsOf(row).nth(await columnIndex(table(page), header));
 }
 
 async function cells(page: Page, header: string) {
     const index = await columnIndex(table(page), header);
-    return (await rows(page).all()).map((row) => row.getByRole('cell').nth(index));
+    return (await rows(page).all()).map((row) => cellsOf(row).nth(index));
 }
 
 // Without the excerpt under each.
@@ -63,15 +74,8 @@ async function choose(page: Page, label: string, option: string) {
     await page.getByRole('option', { name: option, exact: true }).click();
 }
 
+const display = (page: Page) => page.getByRole('dialog', { name: 'Display' });
 const filtersModal = (page: Page) => page.getByRole('dialog', { name: 'Filters' });
-
-// The Columns manager's Apply takes the dialog out of the page, hidden parts included, and gives the focus back to the
-// Columns button, which opened it (T42.11).
-async function applyColumns(page: Page, message: string) {
-    await page.getByRole('dialog', { name: 'Columns' }).getByRole('button', { name: 'Apply', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Columns', includeHidden: true }), message).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Columns' }), 'the focus goes back to its button').toBeFocused();
-}
 
 async function filter(page: Page, label: string, option: string) {
     await page.getByRole('button', { name: /^Filters/ }).click();
@@ -122,16 +126,16 @@ test('the posts table', async ({ page, browser, run }) => {
     await expect(rows(page), 'switching to 25 rows per page shows 25 posts').toHaveCount(25);
 
     // Search: five headlines frame each of the twelve subjects.
-    await visit(page, /search=query planning/, () => page.getByLabel('Search').fill('query planning'));
+    await visit(page, /search=query planning/, () => page.getByRole('textbox', { name: 'Search', exact: true }).fill('query planning'));
     const found = await titles(page);
     expect(found, 'searching finds the five posts on the subject').toHaveLength(5);
     for (const title of found) expect(title, 'a found post is on the subject').toMatch(/query planning/i);
-    await visit(page, /\/admin\/forge\/posts\?(?!.*search=).*per_page=25/, () => page.getByLabel('Search').fill(''));
+    await visit(page, /\/admin\/forge\/posts\?(?!.*search=).*per_page=25/, () => page.getByRole('textbox', { name: 'Search', exact: true }).fill(''));
 
     // Sort.
-    await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title' }).click());
+    await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title', exact: true }).click());
     const ascending = await titles(page);
-    await visit(page, /sort=-title/, () => page.getByRole('button', { name: 'Title' }).click());
+    await visit(page, /sort=-title/, () => page.getByRole('button', { name: 'Title', exact: true }).click());
     const descending = await titles(page);
     expect(isAlphabetical(ascending), `sorting by title sorts the posts: ${ascending.join(', ')}`).toBe(true);
     expect(descending[0] > ascending[0], 'sorting by title again reverses them').toBe(true);
@@ -155,7 +159,7 @@ test('the posts table', async ({ page, browser, run }) => {
         (await cell(page, draft, 'Published')).getByRole('img', { name: 'No', exact: true }),
         'a draft shows a cross',
     ).toHaveCount(1);
-    await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
+    await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—Empty');
     await visit(page, /\/admin\/forge\/posts\?(?!.*filter\[published\])/, () => filter(page, 'Published', 'All'));
 
     // The select filter, with the writers as options, the freelancers marked.
@@ -183,7 +187,7 @@ test('the posts table', async ({ page, browser, run }) => {
     // since "Copy category to selected" files any post that the editor may edit.
     const published = rows(page).filter({ has: page.getByRole('img', { name: 'Yes', exact: true }) });
     await expect(
-        rows(page).getByRole('checkbox', { name: 'Select row' }),
+        rows(page).getByRole('checkbox', { name: SELECT_RECORD }),
         'every row has a checkbox, for the actions that read the selection',
     ).toHaveCount(await rows(page).count());
     await published.first().getByRole('button', { name: 'Open actions' }).click();
@@ -214,7 +218,7 @@ test('the posts table', async ({ page, browser, run }) => {
     await page.goto(`/admin/forge/posts?search=${run}`);
     await rows(page).nth(1).waitFor();
     for (const title of titlesToDelete) {
-        await rows(page).filter({ hasText: title }).getByRole('checkbox', { name: 'Select row' }).click();
+        await rows(page).filter({ hasText: title }).getByRole('checkbox', { name: SELECT_RECORD }).click();
     }
     await page.getByText('2 selected').waitFor();
     await page.getByRole('button', { name: 'Delete selected' }).click();
@@ -246,21 +250,25 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
             .getByRole('columnheader', { name: 'Stage', exact: true })
             .evaluate((cell) => Math.round(cell.getBoundingClientRect().width));
     const defaultStageWidth = await stageWidth();
-    const manager = page.getByRole('dialog', { name: 'Columns' });
+    const manager = page.getByRole('region', { name: 'Columns' });
 
     // Show the slug, which the list hides at first, move the category ahead of the author, widen the stage and give the
-    // rows room, in the manager's modal, which applies them together. The title, the row's link, stays pinned, and its
+    // rows room, under Display, which lays each out at once. The title, the row's link, stays pinned, and its
     // pin is locked.
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Display', exact: true }).click();
     await manager.getByRole('checkbox', { name: 'Slug' }).click();
     await expect(manager.getByRole('button', { name: 'Pin Title' })).toBeDisabled();
-    await manager.getByRole('button', { name: 'Move Category up' }).click();
-    const width = manager.getByRole('spinbutton', { name: 'Width of Stage' });
+    await manager.getByRole('button', { name: 'Options of Category' }).click();
+    await page.getByRole('button', { name: 'Move Category up' }).click();
+    await page.keyboard.press('Escape');
+    await manager.getByRole('button', { name: 'Options of Stage' }).click();
+    const width = page.getByRole('spinbutton', { name: 'Width of Stage' });
     await width.fill('240');
     await width.press('Enter');
-    await manager.getByRole('button', { name: 'Comfortable' }).click();
-    await applyColumns(page, 'Apply closes the manager');
+    await page.keyboard.press('Escape');
+    await display(page).getByRole('button', { name: 'Comfortable' }).click();
+    await page.keyboard.press('Escape');
+    await expect(display(page), 'Escape closes Display').toHaveCount(0);
 
     const layout = async () => ({
         labels: (await headers().allTextContents()).map((text) => text.trim()),
@@ -298,10 +306,9 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await rows(page).first().waitFor();
     expect(await layout(), 'a removed column leaves the rest of the layout as it was').toEqual(chosen);
 
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Display', exact: true }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
-    await applyColumns(page, 'Apply closes the manager');
+    await page.keyboard.press('Escape');
     await expect.poll(rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
     // The resource's own layout pins the title, the row's link, ahead of the rest.
     const declared = await layout();
@@ -312,26 +319,6 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
 });
 
-// T42.11: under a CPU four times slower, as in a loaded CI runner.
-test('the Columns manager leaves the page once Apply closes it on a slow device', async ({ page }) => {
-    await signIn(page, 'admin');
-    await page.goto('/admin/forge/posts');
-    await rows(page).first().waitFor();
-    const cpu = await page.context().newCDPSession(page);
-    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-    const manager = page.getByRole('dialog', { name: 'Columns' });
-    // The first Apply shows the slug and the second hides it again, leaving the layout as the other tests find it.
-    for (const pass of ['shows', 'hides']) {
-        await page.getByRole('button', { name: 'View', exact: true }).click();
-        await page.getByRole('button', { name: 'Columns' }).click();
-        await manager.getByRole('checkbox', { name: 'Slug' }).click();
-        await applyColumns(page, `the Apply that ${pass} the slug closes the manager`);
-        await page.keyboard.press('Escape');
-    }
-    await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await expect(columnHeaders(table(page)).filter({ hasText: 'Slug' }), 'the slug is hidden again').toHaveCount(0);
-});
-
 test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page, 'admin');
@@ -340,7 +327,7 @@ test('the posts toolbar keeps one row, and its filters open in a wide modal of t
     // The toolbar measures its controls before it shows those that fit, and the Filters button comes with the
     // filters' chunk after it, so the row is read once both show.
     await expect(async () => {
-        const search = await page.getByRole('textbox', { name: 'Search' }).boundingBox();
+        const search = await page.getByRole('textbox', { name: 'Search', exact: true }).boundingBox();
         const button = await trigger.boundingBox();
         expect(Math.abs(search!.y - button!.y), 'the search and the Filters button share the first row').toBeLessThan(
             search!.height,

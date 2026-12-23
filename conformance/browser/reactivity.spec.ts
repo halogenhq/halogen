@@ -7,8 +7,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, signIn, test, toast } from './support';
 
-// The form's only switch: the Toggle for `published`, in the Publishing section.
-const published = (page: Page) => page.getByRole('main').getByRole('switch');
+const published = (page: Page) => page.getByRole('main').getByRole('checkbox', { name: 'Published', exact: true });
 const publishedAt = (page: Page) => page.getByLabel('Published at', { exact: true });
 
 /**

@@ -1,10 +1,8 @@
 import type { ScreenView as View, ScreensShowProps } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { ScreenView } from '@/components/screens/screen-view';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 import { toastErrors } from '@/lib/writes';
@@ -58,12 +56,7 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
             <ScreenView view={view} place="answer" />
             <div className="flex flex-wrap items-center gap-2">
                 {view.url && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className={cn('h-control-sm', controlSurface)}
-                        render={<Link href={view.url} />}
-                    >
+                    <Button variant="outline" size="sm" render={<Link href={view.url} />}>
                         {t('assistant.screen.open')}
                     </Button>
                 )}
@@ -71,7 +64,6 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                     <Button
                         variant="outline"
                         size="sm"
-                        className={cn('h-control-sm', controlSurface)}
                         disabled={state !== 'idle'}
                         aria-busy={state === 'busy' || undefined}
                         onClick={() => router.post(screensUrl, { source }, writing('saved'))}
@@ -83,7 +75,6 @@ export function ScreenOutput({ view, conversation, toolCall }: Props) {
                     <Button
                         variant="outline"
                         size="sm"
-                        className={cn('h-control-sm', controlSurface)}
                         disabled={state !== 'idle'}
                         onClick={() =>
                             router.patch(replaces.url, { source }, { ...writing('replaced'), preserveScroll: true })

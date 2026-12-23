@@ -50,7 +50,19 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
     let (import, export) = (&exchange.import, &exchange.export);
     let args = declaration.args;
     let edit = (!args.without_edit_page).then(|| quote!(.add::<::halogen::action::EditAction>()));
-    let view = (!args.without_view_page).then(|| quote!(.add::<::halogen::action::ViewAction>()));
+    // The record's tabs hold a page that its sub-navigation lists, which its header then doesn't link again.
+    let unless_a_tab = |has_page: bool, listed: &str, action: TokenStream| {
+        let listed = format_ident!("{listed}");
+        has_page.then(|| {
+            quote! {
+                let actions = if sub_navigation.iter().any(::halogen::SubNavigationPage::#listed) {
+                    actions
+                } else {
+                    actions.add::<::halogen::action::#action>()
+                };
+            }
+        })
+    };
     let record_actions = lists(
         "record_actions",
         "Actions",
@@ -111,19 +123,22 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         if declaration.args.simple {
             quote!(::halogen::action::Actions::<#resource>::new())
         } else {
-            quote!(
-                ::halogen::action::Actions::<#resource>::new()
-                    #view
-                    .add::<::halogen::action::DeleteAction>()
-            )
+            let view = unless_a_tab(!args.without_view_page, "is_view", quote!(ViewAction));
+            quote!({
+                let actions = ::halogen::action::Actions::<#resource>::new();
+                #view
+                actions.add::<::halogen::action::DeleteAction>()
+            })
         },
     )?;
-    let view_header_actions = lists(
-        "view_header_actions",
-        "Actions",
-        "action",
-        quote!(::halogen::action::Actions::<#resource>::new() #edit),
-    )?;
+    let view_header_actions = lists("view_header_actions", "Actions", "action", {
+        let edit = unless_a_tab(!args.without_edit_page, "is_edit", quote!(EditAction));
+        quote!({
+            let actions = ::halogen::action::Actions::<#resource>::new();
+            #edit
+            actions
+        })
+    })?;
     let built = |name: &str, new: TokenStream| match function(name) {
         Some(hook) => {
             let call = declaration.call(hook);
@@ -146,6 +161,7 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         None => quote!(true),
     };
     Ok(quote! {
+        let sub_navigation: ::std::vec::Vec<::halogen::SubNavigationPage<#user>> = #sub_navigation;
         let record_actions = ::halogen::macro_support::ActionsSpec::from(#record_actions);
         let toolbar_actions = ::halogen::macro_support::BulkActionsSpec::from(#toolbar_actions);
         let index_actions = ::halogen::macro_support::ActionsSpec::from(#index_header_actions);
@@ -207,7 +223,6 @@ fn resource_lists(declaration: &Declaration, exchange: &Exchange) -> syn::Result
         }
         // A relation page's manager is one of the resource's managers, which its endpoints find
         // by relation, beside the tabs'.
-        let sub_navigation: ::std::vec::Vec<::halogen::SubNavigationPage<#user>> = #sub_navigation;
         problems.extend(::halogen::SubNavigationPage::problems(&sub_navigation, ::core::stringify!(#resource)));
         let mut relation_managers: ::std::vec::Vec<::halogen::relation_manager::RelationManager<#user>> =
             #relation_managers;

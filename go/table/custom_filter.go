@@ -87,6 +87,14 @@ func (f *CustomFilter[I]) AlwaysVisible() *CustomFilter[I] {
 	return f
 }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (f *CustomFilter[I]) Promoted() *CustomFilter[I] {
+	f.promoted = true
+
+	return f
+}
+
 // QueryFunc sets what narrow returns from the list's query for the user and
 // the input that the filter's value decodes to, each field from its
 // ?filter[name][key]= as I's field of that JSON name takes it.
@@ -146,6 +154,7 @@ func (f *CustomFilter[I]) bind(*bind.Probe) (schema.Filter, bind.Filter, error) 
 		Custom:    "filter",
 		Label:     base.Label,
 		Name:      base.Name,
+		Promoted:  base.Promoted,
 		Props:     encoded,
 	}
 	var filter schema.Filter

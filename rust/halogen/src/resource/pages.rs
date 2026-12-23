@@ -1,14 +1,13 @@
 use std::sync::Arc;
 
-use laravel::str::Str;
 use serde_json::Value;
 
 use crate::action::{ActionsSpec, BulkActionsSpec};
 use crate::form::FieldAccess;
 use crate::panel::AnyPanel;
 use crate::resource::{PageAnswer, PageForm, RunsOn, SavedRecord, TableAnswer, TableQuery, key_segment};
+use crate::schema;
 use crate::schema::props::{ListLayout, RecordAbility};
-use crate::schema::{self, Status};
 use crate::table::{EMPTY_OPTION, FilterValue};
 use crate::{ActionResult, Notification, NotificationAction, PanelUser, RedirectPage, Resource, ResourcePage};
 
@@ -247,11 +246,8 @@ pub(crate) fn saved_toast<U: PanelUser>(
         return notification.clone();
     }
     let schema = resource.schema().declared();
-    let label = panel.trans(message, &[("label", &schema.model_label)]).upper_first();
-    let mut toast = Notification::new(label).status(Status::Success);
-    if let Some(title) = &saved.title {
-        toast = toast.body(title);
-    }
+    let message = panel.trans(message, &[("label", &schema.model_label)]);
+    let mut toast = Notification::about(message, saved.title.clone());
     if resource.authorization().has_view_page() && saved.can.contains(&RecordAbility::View) {
         let url = panel.url(&format!("/{}/{}", schema.slug, key_segment(&saved.key)));
         toast = toast.actions([NotificationAction::new(panel.trans("actions.view", &[])).url(url)]);

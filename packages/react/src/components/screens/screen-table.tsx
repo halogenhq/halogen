@@ -2,11 +2,9 @@ import { recordUrl, type ResourceRecord, type TableWidgetData } from '@halogenhq
 import type { ListParams } from '@halogenhq/core/table';
 import { Link } from '@inertiajs/react';
 import { useMemo } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { DataTable } from '@/components/table/data-table';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/cn';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
@@ -49,7 +47,7 @@ export function ScreenTable({ data, heading, listUrl, namespace, source, inAnswe
         // An answer's parts sit under its screen's title, as the other parts' headings do.
         headingLevel: inAnswer ? 'h5' : 'h2',
         actions: listUrl && !inAnswer && (
-            <Button variant="outline" className={cn('h-control', controlSurface)} render={<Link href={listUrl} />}>
+            <Button variant="outline" render={<Link href={listUrl} />}>
                 {t('screens.open_list')}
             </Button>
         ),

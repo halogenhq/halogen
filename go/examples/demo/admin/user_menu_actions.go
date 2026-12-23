@@ -35,7 +35,7 @@ type ClearMyDrafts struct{}
 
 // Definition asks the writer to confirm, and says what stays.
 func (ClearMyDrafts) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Clear my drafts").
+	return d.Label("Clear my drafts").PastLabel("Cleared their drafts").
 		Icon(schema.IconTrash).
 		Color("danger").
 		RequiresConfirmation().

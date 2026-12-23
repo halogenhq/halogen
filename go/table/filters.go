@@ -45,6 +45,7 @@ type filter struct {
 	attribute string
 	texts     texts
 	alwaysOn  bool
+	promoted  bool
 }
 
 func (f *filter) key() string { return f.name }
@@ -74,6 +75,9 @@ func (f *filter) base(name, label string) schema.FilterBase {
 	base := schema.FilterBase{Name: name, Label: label}
 	if f.alwaysOn {
 		base.AlwaysOn = new(true)
+	}
+	if f.promoted {
+		base.Promoted = new(true)
 	}
 
 	return base
@@ -144,6 +148,15 @@ func (f *TernaryFilter) Name(name string) *TernaryFilter {
 // adds it from an "Add filter" menu, or while it filters the list.
 func (f *TernaryFilter) AlwaysVisible() *TernaryFilter {
 	f.alwaysOn = true
+
+	return f
+}
+
+// Promoted shows the filter as a button of its own beside the list's search,
+// which applies as it changes. A table promotes at most three of its filters,
+// whose layout opens the others behind the Filters button.
+func (f *TernaryFilter) Promoted() *TernaryFilter {
+	f.promoted = true
 
 	return f
 }
@@ -403,6 +416,15 @@ func (f *SelectFilter) Name(name string) *SelectFilter {
 // adds it from an "Add filter" menu, or while it filters the list.
 func (f *SelectFilter) AlwaysVisible() *SelectFilter {
 	f.alwaysOn = true
+
+	return f
+}
+
+// Promoted shows the filter as a button of its own beside the list's search,
+// which applies as it changes. A table promotes at most three of its filters,
+// whose layout opens the others behind the Filters button.
+func (f *SelectFilter) Promoted() *SelectFilter {
+	f.promoted = true
 
 	return f
 }
