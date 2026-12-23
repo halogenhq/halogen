@@ -79,8 +79,8 @@ it('asks a policy once for each answer of a page that only reads', function () {
     });
     get('/admin/forge/posts')->assertOk();
 
-    // The posts' policy asks the categories' own by itself.
-    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['viewAny '.json_encode(Category::class)]);
+    // The posts' policy asks the categories' own by itself, and the panel's access is asked again in the tenant.
+    expect($asked)->not->toBeEmpty()->and(array_values(array_diff_assoc($asked, array_unique($asked))))->toBe(['view-panel null', 'viewAny '.json_encode(Category::class)]);
 });
 
 it('finds nothing wrong with The Forge', function () {
