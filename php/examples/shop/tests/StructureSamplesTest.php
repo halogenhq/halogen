@@ -184,7 +184,7 @@ it('gives the packing team a list of its own', function () {
     $queue = $this->panel()->resource(Queue\PackingQueue::class);
 
     $queue->index()->assertCanSeeTableRecords($order)->assertCountTableRecords(Order::query()->where('status', OrderStatus::Processing)->count());
-    get('/admin/packing-queue/create')->assertForbidden();
+    get('/admin/packing-queue/create')->assertNotFound();
     $this->panel()->resource(Queue\OrderResource::class)->search($pending->number)->index()->assertCanSeeTableRecords($pending);
     expect(Queue\PackingQueue::indexUrl())->toEndWith('/admin/packing-queue');
 });

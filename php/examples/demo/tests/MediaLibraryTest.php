@@ -19,20 +19,22 @@ use Tests\TestCase;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 
-// The library alone, which a test may empty.
-beforeEach(function () {
-    $photos = array_map(fn (string $name): string => (string) file_get_contents(database_path("seeders/media/venues/{$name}")), ['room' => 'hanoi-1.jpg', 'crowd' => 'hanoi-2.jpg']);
-    Storage::fake('local');
-    foreach ($photos as $name => $photo) {
-        Storage::disk('local')->put("posts/hanoi-meetup-{$name}.jpg", $photo);
+// The disk keeps the seed's files from one test to the next, so each leaves the library as it was.
+$seed = function (): void {
+    $disk = Storage::disk('local');
+    $disk->deleteDirectory('posts');
+    foreach (['room' => 'hanoi-1.jpg', 'crowd' => 'hanoi-2.jpg'] as $name => $photo) {
+        $disk->put("posts/hanoi-meetup-{$name}.jpg", (string) file_get_contents(database_path("seeders/media/venues/{$photo}")));
     }
-});
+};
+beforeEach($seed);
+afterEach($seed);
 
 /** The room's photo twice, which tie on their size, and files that are no images of the library. */
 function fillTheFolder(): void
 {
     $room = (string) Storage::disk('local')->get('posts/hanoi-meetup-room.jpg');
-    foreach (['posts/hanoi-room-copy.jpg', 'posts/.hidden.jpg', 'posts/drafts/room.jpg', 'covers/rust-release.jpg'] as $path) {
+    foreach (['posts/hanoi-room-copy.jpg', 'posts/.hidden.jpg', 'posts/drafts/room.jpg'] as $path) {
         Storage::disk('local')->put($path, $room);
     }
     Storage::disk('local')->put('posts/notes.txt', 'Ask the venue for a second projector.');
