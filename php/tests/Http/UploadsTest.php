@@ -283,6 +283,7 @@ describe('a write', function () {
     })->with([
         'an SVG' => [ArchiveTestCase::SVG, 'logo.svg', 'logo-svg.bin'],
         'an SVG by another name' => [ArchiveTestCase::SVG, 'logo.png', 'logo.png.bin'],
+        'an XML document' => ['<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"/>', 'feed.txt', 'feed.txt.bin'],
         'a page' => ['<!DOCTYPE html><html></html>', 'index.html', 'index-html.bin'],
         'a script' => ['<?php echo 1;', 'shell.php.jpg', 'shell-php-jpg.bin'],
         'an image that a server would run' => [png(), 'shell.php.png', 'shell-php-png.bin'],

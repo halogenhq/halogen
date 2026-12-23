@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Files;
 
+use Halogen\Eloquent\Column;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Form\Field;
@@ -43,7 +44,7 @@ final readonly class RecordFiles
             if ($record === null || $paths === [] || ! $this->shows($field->storage(), $resource, $record)) {
                 continue;
             }
-            $names = FileSaves::namesOf($field->names, $paths, $record);
+            $names = $this->names($field->names, $paths, $record);
             $urls[$field->name()] = new Map(self::each($paths, fn (string $path): string => $this->links->url($field->storage(), $path)));
             if ($field->isDownloadable) {
                 $downloads[$field->name()] = new Map(self::each($paths, fn (string $path): string => $this->links->downloadUrl($field->storage(), $path, $names[$path] ?? null)));
@@ -94,9 +95,19 @@ final readonly class RecordFiles
             return [];
         }
         $paths = FileUpload::paths($value);
-        $names = FileSaves::namesOf($entry->names, $paths, $record);
+        $names = $this->names($entry->names, $paths, $record);
 
         return array_map(fn (string $path): FileDetails => $this->links->details($storage, $path, $names[$path] ?? null), $paths);
+    }
+
+    /**
+     * @param  Column<Model, mixed>|null  $column
+     * @param  list<string>  $paths
+     * @return array<string, string>
+     */
+    private function names(?Column $column, array $paths, Model $record): array
+    {
+        return $column === null || in_array($column->name(), $record->getHidden(), true) ? [] : FileSaves::namesOf($column, $paths, $record);
     }
 
     private function image(FileStorage $storage, string $path, bool $opens, bool $checks): string|FileDetails|null

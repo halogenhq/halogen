@@ -289,7 +289,10 @@ final class Declarations
         if ($item instanceof Field && count($this->problems) === $before) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
             $this->others($at, $resource, $item);
-            $this->nullability($at, $model, $item);
+            // The server alone writes the names of a file field's uploads.
+            if (! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
+                $this->nullability($at, $model, $item);
+            }
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
                 if ($item instanceof MorphKey && $this->resourceOf($offered->model) === null) {
                     $this->problems[] = $this->unlisted($at, $offered->model);

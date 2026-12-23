@@ -18,9 +18,12 @@ final class FileName
 
     // What a web server runs, or serves as a page of its origin's. A public disk's files are under the application's.
     private const array ACTIVE = [
-        'asp', 'aspx', 'cgi', 'config', 'htaccess', 'htm', 'html', 'js', 'jsp', 'mht', 'mhtml', 'mjs', 'phar', 'php', 'php3', 'php4', 'php5', 'php7',
-        'php8', 'phps', 'pht', 'phtml', 'shtml', 'svg', 'svgz', 'swf', 'xht', 'xhtml', 'xml', 'xsl', 'xslt',
+        'asp', 'aspx', 'atom', 'cgi', 'config', 'htaccess', 'htm', 'html', 'js', 'jsp', 'mht', 'mhtml', 'mjs', 'phar', 'php', 'php3', 'php4', 'php5', 'php7',
+        'php8', 'phps', 'pht', 'phtml', 'rdf', 'rss', 'shtml', 'svg', 'svgz', 'swf', 'xht', 'xhtml', 'xml', 'xsl', 'xslt',
     ];
+
+    // An XML document of any kind may hold a script of XHTML's.
+    private const string ACTIVE_TYPE = '~[/+]xml$|html|javascript|ecmascript|php~';
 
     /** A name without a path, a line break or a mark that turns the text around it. */
     public static function clean(string $name): string
@@ -41,7 +44,7 @@ final class FileName
     public static function stored(string $directory, File $file, ?string $named): string
     {
         $extension = $file->guessExtension();
-        $isSafe = $extension !== null && ! in_array($extension, self::ACTIVE, true);
+        $isSafe = $extension !== null && ! in_array($extension, self::ACTIVE, true) && preg_match(self::ACTIVE_TYPE, (string) $file->getMimeType()) !== 1;
         $name = $named === null
             ? Str::random(self::RANDOM).'.'.($isSafe ? $extension : 'bin')
             : Str::random(self::RANDOM).'/'.self::inert(self::clean($named), $isSafe);
