@@ -259,7 +259,7 @@ Sometimes a widget comes from outside the dashboard, such as from a [plugin](../
 
 ::include[../../php/examples/shop/docs/app/Widgets/Added/AdminPanelProvider.php#widgets/dashboards/panel-widget]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-These widgets appear on the home dashboard, after its own. If the dashboard already has the same widget, the panel's is left out. :rust[A panel without a home dashboard doesn't show them anywhere.]:go[A panel without a home dashboard doesn't show them anywhere.]:php[If the panel has no home dashboard, it doesn't start.] These widgets can't read filters.
+These widgets appear on the home dashboard, after its own. If the dashboard already has the same widget, the panel's is left out. :rust[A panel without a home dashboard doesn't show them anywhere.]:go[A panel without a home dashboard doesn't show them anywhere.]:php[A panel without a home dashboard doesn't show a plugin's widgets anywhere, and doesn't start if you add one yourself.] These widgets can't read filters.
 
 If you don't want one of them, leave it out in your dashboard using the :rust[`without`]:go[`WithoutPanelWidgets`]:php[`withoutPanelWidgets`] method:
 

@@ -28,6 +28,7 @@ use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\StockDashboard;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Plugins\Redirects;
 use Halogen\Tests\Fixtures\Radio\ParcelResource;
 use Halogen\Tests\Fixtures\Radio\RadioDashboard;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
@@ -180,7 +181,9 @@ it('gives a panel one home, outside every cluster', function () {
     };
 
     expect(fn () => PanelResources::build((clone $panel)->pages([NewsroomDashboard::class, $home::class])->definition(), app()))->toThrow(LogicException::class, 'has the slug [], which')
-        ->and(fn () => PanelResources::build((clone $panel)->pages([DeskDashboard::class])->widgets([Visitors::class])->definition(), app()))->toThrow(LogicException::class, 'has widgets() and no home');
+        ->and(fn () => PanelResources::build((clone $panel)->pages([DeskDashboard::class])->widgets([Visitors::class])->definition(), app()))->toThrow(LogicException::class, 'has widgets() and no home')
+        // A plugin can't know whether the application has one.
+        ->and(PanelResources::build((clone $panel)->pages([DeskDashboard::class])->plugins([new Redirects(also: fn (Panel $panel) => $panel->widgets([Visitors::class]))])->definition(), app()))->toHaveKey(DeskDashboard::class);
 });
 
 it('lists what keeps an export and an import from their files', function () {
