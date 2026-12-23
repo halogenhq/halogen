@@ -12,18 +12,22 @@ const forges = {
             process.env.CARGO_TARGET_DIR ?? fileURLToPath(new URL('../../rust/target', import.meta.url)),
             'debug/halogen-demo',
         ),
+        // Its wording of the panel's messages.
+        overrides: 'resources/lang/overrides',
         missing: [] as RegExp[],
     },
     go: {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
         // `go build` names the binary after the module.
         console: fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url)),
+        overrides: 'resources/lang/overrides',
         // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [] as RegExp[],
     },
     php: {
         app: fileURLToPath(new URL('../../php/examples/demo', import.meta.url)),
         console: fileURLToPath(new URL('../../php/examples/demo/artisan', import.meta.url)),
+        overrides: 'resources/messages',
         missing: [] as RegExp[],
     },
 };
@@ -42,7 +46,7 @@ const core = fileURLToPath(new URL('../../packages/core/lang', import.meta.url))
 // The panel's interface messages in `locale`, with The Forge's own wording.
 export function catalog(locale: string): Record<string, string> {
     const messages = JSON.parse(readFileSync(join(core, `${locale}.json`), 'utf8'));
-    const overrides = JSON.parse(readFileSync(join(forge.app, 'resources/lang/overrides', `${locale}.json`), 'utf8'));
+    const overrides = JSON.parse(readFileSync(join(forge.app, forge.overrides, `${locale}.json`), 'utf8'));
     return { ...messages, ...overrides };
 }
 
