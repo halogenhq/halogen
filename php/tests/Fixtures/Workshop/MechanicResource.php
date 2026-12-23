@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Workshop;
 
+use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -16,6 +17,9 @@ use Illuminate\Database\Eloquent\Builder;
 /** @extends \Halogen\Resource<Mechanic> */
 final class MechanicResource extends Resource
 {
+    /** @var (Closure(Columns<Mechanic>): Table)|null */
+    public static ?Closure $table = null;
+
     protected string $model = Mechanic::class;
 
     public function recordTitle(Columns $mechanic): Column
@@ -35,6 +39,6 @@ final class MechanicResource extends Resource
 
     public function table(Columns $mechanic): Table
     {
-        return Table::make([TextColumn::make($mechanic->name)]);
+        return self::$table === null ? Table::make([TextColumn::make($mechanic->name)]) : (self::$table)($mechanic);
     }
 }

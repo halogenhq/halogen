@@ -11,6 +11,8 @@ use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
+use Halogen\Tests\Fixtures\Workshop\Mechanic;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WorkshopTestCase;
@@ -78,6 +80,26 @@ it('counts a list once for its pages, and reads the far ones from the end', func
         ->and(titlesFound('page=3&sort=-title'))->toBe(['C', 'B'])
         ->and(implode(' ', statements(fn () => bench('page=1&total=40'))))->not->toContain('count(')
         ->and(array_filter(statements(fn () => bench('page=4')), fn (string $sql): bool => str_contains($sql, 'offset 6')))->toBe([]);
+});
+
+/** @param Closure(Columns<Mechanic>): Table $table */
+function mechanics(Closure $table): void
+{
+    MechanicResource::$table = $table;
+}
+
+it('reads the far pages of a list in the order of a count', function () {
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name), TextColumn::count($mechanic->repairs)->sortable()])->paginated([2]));
+    foreach (range(1, 5) as $count) {
+        $mechanic = mechanic("M{$count}");
+        array_map(fn () => repair(['mechanic_id' => $mechanic->id]), range(1, $count));
+    }
+    $names = fn (string $query): mixed => data_get(wire(propsOf(get("/workshop/mechanics?{$query}"), 'ResourcesIndexProps')), 'records.data.*.name');
+
+    expect($names('sort=-repairs_count'))->toBe(['M5', 'M4'])
+        ->and($names('sort=-repairs_count&page=2'))->toBe(['M3', 'M2'])
+        ->and($names('sort=-repairs_count&page=3'))->toBe(['M1'])
+        ->and($names('sort=repairs_count&page=3'))->toBe(['M5']);
 });
 
 it('counts no further than the limit', function () {

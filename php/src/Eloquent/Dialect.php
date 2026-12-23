@@ -242,7 +242,8 @@ final class Dialect
         $sql = $query->getQuery()->getGrammar()->wrap($name);
         if (self::engine($query) === 'pgsql') {
             // The builder writes a direction and no place for the nulls, so the level that has one comes before its own.
-            $query->orderBy(new Sql($direction === SortDirection::Descending ? "{$sql} desc nulls last, {$sql}" : $sql), $direction);
+            $isDescending = $direction === SortDirection::Descending;
+            $query->orderBy(new Sql($isDescending ? "{$sql} desc nulls last, {$sql}" : $sql, hasDirection: $isDescending), $direction);
         } else {
             self::orderByValue($query, $sql, $direction);
         }
