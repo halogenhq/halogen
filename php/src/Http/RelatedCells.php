@@ -42,7 +42,7 @@ final readonly class RelatedCells
         }
         foreach ($columns as $column) {
             $source = $column->column;
-            if ($column instanceof SelectColumn && $column->choosesRecords()) {
+            if ($column instanceof SelectColumn && $column->relation() !== null) {
                 foreach ($this->titles($of, $column->name(), $records) as $at => $title) {
                     $cells[$at][$column->name()] = new CellState(label: $title);
                 }

@@ -32,11 +32,7 @@ final class Assistant
     /** @internal */
     public private(set) ?string $model = null;
 
-    /**
-     * @internal
-     *
-     * @var (Closure(Authenticatable): (TextProvider|null))|null
-     */
+    /** @internal */
     public private(set) ?Closure $providerUsing = null;
 
     /** @internal */
@@ -55,12 +51,8 @@ final class Assistant
      */
     public private(set) array $suggestions = [];
 
-    /**
-     * @internal
-     *
-     * @var (Closure(Authenticatable): list<string>)|null
-     */
-    public private(set) ?Closure $suggestionsUsing = null;
+    /** Takes the user. */
+    private ?Closure $suggestionsUsing = null;
 
     /** @internal */
     public private(set) string $keyBindings = 'mod+j';
@@ -119,7 +111,9 @@ final class Assistant
      * The provider for each user, such as one with their tenant's own key from `Ai::build()`. Null turns the assistant off
      * for them.
      *
-     * @param  Closure(Authenticatable): (TextProvider|null)  $provider
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): (TextProvider|null)  $provider
      */
     public function providerUsing(Closure $provider): self
     {
@@ -160,7 +154,11 @@ final class Assistant
         return $this;
     }
 
-    /** @param Closure(Authenticatable): list<string> $suggestions The first four show. */
+    /**
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): list<string>  $suggestions  The first four show.
+     */
     public function suggestionsUsing(Closure $suggestions): self
     {
         $this->suggestionsUsing = $suggestions;
@@ -267,7 +265,13 @@ final class Assistant
      */
     public function suggestionsFor(Authenticatable $user): array
     {
-        return $this->suggestionsUsing === null ? $this->suggestions : array_slice(($this->suggestionsUsing)($user), 0, self::MOST_SUGGESTIONS);
+        if ($this->suggestionsUsing === null) {
+            return $this->suggestions;
+        }
+        /** @var list<string> $suggestions */
+        $suggestions = ($this->suggestionsUsing)($user);
+
+        return array_slice($suggestions, 0, self::MOST_SUGGESTIONS);
     }
 
     /**

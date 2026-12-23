@@ -21,6 +21,7 @@ class ProviderSource
     public function of(Assistant $assistant, Authenticatable $user): ?TextProvider
     {
         if ($assistant->providerUsing !== null) {
+            /** @var TextProvider|null */
             return ($assistant->providerUsing)($user);
         }
 

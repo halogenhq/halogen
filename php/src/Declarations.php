@@ -1293,7 +1293,7 @@ final class Declarations
         $written = [];
         foreach ($table->columns as $column) {
             if ($column instanceof EditableColumn && $column->column instanceof ModelColumn) {
-                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->choosesRecords()];
+                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->relation() !== null];
             }
         }
         if ($table->board !== null) {

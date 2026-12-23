@@ -53,11 +53,12 @@ final readonly class Undos
     }
 
     /**
-     * The toast of a run, with its undo where the user may still write one of the records.
+     * The toast of a run, with its undo where the user may still write one of the records. One that restores, or that takes back
+     * a run on one record, stays until it's closed.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
-    public function offer(Resource $resource, ?Notification $toast, UndoLog $log): ?Notification
+    public function offer(Resource $resource, ?Notification $toast, UndoLog $log, bool $isOfOne = false): ?Notification
     {
         // The undo is the related resource's, whose URL needs no owner.
         $resource = $resource instanceof ManagedResource ? $resource->related : $resource;
@@ -72,7 +73,7 @@ final readonly class Undos
         $token = Str::random(40);
         $this->keep($resource, $token, $undos, self::endsAt()->getTimestamp(), UndoOrigin::current());
 
-        return $this->with($toast, 'undo', Catalog::current()->message($restores ? 'actions.restore' : 'actions.undo.label'), $this->resources->url($resource, 'undo', query: ['token' => $token], isAbsolute: true));
+        return $this->with($toast, 'undo', Catalog::current()->message($restores ? 'actions.restore' : 'actions.undo.label'), $this->resources->url($resource, 'undo', query: ['token' => $token], isAbsolute: true), stays: $restores || $isOfOne);
     }
 
     /**
@@ -179,11 +180,11 @@ final readonly class Undos
         return $this->with($toast, $action->name, $action->label(), $this->resources->url($resource, 'record-action', $found, ['action' => $action->name], isAbsolute: true));
     }
 
-    private function with(?Notification $toast, string $name, string $label, string $url): Notification
+    private function with(?Notification $toast, string $name, string $label, string $url, bool $stays = true): Notification
     {
-        return ($toast ?? Notification::make(Catalog::current()->message('actions.done'))->status(Status::Success))
-            ->persistent()
-            ->action(new Action($label, $name, requiresConfirmation: false, close: true, runUrl: $url));
+        $toast ??= Notification::make(Catalog::current()->message('actions.done'))->status(Status::Success);
+
+        return ($stays ? $toast->persistent() : $toast)->action(new Action($label, $name, requiresConfirmation: false, close: true, runUrl: $url));
     }
 
     /** @param \Halogen\Resource<Model> $resource */

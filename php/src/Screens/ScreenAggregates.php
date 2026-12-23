@@ -33,6 +33,7 @@ use Halogen\Schema\NumberFormat;
 use Halogen\Schema\ScreenAggregate;
 use Halogen\Schema\Stat as StatSchema;
 use Halogen\Table\Column as TableColumn;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Widgets\Calculation;
 use Halogen\Widgets\Chart;
@@ -283,8 +284,15 @@ final readonly class ScreenAggregates
             return null;
         }
         $model = new ($at->resource->model());
-        $sources = array_filter(array_map(fn (TableColumn $column) => $column->column, $table->columns), fn (mixed $source): bool => $source instanceof Column || $source instanceof RelatedColumn);
-        $shown = array_map(fn (Column|RelatedColumn $source): string => $source instanceof RelatedColumn ? $source->relation() : $source->name(), $this->tables->open($at->resource, array_values($sources)));
+        $shown = [];
+        foreach ($table->columns as $column) {
+            $source = $column->column;
+            if (($source instanceof Column || $source instanceof RelatedColumn) && $this->tables->open($at->resource, [$source]) !== []) {
+                $shown[] = $source instanceof RelatedColumn ? $source->relation() : $source->name();
+                $shown[] = $column instanceof SelectColumn ? $column->relation() : null;
+            }
+        }
+        $shown = array_values(array_filter($shown));
         $named = (new Columns($model::class))->{$by};
         foreach (array_unique([...($named instanceof Relation ? [$by] : []), ...$shown]) as $name) {
             $declared = (new Columns($model::class))->{$name};

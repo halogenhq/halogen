@@ -235,7 +235,7 @@ final readonly class ProgramActions
         $toast = $result?->notification;
         $shown?->offer($toast, fn (): ?Notification => match (true) {
             $result?->undo !== null && $record !== null => $this->undos->offerAction($at->resource, $toast, $result->undo, $record),
-            $undo !== null => $this->undos->offer($at->resource, $toast, $undo),
+            $undo !== null => $this->undos->offer($at->resource, $toast, $undo, isOfOne: true),
             default => $toast,
         });
 

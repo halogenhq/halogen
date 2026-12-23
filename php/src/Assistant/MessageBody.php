@@ -30,7 +30,8 @@ final class MessageBody
     public static function message(Request $request): array
     {
         $body = self::object($request, ['text', 'context']);
-        $text = $body['text'] ?? '';
+        // Laravel turns an empty text to null.
+        $text = array_key_exists('text', $body) ? $body['text'] ?? '' : null;
         $context = $body['context'] ?? [];
         if (! is_string($text) || ! is_array($context) || ! array_is_list($context) || ! array_all($context, SharedItem::isValid(...))) {
             self::refuse(['body' => 'The message is malformed.']);

@@ -168,7 +168,7 @@ trait AssertsTenantIsolation
                 }
             }
             foreach ($resource->resolveTable()->columns as $column) {
-                if ($column instanceof SelectColumn && $column->choosesRecords() && isset($places["fields/{$column->name()}"])) {
+                if ($column instanceof SelectColumn && $column->relation() !== null && isset($places["fields/{$column->name()}"])) {
                     $places["columns/{$column->name()}"] = [];
                 }
             }

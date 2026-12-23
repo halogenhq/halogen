@@ -10,6 +10,7 @@ use Halogen\Assistant\Toolboxes;
 use Halogen\Discussions\DiscussionThreads;
 use Halogen\Discussions\DiscussionUsers;
 use Halogen\Http\Catalog;
+use Halogen\Http\Failure;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
@@ -112,6 +113,7 @@ final readonly class ScreenController
 
     private function admit(Request $request): void
     {
+        Failure::keepsStatus($request);
         abort_unless($this->access->opensScreens($request), 404);
     }
 
