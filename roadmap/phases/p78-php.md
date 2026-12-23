@@ -611,7 +611,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A URL fills** only what the user may write on a create. It never fills a password, a file, an input that no column holds or a related record.
 - **`createRecord()` may return another record.** The writer links it, checks its tenant and dispatches no `RecordCreated` for it.
 - **In The Forge:** the comments' trash and undo, the agenda under its meetup with its figures and the venue's programme, a post's SEO preview, a colleague's contact details, Top writers, Archived posts, the double opt-in of a reader, and a post's reused tag.
-- **For the tasks that own them:** the cell that writes under a parent, and the undo that reports what changed since (T78.30); views saved for each parent (T78.29); the roles that Top writers shows (T78.45).
+- **For the tasks that own them:** the roles that Top writers shows (T78.45).
 
 **T78.21 notes**
 - **Done, widgets:** stats, charts, tables and custom widgets; counts, sums, averages and extremes with a comparison, ranges and targets; trends from the minute to the year; partitions by a column or a relation; dashboards with filters, the panel's home among them; widgets on a resource's list and its record's pages; `eager()`, `poll()`, `cache()`, `visibleFor()`; `make:halogen-widget`, `make:halogen-dashboard`; and the test kit.
@@ -631,6 +631,15 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Done, large tables:** full-text and trigram searches, `searchEngine()`, `searchUsing()`, infinite scrolling, `countLimit()`, a total that a page carries to the next, columns that load after the page, and `clientSide()`.
 - **A cell writes as the form does.** `RecordWriter` locks the row, asks the policy's `update`, and runs the form's field with its rules. It refuses a cell whose field the user may not write, and a save over a newer version. A board's rule and a calendar's order of dates come after the form's rules.
 - **A refused cell or order keeps its status,** so that the list puts the value back under a toast.
+- **Under a parent,** a cell, a card and an order lock the parent and ask its `view` again. A record of another parent is a 404.
+- **In the trash,** a record takes a cell and a card as its edit page takes a save. An order holds the records outside the trash alone.
+- **An undo keeps a record** whose cell somebody wrote after the run. A cell itself offers no undo, as in Go.
+- **A lens** has the list's rows, cells, expansion and searches over its own records, and its own saved views. A nested resource shares its views across its parents. `reorderable()` in a lens is refused at boot, since a lens has some of the records.
+- **A relation manager** has no cell that writes, no board, no calendar and no order, which the boot check refuses.
+- **Exports and queued runs** read the list's query with its filters, group and search, so they reach the records that the list shows. A file calls a `loaded()` column's closure once for each batch.
+- **An open list** loads its board and its rows' URLs again with its records, and an order tells of its records together.
+- **The neighbours of a record** in a list grouped, sorted by a closure or ordered by relevance are among its first 1,000 keys.
+- **A private file's link** asks the policy's `view` of its record on every surface: a list, a lens, an expanded row, an edit page and a modal. The value is null without it, though `viewAny` alone opens the list and the row.
 - **A column that the user doesn't see** gives no group, search, layout, constraint or summary. A request that names one reads as if it named none. A query builder's tree that names one is dropped whole.
 - **A query builder** takes at most 100 rules on 5 levels.
 - **`searchUsing()` and an engine's keys only narrow the list.** The host's closure runs in a nested `where()`, and at most 1,000 keys filter the scoped query. When a searched column is withheld, the others are searched by what they contain.
@@ -659,7 +668,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An import that fails** for another reason than a row's own tries each chunk three times, then says "Import stopped". The written rows stay, and the user may try the rest again.
 - **The files** are on a private disk, under a path hashed from the panel, the user, the list, the tenant and the owner. `exportsRetention()` keeps them seven days.
 - **In The Forge:** both profiles, the writers' portal with its sign-up at `/write`, Change role behind a confirmed password, the mailing list's export and import, the partners' feed, and the export of the posts and of a writer's posts.
-- **Left for their tasks:** the second factors, passkeys and social login (T78.35); an email change that waits for its link (T78.37); a translated column of a file (T78.39); and `relation-managers/owner-scope`, which writes a cell (T78.30).
+- **Left for their tasks:** the second factors, passkeys and social login (T78.35); an email change that waits for its link (T78.37); and a translated column of a file (T78.39).
 
 **T78.26 notes**
 - **The session lock** is Laravel's route session blocking on the panel's write routes. The task checks that it covers what Rust's `BlockSession` and Go's `SessionLock` cover, and the HTTP cases decide.
@@ -680,7 +689,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`halogen.navigation-badges`** arrives with `[]` where the contract has `{}`: Laravel PHP broadcasts an array. The page reads no payload of it.
 - **On the `sync` queue** an import tells of its records one by one, since their events wait for the batch's transaction.
 - **In The Forge:** a send that the desk watches, the moderators' queue, and the toast of a published post. `CommentPosted` waits for the website's comments. Collaborative text (T78.38) and discussions bring their own channels.
-- **Left for their tasks:** a list's reorder calls `WriteAnnouncer::gather()` (T78.29).
 
 **T78.34 notes**
 - **A queued action** is a batch of Laravel PHP's: a job for each 100 records of a selection, or one job for an atomic action, a collection, a record or a page. `queued()`, `queue()`, `timeout()` and `withoutOverlapping()` set it up, and the panel needs `databaseNotifications()`.
