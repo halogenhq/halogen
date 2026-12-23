@@ -208,7 +208,7 @@ heaptrack_print -f posts.heaptrack.*
 
 Find a feature by area. Each row explains where the magazine uses it and why. Keep the row with the change that places, moves or removes the feature.
 
-- **Rust** paths start at `rust/examples/demo` **Go** paths at `go/examples/demo` and **PHP** paths at `php/examples/demo`, whose resources are in `app/Admin`. Panel settings without a filename live in `src/admin/mod.rs` and `admin/panel.go`. In Go, `panels` is `halogen.For[models.User]()`. Built-in behavior needs no declaration.
+- **Rust** paths start at `rust/examples/demo`, **Go** paths at `go/examples/demo` and **PHP** paths at `php/examples/demo`, whose resources are in `app/Admin`. Panel settings without a filename live in `src/admin/mod.rs` and `admin/panel.go`. In Go, `panels` is `halogen.For[models.User]()`. Built-in behavior needs no declaration.
 - A case such as `lists/scroll` means `conformance/http/lists/scroll.json`, run in every language. PHP's `tests/known-missing.json` lists those that it doesn't pass. Browser scenarios live in `conformance/browser`.
 - **Docs** links to the source page for both languages. The site shows the examples for the language you choose. A task number marks a gap of the Go Forge tracked in [P70](../../../roadmap/phases/p70-go-parity.md). An empty PHP cell, or a table without the column, is a gap of the PHP Forge tracked in [P78](../../../roadmap/phases/p78-php.md).
 
