@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Eloquent\Conditions;
 use Halogen\Resource;
+use Halogen\Stores\StoreQuery;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,6 +23,9 @@ final class RecordQuery
     {
         $query = $isInTrash ? $resource->reachedQuery() : $resource->scopedQuery();
         $model = $query->getModel();
+        if ($query instanceof StoreQuery) {
+            return self::whereKeyIs($query, $model->getKeyName(), $key);
+        }
 
         /** @var Builder<Model> */
         return Conditions::takesKey($model, $model->getRouteKeyName(), $key)
@@ -39,6 +43,10 @@ final class RecordQuery
      */
     public static function whereKeyIs(Builder $query, string $column, int|string $key): Builder
     {
+        if ($query instanceof StoreQuery) {
+            return $query->whereKey(Conditions::takesKey($query->getModel(), $column, $key) ? $key : []);
+        }
+
         return Conditions::takesKey($query->getModel(), $column, $key)
             ? $query->where($query->qualifyColumn($column), $key)
             : $query->whereRaw('1 = 0');

@@ -50,4 +50,11 @@ final class ProductPolicy
         return $this->keepsCatalog($user);
     }
     // #endregion actions/placing-actions/3
+
+    // #region tables/layout/6
+    public function readCatalogOnly(User $user): bool
+    {
+        return ! $user->isAdmin();
+    }
+    // #endregion tables/layout/6
 }

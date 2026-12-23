@@ -111,6 +111,8 @@ it('searches one column under its own header, beside the search of the list', fu
 
     $titles = fn (string $query): mixed => data_get(bench($query), 'records.data.*.title');
     expect($titles('search_columns[notes]=base+leaks'))->toBe(['Kettle'])
+        // The placeholder names the columns that the list's search looks in.
+        ->and(data_get(bench(), 'resource.table.columns.*.searchable'))->toBe([true, false])
         ->and($titles('search_columns[notes]=base&search=pump'))->toBe([])
         ->and($titles('search=leak'))->toBe(['Leaky pump'])
         ->and($titles('search_columns[title]=Kettle'))->toHaveCount(2)

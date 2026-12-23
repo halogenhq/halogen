@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use Halogen\Schema\FiltersFormGrid;
-use Halogen\Schema\Map;
 use Halogen\Support\Responsive;
 
 /** Some of a table's filters in columns of their own. */
@@ -40,6 +39,6 @@ final class FiltersGrid implements FiltersFormPart
     {
         $filters = array_values(array_intersect($this->filters, $shown));
 
-        return $filters === [] ? null : new FiltersFormGrid(is_int($this->columns) && $this->columns === 1 ? new Map(['default' => 1]) : Responsive::counts($this->columns), $filters);
+        return $filters === [] ? null : new FiltersFormGrid(is_int($this->columns) ? Responsive::columns($this->columns) : Responsive::counts($this->columns), $filters);
     }
 }

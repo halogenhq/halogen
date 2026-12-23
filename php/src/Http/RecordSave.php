@@ -38,6 +38,7 @@ final class RecordSave implements ValidatesWhenResolved
 
     public function validateResolved(): void
     {
+        abort_unless($this->key === null || $this->resource->hasEditPage(), 404);
         $this->record = $this->key === null ? null : RecordQuery::ofRoute($this->resource, $this->key)->firstOrFail();
         $this->access->authorizeSave($this->resource, $this->record);
         $this->form->submit($this->request, $this->resource, $this->record);

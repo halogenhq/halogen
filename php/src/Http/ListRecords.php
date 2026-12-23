@@ -15,6 +15,7 @@ use Halogen\Eloquent\Trash;
 use Halogen\Resource;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\SortLevel;
+use Halogen\Stores\StorePages;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
@@ -91,6 +92,10 @@ final class ListRecords
      */
     public static function keys(Resource $resource, ListTable $table, ListQuery $asked, array $except, int $most): array
     {
+        $store = $resource->recordStore();
+        if ($store !== null) {
+            return (new StorePages($store))->keys($table, $asked, $except, $most);
+        }
         $query = self::matching($resource, self::listed($resource, $table, $asked), $table, $asked);
         $key = $query->getModel()->getRouteKeyName();
         $selected = $query->whereNotIn($query->qualifyColumn($key), array_filter($except, fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one)))

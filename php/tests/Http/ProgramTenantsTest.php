@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Accounts\MultiFactor\RelyingParty;
 use Halogen\Ai\AccessToken;
 use Halogen\Ai\AiAccess;
 use Halogen\Ai\Grant;
@@ -15,6 +16,8 @@ use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Panels;
 use Halogen\Schema\AiScope;
+use Halogen\Tenancy\CurrentTenant;
+use Halogen\Testing\FakeAuthenticator;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Dashboards\ClearReports;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
@@ -38,6 +41,7 @@ use Inertia\Testing\AssertableInertia;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\delete;
+use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
@@ -304,4 +308,42 @@ it("caches a panel's programs beside its tenants' hosts", function () {
     mcp($token, 'tools/list', path: 'http://forge.press.test/press/mcp')->assertOk();
     getJson('http://forge.press.test/.well-known/oauth-protected-resource/press/mcp')->assertOk()->assertJsonPath('resource', 'http://forge.press.test/press/mcp');
     Artisan::call('halogen:clear');
+});
+
+it('confirms a password on the host of the page that asks', function () {
+    pressPanel(fn (Panel $panel) => $panel->tenantDomain('{tenant}.press.test')->domain('press.test'));
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $home = 'http://forge.press.test/press';
+    $asks = fn () => from("{$home}/profile")->post("{$home}/access-tokens", ['name' => 'Script', 'scopes' => ['read'], 'expiresInDays' => 30], ['X-Inertia' => 'true', 'X-Inertia-Version' => version('press')]);
+
+    expect(stripslashes(html_entity_decode((string) get("{$home}/profile")->getContent())))->toContain("\"confirmUrl\":\"{$home}/confirm-password\"");
+    $asks()->assertStatus(303)->assertRedirect("{$home}/confirm-password");
+    $page = get("{$home}/confirm-password")->assertOk();
+    expect($page->inertiaProps('url'))->toBe("{$home}/confirm-password")->and($page->inertiaProps('cancelUrl'))->toBe("{$home}/profile");
+    postJson("{$home}/confirm-password", ['password' => 'wrong'])->assertJsonValidationErrors(['password']);
+    post("{$home}/confirm-password", ['password' => 'secret-password'])->assertRedirect("{$home}/profile");
+    $asks()->assertOk();
+
+    get('http://press.test/press/confirm-password')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('url', 'http://press.test/press/confirm-password'));
+    $desk->ada->publications()->detach($desk->forge);
+    get("{$home}/confirm-password")->assertNotFound();
+});
+
+it("takes a passkey from the panel's host and the tenant's alone", function () {
+    config(['app.url' => 'https://press.test']);
+    pressPanel(fn (Panel $panel) => $panel->tenantDomain('{tenant}.press.test'));
+    $desk = new Desk;
+    app(CurrentTenant::class)->set($desk->forge);
+    $party = new RelyingParty(app(Panels::class)->get('press'), app(CurrentTenant::class));
+    $registers = function (string $origin) use ($party): bool {
+        $laptop = new FakeAuthenticator;
+        $laptop->origin = $origin;
+        $options = $party->creation(random_bytes(32), 'ada', 'ada@example.com', []);
+        $credential = $party->read($laptop->create(json_encode(['publicKey' => $party->toBrowser($options)], JSON_THROW_ON_ERROR)));
+
+        return $credential !== null && $party->registered($credential, $options) !== null;
+    };
+
+    expect(array_map($registers, ['https://press.test', 'https://forge.press.test', 'https://anvil.press.test', 'https://evil.test']))->toBe([true, true, false, false]);
 });

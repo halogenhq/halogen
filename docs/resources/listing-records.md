@@ -39,6 +39,10 @@ For example, an admin may want to cancel every order that has waited more than t
 
 ::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#resources/pages/1]{meta='title="app/Policies/OrderPolicy.php"'}
 
+::include[../../php/examples/shop/docs/app/Pages/Unpaid/CancelUnpaidOrders.php#resources/pages/1]{meta='title="app/Admin/Actions/CancelUnpaidOrders.php"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Unpaid/OrderResource.php#resources/pages/1]{meta='title="app/Admin/OrderResource.php"'}
+
 The [action](../actions/index.md) checks who may run it and asks for confirmation. It starts with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only changes orders the current user can reach. The search box and selected tab don't narrow this query.
 
 ### Keeping Import and Export

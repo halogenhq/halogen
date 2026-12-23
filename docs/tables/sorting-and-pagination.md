@@ -61,13 +61,15 @@ Most visits to the table use its default order, so give it an index in your data
 
 ## Sorting by something that isn't a column [#sort-by-an-order-that-no-column-holds]
 
-You may also write the order yourself. Give it a name using :rust[`Sort::named`]:go[`table.NewNamedSort`], then sort the query in the :rust[`query_with`]:go[`QueryFunc`] method. In this example, orders that haven't shipped come first:
+You may also write the order yourself. :rust[Give it a name using `Sort::named`, then sort the query in the `query_with` method.]:go[Give it a name using `table.NewNamedSort`, then sort the query in the `QueryFunc` method.]:php[Pass a name to `Sort::using` with a function that sorts the query.] In this example, orders that haven't shipped come first:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/sort.rs#tables/search/sort-3]{meta='title="src/admin/resources/orders.rs" preview="Orders 10265 and 10264 with no shipping date above order 10263, which shipped on November 15."'}
 
 ::include[../../go/examples/shop/docs/tables/search/sort/admin/named.go#tables/search/sort-3]{meta='title="admin/orders.go"'}
 
-The function receives the direction, so it can reverse the order when asked. The panel won't start if you leave the function out. A link to the table may use the name too, as in `?sort=waiting_first` or `?sort=-waiting_first`.
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/sort-3]{meta='title="app/Admin/OrderResource.php"'}
+
+The function receives the direction, so it can reverse the order when asked. :rust[The panel won't start if you leave the function out. ]:go[The panel won't start if you leave the function out. ]A link to the table may use the name too, as in `?sort=waiting_first` or `?sort=-waiting_first`.
 
 ## Placing empty values
 
@@ -103,45 +105,53 @@ Each size must be at least 1 and no more than the [selection limit](#limiting-bu
 
 ### Offering all records
 
-If your team sometimes needs the whole list, you may add **All** to the page sizes using the :rust[`all_pagination_page_option`]:go[`AllPaginationPageOption`] method:
+If your team sometimes needs the whole list, you may add **All** to the page sizes using the :rust[`all_pagination_page_option`]:go[`AllPaginationPageOption`]:php[`allPaginationPageOption`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/all-records]{meta='title="src/admin/resources/orders.rs" preview="The last three of 1,003 orders above a page size select set to All."'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/all-records]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/sorting-and-pagination/all-records]{meta='title="app/Admin/OrderResource.php"'}
+
 **All** shows as many records as the selection limit allows, which is 1,000 by default.
 
 ### Showing everything on one page
 
-For a short list, such as your categories, you may remove the page sizes using :rust[`without_pagination`]:go[`WithoutPagination`]:
+For a short list, such as your categories, you may remove the page sizes using :rust[`without_pagination`]:go[`WithoutPagination`]:php[`withoutPagination`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-6]{meta='title="src/admin/resources/categories.rs" preview="A list holding the Headphones category, with no page size select below it."'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-6]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-6]{meta='title="app/Admin/CategoryResource.php"'}
+
 If the list ever grows past the selection limit, the previous and next buttons come back.
 
 ## Adding first and last buttons
 
-You may let your team jump to either end of the list using the :rust[`extreme_pagination_links`]:go[`ExtremePaginationLinks`] method:
+You may let your team jump to either end of the list using the :rust[`extreme_pagination_links`]:go[`ExtremePaginationLinks`]:php[`extremePaginationLinks`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/extreme-links]{meta='title="src/admin/resources/orders.rs" preview="Page 1 of 14 between the Previous and Next buttons, with arrow buttons for the first and last page on either side."'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/extreme-links]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/sorting-and-pagination/extreme-links]{meta='title="app/Admin/OrderResource.php"'}
+
 If the table doesn't count its records, only the first button appears.
 
 ## Paginating large tables
 
-To show the total and the last page, the database counts every matching record. This can be slow on a large table, so you may :rust[limit or skip]:go[limit or skip]:php[skip] the count.
+To show the total and the last page, the database counts every matching record. This can be slow on a large table, so you may limit or skip the count.
 
 ### Limiting the count
 
-The :rust[`count_limit`]:go[`CountLimit`] method stops counting past a number you choose. A longer list shows that number with a plus sign, and a shorter one shows its exact total:
+The :rust[`count_limit`]:go[`CountLimit`]:php[`countLimit`] method stops counting past a number you choose. A longer list shows that number with a plus sign, and a shorter one shows its exact total:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-2]{meta='title="src/admin/resources/customers.rs" preview="Two customers above the text 1 to 2 of 10000+ and the Previous and Next buttons."'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-2]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-2]{meta='title="app/Admin/CustomerResource.php"'}
 
 The badges on your [tabs](tabs-and-saved-views.md) stop at the same limit. You can't combine a count limit with the options below, since they don't count.
 
@@ -165,17 +175,19 @@ The database still reads past every earlier record to reach a page. If people go
 
 ### Loading more records while scrolling
 
-You may replace the page buttons with a list that grows using :rust[`infinite_scroll`]:go[`InfiniteScroll`]. When the user reaches the end, the table loads the next records:
+You may replace the page buttons with a list that grows using :rust[`infinite_scroll`]:go[`InfiniteScroll`]:php[`infiniteScroll`]. When the user reaches the end, the table loads the next records:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-5]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-5]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/search/pagination-5]{meta='title="app/Admin/OrderResource.php"'}
+
 A table inside another page, such as one that [manages a relationship](../resources/managing-relationships.md), shows previous and next buttons instead.
 
 ### Keeping a cursor stable [#keep-a-cursor-stable]
 
-:rust[Cursor pagination and infinite scroll both remember]:go[Cursor pagination and infinite scroll both remember]:php[Cursor pagination remembers] the last record's values. For this to work:
+Cursor pagination and infinite scroll both remember the last record's values. For this to work:
 
 :::rust
 - Only sort and group by columns that can't be `null`.
@@ -202,12 +214,18 @@ Neither works with full-text search or with `WithoutPagination`. If your table c
 :::
 
 :::php
-- Only sort by columns that can't be `null`. This includes the foreign key when you sort by a related record's column.
+- Only sort and group by columns that can't be `null`. This includes the foreign key when you sort by a related record's column.
 - Only sort by the table's own columns, or by those of a record that each row belongs to.
+- Don't use an order you wrote yourself, since it has no column to continue from.
+- Don't use [custom group titles](grouping.md#naming-each-group), which sort by their position in your list.
 - Don't sort by a count of related records.
 - Don't sort by a related record's column if a global scope or a tenant may hide that record.
 
-Text sorts in the column's own order here, so your database decides whether capital and small letters stay together. If your table combines options that can't work together, Halogen tells you when the panel starts.
+You also can't group by a related record.
+
+Text sorts in the column's own order here, so your database decides whether capital and small letters stay together.
+
+Neither works with full-text search or with `withoutPagination`. If your table combines options that can't work together, Halogen tells you when the panel starts.
 :::
 
 ## Limiting bulk selection
@@ -234,11 +252,13 @@ Your team may still select records on several pages by hand. You may read more a
 
 ## Loading a slow table
 
-If the query takes a while, you may show the page before its records using the :rust[`lazy_loaded`]:go[`LazyLoaded`] method. The table's outline appears first, and the records follow:
+If the query takes a while, you may show the page before its records using the :rust[`lazy_loaded`]:go[`LazyLoaded`]:php[`lazyLoaded`] method. The table's outline appears first, and the records follow:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/lazy-loaded]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/lazy-loaded]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/sorting-and-pagination.php#tables/sorting-and-pagination/lazy-loaded]{meta='title="app/Admin/OrderResource.php"'}
 
 You can't combine this with infinite scroll or use it on a table that manages a relationship.
 
@@ -250,15 +270,15 @@ These methods go on the table:
 |---|---|---|---|---|
 | Default order | `default_sort`, `default_sort_by` | `DefaultSort`, `DefaultSortBy` | `defaultSort`, `defaultSortBy` | Sort by one column, or by several in turn. |
 | Direction | `Sort::asc`, `Sort::desc` | `NewSort` | `Sort::ascending`, `Sort::descending` | Choose a direction for each column. |
-| Your own order | `Sort::named`, `query_with` | `NewNamedSort`, `QueryFunc` | | Name an order and sort the query yourself. |
+| Your own order | `Sort::named`, `query_with` | `NewNamedSort`, `QueryFunc` | `Sort::using` | Name an order and sort the query yourself. |
 | Page sizes | `paginated`, `default_pagination_page_option` | `Paginated`, `DefaultPaginationPageOption` | `paginated`, `defaultPaginationPageOption` | Offer page sizes and choose the first one. |
-| All records | `all_pagination_page_option`, `without_pagination` | `AllPaginationPageOption`, `WithoutPagination` | | Add **All** to the sizes, or show one page without sizes. |
-| Ends | `extreme_pagination_links` | `ExtremePaginationLinks` | | Add buttons for the first and last page. |
-| Count | `count_limit`, `simple_paginate` | `CountLimit`, `SimplePaginate` | `simplePaginate` | Stop counting at a limit, or don't count. |
+| All records | `all_pagination_page_option`, `without_pagination` | `AllPaginationPageOption`, `WithoutPagination` | `allPaginationPageOption`, `withoutPagination` | Add **All** to the sizes, or show one page without sizes. |
+| Ends | `extreme_pagination_links` | `ExtremePaginationLinks` | `extremePaginationLinks` | Add buttons for the first and last page. |
+| Count | `count_limit`, `simple_paginate` | `CountLimit`, `SimplePaginate` | `countLimit`, `simplePaginate` | Stop counting at a limit, or don't count. |
 | Deep pages | `cursor_paginate` | `CursorPaginate` | `cursorPaginate` | Continue from the last record shown. |
-| Scrolling | `infinite_scroll` | `InfiniteScroll` | | Load more records at the end of the list. |
+| Scrolling | `infinite_scroll` | `InfiniteScroll` | `infiniteScroll` | Load more records at the end of the list. |
 | Selection | `max_selectable_records`, `select_current_page_only` | `MaxSelectableRecords`, `SelectCurrentPageOnly` | `maxSelectableRecords`, `selectCurrentPageOnly` | Limit bulk selection, or remove the offer to select every match. |
-| Loading | `lazy_loaded` | `LazyLoaded` | | Show the page before its records. |
+| Loading | `lazy_loaded` | `LazyLoaded` | `lazyLoaded` | Show the page before its records. |
 
 These methods go on a column:
 

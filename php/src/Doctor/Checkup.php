@@ -149,7 +149,7 @@ final readonly class Checkup
                 continue;
             }
             $model = new ($resource->model());
-            $hasTable = $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            $hasTable = $resource->recordStore() === null && $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
             $reports[] = [
                 'slug' => $resource->slug(),
                 'policy' => $this->methods->ofResource($resource),

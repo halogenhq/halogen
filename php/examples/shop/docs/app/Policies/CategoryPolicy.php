@@ -25,12 +25,22 @@ final class CategoryPolicy
     }
 
     // #region users-and-access/policies/lists
+    public function reorder(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function export(User $user): bool
     {
         return $user->isAdmin();
     }
 
     public function import(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function shareViews(User $user): bool
     {
         return $user->isAdmin();
     }

@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Models\Customer;
 use App\Models\Order;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
+$customer = new Columns(Customer::class);
 $order = new Columns(Order::class);
 
 // #region test-and-deploy/performance/1
@@ -27,7 +29,15 @@ $byCursor = Table::make([
     ->cursorPaginate();
 // #endregion test-and-deploy/performance/large-tables-3
 
+// #region test-and-deploy/performance/large-tables-5
+$afterThePage = Table::make([
+    TextColumn::make($customer->name)->searchable(),
+    TextColumn::make($customer->country),
+])->lazyLoaded();
+// #endregion test-and-deploy/performance/large-tables-5
+
 return [
     'test-and-deploy/performance/1' => $latest,
     'test-and-deploy/performance/large-tables-3' => $byCursor,
+    'test-and-deploy/performance/large-tables-5' => $afterThePage,
 ];

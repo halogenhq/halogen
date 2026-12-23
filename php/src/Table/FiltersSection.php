@@ -38,7 +38,7 @@ final class FiltersSection implements FiltersFormPart
     /** @param int|array<string, int> $columns By the size of the section, as in `['default' => 1, 'md' => 2]`. */
     public function columns(int|array $columns): self
     {
-        $this->columns = Responsive::counts($columns);
+        $this->columns = is_int($columns) ? Responsive::columns($columns) : Responsive::counts($columns);
 
         return $this;
     }

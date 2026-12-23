@@ -155,7 +155,7 @@ final readonly class ResourceSchema
             lens: $resource->lens()->name ?? Absent::Property,
             maxContentWidth: $resource->maxContentWidth() ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
-            withoutRecordNavigation: $resource->hasRecordNavigation() ? Absent::Property : true,
+            withoutRecordNavigation: $resource->hasRecordNavigation() && $resource->recordStore() === null ? Absent::Property : true,
         );
     }
 

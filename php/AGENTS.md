@@ -31,6 +31,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields, writes and actions, the pages' shared props, the bundle and the root view |
 | `src/Ai` | What programs reach: a resource's exposure (`ProgramAccess`), a `Grant`'s scopes, resources and tenants, the `AccessTokens` on Sanctum's model, and `ProgramEntry`, which signs a request in as its token's user. `OAuth` is the authorization server: its clients, consents, codes, tokens and consent page. `Tools` are the seven tools that an AI client calls, whatever carries them |
 | `src/Mcp` | The MCP server on `laravel/mcp`: its routes, the methods that list and call the tools, the user's confirmation, and the tasks that follow a queued run |
+| `src/Stores` | Record stores: `RecordStore` and the interfaces that say what one does, which a host implements. `StoreQuery` answers a resource's queries from a store, `StoredRecord` is each write's way to one, `StorePages` reads a list, and `StoreProblems` what the boot refuses |
 | `src/Records` | The records, the actions and the relations as a program reads and writes them. `ProgramGate` asks the exposure, the grant and the policy, in this order |
 | `src/Api`, `src/ResourceWithoutPages.php` | The HTTP API: its routes and middleware, the problem details, the entity tags and the OpenAPI document |
 | `src/Security` | The Content Security Policy and its reports, the session's lock and what goes to the log |
@@ -85,6 +86,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Write a cell, a card's move or an order through `RecordWriter`,** with what `CellWrite` says of the column. The answers come from the locked row and the form's field, never from what the list showed.
+- **Write a record of a store through `StoredRecord`.** Its connection keeps what waits for a commit and refuses a query, so code that reads the model's table fails in place of finding nothing. A resource over a store starts from `scopedQuery()` too.
 - **Feed a table that no model stores through `TableSource`.** `SourceResource` gives it the checks of a resource, with the page's abilities.
 - **Read an infolist's values through `RecordEntries`,** on every surface that shows one. It leaves out what the reader may not see, with its label and its icon.
 - **Refuse a locked record's save through `authorizeSave()`,** which every write, upload and live field of a record asks. A relation manager's record is locked as its own resource locks it.
