@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $title
  * @property string|null $handout
  * @property bool $done
+ * @property int $position
  */
 #[Guarded([])]
 #[UsePolicy(LessonPolicy::class)]

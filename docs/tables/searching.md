@@ -111,9 +111,9 @@ If a search takes a while, you may wait until the user has finished typing. With
 
 Your team doesn't need to type accents, so "pho" finds "Phở". How this works depends on your database:
 
-- MySQL and MariaDB do this on their own.
+- MySQL and MariaDB do this on their own. They compare one letter with one letter, so "strasse" doesn't find "Straße".
 - PostgreSQL needs its `unaccent` extension.
-- SQLite ignores the case of the letters A to Z only, and tells accents apart.
+- :rust[SQLite ignores the case of the letters A to Z only, and tells accents apart.]:go[SQLite ignores the case of the letters A to Z only, and tells accents apart.]:php[SQLite has no such comparison, so Halogen gives it one written in PHP. It works on its own.]
 
 You may enable the PostgreSQL extension in a migration:
 

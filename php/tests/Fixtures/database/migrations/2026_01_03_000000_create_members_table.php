@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -14,7 +15,7 @@ return new class extends Migration
             $table->string('email')->default('');
             $table->string('website')->nullable();
             $table->string('password');
-            $table->text('bio')->default('');
+            $table->text('bio')->default(new Expression("('')"));
             $table->text('quote')->nullable();
             $table->integer('age')->nullable();
             $table->string('plan')->default('free');

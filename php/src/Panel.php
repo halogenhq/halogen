@@ -11,6 +11,7 @@ use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Accounts\SocialProvider;
 use Halogen\Action\KeyBinding;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityLogSettings;
@@ -42,6 +43,9 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\ThemeMode;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
+use Halogen\Security\ContentSecurityPolicy;
+use Halogen\Security\Directive;
+use Halogen\Security\SessionLock;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\NoFilters;
@@ -122,13 +126,15 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
     private array $widgets = [];
 
     private readonly NotificationSettings $notifications;
+
+    private bool $savesViews = false;
 
     private readonly GlobalSearchSettings $globalSearch;
 
@@ -158,6 +164,16 @@ final class Panel
 
     private ?int $activityLogRetention = null;
 
+    private ContentSecurityPolicy $contentSecurityPolicy;
+
+    private ?SessionLock $sessionLock;
+
+    private bool $encryptsHistory = true;
+
+    private bool $allowsPublicFilesDisk = false;
+
+    private ?int $maxPendingUploadBytes = null;
+
     private function __construct(public readonly string $id)
     {
         $this->path = $id;
@@ -166,6 +182,8 @@ final class Panel
         $this->globalSearch = new GlobalSearchSettings;
         $this->plugins = new PanelPlugins;
         $this->look = new Look;
+        $this->contentSecurityPolicy = new ContentSecurityPolicy;
+        $this->sessionLock = new SessionLock;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -411,6 +429,15 @@ final class Panel
         return $this;
     }
 
+    /** The column of the users' table that they log in with. `email`, unless set. Give it a unique index. */
+    public function loginField(string $column): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['loginField'] = $column;
+
+        return $this;
+    }
+
     /** Leaves the login to the application's own page, its `login` route, which has to lead back to the intended URL. */
     public function withoutLogin(): self
     {
@@ -462,6 +489,43 @@ final class Panel
     {
         $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['profile'] = $page;
+
+        return $this;
+    }
+
+    /**
+     * Lets users ask for another email address with `EmailChange::request()`, as from their `profile()`'s `submit()`. The new
+     * address gets a link that makes the change, and the old one a link that keeps it, for 24 hours. The user model implements
+     * `MustVerifyEmail`.
+     */
+    public function emailChangeVerification(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['verifiesEmailChanges'] = true;
+
+        return $this;
+    }
+
+    /**
+     * Logs users in with an account that they have elsewhere, through Laravel Socialite, and the second factor that they set
+     * up here. The user model implements `HasSocialLogin`, which finds the user of an account. A button shows once
+     * `config/services.php` has the client of its provider.
+     *
+     * @param  list<SocialProvider>  $providers
+     */
+    public function socialLogin(array $providers): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['socialProviders'] = $providers !== [] ? $providers : throw new InvalidArgumentException('`socialLogin()` needs a provider, as in `SocialProvider::make(\'github\')`.');
+
+        return $this;
+    }
+
+    /** Lets the users whose `canImpersonate()` allows it open the panel as another, with an `ImpersonateAction` on the resource of its users. */
+    public function impersonation(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['impersonates'] = true;
 
         return $this;
     }
@@ -829,6 +893,27 @@ final class Panel
     }
 
     /**
+     * Lets the panel's files, and those of an export or an import, be on a public disk, where anyone with a file's URL
+     * reads it. Only for a disk whose URLs nobody can guess or list.
+     */
+    public function allowPublicFilesDisk(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->allowsPublicFilesDisk = true;
+
+        return $this;
+    }
+
+    /** How many bytes the uploads of one user may hold before a save takes them. Without it, a limit of 60 a minute and each field's `maxSize()` bound them. */
+    public function maxPendingUploadBytes(int $bytes): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->maxPendingUploadBytes = $bytes > 0 ? $bytes : throw new InvalidArgumentException('A user may upload a byte at least.');
+
+        return $this;
+    }
+
+    /**
      * How many days the file of a queued export, and that of an import's failed rows, can be downloaded. Seven, unless set.
      * `halogen:prune` deletes them after that.
      */
@@ -947,11 +1032,25 @@ final class Panel
         if ($accounts->hasPasskeyLogin && ($accounts->login === null || $accounts->multiFactor?->hasPasskeys !== true)) {
             throw new LogicException("The [{$this->id}] panel's `passkeyLogin()` needs its login page and passkeys: add `multiFactorAuthentication(MultiFactorAuthentication::make()->passkeys())`.");
         }
+        if ($accounts->socialProviders !== [] && $accounts->login === null) {
+            throw new LogicException("The [{$this->id}] panel's `socialLogin()` shows its buttons on the login page: leave out `withoutLogin()`.");
+        }
         if ($accounts->onDeletion !== null && ! $accounts->deletesAccounts) {
             throw new LogicException("The [{$this->id}] panel has `onAccountDeletion()` and deletes no account: add `accountDeletion()` or `accountDeletionFor()`.");
         }
 
         return $accounts;
+    }
+
+    /**
+     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-saved-views-migrations`.
+     * A policy's `shareViews` lets a user share them.
+     */
+    public function savedViews(): self
+    {
+        $this->savesViews = true;
+
+        return $this;
     }
 
     /**
@@ -1139,6 +1238,87 @@ final class Panel
         return $this->activityLog === null ? null : new ActivityLogSettings($this->activityLog, $this->activityLogAbility, $this->activityLogRetention);
     }
 
+    /**
+     * Allows content from elsewhere on the panel's pages, after what the panel's own needs.
+     *
+     * @param  array<string>  $sources  Such as `https://cdn.example.com`.
+     */
+    public function contentSecurityPolicy(Directive $directive, array $sources): self
+    {
+        if ($directive === Directive::FrameAncestors) {
+            $this->plugins->hostSets('contentSecurityPolicy(Directive::FrameAncestors)');
+        }
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->allow($directive, $sources);
+
+        return $this;
+    }
+
+    /** Writes to the application's log what the browsers refuse, without the page's query. */
+    public function contentSecurityPolicyReportToPanel(): self
+    {
+        $this->plugins->sets('contentSecurityPolicyReportTo');
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportToPanel();
+
+        return $this;
+    }
+
+    /** Sends what the browsers refuse to a reporting service, in place of the panel's log. */
+    public function contentSecurityPolicyReportTo(string $url): self
+    {
+        $this->plugins->sets('contentSecurityPolicyReportTo');
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportTo($url);
+
+        return $this;
+    }
+
+    /** Has the browsers report what the policy would refuse, and refuse nothing. */
+    public function contentSecurityPolicyReportOnly(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportOnly();
+
+        return $this;
+    }
+
+    /**
+     * How many seconds a write or a visit holds its session at most, while others of the session wait. Ten, unless set. The
+     * lock is in the session's `block_store`, or in the default cache store.
+     */
+    public function sessionLock(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->sessionLock = new SessionLock($seconds, ($this->sessionLock ?? new SessionLock)->wait);
+
+        return $this;
+    }
+
+    /** How many seconds a request waits for another of its session before a `423 Locked` answers it. Ten, unless set. */
+    public function sessionLockWait(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->sessionLock = new SessionLock(($this->sessionLock ?? new SessionLock)->seconds, $seconds);
+
+        return $this;
+    }
+
+    /** Lets the writes of one session overlap, so that the one that ends last undoes what another put in the session. */
+    public function withoutSessionLock(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->sessionLock = null;
+
+        return $this;
+    }
+
+    /** Leaves the pages in the browser's history as they are, where they can be read after a logout. */
+    public function withoutHistoryEncryption(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->encryptsHistory = false;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -1178,6 +1358,7 @@ final class Panel
             globalSearch: $this->globalSearch,
             activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
+            savesViews: $this->savesViews,
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
@@ -1186,6 +1367,11 @@ final class Panel
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
             discussions: $this->discussions,
             discussionMail: $this->discussionMail,
+            contentSecurityPolicy: $this->contentSecurityPolicy,
+            sessionLock: $this->sessionLock,
+            encryptsHistory: $this->encryptsHistory,
+            allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
+            maxPendingUploadBytes: $this->maxPendingUploadBytes,
         );
     }
 

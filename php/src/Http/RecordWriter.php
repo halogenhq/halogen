@@ -9,6 +9,7 @@ use DateTimeInterface;
 use Halogen\Action\ReplicateAction;
 use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\ActivityLog\LoggedEvent;
+use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Trash;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
@@ -24,12 +25,14 @@ use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Support\Dispatch;
+use Halogen\Support\RecordKey;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use LogicException;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
@@ -91,7 +94,7 @@ final readonly class RecordWriter
             return [$record, [...$links, ...self::toldOf($resource, $lists)]];
         });
         if ($record->wasRecentlyCreated) {
-            event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+            Dispatch::event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
         }
 
         return $record;
@@ -126,28 +129,38 @@ final readonly class RecordWriter
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<mixed>  $sent  The form's values, with the record's version.
+     * @param  ?CellWrite  $cell  The cell of the list that writes them, in place of the form.
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
      * @param  (Closure(Model): mixed)|null  $write  The button's own write, in place of the resource's.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, Request $request, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null): Model
+    public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request, $imported, $restoredFrom, $write): array {
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
-            $this->refuseOvertaken($resource, $record, $request);
-            $attributes = $this->form->validate($request, $resource, $record, imported: $imported);
-            $this->refuseStale($resource, $record, $request);
+            $values = $sent;
+            $seen = [];
+            if ($cell !== null) {
+                [$values, $seen] = [$cell->values($sent), $this->form->fields($resource, $record)];
+                $cell->authorize($record, $seen, $values);
+            }
+            $this->refuseOvertaken($resource, $record, $values);
+            $attributes = $this->form->validate($values, $resource, $record, imported: $imported);
+            $this->refuseStale($resource, $record, $sent['version'] ?? null);
+            $cell?->refuse($record, $attributes);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             $attributes = $resource->mutateBeforeSave($record, $attributes);
             [$columns, $links, $lists] = $this->split($resource, $attributes);
             [$keys, $related] = $this->precede($resource, $record, $lists);
             $stored = $record->getRawOriginal();
             $record->forceFill([...$columns, ...$keys]);
+            $cell?->check($record, $seen);
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
             $write === null ? $resource->saveRecord($record) : $write($record);
@@ -173,7 +186,7 @@ final readonly class RecordWriter
         });
         [$record, $changes] = $saved;
         if ($changes !== []) {
-            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $record;
@@ -237,7 +250,7 @@ final readonly class RecordWriter
 
             return [$record, $changes];
         });
-        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
     }
@@ -274,7 +287,7 @@ final readonly class RecordWriter
             return [$record, $changes];
         });
         [$record, $changes] = $saved;
-        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
     }
@@ -387,7 +400,7 @@ final readonly class RecordWriter
             return [$record, $changes, $result];
         });
         if ($changes !== []) {
-            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $result;
@@ -419,9 +432,83 @@ final readonly class RecordWriter
                 ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused)
                 : $refused;
         }
-        event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
+        Dispatch::event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
 
         return $record;
+    }
+
+    /**
+     * Writes the position of each record of the list, whose keys come in their new order. False where the list holds others
+     * than the browser saw.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $keys  Distinct route keys.
+     */
+    public function reorder(Resource $resource, string $column, array $keys, bool $isDescending): bool
+    {
+        /** @var list<array{Model, array<string, mixed>}>|null $placed */
+        $placed = $resource->scopedQuery()->getConnection()->transaction(function () use ($resource, $column, $keys, $isDescending): ?array {
+            $this->hold($resource);
+            $query = $resource->scopedQuery();
+            $name = $query->getModel()->getRouteKeyName();
+            abort_unless(array_all($keys, fn (string $key): bool => Conditions::takesKey($query->getModel(), $name, $key)), 404);
+            $found = $query->whereIn($query->qualifyColumn($name), $keys)->orderBy($query->getModel()->getQualifiedKeyName())->lockForUpdate()->get()->keyBy(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()));
+            abort_unless($found->count() === count($keys), 404);
+            if ($resource->scopedQuery()->toBase()->getCountForPagination() !== count($keys)) {
+                return null;
+            }
+            $records = array_map(fn (string $key): Model => $found->get($key) ?? abort(404), $keys);
+            $resource->beforeReorder($records);
+            $placed = [];
+            $batch = (string) Str::ulid();
+            foreach ($records as $at => $record) {
+                $position = $isDescending ? count($keys) - $at : $at + 1;
+                if ($record->getAttribute($column) === $position) {
+                    continue;
+                }
+                $before = $this->log->snapshot($resource, $record);
+                $changes = $this->place($resource, $record, $column, $position);
+                if ($changes !== []) {
+                    $this->log->write($resource, 'reorder', $before, $record, $batch);
+                    $placed[] = [$record, $changes];
+                }
+            }
+            $resource->afterReorder($records);
+
+            return $placed;
+        });
+        foreach ($placed ?? [] as [$record, $changes]) {
+            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        }
+
+        return $placed !== null;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed> What changed.
+     */
+    private function place(Resource $resource, Model $record, string $column, int $position): array
+    {
+        $stored = $record->getRawOriginal();
+        $record->setAttribute($column, $position);
+        $version = $this->count($resource, $record);
+        if ($resource->replacesSave()) {
+            $resource->saveRecord($record);
+            $record->refresh();
+            $this->settle($resource, $record, $stored);
+        } else {
+            // The order is the list's, and no edit of the record: no model event runs and no time moves.
+            $written = array_intersect_key($record->getAttributes(), array_flip(array_filter([$column, $version])));
+            $record->newQueryWithoutScopes()->toBase()->where($record->getKeyName(), $record->getKey())->update($written);
+            $record->syncOriginalAttributes(array_keys($written));
+        }
+        $changes = self::changesSince($record, $stored);
+        if ($version !== null) {
+            unset($changes[$version]);
+        }
+
+        return $changes;
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -455,9 +542,8 @@ final readonly class RecordWriter
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    private function refuseStale(Resource $resource, Model $record, Request $request): void
+    private function refuseStale(Resource $resource, Model $record, mixed $sent): void
     {
-        $sent = $request->input('version');
         $current = RecordVersion::of($resource, $record);
         if ($sent === null || is_scalar($sent) && hash_equals((string) $current, (string) $sent)) {
             return;
@@ -470,14 +556,15 @@ final readonly class RecordWriter
      * Refuses the values of a related record that another save put another in the place of, before any rule reads them.
      *
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<mixed>  $values
      *
      * @throws StaleRecord
      */
-    private function refuseOvertaken(Resource $resource, Model $record, Request $request): void
+    private function refuseOvertaken(Resource $resource, Model $record, array $values): void
     {
         foreach ($this->form->fields($resource, $record) as $field) {
             $key = $field instanceof RelatedRecord && $field->manager === null && $field->writesOn(Operation::Edit) ? $field->itemForms()[0]->key : null;
-            $sent = $key === null ? null : $request->input("{$field->name()}.{$key}");
+            $sent = $key === null ? null : Arr::get($values, "{$field->name()}.{$key}");
             if ($field instanceof RelatedRecord && is_scalar($sent) && (string) $sent !== RelatedItems::text($this->items->one($record, $field, isLocked: true)?->getKey())) {
                 throw $this->conflict($resource, $record);
             }

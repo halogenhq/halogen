@@ -45,8 +45,8 @@ pub struct DeleteBulkAction;
 
 /// Creates a copy of a record through the resource's create form, for the users whom the policy's `view` lets read the
 /// record and whom its `create` allows, unless its optional `replicate` refuses, after the user confirms, then goes to the copy's edit page. The copy starts from
-/// the record's values of the form's fields, as its edit page shows them, without passwords, then
-/// leaves out the definition's [`excluded_attributes`](ActionDefinition::excluded_attributes) and
+/// the record's values of the form's fields, as its edit page shows them, without passwords and files, which stay the
+/// record's own, then leaves out the definition's [`excluded_attributes`](ActionDefinition::excluded_attributes) and
 /// takes what [`mutate_record_data_with`](ActionDefinition::mutate_record_data_with) changes. The
 /// create's validation, hooks and [`RecordCreated`](crate::events::RecordCreated) follow, as for the
 /// create page's save, so an invalid copy, such as one whose unique slug the record holds, is a
@@ -58,7 +58,7 @@ pub struct DeleteBulkAction;
 /// actions.add_with::<ReplicateAction>(|definition| {
 ///     definition
 ///         .label("Duplicate as next month's meetup")
-///         .excluded_attributes((Meetup::slides, Attribute::related_value("photos")))
+///         .excluded_attributes([Attribute::related_value("photos")])
 ///         .mutate_record_data_with(|data, meetup: &Meetup| data.insert(Meetup::starts_at, next_month(meetup.starts_at)))
 /// })
 /// ```

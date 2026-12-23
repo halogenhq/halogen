@@ -13,6 +13,7 @@ use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Fixtures\Admin\BookingResource;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Fixtures\Models\Member;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -200,11 +201,15 @@ it('takes the current password of the user five times a minute', function () {
 
 it('counts a try where the cache is in the write\'s database', function () {
     config(['cache.default' => 'database']);
-    // A server engine keeps the table of the run before.
-    Schema::dropIfExists('cache');
+    MigratedTables::$paths = [];
     Schema::create('cache', function (Blueprint $table) {
         $table->string('key')->primary();
         $table->mediumText('value');
+        $table->integer('expiration');
+    });
+    Schema::create('cache_locks', function (Blueprint $table) {
+        $table->string('key')->primary();
+        $table->string('owner');
         $table->integer('expiration');
     });
     app()->forgetInstance(RateLimiter::class);

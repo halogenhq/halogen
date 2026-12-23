@@ -21,4 +21,10 @@ return new class extends Migration
             $table->timestamp('created_at')->nullable();
         });
     }
+
+    public function down(): void
+    {
+        Schema::drop('password_reset_tokens');
+        Schema::table('users', fn (Blueprint $table) => $table->dropColumn(['email_verified_at', 'avatar', 'avatar_name']));
+    }
 };

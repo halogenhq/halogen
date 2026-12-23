@@ -6,6 +6,7 @@ namespace Halogen\Tests\Console;
 
 use Halogen\HalogenServiceProvider;
 use Halogen\Testing\InteractsWithPanels;
+use Halogen\Tests\RefreshesDatabase;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Testing\PendingCommand;
 use Inertia\ServiceProvider;
@@ -18,7 +19,7 @@ use function Pest\Laravel\artisan;
 /** Testbench's skeleton in a directory of its own, which the generators write to and whose classes load from it. */
 abstract class ScratchTestCase extends TestCase
 {
-    use InteractsWithPanels;
+    use InteractsWithPanels, RefreshesDatabase;
 
     private static ?string $scratch = null;
 
@@ -45,6 +46,12 @@ abstract class ScratchTestCase extends TestCase
         assert($pending instanceof PendingCommand);
 
         return $pending;
+    }
+
+    /** The code of a file that a generator wrote, without the length of each text, which SQLite's columns don't tell. */
+    public static function source(string $path): string
+    {
+        return str_replace('->maxLength(255)', '', (new Filesystem)->get(app_path($path)));
     }
 
     /**
@@ -98,8 +105,8 @@ abstract class ScratchTestCase extends TestCase
         return [ServiceProvider::class, HalogenServiceProvider::class];
     }
 
-    protected function defineDatabaseMigrations(): void
+    protected function migrations(): array
     {
-        $this->loadMigrationsFrom(dirname(__DIR__).'/Fixtures/Scratch/migrations');
+        return [dirname(__DIR__).'/Fixtures/Scratch/migrations'];
     }
 }

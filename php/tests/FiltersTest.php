@@ -116,7 +116,7 @@ it('orders equal records by their key, the way that the last level goes', functi
     $table = tableOf(fn (Columns $post) => Table::make([])->defaultSort($post->published_at, SortDirection::Descending));
     $sorted = ListRecords::sorted(new PostResource, Post::query(), $table, ListQuery::read(Request::create('/'), $table));
 
-    expect($sorted->toSql())->toEndWith('order by "posts"."published_at" collate nocase desc, "posts"."id" desc');
+    expect(str_replace(['"', '`'], '', $sorted->toSql()))->toEndWith('posts.published_at desc, posts.id desc');
 });
 
 it('withholds what the model hides', function () {

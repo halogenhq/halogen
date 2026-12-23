@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -29,9 +30,16 @@ return new class extends Migration
             $table->id();
             $table->foreignId('gig_id')->constrained();
             $table->string('contact');
-            $table->json('needs')->default('[]');
+            $table->json('needs')->default(new Expression("('[]')"));
             $table->boolean('signed')->default(false);
             $table->timestamps();
         });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('riders');
+        Schema::dropIfExists('gigs');
+        Schema::dropIfExists('halls');
     }
 };

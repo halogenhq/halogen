@@ -26,6 +26,7 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\FormActionResult;
 use Halogen\Schema\Operation;
+use Halogen\Support\Dispatch;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -77,7 +78,7 @@ final readonly class FormStateController
         $result = $handler->handle($state, new Columns($handler->model()));
         $redirect = self::redirect($bound, $result);
         $record === null ? $log->ran($this->resource, $bound->name) : $log->write($this->resource, $bound->name, $record, $record);
-        event($record === null
+        Dispatch::event($record === null
             ? PageResource::ran($panel->id, $this->resource, $bound->name)
             : new ActionRan($panel->id, $this->resource::class, $record, $bound->name, Auth::id(), []));
 

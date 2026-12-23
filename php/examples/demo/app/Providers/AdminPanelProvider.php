@@ -28,6 +28,7 @@ use App\Models\User;
 use Halogen\Accounts\AppAuthentication;
 use Halogen\Accounts\EmailAuthentication;
 use Halogen\Accounts\MultiFactorAuthentication;
+use Halogen\Accounts\SocialProvider;
 use Halogen\ActivityLog\ActivityLog;
 use Halogen\AssetModule;
 use Halogen\Discussions\DiscussionReason;
@@ -43,6 +44,7 @@ use Halogen\Redirects\Redirects;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
+use Halogen\Security\Directive;
 use Halogen\ThemeColor;
 use Illuminate\Http\Request;
 use Themes\Forge\ForgeTheme;
@@ -75,6 +77,9 @@ final class AdminPanelProvider extends PanelProvider
             ->passwordReset()
             ->emailVerification()
             ->profile(ProfilePage::class)
+            ->emailChangeVerification()
+            ->impersonation()
+            ->socialLogin([SocialProvider::make('github')])
             ->accountDeletionFor('delete-own-account')
             ->multiFactorAuthentication(MultiFactorAuthentication::make()
                 ->app(AppAuthentication::make()->recoverable())
@@ -104,6 +109,12 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->databaseNotifications()
+            ->savedViews()
+            // A writer's abandoned drafts keep their photos for a day.
+            ->maxPendingUploadBytes(64 * 1024 * 1024)
+            // The venues' map draws them.
+            ->contentSecurityPolicy(Directive::ImgSrc, ['https://tile.openstreetmap.org'])
+            ->contentSecurityPolicyReportToPanel()
             ->broadcasting()
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.

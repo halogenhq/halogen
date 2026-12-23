@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Academy;
 
+use Closure;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
@@ -30,6 +31,12 @@ use Illuminate\Database\Eloquent\Builder;
 /** @extends \Halogen\Resource<Course> */
 class CourseResource extends Resource
 {
+    /** @var (Closure(Columns<Course>): Table)|null */
+    public static ?Closure $table = null;
+
+    /** @var (Closure(Columns<Course>): Table)|null */
+    public static ?Closure $lens = null;
+
     protected string $model = Course::class;
 
     public function tenantOwnershipRelationship(Columns $course): Relation
@@ -70,7 +77,7 @@ class CourseResource extends Resource
     {
         return [
             Lens::make('open-courses')
-                ->table(fn (): Table => Table::make([
+                ->table(fn (): Table => self::$lens !== null ? (self::$lens)($course) : Table::make([
                     TextColumn::make($course->title)->searchable(),
                     TextColumn::count($course->lessons),
                 ])
@@ -93,7 +100,7 @@ class CourseResource extends Resource
 
     public function table(Columns $course): Table
     {
-        return Table::make([TextColumn::make($course->title)->searchable()->sortable(), TextColumn::make($course->stage), TextColumn::make($course->cover)->sortable()])
+        return self::$table !== null ? (self::$table)($course) : Table::make([TextColumn::make($course->title)->searchable()->sortable(), TextColumn::make($course->stage), TextColumn::make($course->cover)->sortable()])
             ->filters([TrashedFilter::make()])
             ->recordActions([EditAction::make(), Open::class, Close::class, Reopen::class, DeleteAction::make(), ForceDeleteAction::make()])
             ->toolbarActions([OpenSelected::class, DeleteBulkAction::make(), RestoreBulkAction::make(), ForceDeleteBulkAction::make()]);

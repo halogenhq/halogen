@@ -9,10 +9,10 @@ use Halogen\Action\KeyBinding;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionStates;
-use Halogen\Http\ListRecords;
+use Halogen\Http\ListSearch;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordValues;
-use Halogen\Http\RelatedUrls;
+use Halogen\Http\RelatedCells;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\SafeUrl;
 use Halogen\I18n\Words;
@@ -51,7 +51,7 @@ final readonly class Palette
         private ResourceAccess $access,
         private ListTables $tables,
         private RecordValues $values,
-        private RelatedUrls $urls,
+        private RelatedCells $urls,
         private ActionStates $states,
         private TenantOwnership $tenants,
         private Container $container,
@@ -132,7 +132,7 @@ final readonly class Palette
         }
         // That a search finds a record tells what the column holds.
         $columns = $this->tables->open($resource, $declared->columns);
-        $terms = $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms ? ListRecords::terms($search) : array_filter([trim(str_replace('"', '', $search))]);
+        $terms = $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms ? ListSearch::terms($search) : array_filter([trim(str_replace('"', '', $search))]);
         if ($columns === [] || $terms === []) {
             return [];
         }
@@ -141,7 +141,7 @@ final readonly class Palette
             // The tenant's condition comes last, past what the closure can loosen.
             $query = $this->tenants->scope($resource, Conditions::grouped(($declared->query)($query, $search)));
         }
-        $records = ListRecords::searching($resource, $query, $columns, $terms)
+        $records = ListSearch::within($resource, $query, $columns, $terms)
             ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get();
 
         return array_values(array_filter($records->map(fn (Model $record): ?GlobalSearchResult => $this->result($resource, $declared, $record))->all()));

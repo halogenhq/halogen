@@ -48,7 +48,7 @@ Some built-in actions belong to one feature. The page of that feature shows how 
 | Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | `ExportAction`, `ExportBulkAction` | [Exporting](../resources/exporting.md) |
 | Import | `add_import` | `NewImportAction` | `ImportAction` | [Importing](../resources/importing.md) |
 | Save a section | `SaveSectionAction` | `NewSaveSectionAction` | `SaveSectionAction` | [Saving one section](../resources/editing-records.md#saving-one-section) |
-| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | | [Impersonation](../users/impersonation.md) |
+| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | `ImpersonateAction` | [Impersonation](../users/impersonation.md) |
 | Create a related record | `CreateAction` | `NewCreateAction` | `CreateAction` | [Relationships](../resources/managing-relationships.md) |
 | Attach and detach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | [Relationships](../resources/managing-relationships.md) |
 | Associate and dissociate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | [Relationships](../resources/managing-relationships.md) |
@@ -70,6 +70,7 @@ These actions check access in their own way:
 :::php
 - An import asks the policy for `import`, or `create` if you have no import check.
 - An export asks whether the user may list the records and export them.
+- Signing in as a user needs `canImpersonate` on the person who does it and `canBeImpersonated` on the other user, who must also be allowed into the panel.
 :::
 
 - Saving a section asks for `update`, as the whole edit page does.
@@ -101,12 +102,9 @@ To copy a record, a user must be allowed to read it and to create one. If some r
 Some values don't come along:
 
 - Passwords start empty.
+- Uploaded files stay with the original, so the copy starts without them.
 - Fields that the user may not see or change aren't copied.
 - Records in a related [repeater](../forms/repeater.md) stay with the original.
-
-:::php
-Uploaded files stay with the original too, so the copy starts without them.
-:::
 
 :::rust
 A plugin may add a value that copies itself, such as a set of files. To leave it out, pass `Attribute::related_value` with the field's name to `excluded_attributes`.

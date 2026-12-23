@@ -39,7 +39,7 @@ final readonly class PasskeyLoginController
         }
         $credential = $request->input('credential');
         $isRemembered = $request->boolean('remember');
-        $user = $guard->checkPasskey(
+        $user = $guard->checkFound(
             fn (UserProvider $users) => is_string($credential) ? $passkeys->login(SecondFactorSession::name($request), $credential, $users) : null,
             $isRemembered,
         ) ?? throw ValidationException::withMessages(['credential' => Catalog::current()->message('auth.login.passkey.failed')]);

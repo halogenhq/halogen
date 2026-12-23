@@ -22,6 +22,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Support\Dispatch;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Connection;
@@ -277,7 +278,7 @@ final readonly class FileSaves
             }
             $left = array_filter($left);
             if ($left !== []) {
-                event(new FilesNotDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), $left));
+                Dispatch::event(new FilesNotDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), $left));
             }
         });
     }
