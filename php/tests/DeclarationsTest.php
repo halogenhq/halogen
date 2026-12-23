@@ -16,6 +16,8 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\Builder as BlockBuilder;
+use Halogen\Form\BuilderBlock;
 use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
@@ -29,6 +31,8 @@ use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
+use Halogen\Form\Repeater;
+use Halogen\Form\RichEditor;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
@@ -54,6 +58,7 @@ use Halogen\Tests\Fixtures\Agenda;
 use Halogen\Tests\Fixtures\Agenda\Talk;
 use Halogen\Tests\Fixtures\Desk;
 use Halogen\Tests\Fixtures\Faults;
+use Halogen\Tests\Fixtures\Festival;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -73,6 +78,7 @@ use Halogen\Tests\TestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -542,7 +548,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: two actions are [publish]. Give one a name() of its own.',
         'table() recordActions: [assign] AssignInput takes the ticked rows as $token, which needs to be an array.',
         'table() recordActions: [assign] [token] takes the ticked rows: remove its field from the modal.',
-        'table() recordActions: [assign] AssignInput takes a $author_id, and the modal has no field of it. Let it be null, or give it a default.',
+        'table() recordActions: [assign] AssignInput takes a $author_id, and the form has no field of it. Let it be null, or give it a default.',
         'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
@@ -682,4 +688,68 @@ it('refuses a tab listed twice, and more promoted filters than a list has room f
 
     expect($found(FiltersLayout::Modal))->toBe(['table(): 4 filters are promoted(). Keep three at most.', 'recordSubNavigation() lists the page [View] twice.'])
         ->and($found(FiltersLayout::AboveContent)[0])->toBe('table(): a filter is promoted(), and filtersLayout() shows it on the page already.');
+});
+
+it('passes the lists and the editors whose items the models and the tables hold', function () {
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource, new Festival\BandResource], filesDisk: 'local')))->toBe([]);
+});
+
+it('reports what the items of a list cannot hold', function () {
+    $festivals = new /** @extends Halogen\Resource<Festival\Festival> */ class extends Resource
+    {
+        protected string $model = Festival\Festival::class;
+
+        public function form(Columns $festival): Form
+        {
+            return Form::make([
+                TextInput::make($festival->title)->required()->distinct(),
+                Repeater::make($festival->speakers, Festival\Speaker::class, fn (Columns $speaker): array => [
+                    TextInput::make($festival->title),
+                    TextInput::make($speaker->topic)->unique(),
+                    TextInput::make($speaker->email)->password(),
+                    TextInput::make($speaker->name)->visibleFor('sing'),
+                    TextInput::make($speaker->name),
+                ])->maxItems(600),
+                BlockBuilder::make($festival->sections)->blocks([
+                    BuilderBlock::make('story', Festival\Story::class, fn (Columns $story): array => [
+                        Select::records($story->band_id, Post::class, fn (Columns $post) => $post->title),
+                        Repeater::hasMany($festival->slots, fn (Columns $slot): array => [TextInput::make($slot->title)]),
+                    ]),
+                ]),
+                Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
+                    TextInput::make($slot->festival_id)->integer(),
+                    Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)]),
+                ])->orderColumn(fn (Columns $slot) => $slot->title), // @phpstan-ignore argument.type
+                Repeater::belongsToMany($festival->bands->name, Pivot::class, fn (Columns $pivot): array => []),
+                RichEditor::make($festival->programme)->customBlocks(Festival\FaultyBlock::class),
+            ]);
+        }
+
+        public function table(Columns $festival): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$festivals, new Festival\SlotResource, new Festival\BandResource]));
+
+    expect(array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Festival\\', 'Illuminate\Database\Eloquent\Relations\\'], '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
+        'Repeater [speakers] takes more items than its maxItemsForProcessing() reads.',
+        'Repeater [speakers]: two fields write [name] on one page. Keep one, or hide one there.',
+        "Repeater [speakers]: TextInput [title] names a column of Festival, and the item is of Speaker: take it from the closure's argument.",
+        'Repeater [speakers]: TextInput [topic] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
+        'Repeater [speakers]: TextInput [email] is never shown again, so the next save would lose it: keep it on the record.',
+        'Repeater [speakers]: TextInput [name] asks for the ability [sing], which FestivalPolicy lacks.',
+        'Repeater [speakers]: [title] has no parameter of the constructor of Speaker.',
+        'Builder [sections] [story]: Select [band_id]: the panel has no resource of Post, whose query and policy say which records it offers.',
+        'Builder [sections] [story]: Repeater [slots] writes related records, and an item in a column has none.',
+        'Builder [sections] [story]: [slots] has no parameter of the constructor of Story.',
+        'Repeater [slots]: TextInput [festival_id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        'Repeater [slots]: Repeater [cues]: the panel has no resource of Cue, whose query and policy say which records it offers.',
+        'Repeater [slots]: an item writes [festival_id], which the relation sets. Remove the field.',
+        'Repeater [slots]: orderColumn() [title] takes a number, and the column holds text.',
+        "Repeater [bands.name]: the rows of bands() are of Appearance, and the repeater reads Pivot. Name it with the relation's `using()`.",
+        'RichEditor [programme] [faulty]: FaultyBlock takes a $size, and the form has no field of it. Let it be null, or give it a default.',
+        'RichEditor [programme] [faulty]: FileUpload [photo] asks the server as the user fills it in, and the form of a block has only its own values.',
+        "[title] is `distinct()` among the items of a list, and it's in none.",
+    ]);
 });

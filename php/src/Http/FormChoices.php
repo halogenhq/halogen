@@ -7,8 +7,10 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\Form\FormTree;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\Repeater;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -25,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final readonly class FormChoices
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related) {}
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related, private RelatedItems $items) {}
 
     /**
      * A field that the user may choose in. One that shows its value alone offers nothing.
@@ -36,13 +38,20 @@ final readonly class FormChoices
      */
     public function field(Resource $resource, string $name): Field
     {
-        $field = array_find($resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $name) ?? throw new NotFoundHttpException;
-        // A field that the policy decides on each record is on some record's page.
-        if (! self::isOpen($field) || ! $this->access->mayLetEdit($resource, $field)) {
-            throw new AuthorizationException;
+        // A field of an item is at `sections.story.post_id`, whatever the item.
+        $chain = FormTree::chain($resource->resolveForm()->fields, $name) ?: throw new NotFoundHttpException;
+        foreach ($chain as $field) {
+            // A field that the policy decides on each record is on some record's page.
+            if (! self::isOpen($field) || ! $this->access->mayLetEdit($resource, $field)) {
+                throw new AuthorizationException;
+            }
+            // The policy of the related records decides on their fields.
+            if ($field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable) {
+                $resource = $this->items->resourceOf($field);
+            }
         }
 
-        return $field;
+        return $chain[count($chain) - 1];
     }
 
     /** @return Closure(Field, OfferedRecords): OptionModals */

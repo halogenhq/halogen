@@ -9,25 +9,33 @@ use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Input;
+use Halogen\Action\InputClass;
 use Halogen\Action\NoInput;
 use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Entry;
 use Halogen\Files\FileStorage;
+use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Condition;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\ItemForm;
 use Halogen\Form\Layout;
+use Halogen\Form\ListField;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\Repeater;
+use Halogen\Form\RichEditor;
 use Halogen\Form\Select;
+use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Schema\Expr;
@@ -47,6 +55,7 @@ use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -232,6 +241,8 @@ final class Declarations
         $at = $resource::class.'::'.$part.'()';
         try {
             $items = $build();
+            // The fields of an item are built as they are first read.
+            self::buildItems($items);
         } catch (TypeError $error) {
             // PHP stops at a column given for a relation, so the part's other problems wait for the next run.
             $this->problems[] = "{$at}: {$error->getMessage()}";
@@ -249,12 +260,23 @@ final class Declarations
         return true;
     }
 
+    /** @param array<Field|Column|Filter|Entry> $fields */
+    private static function buildItems(array $fields): void
+    {
+        foreach ($fields as $field) {
+            foreach ($field instanceof ListField ? $field->itemForms() : [] as $form) {
+                self::buildItems($form->form->fields);
+            }
+        }
+    }
+
     /**
      * @param  Resource<*>  $resource
      * @param  bool  $isPage  Whether it's the form of the resource's own pages, which alone run its layouts' actions.
      * @param  bool  $isModal  Whether it's an action's, which the policy's methods decide on without a record.
+     * @param  bool  $isItem  Whether it's that of a list's items.
      */
-    private function form(string $at, Resource $resource, Form $form, bool $isPage = false, bool $isModal = false): void
+    private function form(string $at, Resource $resource, Form $form, bool $isPage = false, bool $isModal = false, bool $isItem = false): void
     {
         $written = array_merge([], ...array_map(fn (Operation $operation): array => self::repeated(array_filter(
             $form->fields,
@@ -262,6 +284,9 @@ final class Declarations
         )), [Operation::Create, Operation::Edit]));
         foreach (array_unique($written) as $name) {
             $this->problems[] = "{$at}: two fields write [{$name}] on one page. Keep one, or hide one there.";
+        }
+        foreach ($isItem ? [] : array_filter($form->fields, fn (Field $field): bool => $field->isDistinct) as $field) {
+            $this->problems[] = "{$at}: [{$field->name()}] is `distinct()` among the items of a list, and it's in none.";
         }
         $abilities = [];
         foreach ($form->layouts() as $layout) {
@@ -467,12 +492,16 @@ final class Declarations
         return ! $isTimestamp && $this->tables !== null && ($this->columnsOf($model)[$column]['nullable'] ?? false);
     }
 
-    /** @param Resource<*> $resource */
-    private function item(Resource $resource, string $at, Field|Column|Filter|Entry $item): void
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Field>|null  $form  The fields beside it, where they aren't the resource's own.
+     */
+    private function item(Resource $resource, string $at, Field|Column|Filter|Entry $item, ?array $form = null): void
     {
         $column = $item->column;
         $name = $item instanceof Filter && $column === null ? $item->name : (string) $column?->name();
-        $at .= $column instanceof RelatedColumn ? " [{$column->relation()}.{$name}]" : " [{$name}]";
+        // A list of related records names no column of theirs.
+        $at .= $column instanceof RelatedColumn ? ' ['.implode('.', array_filter([$column->relation(), $name])).']' : " [{$name}]";
 
         if ($column !== null && ! $column instanceof Computed) {
             if ($column->model() !== $resource->model()) {
@@ -480,7 +509,7 @@ final class Declarations
 
                 return;
             }
-            $isRead = $column instanceof Aggregate ? $this->aggregate($at, $item, $column) : $this->source($resource, $at, $item, $column);
+            $isRead = $column instanceof Aggregate ? $this->aggregate($at, $item, $column) : $this->source($resource, $at, $item, $column, $form ?? $resource->resolveForm()->fields);
             if (! $isRead) {
                 return;
             }
@@ -506,8 +535,9 @@ final class Declarations
      *
      * @param  Resource<*>  $resource
      * @param  ModelColumn<Model|Input, mixed>|RelatedColumn<*, mixed>  $column
+     * @param  list<Field>  $form
      */
-    private function source(Resource $resource, string $at, Field|Column|Filter|Entry $item, ModelColumn|RelatedColumn $column): bool
+    private function source(Resource $resource, string $at, Field|Column|Filter|Entry $item, ModelColumn|RelatedColumn $column, array $form): bool
     {
         $name = $column->name();
         $holder = $column instanceof RelatedColumn ? $this->related($at, $column, $item) : $column->holder();
@@ -525,18 +555,19 @@ final class Declarations
             }
         }
         $before = count($this->problems);
-        if (! $item instanceof Field || ! $item->isInput()) {
+        $isRelated = $item instanceof Repeater && ! $item->isJson();
+        if (! $isRelated && (! $item instanceof Field || ! $item->isInput())) {
             $this->column($at, $holder, $name, $item->accepts());
         }
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
         }
-        $this->hasUploads = $this->hasUploads || $item instanceof FileUpload;
+        $this->hasUploads = $this->hasUploads || $item instanceof HoldsFiles && $item->takesFiles();
         if ($item instanceof Field && count($this->problems) === $before) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
-            $this->others($at, $resource->resolveForm()->fields, $resource->model(), $item);
+            $this->others($at, $form, $resource->model(), $item);
             // The server alone writes the names of a file field's uploads.
-            if (! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
+            if (! $isRelated && ! array_any($form, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
                 $this->nullability($at, new ($resource->model()), $item);
             }
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
@@ -544,6 +575,12 @@ final class Declarations
                     $this->problems[] = $this->unlisted($at, $offered->model);
                 }
                 $this->offered($at, $resource, $offered);
+            }
+            if ($item instanceof ListField) {
+                $this->items($at, $resource, $item);
+            }
+            if ($item instanceof RichEditor) {
+                $this->editor($at, $resource, $item);
             }
         }
         if (($item instanceof Filter || $item instanceof Column && ($item->isSearchable || $item->isSortable)) && in_array($name, $holder->getHidden(), true)) {
@@ -623,10 +660,11 @@ final class Declarations
         }
         $needed = match (true) {
             $item instanceof ChoosesRecords && $item->link() !== null => BelongsToMany::class,
+            $item instanceof Repeater => $item->isJoinTable ? BelongsToMany::class : HasMany::class,
             $item instanceof Field || $item instanceof SelectFilter => BelongsTo::class,
             default => null,
         };
-        if ($needed === BelongsTo::class && ! $this->isBelongsTo($type) || $needed === BelongsToMany::class && ! is_a($type, BelongsToMany::class, true)) {
+        if ($needed === BelongsTo::class ? ! $this->isBelongsTo($type) : $needed !== null && ! is_a($type, $needed, true)) {
             $this->problems[] = "{$at} needs a ".class_basename($needed)." relation, and {$relation}() is a ".class_basename($type).'.';
 
             return null;
@@ -753,6 +791,11 @@ final class Declarations
     private function input(Resource $resource, string $at, BoundAction $action, Field $field): void
     {
         $column = $field->column;
+        if ($field instanceof Repeater && ! $field->isJson()) {
+            $this->problems[] = "{$at} writes related records with the record's own form, and an action has none: keep its items in the action's input.";
+
+            return;
+        }
         if ($column instanceof RelatedColumn) {
             if ($column->model() !== $resource->model()) {
                 $this->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
@@ -764,18 +807,223 @@ final class Declarations
 
             return;
         } else {
-            $cast = $column->cast();
-            $kind = $cast === null ? null : ValueKind::ofCast($cast);
-            if ($kind !== null && ! in_array($kind, $field->accepts(), true)) {
-                $this->problems[] = "{$at} takes ".implode(' or ', array_column($field->accepts(), 'value')).", and the input holds {$kind->value}.";
-            }
+            $this->held($at, $field, $column);
         }
-        $this->hasUploads = $this->hasUploads || $field instanceof FileUpload;
+        $this->hasUploads = $this->hasUploads || $field instanceof HoldsFiles && $field->takesFiles();
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
         $input = $action->own()->input ?? NoInput::class;
         $this->others($at, $action->fields, $input, $field);
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
             $this->ability($at, $resource->model(), $ability, takesRecord: false);
+        }
+        if ($field instanceof ListField) {
+            $this->items($at, $resource, $field);
+        }
+        if ($field instanceof RichEditor) {
+            $this->editor($at, $resource, $field);
+        }
+    }
+
+    /**
+     * What an input's own type tells of the field's value.
+     *
+     * @param  ModelColumn<Model|Input, mixed>  $column
+     */
+    private function held(string $at, Field $field, ModelColumn $column): void
+    {
+        $cast = $column->cast();
+        $kind = $cast === null ? null : ValueKind::ofCast($cast);
+        if ($kind !== null && ! in_array($kind, $field->accepts(), true)) {
+            $this->problems[] = "{$at} takes ".implode(' or ', array_column($field->accepts(), 'value')).", and the input holds {$kind->value}.";
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function items(string $at, Resource $resource, ListField $list): void
+    {
+        $isRelated = $list instanceof Repeater && ! $list->isJson() && ! $list->isJoinTable;
+        $model = $list->itemForms()[0]->class;
+        $related = $isRelated ? (is_a($model, Model::class, true) ? $this->resourceOf($model) : null) : $resource;
+        if ($related === null) {
+            return;
+        }
+        if ($list instanceof Repeater && $list->isJoinTable && $list->relation !== null) {
+            $relation = self::joinTable($list->relation);
+            if ($relation->getPivotClass() !== $model) {
+                $this->problems[] = "{$at}: the rows of {$list->relation->relation()}() are of {$relation->getPivotClass()}, and the repeater reads {$model}. Name it with the relation's `using()`.";
+
+                return;
+            }
+        }
+        foreach ($list->itemForms() as $item) {
+            $here = $item->block === null ? $at : "{$at} [{$item->block}]";
+            $this->form($here, $related, $item->form, isItem: true);
+            foreach ($item->form->fields as $field) {
+                $of = "{$here}: ".class_basename($field);
+                if ($isRelated) {
+                    $this->item($related, $of, $field, $item->form->fields);
+                } elseif ($list instanceof Repeater && $list->isJoinTable) {
+                    $this->joinField($of, $list, $item, $field);
+                } elseif (! $this->isNamed($field)) {
+                    $this->problems[] = "{$of} reads a relation, and an item in a column has none.";
+                } else {
+                    $this->itemField("{$of} [{$field->name()}]", $resource, $item, $field);
+                }
+            }
+            if (is_a($item->class, Input::class, true)) {
+                array_push($this->problems, ...array_map(fn (string $problem): string => "{$here}: {$problem}", InputClass::problems($item->class, array_values(array_filter($item->form->fields, $this->isNamed(...))))));
+            }
+        }
+        if ($isRelated) {
+            $this->relatedItems($at, $list);
+        }
+    }
+
+    /** @param Repeater<*> $list */
+    private function relatedItems(string $at, Repeater $list): void
+    {
+        $relation = $list->relation === null ? null : (new ($list->relation->model()))->{$list->relation->relation()}();
+        assert($relation instanceof HasMany);
+        $owner = $relation->getForeignKeyName();
+        if (array_any($list->itemForms()[0]->form->fields, fn (Field $field): bool => $this->isNamed($field) && $field->name() === $owner)) {
+            $this->problems[] = "{$at}: an item writes [{$owner}], which the relation sets. Remove the field.";
+        }
+        if ($list->order() !== null) {
+            $this->column("{$at}: orderColumn() [{$list->order()}]", $relation->getRelated(), $list->order(), [ValueKind::Number]);
+        }
+    }
+
+    /**
+     * @param  RelatedColumn<*, mixed>  $column
+     * @return BelongsToMany<Model, Model>
+     */
+    private static function joinTable(RelatedColumn $column): BelongsToMany
+    {
+        $relation = (new ($column->model()))->{$column->relation()}();
+        assert($relation instanceof BelongsToMany);
+
+        return $relation;
+    }
+
+    /**
+     * A field of a join table's row, which has no policy.
+     *
+     * @param  Repeater<*>  $list
+     */
+    private function joinField(string $at, Repeater $list, ItemForm $item, Field $field): void
+    {
+        $relation = $list->relation === null ? null : self::joinTable($list->relation);
+        assert($relation !== null);
+        if ($field === $item->form->fields[0]) {
+            // It chooses the related record.
+            return;
+        }
+        if ($field->column instanceof RelatedColumn || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->editableAbility !== null) {
+            $this->problems[] = "{$at} needs a record of its own, and the row of a join table is none.";
+
+            return;
+        }
+        $at .= " [{$field->name()}]";
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        if (! $field->isInput()) {
+            $row = $relation->newPivot();
+            $this->column($at, $row, $field->name(), $field->accepts());
+            $this->nullability($at, $row, $field);
+        }
+        $this->others($at, $item->form->fields, $item->class, $field);
+        $this->hasUploads = $this->hasUploads || $field instanceof HoldsFiles && $field->takesFiles();
+    }
+
+    /**
+     * A field of an item that a column keeps.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function itemField(string $at, Resource $resource, ItemForm $item, Field $field): void
+    {
+        $refused = match (true) {
+            $field instanceof Repeater && ! $field->isJson() => 'writes related records, and an item in a column has none.',
+            $field->column instanceof RelatedColumn, $field instanceof MorphKey => 'reads a relation, and an item in a column has none.',
+            $field->isWriteOnly() || RecordForm::isCurrentPassword($field) => 'is never shown again, so the next save would lose it: keep it on the record.',
+            $field->column->isInput => 'is a value that no item keeps.',
+            $field instanceof ChoosesRecords && $field->relatedRecords()?->settings->createForm !== null => 'creates its options in a form, which only a field of the form itself opens.',
+            default => null,
+        };
+        $column = $field->column;
+        if ($refused !== null || $column instanceof RelatedColumn) {
+            $this->problems[] = "{$at} {$refused}";
+
+            return;
+        }
+        if ($column->model() !== $item->class) {
+            $this->problems[] = "{$at} names a column of {$column->model()}, and the item is of {$item->class}: take it from the closure's argument.";
+
+            return;
+        }
+        $this->held($at, $field, $column);
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
+        $this->others($at, $item->form->fields, $item->class, $field);
+        $this->parents($at, $item->form->fields, $field);
+        foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
+            $this->itemAbility($at, $resource, $ability);
+        }
+        foreach ($field instanceof ChoosesRecords ? array_filter([$field->relatedRecords()]) : [] as $offered) {
+            if ($this->resourceOf($offered->model) === null) {
+                $this->problems[] = $this->unlisted($at, $offered->model);
+            }
+            $this->offered($at, $resource, $offered);
+        }
+        $this->hasUploads = $this->hasUploads || $field instanceof HoldsFiles && $field->takesFiles();
+        if ($field instanceof ListField) {
+            $this->items($at, $resource, $field);
+        }
+        if ($field instanceof RichEditor) {
+            $this->editor($at, $resource, $field);
+        }
+    }
+
+    /**
+     * What a rich editor's blocks and mentions need.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function editor(string $at, Resource $resource, RichEditor $editor): void
+    {
+        if ($editor->mentioned !== null) {
+            if ($this->resourceOf($editor->mentioned->model) === null) {
+                $this->problems[] = $this->unlisted($at, $editor->mentioned->model);
+            }
+            $this->offered($at, $resource, $editor->mentioned);
+        }
+        foreach ($editor->contentRules()->blocks as $id => $block) {
+            $form = $block::form(new Columns($block));
+            $here = "{$at} [{$id}]";
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$here}: {$problem}", InputClass::problems($block, $form->fields)));
+            if ($form->layouts() !== [] && array_any($form->layouts(), fn (Layout $layout): bool => $layout->actions() !== [] || $layout->shown->abilities !== [])) {
+                $this->problems[] = "{$here}: a layout of a block's form has actions or an ability, which only the resource's own form has.";
+            }
+            foreach ($form->fields as $field) {
+                $of = "{$here}: ".class_basename($field)." [{$field->name()}]";
+                $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! $field->isWriteOnly() && ! $field->column->isInput
+                    && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && ! ($field instanceof Select && $field->parentsOfOptions() !== [])
+                    && $field->abilities === [] && $field->editableAbility === null && $field->afterStateUpdated === null;
+                if (! $isOwn) {
+                    $this->problems[] = "{$of} asks the server as the user fills it in, and the form of a block has only its own values.";
+
+                    continue;
+                }
+                array_push($this->problems, ...array_map(fn (string $problem): string => "{$of} {$problem}", [...$field->misuses(), ...$field->problems()]));
+                $this->others($of, $form->fields, $block, $field);
+            }
+        }
+    }
+
+    /** @param list<Field> $form */
+    private function parents(string $at, array $form, Field $field): void
+    {
+        $missing = $field instanceof Select ? array_diff($field->parentsOfOptions(), array_map(fn (Field $one): string => $one->name(), array_filter($form, $this->isNamed(...)))) : [];
+        if ($missing !== []) {
+            $this->problems[] = "{$at} finds its options from [".implode('], [', $missing).'], which the form has no field of.';
         }
     }
 
@@ -901,7 +1149,7 @@ final class Declarations
     // A field of a relation that the model lacks, or of another kind, can't tell its name.
     private function isNamed(Field $field): bool
     {
-        return ! $field->column instanceof RelatedColumn || is_a($field->column->relationType() ?? '', BelongsTo::class, true);
+        return ! $field->column instanceof RelatedColumn || $field instanceof Repeater || is_a($field->column->relationType() ?? '', BelongsTo::class, true);
     }
 
     /** @param list<ValueKind> $accepted */

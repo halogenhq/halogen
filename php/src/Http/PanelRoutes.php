@@ -9,6 +9,7 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\EditorController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
@@ -146,6 +147,10 @@ final readonly class PanelRoutes
             'option-form.edit' => $router->get("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'edit']),
             'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update'])->middleware($live),
             'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
+            'field-mentions' => $router->get("{$slug}/fields/{field}/mentions", [EditorController::class, 'mentions']),
+            'block-form' => $router->get("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'form']),
+            'block-form.store' => $router->post("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'preview']),
+            'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
             'record-action.form-state' => $router->post("{$slug}/{record}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),

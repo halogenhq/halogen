@@ -11,8 +11,8 @@ use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\ListField;
 use Halogen\PanelDefinition;
 use Halogen\Resource;
 use Halogen\Schema\Conflict;
@@ -40,6 +40,7 @@ final readonly class RecordWriter
         private RecordValues $values,
         private TenantOwnership $tenant,
         private FileSaves $files,
+        private RelatedItems $items,
     ) {}
 
     /**
@@ -52,17 +53,18 @@ final readonly class RecordWriter
         $record = new ($resource->model());
         $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
             $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
-            [$columns, $links] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
+            [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
             $record->forceFill($columns);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
             $this->tenant->attach($resource, $record);
             $this->link($resource, $record, $links);
+            $this->relate($resource, $record, $lists);
             $resource->afterCreate($record);
             $this->tenant->check($resource, $record);
 
-            return $links;
+            return [...$links, ...$lists];
         });
         event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
 
@@ -77,11 +79,11 @@ final readonly class RecordWriter
      */
     public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
     {
-        $fields = $this->form->fields($resource, null);
-        // A value that the user doesn't see on the record would show on their copy, and a file is one record's.
-        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload
+        // A value that the user doesn't see on the record would show on their copy, and a file or a related record is one record's.
+        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())
             && $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true)));
-        $values = $this->values->fields($source, $copied);
+        $values = FileSaves::withoutFiles($copied, $this->values->fields($source, $copied));
+        $fields = $this->form->fields($resource, null);
         if ($action->mutate !== null) {
             $values = (array) ($action->mutate)($values, $source);
             // The host's closure answers with the dates of the record, and the form checks what a browser sends.
@@ -110,7 +112,7 @@ final readonly class RecordWriter
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
-            [$columns, $links] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
+            [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
             $record->forceFill($columns);
             $resource->beforeSave($record);
             $version = $resource->resolveVersion()?->name();
@@ -118,7 +120,7 @@ final readonly class RecordWriter
                 $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
             }
             $record->saveOrFail();
-            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links)];
+            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links), ...$this->relate($resource, $record, $lists)];
             if ($version !== null) {
                 unset($changes[$version]);
             }
@@ -182,18 +184,33 @@ final readonly class RecordWriter
     }
 
     /**
-     * The values of the record's columns, and the keys that each many-to-many field links. An input that no record holds is in neither.
+     * The values of the record's columns, the keys that each many-to-many field links and the items of each list of related
+     * records. An input that no record holds is in none.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
-     * @return array{array<string, mixed>, array<string, list<string>>}
+     * @return array{array<string, mixed>, array<string, list<string>>, array<string, list<array<string, mixed>>>}
      */
     private function split(Resource $resource, array $attributes): array
     {
         $attributes = array_diff_key($attributes, array_flip($this->form->inputs($resource)));
         $links = array_intersect_key($attributes, Links::of($resource->resolveForm()->fields));
+        /** @var array<string, list<array<string, mixed>>> $lists */
+        $lists = array_intersect_key($attributes, RelatedItems::of($resource->resolveForm()->fields));
 
-        return [array_diff_key($attributes, $links), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links)];
+        return [array_diff_key($attributes, $links, $lists), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links), $lists];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, list<array<string, mixed>>>  $lists
+     * @return array<string, list<array<string, mixed>>> Those that changed.
+     */
+    private function relate(Resource $resource, Model $record, array $lists): array
+    {
+        $declared = RelatedItems::of($resource->resolveForm()->fields);
+
+        return array_filter($lists, fn (array $items, string $name): bool => $this->items->save($record, $declared[$name], $items), ARRAY_FILTER_USE_BOTH);
     }
 
     /**

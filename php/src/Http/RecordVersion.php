@@ -24,21 +24,34 @@ final class RecordVersion
         if ($count !== null) {
             return self::count($record, $count);
         }
-        $fields = $resource->resolveForm()->fields;
+
+        return substr(hash_hmac('sha256', serialize(self::stored($record, $resource->resolveForm()->fields)), config()->string('app.key')), 0, 16);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    private static function stored(Model $record, array $fields): array
+    {
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $names[] = (string) $record->getUpdatedAtColumn();
+        $names[] = $record->getKeyName();
         $stored = array_intersect_key($record->getRawOriginal(), array_flip($names));
-        // The rows of a join table change without the record.
+        // The rows of a join table and the related records change without the record.
         foreach (Links::of($fields) as $name => $link) {
             $stored[$name] = implode(',', Links::keys($record, $link));
+        }
+        foreach (RelatedItems::of($fields) as $name => $list) {
+            $stored[$name] = array_map(
+                fn (Model $row): array => self::stored($row, $list->itemForms()[0]->form->fields),
+                app(RelatedItems::class)->rows($record, $list),
+            );
         }
         ksort($stored);
 
         // As text, since an engine reads a number of its own table as one and the form's as the other.
-        return substr(hash_hmac('sha256', serialize(array_map(
-            fn (mixed $value): mixed => is_scalar($value) ? (string) $value : $value,
-            $stored,
-        )), config()->string('app.key')), 0, 16);
+        return array_map(fn (mixed $value): mixed => is_scalar($value) ? (string) $value : $value, $stored);
     }
 
     /** A record that was just made has no count until it is read. */

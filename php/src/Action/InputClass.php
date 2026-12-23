@@ -172,7 +172,7 @@ final class InputClass
             if (! $parameter->isPromoted() || ! $parameter->getDeclaringClass()?->getProperty($name)->isPublic()) {
                 $problems[] = "{$input} takes \${$name}, which is no public property that the constructor promotes.";
             } elseif ($field === null && $name !== $selected && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
-                $problems[] = "{$input} takes a \${$name}, and the modal has no field of it. Let it be null, or give it a default.";
+                $problems[] = "{$input} takes a \${$name}, and the form has no field of it. Let it be null, or give it a default.";
             } elseif ($field !== null && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable() && self::typeOf($parameter) !== 'string' && $field->mayBeMissing()) {
                 $problems[] = "[{$name}] may have no value, and {$input} takes no null for it. Let it be null, give it a default, or make the field `required()`.";
             }

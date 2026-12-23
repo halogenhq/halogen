@@ -37,6 +37,9 @@ trait HasRules
      */
     public private(set) array $reads = [];
 
+    /** @internal */
+    public private(set) bool $isDistinct = false;
+
     /** @var list<Closure(SubmittedForm): AnyRule> */
     private array $rules = [];
 
@@ -177,6 +180,14 @@ trait HasRules
         return $this->addRequiredWhen(field($column)->isTrue());
     }
 
+    /** Refuses a value that an earlier item of the same list has. A blank one and a false may repeat. */
+    public function distinct(): static
+    {
+        $this->isDistinct = true;
+
+        return $this;
+    }
+
     /** Refuses any value. */
     public function prohibited(): static
     {
@@ -255,6 +266,12 @@ trait HasRules
     public function messages(): array
     {
         return array_combine(array_map(fn (string $rule): string => "{$this->name()}.{$rule}", array_keys($this->messages)), $this->messages);
+    }
+
+    /** @internal */
+    public function refuseRepeated(string $attribute, mixed $value, Closure $fail): void
+    {
+        $fail($this->refusal(RuleKind::Distinct));
     }
 
     /** @param AnyRule $rule */

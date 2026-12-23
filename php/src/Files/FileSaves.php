@@ -6,11 +6,14 @@ namespace Halogen\Files;
 
 use Closure;
 use Halogen\Action\BoundAction;
-use Halogen\Action\Input;
-use Halogen\Eloquent\Column;
 use Halogen\Form\Field;
+use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
+use Halogen\Form\ItemForm;
+use Halogen\Form\ListField;
 use Halogen\Http\Catalog;
+use Halogen\Http\RelatedItems;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Contracts\Support\Arrayable;
@@ -30,22 +33,25 @@ use Throwable;
  */
 final readonly class FileSaves
 {
-    public function __construct(private Uploads $uploads, private PanelResources $resources, private Factory $validator) {}
+    public function __construct(private Uploads $uploads, private PanelResources $resources, private RelatedItems $related, private Factory $validator) {}
 
     /**
      * What is wrong with a value that the browser sent. It may name a file that the record holds in this field, and else
      * only an upload of the user's own that passes the field's rules.
      *
      * @param  Resource<*>  $resource
+     * @param  string  $place  Where the field is in the form.
+     * @param  list<string>  $held
      */
-    public function problem(Resource $resource, FileUpload $field, mixed $value, ?Model $record, ?BoundAction $action = null): ?string
+    public function problem(Resource $resource, Field&HoldsFiles $field, string $place, mixed $value, array $held, ?BoundAction $action = null): ?string
     {
-        $held = $this->held($field, $record);
-        foreach (is_array($value) ? $value : [$value] as $item) {
-            if (in_array($item, $held, true)) {
+        // A list may hold what is no file at all, and an editor's text is no file's name.
+        $files = $field instanceof FileUpload ? array_values(is_array($value) ? $value : [$value]) : $field->filesIn($value);
+        foreach ($files as $file) {
+            if (in_array($file, $held, true)) {
                 continue;
             }
-            $upload = is_string($item) ? $this->uploads->waiting($item, Uploads::target($resource->slug(), $field->name(), $action)) : null;
+            $upload = is_string($file) && $field->takesFiles() ? $this->uploads->waiting($file, Uploads::target($resource->slug(), $place, $action)) : null;
             if ($upload === null) {
                 return $this->refusal($field);
             }
@@ -56,6 +62,18 @@ final readonly class FileSaves
         }
 
         return null;
+    }
+
+    /**
+     * The files that the browser may send back, by the field's place: the record's, or those that a new one starts with. An
+     * item keeps those of any of the list's, since the user moves and copies them.
+     *
+     * @param  list<Field>  $fields
+     * @return array<string, list<string>>
+     */
+    public function held(array $fields, ?Model $record): array
+    {
+        return array_map(fn (array $names): array => array_map(strval(...), array_keys($names)), $this->namesHeld($fields, $record));
     }
 
     /**
@@ -75,21 +93,36 @@ final readonly class FileSaves
         $record->getConnection()->afterRollBack(function () use (&$stored): void {
             self::discard($stored);
         });
-        foreach ($fields as $field) {
-            if (! $field instanceof FileUpload || ! array_key_exists($field->name(), $attributes)) {
-                continue;
+        /** @var list<WaitingUpload> $taken */
+        $taken = [];
+        $written = array_values(array_filter($fields, fn (Field $field): bool => array_key_exists($field->name(), $attributes)));
+        $held = $this->namesHeld($written, $record);
+        $attributes = FormTree::map($written, $attributes, function (FieldAt $at) use ($resource, $held, &$stored, &$taken): array {
+            return $this->take($resource, $at, $held[$at->place] ?? [], null, $stored, $taken);
+        });
+        $kept = self::filesOf($written, $attributes);
+        $record->getConnection()->afterCommit(function () use (&$taken, $written, $held, $kept): void {
+            self::release($taken);
+            foreach (FormTree::declared($written) as $place => $field) {
+                if ($field instanceof HoldsFiles) {
+                    $this->forget($field, array_diff(array_map(strval(...), array_keys($held[$place] ?? [])), $kept[$place] ?? []));
+                }
             }
-            $held = $this->held($field, $record);
-            [$values, $taken] = $this->take(Uploads::target($resource->slug(), $field->name()), $field, $attributes[$field->name()], $held, self::namesOf($field->names, $held, $record), $stored);
-            $attributes = [...$attributes, ...$values];
-            $paths = FileUpload::paths($values[$field->name()]);
-            $record->getConnection()->afterCommit(function () use ($taken, $field, $held, $paths): void {
-                self::release($taken);
-                $this->forget($field, array_diff($held, $paths));
-            });
-        }
+        });
 
         return $attributes;
+    }
+
+    /**
+     * The values without the files that they name, for a form that can take none of a record's.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    public static function withoutFiles(array $fields, array $values): array
+    {
+        return FormTree::map($fields, $values, fn (FieldAt $at): array => $at->field instanceof HoldsFiles ? [$at->field->name() => $at->field->withFiles($at->value, [])] : []);
     }
 
     /**
@@ -117,14 +150,10 @@ final readonly class FileSaves
             self::discard($stored);
         });
         try {
-            foreach ($fields as $field) {
-                if ($field instanceof FileUpload && array_key_exists($field->name(), $values)) {
-                    [$written, $uploads] = $this->take(Uploads::target($resource->slug(), $field->name(), $action), $field, $values[$field->name()], $this->held($field, null), [], $stored);
-                    $values = [...$values, ...$written];
-                    array_push($taken, ...$uploads);
-                }
-            }
-            $result = $run($values);
+            $held = $this->namesHeld($fields, null);
+            $result = $run(FormTree::map($fields, $values, function (FieldAt $at) use ($resource, $action, $held, &$stored, &$taken): array {
+                return $this->take($resource, $at, $held[$at->place] ?? [], $action, $stored, $taken);
+            }));
         } catch (Throwable $failure) {
             if ($transaction === null) {
                 self::discard($stored);
@@ -140,39 +169,45 @@ final readonly class FileSaves
     /**
      * Stores the uploads that the field's value names, among the paths that it keeps.
      *
-     * @param  list<string>  $held
-     * @param  array<string, string>  $names  Those of the held files, by path.
+     * @param  Resource<*>  $resource
+     * @param  array<string, string|null>  $held  The name of each file that the field holds, by path.
      * @param  list<array{FileStorage, string}>  $stored  Takes each file before it is written, so that a write that fails leaves none.
-     * @return array{array<string, mixed>, list<WaitingUpload>} The values of the field's columns, and the uploads that they took.
+     * @param  list<WaitingUpload>  $taken
+     * @return array<string, mixed> The values of the field's columns.
      *
      * @param-out list<array{FileStorage, string}> $stored
+     * @param-out list<WaitingUpload> $taken
      */
-    private function take(string $target, FileUpload $field, mixed $value, array $held, array $names, array &$stored): array
+    private function take(Resource $resource, FieldAt $at, array $held, ?BoundAction $action, array &$stored, array &$taken): array
     {
-        $kept = $taken = [];
-        foreach (FileUpload::paths($value) as $item) {
-            if (in_array($item, $held, true)) {
-                $kept[$item] = $names[$item] ?? null;
+        $field = $at->field;
+        if (! $field instanceof HoldsFiles) {
+            return [];
+        }
+        $paths = $names = [];
+        foreach ($field->filesIn($at->value) as $file) {
+            if (array_key_exists($file, $held)) {
+                [$paths[$file], $names[$file]] = [$file, $held[$file]];
 
                 continue;
             }
-            $upload = $this->uploads->waiting($item, $target) ?? throw ValidationException::withMessages([$field->name() => $this->refusal($field)]);
-            $file = $upload->file();
-            $path = FileName::stored($field->directoryOfFiles(), $file, $field->nameFor($upload->name));
+            $upload = $this->uploads->waiting($file, Uploads::target($resource->slug(), $at->place, $action))
+                ?? throw ValidationException::withMessages([$at->path => $this->refusal($field)]);
+            $content = $upload->file();
+            $path = FileName::stored($field->directoryOfFiles(), $content, $field->nameFor($upload->name));
             $stored[] = [$field->storage(), $path];
-            if ($field->storage()->disk()->putFileAs(dirname($path) === '.' ? '' : dirname($path), $file, basename($path), $field->storage()->visibility()) === false) {
+            if ($field->storage()->disk()->putFileAs(dirname($path) === '.' ? '' : dirname($path), $content, basename($path), $field->storage()->visibility()) === false) {
                 throw new RuntimeException("A file could not be written to the disk [{$field->storage()->name()}].");
             }
-            $kept[$path] = $upload->name;
+            [$paths[$file], $names[$path]] = [$path, $upload->name];
             $taken[] = $upload;
         }
-        $paths = array_map(strval(...), array_keys($kept));
-        $values = [$field->name() => $field->isList() ? $paths : $paths[0] ?? null];
-        if ($field->names !== null) {
-            $values[$field->names->name()] = $field->isList() ? array_filter($kept, is_string(...)) : ($paths === [] ? null : $kept[$paths[0]]);
+        $values = [$field->name() => $field->withFiles($at->value, $paths)];
+        if ($field instanceof FileUpload && $field->names !== null) {
+            $values[$field->names->name()] = $field->isList() ? array_filter($names, is_string(...)) : array_values($names)[0] ?? null;
         }
 
-        return [$values, $taken];
+        return $values;
     }
 
     /** @param list<array{FileStorage, string}> $stored */
@@ -198,12 +233,15 @@ final readonly class FileSaves
      */
     public function delete(Resource $resource, Model $record): void
     {
-        foreach ($resource->resolveForm()->fields as $field) {
-            if ($field instanceof FileUpload && ! $field->keepsFilesOfDeletedRecord) {
-                $held = $this->held($field, $record);
-                $record->getConnection()->afterCommit(fn () => $this->forget($field, $held));
+        $fields = $resource->resolveForm()->fields;
+        $held = $this->held($fields, $record);
+        $record->getConnection()->afterCommit(function () use ($fields, $held): void {
+            foreach (FormTree::declared($fields) as $place => $field) {
+                if ($field instanceof HoldsFiles && ! $field->keepsFilesOfDeletedRecord) {
+                    $this->forget($field, $held[$place] ?? []);
+                }
             }
-        }
+        });
     }
 
     /**
@@ -211,7 +249,7 @@ final readonly class FileSaves
      *
      * @param  array<string>  $paths
      */
-    private function forget(FileUpload $field, array $paths): void
+    private function forget(HoldsFiles $field, array $paths): void
     {
         foreach ($paths as $path) {
             if (FileName::isStored($field->directoryOfFiles(), $path)) {
@@ -225,12 +263,10 @@ final readonly class FileSaves
     private function isHeld(FileStorage $storage, string $token): bool
     {
         foreach ($this->resources->all() as $resource) {
-            foreach ($resource->resolveForm()->fields as $field) {
-                if ($field instanceof FileUpload && $field->storage()->name() === $storage->name()) {
-                    $model = new ($resource->model());
-                    if ($model->newQueryWithoutScopes()->whereLike($model->qualifyColumn($field->name()), "%{$token}%", caseSensitive: true)->exists()) {
-                        return true;
-                    }
+            foreach ($this->columnsOfFiles($resource->resolveForm()->fields, $storage) as [$model, $column]) {
+                $record = new $model;
+                if ($record->newQueryWithoutScopes()->whereLike($record->qualifyColumn($column), "%{$token}%", caseSensitive: true)->exists()) {
+                    return true;
                 }
             }
         }
@@ -238,13 +274,71 @@ final readonly class FileSaves
         return false;
     }
 
-    /** @return list<string> The paths that the browser may send back: the record's, or those that a new one starts with. */
-    private function held(FileUpload $field, ?Model $record): array
+    /**
+     * The columns that hold a disk's files. A list in a column holds its items' there too.
+     *
+     * @param  list<Field>  $fields
+     * @return list<array{class-string<Model>, string}>
+     */
+    private function columnsOfFiles(array $fields, FileStorage $storage): array
     {
-        return FileUpload::paths($record?->exists === true ? $record->getAttribute($field->name()) : $field->defaults()[$field->name()] ?? null);
+        $columns = [];
+        foreach ($fields as $field) {
+            $inner = $field instanceof ListField ? array_merge([], ...array_map(fn (ItemForm $form): array => $form->form->fields, $field->itemForms())) : [];
+            if ($field instanceof ListField && ! $field->isJson()) {
+                $columns = [...$columns, ...$this->columnsOfFiles($inner, $storage)];
+
+                continue;
+            }
+            $holds = fn (Field $one): bool => $one instanceof HoldsFiles && $one->storage()->name() === $storage->name();
+            $model = $field->column->model();
+            if (is_a($model, Model::class, true) && ($holds($field) || array_any(iterator_to_array(FormTree::declared($inner)), $holds))) {
+                $columns[] = [$model, $field->name()];
+            }
+        }
+
+        return $columns;
     }
 
-    private function refusal(FileUpload $field): string
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, array<string, string|null>> The name of each file by its path, by the field's place.
+     */
+    private function namesHeld(array $fields, ?Model $record): array
+    {
+        $values = $record?->exists === true
+            ? $this->related->stored($record, $fields)
+            : array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields));
+        $held = [];
+        foreach (FormTree::values($fields, $values, isWhole: true) as $at) {
+            if ($at->field instanceof HoldsFiles) {
+                $paths = $at->field->filesIn($at->value);
+                $names = $at->field instanceof FileUpload && $at->field->names !== null ? self::namesOf($at->values[$at->field->names->name()] ?? null, $paths) : [];
+                $held[$at->place] = ($held[$at->place] ?? []) + array_combine($paths, array_map(fn (string $path): ?string => $names[$path] ?? null, $paths));
+            }
+        }
+
+        return $held;
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, list<string>> By the field's place.
+     */
+    private static function filesOf(array $fields, array $values): array
+    {
+        $files = [];
+        foreach (FormTree::values($fields, $values, isWhole: true) as $at) {
+            if ($at->field instanceof HoldsFiles) {
+                $files[$at->place] = [...$files[$at->place] ?? [], ...$at->field->filesIn($at->value)];
+            }
+        }
+
+        return $files;
+    }
+
+    private function refusal(Field $field): string
     {
         return Catalog::current()->message('validation.in', ['attribute' => $field->attribute()]);
     }
@@ -252,13 +346,11 @@ final readonly class FileSaves
     /**
      * The names that the record keeps of its files. The files of a list have theirs by path.
      *
-     * @param  Column<Model|Input, mixed>|null  $column
      * @param  list<string>  $paths
      * @return array<string, string>
      */
-    public static function namesOf(?Column $column, array $paths, Model $record): array
+    public static function namesOf(mixed $names, array $paths): array
     {
-        $names = $column === null ? null : $record->getAttribute($column->name());
         $names = $names instanceof Arrayable ? $names->toArray() : $names;
         if (is_string($names)) {
             return $paths === [] ? [] : [$paths[0] => $names];

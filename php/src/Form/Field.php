@@ -59,7 +59,8 @@ abstract class Field
 
     private bool $isReadOnly = false;
 
-    private bool $isLocked = false;
+    /** @internal */
+    public private(set) bool $isLocked = false;
 
     private bool $isDehydratedWhenHidden = false;
 

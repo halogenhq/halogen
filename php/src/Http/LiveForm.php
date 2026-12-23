@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Form\Field;
+use Halogen\Form\FormLevel;
 use Halogen\Form\FormState;
+use Halogen\Form\ListField;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 /**
  * Runs what a live field does to the others.
@@ -30,15 +33,16 @@ final readonly class LiveForm
      */
     public function answer(Request $request, Resource $resource, array $seen, Operation $operation): JsonResponse
     {
-        $request->validate(['field' => 'required|string']);
-        $fields = $this->shown($seen, $operation);
-        $field = $fields[$request->string('field')->value()] ?? null;
-        $hook = $field?->afterStateUpdated;
-        abort_if($field === null || $hook === null, 404);
-        if (! $field->writesOn($operation)) {
+        $request->validate(['field' => 'required|string', 'state' => 'array']);
+        /** @var array<string, mixed> $values */
+        $values = $request->array('state');
+        [$chain, $levels] = $this->find($seen, $values, $request->string('field')->value(), $operation);
+        $hook = $chain === [] ? null : $chain[count($chain) - 1]->afterStateUpdated;
+        abort_if($levels === [] || $hook === null, 404);
+        if (array_any($chain, fn (Field $field): bool => ! $field->writesOn($operation))) {
             throw new AuthorizationException;
         }
-        $state = $this->state($request, $resource, $seen, $operation);
+        $state = new FormState($operation, $this->form, $resource, $levels);
         $hook($state);
 
         return response()->json($state->patch());
@@ -53,21 +57,55 @@ final readonly class LiveForm
     public function state(Request $request, Resource $resource, array $seen, Operation $operation): FormState
     {
         $request->validate(['state' => 'array']);
-        $fields = $this->shown($seen, $operation);
         /** @var array<string, mixed> $values */
         $values = $request->array('state');
 
-        return new FormState($operation, $this->form, $resource, $fields, array_intersect_key($values, $fields));
+        return new FormState($operation, $this->form, $resource, [$this->level($seen, $values, $operation)]);
+    }
+
+    /**
+     * The field at a path, as in `speakers.0.name`, after the lists that hold it, and the levels that its hook reads.
+     *
+     * @param  list<Field>  $seen
+     * @param  array<string, mixed>  $values
+     * @param  class-string|null  $item
+     * @return array{list<Field>, list<FormLevel>}
+     */
+    private function find(array $seen, array $values, string $asked, Operation $operation, string $path = '', ?string $item = null): array
+    {
+        $level = $this->level($seen, $values, $operation, $path, $item);
+        foreach ($level->fields as $name => $field) {
+            if ($name === $asked) {
+                return [[$field], [$level]];
+            }
+            $items = $level->values[$name] ?? null;
+            if (! $field instanceof ListField || ! is_array($items) || ! str_starts_with($asked, "{$name}.")) {
+                continue;
+            }
+            $index = Str::before(substr($asked, strlen($name) + 1), '.');
+            $held = $items[$index] ?? null;
+            $form = $field->itemForm($held);
+            $under = $form?->path($name, $index) ?? '';
+            if ($form !== null && is_array($held) && str_starts_with($asked, $under)) {
+                [$chain, $levels] = $this->find($form->fields, $form->values($held), substr($asked, strlen($under)), $operation, $path.$under, $form->class);
+
+                return $chain === [] ? [[], []] : [[$field, ...$chain], [...$levels, $level]];
+            }
+        }
+
+        return [[], []];
     }
 
     /**
      * @param  list<Field>  $seen
-     * @return array<string, Field>
+     * @param  array<string, mixed>  $values
+     * @param  class-string|null  $item
      */
-    private function shown(array $seen, Operation $operation): array
+    private function level(array $seen, array $values, Operation $operation, string $path = '', ?string $item = null): FormLevel
     {
         $shown = array_filter($seen, fn (Field $field): bool => $field->showsOn($operation));
+        $fields = array_combine(array_map(fn (Field $field): string => $field->name(), $shown), $shown);
 
-        return array_combine(array_map(fn (Field $field): string => $field->name(), $shown), $shown);
+        return new FormLevel($fields, array_intersect_key($values, $fields), $path, $item);
     }
 }

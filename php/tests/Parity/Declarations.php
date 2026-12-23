@@ -123,6 +123,8 @@ final class Declarations
                 ]),
             ],
             ...Layouts::forms(),
+            ...Lists::forms(),
+            ...Editors::forms(),
             'select' => [
                 Form::make([
                     Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),

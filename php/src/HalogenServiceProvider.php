@@ -11,6 +11,7 @@ use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -27,6 +28,8 @@ final class HalogenServiceProvider extends ServiceProvider
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
         // A field trims its own text, unless it says otherwise.
+        // A stored block's empty text isn't null, which its class may refuse.
+        ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
             $this->commands([ActionMakeCommand::class, InstallCommand::class, PruneCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
@@ -36,8 +39,13 @@ final class HalogenServiceProvider extends ServiceProvider
 
     private function takesForm(Request $request): bool
     {
+        return $this->isNamed($request, 'halogen.*.store', 'halogen.*.update', 'halogen.*-action', 'halogen.*.form-state', 'halogen.*.block-preview');
+    }
+
+    private function isNamed(Request $request, string ...$names): bool
+    {
         try {
-            return $this->app->make(Router::class)->getRoutes()->match($request)->named('halogen.*.store', 'halogen.*.update', 'halogen.*-action', 'halogen.*.form-state');
+            return $this->app->make(Router::class)->getRoutes()->match($request)->named(...$names);
         } catch (HttpExceptionInterface) {
             return false;
         }

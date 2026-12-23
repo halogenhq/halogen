@@ -8,8 +8,10 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\FooterAction;
 use Halogen\Action\InputClass;
 use Halogen\Action\ReplicateAction;
+use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
 use Halogen\Http\ActionForm;
@@ -121,10 +123,10 @@ final readonly class ActionController
         $found = $this->find($record);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $own = $bound->own();
-        // A modal takes new files alone, so it starts from none.
         $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload));
         $fill = $this->fill($request, $bound, $found);
-        $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
+        // A modal takes new files alone, so it starts from none.
+        $values = $fill === null ? [] : FileSaves::withoutFiles($fields, $this->values->hydrate($found, $fields, $fill));
 
         $footers = $bound->footers === [] ? null : $states->of($this->resource, $bound->footers, $found);
 
@@ -202,12 +204,12 @@ final readonly class ActionController
 
     private function offered(Request $request, FieldOptions $options, BoundAction $bound, string $name): JsonResponse
     {
-        $field = array_find($this->form->fields($this->resource, $bound), fn (Field $one): bool => $one->name() === $name) ?? abort(404);
-        if (! $field->writesOn(Operation::Create)) {
+        $chain = FormTree::chain($this->form->fields($this->resource, $bound), $name) ?: abort(404);
+        if (array_any($chain, fn (Field $field): bool => ! $field->writesOn(Operation::Create))) {
             throw new AuthorizationException;
         }
 
-        return $options->answer($request, $field);
+        return $options->answer($request, $chain[count($chain) - 1]);
     }
 
     private function find(string $key): Model

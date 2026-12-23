@@ -70,6 +70,12 @@ final class Form
         return $this;
     }
 
+    /** @internal How many components it lays out, those of a layout as one. */
+    public function count(): int
+    {
+        return count($this->components);
+    }
+
     /**
      * Those that its layouts hold too, each before what it holds.
      *

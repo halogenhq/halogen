@@ -9,11 +9,14 @@ use Halogen\Entries\Infolist;
 use Halogen\Form\ShownForm;
 use Halogen\Http\ListTables;
 use Halogen\Http\ResourceSchema;
+use Halogen\Panel;
+use Halogen\PanelDefinition;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\PhoneFormat;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
 use Halogen\Tests\Parity\Post;
@@ -22,6 +25,8 @@ use Halogen\Tests\TestCase;
 use function Halogen\Form\field;
 
 uses(TestCase::class);
+
+beforeEach(fn () => app()->instance(PanelDefinition::class, Panel::make('forge')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()));
 
 /**
  * What the builders give each case of a corpus file, after its accepted differences.

@@ -8,6 +8,7 @@ use BackedEnum;
 use Closure;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -68,10 +69,18 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 
     private bool $isLink = false;
 
+    /** @var array{class-string<Model>, string}|null The model whose records the field offers without a relation, and its title. */
+    private ?array $offered = null;
+
+    private bool $hasDistinctSiblingOptions = false;
+
     /** @var array<string, mixed> */
     private array $pivotData = [];
 
     private ?OptionModals $modals = null;
+
+    // What an item of a join row's holds its related record's key under.
+    private ?string $rowKey = null;
 
     private ?Field $pair = null;
 
@@ -128,6 +137,28 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     }
 
     /**
+     * Offers the records of a model that the user lists in their own resource, by the title, for a value that no relation
+     * reads, such as an action's or an item's:
+     *
+     *     Select::records($story->post_id, Post::class, fn (Columns $post) => $post->title)
+     *
+     * @template T of Model
+     *
+     * @param  Column<Model|Input, string|int|null>  $column
+     * @param  class-string<T>  $model
+     * @param  Closure(Columns<T>): Column<T, mixed>  $title
+     * @return self<T>
+     */
+    public static function records(Column $column, string $model, Closure $title): self
+    {
+        /** @var self<T> $field */
+        $field = new self($column);
+        $field->offered = [$model, $title(new Columns($model))->name()];
+
+        return $field;
+    }
+
+    /**
      * Chooses several related records, whose rows of the join table a write adds and removes.
      *
      * @template T of Model
@@ -141,6 +172,21 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         $field = new self($title);
         $field->isLink = true;
         $field->isMultiple = true;
+
+        return $field;
+    }
+
+    /**
+     * @internal The related record of one row of a join table.
+     *
+     * @param  RelatedColumn<*, mixed>  $title
+     * @return self<Model>
+     */
+    public static function ofJoinRow(RelatedColumn $title): self
+    {
+        /** @var self<Model> $field */
+        $field = new self($title);
+        $field->rowKey = $title->keyName();
 
         return $field;
     }
@@ -241,6 +287,14 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
         return $this;
     }
 
+    /** Disables the options that another item of the list chose, and refuses one that an earlier item has. */
+    public function distinctSiblingOptions(): static
+    {
+        $this->hasDistinctSiblingOptions = true;
+
+        return $this->distinct();
+    }
+
     /** @param array<string, mixed> $values What each row of the join table holds, of those that a write adds and keeps. */
     public function pivotData(array $values): static
     {
@@ -335,7 +389,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     public function accepts(): array
     {
         return match (true) {
-            $this->isRelationship() => [ValueKind::Text],
+            $this->column instanceof RelatedColumn => [ValueKind::Text],
             $this->isMultiple => [ValueKind::Json],
             $this->isBoolean => [ValueKind::Boolean],
             $this->codes !== null => [ValueKind::Text],
@@ -348,6 +402,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     {
         return match (true) {
             ! $this->column instanceof RelatedColumn => parent::name(),
+            $this->rowKey !== null => $this->rowKey,
             $this->isLink => $this->column->relation(),
             default => $this->column->belongsTo()->getForeignKeyName(),
         };
@@ -355,7 +410,11 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
 
     public function relatedRecords(?string $type = null): ?OfferedRecords
     {
-        return $this->column instanceof RelatedColumn ? OfferedRecords::of($this->column, $this->settings()) : null;
+        return match (true) {
+            $this->column instanceof RelatedColumn => OfferedRecords::of($this->column, $this->settings()),
+            $this->offered !== null => new OfferedRecords($this->offered[0], (new $this->offered[0])->getKeyName(), $this->offered[1], $this->settings()),
+            default => null,
+        };
     }
 
     public function link(): ?Link
@@ -387,6 +446,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
             boolean: $this->isBoolean ?: Absent::Property,
             createOptionForm: $this->modals->createOptionForm ?? Absent::Property,
             disabledOptions: $this->codes === null ? $this->shownDisabled() : Absent::Property,
+            distinctSiblingOptions: $this->hasDistinctSiblingOptions ?: Absent::Property,
             editOptionForm: $this->modals->editOptionForm ?? Absent::Property,
             emptyMessage: $this->emptyMessage ?? Absent::Property,
             maxItems: $this->maxItems ?? Absent::Property,
@@ -474,7 +534,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     /** @internal */
     public function isRelationship(): bool
     {
-        return $this->column instanceof RelatedColumn;
+        return $this->column instanceof RelatedColumn || $this->offered !== null;
     }
 
     protected function isMultiple(): bool
@@ -485,7 +545,7 @@ final class Select extends Field implements ChoosesRecords, OpensRecords
     private function shownRelationship(): Relationship|Absent
     {
         return ! $this->isRelationship() ? Absent::Property : new Relationship(
-            titleAttribute: $this->column->name(),
+            titleAttribute: $this->offered[1] ?? $this->column->name(),
             ignoreRecord: $this->settings()->ignoresRecord ?: Absent::Property,
             preload: $this->isPreloaded ?: Absent::Property,
         );

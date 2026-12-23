@@ -29,6 +29,9 @@ use Illuminate\Support\Carbon;
  * @property int $author_id
  * @property string|null $accent_color
  * @property string|null $content
+ * @property string $body
+ * @property list<array<string, mixed>> $credits
+ * @property list<array<string, mixed>> $blocks
  * @property string|null $icon
  * @property string|null $newsletter_at
  * @property string|null $cover
@@ -51,6 +54,8 @@ final class Post extends Model
     {
         return [
             'tags' => 'array',
+            'credits' => 'array',
+            'blocks' => 'array',
             'published' => 'boolean',
             'featured' => 'boolean',
             'sponsored' => 'boolean',
