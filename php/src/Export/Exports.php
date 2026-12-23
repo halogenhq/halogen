@@ -16,6 +16,7 @@ use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordValues;
 use Halogen\Http\ResourceAccess;
+use Halogen\I18n\Translations;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Table\Column;
@@ -61,7 +62,7 @@ final readonly class Exports
     {
         $table = $this->tables->of($resource);
         $list = $this->asked($resource, $table, $asked);
-        $sorts = array_merge([], ...array_map(fn ($level): array => $table->sortOf($level->name), $list->sort));
+        $sorts = array_merge([], ...array_map(fn ($level): array => $table->sortOf($level->name, $list->locale), $list->sort));
         $query = $this->matching($resource, $table, $list, $asked);
         ListRecords::load($resource, $query, array_filter($sorts, fn ($column): bool => $column instanceof Aggregate));
         ListRecords::sorted($resource, $query, $table, $list);
@@ -94,12 +95,13 @@ final readonly class Exports
         $matching = $this->matching($resource, $table, $this->asked($resource, $table, $asked), $asked);
         $sources = [];
         foreach ($sheet->columns as $column) {
-            $sources[$column->name] = $column->source();
+            $sources[$column->name] = $column->translated() === null ? $column->source() : null;
         }
         /** @var array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed> $sources */
         $sources = array_filter($sources);
         ListRecords::load($resource, $matching, $sources);
         $options = TransferOptions::input($exporter->options, $asked->options);
+        $translations = Translations::current();
         $text = new CellText($timezone, $options);
         foreach (array_chunk($keys, self::CHUNK) as $chunk) {
             $records = (clone $matching)->whereKey($chunk)->get();
@@ -115,6 +117,7 @@ final readonly class Exports
                 $values = $this->values->read($record, $sources);
                 yield array_map(fn (SheetColumn $column): Cell => match (true) {
                     $column->shown !== null && ! $this->shows($resource, $column->shown, $record) => new Cell(''),
+                    $column->translated() !== null => $text->of($column, $translations->in($record, $column->translated(), (string) $column->locale)),
                     $column->own?->state !== null => $text->of($column, $this->values->computed(($column->own->state)($record, $options))),
                     default => $text->of($column, $values[$column->name] ?? null),
                 }, $sheet->columns);
@@ -161,7 +164,7 @@ final readonly class Exports
         $page = Request::create("/?{$asked->query}");
 
         return $resource instanceof ManagedResource
-            ? Request::create('/?'.Arr::query(Arr::wrap($page->query->all()[$resource->registered->name] ?? [])))
+            ? Request::create('/?'.Arr::query([...Arr::wrap($page->query->all()[$resource->registered->name] ?? []), ...Arr::only($page->query->all(), 'locale')]))
             : $page;
     }
 

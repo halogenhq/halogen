@@ -36,8 +36,8 @@ final readonly class ReservedSlug implements ValidationRule
             // The panel's own pages are elsewhere.
             return false;
         }
-        $registration = $panel->tenancy->registration;
+        $registration = $panel->tenancy->registration === null ? null : app()->make($panel->tenancy->registration);
 
-        return in_array(Str::lower($slug), [...PanelResources::RESERVED, 'new', 'manifest.webmanifest', ...($registration === null ? [] : [app($registration)->slug()])], true);
+        return in_array(Str::lower($slug), [...PanelResources::RESERVED, 'new', 'manifest.webmanifest', ...($registration === null ? [] : [$registration->slug()])], true);
     }
 }

@@ -1945,6 +1945,9 @@ final class Declarations
         }
         foreach ($list->itemForms() as $item) {
             $here = $item->block === null ? $at : "{$at} [{$item->block}]";
+            foreach (array_filter($item->form->fields, fn (Field $field): bool => $field->isTranslatable()) as $field) {
+                $this->problems[] = "{$here}: [{$field->name()}] is translatable(), which only a field of the form itself is.";
+            }
             $this->form($here, $related, $item->form, isItem: true);
             foreach ($item->form->fields as $field) {
                 $of = "{$here}: ".self::kindOf($field);
@@ -2324,7 +2327,7 @@ final class Declarations
     private function nullability(string $at, Model $model, Field $field): void
     {
         $column = $this->tables === null ? null : $this->columnsOf($model)[$field->name()] ?? null;
-        if ($column !== null && ! $column['nullable'] && $field->mayWriteNull()) {
+        if ($column !== null && ! $column['nullable'] && ! $field->isTranslatable() && $field->mayWriteNull()) {
             $this->problems[] = "{$at} may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.";
         }
     }

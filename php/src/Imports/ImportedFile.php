@@ -82,7 +82,7 @@ final readonly class ImportedFile
                 : array_find_key($folded, fn (string $title): bool => in_array($title, $column->titles(), true));
             if (is_int($at)) {
                 $positions[$column->name] = $at;
-            } elseif ($column->column->isMappingRequired) {
+            } elseif ($column->isRequired()) {
                 $missing["mapping.{$column->name}"] = $column->required();
             }
         }

@@ -13,6 +13,7 @@ use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\PanelActionsPage;
 use Halogen\I18n\Catalogs;
+use Halogen\I18n\TranslationProblems;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
@@ -46,6 +47,9 @@ final class PanelResources
     /** @var array<string, \Halogen\Resource<Model>> Those that a URL keeps to one record's. */
     private array $bound = [];
 
+    /** @var array<string, self> */
+    private array $others = [];
+
     public function __construct(
         private readonly PanelDefinition $panel,
         private readonly CurrentTenant $tenant,
@@ -55,11 +59,13 @@ final class PanelResources
         Catalogs $catalogs,
         TransferProblems $transfers,
         TenancyProblems $tenancy,
+        TranslationProblems $translations,
+        bool $checks = true,
     ) {
         $this->resources = self::build($panel, $container);
-        if (config()->boolean('app.debug')) {
+        if ($checks && config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...$transfers->declared($panel, $this->resources), ...$tenancy->problems()], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...$transfers->declared($panel, $this->resources), ...$tenancy->problems(), ...$translations->problems($this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
         }
     }
 
@@ -139,9 +145,7 @@ final class PanelResources
         }
         $actions = $panel->tenancy->hasMenu ? $panel->tenancy->menuActions() : [];
         if ($actions !== []) {
-            /** @var class-string $name As `get()` takes one. */
-            $name = self::TENANT_MENU;
-            $resources[$name] = new PageResource(new PanelActionsPage('tenant-menu', $panel->access, $actions));
+            $resources[self::TENANT_MENU] = new PageResource(new PanelActionsPage('tenant-menu', $panel->access, $actions));
         }
 
         return $resources;
@@ -239,6 +243,21 @@ final class PanelResources
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() !== null);
     }
 
+    /** Those of the panel, or of another one that a link leads to. */
+    public static function of(?string $panel): self
+    {
+        if ($panel === null || CurrentPanel::is($panel)) {
+            return app(self::class);
+        }
+        $made = fn (): self => app()->make(self::class, ['panel' => app(Panels::class)->get($panel), 'checks' => false]);
+        if (CurrentPanel::id() === null) {
+            return $made();
+        }
+        $current = app(self::class);
+
+        return $current->others[$panel] ??= $made();
+    }
+
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
@@ -331,6 +350,8 @@ final class PanelResources
     private function route(string $name, array $parameters = [], bool $isAbsolute = false): string
     {
         $tenant = $this->tenant->get();
+        // Another panel may have none, or others.
+        $tenant = $this->panel->tenant !== null && $tenant instanceof $this->panel->tenant ? $tenant : null;
 
         return route("halogen.{$this->panel->id}.{$name}", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...$parameters], $isAbsolute);
     }

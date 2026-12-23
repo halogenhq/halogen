@@ -146,6 +146,8 @@ final readonly class RecordEntries
     private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
     {
         $values = $urls = $icons = [];
+        $names = array_values(array_map(fn (Entry $entry): string => $entry->name(), array_filter($entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable)));
+        [$held, $locales] = $record === null ? [$held, []] : $this->values->translated($record, $names, $held);
         foreach ($entries as $entry) {
             $source = $entry->column;
             $value = match (true) {
@@ -168,6 +170,10 @@ final readonly class RecordEntries
             if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
                 $urls[$entry->name()] = $url;
             }
+        }
+
+        if ($locales !== []) {
+            $values['$locales'] = $locales;
         }
 
         return new EntryStates(new Map($urls), new Map($values), iconNodes: IconDrawings::in($icons) ?? Absent::Property);

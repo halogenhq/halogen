@@ -10,6 +10,8 @@ use Halogen\Form\Layout;
 use Halogen\Form\Shown;
 use Halogen\Form\ShownForm;
 use Halogen\Form\TakesLayoutColumns;
+use Halogen\I18n\Translations;
+use Halogen\Schema\Absent;
 use Halogen\Schema\Infolist as Schema;
 use Halogen\Schema\Map;
 
@@ -59,6 +61,12 @@ final class Infolist
     /** @internal */
     public function toSchema(ShownForm $shown): Schema
     {
-        return new Schema(columns: $this->columns ?? new Map(['default' => 1, 'md' => 2]), components: $shown->draw($this->components));
+        $isTranslatable = array_any($this->entries, fn (Entry $entry): bool => $entry instanceof TextEntry && $entry->isTranslatable && $entry->isSeen($shown));
+
+        return new Schema(
+            columns: $this->columns ?? new Map(['default' => 1, 'md' => 2]),
+            components: $shown->draw($this->components),
+            locales: ($isTranslatable ? Translations::current()->toSchema() : null) ?? Absent::Property,
+        );
     }
 }

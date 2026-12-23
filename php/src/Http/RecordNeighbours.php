@@ -81,7 +81,7 @@ final readonly class RecordNeighbours
     {
         $levels = [];
         foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 $levels[] = [$column, $level->descending];
             }
         }

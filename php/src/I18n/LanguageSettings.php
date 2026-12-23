@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\I18n;
 
 use Closure;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 
 /**
@@ -18,7 +17,6 @@ final class LanguageSettings
     /** @var list<string> Those of the user menu, in order. */
     public array $offered = [];
 
-    /** @var (Closure(Authenticatable, string): void)|null */
     public ?Closure $onChanged = null;
 
     public ?string $formatting = null;

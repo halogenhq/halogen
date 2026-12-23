@@ -309,32 +309,33 @@ abstract class Resource
      *
      * @param  array<string, mixed>  $query
      * @param  Model|null  $parent  The record whose pages a nested resource's go under.
+     * @param  string|null  $panel  The ID of another panel that has the resource.
      */
-    final public static function indexUrl(array $query = [], ?Model $parent = null): string
+    final public static function indexUrl(array $query = [], ?Model $parent = null, ?string $panel = null): string
     {
-        return self::pageUrl('index', query: $query, parent: $parent);
+        return self::pageUrl('index', query: $query, parent: $parent, panel: $panel);
     }
 
     /** @param array<string, mixed> $query What the form starts with goes in `fill`, as in `['fill' => ['post_id' => $post->id]]`. */
-    final public static function createUrl(array $query = [], ?Model $parent = null): string
+    final public static function createUrl(array $query = [], ?Model $parent = null, ?string $panel = null): string
     {
-        return self::pageUrl('create', query: $query, parent: $parent);
+        return self::pageUrl('create', query: $query, parent: $parent, panel: $panel);
     }
 
-    final public static function viewUrl(Model $record): string
+    final public static function viewUrl(Model $record, ?string $panel = null): string
     {
-        return self::pageUrl('show', $record);
+        return self::pageUrl('show', $record, panel: $panel);
     }
 
-    final public static function editUrl(Model $record): string
+    final public static function editUrl(Model $record, ?string $panel = null): string
     {
-        return self::pageUrl('edit', $record);
+        return self::pageUrl('edit', $record, panel: $panel);
     }
 
     /** @param array<string, mixed> $query */
-    private static function pageUrl(string $verb, ?Model $record = null, array $query = [], ?Model $parent = null): string
+    private static function pageUrl(string $verb, ?Model $record = null, array $query = [], ?Model $parent = null, ?string $panel = null): string
     {
-        $resources = app(PanelResources::class);
+        $resources = PanelResources::of($panel);
         $resource = $resources->get(static::class);
 
         return $resources->url($parent === null ? $resource : $resource->under($parent), $verb, $record, $query, isAbsolute: true);

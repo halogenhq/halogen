@@ -212,9 +212,10 @@ final readonly class PanelRoutes
             // It answers for the user's own channel, and refuses a tenant's.
             $router->post('broadcasting/auth', BroadcastingController::class)->name('user.broadcasting.auth');
         }
-        if ($panel->tenancy->registration !== null) {
+        $registration = $panel->tenancy->registration;
+        if ($registration !== null) {
             $this->uploads($router, $panel, 'registration.uploads');
-            $this->page($router, $panel->tenancy->registration, new PageResource($this->container->make($panel->tenancy->registration)), $panel);
+            $this->page($router, $registration, new PageResource($this->container->make($registration)), $panel);
         }
         $gate = $panel->tenancy->billing === null ? [] : [RequireTenantSubscription::class];
         self::underTenant($router, $panel)->middleware([IdentifyTenant::class, ...$panel->tenancy->middleware, ...$gate])->group(function (Router $router) use ($panel): void {

@@ -7,6 +7,7 @@ namespace Halogen\Form;
 use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Entries\Entry;
+use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Component;
 use Halogen\Schema\Form as Schema;
@@ -160,12 +161,14 @@ final class Form
                 }
             }
         }
+        $isTranslatable = array_any($form->fields(), fn (Field $field): bool => $field->isTranslatable());
         $components = $this->draw($form);
         $locked = $form->lockReason === null ? [] : $form->draw([Callout::make($form->lockReason)->status(Status::Warning)]);
 
         return new Schema(
             columns: $this->columns ?? new Map($components === [] ? [] : ['default' => 1, 'md' => 2]),
             components: [...$locked, ...$components],
+            locales: ($isTranslatable ? Translations::current()->toSchema() : null) ?? Absent::Property,
             locked: $locked === [] ? Absent::Property : true,
             maxWidth: $this->maxWidth,
             tableOfContents: $this->tableOfContents,

@@ -26,6 +26,7 @@ use Halogen\Form\Select;
 use Halogen\Form\Step;
 use Halogen\Form\SubmittedForm;
 use Halogen\Form\TextInput;
+use Halogen\I18n\Translations;
 use Halogen\Icons\IconDrawings;
 use Halogen\Resource;
 use Halogen\Schema\FieldBase;
@@ -192,7 +193,7 @@ final readonly class RecordForm
         $fields = array_combine(self::names($seen), $seen);
         /** @var array<string, mixed> $values */
         $values = array_intersect_key($sent, $fields);
-        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $seen), new FormValues($values));
+        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $seen), new FormValues($values, self::names(array_filter($seen, fn (Field $field): bool => $field->isTranslatable())), Translations::current()->first()));
         $shown = array_diff_key($fields, array_flip($states->excluded));
         foreach ($steps as $step) {
             $names = self::names($step->fields());
@@ -248,6 +249,9 @@ final readonly class RecordForm
     public function read(Resource $resource, Field $field, mixed $value, array $values): mixed
     {
         $state = $field->receive($value);
+        if ($field->isTranslatable()) {
+            return is_array($state) ? $state : null;
+        }
         $rules = [...$field->rules(), ...$this->rules->choices($field, new SubmittedForm($values, [], []))];
         if (blank($state) || $this->validator->make([$field->name() => $state], [$field->name() => ['bail', ...$rules]])->fails()) {
             return null;
@@ -270,7 +274,7 @@ final readonly class RecordForm
      */
     public function shown(Resource $resource, Field $field, mixed $value): mixed
     {
-        if ($field->isWriteOnly()) {
+        if ($field->isWriteOnly() || $field->isTranslatable()) {
             return $value;
         }
         $model = $field->column->model();
@@ -317,6 +321,14 @@ final readonly class RecordForm
             }
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
+        $written = [];
+        foreach ($fields as $name => $field) {
+            // A language that the browser leaves out keeps its value, which the rules read.
+            if ($field->isTranslatable() && is_array($sent[$name] ?? null)) {
+                $written[$name] = $sent[$name];
+                $sent[$name] += is_array($stored[$name] ?? null) ? $stored[$name] : [];
+            }
+        }
         $set = new RuleSet;
         $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
@@ -327,7 +339,7 @@ final readonly class RecordForm
         foreach (array_intersect_key($submitted, $set->rules) as $name => $value) {
             $field = $fields[$name];
             if (! $field->isWriteOnly() || ! $field->isLeftBlank($value)) {
-                $values[$name] = $field->storeOrBlank($value);
+                $values[$name] = $field->storeOrBlank(isset($written[$name]) && is_array($value) ? array_intersect_key($value, $written[$name]) : $value);
             }
         }
 

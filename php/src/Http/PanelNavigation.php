@@ -236,9 +236,7 @@ final readonly class PanelNavigation
     public function tenantMenu(Authenticatable $user, Model&Tenant $tenant): TenantMenu
     {
         $settings = $this->panel->tenancy;
-        /** @var class-string $name As `get()` takes one. */
-        $name = PanelResources::TENANT_MENU;
-        $page = $settings->menuActions() === [] ? null : $this->resources->get($name);
+        $page = $settings->menuActions() === [] ? null : $this->resources->get(PanelResources::TENANT_MENU);
         $items = array_values(array_filter(array_map(fn (MenuItem $item): ?MenuItemSchema => $this->menuItem($page, $item, $user), $settings->menuItems)));
         $billing = $settings->billing === null ? null : new MenuItemSchema(Catalog::current()->message('tenancy.menu.billing'), icon: Icon::CreditCard, url: $this->panel->tenantUrl($tenant, $settings->billingSlug, isAbsolute: false));
         [$profile, $registration] = [$this->pageItem($settings->profile), $this->pageItem($settings->registration)];

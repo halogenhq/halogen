@@ -92,6 +92,8 @@ final readonly class UserRuns
         $isCancelled = $batch->cancelled() && ($isOver || ! $hasFailed);
         $ran = $isImport && ! $isOver ? $this->receipts->count($run['id']) / max(1, $run['records']) : self::ran($batch) / max(1, $batch->totalJobs);
 
+        $tenant = $this->tenant->get();
+
         return new QueuedRun(
             route("halogen.{$this->panel->id}.queued-runs.destroy", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), 'run' => $run['id']], absolute: false),
             $run['id'],

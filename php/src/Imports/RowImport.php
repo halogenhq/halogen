@@ -122,7 +122,7 @@ final readonly class RowImport
             $fills[$column->name()] = $fill($options);
         }
         // A blank cell of a new record leaves the value to the form's default.
-        $values = array_filter($values, fn (mixed $value): bool => $value !== null);
+        $values = array_filter(array_map(fn (mixed $value): mixed => is_array($value) ? array_filter($value, fn (mixed $one): bool => $one !== null) : $value, $values), fn (mixed $value): bool => $value !== null && $value !== []);
         $seen = $this->form->fields($resource, null, imported: array_keys([...$values, ...$fills]));
         $names = array_map(fn (Field $field): string => $field->name(), $seen);
         $taken = $this->form->input($resource, $seen, [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))]);
@@ -140,7 +140,7 @@ final readonly class RowImport
      */
     private function values(Resource $resource, Importer $importer, ImportRun $run, array $cells, Input $options): array
     {
-        $values = [];
+        $values = $translated = [];
         foreach ($this->imports->columns($resource, $importer) as $offered) {
             $at = $run->positions[$offered->name] ?? null;
             if ($at === null) {
@@ -150,6 +150,13 @@ final readonly class RowImport
             $text = $cells[$at] ?? '';
             $cast = $column->cast === null ? $text : ($column->cast)($text, $options);
             $text = is_string($cast) ? trim($cast) : '';
+            if ($offered->locale !== null) {
+                if ($text !== '' || ! $column->isBlankIgnored) {
+                    $translated[$offered->field->name()][$offered->locale] = $text === '' ? null : $text;
+                }
+
+                continue;
+            }
             if ($text === '') {
                 if (! $column->isBlankIgnored) {
                     $values[$offered->name] = null;
@@ -162,7 +169,7 @@ final readonly class RowImport
                 : self::value($offered, $text);
         }
 
-        return $values;
+        return [...$values, ...$translated];
     }
 
     private static function value(OfferedColumn $offered, string $text): mixed

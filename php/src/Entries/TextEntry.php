@@ -49,6 +49,9 @@ final class TextEntry extends Entry
 
     private ?FileStorage $storage = null;
 
+    /** @internal */
+    public private(set) bool $isTranslatable = false;
+
     /**
      * Shows a boolean as Yes or No, and the values of a list in a row unless `list()` or `bulleted()` sets each on a line of its own.
      *
@@ -111,6 +114,14 @@ final class TextEntry extends Entry
     public static function avg(RelatedColumn $column): self
     {
         return new self(new Aggregate(AggregateFunction::Avg, $column));
+    }
+
+    /** Shows a translated column in the language that the page's switcher picks. */
+    public function translatable(): self
+    {
+        $this->isTranslatable = true;
+
+        return $this;
     }
 
     public function iconColor(Color|CustomColor $color): self
@@ -211,6 +222,7 @@ final class TextEntry extends Entry
     public function accepts(): array
     {
         return match (true) {
+            $this->isTranslatable => [ValueKind::Json],
             $this->isMarkdown => [ValueKind::Text],
             $this->isHtml => [ValueKind::Text, ValueKind::Json],
             $this->column instanceof Aggregate => [ValueKind::Number],
@@ -228,6 +240,7 @@ final class TextEntry extends Entry
             ...$this->formatProblems(),
             ...($this->isUnwrapped && $this->lineClamp !== null ? ['keeps its text on one line, and lineClamp() takes more: keep one of the two.'] : []),
             ...array_keys(array_filter([
+                'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
                 'has customBlocks(), or a disk of attached images, without html(), which shows them.' => ! $this->isHtml && ($this->customBlocks !== [] || $this->storage !== null),
                 (string) $this->storage?->problem() => $this->storage?->problem() !== null,

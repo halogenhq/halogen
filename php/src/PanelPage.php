@@ -68,10 +68,11 @@ abstract class PanelPage
      * The page's URL in the panel of the request, under its tenant.
      *
      * @param  array<string, mixed>  $query
+     * @param  string|null  $panel  The ID of another panel that has the page.
      */
-    final public static function url(array $query = []): string
+    final public static function url(array $query = [], ?string $panel = null): string
     {
-        $resources = app(PanelResources::class);
+        $resources = PanelResources::of($panel);
 
         return $resources->url($resources->get(static::class), 'index', query: $query, isAbsolute: true);
     }

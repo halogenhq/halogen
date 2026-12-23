@@ -31,6 +31,9 @@ final class TextColumn extends Column
 
     private bool $wraps = false;
 
+    /** @internal */
+    public private(set) bool $isTranslatable = false;
+
     private ?string $placeholder = null;
 
     private mixed $default = null;
@@ -147,8 +150,19 @@ final class TextColumn extends Column
         return $this;
     }
 
+    /** Shows, sorts and searches a translated column in the language that the list's switcher picks. */
+    public function translatable(): self
+    {
+        $this->isTranslatable = true;
+
+        return $this;
+    }
+
     public function accepts(): array
     {
+        if ($this->isTranslatable) {
+            return [ValueKind::Json];
+        }
         if ($this->column instanceof Aggregate) {
             return [ValueKind::Number];
         }
@@ -163,6 +177,7 @@ final class TextColumn extends Column
             ...parent::problems(),
             ...$this->formatProblems(),
             ...array_keys(array_filter([
+                'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
                 'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null && ! $this->linksToRelated,
                 'has urlToRelated(), which only a column of a relation to one record takes.' => $this->linksToRelated && ! ($this->column instanceof RelatedColumn && array_any([BelongsTo::class, HasOne::class], fn (string $kind): bool => is_a($this->column->relationType() ?? '', $kind, true))),
             ])),

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
-use Halogen\Form\HoldsFiles;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
+use Halogen\PanelPage;
 use Halogen\Relations\RelationManagers;
 use Halogen\Table\Lens;
 use Halogen\Table\SelectFilter;
@@ -65,7 +66,7 @@ trait AssertsTenantIsolation
         $model = new ($this->resource->model());
         $known = $model->newQueryWithoutScopes()->pluck($model->getQualifiedKeyName())->all();
         $this->store($values)->assertValid()->assertRedirect();
-        $made = array_values(array_diff($model->newQueryWithoutScopes()->pluck($model->getQualifiedKeyName())->all(), $known));
+        $made = $model->newQueryWithoutScopes()->whereNotIn($model->getQualifiedKeyName(), $known)->pluck($model->getQualifiedKeyName())->all();
         Assert::assertCount(1, $made, $this->told('should have created one record'));
         $record = $model->newQueryWithoutScopes()->whereKey($made[0])->firstOrFail();
         $this->read(WireNames::key($record))->assertOk();
@@ -89,7 +90,9 @@ trait AssertsTenantIsolation
         }
         foreach ($this->resource->recordSubNavigation() as $item) {
             if ($item->own !== null) {
-                $slug = app()->make($item->own)->slug();
+                $page = app()->make($item->own);
+                assert($page instanceof PanelPage);
+                $slug = $page->slug();
                 $this->isMissing("{$key}/{$slug}", $this->read("{$key}/{$slug}"));
             }
         }

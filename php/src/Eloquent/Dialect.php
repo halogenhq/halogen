@@ -71,7 +71,12 @@ final class Dialect
      */
     public static function caseless(Builder $query, string $sql): string
     {
-        return self::engine($query) === 'sqlite' ? "{$sql} collate nocase" : $sql;
+        // The text of a JSON value has the binary collation on MySQL.
+        return match (true) {
+            self::engine($query) === 'sqlite' => "{$sql} collate nocase",
+            str_starts_with($sql, 'json_unquote(') => "convert({$sql} using utf8mb4) collate ".(self::engine($query) === 'mariadb' ? 'utf8mb4_uca1400_ai_ci' : 'utf8mb4_0900_ai_ci'),
+            default => $sql,
+        };
     }
 
     /**

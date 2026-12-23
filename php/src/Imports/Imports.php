@@ -7,6 +7,7 @@ namespace Halogen\Imports;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Http\ResourceAccess;
+use Halogen\I18n\Translations;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,7 +29,10 @@ final readonly class Imports
         foreach ($importer->columns as $column) {
             $field = self::field($resource, $column);
             if ($field !== null && $this->access->shows($resource, $field, null) && $this->access->edits($resource, $field, null)) {
-                $offered[] = new OfferedColumn($column, $field);
+                $translations = Translations::current();
+                $offered = [...$offered, ...$field->isTranslatable()
+                    ? array_map(fn (string $locale): OfferedColumn => new OfferedColumn($column, $field, $locale, $translations->names[$locale], $locale === $translations->first()), $translations->locales())
+                    : [new OfferedColumn($column, $field)]];
             }
         }
 

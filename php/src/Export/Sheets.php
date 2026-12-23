@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Export;
 
 use Halogen\Http\ListTables;
+use Halogen\I18n\Translations;
 use Halogen\Resource;
 use Halogen\Table\ImageColumn;
 
@@ -33,6 +34,8 @@ final readonly class Sheets
         }
         $added = array_diff_key($own, array_flip($this->tables->withheld($resource)));
 
-        return new Sheet([...$columns, ...array_values(array_map(fn (ExportColumn $column): SheetColumn => new SheetColumn(null, $column, $exporter->selectsColumns), $added))]);
+        $columns = [...$columns, ...array_values(array_map(fn (ExportColumn $column): SheetColumn => new SheetColumn(null, $column, $exporter->selectsColumns), $added))];
+
+        return new Sheet(array_merge([], ...array_map(fn (SheetColumn $column): array => $column->inLocales(Translations::current()), $columns)));
     }
 }

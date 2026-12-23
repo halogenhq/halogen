@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\I18n\Translations;
+use Illuminate\Database\Eloquent\Model;
 
 /** @internal */
 trait TakesText
@@ -28,6 +30,84 @@ trait TakesText
     // The rules that read text, which a number's column can't take.
     /** @var list<string> */
     private array $textRules = [];
+
+    private bool $isTranslatable = false;
+
+    /** @var list<string> */
+    private array $neededLocales = [];
+
+    /**
+     * Keeps a value for each language of the panel's `contentLocale()`, in a column that the panel's translation driver
+     * reads. `required()` asks for the first language.
+     */
+    public function translatable(): static
+    {
+        $this->isTranslatable = true;
+
+        return $this;
+    }
+
+    /** Requires a value in each of these languages, in place of the first. */
+    public function requiredLocales(string $locale, string ...$others): static
+    {
+        $this->neededLocales = [$locale, ...array_values($others)];
+
+        return $this;
+    }
+
+    public function isTranslatable(): bool
+    {
+        return $this->isTranslatable;
+    }
+
+    public function neededLocales(): array
+    {
+        return $this->neededLocales;
+    }
+
+    public function fill(mixed $value, Model $record): mixed
+    {
+        return $this->isTranslatable && is_array($value) ? array_map(fn (mixed $one): mixed => parent::fill($one, $record), $value) : parent::fill($value, $record);
+    }
+
+    public function receive(mixed $value): mixed
+    {
+        return $this->isTranslatable && is_array($value)
+            ? array_map(fn (mixed $one): mixed => parent::receive($one), array_intersect_key($value, Translations::current()->names))
+            : parent::receive($value);
+    }
+
+    public function storeOrBlank(mixed $value): mixed
+    {
+        return $this->isTranslatable && is_array($value)
+            ? array_map(fn (mixed $one): mixed => $this->isLeftBlank($one) ? null : $this->store($one), $value)
+            : parent::storeOrBlank($value);
+    }
+
+    public function encode(mixed $value): mixed
+    {
+        return $this->isTranslatable && ! is_string($value) ? (object) (is_array($value) ? $value : []) : parent::encode($value);
+    }
+
+    protected function toDefault(mixed $value): mixed
+    {
+        $first = $this->isTranslatable && ! is_array($value) ? Translations::current()->first() : null;
+
+        return $first === null ? parent::toDefault($value) : [$first => $value];
+    }
+
+    /** @return list<string> */
+    private function translationProblems(): array
+    {
+        if (! $this->isTranslatable) {
+            return $this->neededLocales === [] ? [] : ['has requiredLocales() without translatable().'];
+        }
+
+        return array_keys(array_filter([
+            'is translatable(), which only a field of the resource\'s record is.' => $this->isInput(),
+            'is translatable(), and unique() and exists() can\'t compare a value across its languages. Remove them.' => $this->lookups !== [],
+        ]));
+    }
 
     public function minLength(int $length): static
     {

@@ -8,6 +8,7 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Sql;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
@@ -56,8 +57,8 @@ final class ListRecords
         $asked->tab?->apply($query);
         $search = $asked->search ?? '';
         foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search]) as $term) {
-            $query->where(function (Builder $query) use ($resource, $table, $term): void {
-                foreach ($table->searched as $column) {
+            $query->where(function (Builder $query) use ($resource, $table, $asked, $term): void {
+                foreach ($table->searchedIn($asked->locale) as $column) {
                     self::orContains($resource, $query, $column, $term);
                 }
             });
@@ -118,7 +119,7 @@ final class ListRecords
     public static function sorted(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
         foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
             }
         }
@@ -142,7 +143,7 @@ final class ListRecords
     {
         $levels = [];
         foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 $levels[] = [$column, $level->descending ? 'desc' : 'asc'];
             }
         }
@@ -285,6 +286,8 @@ final class ListRecords
         match (true) {
             $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
             $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column), $name),
+            // A comparison reads the text of a translated value as the order does.
+            str_contains($column->name(), '->') => $query->addSelect(new Sql(Dialect::caseless($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column->name())))." as {$name}")),
             default => $query->addSelect("{$query->qualifyColumn($column->name())} as {$name}"),
         };
     }

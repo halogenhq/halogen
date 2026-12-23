@@ -15,6 +15,7 @@ use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Schema\Status;
+use Halogen\Table\SelectFilter;
 use Halogen\Tenancy\BillingProvider;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Tenant;
@@ -74,7 +75,7 @@ final readonly class RequireTenantSubscription
      */
     private function reached(Resource $resource, Request $request): array
     {
-        $reached = array_values(array_filter([$resource, $resource->parentResource()]));
+        $reached = [$resource, $resource->parentResource()];
         $relation = $request->route('relation');
         if (is_string($relation)) {
             foreach ($this->managers->of($resource) as $manager) {

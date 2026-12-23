@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\I18n\Translations;
+use Halogen\Schema\Absent;
 use Halogen\Schema\FilterValue;
 use Halogen\Schema\Map;
 use Halogen\Schema\SortLevel;
@@ -42,6 +44,7 @@ final readonly class ListQuery
         public ?Cursor $cursor,
         private ?string $sealed,
         private string $order,
+        public ?string $locale,
     ) {}
 
     /**
@@ -57,6 +60,9 @@ final readonly class ListQuery
         $isByCursor = $table->declared->pagination === Pagination::Cursor;
         $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
         $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
+        // The tables of a page share its language.
+        $locale = $table->isTranslatable() ? Translations::current()->shown($request->query->all()['locale'] ?? '') : null;
+        $order .= $locale === null ? '' : "@{$locale}";
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
 
@@ -70,13 +76,14 @@ final readonly class ListQuery
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            locale: $locale,
         );
     }
 
     /** The first page alone, of so many records. */
     public function first(?int $records): self
     {
-        return new self(null, $records ?? $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order);
+        return new self(null, $records ?? $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->locale);
     }
 
     /**
@@ -155,6 +162,7 @@ final readonly class ListQuery
             searchColumns: new Map,
             sort: $this->sort,
             tab: $this->tab?->name,
+            locale: $this->locale ?? Absent::Property,
         );
     }
 

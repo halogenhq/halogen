@@ -67,7 +67,7 @@ final class Textarea extends Field
 
     public function accepts(): array
     {
-        return [ValueKind::Text];
+        return $this->isTranslatable ? [ValueKind::Json] : [ValueKind::Text];
     }
 
     public function toSchema(): Schema
@@ -96,7 +96,7 @@ final class Textarea extends Field
 
     public function problems(): array
     {
-        return $this->patternProblems();
+        return [...$this->patternProblems(), ...$this->translationProblems()];
     }
 
     protected function isScalar(mixed $value): bool

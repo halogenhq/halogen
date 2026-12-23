@@ -7,12 +7,14 @@ namespace Halogen\Http;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\I18n\Translations;
 use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -40,8 +42,57 @@ final readonly class ListTable
         private array $defaultSort,
     ) {}
 
-    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> None for a name that the list doesn't sort by. */
-    public function sortOf(string $name): array
+    public function isTranslatable(): bool
+    {
+        return array_any($this->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable);
+    }
+
+    /**
+     * What the list orders by, a translated column by its value in the language.
+     *
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> None for a name that the list doesn't sort by.
+     */
+    public function sortOf(string $name, ?string $locale = null): array
+    {
+        return array_map(
+            fn (ModelColumn|RelatedColumn|Aggregate $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? self::in($column, $locale) : $column,
+            $this->sorted($name),
+        );
+    }
+
+    /**
+     * Where the search looks, in the languages of a translated column.
+     *
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    public function searchedIn(?string $locale): array
+    {
+        $locales = $locale === null ? [] : Translations::current()->searched($locale);
+
+        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
+            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
+            : [$column], $this->searched));
+    }
+
+    /** @param ModelColumn<Model, mixed> $column */
+    private function translates(ModelColumn $column): bool
+    {
+        return array_any($this->columns, fn (Column $one): bool => $one instanceof TextColumn && $one->isTranslatable && $one->name() === $column->name());
+    }
+
+    /**
+     * The JSON path of the language, which Laravel's grammars read.
+     *
+     * @param  ModelColumn<Model, mixed>  $column
+     * @return ModelColumn<Model, mixed>
+     */
+    private static function in(ModelColumn $column, string $locale): ModelColumn
+    {
+        return new ModelColumn($column->model(), "{$column->name()}->{$locale}");
+    }
+
+    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> */
+    private function sorted(string $name): array
     {
         return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->sortColumns()
             ?? array_values(array_filter(array_map(fn (Sort $level) => $level->column, $this->defaultSort), fn (ModelColumn|Aggregate $column): bool => $column->name() === $name));
