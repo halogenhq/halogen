@@ -18,12 +18,10 @@ import {
     usePickerZone,
     ZoneNote,
 } from '@/components/fields/date-time-picker';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading } from '@/components/fields/field-label';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
-import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -113,13 +111,7 @@ export function DateRangePickerField({
                             >
                                 <FieldHeading component={field.component} id={field.id} />
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <InputGroup
-                                        className={cn(
-                                            'h-8 max-w-(--input-width)',
-                                            controlState({ readOnly, disabled }),
-                                        )}
-                                        style={inputWidth(field.component)}
-                                    >
+                                    <InputGroup className="max-w-(--input-width)" style={inputWidth(field.component)}>
                                         <DateInput
                                             end={isEnd}
                                             ref={(input) => {
@@ -134,7 +126,6 @@ export function DateRangePickerField({
                                             onKeyDown={(event) => event.key === 'Enter' && note()}
                                             aria-invalid={!!error}
                                             aria-describedby={describedBy}
-                                            disabled={disabled}
                                         />
                                         <InputGroupAddon align="inline-end">
                                             {isEnd ? (

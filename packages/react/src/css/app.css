@@ -120,6 +120,11 @@
     background: var(--muted);
 }
 
+/* A disabled input group fades itself and, in the registry, its control once more, which leaves the value at a quarter. */
+[data-slot='input-group'] [data-slot='input-group-control']:disabled {
+    opacity: 1;
+}
+
 /* The registry shows this message by a `data-empty` of the popup, which UI SDK sets on the message alone. */
 [data-slot='combobox-empty'][data-empty] {
     display: flex;

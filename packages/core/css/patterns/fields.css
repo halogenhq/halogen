@@ -1,42 +1,9 @@
 /*
- * Parts of the fields that the registry doesn't draw: the key-value field's columns, a key and a value beside the row's
- * remove button, after the handle and before the move buttons of pairs that reorder, which go under them where the field is
- * narrow; a colour picker's swatch without a
- * colour, struck through, and its transparency slider's gradient over a checkerboard, which shows what the colour lets
- * through; the rich editor's placeholder in its empty first paragraph, as Tiptap's placeholder extension marks it, the
- * marker of a collapsible section's toggle, and what the editor draws beyond its content; a field's label beside its
- * control; a segmented time input inside an input group; and the controls of a table repeater's cells, which fill the
- * cell that their column sizes, whatever width their kind takes elsewhere.
+ * Parts of the fields that the registry doesn't draw: the rich editor's placeholder in its empty first paragraph, as
+ * Tiptap's placeholder extension marks it, the marker of a collapsible section's toggle, and what the editor draws beyond
+ * its content; a field's label beside its control; and the controls of a table repeater's cells, which fill the cell that
+ * their column sizes, whatever width their kind takes elsewhere.
  */
-
-@utility grid-cols-key-value {
-    grid-template-columns: 1fr 1fr --spacing(8);
-}
-
-@utility grid-cols-key-value-sortable {
-    grid-template-columns: auto 1fr 1fr auto;
-}
-
-@utility grid-cols-key-value-stacked {
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
-}
-
-@utility swatch-none {
-    background-image: linear-gradient(
-        to top right,
-        transparent calc(50% - 1px),
-        var(--destructive) 50%,
-        transparent calc(50% + 1px)
-    );
-}
-
-@utility alpha-track {
-    background-image:
-        var(--color-slider-background), repeating-conic-gradient(var(--muted) 0 25%, var(--popover) 0 50%);
-    background-size:
-        100% 100%,
-        0.5rem 0.5rem;
-}
 
 @utility editor-placeholder {
     & p.is-editor-empty:first-child::before {
@@ -55,7 +22,7 @@
 }
 
 @utility fields-fill {
-    & :is([data-slot='input'], [data-slot='input-group'], [data-slot='select']) {
+    & :is([data-slot='input'], [data-slot='input-group']) {
         @apply max-w-none;
     }
     /* A time's select takes its width as an important utility, so the cell's minimum is what widens it. */
@@ -161,47 +128,5 @@
 
     & .collaboration-caret-label {
         @apply absolute -top-5 -start-px rounded-sm rounded-es-none px-1 text-xs font-medium whitespace-nowrap text-white;
-    }
-}
-
-/*
- * A segmented time input drawn as an input group. Its segments take the focus in turn, and the group's own rings look
- * for an input group's control, so the group draws the focus ring while a segment has it, and the invalid ring from its
- * own `aria-invalid`, as the registry's input draws them. A segment is as wide as its `size` unless it sizes to its
- * text: from a 24 px target that holds two tabular digits, the day period, such as PM or CH, takes what it needs.
- */
-@utility time-segments {
-    @apply px-2.5 text-sm tabular-nums pointer-coarse:text-base;
-
-    &:focus-within {
-        border-color: var(--ring);
-        box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
-    }
-
-    &[aria-invalid='true'] {
-        border-color: var(--destructive);
-        box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 20%, transparent);
-
-        @variant dark {
-            border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
-            box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 40%, transparent);
-        }
-    }
-
-    & [data-slot='time-input-segment'] {
-        @apply min-h-6 rounded-sm px-0.5 text-center outline-none;
-    }
-
-    & [data-slot='time-input-segment']:not([data-type='literal']) {
-        @apply min-w-6 field-sizing-content;
-    }
-
-    & [data-slot='time-input-segment']:focus {
-        background-color: var(--accent);
-        color: var(--accent-foreground);
-    }
-
-    & [data-slot='time-input-segment'][data-empty] {
-        color: var(--muted-foreground);
     }
 }

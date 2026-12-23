@@ -10,7 +10,7 @@ export function CheckboxField(props: FieldProps<Checkbox>) {
     const { name, accepted } = component;
 
     return (
-        <Field orientation="horizontal" data-invalid={!!error}>
+        <Field orientation="horizontal" data-invalid={!!error} data-disabled={disabled || undefined}>
             <CheckboxControl
                 id={id}
                 name={name}

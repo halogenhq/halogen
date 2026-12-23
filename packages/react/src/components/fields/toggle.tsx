@@ -8,8 +8,8 @@ import { cn } from '@/lib/cn';
 
 type SwitchLook = Pick<Toggle, 'onIcon' | 'offIcon' | 'onColor' | 'offColor'>;
 
-// A switch whose thumb shows `onIcon` or `offIcon` for the current state, and whose track takes `onColor` or
-// `offColor`, `primary` and `gray` unless the look sets them. A toggle field and a toggle column share it.
+// The registry's switch, whose track takes `onColor` or `offColor` where the look sets one, and whose thumb shows
+// `onIcon` or `offIcon` for the current state. A toggle field and a toggle column share it.
 export function ToggleSwitch({
     onIcon,
     offIcon,
@@ -21,14 +21,13 @@ export function ToggleSwitch({
 }: SwitchLook & ComponentProps<typeof Switch>) {
     const on = checked === true;
     const icon = on ? onIcon : offIcon;
-    const onTrack = onColor ?? 'primary';
-    const offTrack = offColor ?? 'gray';
+    const color = on ? onColor : offColor;
     return (
         <span className="relative inline-flex w-fit shrink-0">
             <Switch
                 checked={on}
                 // One colour at a time, since each binds the one tone that the track reads.
-                className={cn(on ? colorClass(onTrack, 'checked') : colorClass(offTrack, 'unchecked'), className)}
+                className={cn(color && colorClass(color, on ? 'checked' : 'unchecked'), className)}
                 {...props}
             />
             {icon && (
@@ -38,7 +37,7 @@ export function ToggleSwitch({
                     className={cn(
                         'pointer-events-none absolute top-1/2 flex size-2.5 -translate-y-1/2 overflow-hidden [&>svg]:size-full',
                         on ? 'end-1' : 'start-1',
-                        colorClass(on ? onTrack : offTrack, 'solidText'),
+                        colorClass(color ?? (on ? 'primary' : 'gray'), 'solidText'),
                     )}
                 >
                     <Icon name={icon} />
@@ -81,7 +80,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
 
     if (!inline) {
         return (
-            <Field data-invalid={!!error}>
+            <Field data-invalid={!!error} data-disabled={disabled || undefined}>
                 <FieldHeading component={component} id={id} />
                 {control}
                 {description}
@@ -89,7 +88,7 @@ export function ToggleField(props: FieldProps<Toggle>) {
         );
     }
     return (
-        <Field orientation="horizontal" data-invalid={!!error}>
+        <Field orientation="horizontal" data-invalid={!!error} data-disabled={disabled || undefined}>
             {control}
             <FieldContent>
                 <FieldHeading component={component} id={id} />

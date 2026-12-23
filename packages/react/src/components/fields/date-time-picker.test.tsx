@@ -26,15 +26,13 @@ describe('DateTimePickerField', () => {
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
-    it('draws a disabled date and time as a disabled text input, inside the quiet edge on the surface under them', () => {
+    it('disables the date, each part of the time and the field around them', () => {
         controlled(null, (props) => <DateTimePickerField component={picker} {...props} />, { disabled: true });
-        const date = screen.getByLabelText('Title').closest('[data-slot="input-group"]')!;
-        for (const control of [date, screen.getByRole('group', { name: 'Time of Title' })]) {
-            expect(control.className.split(' ')).toEqual(
-                expect.arrayContaining(['border-border', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
-            );
-            expect(control.className.split(' ')).not.toContain('bg-card');
-        }
+        const date = screen.getByLabelText('Title');
+        expect(date).toHaveProperty('disabled', true);
+        expect(date.closest('[data-slot="field"]')?.hasAttribute('data-disabled')).toBe(true);
+        const time = within(screen.getByRole('group', { name: 'Time of Title' })).getAllByRole('spinbutton');
+        expect(time.map((segment) => (segment as HTMLInputElement).disabled)).toEqual(time.map(() => true));
     });
 
     it('shows the format of a date, and goes to a birthday by its month and year', async () => {
@@ -225,8 +223,11 @@ describe("the date and time inputs' rings (UX-029)", () => {
         expect(date.getAttribute('data-slot')).toBe('input-group-control');
         expect(group.className).toMatch(/has-\[\[data-slot=input-group-control\]:focus-visible\]:\S*:ring-3/);
         expect(group.className).toMatch(/has-\[\[data-slot\]\[aria-invalid=true\]\]:\S*:ring-3/);
-        // A time's segments take the focus in turn, so core's `time-segments` draws both rings on their group.
-        expect(time.className.split(' ')).toContain('time-segments');
+        // A time's segments take the focus in turn, so each is the control whose rings the group draws.
+        for (const segment of within(time).getAllByRole('spinbutton')) {
+            expect(segment.dataset.slot).toBe('input-group-control');
+            expect(segment.getAttribute('aria-invalid')).toBe('true');
+        }
         for (const control of [date, time]) expect(control.getAttribute('aria-invalid')).toBe('true');
     });
 });

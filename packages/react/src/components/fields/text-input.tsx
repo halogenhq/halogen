@@ -16,7 +16,6 @@ import { CopyIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
-import { controlState, groupControlState, quietEdge } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -28,14 +27,8 @@ import {
     InputGroupText,
 } from '@/components/ui/input-group';
 import { copyText } from '@/lib/clipboard';
-import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
-
-// A text prefix or suffix sits on a muted add-on of its own, apart from what the user types, with a divider in the
-// frame's colour.
-const MUTED_PREFIX = 'self-stretch rounded-s-[inherit] border-e border-input bg-muted pe-2.5';
-const MUTED_SUFFIX = 'self-stretch rounded-e-[inherit] border-s border-input bg-muted ps-2.5';
 
 // A number input reads what is typed in the page's formatting locale, as "1,5" in Vietnamese, and writes a JSON number,
 // or the text as typed when the locale can't read it, which the server refuses as a field error. A money mask groups
@@ -64,8 +57,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
     const suffixText = symbol?.side === 'end' ? symbol.symbol : suffix;
     const hasActions = useHasAffixActions(prefixActions, suffixActions);
     const listId = datalist?.length ? `${id}-suggestions` : undefined;
-    const locked = !!readOnly || disabled;
-    const box = cn('h-8', controlState({ readOnly, disabled }), fieldWidth(component));
+    const width = fieldWidth(component);
 
     const input = {
         id,
@@ -141,42 +133,34 @@ export function TextInputField(props: FieldProps<TextInput>) {
                 disabled={disabled}
                 readOnly={readOnly ?? undefined}
                 autoComplete={input.autoComplete}
-                render={<InputGroup aria-disabled={disabled || undefined} className={box} />}
+                render={<InputGroup aria-disabled={disabled || undefined} className={width} />}
             >
-                <PasswordInputControl
-                    render={<InputGroupInput {...control} className={groupControlState({ disabled })} />}
-                />
+                <PasswordInputControl render={<InputGroupInput {...control} />} />
                 {children}
             </PasswordInput>
         ) : (
             // A disabled group is inactive as a whole, its prefix and suffix included.
-            <InputGroup aria-disabled={disabled || undefined} className={box}>
-                <InputGroupInput {...input} className={groupControlState({ disabled })} />
+            <InputGroup aria-disabled={disabled || undefined} className={width}>
+                <InputGroupInput {...input} />
                 {children}
             </InputGroup>
         );
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             {prefixText || suffixText || prefixIcon || suffixIcon || revealable || copies || hasActions ? (
                 group(
                     <>
                         {(prefixText || prefixIcon) && (
-                            <InputGroupAddon
-                                align="inline-start"
-                                className={cn(prefixText && MUTED_PREFIX, locked && quietEdge)}
-                            >
+                            <InputGroupAddon align="inline-start">
                                 {prefixText && <InputGroupText>{prefixText}</InputGroupText>}
                                 {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" />}
                             </InputGroupAddon>
                         )}
                         <AffixActions actions={prefixActions} align="inline-start" />
                         {(suffixText || suffixIcon || revealable || copy) && (
-                            <InputGroupAddon
-                                align="inline-end"
-                                className={cn(suffixText && MUTED_SUFFIX, locked && quietEdge)}
-                            >
+                            <InputGroupAddon align="inline-end">
                                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" />}
                                 {suffixText && <InputGroupText>{suffixText}</InputGroupText>}
                                 {copy}
@@ -194,7 +178,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
                     </>,
                 )
             ) : (
-                <Input {...input} className={box} />
+                <Input {...input} className={width} />
             )}
             {listId && (
                 <datalist id={listId}>

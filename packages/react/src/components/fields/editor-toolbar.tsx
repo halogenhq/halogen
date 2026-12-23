@@ -17,10 +17,7 @@ export function EditorToolbar<T extends string>({
 }) {
     return (
         <SharedTips>
-            <Toolbar
-                aria-label={label}
-                className="flex flex-wrap items-center gap-x-0.5 gap-y-1 border-b border-border p-1"
-            >
+            <Toolbar aria-label={label} className="flex flex-wrap items-center gap-x-0.5 gap-y-1">
                 {groups.map((group, index) => (
                     <Fragment key={index}>
                         {index > 0 && <ToolbarSeparator className="mx-0.5 w-px self-stretch bg-border" />}

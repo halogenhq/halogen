@@ -2,6 +2,7 @@ import { FileInput, FileInputDropzone, FileInputTrigger, type FileRejection } fr
 import { UploadIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/patterns/button';
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -58,7 +59,7 @@ export function FileDropZone({
                 replacing ? (
                     <Button type="button" variant="outline" size="sm" />
                 ) : (
-                    <Button type="button" variant="link" />
+                    <Button type="button" variant="link" className="h-auto p-0" />
                 )
             }
         >
@@ -83,29 +84,31 @@ export function FileDropZone({
             className={cn('flex flex-col gap-1', className)}
         >
             <FileInputDropzone
+                render={<Empty />}
                 className={cn(
-                    'rounded-lg border border-dashed border-input text-sm text-muted-foreground transition-colors hover:bg-muted/50 data-dragging:border-primary data-dragging:bg-primary/5 data-drag-reject:border-destructive data-drag-reject:bg-destructive/5',
-                    replacing
-                        ? 'flex flex-wrap items-center gap-2 p-2'
-                        : 'flex flex-col items-center gap-1 p-6 text-center',
+                    'gap-2 border data-dragging:bg-muted data-drag-reject:border-destructive',
+                    replacing && 'flex-row flex-wrap justify-start p-2 text-start',
                     invalid && 'border-destructive',
                 )}
             >
                 {replacing ? (
                     <>
                         {trigger}
-                        <span>{t('forms.fields.file_upload.drop_replace')}</span>
+                        <EmptyDescription>{t('forms.fields.file_upload.drop_replace')}</EmptyDescription>
+                        {children && <EmptyDescription>{children}</EmptyDescription>}
                     </>
                 ) : (
-                    <>
-                        <UploadIcon aria-hidden="true" className="size-5" />
-                        <p>
+                    <EmptyHeader>
+                        <EmptyMedia variant="icon">
+                            <UploadIcon aria-hidden="true" />
+                        </EmptyMedia>
+                        <EmptyDescription>
                             {t(multiple ? 'forms.fields.file_upload.drop_many' : 'forms.fields.file_upload.drop')}{' '}
                             {trigger}
-                        </p>
-                    </>
+                        </EmptyDescription>
+                        {children && <EmptyDescription>{children}</EmptyDescription>}
+                    </EmptyHeader>
                 )}
-                {children}
             </FileInputDropzone>
             {refused.length > 0 && (
                 <ul role="alert" className="flex flex-col gap-0.5 text-sm text-destructive">

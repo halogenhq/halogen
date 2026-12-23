@@ -92,8 +92,8 @@ describe('DateRangePickerField', () => {
         expect(writes.start).not.toHaveBeenCalled();
     });
 
-    it("draws each end's date as a field draws its control, inside a quiet edge when read-only or disabled", () => {
-        const look = (readOnly: boolean, disabled: boolean) => {
+    it("marks each end's date as read-only or disabled, which the field says for its label", () => {
+        const both = (readOnly: boolean, disabled: boolean) => {
             const props = (component: typeof starts | typeof ends, id: string) => ({
                 component: { ...component, readOnly },
                 value: null,
@@ -105,25 +105,25 @@ describe('DateRangePickerField', () => {
                 <DateRangePickerField
                     component={range}
                     start={props(starts, 'starts_at')}
-                    end={props(ends, 'ends_at')}
+                    end={props(ends, 'bothat')}
                 />,
             );
-            const classes = ['Starts at', 'Ends at'].map((label) =>
-                screen.getByLabelText(label).closest('[data-slot="input-group"]')!.className.split(' '),
-            );
+            const inputs = ['Starts at', 'Ends at'].map((label) => {
+                const input = screen.getByLabelText<HTMLInputElement>(label);
+                return [input.readOnly, input.disabled];
+            });
             cleanup();
-            return classes;
+            return inputs;
         };
-        for (const end of look(false, false)) {
-            expect(end).not.toContain('bg-transparent');
-        }
-        for (const end of look(true, false))
-            expect(end).toEqual(expect.arrayContaining(['border-border', 'bg-transparent!']));
-        for (const end of look(false, true)) {
-            expect(end).toEqual(
-                expect.arrayContaining(['border-border', 'bg-transparent!', 'text-foreground', 'opacity-100!']),
-            );
-        }
+        expect(both(false, false)).toEqual([
+            [false, false],
+            [false, false],
+        ]);
+        expect(both(true, false)).toEqual([
+            [true, false],
+            [true, false],
+        ]);
+        expect(both(false, true).map(([, disabled]) => disabled)).toEqual([true, true]);
     });
 
     it('clears both ends when either date is cleared', () => {

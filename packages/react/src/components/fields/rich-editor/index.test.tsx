@@ -38,12 +38,12 @@ describe('RichEditorField', () => {
         await waitFor(() => expect(editor.textContent).toBe(''));
     });
 
-    it('looks and reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
+    it('reads as read-only and as disabled, without a toolbar, as the other controls do', async () => {
         const look = async (component: RichEditor, disabled = false) => {
             controlled('<p>Hello</p>', (props) => <RichEditorField component={component} {...props} />, { disabled });
             const editor = await screen.findByRole('textbox', { name: 'Body' });
             const state = {
-                frame: editor.closest('.rounded-lg')!.className,
+                framed: editor.closest('[data-slot="input-group"]') !== null,
                 disabled: editor.getAttribute('aria-disabled'),
                 readOnly: editor.getAttribute('aria-readonly'),
                 editable: editor.getAttribute('contenteditable'),
@@ -55,13 +55,9 @@ describe('RichEditorField', () => {
         };
         const readOnly = await look({ ...body, readOnly: true });
         expect(readOnly).toMatchObject({ disabled: null, readOnly: 'true', editable: 'false', toolbar: false });
-        expect(readOnly.frame).toContain('border-border');
         const disabled = await look(body, true);
         expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
-        // Its body has the field's surface, as the other disabled controls do, rather than an inset slab.
-        expect(disabled.frame).toContain('bg-transparent!');
-        expect(disabled.frame).not.toContain('bg-muted');
-        expect(disabled.frame).not.toContain('opacity-50');
+        expect([readOnly.framed, disabled.framed]).toEqual([true, true]);
         // A locked editor is as tall as its text, with no room kept for writing.
         expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);
         expect((await look(body)).minHeight).toBe('10rem');

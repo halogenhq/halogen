@@ -21,15 +21,16 @@ describe('TimePickerField', () => {
 
     it('sizes each segment of the designed input to its text, which an input otherwise takes from its size', () => {
         controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
-        const time = screen.getByRole('group', { name: 'Title' });
-        expect(time.className.split(' ')).toContain('time-segments');
+        for (const segment of screen.getAllByRole('spinbutton')) {
+            expect(segment.className.split(' ')).toContain('field-sizing-content');
+        }
     });
 
     // A segmented box stacked under a stepped select of the same form ended 5 px short of it.
     it("starts the designed input at a stepped time's width, which its segments may grow past", () => {
         controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
         const time = screen.getByRole('group', { name: 'Title' }).classList;
-        expect([...time]).toEqual(expect.arrayContaining(['min-w-28!', 'w-fit']));
+        expect([...time]).toEqual(expect.arrayContaining(['min-w-28', 'w-fit']));
     });
 
     it('steps each part of the designed input with the arrow keys', () => {

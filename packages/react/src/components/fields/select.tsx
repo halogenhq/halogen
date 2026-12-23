@@ -186,7 +186,7 @@ export function SelectField(props: Props) {
     const search = JSON.stringify(related.params);
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <Affixes component={component}>
                 {remote && multiple ? (
@@ -324,7 +324,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <div data-slot="select" className="relative @md:max-w-80">
+            <div data-slot="select" className="relative">
                 <Trigger choice={choice}>
                     <ChosenValue choice={choice} className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>

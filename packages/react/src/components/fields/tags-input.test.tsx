@@ -3,32 +3,22 @@ import type { FieldBase } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SelectField } from '@/components/fields/select';
 import { TagsInputField } from '@/components/fields/tags-input';
-import { base, classes, controlled, field, options } from '@/test/fields';
+import { base, classes, controlled, field } from '@/test/fields';
 import { announced, checkCombobox, vietnamese } from '@/test/combobox';
 
 afterEach(cleanup);
 
 describe('TagsInputField', () => {
-    it('sets an uncoloured chip on the secondary tone, above the card that the field shows, and a coloured one on its tint', () => {
+    it("sets a chip in the colour that the field declares, and in the registry's own without one", () => {
         const chip = (component: FieldBase) => {
             controlled(['rust'], (props) => <TagsInputField component={component} {...props} />);
-            const classes = document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ');
+            const classes = document.querySelector('[data-slot="combobox-chip"]')!.className;
             cleanup();
             return classes;
         };
-        expect(chip(base)).toContain('bg-secondary');
-        expect(chip(base)).not.toContain('bg-muted');
-        expect(chip({ ...base, color: 'primary' } as FieldBase)).toContain('color-primary');
-        controlled(['draft'], (props) => (
-            <SelectField
-                component={{ ...base, options, multiple: true, searchable: true }}
-                optionsUrl="/admin"
-                {...props}
-            />
-        ));
-        expect(document.querySelector('[data-slot="combobox-chip"]')!.className.split(' ')).toContain('bg-secondary');
+        expect(chip(base)).not.toMatch(/\bcolor-/);
+        expect(chip({ ...base, color: 'primary' } as FieldBase).split(' ')).toContain('color-primary');
     });
 
     it('leaves Tab to the browser on a read-only field without offering to add tags', () => {
@@ -179,7 +169,7 @@ describe("a field's control takes the density's height", () => {
     it("as a tags input, whose chips' box grows from it", () => {
         field(['rust'], (props) => <TagsInputField component={base} {...props} />);
         expect(classes(screen.getByRole('combobox').closest('[data-slot="combobox-chips"]'))).toEqual(
-            expect.arrayContaining(['min-h-8', 'py-0.5']),
+            expect.arrayContaining(['min-h-8']),
         );
     });
 });

@@ -78,11 +78,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
                     variant="label"
                     // A fieldset colours nothing when it's invalid, where a field colours its label. The legend is
                     // no flex item, so its margin alone sets it as far over the control as a label's gap.
-                    className={cn(
-                        'mb-2 [[data-invalid=true]>&]:text-destructive',
-                        viewing && 'data-[variant=label]:text-xs',
-                        labelClass,
-                    )}
+                    className={cn('mb-2 [[data-invalid=true]>&]:text-destructive', labelClass)}
                     data-field-control={id}
                 >
                     {label}
@@ -175,7 +171,7 @@ export function FieldHelperText({
 }) {
     const { helperText, helperTextHtml, belowContent = [] } = component;
     const helper = hasHelperText(component) && (
-        <FieldDescription id={descriptionId(id)} className="min-w-0 flex-1 nth-last-2:mt-0">
+        <FieldDescription id={descriptionId(id)} className="min-w-0 flex-1">
             {helperTextHtml ? <Html html={helperTextHtml} /> : helperText}
         </FieldDescription>
     );

@@ -10,14 +10,12 @@ import {
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { useState, type ComponentProps } from 'react';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldContent, FieldDescription, FieldError, FieldLabel, FieldSet } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
 
@@ -76,14 +74,15 @@ export function CheckboxListField(props: Props) {
                 const optionId = index === 0 ? id : `${id}-${index}`;
                 const isChecked = checked.includes(option.value);
                 const description = descriptions[option.value] ?? option.description;
+                const unavailable = disabled || disabledOptions.has(option.value) || (full && !isChecked);
                 return (
-                    <Field key={option.value} orientation="horizontal">
+                    <Field key={option.value} orientation="horizontal" data-disabled={unavailable || undefined}>
                         <Checkbox
                             id={optionId}
                             checked={isChecked}
                             onCheckedChange={(on) => check(option.value, on === true)}
                             onBlur={onBlur}
-                            disabled={disabled || disabledOptions.has(option.value) || (full && !isChecked)}
+                            disabled={unavailable}
                             aria-invalid={!!error}
                             aria-describedby={description ? descriptionId(optionId) : undefined}
                         />
@@ -113,7 +112,6 @@ export function CheckboxListField(props: Props) {
                     aria-label={t('forms.fields.checkbox_list.search', { label: component.label })}
                     aria-controls={`${id}-options`}
                     disabled={disabled}
-                    className={cn('h-8', controlState({ disabled }))}
                 />
             )}
             {bulkToggleable && enabled.length > 0 && maxItems == null && (

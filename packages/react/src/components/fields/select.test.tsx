@@ -52,14 +52,14 @@ describe('SelectField', () => {
     it("draws a plain and a searchable select's clear at one size, and every select's text at the inputs' size on a phone", () => {
         const look = (component: Select) => {
             controlled('draft', (props) => <SelectField component={component} optionsUrl={url} {...props} />);
-            const icon = screen.getByRole('button', { name: 'Clear' }).querySelector('svg')!.getAttribute('class');
+            const clear = screen.getByRole('button', { name: 'Clear' }).dataset.size;
             const trigger = screen.getByRole('combobox').className.split(' ');
             cleanup();
-            return { icon: icon!.split(' ').filter((name) => name.startsWith('size-')), trigger };
+            return { clear, trigger };
         };
         const plain = look({ ...base, options, nullable: true } as Select);
         const searchable = look({ ...base, options, nullable: true, searchable: true } as Select);
-        expect([plain.icon, searchable.icon]).toEqual([['size-4'], ['size-4']]);
+        expect(plain.clear).toBe(searchable.clear);
         expect(plain.trigger).toContain('max-md:text-base');
         expect(searchable.trigger).toContain('text-base');
         controlled(['draft'], (props) => (
@@ -380,8 +380,6 @@ describe('SelectField', () => {
         const trigger = screen.getByRole('combobox');
         expect(trigger).toHaveProperty('disabled', false);
         expect(trigger.getAttribute('aria-readonly')).toBe('true');
-        expect(trigger.classList).toContain('border-border');
-        expect(trigger.classList).toContain('bg-transparent!');
         expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
         cleanup();
         serveOptions([]);
@@ -396,7 +394,6 @@ describe('SelectField', () => {
         });
         const input = screen.getByRole('combobox');
         expect(input).toHaveProperty('disabled', false);
-        expect(input.closest('[data-slot=input-group]')?.classList).toContain('border-border');
         expect(screen.queryByRole('button')).toBeNull();
     });
 
@@ -745,7 +742,7 @@ describe("a field's control takes the density's height", () => {
             />
         ));
         expect(classes(screen.getByRole('combobox').closest('[data-slot="combobox-chips"]'))).toEqual(
-            expect.arrayContaining(['min-h-8', 'py-0.5']),
+            expect.arrayContaining(['min-h-8']),
         );
     });
 });

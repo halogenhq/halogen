@@ -12,15 +12,14 @@ describe('ToggleField', () => {
         const { onChange } = controlled(false, (props) => <ToggleField component={component} {...props} />);
         const toggle = screen.getByRole('switch');
         expect(toggle.getAttribute('aria-checked')).toBe('false');
-        expect(toggle.classList).toContain('color-gray');
+        // The state without a colour of its own keeps the registry's track.
+        expect(toggle.className).not.toMatch(/\bcolor-/);
         expect(toggle.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('horizontal');
         fireEvent.click(toggle);
         expect(onChange).toHaveBeenLastCalledWith(true);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
         expect(toggle.className).toContain('data-checked:bg-(--tone)');
-        // Each colour binds the one tone that the track reads, so a switch takes the colour of its state alone.
         expect(toggle.classList).toContain('color-success');
-        expect(toggle.classList).not.toContain('color-gray');
         expect(document.querySelector('[data-slot="toggle-icon"]')?.className).toContain('end-1');
     });
 

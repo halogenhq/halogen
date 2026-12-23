@@ -13,14 +13,6 @@ import { useTranslator } from '@/lib/i18n';
 
 const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm', md: 'default', lg: 'lg' };
 
-// The density's heights, which win over the registry's beside them in the stylesheet.
-const heights: Record<ActionSize, string> = {
-    xs: 'h-7 min-w-7',
-    sm: 'h-7 min-w-7',
-    md: 'h-8 min-w-8',
-    lg: 'h-9 min-w-9',
-};
-
 export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const { boolean, multiple, nullable, grouped, columns, gridDirection, hiddenButtonLabels, fullWidth } = component;
@@ -96,8 +88,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                             disabled={disabledOptions.includes(option.value) || undefined}
                             aria-invalid={!!error}
                             className={cn(
-                                heights[component.size ?? 'md'],
-                                colorClass(colors[option.value] ?? 'primary', 'pressed'),
+                                colors[option.value] && colorClass(colors[option.value], 'pressed'),
                                 // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
                                 'data-disabled:opacity-50',
                                 // Animating padding and shared borders would measure a partially joined row.

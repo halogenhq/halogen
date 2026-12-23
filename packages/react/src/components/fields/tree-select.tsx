@@ -2,7 +2,6 @@ import { errorId, type FieldProps, type SelectOption, type TreeSelect } from '@h
 import { Tree, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel, type TreeItemData } from '@ui-sdk/react/tree';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { toKey } from '@/components/fields/select';
 import { ClearButton } from '@/components/fields/select-parts';
@@ -51,7 +50,7 @@ export function TreeSelectField({
     const clearable = nullable && !required && chosen !== null && !disabled;
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <div className="relative">
                 <Popover open={open} onOpenChange={setOpen}>
@@ -65,10 +64,7 @@ export function TreeSelectField({
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
-                                className={cn(
-                                    'aria-invalid:border-destructive max-md:text-base',
-                                    controlState({ disabled }),
-                                )}
+                                className="max-md:text-base"
                             />
                         }
                     >

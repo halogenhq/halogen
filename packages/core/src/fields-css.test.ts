@@ -28,13 +28,3 @@ it("draws the rich editor's sections, columns and carets", async () => {
     expect(css).toContain('border-style: dashed;');
     expect(css).toContain('.editor-content .collaboration-caret-label');
 });
-
-it("draws a time's rings on its group, since its segments take the focus in turn", async () => {
-    const css = await built('time-segments');
-    const group = css.slice(css.indexOf('.time-segments {'));
-    expect(group).toContain('&:focus-within {');
-    expect(group).toContain("&[aria-invalid='true'] {");
-    expect(group).toContain("& [data-slot='time-input-segment']:not([data-type='literal'])");
-    expect(css).toContain('field-sizing: content;');
-    expect(css).toContain('--tw-numeric-spacing: tabular-nums;');
-});

@@ -11,7 +11,6 @@ import { announce } from '@ui-sdk/core';
 import { createParts } from '@ui-sdk/react/primitive';
 import { ChevronDownIcon, SearchIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ClearButton } from '@/components/fields/select-parts';
 import { Icon } from '@/components/icon';
@@ -53,7 +52,7 @@ export function IconPickerField({
     const clearable = nullable && !required && chosen !== null && !disabled;
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <div className="relative">
                 <Popover open={open} onOpenChange={setOpen}>
@@ -67,10 +66,7 @@ export function IconPickerField({
                                 onBlur={onBlur}
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
-                                className={cn(
-                                    'aria-invalid:border-destructive max-md:text-base',
-                                    controlState({ disabled }),
-                                )}
+                                className="max-md:text-base"
                             />
                         }
                     >
@@ -132,7 +128,7 @@ function Picker({
 
     return (
         <>
-            <InputGroup className="h-8">
+            <InputGroup>
                 <InputGroupAddon align="inline-start">
                     <SearchIcon aria-hidden="true" />
                 </InputGroupAddon>

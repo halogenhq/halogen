@@ -9,9 +9,8 @@ import {
 } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { useState, type KeyboardEvent } from 'react';
-import { chipsBox, controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { ValueChips } from '@/components/fields/value-chips';
+import { CHIPS_BOX, ValueChips } from '@/components/fields/value-chips';
 import {
     Combobox,
     ComboboxChips,
@@ -57,7 +56,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     };
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <Combobox
                 multiple
@@ -78,13 +77,13 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                 disabled={disabled}
                 readOnly={readOnly ?? undefined}
             >
-                <ComboboxChips ref={anchor} className={cn(chipsBox, controlState({ readOnly, disabled }))}>
+                <ComboboxChips ref={anchor} className={cn(CHIPS_BOX, disabled && 'opacity-50')}>
                     <ValueChips
                         nameOf={(tag) => tag}
                         removeLabel={editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined}
                         onReorder={editable && component.reorderable ? onChange : undefined}
                         buttons={!!component.reorderableWithButtons}
-                        className={component.color ? colorClass(component.color, 'subtle') : 'bg-secondary'}
+                        className={component.color ? colorClass(component.color, 'subtle') : undefined}
                     >
                         {(tag) => (
                             <>

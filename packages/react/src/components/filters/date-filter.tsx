@@ -17,11 +17,10 @@ import {
     DatePickerPreset,
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
-import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon, CheckIcon } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
-import { controlState } from '@/components/fields/control-state';
 import { DateInput, POPUP } from '@/components/fields/date-time-picker';
+import { TimeBox } from '@/components/fields/time-box';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/patterns/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
@@ -99,12 +98,8 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                             <Field key={label} className="min-w-0 flex-1">
                                 <FieldLabel htmlFor={`${id}-${isEnd ? 'until' : 'from'}`}>{label}</FieldLabel>
                                 <div className="flex min-w-0 gap-2">
-                                    <InputGroup className={cn('h-8 min-w-0 flex-1', controlState({}))}>
-                                        <DateInput
-                                            end={isEnd}
-                                            id={`${id}-${isEnd ? 'until' : 'from'}`}
-                                            disabled={false}
-                                        />
+                                    <InputGroup className="flex-1">
+                                        <DateInput end={isEnd} id={`${id}-${isEnd ? 'until' : 'from'}`} />
                                         <InputGroupAddon align="inline-end">
                                             {isEnd ? (
                                                 // The picker's trigger is one part, the start's; the end's opens it too.
@@ -127,18 +122,13 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                                         </InputGroupAddon>
                                     </InputGroup>
                                     {hasTime && (
-                                        <TimeInput
+                                        <TimeBox
                                             locale={locale}
                                             aria-label={timeLabel}
                                             granularity="minute"
                                             value={end.time}
                                             disabled={!end.date}
                                             onValueChange={(time) => changeTime(isEnd, time)}
-                                            render={<InputGroup />}
-                                            className={cn(
-                                                'h-8 w-fit min-w-28! shrink-0 time-segments',
-                                                controlState({ disabled: !end.date }),
-                                            )}
                                         />
                                     )}
                                 </div>

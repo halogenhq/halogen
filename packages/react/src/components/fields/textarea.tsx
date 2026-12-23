@@ -1,5 +1,4 @@
 import { errorId, textValue, type FieldProps, type Textarea } from '@halogenhq/core';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
@@ -15,7 +14,7 @@ export function TextareaField(props: FieldProps<Textarea>) {
     const rows = component.rows ?? 4;
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <TextareaControl
                 id={id}
@@ -40,11 +39,7 @@ export function TextareaField(props: FieldProps<Textarea>) {
                     ...(autosize && { minHeight: `calc(${rows}lh + 1rem + 2px)` }),
                     ...(cols && { width: `calc(${cols}ch + 1.25rem + 2px)` }),
                 }}
-                className={cn(
-                    autosize ? 'field-sizing-content' : 'min-h-0 field-sizing-fixed',
-                    cols && 'max-w-full',
-                    controlState({ readOnly, disabled }),
-                )}
+                className={cn(autosize ? 'field-sizing-content' : 'min-h-0 field-sizing-fixed', cols && 'max-w-full')}
             />
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>

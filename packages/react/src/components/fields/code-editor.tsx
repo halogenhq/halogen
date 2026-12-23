@@ -4,10 +4,9 @@ import { Compartment, EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';
 import { minimalSetup } from 'codemirror';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
-import { cn } from '@/lib/cn';
+import { InputGroup } from '@/components/ui/input-group';
 import { codeHighlighting } from '@/lib/code-highlight';
 
 // The server shows a JSON column's value as indented text, and parses the text back.
@@ -75,16 +74,11 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
     }, [readOnly, id, label, ariaDescribedBy, error]);
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
-            <div
-                ref={host}
-                className={cn(
-                    'min-h-32 overflow-hidden rounded-lg border border-input bg-transparent text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-destructive',
-                    controlState({ readOnly: component.readOnly, disabled }),
-                )}
-                data-invalid={!!error}
-            />
+            <InputGroup aria-disabled={disabled || undefined} className={disabled ? 'h-auto opacity-50' : 'h-auto'}>
+                <div ref={host} className="min-h-32 w-full min-w-0 text-sm" />
+            </InputGroup>
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
@@ -100,6 +94,8 @@ type Named = Pick<FieldProps<CodeEditor>, 'id' | 'ariaDescribedBy' | 'error'> & 
 function contentAttributes({ id, label, ariaDescribedBy, error }: Named): Extension {
     return EditorView.contentAttributes.of({
         id,
+        // The group draws the focus and the invalid ring of the control in this slot.
+        'data-slot': 'input-group-control',
         'aria-label': label,
         ...(ariaDescribedBy && { 'aria-describedby': ariaDescribedBy }),
         ...(error && { 'aria-invalid': 'true' }),

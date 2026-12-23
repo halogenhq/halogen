@@ -7,6 +7,9 @@ import { ComboboxChip, ComboboxValue } from '@/components/ui/combobox';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
+// A chip that reorders takes the inset of the registry's own.
+export const CHIPS_BOX = 'has-data-[slot=sortable-item]:px-1';
+
 // The chips of what a multiple combobox holds. `onReorder` gives each a handle, which the pointer drags and the keyboard
 // moves, and `buttons` two arrows, for who can use neither.
 export function ValueChips({

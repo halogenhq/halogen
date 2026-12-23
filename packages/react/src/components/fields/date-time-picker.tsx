@@ -17,11 +17,10 @@ import {
     DatePickerInput,
     DatePickerTrigger,
 } from '@ui-sdk/react/date-picker';
-import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon } from 'lucide-react';
 import { useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
-import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { TimeBox } from '@/components/fields/time-box';
 import { Icon } from '@/components/icon';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
@@ -46,7 +45,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     const describedBy = [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             {/* The date, the time and the zone sit in a row that wraps in a narrow column, such as an aside's. */}
             <div className="flex flex-wrap items-center gap-2">
@@ -145,17 +144,13 @@ function CalendarPicker(props: CalendarPickerProps) {
             disabled={disabled}
             readOnly={component.readOnly ?? undefined}
         >
-            <InputGroup
-                className={cn('h-8 max-w-(--input-width)', controlState({ readOnly: component.readOnly, disabled }))}
-                style={inputWidth(component)}
-            >
+            <InputGroup className="max-w-(--input-width)" style={inputWidth(component)}>
                 <DateInput
                     id={id}
                     required={component.required}
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    disabled={disabled}
                 />
                 {prefixIcon && (
                     <InputGroupAddon align="inline-start">
@@ -180,11 +175,7 @@ function CalendarPicker(props: CalendarPickerProps) {
 }
 
 // Shows the locale's format while it is empty, and describes the input with it.
-export function DateInput({
-    disabled,
-    'aria-describedby': describedBy,
-    ...props
-}: ComponentProps<typeof DatePickerInput> & { disabled: boolean }) {
+export function DateInput({ 'aria-describedby': describedBy, ...props }: ComponentProps<typeof DatePickerInput>) {
     return (
         <DatePickerHint
             render={(hint, { placeholder }) => (
@@ -200,7 +191,6 @@ export function DateInput({
                             <InputGroupInput
                                 {...input}
                                 aria-describedby={[describedBy, hint.id].filter(Boolean).join(' ')}
-                                className={groupControlState({ disabled })}
                             />
                         )}
                     />
@@ -277,10 +267,7 @@ export function TimeControl(props: TimeControlProps) {
                     // A definite width, which a range's end counts when it sizes its row, unlike a percentage. It is
                     // important over the registry's fit, which its merge keeps beside a name it doesn't know, and a
                     // field's full width for its children.
-                    className={cn(
-                        'w-28! max-w-full tabular-nums dark:hover:bg-transparent',
-                        controlState({ readOnly, disabled }),
-                    )}
+                    className="w-28! max-w-full tabular-nums"
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -298,7 +285,7 @@ export function TimeControl(props: TimeControlProps) {
     }
 
     return (
-        <TimeInput
+        <TimeBox
             locale={locale}
             id={id}
             aria-label={id ? label : name}
@@ -313,10 +300,6 @@ export function TimeControl(props: TimeControlProps) {
             onBlur={onBlur}
             aria-invalid={invalid}
             aria-describedby={describedBy}
-            render={<InputGroup />}
-            // Its minimum is important over the group's `min-w-0`, which the registry's merge keeps beside a name it
-            // doesn't know.
-            className={cn('h-8 w-fit min-w-28! shrink-0 time-segments', controlState({ readOnly, disabled }))}
         />
     );
 }
@@ -375,18 +358,15 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
-    const box = cn('h-8', controlState({ readOnly, disabled }), withoutTime ? 'max-w-(--input-width)' : 'max-w-80');
+    const box = withoutTime ? 'max-w-(--input-width)' : 'max-w-80';
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             <div className="flex flex-wrap items-center gap-2" style={withoutTime ? inputWidth(component) : undefined}>
                 {prefixIcon || suffixIcon ? (
                     <InputGroup aria-disabled={disabled || undefined} className={box}>
-                        <InputGroupInput
-                            {...control}
-                            className={cn('dark:scheme-dark', groupControlState({ disabled }))}
-                        />
+                        <InputGroupInput {...control} className="dark:scheme-dark" />
                         {prefixIcon && (
                             <InputGroupAddon align="inline-start">
                                 <Icon name={prefixIcon} aria-hidden="true" />

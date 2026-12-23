@@ -16,7 +16,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { accepted, FileDropZone } from '@/components/fields/file-drop-zone';
-import { FileItem, type Item, PendingItem } from '@/components/fields/file-items';
+import { FileItem, type FileItemValue, PendingItem } from '@/components/fields/file-items';
 import { useFileViewer } from '@/components/files/use-file-viewer';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { SortableHandle, SortableInstructions, SortableList } from '@/components/fields/sortable';
@@ -98,7 +98,7 @@ export function FileUploadField(props: Props) {
     const sortable = !locked && !!reorderable && !!multiple;
     const instructions = useId();
 
-    const items: Item[] = values.map((item) => ({
+    const items: FileItemValue[] = values.map((item) => ({
         value: item,
         label: uploaded.get(item)?.name ?? storedFileName(names, item) ?? fileName(item),
         preview: previews ? (uploaded.get(item)?.preview ?? urls?.[item]) : undefined,
@@ -346,7 +346,7 @@ export function FileUploadField(props: Props) {
         );
 
     return (
-        <Field data-invalid={!!error}>
+        <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
             {layout === 'avatar' ? (
                 <div className="flex flex-wrap items-center gap-4">
