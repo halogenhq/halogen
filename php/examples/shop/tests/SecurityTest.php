@@ -36,6 +36,10 @@ it('says where the browser reports', function (Panel $panel, string $header, str
     [fn (): Panel => Snippets::trial(), 'Content-Security-Policy-Report-Only', '/admin/csp-reports'],
 ]);
 
+it('limits what a user has waiting', function () {
+    expect(Snippets::uploads()->definition()->maxPendingUploadBytes)->toBe(209_715_200);
+});
+
 it('writes a refusal to the log, without the query of the page', function () {
     ServesPanel::serve(Snippets::logged());
     $logged = [];

@@ -86,6 +86,8 @@ Two more events are rare. `PanelActionRan` is for an action of the panel itself,
 An action in a form sends the action event of its page. The form itself isn't saved.
 
 :::php
+One more event is rare. `FilesNotDeleted` tells you that a record is gone, but some of its files couldn't be deleted. Its `files` hold their paths, by field.
+
 The built-in bulk actions send the record events in place of `BulkActionRan`. Deleting ten records sends `RecordDeleted` ten times.
 :::
 

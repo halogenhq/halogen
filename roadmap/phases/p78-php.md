@@ -475,7 +475,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.28 notes**
 - **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`. Testing and releasing a theme wait for T78.41.
-- **Done after the engines and the audit:** `tables/searching`'s accents, `reference/databases`, `production/security` and `reference/events`. What they wait for is in `docs/known-missing.json`. `production/deployment` has the session lock, and waits with the rest of the section.
+- **Done after the engines and the audit:** `tables/searching`'s accents, `reference/databases`, `production/security`, `reference/events`, the uploads that wait on `forms/file-upload` and the disk of its own on `infolists/file-entry`. What they wait for is in `docs/known-missing.json`. `production/deployment` has the session lock, and waits with the rest of the section.
 - **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
 
 **T78.17 notes**

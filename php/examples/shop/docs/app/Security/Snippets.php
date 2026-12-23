@@ -41,4 +41,14 @@ final class Snippets
             ->contentSecurityPolicyReportToPanel();
         // #endregion test-and-deploy/security/csp-5
     }
+
+    public static function uploads(): Panel
+    {
+        // #region test-and-deploy/workers/files-5
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->maxPendingUploadBytes(200 * 1024 * 1024);
+        // #endregion test-and-deploy/workers/files-5
+    }
 }
