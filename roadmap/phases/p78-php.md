@@ -253,7 +253,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | done |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
-| T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | done but for what the notes leave to other tasks |
+| T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` | done but for what the notes leave to other tasks |
 | T78.8 | **The first pages and Shop.** PHP in the pages whose features PHP has; `docs/known-missing.json` with every other page and section; PHP Shop with its resources, regions and tests; `php` in `scripts/docs-pages.mjs` and its test. The select's page says that Debian's and Ubuntu's PHP need `tzdata-legacy` for a time zone's former name. | `docs/**`'s PHP text, `php/examples/shop/**` (created), `scripts/docs-pages*.mjs` | done |
 | T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | done but for what the notes leave to other tasks |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | done but for what the notes leave to other tasks |
@@ -289,7 +289,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.40 | **PH9's pages.** Two sections wait in `docs/known-missing.json`. | `docs/**`'s PHP text | part |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | in part, see the notes |
-| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
+| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/e2e.yml` | done but for what the notes leave to other tasks |
 | T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
@@ -878,11 +878,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **For the tasks that own them:** a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
 
 **T78.43 notes**
-- **A run takes** `HALOGEN_LANGUAGE=php` and `BASE_URL`, with The Forge under `php -S` and four workers. `playwright.config.ts` can't start the server itself: its `PATH` has no PHP, and `serve` takes other options.
-- **PHP's time limit** of 30 seconds a request ends a slow page on a busy machine, and the scenario sees a dialog that never opens. The server runs with `max_execution_time=300`.
-- **The setup project passes:** every role logs in, the admin with a recovery code and the editor with the app's code.
-- **Waits for T78.42:** both scenarios of `login-first-paint.spec.ts`, since the root view paints no shell and no plain login form.
-- **To run on an idle machine:** the accessibility scenarios, the assistant's, `screens`, `auth-pages`, `multi-factor-authentication`, `password-confirmation` and `login-throttle`. On a loaded one they end at the 5 seconds that an expectation waits.
+- **Placed:** the website, with its posts, its readers' comments and the house style; the desks' last actions, which are Send test, Schedule a meetup, Upload slides, Download fee statement and Rebuild the search index; and the demo's login, which starts filled in.
+- **The browser suite** runs with `HALOGEN_LANGUAGE=php`. `playwright.config.ts` seeds The Forge and serves it on `php -S` with eight workers, 300 seconds a request and debug off. The `e2e` label runs it in CI.
+- **Reverb** takes the `array` cache there. It polls the cache for a restart every five seconds, and ended when the seed had just dropped the cache's table.
+- **`server-rendering.spec.ts`** doesn't run until T78.42 decides on server rendering. That row of the map stays empty, and so does the spans', which PHP's panel doesn't write.
+- **A plugin's `authenticatedRoutes`** sit outside the tenant, as in the other languages.
+- **A translatable field's change** is one change for each language in the activity log, and a restore puts one language back.
+- **A colleague's API token** is an encrypted attribute, which the log masks.
+- **Left for their tasks:** a list's heading, the sort's nulls and collation, the Access page and a plugin's column (T78.42), and the rows of the official plugins (T78.45).
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
@@ -898,7 +901,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Policy methods** (`Http\PolicyMethods`, which the doctor reads too) are in snake case, as the contract names abilities: `PostPolicy::view_any` is `viewAny()`. A gate's own ability has its name alone.
 - **A panel whose declarations are refused** answers with its problems, so the agent reads what to fix.
 - **The skill** is `halogen-development`. `halogen:install --agents` writes it on its own for a panel that exists.
-- **Left for their tasks:** the words of The Forge in PHP that its Vietnamese catalog lacks, which the doctor lists (T78.43); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
+- **Left for its task:** the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
 
 **T78.47 notes**
 - **Done:** `getting-started/ai-coding-agents`.

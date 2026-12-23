@@ -4,16 +4,20 @@
 
 ## Run it
 
-Build the copies when the frontend changed, build the Forge, give it an `.env` with a key, and name a database that the run may empty. The config refuses to start without `DATABASE_URL`, read from the environment and never from `.env`, because it runs `migrate:fresh --seed --force`. [The Forge's README](../../../../rust/examples/demo/README.md#running-the-browser-scenarios) has the commands.
+Build the copies when the frontend changed, build the Forge, or install its packages with Composer in PHP, give it an `.env` with a key, and name a database that the run may empty. The config refuses to start without `DATABASE_URL`, read from the environment and never from `.env`, because it runs `migrate:fresh --seed --force`. [The Forge's README](../../../../rust/examples/demo/README.md#running-the-browser-scenarios) has the commands.
 
 | Variable | What it sets |
 |---|---|
-| `HALOGEN_LANGUAGE` | `rust`, the default, or `go`. `forge.ts` gives each its directory, its console, its catalogs and the scenarios that it doesn't serve yet |
+| `HALOGEN_LANGUAGE` | `rust`, the default, `go` or `php`. `forge.ts` gives each its directory, its console, how it's served, its catalogs and the scenarios that it doesn't serve |
 | `E2E_PORT` | The Forge's port, 8001 by default. Reverb runs 2,000 above it, or on `REVERB_PORT`, and Playwright's image 1,000 above |
 | `BASE_URL`, `SERVER_LOG` | A server that already runs on a fresh seed, and the file that holds its stderr, where the emailed links are. It leaves out the Forge of the next section |
-| `E2E_TAG` | A tag on every test of the run, such as CI's `@rust` or `@go`, which a pattern of `forge.ts` can read |
+| `E2E_TAG` | A tag on every test of the run, such as CI's `@rust`, `@go` or `@php`, which a pattern of `forge.ts` can read |
 
 Use `localhost` rather than an IP address, which WebAuthn refuses.
+
+### The PHP Forge
+
+`forge.ts` starts PHP's own server with eight workers and Laravel's router script, with a time limit of 300 seconds a request: the default 30 end a slow page on a busy machine, and the scenario sees a dialog that never opens. Debug is off, since under it each request checks the whole panel again. Reverb takes the `array` cache, because it polls the cache for a restart while the seed drops the cache's table. PHP has no server rendering, so its run leaves out the next section's Forge.
 
 ### The Forge that renders on the server
 
@@ -36,7 +40,7 @@ Each renderer has its own, named after its ID:
 - A scenario about one renderer's internals carries its tag, `@react`. Everything else holds for every renderer.
 - `trace.spec.ts` has a config and a run of its own ([the trace](#the-trace)).
 
-CI runs both Forges on PostgreSQL, since nothing that a browser adds depends on the engine, in four shards each. The `e2e` label runs Chromium's projects and the trace, and `full.yml` adds WebKit's projects. A failed shard uploads its traces, and `playwright-report` merges every shard.
+CI runs every Forge on PostgreSQL, since nothing that a browser adds depends on the engine, in four shards each. PHP's jobs run on the runner itself, with the browsers that Playwright installs, since its image has no PHP 8.4. The `e2e` label runs Chromium's projects and the trace, and `full.yml` adds WebKit's projects. A failed shard uploads its traces, and `playwright-report` merges every shard.
 
 ## Write a scenario
 
@@ -55,7 +59,7 @@ Import `test`, `expect` and the helpers from `support.ts`, and `words` and `fill
 
 ## The assistant's scenarios
 
-The assistant's provider in the browser suite is The Forge's script, `conformance/assistant/script.json`, which both Forges read. A scenario asks one of its questions and reads the answer's words with `closing()` or `closingPattern()`.
+The assistant's provider in the browser suite is The Forge's script, `conformance/assistant/script.json`, which every Forge reads. A scenario asks one of its questions and reads the answer's words with `closing()` or `closingPattern()`.
 
 | Scenario | What it covers |
 |---|---|
@@ -69,7 +73,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 
 ## The trace
 
-`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_LANGUAGE` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, drawn by the browser and rendered by the server, then types, selects rows and reloads the navigation's badges. It needs no Docker.
+`npm run trace --workspace halogen-browser` runs `trace.config.ts`: `trace.spec.ts` alone, on a fresh seed, against the Forge that `HALOGEN_LANGUAGE` names. It opens the dashboard, the posts list and a post's form, each in an empty browser and again in a new tab, drawn by the browser and, where the implementation has it, rendered by the server, then types, selects rows and reloads the navigation's badges. It needs no Docker.
 
 | Number | How it is read | What it does |
 |---|---|---|
@@ -79,7 +83,7 @@ The assistant's provider in the browser suite is The Forge's script, `conformanc
 | A letter, a row, a badge response | Event Timing to the next paint, and the protocol's `TaskDuration` for the main thread | Reports |
 
 - **No budgets.** The counts and the milliseconds are a report; only server rendering's promise, content that paints with the document, fails the run.
-- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<language>.json`, which CI uploads as `trace-rust` and `trace-go`. Compare two commits by their runs with the `e2e` label.
+- **The results** are a table in the job's summary, or on the terminal, and `test-results/trace-<language>.json`, which CI uploads as `trace-<language>`. Compare two commits by their runs with the `e2e` label.
 - **The cache.** Playwright turns the browser's cache off for a context with a route, as the `tiles` fixture adds. The trace takes Playwright's own `test`, and so holds that a repeat load fetches none of the bundle.
 - **React's commits** aren't here, since `<Profiler>` is off in the production build that the panel ships. `data-table-renders.test.tsx`, `form-renders.test.tsx` and `app-layout-renders.test.tsx` in `packages/react/src` name what each change renders.
 
