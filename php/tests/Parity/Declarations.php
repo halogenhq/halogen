@@ -12,6 +12,7 @@ use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\BulkAction;
+use Halogen\Action\ClientAction;
 use Halogen\Action\CreateAction;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
@@ -24,9 +25,7 @@ use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
-use Halogen\Entries\FileEntry;
-use Halogen\Entries\ImageEntry;
-use Halogen\Entries\Infolist;
+use Halogen\Form\Actions;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\CodeEditor;
@@ -90,6 +89,7 @@ use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Parity\Actions\Archive;
 use Halogen\Tests\Parity\Actions\ArchiveSelected;
+use Halogen\Tests\Parity\Actions\CheckLinks;
 use Halogen\Tests\Parity\Actions\DraftSelected;
 use Halogen\Tests\Parity\Actions\Duplicate;
 use Halogen\Tests\Parity\Actions\Feature;
@@ -98,6 +98,8 @@ use Halogen\Tests\Parity\Actions\HandOver;
 use Halogen\Tests\Parity\Actions\Pin;
 use Halogen\Tests\Parity\Actions\Publish;
 use Halogen\Tests\Parity\Actions\PublishSelected;
+use Halogen\Tests\Parity\Actions\ShortenTitle;
+use Halogen\Tests\Parity\Actions\SuggestKeywords;
 use Halogen\Tests\Parity\Actions\Unpublish;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -136,6 +138,16 @@ final class Declarations
             ...Layouts::forms(),
             ...Lists::forms(),
             ...Editors::forms(),
+            'form-actions' => [
+                Form::make([
+                    TextInput::make($post->title)->hintAction(ShortenTitle::class),
+                    TextInput::make($post->slug)
+                        ->hintAction(ClientAction::set('Generate from title', $post->slug, $post->title, Derive::Slug))
+                        ->suffixAction(ClientAction::copy('Copy slug', $post->slug)->icon(Icon::Copy)->iconButton()),
+                    TextInput::make($post->keywords)->nullable()->prefixAction(SuggestKeywords::class),
+                    Actions::make([CheckLinks::class]),
+                ]),
+            ],
             'select' => [
                 Form::make([
                     Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),
@@ -471,7 +483,6 @@ final class Declarations
         $post = new Columns(Post::class);
 
         return [
-            ...Layouts::partialForms(),
             'codes' => [
                 0 => Form::make([
                     Select::country($post->category)->nullable()->label('Country')->only('SG', 'TH', 'VN')->preferred('VN'),
@@ -661,24 +672,23 @@ final class Declarations
         ];
     }
 
-    /** @return array<string, array<int, Infolist>> */
-    public static function infolists(): array
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function named(): Resource
     {
-        $post = new Columns(Post::class);
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
 
-        return [
-            'file-entry' => [Infolist::make([
-                FileEntry::make($post->gallery)->label('Slides'),
-                FileEntry::make($post->cover)->label('Poster')->placeholder('No poster'),
-            ])],
-            'image-entry' => [Infolist::make([
-                ImageEntry::make($post->cover)->alt("The post's cover")->size(160),
-                ImageEntry::make($post->gallery)->decorative()->circular()->stacked()->limit(2),
-            ])],
-            'openable-images' => [Infolist::make([
-                ImageEntry::make($post->gallery)->label('Photos')->alt('The meetup')->openable(),
-            ])],
-        ];
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+        };
     }
 
     /**

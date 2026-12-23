@@ -52,7 +52,7 @@ final readonly class FileSaves
             if (in_array($file, $held, true)) {
                 continue;
             }
-            $upload = is_string($file) && $field->takesFiles() ? $this->uploads->waiting($file, Uploads::target($resource->slug(), $place, $action)) : null;
+            $upload = is_string($file) && $field->takesFiles() ? $this->uploads->waiting($file, Uploads::target($resource->path(), $place, $action)) : null;
             if ($upload === null) {
                 return $this->refusal($field);
             }
@@ -192,7 +192,7 @@ final readonly class FileSaves
 
                 continue;
             }
-            $upload = $this->uploads->waiting($file, Uploads::target($resource->slug(), $at->place, $action))
+            $upload = $this->uploads->waiting($file, Uploads::target($resource->path(), $at->place, $action))
                 ?? throw ValidationException::withMessages([$at->path => $this->refusal($field)]);
             $content = $upload->file();
             $path = FileName::stored($field->directoryOfFiles(), $content, $field->nameFor($upload->name));

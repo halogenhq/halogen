@@ -8,8 +8,9 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Files\FileStorage;
 use Halogen\Files\KeepsFiles;
+use Halogen\Form\ShownForm;
+use Halogen\Schema\EntryBase;
 use Halogen\Schema\FileEntry as Schema;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /**
@@ -23,11 +24,11 @@ final class FileEntry extends Entry
     /**
      * @internal
      *
-     * @var Column<Model, mixed>|null
+     * @var Column<*, mixed>|null
      */
     public private(set) ?Column $names = null;
 
-    /** @param Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>> $column */
+    /** @param Column<*, string|array<mixed>|Collection<array-key, mixed>> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -36,7 +37,7 @@ final class FileEntry extends Entry
     /**
      * Names the files as `FileUpload::storeFileNamesIn()` kept them, in place of their paths' ends.
      *
-     * @param  Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<*, string|array<mixed>|Collection<array-key, mixed>>  $column
      */
     public function fileNames(Column $column): self
     {
@@ -53,19 +54,20 @@ final class FileEntry extends Entry
     public function problems(): array
     {
         return array_values(array_filter([
+            ...parent::problems(),
             $this->storage === null ? 'lists files that it reads from no disk: name it with disk().' : $this->storage->problem(),
-            $this->names !== null && $this->names->model() !== $this->column->model() ? 'names its files from a column of another model.' : null,
+            $this->names !== null && ! ($this->column instanceof Column && $this->names->model() === $this->column->model()) ? 'names its files from a column of another model.' : null,
         ]));
-    }
-
-    public function toSchema(): Schema
-    {
-        return new Schema($this->base());
     }
 
     /** @internal */
     public function storage(): FileStorage
     {
         return $this->storage ?? new FileStorage;
+    }
+
+    protected function draw(EntryBase $base, ShownForm $form): Schema
+    {
+        return new Schema($base);
     }
 }

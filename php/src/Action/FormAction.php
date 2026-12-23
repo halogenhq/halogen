@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * An action in a form's section or callout, which reads and sets the form as the browser holds it. The save writes what it
  * sets, and its confirmation is all the modal that it has.
  *
- * @template TModel of Model
+ * @template TModel of Model|Input
  *
  * @extends HasDefinition<TModel, NoInput>
  */

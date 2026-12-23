@@ -4,8 +4,14 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
+        @if ($imports !== null)
+            <script type="importmap" nonce="{{ Vite::cspNonce() }}">{!! $imports !!}</script>
+        @endif
         <link rel="stylesheet" href="{{ $bundle->versionedUrl('fonts.css') }}">
         <link rel="stylesheet" href="{{ $bundle->versionedUrl('app.css') }}">
+        @foreach ($stylesheets as $url)
+            <link rel="stylesheet" href="{{ $url }}">
+        @endforeach
         @foreach ($preloads as $url)
             <link rel="modulepreload" href="{{ $url }}" nonce="{{ Vite::cspNonce() }}">
         @endforeach

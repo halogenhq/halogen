@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Halogen\Action\Input;
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Component;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -38,7 +38,7 @@ final class ItemForm
         $this->fields = $fields;
     }
 
-    /** @return list<BuiltinComponent> */
+    /** @return list<Component> */
     public function draw(): array
     {
         return $this->form->draw(new ShownForm($this->fields, fn (): bool => true));

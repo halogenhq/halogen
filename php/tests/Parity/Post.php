@@ -30,7 +30,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $accent_color
  * @property string|null $content
  * @property string $body
- * @property list<array<string, mixed>> $credits
  * @property list<array<string, mixed>> $blocks
  * @property string|null $icon
  * @property string|null $newsletter_at
@@ -41,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property list<string> $channels
  * @property array<string, string> $sources
  * @property list<array{string, string}> $links
+ * @property list<array{name: string, role: string}> $credits
  * @property Carbon|null $launch_party_at
  * @property Carbon $starts_at
  * @property Carbon $ends_at

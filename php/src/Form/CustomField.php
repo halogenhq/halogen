@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Form;
+
+use Halogen\Action\Input;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\ValueKind;
+use Halogen\Schema\CustomField as Schema;
+use Halogen\Schema\Map;
+use Halogen\Support\DrawnByHost;
+use Illuminate\Database\Eloquent\Model;
+
+/** Takes a value in a component of the host's own, which its asset module registers under the component's name. */
+final class CustomField extends Field implements DrawnByHost
+{
+    use ChecksKind;
+
+    /** @internal */
+    public private(set) string $component = '';
+
+    /** @var array<string, mixed> */
+    private array $props = [];
+
+    /**
+     * The value is of the column's cast. One that a cast of the host's own reads takes a `rule()` too.
+     *
+     * @param  Column<Model|Input, mixed>  $column
+     */
+    public static function make(Column $column, string $component): self
+    {
+        $field = new self($column);
+        $field->component = $component;
+
+        return $field;
+    }
+
+    /** What the create page starts with. */
+    public function default(mixed $value): self
+    {
+        return $this->setDefault($value);
+    }
+
+    /** @param array<string, mixed> $props What the component takes beside the value, for any user to read. */
+    public function props(array $props): self
+    {
+        $this->props = $props;
+
+        return $this;
+    }
+
+    public function accepts(): array
+    {
+        return ValueKind::cases();
+    }
+
+    public function toSchema(): Schema
+    {
+        return new Schema($this->base(), $this->component, new Map($this->props));
+    }
+
+    protected function isScalar(mixed $value): bool
+    {
+        return is_scalar($value) || is_array($value) && $this->takesArray();
+    }
+}

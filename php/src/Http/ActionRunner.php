@@ -16,7 +16,6 @@ use Halogen\Action\ResourceAction;
 use Halogen\Action\Skip;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
-use Halogen\Events\ResourceActionRan;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationLinks;
@@ -102,7 +101,7 @@ final readonly class ActionRunner
             throw new LogicException("[{$action->name}] runs on records.");
         }
         $result = $input->handle(null, $handler->handle(...));
-        event(new ResourceActionRan($this->panel->id, ManagedResource::classOf($resource), $action->name, Auth::id()));
+        event(PageResource::ran($this->panel->id, $resource, $action->name));
 
         return $result;
     }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Http\AssetModules;
 use Halogen\Http\Bundle;
 use Halogen\Panel;
 use Halogen\Panels;
@@ -23,7 +24,9 @@ uses(PanelTestCase::class);
 
 function version(string $panel = 'admin'): string
 {
-    return (new Bundle(app(Panels::class)->get($panel)))->version();
+    $definition = app(Panels::class)->get($panel);
+
+    return (new Bundle($definition))->version().(new AssetModules($definition))->version();
 }
 
 /** @param TestResponse<Response> $response */

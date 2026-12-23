@@ -149,9 +149,10 @@ final class InputClass
      * @param  class-string<Input>  $input
      * @param  list<Field>  $fields
      * @param  string|null  $selected  The parameter that takes the ticked rows.
+     * @param  bool  $isMounted  Whether a page gives what its form leaves out.
      * @return list<string>
      */
-    public static function problems(string $input, array $fields, ?string $selected = null): array
+    public static function problems(string $input, array $fields, ?string $selected = null, bool $isMounted = false): array
     {
         $parameters = self::parameters($input);
         // What `input()` names is for the modal's own rules, and the action has no part of it.
@@ -171,7 +172,7 @@ final class InputClass
             $field = array_find($fields, fn (Field $field): bool => $field->name() === $name);
             if (! $parameter->isPromoted() || ! $parameter->getDeclaringClass()?->getProperty($name)->isPublic()) {
                 $problems[] = "{$input} takes \${$name}, which is no public property that the constructor promotes.";
-            } elseif ($field === null && $name !== $selected && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
+            } elseif ($field === null && ! $isMounted && $name !== $selected && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
                 $problems[] = "{$input} takes a \${$name}, and the form has no field of it. Let it be null, or give it a default.";
             } elseif ($field !== null && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable() && self::typeOf($parameter) !== 'string' && $field->mayBeMissing()) {
                 $problems[] = "[{$name}] may have no value, and {$input} takes no null for it. Let it be null, give it a default, or make the field `required()`.";

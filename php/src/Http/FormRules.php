@@ -65,7 +65,9 @@ final readonly class FormRules
      */
     public function add(RuleSet $set, CheckedForm $form, array $fields, array $sent): array
     {
-        return $this->level($set, $form, $fields, $sent, $form->stored, $form->record === null ? [] : [$form->stored], '', '', $form->record !== null, $form->record?->getKey());
+        $isStored = $form->operation === Operation::Edit;
+
+        return $this->level($set, $form, $fields, $sent, $form->stored, $isStored ? [$form->stored] : [], '', '', $isStored, $form->record?->getKey());
     }
 
     /** @return list<Closure> */

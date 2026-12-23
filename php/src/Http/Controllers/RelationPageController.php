@@ -7,6 +7,7 @@ namespace Halogen\Http\Controllers;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListTables;
+use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
@@ -19,7 +20,6 @@ use Halogen\Relations\ManagerTables;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
-use Halogen\Schema\Absent;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\ResourceRecord;
@@ -50,6 +50,7 @@ final readonly class RelationPageController
         private ListTables $tables,
         private FormChoices $choices,
         private SubNavigation $subNavigation,
+        private PanelNavigation $navigation,
     ) {}
 
     public function __invoke(Request $request, #[RouteParameter('resource')] string $resource, #[RouteParameter('record')] string $record, #[RouteParameter('relation')] string $relation): Response
@@ -92,9 +93,9 @@ final readonly class RelationPageController
     private function breadcrumbs(Resource $resource, Model $owner, string $title): array
     {
         return [
+            ...$this->navigation->breadcrumbs($resource),
             new Breadcrumb($resource->navigationLabel(), $this->resources->url($resource, 'index')),
-            // A simple resource has no page of the record itself.
-            new Breadcrumb($this->title($resource, $owner), $resource->isSimple() ? Absent::Property : $this->resources->url($resource, 'show', $owner)),
+            new Breadcrumb($this->title($resource, $owner), $this->resources->url($resource, 'show', $owner)),
             new Breadcrumb($title),
         ];
     }
@@ -113,7 +114,7 @@ final readonly class RelationPageController
     /** @param \Halogen\Resource<Model> $resource */
     private function resource(Resource $resource, Model $owner): OnceProp
     {
-        $schema = $this->schema->of($resource, $this->actionSchema->form($resource, $this->form->fields($resource, $owner), $owner), $this->tables->of($resource), $this->choices->grant());
+        $schema = $this->schema->of($resource, $this->actionSchema->form($resource, $this->form->fields($resource, $owner), $owner), $this->tables->of($resource), $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($resource));
 
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
     }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Tests\Fixtures\Archive;
 
 use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\FileEntry;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\RelationManager;
@@ -23,11 +25,11 @@ final class InnerBinders extends RelationManager
 
     public function form(Columns $columns): Form
     {
-        return Form::make([TextInput::make($columns->name)->required()]);
+        return Form::make([TextInput::make($columns->name)->required(), FileEntry::make($columns->label)->disk('local')]);
     }
 
     public function table(Columns $columns): Table
     {
-        return Table::make([TextColumn::make($columns->name)])->recordActions([DeleteAction::make()]);
+        return Table::make([TextColumn::make($columns->name)])->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 }

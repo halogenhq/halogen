@@ -494,3 +494,12 @@ it('deletes the files of a record that a relation manager deletes, which its own
     expect($inner->fresh())->toBeNull();
     Storage::disk('local')->assertMissing($label);
 });
+
+it('takes no file for a record that is locked', function () {
+    $paper = paper(['title' => 'Sealed']);
+    actingAs(user('editor'));
+
+    upload(sent(png()), query: "&record={$paper->id}")->assertConflict()->assertJsonPath('message', 'It is under seal.');
+    upload(sent(png()), query: "&record={$paper->id}&action=attach", field: 'scans')->assertUnprocessable();
+    expect(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toBe([]);
+});

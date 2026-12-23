@@ -71,7 +71,7 @@ final class Lists
                 Form::make([
                     Repeater::make($post->credits, Credit::class, fn (Columns $credit): array => [TextInput::make($credit->name), TextInput::make($credit->role)])
                         ->itemLabel(fn (Columns $credit) => $credit->name)->itemNumbers()->reorderableWithButtons()->requiresDeleteConfirmation()->grid(2)
-                        ->extraItemActions(fn (Columns $credit): array => [ClientAction::copy('copy-name', $credit->name)]),
+                        ->extraItemActions(fn (Columns $credit): array => [ClientAction::copy('Copy name', $credit->name)]),
                 ]),
                 Form::make([self::names($post)->itemLabel(fn (Columns $credit) => $credit->name)->addBetween()->simple()]),
                 Form::make([self::names($post)->minItems(1)->defaultItems(2)]),

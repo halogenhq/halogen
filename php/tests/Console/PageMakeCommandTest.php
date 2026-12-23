@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Cluster;
+use Halogen\Panel;
+use Halogen\PanelDefinition;
+use Halogen\PanelPage;
+use Halogen\Panels;
+use Halogen\Schema\Icon;
+use Halogen\Tests\Console\ScratchTestCase;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Gate;
+
+uses(ScratchTestCase::class);
+
+function panelAt(string ...$pages): PanelDefinition
+{
+    $pages = array_map(fn (string $page): string => ScratchTestCase::written($page, PanelPage::class), array_values($pages));
+
+    return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->pages($pages)->definition();
+}
+
+/** @param list<string> $expected */
+it('writes a page of each kind that boots', function (string $name, ?string $kind, array $expected) {
+    $page = "App\\Admin\\Pages\\{$name}Page";
+    ScratchTestCase::command('make:halogen-page', ['name' => $name, ...$kind === null ? [] : [$kind => true]])->expectsOutputToContain("Add [{$page}::class]")->assertSuccessful();
+
+    expect(File::get(app_path("Admin/Pages/{$name}Page.php")))->toContain('namespace App\Admin\Pages;', "return 'open-admin';", ...$expected)
+        ->and(File::exists(app_path("Admin/Pages/{$name}Data.php")))->toBe($kind !== null);
+    Gate::define('open-admin', fn (): bool => true);
+    app(Panels::class)->add(panelAt($page));
+    ScratchTestCase::assertPanelBoots();
+})->with([
+    'plain' => ['Status', null, ['/** @extends Page<NoInput> */', 'class StatusPage extends Page']],
+    'form' => ['Settings', '--form', ['/** @extends FormPage<SettingsData> */', "return new SettingsData(title: 'Settings');", 'public function submit(Input $data): ?Notification']],
+    'read-only' => ['About', '--read-only', ['/** @extends Page<AboutData> */', 'TextEntry::make($data->title),']],
+]);
+
+it('writes a custom page with its component, its schema and the build of the module', function () {
+    app(Panels::class)->add(panelAt());
+    File::put(base_path('package.json'), "{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"vite build\"\n  },\n  \"dependencies\": {}\n}\n");
+    ScratchTestCase::command('make:halogen-page', ['name' => 'TeamCalendar', '--custom' => true])
+        ->expectsOutputToContain('npm install --save-dev @acme/plain vite')
+        ->expectsOutputToContain("->assetModules([AssetModule::make('/build/halogen-extensions/extensions.js')->pages(['TeamCalendar'])])")
+        ->assertSuccessful();
+
+    expect(File::get(app_path('Admin/Pages/TeamCalendarPage.php')))->toContain('class TeamCalendarPage extends CustomPage', "return 'TeamCalendar';", 'public function props(Request $request): array')
+        ->and(File::get(resource_path('js/halogen/pages/team-calendar.js')))->toBe("export default function TeamCalendar() {} // TeamCalendarProps from '../team-calendar.schema'\n")
+        ->and(array_keys(File::json(resource_path('js/halogen/team-calendar.schema.json'))))->toBe(['$schema', 'title', 'description', 'type', 'properties', 'additionalProperties'])
+        ->and(File::get(resource_path('js/halogen-extensions.ts')))->toBe(<<<'JS'
+            // Registers the host's components and pages with the panel, which loads it through `assetModules()`.
+            import { registerHalogenPage } from '@halogenhq/core/registry';
+
+            registerHalogenPage('TeamCalendar', () => import('./halogen/pages/team-calendar'));
+
+            JS)
+        ->and(File::get(base_path('vite.halogen.config.ts')))->toContain("entry: 'resources/js/halogen-extensions.ts'", "outDir: 'public/build/halogen-extensions'", "external: ['@halogenhq/core', '@halogenhq/core/registry', '@inertiajs/core', '@tiptap/core', 'plain']")
+        ->and(File::get(base_path('package.json')))->toBe("{\n  \"private\": true,\n  \"scripts\": {\n    \"build\": \"vite build\",\n    \"build:halogen\": \"vite build --config vite.halogen.config.ts\",\n    \"watch:halogen\": \"vite build --config vite.halogen.config.ts --watch\"\n  },\n  \"dependencies\": {}\n}\n");
+});
+
+it('refuses two kinds, a component of no custom page and what exists', function () {
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--form' => true, '--custom' => true])->expectsOutputToContain('pass one of --form and --custom');
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--element' => true])->expectsOutputToContain('pass --custom');
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--custom' => true])->expectsOutputToContain('No panel has the ID [admin]');
+    File::ensureDirectoryExists(app_path('Admin/Pages'));
+    File::put(app_path('Admin/Pages/SettingsData.php'), 'mine');
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Settings', '--form' => true])->expectsOutputToContain('[App\Admin\Pages\SettingsData] already exists.');
+
+    expect(File::get(app_path('Admin/Pages/SettingsData.php')))->toBe('mine')->and(File::exists(app_path('Admin/Pages/SettingsPage.php')))->toBeFalse();
+});
+
+it('writes a cluster', function () {
+    ScratchTestCase::command('make:halogen-cluster', ['name' => 'Website'])->expectsOutputToContain('Return [App\Admin\Clusters\WebsiteCluster::class] from the cluster()')->assertSuccessful();
+
+    $cluster = new (ScratchTestCase::written('App\Admin\Clusters\WebsiteCluster', Cluster::class));
+    expect([$cluster->slug(), $cluster->title(), $cluster->navigationIcon()])->toBe(['website', 'Website', Icon::LayoutGrid]);
+});

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Halogen\Declarations;
+use Halogen\Http\AssetModules;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
+use Halogen\Navigation\NavigationProblems;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Illuminate\Database\Eloquent\Model;
@@ -25,13 +27,15 @@ trait InteractsWithPanels
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
     }
 
-    /** Checks each resource of the panel against its model, its policy and the migrated database. */
+    /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
         $problems = '';
         try {
             $definition = app(Panels::class)->get($panel);
-            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, app(Catalogs::class)->problems($definition), $definition->filesDisk);
+            $resources = PanelResources::build($definition, app());
+            $modules = new AssetModules($definition);
+            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [...app(Catalogs::class)->problems($definition), ...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules, $definition->filesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

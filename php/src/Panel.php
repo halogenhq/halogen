@@ -8,8 +8,18 @@ use Closure;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
+use Halogen\Navigation\MenuItem;
+use Halogen\Navigation\Navigation;
+use Halogen\Navigation\NavigationBuilder;
+use Halogen\Navigation\NavigationGroup;
+use Halogen\Navigation\NavigationItem;
+use Halogen\Navigation\Sidebar;
+use Halogen\Schema\SubNavigationPosition;
+use Halogen\Schema\UserMenuPosition;
+use Halogen\Schema\Width;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -34,6 +44,30 @@ final class Panel
 
     /** @var list<class-string<Resource<*>>> */
     private array $resources = [];
+
+    /** @var list<class-string<PanelPage>> */
+    private array $pages = [];
+
+    /** @var list<NavigationGroup> */
+    private array $navigationGroups = [];
+
+    /** @var list<NavigationItem> */
+    private array $navigationItems = [];
+
+    private ?Closure $navigationUsing = null;
+
+    /** @var list<list<MenuItem>> */
+    private array $userMenu = [];
+
+    private ?UserMenuPosition $userMenuPosition = null;
+
+    private ?Sidebar $sidebar = null;
+
+    /** @var list<AssetModule> */
+    private array $assetModules = [];
+
+    /** @var array<string, bool|SubNavigationPosition|Width> */
+    private array $shell = [];
 
     private ?string $filesDisk = null;
 
@@ -139,6 +173,121 @@ final class Panel
         return $this;
     }
 
+    /** @param list<class-string<PanelPage>> $pages */
+    public function pages(array $pages): self
+    {
+        $this->pages = [...$this->pages, ...$pages];
+
+        return $this;
+    }
+
+    /** @param list<NavigationGroup> $groups Those of the sidebar, in order. */
+    public function navigationGroups(array $groups): self
+    {
+        $this->navigationGroups = [...$this->navigationGroups, ...$groups];
+
+        return $this;
+    }
+
+    /** @param list<NavigationItem> $items Those that the sidebar shows beside the resources' and the pages'. */
+    public function navigationItems(array $items): self
+    {
+        $this->navigationItems = [...$this->navigationItems, ...$items];
+
+        return $this;
+    }
+
+    /**
+     * Builds the sidebar for each user, in place of the panel's own:
+     *
+     *     ->navigationUsing(fn (NavigationBuilder $sidebar, User $user) => $sidebar->items([NavigationItem::for(PostResource::class)]))
+     *
+     * An item of a resource or a page still shows to those who may open it alone.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(NavigationBuilder, TUser): NavigationBuilder  $build
+     */
+    public function navigationUsing(Closure $build): self
+    {
+        $this->navigationUsing = $build;
+
+        return $this;
+    }
+
+    /** @param list<MenuItem> $items Each call adds a group of them to the user menu. */
+    public function userMenuItems(array $items): self
+    {
+        $this->userMenu[] = $items;
+
+        return $this;
+    }
+
+    public function userMenuPosition(UserMenuPosition $position): self
+    {
+        $this->userMenuPosition = $position;
+
+        return $this;
+    }
+
+    /** How the sidebar collapses, and its widths. */
+    public function sidebar(Sidebar $sidebar): self
+    {
+        $this->sidebar = $sidebar;
+
+        return $this;
+    }
+
+    /** Shows the navigation in a bar at the top, in place of the sidebar. */
+    public function topNavigation(): self
+    {
+        $this->shell['topNavigation'] = true;
+
+        return $this;
+    }
+
+    public function withoutNavigation(): self
+    {
+        $this->shell['withoutNavigation'] = true;
+
+        return $this;
+    }
+
+    public function withoutBreadcrumbs(): self
+    {
+        $this->shell['withoutBreadcrumbs'] = true;
+
+        return $this;
+    }
+
+    /** Where a page shows its cluster's pages, or its record's. */
+    public function subNavigationPosition(SubNavigationPosition $position): self
+    {
+        $this->shell['subNavigationPosition'] = $position;
+
+        return $this;
+    }
+
+    /** How wide a page's content grows. A page may set its own. */
+    public function maxContentWidth(Width $width): self
+    {
+        $this->shell['maxContentWidth'] = $width;
+
+        return $this;
+    }
+
+    /**
+     * Loads the host's own components and pages, each built once for the panel's renderer or written as a custom element.
+     *
+     * @param  list<AssetModule>  $modules
+     */
+    public function assetModules(array $modules): self
+    {
+        $this->assetModules = [...$this->assetModules, ...$modules];
+
+        return $this;
+    }
+
     /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
@@ -230,6 +379,11 @@ final class Panel
             loginRateLimit: $this->loginRateLimit,
             tenant: $this->tenant,
             resources: $this->resources,
+            pages: $this->pages,
+            navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
+            sidebar: $this->sidebar ?? Sidebar::make(),
+            assetModules: $this->assetModules,
+            shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
             locale: $this->locale,
             localeUsing: $this->localeUsing,

@@ -70,7 +70,7 @@ final readonly class OptionFormController
             form: $schema,
             heading: $this->heading('resources.pages.create.title', ['label' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, null),
-            resource: $related->slug(),
+            resource: $related->path(),
             resourceUrl: $this->resources->url($related, 'index'),
             iconNodes: IconDrawings::in($schema) ?? Absent::Property,
         ));
@@ -90,14 +90,14 @@ final readonly class OptionFormController
         $fields = $this->form->fields($related, $record);
         $values = $this->values->form($related, $record, $fields);
 
-        $schema = $related->resolveForm()->toSchema($this->actionSchema->form($related, $fields, $record), $this->choices->grant());
+        $schema = $related->resolveForm()->toSchema($this->actionSchema->editForm($related, $fields, $record), $this->choices->grant());
 
         return response()->json(new OptionForm(
             ...$this->files->ofForm($related, $record, $fields, $values->attributes),
             form: $schema,
             heading: $this->heading('resources.pages.edit.title', ['title' => $related->modelLabel()]),
             optionLabels: $this->form->optionLabels($fields, $record),
-            resource: $related->slug(),
+            resource: $related->path(),
             resourceUrl: $this->resources->url($related, 'index'),
             iconNodes: IconDrawings::in($schema) ?? Absent::Property,
             // The page around the modal has a version of its own record, so this one sends none.

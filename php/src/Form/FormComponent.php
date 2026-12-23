@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Component;
 
 /**
  * What stands in a form beside its fields, and may hold some of them.
@@ -20,5 +20,5 @@ interface FormComponent
     public function hideWithin(Shown $outer): void;
 
     /** Null for a user who sees none of it. */
-    public function toSchema(ShownForm $form): ?BuiltinComponent;
+    public function toSchema(ShownForm $form): ?Component;
 }

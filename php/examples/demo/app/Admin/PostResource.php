@@ -20,6 +20,7 @@ use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
 use App\Models\Category;
+use App\Models\Comment;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
@@ -31,6 +32,11 @@ use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\IconEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
@@ -57,9 +63,12 @@ use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Derive;
 use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\FontFamily;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
+use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
 use Halogen\Table\IconColumn;
@@ -119,6 +128,21 @@ final class PostResource extends Resource
         return $post->publication;
     }
 
+    public function navigationGroup(): string
+    {
+        return Desk::Newsroom->value;
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::Newspaper;
+    }
+
+    public function navigationSort(): int
+    {
+        return 1;
+    }
+
     public function form(Columns $post): Form
     {
         $reviewer = new Columns(User::class);
@@ -173,6 +197,8 @@ final class PostResource extends Resource
                         ->accepted()
                         ->visibleWhen(field($post->cover)->filled()),
                     TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+                    TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
+                    TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
                     TextInput::make($post->fee)
                         ->money('VND')
                         ->minValue(0)
@@ -252,6 +278,60 @@ final class PostResource extends Resource
             // Another article may show the same image.
             ->withoutDeletingFilesWithRecord()
             ->columnSpanFull();
+    }
+
+    public function infolist(Columns $post): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
+            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
+            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
+            // The post's short facts read across the page.
+            Grid::make()->columns(3)->columnSpanFull()->schema([
+                TextEntry::relationship($post->user->name)->label(__('Author'))->suffixAction(ChangeAuthor::class),
+                TextEntry::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors()),
+                TextEntry::relationship($post->tags->handle)
+                    ->label(__('Tags'))
+                    ->badge()
+                    ->prefix('#')
+                    ->limitList(5)
+                    ->expandableLimitedList()
+                    ->placeholder(__('No tags')),
+                IconEntry::boolean($post->published),
+                IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options()),
+            ]),
+            TextEntry::make($post->excerpt)->lineClamp(3)->placeholder(__('No excerpt yet'))->columnSpanFull(),
+            Grid::make()->columns(3)->columnSpanFull()->schema([
+                TextEntry::make($post->seo_title)->label(__('SEO title'))->limit(60)->placeholder(__('The title')),
+                TextEntry::make($post->slug)->fontFamily(FontFamily::Mono)->copyable(),
+                TextEntry::make($post->canonical_url)
+                    ->label(__('Canonical URL'))
+                    ->placeholder(__('Written here'))
+                    ->copyable()
+                    ->suffixAction($this->openOriginal()),
+            ]),
+            Section::make(__('Fee'))->description(__('What the magazine pays the writer, in đồng.'))->visibleFor('viewFee')->schema([
+                TextEntry::make($post->fee)->money('VND')->placeholder(__('No fee')),
+            ]),
+            Section::make(__('Publishing'))->headerActions([Publish::class])->columns(3)->schema([
+                TextEntry::make($post->published_at)->since()->dateTooltip()->placeholder(__('Not published')),
+                TextEntry::make($post->expires_on)->date()->placeholder(__('No expiry')),
+                TextEntry::make($post->reading_time)->numeric(0)->suffix(' '.__('min'))->placeholder(__('Not timed')),
+            ]),
+            Section::make(__('Dates, words and comments'))->lazy()->collapsible()->schema([
+                TextEntry::make($post->created_at)->label(__('Created'))->since(),
+                TextEntry::make($post->updated_at)->label(__('Updated'))->dateTime(),
+                TextEntry::computed('word_count', self::words(...))->label(__('Words'))->tooltip(__('Counted from the content')),
+                RepeatableEntry::relationship($post->comments)
+                    ->label(__('Comments'))
+                    ->placeholder(__('No comments yet'))
+                    ->schema(Comment::class, fn (Columns $comment): array => [
+                        TextEntry::make($comment->body)->hiddenLabel()->columnSpanFull(),
+                        TextEntry::make($comment->created_at)->label(__('Written'))->since(),
+                    ])
+                    ->columnSpanFull(),
+            ]),
+        ]);
     }
 
     public function table(Columns $post): Table
@@ -354,7 +434,16 @@ final class PostResource extends Resource
 
     public function viewHeaderActions(Columns $post): array
     {
-        return [Publish::class, ChangeAuthor::class, $this->openOriginal()];
+        return [
+            Publish::class,
+            ChangeAuthor::class,
+            $this->openOriginal(),
+            // As when a reader sends their comment by email and a moderator files it.
+            UrlAction::make('Add comment')
+                ->label(__('Add comment'))
+                ->urlUsing(fn (Post $post): string => CommentResource::createUrl(['fill' => ['post_id' => $post->id]]))
+                ->visibleFor('create', Comment::class),
+        ];
     }
 
     /** A syndicated post keeps the address where it first ran. */
@@ -369,7 +458,7 @@ final class PostResource extends Resource
     /** Readers read about 200 words a minute, which estimates the time that no editor set. */
     public function mutateBeforeFill(Model $post, array $attributes): array
     {
-        $minutes = max(1, (int) ceil(str_word_count(strip_tags((string) $post->content)) / 200));
+        $minutes = max(1, (int) ceil(self::words($post) / 200));
 
         return [...$attributes, 'reading_time' => $attributes['reading_time'] ?? $minutes];
     }
@@ -399,6 +488,11 @@ final class PostResource extends Resource
     {
         $user = Auth::user();
         abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
+    }
+
+    private static function words(Post $post): int
+    {
+        return str_word_count(strip_tags((string) $post->content));
     }
 
     /** @return array<string> */

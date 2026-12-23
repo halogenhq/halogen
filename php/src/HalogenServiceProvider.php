@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\Console\ActionMakeCommand;
+use Halogen\Console\ClusterMakeCommand;
+use Halogen\Console\ComponentMakeCommand;
 use Halogen\Console\InstallCommand;
+use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
@@ -33,7 +36,7 @@ final class HalogenServiceProvider extends ServiceProvider
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, InstallCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
         }
     }

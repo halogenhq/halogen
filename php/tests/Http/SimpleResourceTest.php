@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -29,14 +30,15 @@ function tag(string $role = 'editor'): Tag
     return Tag::query()->create(['publication_id' => $forge->id, 'name' => 'Rust']);
 }
 
-it('lists the records with no page of their own', function () {
+it('lists the records, and opens the View page alone of each', function () {
     $tag = tag();
     $props = wire(propsOf(get('/newsroom/forge/tags'), 'ResourcesIndexProps'));
 
     expect($props['simple'])->toBeTrue()->and(array_key_exists('recordModal', $props))->toBeFalse()
         ->and(data_get($props, "recordActions.{$tag->id}.edit.url"))->toBe("/newsroom/forge/tags?edit={$tag->id}")
         ->and(array_key_exists('simple', wire(propsOf(get('/newsroom/forge/issues'), 'ResourcesIndexProps'))))->toBeFalse();
-    foreach (['create', (string) $tag->id, "{$tag->id}/edit"] as $page) {
+    get("/newsroom/forge/tags/{$tag->id}")->assertOk()->assertInertia(fn (AssertableInertia $page): AssertableInertia => $page->component('Halogen/Resources/View', false)->where('record.name', 'Rust'));
+    foreach (['create', "{$tag->id}/edit"] as $page) {
         get("/newsroom/forge/tags/{$page}")->assertNotFound();
     }
 });
@@ -69,7 +71,8 @@ it('saves from the modal and goes back to the list as it was', function () {
     $tag = tag();
     $list = '/newsroom/forge/tags?page=1&per_page=25';
     from($list)->post('/newsroom/forge/tags', ['name' => 'Go'], ['X-Inertia' => 'true'])->assertStatus(302)->assertRedirect($list)
-        ->assertSessionHas('inertia.flash_data.toasts', [['status' => 'success', 'title' => 'Tag created', 'body' => 'Go']]);
+        ->assertInertiaFlash('toasts.0.title', 'Tag created')->assertInertiaFlash('toasts.0.body', 'Go')
+        ->assertInertiaFlash('toasts.0.actions.0.url', '/newsroom/forge/tags/'.Tag::query()->where('name', 'Go')->sole()->id);
     expect(Tag::query()->where('name', 'Go')->sole()->publication_id)->toBe($tag->publication_id);
 
     $version = modal("/newsroom/forge/tags?edit={$tag->id}")->json('props.recordModal.record.version');

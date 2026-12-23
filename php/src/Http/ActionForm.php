@@ -88,7 +88,7 @@ final readonly class ActionForm
      */
     public function values(Resource $resource, BoundAction $action, array $sent): array
     {
-        return $this->form->input($resource, $this->fields($resource, $action), $sent, $action);
+        return $this->form->input($resource, $this->fields($resource, $action), $sent, action: $action);
     }
 
     /**
@@ -146,7 +146,7 @@ final readonly class ActionForm
      */
     private function taken(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): array
     {
-        $values = $this->form->input($resource, $fields, $sent, $action);
+        $values = $this->form->input($resource, $fields, $sent, action: $action);
         $selected = $action->selectedField();
 
         return $selected === null ? $values : [...$values, $selected => $this->selected($resource, $sent[$selected] ?? [])];

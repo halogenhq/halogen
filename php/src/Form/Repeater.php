@@ -376,7 +376,7 @@ final class Repeater extends ListField
         $form = $this->itemForms()[0]->form;
         $names = array_map(fn (Field $field): string => $field->name(), $form->fields);
         $label = $this->headingField();
-        $acted = array_diff(array_merge([], ...array_map(fn (ClientAction $action): array => $action->fields(), $this->actions())), $names);
+        $acted = array_diff(array_merge([], ...array_map(fn (ClientAction $action): array => $action->fields(), $this->itemActions())), $names);
 
         return [...parent::problems(), ...array_keys(array_filter([
             'has an item without a field.' => $names === [],
@@ -399,7 +399,7 @@ final class Repeater extends ListField
         // The user sees none of what a policy keeps from them.
         $names = array_map(fn (Field $field): string => $field->name(), $form->fields);
         $label = $this->headingField();
-        $actions = array_values(array_filter($this->actions(), fn (ClientAction $action): bool => array_diff($action->fields(), $names) === []));
+        $actions = array_values(array_filter($this->itemActions(), fn (ClientAction $action): bool => array_diff($action->fields(), $names) === []));
 
         return new Schema(
             $this->base(),
@@ -427,7 +427,7 @@ final class Repeater extends ListField
     }
 
     /** @return list<ClientAction> */
-    private function actions(): array
+    private function itemActions(): array
     {
         /** @var list<ClientAction> */
         return $this->extraActions === null ? [] : ($this->extraActions)($this->itemColumns());

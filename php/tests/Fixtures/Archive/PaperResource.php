@@ -37,6 +37,11 @@ class PaperResource extends Resource
         return $paper->title;
     }
 
+    public function formLocked(Model $paper): ?string
+    {
+        return $paper->title === 'Sealed' ? 'It is under seal.' : null;
+    }
+
     public function form(Columns $paper): Form
     {
         return Form::make([

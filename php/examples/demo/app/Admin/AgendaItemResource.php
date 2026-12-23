@@ -31,6 +31,12 @@ final class AgendaItemResource extends Resource
         return false;
     }
 
+    /** A slot opens from its meetup. */
+    public function hasNavigation(): bool
+    {
+        return false;
+    }
+
     public function form(Columns $item): Form
     {
         return Form::make([

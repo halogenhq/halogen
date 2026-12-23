@@ -1,0 +1,344 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Closure;
+use Halogen\Action\BoundAction;
+use Halogen\Cluster;
+use Halogen\HasNavigationBadge;
+use Halogen\I18n\Words;
+use Halogen\Icons\IconDrawings;
+use Halogen\Navigation\MenuItem;
+use Halogen\Navigation\NavigationBuilder;
+use Halogen\Navigation\NavigationEntry;
+use Halogen\Navigation\NavigationGroup;
+use Halogen\Navigation\NavigationItem;
+use Halogen\PanelDefinition;
+use Halogen\PanelPage;
+use Halogen\PanelResources;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\Breadcrumb;
+use Halogen\Schema\Map;
+use Halogen\Schema\MenuItem as MenuItemSchema;
+use Halogen\Schema\NavigationBadge;
+use Halogen\Schema\NavigationGroup as Group;
+use Halogen\Schema\SubNavigationItem;
+use Halogen\Schema\UserMenu;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use LogicException;
+
+/**
+ * What the sidebar, a cluster's own navigation and the user menu show the user.
+ *
+ * @internal
+ */
+final readonly class PanelNavigation
+{
+    public function __construct(
+        private PanelDefinition $panel,
+        private PanelResources $resources,
+        private ResourceAccess $access,
+        private ResourceActions $actions,
+        private ActionSchema $actionSchema,
+    ) {}
+
+    /** @return list<Group> */
+    public function groups(Authenticatable $user): array
+    {
+        [$entries, $groups] = $this->entries($user);
+        $entries = NavigationEntry::sorted($entries);
+        $children = [];
+        foreach ($entries as $at => $entry) {
+            $parent = $entry->parent === null ? null : array_find_key($entries, fn (NavigationEntry $other): bool => $other->target === $entry->parent && $other->parent === null && $other->group === $entry->group);
+            if ($parent !== null) {
+                $children[$parent][] = $entry;
+                unset($entries[$at]);
+            }
+        }
+        /** @var array<string, list<\Halogen\Schema\NavigationItem>> $items */
+        $items = array_fill_keys(['', ...array_map(fn (NavigationGroup $group): string => $group->label(), $groups)], []);
+        foreach ($entries as $at => $entry) {
+            $items[$entry->group ?? ''][] = $entry->toSchema($children[$at] ?? []);
+        }
+        $declared = array_combine(array_map(fn (NavigationGroup $group): string => $group->label(), $groups), $groups);
+        $shown = [];
+        foreach (array_filter($items) as $label => $held) {
+            $shown[] = $label === ''
+                ? new Group($held, iconNodes: IconDrawings::in($held) ?? Absent::Property)
+                : ($declared[$label] ?? NavigationGroup::make((string) $label))->toSchema($held);
+        }
+
+        return $shown;
+    }
+
+    /** Whether an item may have a badge, which asks for no user's. */
+    public function hasBadges(Authenticatable $user): bool
+    {
+        $built = $this->built($user);
+        $items = $built?->all() ?? $this->panel->navigation->items;
+        $isBadged = fn (?string $target): bool => $target !== null && is_a($target, HasNavigationBadge::class, true);
+
+        return array_any($items, fn (NavigationItem $item): bool => $item->badge !== null || $isBadged($item->target))
+            || $built === null && array_any($this->members(), fn (Resource|PanelPage $member): bool => $member instanceof HasNavigationBadge && $member->hasNavigation() && $member->cluster() === null);
+    }
+
+    /** @return Map<NavigationBadge> */
+    public function badges(Authenticatable $user): Map
+    {
+        return new Map(NavigationEntry::badges($this->entries($user)[0]));
+    }
+
+    /**
+     * The other members of the page's cluster that the user may open, and its own.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    public function clusterProps(Resource $resource): array
+    {
+        $cluster = $resource->cluster();
+        if ($cluster === null) {
+            return [];
+        }
+        $entries = $this->inCluster($cluster);
+        $active = $this->resources->url($resource, 'index');
+        $isBadged = array_any($entries, fn (NavigationEntry $entry): bool => $entry->badge !== null);
+
+        return [
+            'subNavigation' => array_map(fn (NavigationEntry $entry): SubNavigationItem => new SubNavigationItem(
+                $entry->label,
+                $entry->url,
+                $entry->icon ?? Absent::Property,
+                $entry->url === $active ?: Absent::Property,
+            ), $entries),
+            ...($isBadged ? ['subNavigationBadges' => Inertia::defer(fn (): Map => new Map(NavigationEntry::badges($entries)))] : []),
+        ];
+    }
+
+    /**
+     * What leads to the resource or the page from above.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<Breadcrumb>
+     */
+    public function breadcrumbs(Resource $resource): array
+    {
+        $cluster = $resource->cluster();
+
+        return $cluster === null ? [] : [new Breadcrumb(($made = Cluster::of($cluster))->breadcrumb(), $this->resources->clusterUrl($made))];
+    }
+
+    /**
+     * The pages of the cluster's members, for its own URL to lead to the first.
+     *
+     * @param  class-string<Cluster>  $cluster
+     * @return list<NavigationEntry>
+     */
+    public function inCluster(string $cluster): array
+    {
+        $entries = [];
+        foreach ($this->members() as $class => $member) {
+            if ($member->cluster() === $cluster && $member->hasNavigation() && $this->opens($class)) {
+                $entries[] = $this->entry($class, $member);
+            }
+        }
+
+        return NavigationEntry::sorted($entries);
+    }
+
+    public function userMenu(Authenticatable $user): UserMenu
+    {
+        $menu = $this->panel->navigation;
+        $page = array_any($menu->userMenu, fn (array $items): bool => array_any($items, fn (MenuItem $item): bool => $item->action !== null))
+            ? $this->resources->get(UserMenuPage::class) : null;
+        $groups = array_values(array_filter(array_map(
+            fn (array $items): array => array_values(array_filter(array_map(fn (MenuItem $item): ?MenuItemSchema => $this->menuItem($page, $item, $user), $items))),
+            $menu->userMenu,
+        )));
+
+        return new UserMenu(
+            groups: $groups === [] ? Absent::Property : $groups,
+            iconNodes: IconDrawings::in($groups) ?? Absent::Property,
+            position: $menu->userMenuPosition ?? Absent::Property,
+        );
+    }
+
+    /** @param \Halogen\Resource<Model>|null $page What the menu's actions run on. */
+    private function menuItem(?Resource $page, MenuItem $item, Authenticatable $user): ?MenuItemSchema
+    {
+        if (! $this->access->allowsItem($item)) {
+            return null;
+        }
+        if ($item->action === null || $page === null) {
+            $url = self::link($item->url, $user, (string) $item->label);
+
+            return $url === null ? null : new MenuItemSchema(
+                Words::text((string) $item->label),
+                color: $item->color ?? Absent::Property,
+                icon: $item->icon ?? Absent::Property,
+                openUrlInNewTab: $item->opensInNewTab ?: Absent::Property,
+                url: $url,
+            );
+        }
+        $bound = $this->actions->inLayout($page, [$item->action])->all()[0] ?? null;
+        if (! $bound instanceof BoundAction || ! $bound->isVisible(null) || $bound->isDisabled(null) || $this->access->answers($page, $bound, null)->denied()) {
+            return null;
+        }
+        $action = $this->actionSchema->one($page, $bound);
+
+        return new MenuItemSchema($action->label, $action, $item->color ?? $action->color, $item->icon ?? $action->icon);
+    }
+
+    /** @return array{list<NavigationEntry>, list<NavigationGroup>} */
+    private function entries(Authenticatable $user): array
+    {
+        $built = $this->built($user);
+        if ($built !== null) {
+            $entries = array_map(fn (NavigationItem $item): ?NavigationEntry => $this->item($item, $user), $built->items);
+            foreach ($built->groups as [$group, $items]) {
+                array_push($entries, ...array_map(fn (NavigationItem $item): ?NavigationEntry => $this->item($item, $user, $group->label()), $items));
+            }
+
+            return [array_values(array_filter($entries)), array_column($built->groups, 0)];
+        }
+        $items = $this->panel->navigation->items;
+        $own = [];
+        foreach ($items as $item) {
+            $own += $item->target === null ? [] : [$item->target => $item];
+        }
+        $entries = $clusters = [];
+        foreach ($this->members() as $class => $member) {
+            $cluster = $member->cluster();
+            if ($cluster !== null) {
+                $entries[] = in_array($cluster, $clusters, true) ? null : (isset($own[$cluster]) ? $this->item($own[$cluster], $user) : $this->clusterEntry($cluster));
+                $clusters[] = $cluster;
+            } elseif (isset($own[$class])) {
+                $entries[] = $this->item($own[$class], $user);
+            } elseif ($member->hasNavigation() && $this->opens($class)) {
+                $entries[] = $this->entry($class, $member);
+            }
+        }
+        foreach ($items as $item) {
+            $entries[] = $item->target === null ? $this->item($item, $user) : null;
+        }
+
+        return [array_values(array_filter($entries)), $this->panel->navigation->groups];
+    }
+
+    private function built(Authenticatable $user): ?NavigationBuilder
+    {
+        $build = $this->panel->navigation->build;
+
+        return $build === null ? null : $build(new NavigationBuilder, $user);
+    }
+
+    private function item(NavigationItem $item, Authenticatable $user, ?string $group = null): ?NavigationEntry
+    {
+        if (! $this->access->allowsItem($item)) {
+            return null;
+        }
+        $read = $item->badge;
+        $badge = $read === null ? null : function () use ($read, $user): ?NavigationBadge {
+            /** @var NavigationBadge|null */
+            return $read($user);
+        };
+        $group ??= $item->group === null ? null : Words::text($item->group);
+        if ($item->target === null) {
+            $url = self::link($item->url, $user, (string) $item->label);
+
+            // Exact, since a URL such as `/` starts every other. The browser compares it with the page's path.
+            return $url === null ? null : new NavigationEntry(Words::text((string) $item->label), $url, Str::chopStart($url, request()->getSchemeAndHttpHost()), null,
+                $item->icon, $item->activeIcon, $group, $item->sort, $item->parent, $badge, $item->opensInNewTab);
+        }
+        $shown = is_a($item->target, Cluster::class, true) ? $this->clusterEntry($item->target) : null;
+        if ($shown === null && ! is_a($item->target, Cluster::class, true)) {
+            $resource = $this->resources->get($item->target);
+            $shown = $this->opens($item->target) ? $this->entry($item->target, PageResource::declared($resource)) : null;
+        }
+
+        return $shown === null ? null : new NavigationEntry(
+            $shown->label,
+            $shown->url,
+            $shown->activePattern,
+            $shown->target,
+            $item->icon ?? $shown->icon,
+            $item->activeIcon ?? $shown->activeIcon,
+            $group ?? ($this->panel->navigation->build === null ? $shown->group : null),
+            $item->sort ?? $shown->sort,
+            $item->parent ?? $shown->parent,
+            $badge ?? $shown->badge,
+            $item->opensInNewTab,
+        );
+    }
+
+    /**
+     * @param  class-string  $class
+     * @param  \Halogen\Resource<Model>|PanelPage  $member
+     */
+    private function entry(string $class, Resource|PanelPage $member): NavigationEntry
+    {
+        $url = $this->resources->url($this->resources->get($class), 'index');
+        $group = $member->navigationGroup();
+
+        return new NavigationEntry(
+            $member->navigationLabel(),
+            $url,
+            "{$url}*",
+            $class,
+            $member->navigationIcon(),
+            $member->navigationActiveIcon(),
+            $group === null ? null : Words::text($group),
+            $member->navigationSort(),
+            $member->navigationParentItem(),
+            $member instanceof HasNavigationBadge ? $member->navigationBadge(...) : null,
+        );
+    }
+
+    /**
+     * Shows to those who may open one of its members.
+     *
+     * @param  class-string<Cluster>  $class
+     */
+    private function clusterEntry(string $class): ?NavigationEntry
+    {
+        if ($this->inCluster($class) === []) {
+            return null;
+        }
+        $cluster = Cluster::of($class);
+        $url = $this->resources->clusterUrl($cluster);
+        $group = $cluster->navigationGroup();
+
+        return new NavigationEntry($cluster->navigationLabel(), $url, "{$url}*", $class, $cluster->navigationIcon(), null,
+            $group === null ? null : Words::text($group), $cluster->navigationSort());
+    }
+
+    private function opens(string $class): bool
+    {
+        return $this->access->allows($this->resources->get($class), 'viewAny');
+    }
+
+    /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. */
+    private function members(): array
+    {
+        return array_map(PageResource::declared(...), [...$this->resources->all(), ...$this->resources->pages()]);
+    }
+
+    private static function link(string|Closure|null $url, Authenticatable $user, string $label): ?string
+    {
+        $url = $url instanceof Closure ? $url($user) : $url;
+        if ($url === null || $url === '') {
+            return null;
+        }
+        if (! is_string($url) || ! SafeUrl::isSafe($url)) {
+            throw new LogicException("The item [{$label}] can lead only to a relative URL, or to one whose scheme is http, https, mailto or tel.");
+        }
+
+        return $url;
+    }
+}

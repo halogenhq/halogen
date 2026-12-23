@@ -1,0 +1,31 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Form;
+use Halogen\Page;
+
+/** @extends Page<{{ data }}> */
+class {{ class }} extends Page
+{
+    protected string $data = {{ data }}::class;
+
+    public function ability(): string
+    {
+        return '{{ ability }}';
+    }
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            TextEntry::make($data->title),
+        ]);
+    }
+
+    public function mount(): {{ data }}
+    {
+        return new {{ data }}(title: '{{ title }}');
+    }
+}

@@ -76,10 +76,4 @@ abstract class LedIssues extends RelationManager
     {
         return [CreateAction::make(), AssociateAction::make()->queryUsing(fn (Builder $issues): Builder => $issues->whereNot('status', IssueStatus::Sent))];
     }
-
-    /** The readers have a sent issue already. */
-    public function beforeSave(Model $issue): void
-    {
-        abort_if($issue->status === IssueStatus::Sent, 409, __("This issue has been sent, so it can't change."));
-    }
 }

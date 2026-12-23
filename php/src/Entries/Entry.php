@@ -4,20 +4,47 @@ declare(strict_types=1);
 
 namespace Halogen\Entries;
 
-use Halogen\Eloquent\Column;
+use Closure;
+use Halogen\Action\Action;
+use Halogen\Action\UrlAction;
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Form\Field;
+use Halogen\Form\FormComponent;
+use Halogen\Form\Layout;
+use Halogen\Form\Shown;
+use Halogen\Form\ShownForm;
+use Halogen\Form\TakesPlace;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Alignment;
+use Halogen\Schema\Component;
 use Halogen\Schema\EntryBase;
-use Halogen\Schema\Map;
-use Halogen\Support\Name;
-use Halogen\Support\Responsive;
-use Illuminate\Database\Eloquent\Model;
+use Halogen\Schema\Operation;
+use Halogen\Table\Computed;
 
-/** A value of the record on its View page. */
-abstract class Entry
+/** A value of the record, which nobody edits, in an infolist or in a form. */
+abstract class Entry implements FormComponent
 {
-    public private(set) ?string $ability = null;
+    use TakesPlace;
+
+    /** @internal */
+    public private(set) Shown $shown {
+        get => $this->shown ??= new Shown;
+    }
+
+    /** @internal */
+    public private(set) ?Closure $url = null;
+
+    /**
+     * @internal
+     *
+     * @var UrlAction|class-string<Action<*, *>>|null
+     */
+    public private(set) UrlAction|string|null $suffixAction = null;
 
     private ?string $label = null;
 
@@ -31,30 +58,35 @@ abstract class Entry
 
     private ?string $tooltip = null;
 
-    /** @var Map<'full'|int>|null */
-    private ?Map $columnSpan = null;
+    private ?Alignment $alignment = null;
 
-    /** @param Column<Model, mixed> $column */
-    final protected function __construct(public readonly Column $column) {}
+    private bool $opensInNewTab = false;
+
+    /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $column */
+    final protected function __construct(public readonly ModelColumn|RelatedColumn|Relation|Aggregate|Computed $column) {}
 
     /** @return list<ValueKind> */
     abstract public function accepts(): array;
 
     /** @internal */
-    abstract public function toSchema(): BuiltinComponent;
+    abstract protected function draw(EntryBase $base, ShownForm $form): Component;
 
     /**
-     * What the entry asks for that it can't have, for the boot check.
+     * What the entry's setters contradict, for the boot check.
      *
      * @internal
      *
      * @return list<string>
      */
-    abstract public function problems(): array;
+    public function problems(): array
+    {
+        return $this->opensInNewTab && $this->url === null ? ['has openUrlInNewTab() without a URL: call urlUsing().'] : [];
+    }
 
+    /** The key of its value in the record, where `author__name` is the author's name. */
     public function name(): string
     {
-        return $this->column->name();
+        return $this->column instanceof RelatedColumn ? "{$this->column->relation()}__{$this->column->name()}" : $this->column->name();
     }
 
     /** Replaces the label that the column's name gives. */
@@ -65,6 +97,7 @@ abstract class Entry
         return $this;
     }
 
+    /** Reads the label out to screen readers alone. */
     public function hiddenLabel(): static
     {
         $this->hasHiddenLabel = true;
@@ -102,38 +135,134 @@ abstract class Entry
         return $this;
     }
 
-    public function columnSpan(int $columns): static
+    public function alignment(Alignment $alignment): static
     {
-        $this->columnSpan = Responsive::counts($columns);
+        $this->alignment = $alignment;
 
         return $this;
     }
 
-    public function columnSpanFull(): static
+    /**
+     * Links the value to the URL, unless it is null or its scheme is none of http, https, mailto and tel.
+     *
+     * @template TRecord of object
+     *
+     * @param  Closure(TRecord): (string|null)  $url
+     */
+    public function urlUsing(Closure $url): static
     {
-        $this->columnSpan = new Map(['default' => 'full']);
+        $this->url = $url;
 
         return $this;
     }
 
+    public function openUrlInNewTab(): static
+    {
+        $this->opensInNewTab = true;
+
+        return $this;
+    }
+
+    /** Leaves the entry and its value out for a user whom the policy's method refuses. */
     public function visibleFor(string $ability): static
     {
-        $this->ability = $ability;
+        $this->shown->for($ability);
 
         return $this;
     }
 
-    protected function base(): EntryBase
+    /**
+     * Leaves the entry and its value out of a record that the closure doesn't return true for. An infolist's entry alone takes it.
+     *
+     * @template TRecord of object
+     *
+     * @param  Closure(TRecord): bool  $visible
+     */
+    public function visibleUsing(Closure $visible): static
     {
-        return new EntryBase(
-            label: $this->label ?? (new Name($this->name()))->label(),
+        $this->shown->if($visible);
+
+        return $this;
+    }
+
+    public function hiddenOn(Operation ...$operations): static
+    {
+        $this->shown->hideOn(...$operations);
+
+        return $this;
+    }
+
+    /** Shows the entry on these pages alone. */
+    public function visibleOn(Operation ...$operations): static
+    {
+        return $this->hiddenOn(...array_filter(Operation::cases(), fn (Operation $operation): bool => ! in_array($operation, $operations, true)));
+    }
+
+    /**
+     * Shows one of the resource's record actions after the value, or a link of its own. An infolist's entry alone takes it.
+     *
+     * @param  UrlAction|class-string<Action<*, *>>  $action
+     */
+    public function suffixAction(UrlAction|string $action): static
+    {
+        $this->suffixAction = $action;
+
+        return $this;
+    }
+
+    /** @internal */
+    final public function fields(): array
+    {
+        return [];
+    }
+
+    /** @internal */
+    final public function hideWithin(Shown $outer): void
+    {
+        $this->shown->within($outer);
+    }
+
+    /** @internal */
+    final public function isSeen(ShownForm $form): bool
+    {
+        return $form->shows($this->shown);
+    }
+
+    /** @internal */
+    final public function toSchema(ShownForm $form): ?Component
+    {
+        return $this->isSeen($form) ? $this->draw(new EntryBase(
+            label: $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()),
             name: $this->name(),
-            columnSpan: $this->columnSpan ?? Absent::Property,
+            alignment: $this->alignment ?? Absent::Property,
+            columnOrder: $this->columnOrder,
+            columnSpan: $this->columnSpan,
+            columnStart: $this->columnStart,
             helperText: $this->helperText ?? Absent::Property,
             hiddenLabel: $this->hasHiddenLabel ?: Absent::Property,
+            hiddenOn: $this->shown->hiddenOn ?: Absent::Property,
             inlineLabel: $this->hasInlineLabel ?: Absent::Property,
+            openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
+            suffixAction: $form->suffix($this),
             tooltip: $this->tooltip ?? Absent::Property,
-        );
+        ), $form) : null;
+    }
+
+    /**
+     * The entries among the components, those that their layouts hold too.
+     *
+     * @internal
+     *
+     * @param  list<Field|FormComponent>  $components
+     * @return list<self>
+     */
+    public static function within(array $components): array
+    {
+        return array_merge([], ...array_map(fn (Field|FormComponent $component): array => match (true) {
+            $component instanceof self => [$component],
+            $component instanceof Layout => self::within($component->components()),
+            default => [],
+        }, $components));
     }
 }

@@ -17,6 +17,11 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\KeyValueEntry;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TableColumn;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Builder as BlockBuilder;
 use Halogen\Form\BuilderBlock;
 use Halogen\Form\Callout;
@@ -621,7 +626,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',
         'table() recordActions: [plan]: Section runs on no record, and Halogen\Tests\Fixtures\Agenda\TalkPolicy::pay() takes one.',
         'table() recordActions: [plan]: Tabs has no tab.',
-        "table() recordActions: [plan]: only the form of a resource's create and edit pages runs its layouts' actions. Remove them.",
+        "table() recordActions: [plan]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'table() recordActions: [plan]: the conditions that hide or disable [title] and [link] read these fields themselves, so the form never settles which of them it submits.',
     ]);
 });
@@ -653,13 +658,12 @@ it('refuses an action of a page that a simple resource lacks', function () {
 
         public function recordSubNavigation(): array
         {
-            return [SubNavigationPage::view()];
+            return [SubNavigationPage::view(), SubNavigationPage::edit()];
         }
     };
 
     expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
-        'It::recordSubNavigation(): a simple resource has no View or edit page.',
-        'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
+        'It::recordSubNavigation(): a simple resource has no edit page.',
         'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
     ]);
 });
@@ -758,6 +762,69 @@ it('reports what the items of a list cannot hold', function () {
         'RichEditor [programme] [faulty]: FaultyBlock takes a $size, and the form has no field of it. Let it be null, or give it a default.',
         'RichEditor [programme] [faulty]: FileUpload [photo] asks the server as the user fills it in, and the form of a block has only its own values.',
         "[title] is `distinct()` among the items of a list, and it's in none.",
+    ]);
+});
+
+it('reports what an infolist shows and cannot, on a page, in a modal and in a form', function () {
+    $resource = new /** @extends resource<Post> */ class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([
+                TextEntry::relationship($post->author->name),
+                TextEntry::make($post->title)->suffixAction(Desk\Publish::class),
+                Section::make('Later')->lazy()->schema([TextEntry::make($post->status)->visibleUsing(fn (Post $post): bool => true)]),
+            ]);
+        }
+
+        public function infolist(Columns $post): Infolist
+        {
+            return Infolist::make([
+                Section::make('Title')->schema([TextInput::make($post->title)]),
+                TextEntry::make($post->title)->openUrlInNewTab()->visibleFor('proofread'),
+                TextEntry::computed('title', fn (Post $post): string => $post->title),
+                KeyValueEntry::make(new Column(Post::class, 'status')),
+                TextEntry::make($post->fee)->suffixAction(Desk\Retitle::class),
+                Section::make('Comments')->headerActions([Desk\Publish::class, UrlAction::make('Read')])->footerActions([Agenda\Praise::class])->schema([
+                    RepeatableEntry::relationship($post->comments)->schema(Post::class, fn (Columns $item): array => [TextEntry::count($item->comments)])->table([]),
+                    RepeatableEntry::make($post->settings)->schema(Comment::class, fn (Columns $item): array => [TextEntry::make($item->body), TextEntry::make($item->id)])->table([TableColumn::make('Text')]),
+                ]),
+            ]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([])->recordActions([
+                Desk\Publish::class,
+                Desk\Settle::using(fn (Definition $action): Definition => $action->content(fn (Columns $post): Infolist => Infolist::make([
+                    TextEntry::make($post->fee)->visibleFor('viewFee'),
+                    TextEntry::count($post->comments),
+                ]))),
+            ])->toolbarActions([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$resource]));
+
+    expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/s', '', $problem), $problems))->toBe([
+        'form() has visibleUsing() or lazy(), which read the record of an infolist. A form takes visibleWhen().',
+        "form(): TextEntry [author__name] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        "form(): TextEntry [title] shows a relation, an aggregate or an action, which an infolist's entry alone does.",
+        'infolist() holds a field, which only a form fills in. Show the value with an entry.',
+        "infolist(): Section has actions that an infolist shows nowhere. A section's headerActions() alone show there.",
+        'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',
+        'infolist(): TextEntry [title] asks for the ability [proofread], which PostPolicy lacks.',
+        'infolist(): KeyValueEntry [status] takes JSON, and the column holds text.',
+        'infolist(): RepeatableEntry [comments] shows the columns of its items alone: take the relations and the repeated entries out of its schema().',
+        'infolist(): RepeatableEntry [comments] repeats the records of comments(), and its schema() shows Post.',
+        "infolist(): RepeatableEntry [settings] has a table() whose columns don't match its schema(), one for each component.",
+        "infolist(): RepeatableEntry [settings] repeats the items of a list, and its schema() shows Comment, which isn't an Input.",
+        'infolist(): two entries give [title] values of their own. Name one of them otherwise.',
+        "infolist(): the fee entry shows Halogen\\Tests\\Fixtures\\Desk\\Retitle, which runs only where the table's recordActions() or viewHeaderActions() place it: add it to one of them.",
+        'infolist(): Section: [read] has no URL: name it with url() or urlUsing().',
+        'table() recordActions: [settle]: content(): TextEntry [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        "table() recordActions: [settle]: content(): TextEntry [comments_count] shows in a modal, which reads the record's own columns at once: leave out relations, aggregates, actions and lazy() sections.",
     ]);
 });
 

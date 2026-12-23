@@ -10,6 +10,7 @@ use Halogen\Files\Uploads;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
 use Halogen\Http\ActionForm;
+use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
@@ -52,14 +53,14 @@ final readonly class UploadController
         )->validate()['file'];
         assert($file instanceof UploadedFile);
 
-        return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->slug(), $place, $action)));
+        return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->path(), $place, $action)));
     }
 
     /** @return array{\Halogen\Resource<Model>, Field&HoldsFiles, string, BoundAction|null} */
     private function target(Request $request): array
     {
         [$slug, $name, $key, $run] = array_map(fn (string $part): mixed => $request->query($part), ['resource', 'field', 'record', 'action']);
-        $resource = array_find($this->resources->all(), fn (Resource $resource): bool => $resource->slug() === $slug);
+        $resource = array_find($this->resources->all(), fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->path() === $slug);
         abort_if($resource === null || $request->query->has('page') || $key !== null && ! is_string($key) || $run !== null && ! is_string($run), 404);
 
         $record = $key === null ? null : RecordQuery::ofRoute($resource, $key)->firstOrFail();
@@ -68,7 +69,7 @@ final readonly class UploadController
             $record === null => $this->actions->onResource($resource, $run),
             default => $this->actions->onRecord($resource, $run),
         };
-        $action === null ? $this->access->authorize($resource, $record === null ? 'create' : 'update', $record) : $this->access->authorizeAction($resource, $action, $record);
+        $action === null ? $this->access->authorizeSave($resource, $record) : $this->access->authorizeAction($resource, $action, $record);
         $fields = $action === null ? $this->form->fields($resource, $record) : $this->actionForm->fields($resource, $action);
         // A field of an item is at `speakers.headshot`, whatever the item.
         $chain = is_string($name) ? FormTree::chain($fields, $name) : [];

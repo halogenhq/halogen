@@ -33,8 +33,13 @@ final class WireNames
             return $action;
         }
         $handler = app($action);
+        if (! $handler instanceof HasDefinition) {
+            return $action;
+        }
+        /** @var class-string<Model> $model */
+        $model = $handler->model();
 
-        return $handler instanceof HasDefinition ? BoundActions::of([$action], $handler->model(), app())->all()[0]->name : $action;
+        return BoundActions::of([$action], $model, app())->all()[0]->name;
     }
 
     /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $column */
