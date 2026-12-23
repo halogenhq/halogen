@@ -9,6 +9,8 @@ use Halogen\Http\PageResource;
 use Halogen\Http\UserMenuPage;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
@@ -24,14 +26,18 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout', 'user-menu'];
+    private const array RESERVED = ['lang', 'login', 'logout', 'uploads', 'user-menu'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
+    /** @var array<string, ManagedResource> */
+    private array $managed = [];
+
     public function __construct(
         private readonly PanelDefinition $panel,
         private readonly CurrentTenant $tenant,
+        private readonly RelationManagers $managers,
         Container $container,
         Declarations $declarations,
         Catalogs $catalogs,
@@ -39,7 +45,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules);
+            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
         }
     }
 
@@ -107,7 +113,16 @@ final class PanelResources
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
-        return $this->resources[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+        return $this->resources[$class] ?? $this->managed[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+    }
+
+    /** Lets `get()` find the resource under the name that it answers, for the rest of the request. */
+    public function manage(ManagedResource $resource): string
+    {
+        $name = $resource->holder::class."@{$resource->registered->name}";
+        $this->managed[$name] = $resource;
+
+        return $name;
     }
 
     /**
@@ -125,6 +140,11 @@ final class PanelResources
      */
     public function url(Resource $resource, string $verb, ?Model $record = null, array $query = [], bool $isAbsolute = false): string
     {
+        if ($resource instanceof ManagedResource) {
+            $verb = $resource->registered->isPage ? "relation.{$resource->registered->slug()}" : ($resource->ability === 'view' ? 'show' : 'edit');
+
+            return $this->url($resource->holder, $verb, $resource->owner, isAbsolute: $isAbsolute);
+        }
         $key = $record?->getRouteKey();
         // A simple resource's list opens the modal that its query names.
         [$verb, $parameters] = match (true) {
@@ -155,5 +175,16 @@ final class PanelResources
         $tenant = $this->tenant->get();
 
         return route("halogen.{$this->panel->id}.{$name}", [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters], $isAbsolute);
+    }
+
+    /**
+     * @param  class-string<\Halogen\Resource<*>>  $resource
+     * @param  class-string<RelationManager<*, *>>  $manager
+     */
+    public function relationUrl(string $resource, Model $record, string $manager): string
+    {
+        $holder = $this->get($resource);
+
+        return $this->url($holder, "relation.{$this->managers->page($holder, $manager)->slug()}", $record, isAbsolute: true);
     }
 }

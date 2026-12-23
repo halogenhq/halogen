@@ -8,7 +8,9 @@ use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\CodeEntry;
 use Halogen\Entries\ColorEntry;
+use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
 use Halogen\Entries\RepeatableEntry;
@@ -77,6 +79,23 @@ final class Infolists
                     IconEntry::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->colors(['published' => Color::Success]),
                 ]),
             ],
+            'file-entry' => [
+                Infolist::make([
+                    FileEntry::make($post->gallery)->label('Slides')->disk('public'),
+                    FileEntry::make($post->cover)->label('Poster')->disk('public')->placeholder('No poster'),
+                ]),
+            ],
+            'image-entry' => [
+                Infolist::make([
+                    ImageEntry::make($post->cover)->alt("The post's cover")->size(160),
+                    ImageEntry::make($post->gallery)->decorative()->circular()->stacked()->limit(2),
+                ]),
+            ],
+            'openable-images' => [
+                Infolist::make([
+                    ImageEntry::make($post->gallery)->label('Photos')->alt('The meetup')->openable(),
+                ]),
+            ],
             'key-value-entry' => [
                 Infolist::make([KeyValueEntry::make($post->sources)->keyLabel('Outlet')->valueLabel('Link')]),
                 Infolist::make([KeyValueEntry::make($post->links)]),
@@ -138,6 +157,7 @@ final class Infolists
                 ]),
             ],
             'entry-presentation' => [
+                3 => Infolist::make([ImageEntry::make($post->gallery)->decorative()->square()->size(64)->imageWidth(64)->stacked()->ring(4)->overlap(12)->wrap()]),
                 1 => Infolist::make([
                     ColorEntry::make($post->accent_color)->copyable(),
                     CodeEntry::make($post->schema_markup)->language(Language::Json),

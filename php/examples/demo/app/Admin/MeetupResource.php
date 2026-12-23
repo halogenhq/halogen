@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\TestStream;
+use App\Admin\RelationManagers\MeetupIssues;
 use App\Data\Speaker;
 use App\Enums\Audience;
 use App\Enums\Level;
@@ -17,6 +18,7 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
@@ -27,9 +29,11 @@ use Halogen\Form\CheckboxList;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Fieldset;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\Group;
+use Halogen\Form\Hidden;
 use Halogen\Form\Select;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
@@ -201,6 +205,18 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->reorderable()
                 ->default('vi'),
             CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->columns(2)->bulkToggleable(),
+            // The event page offers each deck under the name its speaker gave it.
+            FileUpload::make($meetup->slides)
+                ->disk('public')
+                ->directory('slides')
+                ->acceptedFileTypes('application/pdf')
+                ->maxSize(20_480)
+                ->storeFileNamesIn($meetup->slide_names)
+                ->downloadable()
+                ->openable()
+                ->helperText(__("The speakers' decks, after the meetup."))
+                ->columnSpanFull(),
+            Hidden::make($meetup->slide_names),
         ])->columns(2);
     }
 
@@ -217,6 +233,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             TextEntry::make($meetup->capacity)->numeric(0)->placeholder(__('Unlimited')),
             TextEntry::make($meetup->hashtags)->badge()->placeholder(__('No hashtags')),
             TextEntry::make($meetup->keywords)->separator(',')->badge()->color(Color::Gray)->placeholder(__('No keywords')),
+            // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
+            FileEntry::make($meetup->slides)->disk('public')->fileNames($meetup->slide_names)->placeholder(__('No slides'))->columnSpanFull(),
             // The guest speakers in the order that they take the stage.
             RepeatableEntry::make($meetup->speakers)
                 ->placeholder(__('No guest speakers'))
@@ -267,6 +285,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function recordSubNavigation(): array
     {
         return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
+    public function relationManagers(): array
+    {
+        return [MeetupIssues::class];
     }
 
     private function nextMonth(): ReplicateAction

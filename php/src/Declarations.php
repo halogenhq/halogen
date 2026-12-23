@@ -6,17 +6,27 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Action\ActionKind;
+use Halogen\Action\AssociateAction;
+use Halogen\Action\AttachAction;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\ClientAction;
+use Halogen\Action\CreateAction;
+use Halogen\Action\DetachAction;
+use Halogen\Action\DetachBulkAction;
+use Halogen\Action\DissociateAction;
+use Halogen\Action\DissociateBulkAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Item;
+use Halogen\Action\LinkAction;
 use Halogen\Action\NoInput;
 use Halogen\Action\Page as HeaderPage;
 use Halogen\Action\PageAction;
+use Halogen\Action\ReplicateAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Aggregate;
@@ -25,11 +35,15 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Entry;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
+use Halogen\Files\FileStorage;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Condition;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Layout;
 use Halogen\Form\MorphKey;
@@ -42,6 +56,9 @@ use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\UserMenuPage;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Support\DrawnByHost;
@@ -52,6 +69,7 @@ use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -59,7 +77,10 @@ use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
@@ -75,7 +96,7 @@ final class Declarations
     /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>>|null */
     private ?array $tables = null;
 
-    /** @var array<Resource<*>> */
+    /** @var array<\Halogen\Resource<Model>> */
     private array $resources = [];
 
     /** @var class-string<Model&Tenant>|null */
@@ -84,7 +105,9 @@ final class Declarations
     /** @var list<array{string, string, bool}> Where each component of the host's shows, its name, and whether it's a page. */
     private array $drawn = [];
 
-    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions) {}
+    private bool $hasUploads = false;
+
+    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions, private readonly RelationManagers $managers) {}
 
     /**
      * What the models declare in PHP, with no query.
@@ -92,13 +115,14 @@ final class Declarations
      * @param  iterable<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
+     * @param  string|null  $filesDisk  Where the panel's uploads wait.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk);
     }
 
     /**
@@ -107,13 +131,14 @@ final class Declarations
      * @param  iterable<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
+     * @param  string|null  $filesDisk  Where the panel's uploads wait.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems, $modules);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk);
     }
 
     /**
@@ -121,11 +146,12 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk): void
     {
+        /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
         $resources = array_diff_key($resources, $pages);
-        [$this->problems, $this->resources, $this->tenants, $this->drawn] = [$problems, $resources, $tenants, []];
+        [$this->problems, $this->resources, $this->tenants, $this->drawn, $this->hasUploads] = [$problems, $resources, $tenants, [], false];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -138,8 +164,12 @@ final class Declarations
             $this->list($resource);
             $this->subNavigation($resource);
             $this->actions($resource);
+            $this->managers($resource);
         }
         array_map($this->page(...), $pages);
+        if ($filesDisk !== null) {
+            $this->filesDisk($filesDisk);
+        }
         if ($modules !== null) {
             $this->unlistedComponents($modules);
         }
@@ -245,7 +275,7 @@ final class Declarations
     /**
      * The model whose policy holds the abilities that the resource's parts ask for.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @return class-string<Model>
      */
     private static function gated(Resource $resource): string
@@ -262,26 +292,62 @@ final class Declarations
         return array_values(array_unique(array_diff_key($names, array_unique($names))));
     }
 
-    /** @param Resource<*> $resource */
+    private function filesDisk(string $disk): void
+    {
+        $storage = (new FileStorage)->onDisk($disk);
+        if (! $this->hasUploads) {
+            return;
+        }
+        if ($storage->problem() !== null) {
+            $this->problems[] = "The panel's filesDisk() [{$disk}], where an upload waits for its save, {$storage->problem()}";
+        } elseif ($storage->isPublic()) {
+            $this->problems[] = "The panel's uploads wait on [{$disk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function upload(string $at, Resource $resource, Field|Column|Filter $item): void
+    {
+        if (! $item instanceof FileUpload) {
+            return;
+        }
+        if ($resource instanceof PageResource) {
+            $this->problems[] = "{$at} uploads a file, which a page has no record to keep for. Upload it on a resource's form, or in the modal of one of its actions.";
+
+            return;
+        }
+        $this->hasUploads = true;
+        if ($resource instanceof ManagedResource) {
+            $this->problems[] = "{$at} uploads files, which a relation manager doesn't take. Upload them on the related resource's own page.";
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private static function at(Resource $resource): string
+    {
+        return $resource instanceof ManagedResource ? $resource->registered->manager::class : $resource::class;
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
     private function policy(Resource $resource): void
     {
         $policy = $this->gate->getPolicyFor($resource->model());
         if (! is_object($policy)) {
-            $this->problems[] = $resource::class.": {$resource->model()} has no policy, so the panel lets nobody reach it.";
+            $this->problems[] = self::at($resource).": {$resource->model()} has no policy, so the panel lets nobody reach it.";
 
             return;
         }
         // Laravel denies what a policy leaves out, without asking its `before()`.
         $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== []) {
-            $this->problems[] = $resource::class.': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
+            $this->problems[] = self::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function tenant(Resource $resource): void
     {
-        $at = $resource::class;
+        $at = self::at($resource);
         try {
             $owner = $resource->resolveTenantOwnershipRelationship()?->name();
             if ($this->tenants !== null && $resource->isScopedToTenant()) {
@@ -305,14 +371,14 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function version(Resource $resource): void
     {
         $column = $resource->resolveVersion();
         if ($column === null) {
             return;
         }
-        $at = $resource::class."::version(): [{$column->name()}]";
+        $at = self::at($resource)."::version(): [{$column->name()}]";
         if ($column->model() !== $resource->model()) {
             $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
 
@@ -321,7 +387,7 @@ final class Declarations
         $this->column($at, new ($resource->model()), $column->name(), [ValueKind::Number]);
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function tenantField(string $at, Resource $resource, Field $field): void
     {
         $owner = $resource->isScopedToTenant() ? $resource->resolveTenantOwnershipRelationship()?->name() : null;
@@ -339,12 +405,12 @@ final class Declarations
     /**
      * Whether PHP could build the part at all.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  Closure(): list<Field|Column|Filter>  $build
      */
     private function each(Resource $resource, string $part, Closure $build): bool
     {
-        $at = $resource::class.'::'.$part.'()';
+        $at = self::at($resource).'::'.$part.'()';
         try {
             $items = $build();
         } catch (TypeError $error) {
@@ -365,7 +431,7 @@ final class Declarations
     }
 
     /**
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  bool  $isPage  Whether it's the form of the resource's own pages, which alone run its layouts' actions.
      * @param  bool  $isModal  Whether it's an action's, which the policy's methods decide on without a record.
      */
@@ -397,7 +463,7 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function infolist(Resource $resource): void
     {
         $at = $resource::class.'::infolist()';
@@ -421,7 +487,7 @@ final class Declarations
     }
 
     /**
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  Item|class-string<HasDefinition<*, *>>  $action
      */
     private function shownAction(string $at, Resource $resource, Item|string $action): void
@@ -440,7 +506,7 @@ final class Declarations
     }
 
     /**
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  bool  $isModal  Whether an action's modal shows it, which reads the record alone.
      */
     private function entries(string $at, Resource $resource, Infolist $infolist, bool $isModal = false): void
@@ -471,7 +537,7 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function entry(string $at, Resource $resource, Entry $entry, bool $isModal): void
     {
         $at .= " [{$entry->name()}]";
@@ -495,6 +561,9 @@ final class Declarations
             $source instanceof ModelColumn => $this->column($at, $source->holder(), $source->name(), $entry->accepts()),
             default => ($holder = $this->related($at, $source)) === null ? null : $this->column($at, $holder, $source->name(), $entry->accepts()),
         };
+        if ($entry instanceof FileEntry && $entry->names !== null) {
+            $this->column("{$at}: fileNames()", $entry->names->holder(), $entry->names->name(), [ValueKind::Text, ValueKind::Json]);
+        }
         if ($entry instanceof RepeatableEntry && $entry->item !== null) {
             $this->items($at, $entry, $entry->item);
         }
@@ -517,6 +586,7 @@ final class Declarations
                 continue;
             }
             $place = "{$at}: ".class_basename($child)." [{$child->name()}]";
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$place} {$problem}", $child->problems()));
             if ($column->model() !== $item) {
                 $this->problems[] = "{$place} names a column of {$column->model()}, and the items are {$item}.";
             } elseif (is_a($item, Model::class, true)) {
@@ -532,7 +602,7 @@ final class Declarations
     }
 
     /**
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $abilities
      */
     private function shownFor(string $at, Resource $resource, array $abilities, bool $isModal): void
@@ -545,7 +615,7 @@ final class Declarations
     /**
      * The entries among a form's fields, which show the record's own columns.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      */
     private function formEntries(string $at, Resource $resource, Form $form, bool $isModal): void
     {
@@ -555,6 +625,10 @@ final class Declarations
         }
         foreach ($form->entries() as $entry) {
             $name = class_basename($entry)." [{$entry->name()}]";
+            $isPrivate = ($entry instanceof FileEntry || $entry instanceof ImageEntry) && $entry->storage()?->isPublic() === false;
+            if ($isPrivate && $resource instanceof PageResource) {
+                $this->problems[] = "{$at}: {$name} shows files of a private disk, whose links go to those who may view the record that holds them. A page has none.";
+            }
             if ($resource instanceof PageResource) {
                 if ($entry->suffixAction !== null || ! $entry->column instanceof Computed && ! ($entry->column instanceof ModelColumn && $entry->column->isOfAction())) {
                     $this->problems[] = "{$at}: {$name} shows what the page's data doesn't hold. Take its column from the closure's argument, or compute it.";
@@ -569,7 +643,7 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function formActions(string $at, Resource $resource, Form $form, bool $isPage): void
     {
         $items = array_merge([], ...array_map(fn (Field|Layout $part): array => $part->actions(), [...$form->fields, ...$form->layouts()]));
@@ -637,7 +711,7 @@ final class Declarations
         return array_values(array_unique(array_diff_key($names, array_unique($names))));
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function list(Resource $resource): void
     {
         try {
@@ -645,7 +719,7 @@ final class Declarations
         } catch (TypeError) {
             return;
         }
-        $at = $resource::class.'::table()';
+        $at = self::at($resource).'::table()';
         $names = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
         foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
             $this->problems[] = "{$at}: two filters are [{$name}]. Give one a name() of its own.";
@@ -671,11 +745,11 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function subNavigation(Resource $resource): void
     {
-        $at = $resource::class.'::recordSubNavigation()';
-        $pages = array_map(fn (SubNavigationPage $page): string => $page->page->name, $resource->recordSubNavigation());
+        $at = self::at($resource).'::recordSubNavigation()';
+        $pages = array_map(fn (SubNavigationPage $page): string => $page->manager ?? (string) $page->page?->name, $resource->recordSubNavigation());
         foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
             $this->problems[] = "{$at} lists the page [{$page}] twice.";
         }
@@ -684,10 +758,151 @@ final class Declarations
         }
     }
 
+    /** @param \Halogen\Resource<Model> $resource */
+    private function managers(Resource $resource): void
+    {
+        $at = self::at($resource);
+        try {
+            $registered = $this->managers->of($resource);
+        } catch (LogicException|TypeError|BindingResolutionException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $names = array_map(fn (RegisteredManager $one): string => $one->name, $registered);
+        foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
+            $this->problems[] = "{$at}: two relation managers are of [{$name}]. Keep one.";
+        }
+        foreach (array_intersect_key($registered, array_unique($names)) as $one) {
+            $this->manager($resource, $one);
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function manager(Resource $resource, RegisteredManager $registered): void
+    {
+        $at = $registered->manager::class;
+        $relationship = $registered->manager->resolveRelationship($registered->owner);
+        if ($relationship->model() !== $resource->model()) {
+            $this->problems[] = "{$at} names a relation of {$relationship->model()}, but the resource's model is {$resource->model()}.";
+
+            return;
+        }
+        if (! array_any([HasMany::class, MorphMany::class, BelongsToMany::class, HasManyThrough::class], fn (string $kind): bool => is_a($relationship->relationType(), $kind, true))) {
+            $this->problems[] = "{$at} needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and {$registered->relation}() is a ".class_basename($relationship->relationType()).'.';
+
+            return;
+        }
+        $related = $this->resourceOf($registered->related());
+        if ($related === null) {
+            $this->problems[] = $this->unlisted($at, $registered->related());
+
+            return;
+        }
+        if ($registered->isPage && in_array($registered->slug(), ['edit', 'record-view', 'action-modal'], true)) {
+            $this->problems[] = "{$at} has the page [{$registered->slug()}], which the panel has. Rename the relation.";
+        }
+        $managed = $this->managers->bind($resource, $registered, new ($registered->owner), 'update', related: $related);
+        if ($this->each($managed, 'form', fn (): array => $managed->resolveForm()->fields)) {
+            $this->form("{$at}::form()", $managed, $managed->resolveForm());
+        }
+        $this->each($managed, 'table', fn (): array => [...($table = $managed->resolveTable())->columns, ...$table->filters]);
+        $this->list($managed);
+        $this->actions($managed);
+        $this->joinRow($at, $managed);
+        foreach ($managed->resolveForm()->fields as $field) {
+            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
+            if ($settings !== null && ($settings->createsOption || $settings->editsOption)) {
+                $this->problems[] = "{$at}::form(): [{$field->name()}] opens an option form, which a relation manager's form can't. Drop createOptionForm() and editOptionForm().";
+            }
+        }
+    }
+
+    private function joinRow(string $at, ManagedResource $resource): void
+    {
+        $join = $resource->join();
+        $form = $resource->registered->manager->joinRowForm();
+        if ($join === null) {
+            if ($form !== null) {
+                $this->problems[] = "{$at}::joinRowForm(): {$resource->registered->relation}() has no join table.";
+            }
+
+            return;
+        }
+        $pivot = $join->getPivotClass();
+        if ($form !== null) {
+            $this->form("{$at}::joinRowForm()", $resource, $form, isModal: true);
+        }
+        foreach ($form->fields ?? [] as $field) {
+            if ($field->column->model() !== $pivot) {
+                $this->problems[] = "{$at}::joinRowForm(): [{$field->name()}] names a column of {$field->column->model()}, but the relation's join rows are {$pivot}. Name their model with using().";
+            } elseif (! $field->isInput()) {
+                $row = new $pivot;
+                $row->setTable($join->getTable());
+                $this->column("{$at}::joinRowForm(): [{$field->name()}]", $row, $field->name(), $field->accepts());
+            }
+        }
+    }
+
+    private function joinRowColumn(ManagedResource $resource, string $at, Column $column): void
+    {
+        $join = $resource->join();
+        $model = new ($resource->model());
+        $source = $column->column;
+        if (! $source instanceof ModelColumn || $source->model() !== $join?->getPivotClass()) {
+            $this->problems[] = "{$at} names a column of a join row that {$resource->registered->relation}() isn't using().";
+
+            return;
+        }
+        $row = $source->holder();
+        $row->setTable($join->getTable());
+        $this->column($at, $row, $source->name(), $column->accepts());
+        if ($column->isSortable || $column->isSearchable) {
+            $this->problems[] = "{$at} is of the join row, which the list neither sorts by nor searches.";
+        }
+        if (in_array($source->name(), [$model->getKeyName(), $model->getRouteKeyName()], true)) {
+            $this->problems[] = "{$at} has the name of the related record's key.";
+        }
+        $this->tableColumn($resource, $at, $column);
+    }
+
+    private function link(string $at, ManagedResource $resource, BuiltinAction $action): void
+    {
+        $relation = $resource->relation();
+        $method = $resource->registered->relation;
+        $kind = class_basename($relation);
+        $needs = match (true) {
+            $action instanceof AttachAction, $action instanceof DetachAction, $action instanceof DetachBulkAction => $resource->join() !== null ? null : 'a join table',
+            $action instanceof AssociateAction, $action instanceof DissociateAction, $action instanceof DissociateBulkAction => $resource->foreignKey() !== [] ? null : 'a HasMany or a MorphMany',
+            $action instanceof CreateAction => $relation instanceof HasManyThrough ? 'a relation that a new record can join' : null,
+            default => null,
+        };
+        if ($needs !== null) {
+            $this->problems[] = "{$at} needs {$needs}, and {$method}() is a {$kind}.";
+
+            return;
+        }
+        if ($action instanceof LinkAction) {
+            if ($resource->resolveRecordTitle() === null) {
+                $this->problems[] = "{$at} picks records by their title, and neither recordTitle() of the manager nor of ".$resource->related::class.' names one.';
+            }
+            foreach ($action->searched() as $column) {
+                $this->named($resource, "{$at}: searchColumns()", $column, isSearched: true);
+            }
+        }
+        if ($action instanceof DissociateAction || $action instanceof DissociateBulkAction) {
+            foreach (array_keys($resource->foreignKey()) as $column) {
+                if ($this->tables !== null && ! $this->isNullable(new ($resource->model()), $column)) {
+                    $this->problems[] = "{$at} empties [{$column}], which holds no null.";
+                }
+            }
+        }
+    }
+
     /**
      * A column that a list's setters name beside those that it shows.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
      */
     private function named(Resource $resource, string $at, ModelColumn|RelatedColumn $column, bool $isSearched = false): void
@@ -718,7 +933,7 @@ final class Declarations
      * The next page starts after the values of the last row, and nothing comes after a null. A related record that a scope
      * hides reads as one.
      *
-     * @param  \Halogen\Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      */
     private function cursor(string $at, Resource $resource, Table $table): void
     {
@@ -761,12 +976,17 @@ final class Declarations
         return ! $isTimestamp && $this->tables !== null && ($this->columnsOf($model)[$column]['nullable'] ?? false);
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function item(Resource $resource, string $at, Field|Column|Filter $item): void
     {
         $column = $item->column;
         $name = $item instanceof Filter && $column === null ? $item->name : (string) $column?->name();
         $at .= $column instanceof RelatedColumn ? " [{$column->relation()}.{$name}]" : " [{$name}]";
+        if ($item instanceof Column && $resource instanceof ManagedResource && ManagedResource::isOfJoinRow($column)) {
+            $this->joinRowColumn($resource, $at, $item);
+
+            return;
+        }
 
         if ($column !== null && ! $column instanceof Computed) {
             if ($column->model() !== $resource->model()) {
@@ -793,7 +1013,7 @@ final class Declarations
     /**
      * Whether the model has what the item reads, so that the item's own settings are worth a check.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  ModelColumn<Model|Input, mixed>|RelatedColumn<*, mixed>  $column
      */
     private function source(Resource $resource, string $at, Field|Column|Filter $item, ModelColumn|RelatedColumn $column): bool
@@ -820,10 +1040,14 @@ final class Declarations
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
         }
+        $this->upload($at, $resource, $item);
         if ($item instanceof Field && count($this->problems) === $before) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
             $this->others($at, $resource->resolveForm()->fields, $resource->model(), $item);
-            $this->nullability($at, new ($resource->model()), $item);
+            // The server alone writes the names of a file field's uploads.
+            if (! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
+                $this->nullability($at, new ($resource->model()), $item);
+            }
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
                 if ($item instanceof MorphKey && $this->resourceOf($offered->model) === null) {
                     $this->problems[] = $this->unlisted($at, $offered->model);
@@ -831,7 +1055,7 @@ final class Declarations
                 $this->offered($at, $resource, $offered);
             }
         }
-        if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
+        if (($item instanceof Filter || $item instanceof Column && ($item->isSearchable || $item->isSortable)) && in_array($name, $holder->getHidden(), true)) {
             $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
         }
 
@@ -858,7 +1082,7 @@ final class Declarations
         return $column === null || $holder !== null;
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function tableColumn(Resource $resource, string $at, Column $column): void
     {
         $this->drawn($at, [$column]);
@@ -873,6 +1097,9 @@ final class Declarations
                 $this->named($resource, "{$at}: searchableBy()", $searched, isSearched: true);
             }
         }
+        if ($column instanceof TextColumn && $column->linksToRelated && $column->column instanceof RelatedColumn && $this->resourceOf($column->column->holder()::class) === null) {
+            $this->problems[] = $this->unlisted($at, $column->column->holder()::class);
+        }
         if ($column->description !== null) {
             $this->named($resource, "{$at}: description()", $column->description);
         }
@@ -881,7 +1108,7 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function itemAbility(string $at, Resource $resource, string $ability): void
     {
         $policy = $this->gate->getPolicyFor($resource->model());
@@ -897,7 +1124,7 @@ final class Declarations
      *
      * @param  RelatedColumn<*, mixed>  $column
      */
-    private function related(string $at, RelatedColumn $column, Field|Column|Filter|null $item = null): ?Model
+    private function related(string $at, RelatedColumn $column, Field|Column|Filter|Entry|null $item = null): ?Model
     {
         $model = new ($column->model());
         $relation = $column->relation();
@@ -927,7 +1154,7 @@ final class Declarations
         return $holder;
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function actions(Resource $resource): void
     {
         $places = [
@@ -940,7 +1167,7 @@ final class Declarations
         ];
         $bound = [];
         foreach ($places as $place => [$build, $kinds]) {
-            $at = $resource::class."::{$place}";
+            $at = self::at($resource).'::'.($resource instanceof ManagedResource && $place === 'indexHeaderActions()' ? 'headerActions()' : $place);
             $isPage = in_array($place, ['createHeaderActions()', 'editHeaderActions()'], true);
             if ($resource->isSimple() && $isPage) {
                 if ((new ReflectionMethod($resource, rtrim($place, '()')))->getDeclaringClass()->getName() !== Resource::class) {
@@ -966,18 +1193,22 @@ final class Declarations
             }
         }
         $save = ['mod+s' => 'saves the form'];
-        $this->keys($resource::class.": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
-        $this->keys($resource::class.": the create page's", $bound['createHeaderActions()'] ?? [], $save);
-        $this->keys($resource::class.": the View page's", $bound['viewHeaderActions()'] ?? [], []);
-        $this->keys($resource::class.": the edit page's", $bound['editHeaderActions()'] ?? [], $save);
+        $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
+        foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
+            $this->problems[] = self::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions.";
+        }
+        $this->keys(self::at($resource).": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
+        $this->keys(self::at($resource).": the create page's", $bound['createHeaderActions()'] ?? [], $save);
+        $this->keys(self::at($resource).": the View page's", $bound['viewHeaderActions()'] ?? [], []);
+        $this->keys(self::at($resource).": the edit page's", $bound['editHeaderActions()'] ?? [], $save);
         foreach ($bound['table() toolbarActions'] ?? [] as $action) {
             if ($action->own() !== null && $action->own()->keyBindings !== []) {
-                $this->problems[] = $resource::class.": the toolbar's [{$action->name}] has a key binding, which runs nothing on a selection. Remove it.";
+                $this->problems[] = self::at($resource).": the toolbar's [{$action->name}] has a key binding, which runs nothing on a selection. Remove it.";
             }
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function action(Resource $resource, string $at, BoundAction $action, bool $isPlaced): void
     {
         if (! $isPlaced) {
@@ -988,6 +1219,11 @@ final class Declarations
                 ActionKind::Form => 'a form as the user fills it in, so place it in one of its sections or callouts.',
                 default => 'no selection, so place it on the rows or in a page\'s header.',
             };
+        }
+        if ($action->definition instanceof BuiltinAction) {
+            $this->builtin($resource, $at, $action->definition);
+        } elseif ($resource instanceof ManagedResource && $action->own()?->isDownload) {
+            $this->problems[] = "{$at} downloads a file, which a relation manager's rows can't. Place it on the related resource's own pages.";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
         $handler = $action->handler;
@@ -1024,6 +1260,18 @@ final class Declarations
         }
     }
 
+    /** @param \Halogen\Resource<Model> $resource */
+    private function builtin(Resource $resource, string $at, BuiltinAction $action): void
+    {
+        if ($resource instanceof ManagedResource) {
+            $action instanceof ReplicateAction
+                ? $this->problems[] = "{$at} copies a record through its resource's create. Place it on the related resource's own pages."
+                : $this->link($at, $resource, $action);
+        } elseif (in_array($action::class, [CreateAction::class, AttachAction::class, AssociateAction::class, DetachAction::class, DissociateAction::class, DetachBulkAction::class, DissociateBulkAction::class], true)) {
+            $this->problems[] = "{$at} works on the records of a relation: place it in a relation manager.";
+        }
+    }
+
     /** @param class-string<Model> $model */
     private function ability(string $at, string $model, string $ability, bool $takesRecord): void
     {
@@ -1040,7 +1288,7 @@ final class Declarations
     /**
      * A field of an action's modal or of a page.
      *
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @param  class-string<Input>  $input
      * @param  list<Field>  $fields  Those of the form.
      */
@@ -1064,6 +1312,7 @@ final class Declarations
                 $this->problems[] = "{$at} takes ".implode(' or ', array_column($field->accepts(), 'value')).", and the input holds {$kind->value}.";
             }
         }
+        $this->upload($at, $resource, $field);
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
         $this->others($at, $fields, $input, $field);
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
@@ -1113,7 +1362,7 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $resource */
+    /** @param \Halogen\Resource<Model> $resource */
     private function offered(string $at, Resource $resource, OfferedRecords $offered): void
     {
         $related = $this->resourceOf($offered->model);
@@ -1147,7 +1396,7 @@ final class Declarations
         }
     }
 
-    /** @param Resource<*> $related */
+    /** @param \Halogen\Resource<Model> $related */
     private function createForm(string $at, Resource $related, OfferedRecords $offered): void
     {
         $form = $offered->createForm();
@@ -1177,7 +1426,7 @@ final class Declarations
 
     /**
      * @param  class-string<Model>  $model
-     * @return Resource<*>|null
+     * @return \Halogen\Resource<Model>|null
      */
     private function resourceOf(string $model): ?Resource
     {

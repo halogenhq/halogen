@@ -12,6 +12,7 @@ use Halogen\Action\DenialDisplay;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Columns;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Map;
 use Halogen\Schema\NavigationBadge;
@@ -105,7 +106,7 @@ final readonly class ActionStates
         $patch = $action->own()?->optimisticOf;
 
         return $this->styled($action, $record, [
-            ...($record !== null && ($action->isBuiltin('edit') || $action->isBuiltin('view'))
+            ...($record !== null && ! $resource instanceof ManagedResource && ($action->isBuiltin('edit') || $action->isBuiltin('view'))
                 ? ['url' => $this->resources->url($resource, $action->name === 'edit' ? 'edit' : 'show', $record)]
                 : []),
             ...($record !== null && $action->isVersioned() ? ['version' => RecordVersion::of($resource, $record)] : []),

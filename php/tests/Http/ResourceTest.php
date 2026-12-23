@@ -7,6 +7,7 @@ use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Http\RecordValues;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Schema\Absent;
@@ -252,7 +253,8 @@ it('deletes a record that no other holds', function () {
 
 it('sends the title apart from the values that lack its column', function () {
     $post = article();
-    $row = fn (Column ...$columns) => app(RecordValues::class)->row(app(PanelResources::class, ['panel' => app(Panels::class)->get('admin')])->get(PostResource::class), $post, array_values($columns));
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('admin'));
+    $row = fn (Column ...$columns) => app(RecordValues::class)->row(app(PanelResources::class)->get(PostResource::class), $post, array_values($columns));
 
     expect($row()->title)->toBe('Rust in production')
         ->and($row(TextColumn::make((new Columns(Post::class))->title))->title)->toBe(Absent::Property);

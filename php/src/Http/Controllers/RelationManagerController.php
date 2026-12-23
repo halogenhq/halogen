@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http\Controllers;
+
+use Halogen\Action\EditAction;
+use Halogen\Action\ViewAction;
+use Halogen\Http\ActionSchema;
+use Halogen\Http\Catalog;
+use Halogen\Http\RecordEntries;
+use Halogen\Http\RecordForm;
+use Halogen\Http\RecordQuery;
+use Halogen\Http\RecordSave;
+use Halogen\Http\RecordValues;
+use Halogen\Http\RecordWriter;
+use Halogen\Http\ResourceAccess;
+use Halogen\Http\StaleRecord;
+use Halogen\Notification;
+use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
+use Halogen\Schema\Operation;
+use Halogen\Schema\Status;
+use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use LogicException;
+
+/**
+ * The modal in which a relation manager creates, edits or shows a related record.
+ *
+ * @internal
+ */
+final readonly class RelationManagerController
+{
+    private ManagedResource $resource;
+
+    public function __construct(
+        private PanelResources $resources,
+        private ResourceAccess $access,
+        private RecordForm $form,
+        private RecordValues $values,
+        private RecordWriter $writer,
+        private RecordEntries $entries,
+        private ActionSchema $schema,
+        #[RouteParameter('resource')] string $resource,
+    ) {
+        $managed = $resources->get($resource);
+        $this->resource = $managed instanceof ManagedResource ? $managed : throw new LogicException("{$resource} relates no records.");
+    }
+
+    public function store(Request $request, RecordSave $save): RedirectResponse
+    {
+        $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record));
+
+        return $this->saved('resources.created');
+    }
+
+    /** The record as the form starts with it, or as the View action shows it. */
+    public function edit(string $record): JsonResponse
+    {
+        $found = RecordQuery::ofRoute($this->resource, $record)->firstOrFail();
+        $isViewing = $this->resource->isReadOnly;
+        $this->access->authorize($this->resource, $isViewing ? 'view' : 'update', $found);
+        abort_unless($this->resource->offers($isViewing ? ViewAction::class : EditAction::class, $found), 403);
+        $fields = $this->form->fields($this->resource, $found);
+        $form = $this->resource->resolveForm();
+        $entries = $this->entries->form($this->resource, $form->entries(), $found, $isViewing ? Operation::View : Operation::Edit);
+        $shown = $isViewing ? null : $this->schema->editForm($this->resource, $fields, $found);
+
+        return response()->json([
+            'record' => $this->values->form($this->resource, $found, $fields, $entries->values->entries),
+            'optionLabels' => $this->form->optionLabels($fields, $found),
+            ...($shown?->lockReason === null ? [] : ['lockedForm' => $form->toSchema($shown)]),
+        ])->header('Cache-Control', 'no-store');
+    }
+
+    public function update(Request $request, RecordSave $save): RedirectResponse
+    {
+        try {
+            $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request);
+        } catch (StaleRecord $stale) {
+            Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
+
+            return $this->back();
+        }
+
+        return $this->saved('resources.saved');
+    }
+
+    private function saved(string $message): RedirectResponse
+    {
+        Notification::make(Catalog::current()->message($message))->status(Status::Success)->send();
+
+        return $this->back();
+    }
+
+    private function back(): RedirectResponse
+    {
+        return redirect()->back(fallback: $this->resources->url($this->resource, 'index'));
+    }
+}

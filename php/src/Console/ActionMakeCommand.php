@@ -12,8 +12,11 @@ use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Textarea;
+use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Console\GeneratorCommand;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 use function Laravel\Prompts\suggest;
 
@@ -27,6 +30,7 @@ final class ActionMakeCommand extends GeneratorCommand
     {--page : Run on no record, from a page\'s header or the user menu}
     {--bulk : Run on each record that a user selects in the table}
     {--input : Ask for a value in the action\'s modal}
+    {--test : Write a test that runs it on a record of the model\'s factory}
     {--panel=admin : The ID of the panel whose directory the action goes to}
     {--f|force : Replace the action if it exists}';
 
@@ -40,8 +44,8 @@ final class ActionMakeCommand extends GeneratorCommand
     public function handle(): ?bool
     {
         $isOfPage = (bool) $this->option('page');
-        if ($isOfPage && ($this->option('bulk') || $this->option('model'))) {
-            $this->components->error('A page\'s action runs on no record: leave out --bulk and --model.');
+        if ($isOfPage && ($this->option('bulk') || $this->option('model') || $this->option('test'))) {
+            $this->components->error('A page\'s action runs on no record: leave out --bulk, --model and --test.');
 
             return false;
         }
@@ -60,6 +64,9 @@ final class ActionMakeCommand extends GeneratorCommand
         }
         if ($this->option('input')) {
             $this->files->put($this->getPath("{$action}Input"), $this->fromStub('action-input', "{$action}Input"));
+        }
+        if ($this->option('test') && $this->on !== null) {
+            $this->writeTest($action, $this->on);
         }
         $setter = $this->option('bulk') ? 'toolbarActions' : 'recordActions';
         $this->components->bulletList([$this->on === null
@@ -133,6 +140,41 @@ final class ActionMakeCommand extends GeneratorCommand
                         Textarea::make(\$input->note),
                     ])
             PHP : '->requiresConfirmation()';
+    }
+
+    private function writeTest(string $action, Model $on): void
+    {
+        $isBulk = (bool) $this->option('bulk');
+        $below = Str::after($action, $this->rootNamespace()).'Test';
+        $path = $this->laravel->basePath('tests/Feature/'.str_replace('\\', '/', $below).'.php');
+        if ($this->files->exists($path) && ! $this->option('force')) {
+            $this->components->warn("[{$path}] exists, and stays as it is.");
+
+            return;
+        }
+        $user = config('auth.providers.users.model');
+        $user = is_string($user) ? $user : 'App\\Models\\User';
+        $resource = Str::beforeLast(Str::beforeLast($action, '\\'), '\\').'\\'.class_basename($on).'Resource';
+        $record = Str::camel(class_basename($on));
+        $records = $isBulk ? Str::plural($record) : $record;
+        $uses = array_unique([$action, $resource, $user, $on::class, InteractsWithPanels::class, RefreshDatabase::class, 'Tests\\TestCase']);
+        $this->makeDirectory($path);
+        $this->files->put($path, $this->sortImports(strtr($this->files->get($this->stubPath('action-test')), [
+            '{{ namespace }}' => 'Tests\\Feature\\'.Str::beforeLast($below, '\\'),
+            '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", $uses)),
+            '{{ class }}' => class_basename($action).'Test',
+            '{{ subject }}' => $isBulk ? 'the_selected_records' : 'a_record',
+            '{{ records }}' => $records,
+            '{{ model }}' => class_basename($on),
+            '{{ count }}' => $isBulk ? '->count(2)' : '',
+            '{{ user }}' => class_basename($user),
+            '{{ panel }}' => $this->textOption('panel') ?? 'admin',
+            '{{ resource }}' => class_basename($resource),
+            '{{ call }}' => $isBulk ? 'callBulkAction' : 'callAction',
+            '{{ action }}' => class_basename($action),
+            '{{ selected }}' => $isBulk ? "\${$records}->all()" : "\${$records}",
+        ])));
+        $this->components->info("Test [{$path}] created successfully.");
     }
 
     /** @return array<string, string> */

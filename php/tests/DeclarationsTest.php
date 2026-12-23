@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\DetachAction;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\RowPatch;
@@ -54,6 +55,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Agenda;
 use Halogen\Tests\Fixtures\Agenda\Talk;
@@ -181,10 +183,10 @@ it('lists what contradicts in a list', function () {
         'table(): TextColumn [byline]: searchableBy() [author.password] would tell what User hides.',
         "table(): IconColumn [comments_exists] can't be sortable(). Of what the database computes, a list sorts by a count alone.",
         'table(): ImageColumn [fee] takes text or JSON, and the column holds a number.',
-        'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the row says what they show.',
+        'table(): ImageColumn [fee] has images without a text: call alt(), or decorative() where the page says what they show.',
         'table(): ImageColumn [id] takes JSON, and the column holds a number.',
         'table(): ImageColumn [id] has images with a text that are decorative() too. Keep one.',
-        'table(): ImageColumn [id] has a limit() of no images.',
+        'table(): ImageColumn [id] has a size or a limit() under one.',
         'table(): DateFilter [title] takes a date, and the column holds text.',
         'table(): QueryFilter [mine] has no query to keep: call queryUsing().',
         'table(): TernaryFilter [long] has no query to keep: call queryUsing().',
@@ -390,6 +392,11 @@ it('reports what a field that chooses records cannot offer', function () {
     $series = new /** @extends Halogen\Resource<Series> */ class extends Resource
     {
         protected string $model = Series::class;
+
+        public function recordTitle(Columns $series): Column
+        {
+            return $series->title;
+        }
 
         public function form(Columns $series): Form
         {
@@ -748,5 +755,42 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'infolist(): Section: [read] has no URL: name it with url() or urlUsing().',
         'table() recordActions: [settle]: content(): TextEntry [fee] runs on no record, and PostPolicy::viewFee() takes one.',
         "table() recordActions: [settle]: content(): TextEntry [comments_count] shows in a modal, which reads the record's own columns at once: leave out relations, aggregates, actions and lazy() sections.",
+    ]);
+});
+
+it('names what a relation manager can\'t relate, show or run', function () {
+    $resource = new class extends IssueResource
+    {
+        public function relationManagers(): array
+        {
+            return [Faults\Relates::class, Faults\Relates::class, Faults\RelatesOne::class];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+
+        public function table(Columns $issue): Table
+        {
+            return Table::make([TextColumn::make($issue->title)])->recordActions([DetachAction::make()]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$resource, new ArticleResource, new StaffResource], Publication::class));
+
+    expect(array_map(fn (string $problem): string => str_replace([$resource::class, 'Halogen\Tests\Fixtures\Faults\\', 'Halogen\Tests\Fixtures\Newsroom\\'], ['It', '', ''], $problem), $problems))->toBe([
+        'It::table() recordActions: [detach] works on the records of a relation: place it in a relation manager.',
+        'It: two relation managers are of [articles]. Keep one.',
+        'Relates::form(): Select [author.name] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        'Relates::form(): TextInput [titel]: the table [articles] has no column [titel].',
+        'Relates::form(): FileUpload [title] uploads files, which a relation manager doesn\'t take. Upload them on the related resource\'s own page.',
+        'Relates::table(): TextColumn [source] names a column of a join row that articles() isn\'t using().',
+        'Relates::table() recordActions: [detach] needs a join table, and articles() is a HasMany.',
+        'Relates::table() recordActions: [dissociate] empties [issue_id], which holds no null.',
+        'Relates::table() recordActions: [replicate] copies a record through its resource\'s create. Place it on the related resource\'s own pages.',
+        'Relates::headerActions(): [attach] needs a join table, and articles() is a HasMany.',
+        'Relates::joinRowForm(): articles() has no join table.',
+        'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
+        'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
     ]);
 });

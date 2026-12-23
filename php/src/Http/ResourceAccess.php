@@ -7,8 +7,11 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
+use Halogen\Action\CreateAction;
+use Halogen\Action\EditAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
+use Halogen\Action\LinkAction;
 use Halogen\Action\PageAction;
 use Halogen\Action\UrlAction;
 use Halogen\Entries\ShownInfolist;
@@ -16,6 +19,7 @@ use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
@@ -172,6 +176,35 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Refuses a create, or an update of the record, that the user may not send, and any of a record that is locked. A
+     * relation manager takes what it offers.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function authorizeSave(Resource $resource, ?Model $record): void
+    {
+        $this->authorize($resource, $record === null ? 'create' : 'update', $record);
+        abort_if($resource instanceof ManagedResource && ! $resource->offers($record === null ? CreateAction::class : EditAction::class, $record), 403);
+        if ($record !== null) {
+            $this->refuseLocked($resource, $record);
+        }
+    }
+
+    /**
+     * Whether the user may change what links the records to their owner, or the one that is given. The related resource's
+     * form may keep them from the foreign key.
+     */
+    public function relinks(ManagedResource $resource, ?Model $record): bool
+    {
+        $key = $resource->foreignKey();
+        $fields = array_filter($resource->related->resolveForm()->fields, fn (Field $field): bool => array_key_exists($field->name(), $key));
+
+        return array_all($fields, fn (Field $field): bool => $record === null
+            ? $this->mayLetEdit($resource, $field)
+            : $this->shows($resource, $field, $record) && $this->edits($resource, $field, $record));
+    }
+
+    /**
      * Whether the action's policy lets the user run it, on the record where it runs on one.
      *
      * @param  Resource<*>  $resource
@@ -179,6 +212,12 @@ final readonly class ResourceAccess
     public function answers(Resource $resource, BoundAction $action, ?Model $record): Response
     {
         $shown = $action->definition;
+        if ($resource instanceof ManagedResource) {
+            $refusal = $this->refuses($resource, $action, $record);
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
 
         return match (true) {
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
@@ -186,7 +225,10 @@ final readonly class ResourceAccess
             $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),
             $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),
-            default => $this->inspect($resource, $action->isBuiltin('edit') ? 'update' : $action->name, $record),
+            // Each record of a link is asked about as it links.
+            $shown instanceof LinkAction => Response::allow(),
+            $action->isBuiltin('edit'), $action->isBuiltin('detach'), $action->isBuiltin('dissociate') => $this->inspect($resource, 'update', $record),
+            default => $this->inspect($resource, $action->name, $record),
         };
     }
 
@@ -198,6 +240,17 @@ final readonly class ResourceAccess
             $record === null && $this->takesRecord($resource, $ability) => Response::deny(),
             default => $this->gate->inspect($ability, self::subject($resource, $record)),
         };
+    }
+
+    /** What a relation manager asks beside the action's own ability. Null where it refuses nothing. */
+    private function refuses(ManagedResource $resource, BoundAction $action, ?Model $record): ?Response
+    {
+        if (($action->isBuiltin('associate') || $action->isBuiltin('dissociate')) && ! $this->relinks($resource, $record)) {
+            return Response::deny();
+        }
+        $update = $action->handler !== null && $record !== null ? $this->inspect($resource, 'update', $record) : null;
+
+        return $update?->denied() ? $update : null;
     }
 
     /**

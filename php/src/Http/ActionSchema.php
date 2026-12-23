@@ -13,19 +13,23 @@ use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\KeyBinding;
+use Halogen\Action\LinkAction;
 use Halogen\Action\Modal;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Field;
+use Halogen\Form\RecordsSelect;
 use Halogen\Form\ShownForm;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Action;
 use Halogen\Schema\ActionGroup;
 use Halogen\Schema\ActionItem;
 use Halogen\Schema\Color;
+use Halogen\Schema\Component;
 use Halogen\Schema\FormAction;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
@@ -101,6 +105,19 @@ final readonly class ActionSchema
     }
 
     /**
+     * Those that the user may run, for a place that has no states to say so.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<ActionItem>
+     */
+    public function offered(Resource $resource, BoundActions $actions): array
+    {
+        $offered = array_filter($actions->all(), fn (BoundAction $action): bool => $action->isVisible(null) && ! $action->isDisabled(null) && $this->access->answers($resource, $action, null)->allowed());
+
+        return $this->items($resource, array_values($offered));
+    }
+
+    /**
      * The fields of an action's modal that the user sees, which are the only ones that a run reads. One that they may not
      * change is read-only.
      *
@@ -109,7 +126,8 @@ final readonly class ActionSchema
      */
     public function fields(Resource $resource, BoundAction $action): array
     {
-        $seen = array_filter($action->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null));
+        $fields = $resource instanceof ManagedResource && $action->definition instanceof LinkAction ? $resource->linkFields($action->definition) : $action->fields;
+        $seen = array_filter($fields, fn (Field $field): bool => $this->access->shows($resource, $field, null));
 
         return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->lock(), $seen));
     }
@@ -147,6 +165,25 @@ final readonly class ActionSchema
         );
     }
 
+    /**
+     * What the user sees of the action's modal.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<Component>
+     */
+    private function modal(Resource $resource, BoundAction $bound): array
+    {
+        $fields = $this->fields($resource, $bound);
+        $form = $this->access->form($resource, $fields, null);
+        if ($resource instanceof ManagedResource && $bound->definition instanceof LinkAction) {
+            $records = $form->draw(array_values(array_filter($fields, fn (Field $field): bool => $field instanceof RecordsSelect)));
+
+            return $records === [] ? [] : [...$records, ...$resource->registered->manager->joinRowForm()?->draw($form) ?? []];
+        }
+
+        return $bound->form?->draw($form) ?? [];
+    }
+
     /** @param \Halogen\Resource<*> $resource */
     private function action(Resource $resource, BoundAction $bound, bool $isFooter = false): Action
     {
@@ -158,13 +195,16 @@ final readonly class ActionSchema
             $bound->name === 'delete' => [Icon::Trash, true, true],
             $bound->name === 'replicate' => [Icon::Copy, false, true],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
+            $bound->name === 'create' => [Icon::Plus, false, false],
+            $shown instanceof LinkAction => [Icon::Link, false, false],
+            $bound->name === 'detach', $bound->name === 'dissociate' => [Icon::LinkOff, true, true],
             default => [Icon::Eye, false, false],
         };
-        $components = $bound->form?->draw($this->access->form($resource, $this->fields($resource, $bound), null)) ?? [];
+        $components = $this->modal($resource, $bound);
         $isFilled = $bound->fields !== [] || $own?->content !== null || $bound->footers !== [];
 
         return new Action(
-            $bound->label(),
+            $bound->isBuiltin('create') && $shown->label === null ? Catalog::current()->message('resources.actions.new', ['label' => $resource->modelLabel()]) : $bound->label(),
             $bound->name,
             requiresConfirmation: $isConfirmed,
             badge: $shown->countBadge ?? Absent::Property,
@@ -193,7 +233,7 @@ final readonly class ActionSchema
             outlined: $shown->isOutlined ?: Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
-            resourceAction: in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
+            resourceAction: ! $shown instanceof BuiltinAction && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,
             selectedRecordsField: $bound->selectedField() ?? Absent::Property,
             size: $shown->size ?? Absent::Property,

@@ -12,6 +12,9 @@ use App\Admin\Actions\PublishNow;
 use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
+use App\Admin\RelationManagers\PostComments;
+use App\Admin\RelationManagers\PostIssues;
+use App\Admin\RelationManagers\PostTags;
 use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
@@ -29,12 +32,14 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\IconEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Flex;
 use Halogen\Form\Form;
 use Halogen\Form\Grid;
@@ -62,6 +67,7 @@ use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
 use Halogen\Table\IconColumn;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
@@ -81,6 +87,8 @@ use function Halogen\Form\field;
 /** @extends \Halogen\Resource<Post> */
 final class PostResource extends Resource
 {
+    use RefusesTakenSlug;
+
     protected string $model = Post::class;
 
     private const int MAX_DRAFTS = 20;
@@ -167,6 +175,21 @@ final class PostResource extends Resource
                         ->requiredIf($post->stage, Stage::Ready)
                         ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
                         ->belowContent(Slot::characterCount()),
+                    // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
+                    // cover slot is 16:9 and 640 pixels wide.
+                    FileUpload::make($post->cover)
+                        ->image()
+                        ->disk('local')
+                        ->directory('covers')
+                        ->acceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
+                        ->maxSize(2_048)
+                        ->imageAspectRatio('16:9')
+                        ->imageDimensions(minWidth: 640),
+                    Checkbox::make($post->cover_licensed)
+                        ->label(__('Licensed cover'))
+                        ->helperText(__('The magazine holds the rights to this cover.'))
+                        ->accepted()
+                        ->visibleWhen(field($post->cover)->filled()),
                     TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
                     TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
                     TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
@@ -214,6 +237,8 @@ final class PostResource extends Resource
     {
         return Infolist::make([
             TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
+            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
+            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
             // The post's short facts read across the page.
             Grid::make()->columns(3)->columnSpanFull()->schema([
                 TextEntry::relationship($post->user->name)->label(__('Author'))->suffixAction(ChangeAuthor::class),
@@ -269,12 +294,14 @@ final class PostResource extends Resource
             TextColumn::make($post->title)->description($post->excerpt)->sortable()->searchable(),
             TextColumn::make($post->slug)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable(),
-            TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
+            TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable(),
             IconColumn::boolean($post->published)->alignment(Alignment::Center),
             TextColumn::make($post->published_at)->dateTime()->sortable(),
             TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
             TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            // Covers are landscape, as the website crops them.
+            ImageColumn::make($post->cover)->alt(__('Cover'))->disk('local')->imageWidth(48)->imageHeight(32)->toggleableHiddenByDefault(),
             TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
             TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
@@ -331,7 +358,8 @@ final class PostResource extends Resource
                     DeleteAction::make(),
                 ]),
             ])
-            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()]);
+            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()])
+            ->emptyStateActions(SyncPartnerFeed::class);
     }
 
     public function indexHeaderActions(): array
@@ -344,7 +372,12 @@ final class PostResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class)];
+    }
+
+    public function relationManagers(): array
+    {
+        return [PostIssues::class];
     }
 
     public function editHeaderActions(Columns $post): array
@@ -410,16 +443,6 @@ final class PostResource extends Resource
         abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
     }
 
-    public function afterCreate(Model $post): void
-    {
-        $this->refuseTakenSlug($post);
-    }
-
-    public function afterSave(Model $post): void
-    {
-        $this->refuseTakenSlug($post);
-    }
-
     private static function words(Post $post): int
     {
         return str_word_count(strip_tags((string) $post->content));
@@ -435,13 +458,6 @@ final class PostResource extends Resource
             ->get();
 
         return Arr::mapWithKeys($children->all(), fn (Category $child): array => [$child->id => $child->name]);
-    }
-
-    /** The model derives the slug as it saves, so only the saved post tells whether another has it. */
-    private function refuseTakenSlug(Post $post): void
-    {
-        $isTaken = Post::query()->where('publication_id', $post->publication_id)->where('slug', $post->slug)->whereKeyNot($post->id)->exists();
-        abort_if($isTaken, 409, __('Another post already has the address ":slug". Choose another title.', ['slug' => $post->slug]));
     }
 
     /**

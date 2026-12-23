@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\Series;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\NewsroomTestCase;
 
@@ -56,4 +57,21 @@ it('locks the modals that edit a record too', function () {
     $list = wire(propsOf(get("/newsroom/forge/tags?edit={$tag->id}"), 'ResourcesIndexProps'));
     expect(data_get($list, 'recordModal.lockedForm.locked'))->toBeTrue()
         ->and(data_get($list, 'recordModal.lockedForm.components.0'))->toMatchArray(LOCKED_NOTICE);
+});
+
+it('locks the related records of a manager as their own resource does', function () {
+    $forge = publication('forge');
+    actingAs(editor($forge));
+    $issue = Issue::query()->create(['publication_id' => $forge->id, 'title' => 'Spring']);
+    $series = Series::query()->create(['publication_id' => $forge->id, 'issue_id' => $issue->id, 'title' => 'Archived']);
+    $manager = "/newsroom/forge/issues/{$issue->id}/relations/series";
+
+    getJson("{$manager}/{$series->id}")->assertOk()->assertJsonPath('lockedForm.locked', true)->assertJsonPath('lockedForm.components.0.heading', 'It is in the archive.');
+    patchJson("{$manager}/{$series->id}", ['title' => 'New'])->assertConflict();
+    postJson("{$manager}/{$series->id}/actions/dissociate")->assertRedirect();
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'It is in the archive.'])->and($series->refresh()->issue_id)->toBe($issue->id);
+    $series->update(['issue_id' => null]);
+    postJson("{$manager}/actions/associate", ['records' => [(string) $series->id]])->assertRedirect();
+    expect(toasted())->toBe(['status' => 'danger', 'title' => 'It is in the archive.']);
+    expect($series->refresh()->only(['title', 'issue_id']))->toBe(['title' => 'Archived', 'issue_id' => null]);
 });

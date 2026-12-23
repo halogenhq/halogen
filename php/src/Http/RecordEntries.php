@@ -15,10 +15,13 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Entry;
+use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
+use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\ShownInfolist;
+use Halogen\Files\RecordFiles;
 use Halogen\Form\ShownForm;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
@@ -47,6 +50,7 @@ final readonly class RecordEntries
     public function __construct(
         private ResourceAccess $access,
         private RecordValues $values,
+        private RecordFiles $files,
         private PanelResources $resources,
         private ResourceActions $actions,
         private ActionSchema $actionSchema,
@@ -102,7 +106,7 @@ final readonly class RecordEntries
     {
         $held = InputClass::values($input);
 
-        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input);
+        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null);
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -127,26 +131,30 @@ final readonly class RecordEntries
         $withheld = $this->load($record, $seen);
         $columns = array_map(fn (Entry $entry): ?string => $entry->column instanceof Column ? $entry->column->name() : null, $seen);
 
-        return $this->read($shown, $seen, $this->values->attributes($record, array_values(array_filter($columns, is_string(...)))), fn (): Model => $record, $withheld);
+        return $this->read($shown, $seen, $this->values->attributes($record, array_values(array_filter($columns, is_string(...)))), fn (): Model => $record, $resource, $record, $withheld);
     }
 
     /**
      * @param  list<Entry>  $entries  Those that the user sees.
      * @param  array<mixed>  $held  The values of the columns that they name.
      * @param  Closure(): (Model|Input)  $of  What a closure reads.
+     * @param  \Halogen\Resource<Model>|null  $resource
+     * @param  Model|null  $record  The record whose policy says who gets the URL of a file that isn't public.
      * @param  list<string>  $withheld  The entries whose records the user doesn't reach.
      */
-    private function read(ShownForm $shown, array $entries, array $held, Closure $of, array $withheld = []): EntryStates
+    private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
     {
         $values = $urls = $icons = [];
         foreach ($entries as $entry) {
             $source = $entry->column;
             $value = match (true) {
                 in_array($entry->name(), $withheld, true) => null,
-                $entry instanceof RepeatableEntry => $this->items($shown, $entry, $held, $of),
+                $entry instanceof RepeatableEntry => $this->items($shown, $entry, $held, $of, $resource, $record),
+                $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $held[$source->name()] ?? null, $of()),
+                $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $held[$source->name()] ?? null),
                 $source instanceof Column => $held[$source->name()] ?? null,
                 $source instanceof Computed => $this->values->computed(($source->state)($of())),
-                default => ! $source instanceof Relation && ($record = $of()) instanceof Model ? $this->values->of($record, $source) : null,
+                default => ! $source instanceof Relation && ($holder = $of()) instanceof Model ? $this->values->of($holder, $source) : null,
             };
             $values[$entry->name()] = $value;
             if ($entry instanceof IconEntry && $entry->namesIcon()) {
@@ -164,14 +172,15 @@ final readonly class RecordEntries
     /**
      * @param  array<mixed>  $held
      * @param  Closure(): (Model|Input)  $of
+     * @param  \Halogen\Resource<Model>|null  $resource
      * @return list<EntryStates>
      */
-    private function items(ShownForm $shown, RepeatableEntry $repeated, array $held, Closure $of): array
+    private function items(ShownForm $shown, RepeatableEntry $repeated, array $held, Closure $of, ?Resource $resource, ?Model $record): array
     {
         $source = $repeated->column;
         if ($source instanceof Relation) {
-            $record = $of();
-            $items = $record instanceof Model ? $record->getRelation($source->name()) : [];
+            $holder = $of();
+            $items = $holder instanceof Model ? $holder->getRelation($source->name()) : [];
             $items = $items instanceof Collection ? $items->all() : array_filter([$items]);
         } else {
             $list = json_decode((string) json_encode($held[$source->name()] ?? [], JSON_THROW_ON_ERROR), true);
@@ -179,10 +188,11 @@ final readonly class RecordEntries
         }
         abort_if(count($items) > $repeated->maxItems, 413);
 
-        return array_values(array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item), $items));
+        return array_values(array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item, $resource, $record), $items));
     }
 
-    private function item(ShownForm $shown, RepeatableEntry $repeated, mixed $item): EntryStates
+    /** @param \Halogen\Resource<Model>|null $resource */
+    private function item(ShownForm $shown, RepeatableEntry $repeated, mixed $item, ?Resource $resource, ?Model $record): EntryStates
     {
         $class = (string) $repeated->item;
         /** @var array<string, mixed> $held */
@@ -199,7 +209,9 @@ final readonly class RecordEntries
             $columns = array_map(fn (Entry $entry): ?string => $entry->column instanceof Column ? $entry->column->name() : null, $entries);
             $held = $this->values->attributes($item, array_values(array_filter($columns, is_string(...))));
         }
-        $states = $this->read($shown, $entries, $held, $of);
+        // A related record's own policy guards its files where the panel has a resource for it, and its holder's elsewhere.
+        $own = $item instanceof Model ? $this->resources->ofModel($item::class) : null;
+        $states = $this->read($shown, $entries, $held, $of, $own ?? $resource, $own === null ? $record : $item);
 
         return new EntryStates($states->urls, $states->values);
     }

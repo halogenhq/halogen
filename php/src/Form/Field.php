@@ -709,7 +709,7 @@ abstract class Field
             hintIconTooltip: $this->hintIconTooltip ?? Absent::Property,
             inlineLabel: $flag($this->hasInlineLabel),
             live: $this->liveField(),
-            liveValidation: $this->isLivelyValidated ?? (FormDefaults::current()->isLivelyValidated ?: Absent::Property),
+            liveValidation: ($this->isLivelyValidated ?? FormDefaults::current()->isLivelyValidated) ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
             prefixActions: $this->drawnActions['prefix'] ?? Absent::Property,
             readOnly: $flag($this->isReadOnly || $this->isLocked),

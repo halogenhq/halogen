@@ -26,6 +26,7 @@ final readonly class PanelDefinition
      * @param  list<class-string<PanelPage>>  $pages
      * @param  list<AssetModule>  $assetModules
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
+     * @param  string  $filesDisk  Where an upload waits for its save.
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
@@ -45,6 +46,7 @@ final readonly class PanelDefinition
         public Sidebar $sidebar,
         public array $assetModules,
         public array $shell,
+        public string $filesDisk,
         public ?string $locale,
         public ?Closure $localeUsing,
         public array $translations,

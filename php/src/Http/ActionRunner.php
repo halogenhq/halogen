@@ -17,6 +17,8 @@ use Halogen\Action\Skip;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
 use Halogen\PanelDefinition;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
 use Halogen\Schema\Outcome;
 use Halogen\Tenancy\TenantOwnership;
@@ -46,20 +48,23 @@ final readonly class ActionRunner
         private RecordWriter $writer,
         private RecordValues $values,
         private TenantOwnership $tenant,
+        private RelationLinks $links,
     ) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  string|null  $version  The record's as the user saw it, or null to compare none.
      */
-    public function onRecord(Resource $resource, BoundAction $action, Model $found, Input $input, ?string $version): ?ActionResult
+    public function onRecord(Resource $resource, BoundAction $action, Model $found, Input|ModalInput $input, ?string $version): ?ActionResult
     {
         $handler = $action->handler;
         if (! $handler instanceof Action) {
             throw new LogicException("[{$action->name}] runs on no record.");
         }
-        $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $handler->handle($record, $input),
-            fn (array $changes): object => new ActionRan($this->panel->id, $resource::class, $record, $action->name, Auth::id(), $changes));
+        $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $input instanceof ModalInput
+            ? $input->handle($record->getConnection(), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
+            : $handler->handle($record, $input),
+            fn (array $changes): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes));
 
         return $this->onLocked($resource, $action, $found, $run, $version);
     }
@@ -89,13 +94,13 @@ final readonly class ActionRunner
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function onResource(Resource $resource, BoundAction $action, Input $input): ?ActionResult
+    public function onResource(Resource $resource, BoundAction $action, ModalInput $input): ?ActionResult
     {
         $handler = $action->handler;
         if (! $handler instanceof ResourceAction) {
             throw new LogicException("[{$action->name}] runs on records.");
         }
-        $result = $handler->handle($input);
+        $result = $input->handle(null, $handler->handle(...));
         event(PageResource::ran($this->panel->id, $resource, $action->name));
 
         return $result;
@@ -153,9 +158,15 @@ final readonly class ActionRunner
         $title = null;
         try {
             $connection->transaction(function () use ($run, $key, &$title): void {
+                $this->writer->hold($run->resource);
                 $record = $this->selected($run, $key, $title);
                 if ($run->action->isBuiltin('delete')) {
                     $this->writer->delete($run->resource, $record);
+
+                    return;
+                }
+                if ($run->resource instanceof ManagedResource && ($run->action->isBuiltin('detach') || $run->action->isBuiltin('dissociate'))) {
+                    $this->links->unlink($run->resource, $run->action, $record);
 
                     return;
                 }
@@ -186,6 +197,7 @@ final readonly class ActionRunner
         $records = $titles = [];
         try {
             $result = $connection->transaction(function () use ($handler, $run, $keys, $outcome, &$records, &$titles): ?ActionResult {
+                $this->writer->hold($run->resource);
                 foreach ($keys as $key) {
                     $title = null;
                     try {
@@ -249,7 +261,7 @@ final readonly class ActionRunner
     /** @param array<string, mixed> $changes */
     private function ran(BulkRun $run, Model $record, array $changes): BulkActionRan
     {
-        return new BulkActionRan($this->panel->id, $run->resource::class, $record, $run->action->name, Auth::id(), $changes, $run->batch);
+        return new BulkActionRan($this->panel->id, ManagedResource::classOf($run->resource), $record, $run->action->name, Auth::id(), $changes, $run->batch);
     }
 
     /**

@@ -17,6 +17,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
+php artisan storage:link
 php artisan migrate:fresh --seed
 php artisan serve --port=8071
 ```
@@ -32,7 +33,7 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
 | `lang/vi.json`, `resources/messages` | The magazine's own words in Vietnamese, and what it calls its columns and reworded messages. CI copies both from the Rust Forge |
 | `public/build` | A link to the build of the renderer's components that every Forge shares, from `rust/examples/demo/resources/js` |
-| `database/migrations`, `database/seeders` | The tables, and a seeder for each desk |
+| `database/migrations`, `database/seeders` | The tables, a seeder for each desk, and the files that the records name, in `media` |
 | `config/services.php` | The partners' feed, whose address is `PARTNER_FEED_URL` |
 | `tests` | The application's tests |
 
@@ -48,4 +49,4 @@ The tests start each time from the seed, on SQLite in memory.
 
 - `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package, as CI does before the tests.
 - `ActionsTest` runs the desks' actions, with the services that they call faked.
-- `ResourcesTest` holds the magazine's own rules.
+- `ResourcesTest` holds the magazine's own rules, and `UploadsTest` those of its files. The seed's files are on fake disks, which every test shares.

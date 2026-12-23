@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Action\BoundAction;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\FooterAction;
 use Halogen\Action\InputClass;
+use Halogen\Action\LinkAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
 use Halogen\Http\ActionForm;
@@ -17,6 +20,7 @@ use Halogen\Http\ActionRunner;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
+use Halogen\Http\Catalog;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\LiveForm;
 use Halogen\Http\RecordEntries;
@@ -28,12 +32,16 @@ use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\SavedRecord;
 use Halogen\Icons\IconDrawings;
+use Halogen\Notification;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionModal;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Schema\Status;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -67,10 +75,13 @@ final readonly class ActionController
         $this->resource = $resources->get($resource);
     }
 
-    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved): Response
+    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved, RelationLinks $links): Response
     {
         $bound = $asked->action;
         $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
+        if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
+            return $this->manage($this->resource, $writer, $saved, $links, $bound, $found);
+        }
         if ($bound->isBuiltin('edit') || $bound->isBuiltin('view')) {
             return redirect($this->resources->url($this->resource, $bound->name === 'edit' ? 'edit' : 'show', $found));
         }
@@ -85,7 +96,7 @@ final readonly class ActionController
             $this->throttle->attempt($this->resource, $bound, $found);
         }
         $sent = $request->request->all();
-        $input = $this->form->input($this->resource, $bound, $sent);
+        $input = $this->form->submitted($this->resource, $bound, $sent);
         $version = $request->query('version');
         $version = is_string($version) && $version !== '' ? $version : null;
         if ($isDownload) {
@@ -95,11 +106,18 @@ final readonly class ActionController
         return $this->answer->of($request, $this->resource, $this->runner->onRecord($this->resource, $bound, $found, $input, $version));
     }
 
-    public function resource(Request $request, ActionRequest $asked): Response
+    public function resource(Request $request, ActionRequest $asked, RelationLinks $links): Response
     {
         $bound = $asked->action;
+        if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
+            // Create opens a form, which `store` takes.
+            abort_unless($bound->definition instanceof LinkAction, 404);
+            $links->link($this->resource, $bound, $this->form->values($this->resource, $bound, $request->request->all()));
+
+            return $this->told($bound->name === 'attach' ? 'relation_managers.attached' : 'relation_managers.associated');
+        }
         $this->throttle->attempt($this->resource, $bound);
-        $input = $this->form->input($this->resource, $bound, $request->request->all());
+        $input = $this->form->submitted($this->resource, $bound, $request->request->all());
 
         return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
     }
@@ -122,7 +140,8 @@ final readonly class ActionController
         $found = $this->find($record);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $own = $bound->own();
-        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
+        // A modal takes new files alone, so it starts from none.
+        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload));
         $fill = $this->fill($request, $bound, $found);
         $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
 
@@ -163,6 +182,28 @@ final readonly class ActionController
         $result = $this->runner->onRecord($this->resource, $bound, $found, $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['version']);
 
         return $result->download ?? throw new LogicException("[{$bound->name}] answered without a file: return ActionResult::download().");
+    }
+
+    /** A built-in action on a related record. Edit and View open modals, which ask for the record themselves. */
+    private function manage(ManagedResource $resource, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, BoundAction $bound, Model $found): Response
+    {
+        if ($bound->isBuiltin('delete')) {
+            $this->runner->onLocked($resource, $bound, $found, fn (Model $record) => $writer->delete($resource, $record));
+            $saved->deleted($resource, $found);
+
+            return $this->answer->back($resource);
+        }
+        abort_unless($bound->isBuiltin('detach') || $bound->isBuiltin('dissociate'), 404);
+        $this->runner->onLocked($resource, $bound, $found, fn (Model $record) => $links->unlink($resource, $bound, $record));
+
+        return $this->told($bound->name === 'detach' ? 'relation_managers.detached' : 'relation_managers.dissociated');
+    }
+
+    private function told(string $message): Response
+    {
+        Notification::make(Catalog::current()->message($message))->status(Status::Success)->send();
+
+        return $this->answer->back($this->resource);
     }
 
     private function delete(Request $request, RecordWriter $writer, SavedRecord $saved, BoundAction $bound, Model $found): Response

@@ -95,10 +95,7 @@ final readonly class FormStateController
         $isCreate = $request->string('action')->value() === 'create';
         $key = $request->input('key');
         $record = $isCreate ? null : RecordQuery::ofRoute($this->resource, is_scalar($key) ? (string) $key : '')->firstOrFail();
-        $this->access->authorize($this->resource, $isCreate ? 'create' : 'update', $record);
-        if ($record !== null) {
-            $this->access->refuseLocked($this->resource, $record);
-        }
+        $this->access->authorizeSave($this->resource, $record);
 
         return $record;
     }

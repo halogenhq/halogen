@@ -69,6 +69,8 @@ final class Panel
     /** @var array<string, bool|SubNavigationPosition|Width> */
     private array $shell = [];
 
+    private ?string $filesDisk = null;
+
     private ?string $locale = null;
 
     /** @var (Closure(Request): ?string)|null */
@@ -286,6 +288,14 @@ final class Panel
         return $this;
     }
 
+    /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
+    public function filesDisk(string $disk): self
+    {
+        $this->filesDisk = $disk;
+
+        return $this;
+    }
+
     /** The panel's language, such as `vi`. The application's, unless set. */
     public function locale(string $locale): self
     {
@@ -374,6 +384,7 @@ final class Panel
             sidebar: $this->sidebar ?? Sidebar::make(),
             assetModules: $this->assetModules,
             shell: $this->shell,
+            filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
             locale: $this->locale,
             localeUsing: $this->localeUsing,
             translations: $this->translations,

@@ -18,6 +18,7 @@ final class DatabaseSeeder extends Seeder
             EventSeeder::class,
             AudienceSeeder::class,
             SettingsSeeder::class,
+            MediaSeeder::class,
         ]);
     }
 }

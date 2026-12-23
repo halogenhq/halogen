@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Words;
@@ -68,6 +69,18 @@ final readonly class BoundAction
         $footer = array_find($this->footers, fn (self $footer): bool => $footer->name === $name);
 
         return $footer === null ? null : new self($footer->name, $footer->kind, $footer->definition, $footer->handler, $footer->form, $footer->footers, $this);
+    }
+
+    /** The name that a request gives the action, after the one whose modal offers it. */
+    public function path(): string
+    {
+        return $this->parent === null ? $this->name : "{$this->parent->name}.{$this->name}";
+    }
+
+    /** Whether a user can upload a file in its modal, which is stored as the action runs. */
+    public function takesUploads(): bool
+    {
+        return in_array($this->kind, [ActionKind::Record, ActionKind::Resource], true) && ! $this->own()?->isDownload;
     }
 
     /** @param array<string, mixed> $values */
@@ -137,6 +150,7 @@ final readonly class BoundAction
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
                 || $this->definition instanceof UrlAction && $asksRecord($this->definition->url)),
             'can\'t download a file: one record\'s action alone can.' => $own?->isDownload && $this->kind !== ActionKind::Record,
+            'has a FileUpload, which an action on one record or on none can take, and one that downloads can\'t.' => ! $this->takesUploads() && array_any($this->fields, fn (Field $field): bool => $field instanceof FileUpload),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record

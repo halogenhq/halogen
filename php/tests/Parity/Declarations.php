@@ -8,16 +8,23 @@ use Carbon\WeekDay;
 use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\AssociateAction;
+use Halogen\Action\AttachAction;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\BulkAction;
 use Halogen\Action\ClientAction;
+use Halogen\Action\CreateAction;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\DetachAction;
+use Halogen\Action\DissociateAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\Item;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Form\Actions;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
@@ -25,6 +32,7 @@ use Halogen\Form\CodeEditor;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
 use Halogen\Form\IconPicker;
@@ -43,6 +51,9 @@ use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
+use Halogen\RelationManager;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RegisteredManager;
 use Halogen\Resource;
 use Halogen\Schema\ActionSize;
 use Halogen\Schema\Autocapitalize;
@@ -60,6 +71,7 @@ use Halogen\Schema\IconPosition;
 use Halogen\Schema\Language;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PanelLayout;
 use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Schema\SelectPosition;
@@ -90,6 +102,7 @@ use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\Parity\Actions\SuggestKeywords;
 use Halogen\Tests\Parity\Actions\Unpublish;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 
 use function Halogen\Form\field;
@@ -105,6 +118,23 @@ final class Declarations
         $article = new Columns(Article::class);
 
         return [
+            'file-upload' => [
+                Form::make([
+                    FileUpload::make($post->cover)->image()->maxSize(2048),
+                    FileUpload::make($post->gallery)->acceptedFileTypes('image/png', 'image/jpeg')->reorderable(),
+                ]),
+            ],
+            'file-upload-handling' => [
+                Form::make([
+                    FileUpload::make($post->cover)->avatar()->circleCropper(),
+                    FileUpload::make($post->gallery)->imageDimensions(minWidth: 1200)->imageAspectRatio('16:9')->minSize(10)->maxFiles(6)
+                        ->imageEditorAspectRatios('16:9', '1:1')->automaticallyResizeToWidth(1920)->maxParallelUploads(2)
+                        ->withoutPasting()->panelLayout(PanelLayout::Grid)->appendFiles(),
+                ]),
+                Form::make([
+                    FileUpload::make($post->gallery)->downloadable()->openable()->withoutPreviews()->withoutDeleting(),
+                ]),
+            ],
             ...Layouts::forms(),
             'form-actions' => [
                 Form::make([
@@ -474,7 +504,22 @@ final class Declarations
         ];
     }
 
-    /** @return array<string, list<resource<Post>>> */
+    /**
+     * The tables of relation managers, whose relations need the application.
+     *
+     * @return array<string, Closure(): list<ManagedResource>>
+     */
+    public static function managers(): array
+    {
+        return [
+            'relation-manager-actions' => fn (): array => [
+                self::managed((new Columns(User::class))->reviews, [CreateAction::make(), AttachAction::make()], [EditAction::make(), DetachAction::make()]),
+                self::managed((new Columns(User::class))->posts, [AssociateAction::make()], [DeleteAction::make(), DissociateAction::make()]),
+            ],
+        ];
+    }
+
+    /** @return array<string, array<int, resource<Post>>> */
     public static function resources(): array
     {
         return [
@@ -546,13 +591,6 @@ final class Declarations
                     TextColumn::make($post->status)->headerTooltip('Where the post is in its review'),
                 ]),
             ],
-            'image-column' => [
-                self::columns(fn (Columns $post): array => [
-                    TextColumn::make($post->title),
-                    ImageColumn::make($post->cover)->alt('Cover')->circular()->imageHeight(40),
-                    ImageColumn::make($post->gallery)->decorative()->stacked()->limit(2),
-                ]),
-            ],
             'custom-colors' => [
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title)->color(new CustomColor('teal')),
@@ -615,6 +653,19 @@ final class Declarations
                         ->labels(['draft' => 'Draft', 'published' => 'Published'])
                         ->iconOnly(),
                 ])->recordActions([])->toolbarActions([])),
+            ],
+            'image-column' => [
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    ImageColumn::make($post->cover)->alt('Cover')->circular()->imageHeight(40),
+                    ImageColumn::make($post->gallery)->decorative()->stacked()->limit(2),
+                ]),
+            ],
+            'openable-images' => [
+                1 => self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    ImageColumn::make($post->cover)->alt("The post's cover")->openable(),
+                ]),
             ],
         ];
     }
@@ -685,6 +736,48 @@ final class Declarations
         $laidOut ??= fn (Table $table): Table => $table;
 
         return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title)])->filters($filters($post))->recordActions([])->toolbarActions([])));
+    }
+
+    /**
+     * @param  Relation<*>  $relation
+     * @param  list<CreateAction|AttachAction|AssociateAction>  $header
+     * @param  list<BuiltinAction>  $rows
+     */
+    private static function managed(Relation $relation, array $header, array $rows): ManagedResource
+    {
+        $manager = new /** @extends RelationManager<Model, Model> */ class($relation, $header, $rows) extends RelationManager
+        {
+            /**
+             * @param  Relation<*>  $relation
+             * @param  list<CreateAction|AttachAction|AssociateAction>  $header
+             * @param  list<BuiltinAction>  $rows
+             */
+            public function __construct(private readonly Relation $relation, private readonly array $header, private readonly array $rows) {}
+
+            public function relationship(Columns $owner): Relation
+            {
+                return $this->relation;
+            }
+
+            public function form(Columns $columns): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $columns): Table
+            {
+                return Table::make([TextColumn::make((new Columns(Post::class))->title)])->recordActions($this->rows)->toolbarActions([]);
+            }
+
+            public function headerActions(Columns $columns): array
+            {
+                return $this->header;
+            }
+        };
+        /** @var \Halogen\Resource<Model> $posts */
+        $posts = self::rows();
+
+        return new ManagedResource($posts, new RegisteredManager($manager, User::class), new User, $posts, 'update');
     }
 
     /** @param Columns<Post> $post */

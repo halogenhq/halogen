@@ -6,6 +6,8 @@ namespace Halogen\Tests\Fixtures\Studio\Faulty;
 
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\FormPage;
@@ -45,7 +47,7 @@ final class ReleasePage extends FormPage
 
     public function form(Columns $release): Form
     {
-        return Form::make([TextInput::make($release->version)->visibleFor('see-version'), TextInput::make($release->notes)]);
+        return Form::make([TextInput::make($release->version)->visibleFor('see-version'), TextInput::make($release->notes), FileUpload::make($release->cover)->disk('local'), FileEntry::make($release->cover)->disk('local')]);
     }
 
     public function submit(Input $data): ?Notification

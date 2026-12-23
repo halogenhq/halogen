@@ -11,6 +11,7 @@ use Halogen\Form\Form;
 use Halogen\FormPage;
 use Halogen\Page;
 use Halogen\PanelPage;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
@@ -81,13 +82,13 @@ final class PageResource extends Resource
     /**
      * The event of an action that ran on no record.
      *
-     * @param  \Halogen\Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      */
     public static function ran(string $panel, Resource $resource, string $action): ResourceActionRan|PageActionRan
     {
         return $resource instanceof self
             ? new PageActionRan($panel, $resource->page instanceof UserMenuPage ? null : $resource->page::class, $action, Auth::id())
-            : new ResourceActionRan($panel, $resource::class, $action, Auth::id());
+            : new ResourceActionRan($panel, ManagedResource::classOf($resource), $action, Auth::id());
     }
 
     /** What the gate is asked for one of a resource's abilities. */

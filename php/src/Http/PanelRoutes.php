@@ -13,6 +13,7 @@ use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\ClusterController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
@@ -20,11 +21,15 @@ use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\PageController;
+use Halogen\Http\Controllers\RelationManagerController;
+use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\AuthorizePage;
+use Halogen\Http\Middleware\BindRelationManager;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\HandlePanelRequests;
 use Halogen\Http\Middleware\IdentifyTenant;
@@ -38,6 +43,7 @@ use Halogen\Http\Middleware\UseLocale;
 use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -69,7 +75,7 @@ final readonly class PanelRoutes
         SubstituteBindings::class,
     ];
 
-    public function __construct(private Router $router, private Container $container) {}
+    public function __construct(private Router $router, private Container $container, private RelationManagers $managers) {}
 
     public function group(PanelDefinition $panel): void
     {
@@ -83,6 +89,8 @@ final readonly class PanelRoutes
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
         $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
+        // Its URL is the permission, which the browser's viewers send without the page's headers.
+        $this->router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
 
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {
@@ -112,6 +120,8 @@ final readonly class PanelRoutes
     private function pages(Router $router, PanelDefinition $panel): void
     {
         $router->get('/', DashboardController::class)->name('dashboard');
+        $router->post('uploads', UploadController::class)->name('uploads.store')
+            ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         $resources = PanelResources::build($panel, $this->container);
         foreach ($resources as $class => $resource) {
             $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource);
@@ -164,7 +174,14 @@ final readonly class PanelRoutes
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
         ];
+        foreach ($this->managers->pages($resource) as $manager) {
+            $routes["relation.{$manager->slug()}"] = $router->get("{$slug}/{record}/{$manager->slug()}", RelationPageController::class)->defaults('relation', $manager->name);
+        }
         self::name($routes, $class, $resource);
+        if ($this->managers->of($resource) !== []) {
+            $router->prefix("{$slug}/{owner}/relations/{relation}")->name(PanelResources::routeName($resource).'.relations.')->middleware(BindRelationManager::class)
+                ->group(fn (Router $router) => $this->relations($router, $class));
+        }
     }
 
     /** @param class-string $class */
@@ -210,6 +227,40 @@ final readonly class PanelRoutes
     {
         foreach ($routes as $verb => $route) {
             $route->name(PanelResources::routeName($resource).".{$verb}")->defaults('resource', $class);
+        }
+    }
+
+    /**
+     * Those of the related records, which `BindRelationManager` gives a resource of their own.
+     *
+     * @param  class-string  $class
+     */
+    private function relations(Router $router, string $class): void
+    {
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $live = [$throttle, HandlePrecognitiveRequests::class];
+        $routes = [
+            'store' => $router->post('/', [RelationManagerController::class, 'store'])->middleware($live),
+            'form-state' => $router->post('form-state', [FormStateController::class, 'change'])->middleware($throttle),
+            'field-options' => $router->get('fields/{field}/options', [OptionsController::class, 'field']),
+            'field-table' => $router->get('fields/{field}/table', SelectTableController::class),
+            'filter-options' => $router->get('filters/{filter}/options', [OptionsController::class, 'filter']),
+            'bulk-action' => $router->post('bulk-actions/{action}', BulkActionController::class)->middleware($live),
+            'bulk-action.form-state' => $router->post('bulk-actions/{action}/form-state', [ActionController::class, 'bulkFormState'])->middleware($throttle),
+            'bulk-action-options' => $router->get('bulk-actions/{action}/fields/{field}/options', [ActionController::class, 'bulkOptions']),
+            'resource-action' => $router->post('actions/{action}', [ActionController::class, 'resource'])->middleware($live),
+            'resource-action.form-state' => $router->post('actions/{action}/form-state', [ActionController::class, 'formState'])->middleware($throttle),
+            'resource-action-options' => $router->get('actions/{action}/fields/{field}/options', [ActionController::class, 'options']),
+            'resource-action-table' => $router->get('actions/{action}/fields/{field}/table', [SelectTableController::class, 'action']),
+            'edit' => $router->get('{record}', [RelationManagerController::class, 'edit']),
+            'update' => $router->patch('{record}', [RelationManagerController::class, 'update'])->middleware($live),
+            'action-modal' => $router->get('{record}/action-modal', [ActionController::class, 'modal']),
+            'record-action' => $router->post('{record}/actions/{action}', [ActionController::class, 'record'])->middleware($live),
+            'record-action.form-state' => $router->post('{record}/actions/{action}/form-state', [ActionController::class, 'formState'])->middleware($throttle),
+            'record-action-options' => $router->get('{record}/actions/{action}/fields/{field}/options', [ActionController::class, 'options']),
+        ];
+        foreach ($routes as $verb => $route) {
+            $route->name($verb)->defaults('resource', $class);
         }
     }
 }

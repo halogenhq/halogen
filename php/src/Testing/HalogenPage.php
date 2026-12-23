@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Schema\Operation;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\Status;
 use Illuminate\Support\Arr;
@@ -16,6 +17,8 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class HalogenPage
 {
     use AssertsCustomProps;
+    use AssertsForm;
+    use AssertsTable;
 
     /** @param list<string> $onceProps */
     private function __construct(
@@ -24,6 +27,8 @@ final readonly class HalogenPage
         public stdClass $props,
         public stdClass $flash,
         public array $onceProps,
+        public string $url,
+        public int $status,
     ) {}
 
     /**
@@ -33,15 +38,15 @@ final readonly class HalogenPage
      */
     public static function from(TestResponse $response): self
     {
-        $page = self::read((string) $response->getContent());
-        Assert::assertNotNull($page, 'The response is no page of a Halogen panel.');
+        $page = self::read((string) $response->getContent(), $response->getStatusCode());
+        Assert::assertNotNull($page, 'The response is no page of a Halogen panel: it has the status '.self::answered($response).'.');
         Assert::assertSame([], ContractValidator::page($page, $response->baseRequest?->hasHeader('X-Inertia-Partial-Component') ?? false), "The page {$page->component} breaks the contract.");
 
         return $page;
     }
 
     /** @internal */
-    public static function read(string $body): ?self
+    public static function read(string $body, int $status = 200): ?self
     {
         if (preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', $body, $found) === 1) {
             $body = $found[1];
@@ -57,7 +62,22 @@ final readonly class HalogenPage
             ($page->props ?? null) instanceof stdClass ? $page->props : new stdClass,
             ($page->flash ?? null) instanceof stdClass ? $page->flash : new stdClass,
             array_map(strval(...), array_keys((array) ($page->onceProps ?? []))),
+            is_string($page->url ?? null) ? $page->url : '',
+            $status,
         );
+    }
+
+    /** @param TestResponse<Response> $response */
+    private static function answered(TestResponse $response): string
+    {
+        $status = $response->getStatusCode();
+        $to = $response->headers->get('Location');
+
+        return match (true) {
+            $to !== null => "{$status} and leads to {$to}",
+            $response->exception !== null => "{$status}: {$response->exception->getMessage()}",
+            default => (string) $status,
+        };
     }
 
     /** A prop by its path, such as `records.total`, with objects as arrays. */
@@ -68,7 +88,7 @@ final readonly class HalogenPage
 
     public function assertComponent(PageComponent $component): self
     {
-        Assert::assertSame($component->value, $this->component);
+        Assert::assertSame($component->value, $this->component, "{$this->describe()} is another page.");
 
         return $this;
     }
@@ -100,13 +120,70 @@ final readonly class HalogenPage
         return $this;
     }
 
-    public function assertNotified(Status $status, string $title): self
+    public function assertForbidden(?string $message = null): self
     {
-        $toasts = array_map(
-            fn (mixed $toast): array => is_array($toast) ? [$toast['status'] ?? null, $toast['title'] ?? null] : [],
-            (array) ($this->arrayOf($this->flash)['toasts'] ?? []),
-        );
-        Assert::assertContains([$status->value, $title], $toasts, 'The page shows other toasts: '.json_encode($toasts));
+        return $this->assertRefused(Response::HTTP_FORBIDDEN, $message);
+    }
+
+    public function assertNotFound(): self
+    {
+        return $this->assertRefused(Response::HTTP_NOT_FOUND, null);
+    }
+
+    public function assertNotified(Status $status, ?string $title = null): self
+    {
+        Toasts::assertHas($this->arrayOf($this->flash), $status, $title);
+
+        return $this;
+    }
+
+    public function assertNotNotified(): self
+    {
+        Toasts::assertNone($this->arrayOf($this->flash));
+
+        return $this;
+    }
+
+    /** The table of a relation manager by its relation's name on the wire, which the page holds once its tab is open. */
+    public function relationManager(string $relation): RelatedTable
+    {
+        $table = $this->arrayOf($this->props)["relationManager:{$relation}"] ?? null;
+        Assert::assertIsArray($table, "{$this->describe()} holds no table of [{$relation}].");
+
+        return new RelatedTable($relation, $table);
+    }
+
+    protected function table(): array
+    {
+        return $this->arrayOf($this->props);
+    }
+
+    protected function form(): ReadForm
+    {
+        $record = $this->prop('record') ?? $this->prop('recordModal.record');
+        $operation = match (true) {
+            $this->component === PageComponent::ResourcesView->value => Operation::View,
+            is_array($record) => Operation::Edit,
+            default => Operation::Create,
+        };
+
+        return new ReadForm((array) $this->prop('resource.form.components'), $operation->value, is_array($record) ? $record : null);
+    }
+
+    /** With what an error page says, and never the props, which may hold what a log shouldn't. */
+    protected function describe(): string
+    {
+        $message = $this->component === PageComponent::Error->value ? $this->prop('error.message') : null;
+
+        return "The page {$this->component} at {$this->url}".(is_string($message) ? " ({$this->status}: {$message})" : '');
+    }
+
+    private function assertRefused(int $status, ?string $message): self
+    {
+        Assert::assertSame($status, $this->status, "{$this->describe()} has the status {$this->status}.");
+        if ($message !== null) {
+            Assert::assertSame($message, $this->prop('error.message'));
+        }
 
         return $this;
     }

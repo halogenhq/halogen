@@ -27,21 +27,31 @@ Pass each input a pointer to the field it edits. Give `form.New` the inputs in t
 
 ::include[../../go/examples/shop/docs/forms/index/admin/customers.go#forms/index/2]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/index.php#forms/index/2]{meta='title="app/Admin/CustomerResource.php"'}
+
 Your team may leave the phone number blank. If another customer already uses the email address, Halogen shows an error under Email.
 
 ## How a form gets its values [#form-state]
 
 When someone creates a record, the form starts with the [defaults you give its fields](fields.md#setting-a-default). On the edit page, Halogen fills the fields from the record instead.
 
-You may change a value as Halogen fills the form using :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]. For example, the shop shows a product code stored as `aud-1001` in capitals:
+You may change a value as Halogen fills the form using :rust[`after_state_hydrated`]:go[`AfterStateHydrated`]:php[`formatStateUsing`]. For example, the shop shows a product code stored as `aud-1001` in capitals:
 
 ::include[../../rust/examples/shop/docs/forms/src/index/form_state.rs#forms/index/form-state-1]{meta='title="src/admin/resources/products.rs" preview="A SKU input displaying AUD-1001 in capitals."'}
 
 ::include[../../go/examples/shop/docs/forms/index/form-state/admin/products.go#forms/index/form-state-1]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/index/form-state-1]{meta='title="app/Admin/ProductResource.php"'}
+
 Opening the form leaves the stored code alone. When your team saves the form, it submits the code in capitals.
 
+:::rust
 This method receives the value in its column's type. If you also [format the value for display](conditional-fields.md), Halogen does that afterwards.
+:::
+
+:::go
+This method receives the value in its column's type. If you also [format the value for display](conditional-fields.md), Halogen does that afterwards.
+:::
 
 ## Responding to changes
 
@@ -65,7 +75,7 @@ When your team submits the form, Halogen checks which fields they may change. It
 
 If the form passes validation, you may [change a value before saving it](conditional-fields.md). If you display a price in dollars and store cents, remember to convert it in both directions.
 
-For changes involving several fields, use [resource hooks](../resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`] prepares the values for editing. Use :rust[`mutate_before_create`]:go[`MutateBeforeCreate`] before creating a record and :rust[`mutate_before_save`]:go[`MutateBeforeSave`] before updating one.
+For changes involving several fields, use [resource hooks](../resources/lifecycle-hooks.md). :rust[`mutate_before_fill`]:go[`MutateBeforeFill`]:php[`mutateBeforeFill`] prepares the values for editing. Use :rust[`mutate_before_create`]:go[`MutateBeforeCreate`]:php[`mutateBeforeCreate`] before creating a record and :rust[`mutate_before_save`]:go[`MutateBeforeSave`]:php[`mutateBeforeSave`] before updating one.
 
 You may also ask whether to email the customer a confirmation. An [extra input](fields.md#extra-inputs) lets a hook read that choice without adding a column to the order. An [action modal](../actions/modals.md) may collect its own input too.
 
