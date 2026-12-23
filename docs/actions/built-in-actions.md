@@ -45,8 +45,8 @@ Some built-in actions belong to one feature. The page of that feature shows how 
 
 | Action | Rust | Go | PHP | Read more |
 |---|---|---|---|---|
-| Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | | [Exporting](../resources/exporting.md) |
-| Import | `add_import` | `NewImportAction` | | [Importing](../resources/importing.md) |
+| Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | `ExportAction`, `ExportBulkAction` | [Exporting](../resources/exporting.md) |
+| Import | `add_import` | `NewImportAction` | `ImportAction` | [Importing](../resources/importing.md) |
 | Save a section | `SaveSectionAction` | `NewSaveSectionAction` | `SaveSectionAction` | [Saving one section](../resources/editing-records.md#saving-one-section) |
 | Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | | [Impersonation](../users/impersonation.md) |
 | Create a related record | `CreateAction` | `NewCreateAction` | `CreateAction` | [Relationships](../resources/managing-relationships.md) |
@@ -65,6 +65,11 @@ These actions check access in their own way:
 - An import asks the policy for `import`, or `create` if you have no import check.
 - An export asks whether the user may list the records and export them.
 - Signing in as a user needs `CanImpersonate` on the person who does it. The other user must be allowed into the panel. Someone who can do it themselves is protected by default.
+:::
+
+:::php
+- An import asks the policy for `import`, or `create` if you have no import check.
+- An export asks whether the user may list the records and export them.
 :::
 
 - Saving a section asks for `update`, as the whole edit page does.
@@ -151,7 +156,7 @@ A built-in action has the same methods as [your own](index.md#customizing-the-bu
 
 A built-in action has a label, an icon and a question of its own. What you don't set stays in the language of the user. If you only set a label, the modal uses it too, as in “Discard “10265””.
 
-:rust[These words also work for an export and an import. Pass a function to `add_export_with` or `add_import_with` to set them. ]:go[These words also work for an export and an import. Call the methods on `NewExportAction` or `NewImportAction`. ]An edit or a view that opens a page has no modal, so only its label and icon show.
+:rust[These words also work for an export and an import. Pass a function to `add_export_with` or `add_import_with` to set them. ]:go[These words also work for an export and an import. Call the methods on `NewExportAction` or `NewImportAction`. ]:php[These words also work for an export and an import. Call the methods on `ExportAction` or `ImportAction`. ]An edit or a view that opens a page has no modal, so only its label and icon show.
 
 To change the words of an action in the whole panel, use its [translations](../panels/languages.md).
 

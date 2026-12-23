@@ -45,11 +45,13 @@ The [action](../actions/index.md) checks who may run it and asks for confirmatio
 
 If you configure [imports and exports](exporting.md), both actions appear in the header by default. You may move them to the toolbar.
 
-When you replace the header, use :rust[`add_import`]:go[`NewImportAction`] and :rust[`add_export`]:go[`NewExportAction`] to keep both actions. :rust[For example, you may call `transfers(actions)` in `index_header_actions`:]:go[For example, you may call `transfers(orders)` when setting up the resource:]
+:rust[When you replace the header, use `add_import` and `add_export` to keep both actions. For example, you may call `transfers(actions)` in `index_header_actions`:]:go[When you replace the header, use `NewImportAction` and `NewExportAction` to keep both actions. For example, you may call `transfers(orders)` when setting up the resource:]:php[When you replace the header, both actions stay, after your own. List them to choose their order or their place:]
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/listing-records/transfers]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/actions/orders.go#resources/listing-records/transfers]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Exports/OrderResource.php#resources/listing-records/transfers]{meta='title="app/Admin/OrderResource.php"'}
 
 ### Choosing actions for a row or selection
 

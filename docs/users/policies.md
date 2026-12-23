@@ -249,8 +249,8 @@ These depend on what the resource offers:
 | View | `view` | `View` | `view` | Users who may edit may read. |
 | Copy | `replicate` | `Replicate` |  | Users who may read a record and create one may copy it. They always need both. |
 | History | `view_activity` | `ViewActivity` |  | Users who may read may see it. |
-| Export | `export` | `Export` |  | Users who may list may export. They always need the list. |
-| Import | `import` | `Import` |  | Users who may create may import. If it only updates, users who may list may. |
+| Export | `export` | `Export` | `export` | Users who may list may export. They always need the list. |
+| Import | `import` | `Import` | `import` | Users who may create may import. If it only updates, users who may list may. |
 | Sharing views | `share_views` | `ShareViews` |  | Nobody. |
 | Writing | `discuss` | `Discuss` |  | Users who may read may write. |
 | Moderating | `moderate_discussion` | `ModerateDiscussion` |  | Nobody. |

@@ -155,7 +155,7 @@ Each place on a resource has its own method. Calling one replaces the default li
 |---|---|---|---|---|
 | Each row | `record_actions` | `RecordActions` | `recordActions` | A menu with **Edit** and **Delete** |
 | Toolbar and selection bar | `toolbar_actions` | `ToolbarActions` | `toolbarActions` | **Delete** for the selection |
-| Above the list | `index_header_actions` | `IndexHeaderActions` | `indexHeaderActions` | :rust[**Import** and **Export**, if you set them up and the toolbar doesn't have them]:go[**Import** and **Export**, if you set them up and the toolbar doesn't have them]:php[Nothing] |
+| Above the list | `index_header_actions` | `IndexHeaderActions` | `indexHeaderActions` | :rust[**Import** and **Export**, if you set them up and the toolbar doesn't have them]:go[**Import** and **Export**, if you set them up and the toolbar doesn't have them]:php[**Import** and **Export**, if you set them up and the toolbar doesn't have them. They follow the actions you list] |
 | Create page | `create_header_actions` | `CreateHeaderActions` | `createHeaderActions` | Nothing |
 | Edit page | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | **View** and **Delete**. **View** stays out if the record's [tabs](../resources/record-pages.md) lead there |
 | View page | `view_header_actions` | `ViewHeaderActions` | `viewHeaderActions` | **Edit**, unless the record's tabs lead there |

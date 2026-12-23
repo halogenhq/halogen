@@ -14,7 +14,8 @@
         "php": "^8.4",
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
-        "laravel/framework": "^13.47"
+        "laravel/framework": "^13.47",
+        "openspout/openspout": "^5.16"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",

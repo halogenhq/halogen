@@ -383,9 +383,9 @@ The create, edit, attach and associate dialogs open in the middle of the page. Y
 
 ### Exporting and importing
 
-A manager has its own :rust[`export`]:go[`Export`] and :rust[`import`]:go[`Import`]. A file then holds only this owner's records. See [exporting](exporting.md) and [importing](importing.md) for their options.
+A manager has its own :rust[`export`]:go[`Export`]:php[`export`] and :rust[`import`]:go[`Import`]:php[`import`]. A file then holds only this owner's records. See [exporting](exporting.md) and [importing](importing.md) for their options.
 
-The default header includes the two buttons. If you set :rust[`header_actions`]:go[`HeaderActions`], add :rust[`add_export` and `add_import`]:go[`NewExportAction` and `NewImportAction`] to it.
+The default header includes the two buttons. :rust[If you set `header_actions`, add `add_export` and `add_import` to it.]:go[If you set `HeaderActions`, add `NewExportAction` and `NewImportAction` to it.]:php[If you set `headerActions`, they come after your own actions. List `ExportAction::make()` and `ImportAction::make()` to give them another place.]
 
 :::go
 Use `ImportWithExtra` if the import [fills fields](importing.md#asking-for-the-value) that the model doesn't have.
@@ -461,6 +461,6 @@ These methods build a relation manager and place it on its owner's pages.
 | Create | `create_with`, `create_record` | `CreateFunc`, `CreateRecordFunc` | | Replace the write that creates a record. |
 | Save and delete | `save_record`, `delete_record` | `SaveRecordFunc`, `DeleteRecordFunc` | | Replace the write that updates or deletes a record. |
 | Messages | `created_notification`, `saved_notification` | `CreatedNotificationFunc`, `SavedNotificationFunc` | | Change the message after a write. |
-| Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | | Export and import this owner's records. |
+| Files | `export`, `import` | `Export`, `Import`, `ImportWithExtra` | `export`, `import` | Export and import this owner's records. |
 | Rules | `rules` | `RulesFunc` | `rule` | Add validation that depends on the user or the record. |
 | Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Make a record read-only with a reason. |
