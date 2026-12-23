@@ -9,7 +9,7 @@ use Halogen\Schema\TrashedFilter as Schema;
 use Illuminate\Database\Eloquent\Builder;
 
 /** Shows the deleted records of a model that uses SoftDeletes, beside the others or alone. A list leaves them out until then. */
-final class TrashedFilter extends Filter
+final class TrashedFilter extends ValueFilter
 {
     public static function make(): self
     {

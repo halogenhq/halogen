@@ -29,6 +29,11 @@ final class CoursePolicy
         return $user->role !== 'proofreader' && $this->view($user, $course);
     }
 
+    public function reorder(Editor $user): bool
+    {
+        return $user->role === 'chief';
+    }
+
     public function delete(Editor $user, Course $course): bool
     {
         return $this->update($user, $course);

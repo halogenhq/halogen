@@ -8,6 +8,8 @@ use App\Admin\Actions\AddSpeakers;
 use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
+use App\Admin\Components\MapPicker;
+use App\Admin\Filters\Near;
 use App\Admin\Items\Speaker;
 use App\Admin\RelationManagers\MeetupIssues;
 use App\Enums\Audience;
@@ -67,8 +69,13 @@ use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
+use Halogen\Table\Calendar;
+use Halogen\Table\Count;
+use Halogen\Table\FormFilter;
 use Halogen\Table\IconColumn;
+use Halogen\Table\Indicator;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
@@ -301,9 +308,9 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function table(Columns $meetup): Table
     {
         return Table::make([
-            TextColumn::make($meetup->title)->sortable()->searchable(),
-            TextColumn::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors()),
-            TextColumn::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->sortable()->searchable(),
+            TextColumn::make($meetup->title)->sortable()->searchable()->cardTitle(),
+            TextColumn::make($meetup->kind)->badge()->labels(MeetupKind::options())->colors(MeetupKind::colors())->cardBadge(),
+            TextColumn::relationship($meetup->venue->name)->label(__('Venue'))->icon(Icon::MapPin)->sortable()->searchable()->cardMeta(),
             IconColumn::boolean($meetup->online)
                 ->label(__('Where'))
                 ->trueIcon(Icon::Video)
@@ -312,20 +319,79 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->falseColor(Color::Gray)
                 ->labels([true => __('Streamed'), false => __('In the room only')])
                 ->iconOnly()
+                // An organiser checks the stream from the list, beside the open page.
+                ->urlUsing(fn (Meetup $meetup): ?string => $meetup->online ? $meetup->stream_url : null)
+                ->openUrlInNewTab()
+                ->summarize(Count::make()->icons())
                 ->toggleableHiddenByDefault(),
-            TextColumn::make($meetup->starts_at)->dateTime()->timezone(self::TIMEZONE)->sortable(),
+            TextColumn::make($meetup->starts_at)
+                ->dateTime()
+                ->timezone(self::TIMEZONE)
+                ->sortable()
+                ->colorUsing(fn (Meetup $meetup): ?Color => $meetup->cancelled_at === null ? null : Color::Danger)
+                ->iconUsing(fn (Meetup $meetup): ?Icon => $meetup->cancelled_at === null ? null : Icon::CalendarX)
+                ->tooltipUsing(fn (Meetup $meetup): ?string => $meetup->cancellation_reason)
+                ->cardMeta(),
             TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
             TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
         ])
             ->filters([
                 QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
+                // Two nights in one city share its readers, so an organiser looks around a place before booking it.
+                FormFilter::make('near', Near::class, fn (Columns $near): array => [
+                    MapPicker::make($near->place, center: [21.0285, 105.8542], zoom: 10)->required(),
+                    TextInput::make($near->km)
+                        ->label(__('Within'))
+                        ->required()
+                        ->integer()
+                        ->minValue(1)
+                        ->maxValue(1000)
+                        ->suffix('km')
+                        ->helperText(__('To each side of the pin, so a corner reaches a little farther.')),
+                ])
+                    ->label(__('Near a place'))
+                    ->queryUsing(self::near(...))
+                    ->indicatorsUsing(fn (Near $near): array => [
+                        Indicator::make(__('Within :km km of :lat, :lng', ['km' => $near->km, 'lat' => $near->place->lat, 'lng' => $near->place->lng]))->removable(),
+                    ]),
             ])
+            // Organisers spread the nights over the month, and drag one to the day that the venue has free.
+            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title))
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
-            ->defaultSort($meetup->starts_at, SortDirection::Descending)
+            ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])
             ->recordActions([AddSpeakers::class, ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])])
             ->toolbarActions([AddSpeakersToSelected::class, DeleteBulkAction::make()]);
+    }
+
+    /**
+     * The meetups still to come, the soonest first, then the cancelled ones, then those past.
+     *
+     * @param  Builder<Meetup>  $query
+     */
+    private static function byNextOccurrence(Builder $query, SortDirection $direction): void
+    {
+        $isDescending = $direction === SortDirection::Descending;
+        $query->orderByRaw($isDescending ? 'starts_at < ? desc' : 'starts_at < ?', [now()])
+            ->orderByRaw($isDescending ? 'cancelled_at is not null desc' : 'cancelled_at is not null')
+            ->orderBy('starts_at', $direction);
+    }
+
+    /**
+     * The meetups whose venue is in the square that reaches so far to each side of the place.
+     *
+     * @param  Builder<Meetup>  $query
+     */
+    private static function near(Builder $query, Near $near): void
+    {
+        // A degree of latitude is 111.32 km, and one of longitude narrows toward the poles.
+        $north = $near->km / 111.32;
+        $east = $north / max(cos(deg2rad($near->place->lat)), 0.01);
+        $venues = Venue::query()->whereNotNull('location')->get()->filter(fn (Venue $venue): bool => $venue->location !== null
+            && abs($venue->location['lat'] - $near->place->lat) <= $north
+            && abs($venue->location['lng'] - $near->place->lng) <= $east);
+        $query->whereIn('venue_id', $venues->modelKeys());
     }
 
     public function recordSubNavigation(): array

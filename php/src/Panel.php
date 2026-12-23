@@ -131,6 +131,8 @@ final class Panel
 
     private readonly NotificationSettings $notifications;
 
+    private bool $savesViews = false;
+
     private readonly GlobalSearchSettings $globalSearch;
 
     private readonly PanelPlugins $plugins;
@@ -1005,6 +1007,17 @@ final class Panel
     }
 
     /**
+     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-saved-views-migrations`.
+     * A policy's `shareViews` lets a user share them.
+     */
+    public function savedViews(): self
+    {
+        $this->savesViews = true;
+
+        return $this;
+    }
+
+    /**
      * Shows a bell with the messages that `Notification::sendToDatabase()` keeps for the user in the table of
      * `php artisan make:notifications-table`.
      */
@@ -1228,6 +1241,7 @@ final class Panel
             globalSearch: $this->globalSearch,
             activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
+            savesViews: $this->savesViews,
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,

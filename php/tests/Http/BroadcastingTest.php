@@ -146,7 +146,7 @@ it('tells the page where to listen, and what each prop follows', function () {
     $live = wire(pageOf($page))['liveProps'] ?? null;
     expect($live)->toBeArray();
     $list = [['channel' => ['name' => 'halogen.radio.forge.parcels', 'type' => 'private'], 'events' => ['RecordsChanged']], ['channel' => ['name' => 'parcels.forge', 'type' => 'private'], 'events' => ['parcel.placed']]];
-    foreach (['records', 'recordActions', 'bulkActions', 'tabCounts', 'widget:parcel-figures'] as $prop) {
+    foreach (['records', 'recordActions', 'recordUrls', 'boardColumns', 'bulkActions', 'tabCounts', 'widget:parcel-figures'] as $prop) {
         expect(data_get($live, [$prop]))->toEqual(['listeners' => $list, 'throttle' => 2000], $prop);
     }
     expect(data_get($live, 'navigationBadges.listeners.0'))->toEqual(['channel' => ['name' => 'halogen-navigation.radio.forge', 'type' => 'private'], 'events' => ['halogen.navigation-badges']])
@@ -259,4 +259,16 @@ it('shows a toast to its user once the write commits', function () {
     assert($sent instanceof NotificationBroadcast);
     expect(Contract::problems('contract/v1/schema.schema.json#/$defs/Notification', json_decode((string) json_encode($sent->broadcastWith()))))->toBe([])
         ->and($sent->broadcastOn()->name)->toBe("private-halogen-user.{$editor->id}");
+});
+
+it('tells of a cell and of an order once each', function () {
+    [$publication] = depot();
+    [$one, $two] = [order($publication, 'F-1'), order($publication, 'F-2')];
+    Event::fake([RecordsChanged::class, NavigationChanged::class]);
+
+    tune('PATCH', "/{$one->id}/columns/email", ['value' => 'new@example.com']);
+    expect($one->refresh()->email)->toBe('new@example.com');
+    tune('POST', '/reorderings', ['keys' => [(string) $two->id, (string) $one->id]]);
+    expect([$one->refresh()->total, $two->refresh()->total])->toBe([2, 1])
+        ->and(array_map(fn (RecordsChanged $event): array => $event->keys, changes()))->toBe([[$one->id], [$two->id, $one->id]]);
 });
