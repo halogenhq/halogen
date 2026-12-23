@@ -23,11 +23,9 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
-use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
@@ -57,7 +55,6 @@ it('reaches nothing of another tenant, by any entry point of a resource', functi
 
 it('reaches nothing of another tenant through what a list writes and opens', function () {
     /** @var NewsroomTestCase $this */
-    Schema::table('articles', fn (Blueprint $table) => $table->unsignedInteger('position')->default(0));
     app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
     {
         public function table(Columns $article): Table

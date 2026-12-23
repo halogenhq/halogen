@@ -81,6 +81,28 @@ function termsOf(string $query): array
     return data_get(wire(propsOf(get("/lexicon/terms?{$query}"), 'ResourcesIndexProps')), 'records.data.*.name');
 }
 
+/**
+ * The boot check's words for a panel.
+ *
+ * @param  class-string<\Halogen\Resource<*>>  $resource
+ */
+function lexiconFaults(?Closure $set, string $id, string $resource = TermResource::class): string
+{
+    lexicon($set, $resource, $id);
+    config(['app.debug' => true]);
+    app()->instance(PanelDefinition::class, app(Panels::class)->get($id));
+    app()->forgetScopedInstances();
+    try {
+        app(PanelResources::class);
+
+        return '';
+    } catch (InvalidDeclarations $faults) {
+        return $faults->getMessage();
+    } finally {
+        config(['app.debug' => false]);
+    }
+}
+
 beforeEach(function () {
     depot();
 });
@@ -136,7 +158,8 @@ it('makes the HTML of a translation safe, and searches its own column in the lan
     foreach (['en', 'vi'] as $locale) {
         $row = data_get(wire(propsOf(get("/lexicon/terms?locale={$locale}"), 'ResourcesIndexProps')), 'records.data.0.summary');
         $page = data_get(wire(propsOf(get("/lexicon/terms/{$term->id}?locale={$locale}"), 'ResourcesViewProps')), 'record.summary');
-        expect(json_encode([$row, $page], JSON_THROW_ON_ERROR))->not->toContain('script')->not->toContain('onerror')->toContain($locale === 'en' ? 'A mark' : 'D');
+        $html = json_encode([$row, $page], JSON_THROW_ON_ERROR);
+        expect($html)->toContain($locale === 'en' ? 'A mark' : 'D')->and($html)->not->toContain('script')->and($html)->not->toContain('onerror');
     }
     expect(termsOf('locale=vi&search_columns[summary]='.urlencode('Dấu')))->toBe(['Dash'])->and(termsOf('locale=en&search_columns[summary]='.urlencode('Dấu')))->toBe([]);
 });
@@ -244,24 +267,7 @@ it('copies every language of a record', function () {
 });
 
 it('refuses translated fields that nothing reads', function () {
-    /** @param class-string<\Halogen\Resource<*>> $resource */
-    $faults = function (?Closure $set, string $id, string $resource = TermResource::class): string {
-        lexicon($set, $resource, $id);
-        config(['app.debug' => true]);
-        app()->instance(PanelDefinition::class, app(Panels::class)->get($id));
-        app()->forgetScopedInstances();
-        try {
-            app(PanelResources::class);
-
-            return '';
-        } catch (InvalidDeclarations $faults) {
-            return $faults->getMessage();
-        } finally {
-            config(['app.debug' => false]);
-        }
-    };
-
-    expect($faults(fn () => null, 'mute'))->toContain('form() [summary] is translated, and the panel names no language of its records.')->toContain('Add `translationDriver()` to the panel.');
+    expect(lexiconFaults(fn () => null, 'mute'))->toContain('form() [summary] is translated, and the panel names no language of its records.')->toContain('Add `translationDriver()` to the panel.');
     $wrong = new class extends TermResource
     {
         public function form(Columns $term): Form
@@ -273,7 +279,7 @@ it('refuses translated fields that nothing reads', function () {
             ]);
         }
     };
-    expect($faults(null, 'wrong', $wrong::class))->toContain('requires the language [fr], which isn\'t one of the panel\'s.')
+    expect(lexiconFaults(null, 'wrong', $wrong::class))->toContain('requires the language [fr], which isn\'t one of the panel\'s.')
         ->toContain('form() [body] is translated, and TermTranslations doesn\'t know the column.')
         ->toContain('has requiredLocales() without translatable().')
         ->toContain("unique() and exists() can't compare a value across its languages.");
