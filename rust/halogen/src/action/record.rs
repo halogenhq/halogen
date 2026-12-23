@@ -550,6 +550,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         let RunInput {
             values: mut input,
             check,
+            ..
         } = input;
         let Run { runner, form, .. } = self.running()?;
         let form = form.as_ref();
