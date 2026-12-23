@@ -8,10 +8,7 @@ Panel::new(AdminPolicy::view_panel)
     .theme_preset::<halogen_forge_theme::Forge>()
 ```
 
-`dist/theme.css` is the theme, with no build. It targets version 3 of the [theme contract](../../../../../docs/customization/themes.md#following-the-theme-contract), and sets a token and a rule:
-
-- Corners of 0.375rem, close to the straight edges of the magazine's mark.
-- Figures of one width in tables and stats, so that counts line up down a column.
+`dist/theme.css` is the theme, with no build. It targets version 3 of the [theme contract](../../../../../docs/customization/themes.md#following-the-theme-contract), and sets one rule: figures of one width in tables and stats, so that counts line up down a column. The colors, corners and spacing stay Halogen's own.
 
 The portal's blue belongs to that panel rather than the theme, since it tells the two panels apart.
 
