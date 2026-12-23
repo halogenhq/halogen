@@ -82,6 +82,8 @@ To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextC
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/3]{meta='title="admin/customers.go"'}
 
+In a list, a count or a total includes every related record that isn't in the trash, even those the user may not view. In a panel [with tenants](../users/tenancy.md), it also includes related records of other tenants.
+
 You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md).
 
 :::go
