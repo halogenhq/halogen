@@ -9,9 +9,9 @@ use Halogen\Action\ActionKind;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
+use Halogen\Action\ResourceAction;
 use Halogen\Ai\Program;
 use Halogen\Ai\ProgramOperation;
-use Halogen\Ai\Server;
 use Halogen\Files\HoldsFiles;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
@@ -25,7 +25,8 @@ use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
-use Halogen\PanelDefinition;
+use Halogen\Http\Undos;
+use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Runs\ActionQueue;
@@ -52,7 +53,6 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 final readonly class ProgramActions
 {
     public function __construct(
-        private PanelDefinition $panel,
         private PanelResources $resources,
         private ProgramGate $gate,
         private ProgramRecords $records,
@@ -63,6 +63,7 @@ final readonly class ProgramActions
         private ActionForm $form,
         private ActionQueue $queue,
         private Subscription $subscription,
+        private Undos $undos,
     ) {}
 
     /**
@@ -87,11 +88,12 @@ final readonly class ProgramActions
      * @param  Closure(): Selection  $selection  Read once the token and the policy let the program run the action.
      * @param  Closure(): array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf  The version of a record that the program ran it over, by the record's key. Null for any.
+     * @param  ShownRun|null  $shown  Takes the toast with the run's undo.
      *
      * @throws StaleVersion
      * @throws ValidationException Under `selection` and `input`.
      */
-    public function ready(Exposed $at, string $name, Closure $selection, Closure $input, Closure $versionOf): ReadyRun
+    public function ready(Exposed $at, string $name, Closure $selection, Closure $input, Closure $versionOf, ?ShownRun $shown = null): ReadyRun
     {
         $this->gate->open($at, ProgramOperation::Run);
         $action = $this->opened($at)[$name] ?? abort(404);
@@ -101,26 +103,30 @@ final readonly class ProgramActions
         $input = $input();
 
         return $action->kind === ActionKind::Bulk
-            ? $this->onSelection($at, $action, $selected, $input, $versionOf)
-            : $this->once($at, $action, $selected, $input, $versionOf);
+            ? $this->onSelection($at, $action, $selected, $input, $versionOf, $shown)
+            : $this->once($at, $action, $selected, $input, $versionOf, $shown);
     }
 
     /**
-     * Runs an action that no resource has, and that the server opens.
+     * Runs an action that no resource has, and that the caller's server opens.
      *
+     * @param  list<class-string<ResourceAction<*, *>>>  $open
      * @param  Closure(): array<string, mixed>  $input
      */
-    public function ofPanel(Program $program, Server $server, string $name, Closure $input): mixed
+    public function ofPanel(Program $program, array $open, string $name, Closure $input): mixed
     {
-        $ran = $this->readyOfPanel($program, $server, $name, $input)->run();
+        $ran = $this->readyOfPanel($program, $open, $name, $input)->run();
 
         return $ran instanceof ActionRunResult ? $ran->data : null;
     }
 
-    /** @param Closure(): array<string, mixed> $input */
-    public function readyOfPanel(Program $program, Server $server, string $name, Closure $input): ReadyRun
+    /**
+     * @param  list<class-string<ResourceAction<*, *>>>  $open
+     * @param  Closure(): array<string, mixed>  $input
+     */
+    public function readyOfPanel(Program $program, array $open, string $name, Closure $input): ReadyRun
     {
-        [$page, $action] = $this->openedOfPanel($server)[$name] ?? abort(404);
+        [$page, $action] = $this->openedOfPanel($open)[$name] ?? abort(404);
         if (! $program->grant->covers(AiScope::Actions, null)) {
             throw new InsufficientScope(AiScope::Actions->value);
         }
@@ -139,14 +145,15 @@ final readonly class ProgramActions
     }
 
     /**
-     * The panel's actions that the server opens, each with the page that has it, by name.
+     * The panel's actions of these classes, each with the page that has it, by name.
      *
+     * @param  list<class-string<ResourceAction<*, *>>>  $open
      * @return array<string, array{PageResource, BoundAction}>
      */
-    public function openedOfPanel(Server $server): array
+    public function openedOfPanel(array $open): array
     {
         $opened = [];
-        foreach ($this->panel->programs->actionsOf($server) as $class) {
+        foreach ($open as $class) {
             foreach ($this->resources->withMenu() as $page) {
                 $action = $this->actions->opened($page, $class);
                 if ($action !== null) {
@@ -181,7 +188,7 @@ final readonly class ProgramActions
      * @param  array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf
      */
-    private function once(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ReadyRun
+    private function once(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf, ?ShownRun $shown): ReadyRun
     {
         $key = $selected->keys[0] ?? null;
         $record = $key === null ? null : $this->records->find($at, $key);
@@ -200,10 +207,10 @@ final readonly class ProgramActions
         $keys = $record === null ? [] : [ProgramRecords::key($record)];
         $versions = $version === null ? [] : [$keys[0] => $version];
 
-        return new ReadyRun($action, $keys, $versions, fn (): ModalInput => $this->input($at->resource, $action, $input), function () use ($at, $action, $record, $keys, $input, $version, $versions): ActionRunResult|string {
+        return new ReadyRun($action, $keys, $versions, fn (): ModalInput => $this->input($at->resource, $action, $input), function () use ($at, $action, $record, $keys, $input, $version, $versions, $shown): ActionRunResult|string {
             $this->throttle->attempt($at->resource, $action, $record);
 
-            return $action->own()?->isQueued ? $this->queued($at, $action, $keys, $input, $versions) : $this->now($at, $action, $record, $keys, $input, $version);
+            return $action->own()?->isQueued ? $this->queued($at, $action, $keys, $input, $versions) : $this->now($at, $action, $record, $keys, $input, $version, $shown);
         });
     }
 
@@ -211,18 +218,25 @@ final readonly class ProgramActions
      * @param  list<string>  $keys
      * @param  array<string, mixed>  $input
      */
-    private function now(Exposed $at, BoundAction $action, ?Model $record, array $keys, array $input, ?string $version): ActionRunResult
+    private function now(Exposed $at, BoundAction $action, ?Model $record, array $keys, array $input, ?string $version, ?ShownRun $shown): ActionRunResult
     {
-        $result = Invalid::under('input', function () use ($at, $action, $record, $keys, $input, $version): ?ActionResult {
+        $undo = $shown === null ? null : $action->undoLog();
+        $result = Invalid::under('input', function () use ($at, $action, $record, $keys, $input, $version, $undo): ?ActionResult {
             $values = $this->input($at->resource, $action, $input);
             try {
                 return $this->answer($action, $record === null
                     ? $this->runner->onResource($at->resource, $action, $values)
-                    : $this->runner->onRecord($at->resource, $action, $record, $values, $version));
+                    : $this->runner->onRecord($at->resource, $action, $record, $values, $version, $undo));
             } catch (ConflictHttpException $conflict) {
                 $found = $version === null ? null : $this->records->find($at, $keys[0]);
                 throw $found !== null && (string) $this->records->version($at, $found) !== $version ? new StaleVersion($at, $found) : $conflict;
             }
+        });
+        $toast = $result?->notification;
+        $shown?->offer($toast, fn (): ?Notification => match (true) {
+            $result?->undo !== null && $record !== null => $this->undos->offerAction($at->resource, $toast, $result->undo, $record),
+            $undo !== null => $this->undos->offer($at->resource, $toast, $undo),
+            default => $toast,
         });
 
         return new ActionRunResult($result?->data, array_map(fn (string $key): RecordOutcome => new RecordOutcome($key, Outcome::Succeeded), $keys));
@@ -232,7 +246,7 @@ final readonly class ProgramActions
      * @param  array<string, mixed>  $input
      * @param  Closure(string): (string|null)  $versionOf
      */
-    private function onSelection(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf): ReadyRun
+    private function onSelection(Exposed $at, BoundAction $action, Selection $selected, array $input, Closure $versionOf, ?ShownRun $shown): ReadyRun
     {
         $this->refuseWhatPagesTake($at->resource, $action);
         $isQueued = $action->own()->isQueued ?? false;
@@ -257,10 +271,10 @@ final readonly class ProgramActions
         $versions = $action->isVersioned() ? array_filter(array_combine($keys, array_map($versionOf, $keys)), is_string(...)) : [];
         $values = fn (): Input => $this->form->input($at->resource, $action, $this->taken($at->resource, $action, $input));
 
-        return new ReadyRun($action, $keys, $versions, $values, function () use ($at, $action, $keys, $input, $versions, $values, $isQueued): ActionRunResult|string {
+        return new ReadyRun($action, $keys, $versions, $values, function () use ($at, $action, $keys, $input, $versions, $values, $isQueued, $shown): ActionRunResult|string {
             $this->throttle->attempt($at->resource, $action);
 
-            return $isQueued ? $this->queued($at, $action, $keys, $input, $versions) : $this->onEach($at, $action, $keys, $values, $versions);
+            return $isQueued ? $this->queued($at, $action, $keys, $input, $versions) : $this->onEach($at, $action, $keys, $values, $versions, $shown);
         });
     }
 
@@ -269,10 +283,13 @@ final readonly class ProgramActions
      * @param  Closure(): Input  $input
      * @param  array<string>  $versions
      */
-    private function onEach(Exposed $at, BoundAction $action, array $keys, Closure $input, array $versions): ActionRunResult
+    private function onEach(Exposed $at, BoundAction $action, array $keys, Closure $input, array $versions, ?ShownRun $shown): ActionRunResult
     {
         $outcome = BulkOutcome::of($action);
-        $result = Invalid::under('input', fn (): BulkOutcome|ActionResult => $this->runner->onSelection($at->resource, $action, $keys, $input(), $versions, outcome: $outcome));
+        $undo = $shown === null ? null : $action->undoLog();
+        $result = Invalid::under('input', fn (): BulkOutcome|ActionResult => $this->runner->onSelection($at->resource, $action, $keys, $input(), $versions, $undo, outcome: $outcome));
+        $toast = $result instanceof ActionResult ? $result->notification : $outcome->toast();
+        $shown?->offer($toast, fn (): ?Notification => $undo === null ? $toast : $this->undos->offer($at->resource, $toast, $undo));
 
         return new ActionRunResult($result instanceof ActionResult ? $this->answer($action, $result)?->data : null, self::outcomes($outcome->toArray(), $keys, self::showsTitles($at, $this->gate)));
     }

@@ -134,6 +134,16 @@ final class Notification
         return $this;
     }
 
+    /**
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function actionNames(): array
+    {
+        return array_map(fn (NotificationAction|Action $action): string => ($action instanceof Action ? $action : $action->toSchema())->name, $this->actions);
+    }
+
     /** @internal */
     public function toSchema(): Toast
     {

@@ -150,11 +150,10 @@ final readonly class ActivityRecorder
     public function changes(Resource $resource, ?Model $before, ?Model $after): array
     {
         $fields = [...self::own($resource)->resolveForm()->fields, ...($resource instanceof ManagedResource ? $resource->resolveForm()->fields : [])];
-        $links = [...Links::of($fields), ...RelatedItems::of($fields)];
         $changes = $names = $lists = [];
         foreach ($fields as $field) {
             $name = $field->name();
-            if ($field->isInput() || $field instanceof FileUpload || isset($links[$name]) || isset($names[$name])) {
+            if (isset($names[$name]) || self::leavesOut($fields, $field)) {
                 continue;
             }
             if ($field instanceof ListField) {
@@ -183,8 +182,18 @@ final readonly class ActivityRecorder
         return $changes;
     }
 
+    /**
+     * Whether the record holds no value of the field's own: an input, a file or the links to other records.
+     *
+     * @param  list<Field>  $fields  Those of its form.
+     */
+    public static function leavesOut(array $fields, Field $field): bool
+    {
+        return $field->isInput() || $field instanceof FileUpload || isset(Links::of($fields)[$field->name()]) || isset(RelatedItems::of($fields)[$field->name()]);
+    }
+
     /** The items of a list without what the form never shows of them, such as a password. */
-    private static function withoutSecrets(?ListField $list, mixed $value): mixed
+    public static function withoutSecrets(?ListField $list, mixed $value): mixed
     {
         if ($list === null || ! is_array($value)) {
             return $value;

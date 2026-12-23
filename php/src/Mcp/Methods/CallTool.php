@@ -6,6 +6,7 @@ namespace Halogen\Mcp\Methods;
 
 use Halogen\Ai\Program;
 use Halogen\Ai\ProgramEntry;
+use Halogen\Ai\Tools\Approval;
 use Halogen\Ai\Tools\Seals;
 use Halogen\Ai\Tools\Tool;
 use Halogen\Ai\Tools\Toolbox;
@@ -62,7 +63,7 @@ final readonly class CallTool implements Method
         $seals = app(Seals::class, ['program' => $program]);
         $sent = $request->get('arguments');
         $confirmation = new Confirmation($request, $seals, $tool, is_array($sent) ? $sent : []);
-        $reply = app(Toolbox::class, ['program' => $program])->call($tool, $confirmation->arguments(), $confirmation->isGiven(...));
+        $reply = app(Toolbox::class, ['program' => $program])->call($tool, $confirmation->arguments(), Approval::ofDestroying($confirmation->isGiven(...)));
         $client = ClientCapabilities::of($request);
         if ($reply->proposal !== null) {
             $question = $client->question($reply->proposal);

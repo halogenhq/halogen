@@ -50,9 +50,8 @@ final class ProgramProblems
             ...array_fill_keys(array_map(fn (Server $server): string => "{$server->value}() has nothing to sign in with: add `accessTokens()` or `oauth()` to the panel.", $settings->servers()), ! $settings->keepAccess()),
             'oauth() has no server to give tokens for: add `api()` or `mcp()` to the panel.' => $settings->oauth !== null && ! $settings->servesPrograms(),
         ]));
-        if (! $settings->servesPrograms()) {
-            return $problems;
-        }
+        // The assistant calls the tools of the MCP server, which the resources open in one place.
+        $servers = array_unique([...$settings->servers(), ...($panel->assistant === null ? [] : [Server::Mcp])], SORT_REGULAR);
         $pages = PanelResources::pagesOf($resources);
         foreach ($settings->servers() as $server) {
             foreach ($settings->actionsOf($server) as $class) {
@@ -64,7 +63,7 @@ final class ProgramProblems
         }
         foreach ($resources as $resource) {
             if (! $resource instanceof PageResource && $resource->lens() === null) {
-                foreach ($settings->servers() as $server) {
+                foreach ($servers as $server) {
                     array_push($problems, ...self::ofResource($resource, $server, $managers, $actions));
                 }
             }
