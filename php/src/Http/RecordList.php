@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Icons\IconDrawings;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
@@ -51,6 +52,7 @@ final class RecordList
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>|null  $records  Fewer of the resource's records, already in the user's reach.
+     * @param  string|null  $namespace  What the query string keeps the list's state under.
      */
     public function __construct(
         private readonly Resource $resource,
@@ -62,15 +64,17 @@ final class RecordList
         private readonly BoundActions $rowActions,
         private readonly BoundActions $toolbarActions,
         private readonly ?Builder $records = null,
+        private readonly ?string $namespace = null,
     ) {}
 
     /** @return array<string, mixed> */
     public function records(): array
     {
+        $paginator = $this->read();
         /** @var array<string, mixed> $page */
-        $page = $this->read()->toArray();
-        if ($this->read() instanceof CursorPaginator) {
-            $page = [...$page, ...$this->links('next', $this->read()->nextCursor()), ...$this->links('prev', $this->read()->previousCursor())];
+        $page = $paginator->toArray();
+        if ($paginator instanceof CursorPaginator) {
+            $page = [...$page, ...$this->links('next', $paginator->nextCursor()), ...$this->links('prev', $paginator->previousCursor())];
         }
 
         return [...$page, 'data' => $this->rows()];
@@ -87,11 +91,13 @@ final class RecordList
     {
         $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
 
-        return array_map(function (Model $record) use ($byRecord): ResourceRecord {
+        $links = app(RelatedUrls::class)->of($this->table->columns, $this->models());
+
+        return array_map(function (Model $record, int $at) use ($byRecord, $links): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)));
-        }, $this->models());
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? []);
+        }, $this->models(), array_keys($this->models()));
     }
 
     /**
@@ -177,7 +183,7 @@ final class RecordList
     {
         $sealed = $this->asked->seal($cursor);
 
-        return ["{$to}_cursor" => $sealed, "{$to}_page_url" => $sealed === null ? null : request()->fullUrlWithQuery(['cursor' => $sealed])];
+        return ["{$to}_cursor" => $sealed, "{$to}_page_url" => $sealed === null ? null : $this->urlWith('cursor', $sealed)];
     }
 
     /**
@@ -205,7 +211,42 @@ final class RecordList
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
     private function read(): LengthAwarePaginator|Paginator|CursorPaginator
     {
-        return $this->page ??= $this->fetched();
+        if ($this->page === null) {
+            $this->page = $this->fetched();
+            if ($this->resource instanceof ManagedResource) {
+                $this->resource->loadJoinRows(array_values($this->page->items()));
+            }
+        }
+
+        return $this->page;
+    }
+
+    /** The page's URL with one part of the list's state, and the rest of the query string as it is. */
+    private function urlWith(string $part, string $value): string
+    {
+        $query = request()->query->all();
+        Arr::set($query, $this->namespace === null ? $part : "{$this->namespace}.{$part}", $value);
+
+        return request()->url().'?'.Arr::query($query);
+    }
+
+    /**
+     * @template TPage of LengthAwarePaginator<int, Model>|Paginator<int, Model>
+     *
+     * @param  TPage  $page
+     * @return TPage
+     */
+    private function linked(LengthAwarePaginator|Paginator $page): LengthAwarePaginator|Paginator
+    {
+        $query = request()->query->all();
+        Arr::forget($query, $this->namespace === null ? 'page' : "{$this->namespace}.page");
+
+        return $page->appends($query);
+    }
+
+    private function pageName(): string
+    {
+        return $this->namespace === null ? 'page' : "{$this->namespace}[page]";
     }
 
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
@@ -225,18 +266,18 @@ final class RecordList
         $asked = $this->asked->page ?? 1;
         if ($pagination === Pagination::Simple) {
             /** @var Paginator<int, Model> $page */
-            $page = $this->ordered($query)->simplePaginate($perPage, page: min($asked, self::MAX_PAGE));
+            $page = $this->ordered($query)->simplePaginate($perPage, pageName: $this->pageName(), page: min($asked, self::MAX_PAGE));
 
-            return $page->withQueryString();
+            return $this->linked($page);
         }
         $total = $query->toBase()->getCountForPagination();
 
         /** @var LengthAwarePaginator<int, Model> $page */
         $page = $this->ordered($query)
             // Past the last page is the last, since the records that filled one may be gone.
-            ->paginate($perPage, page: min($asked, max(1, intdiv($total + $perPage - 1, $perPage))), total: $total);
+            ->paginate($perPage, pageName: $this->pageName(), page: min($asked, max(1, intdiv($total + $perPage - 1, $perPage))), total: $total);
 
-        return $page->withQueryString();
+        return $this->linked($page);
     }
 
     /**

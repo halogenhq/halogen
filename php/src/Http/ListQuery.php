@@ -44,14 +44,15 @@ final readonly class ListQuery
         private string $order,
     ) {}
 
-    public static function read(Request $request, ListTable $table): self
+    /** @param string|null $namespace What the query string keeps the table's state under, as in `posts[page]`, on a page that shows others too. */
+    public static function read(Request $request, ListTable $table, ?string $namespace = null): self
     {
-        $asked = $request->query->all();
+        $asked = $namespace === null ? $request->query->all() : Arr::wrap($request->query->all()[$namespace] ?? []);
         $perPage = self::whole($asked['per_page'] ?? null);
 
         $isByCursor = $table->declared->pagination === Pagination::Cursor;
         $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
-        $order = $request->path().'?'.implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
+        $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
 

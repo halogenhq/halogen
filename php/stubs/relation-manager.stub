@@ -1,0 +1,28 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+/** @extends RelationManager<{{ owner }}, {{ model }}> */
+class {{ class }} extends RelationManager
+{
+    public function relationship(Columns ${{ ownerVariable }}): Relation
+    {
+        return ${{ ownerVariable }}->{{ relation }};
+    }
+
+    public function form(Columns ${{ modelVariable }}): Form
+    {
+        return Form::make([
+{{ fields }}
+        ]);
+    }
+
+    public function table(Columns ${{ modelVariable }}): Table
+    {
+        return Table::make([
+{{ columns }}
+        ]){{ filters }}{{ actions }};
+    }
+{{ headerActions }}}

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\RelationManagers\VenueMeetups;
 use App\Enums\Amenity;
 use App\Models\Venue;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Files\FileVisibility;
 use Halogen\Form\Fieldset;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FusedGroup;
 use Halogen\Form\KeyValue;
@@ -20,6 +23,8 @@ use Halogen\Resource;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
 use Halogen\Schema\Icon;
+use Halogen\Schema\PanelLayout;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -72,15 +77,38 @@ final class VenueResource extends Resource
                 ->helperText(__('What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.'))
                 ->reorderable()
                 ->columnSpanFull(),
+            // The first photo leads on the website, whose gallery shows ten at most.
+            FileUpload::make($venue->photos)
+                ->image()
+                ->disk('public')
+                ->directory('venues')
+                ->reorderable()
+                ->maxFiles(10)
+                ->panelLayout(PanelLayout::Grid)
+                ->appendFiles()
+                ->columnSpanFull(),
         ])->columns(2);
     }
 
     public function table(Columns $venue): Table
     {
         return Table::make([
+            // An organiser looks around the rooms of several venues without leaving the list.
+            ImageColumn::make($venue->photos)
+                ->alt(__('Photo of the venue'))
+                ->openable()
+                ->disk('public')
+                ->visibility(FileVisibility::Public)
+                ->stacked()
+                ->limit(3),
             TextColumn::make($venue->name)->sortable()->searchable(),
             TextColumn::make($venue->city)->sortable()->searchable(),
             TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable(),
         ]);
+    }
+
+    public function relationManagers(): array
+    {
+        return [VenueMeetups::class];
     }
 }

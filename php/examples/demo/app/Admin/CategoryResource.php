@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\RelationManagers\SectionComments;
 use App\Models\Category;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -14,8 +20,10 @@ use Halogen\Form\IconPicker;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
+use Halogen\Schema\Icon;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
@@ -79,6 +87,19 @@ final class CategoryResource extends Resource
             TextColumn::make($category->slug),
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
-        ])->defaultSort($category->position);
+        ])->defaultSort($category->position)->recordActions([ActionGroup::make([
+            ViewAction::make()->inModal(),
+            UrlAction::make('Comments')
+                ->label(__('Comments'))
+                ->icon(Icon::MessageSquare)
+                ->urlUsing(fn (Category $category): string => self::relationUrl($category, SectionComments::class)),
+            EditAction::make(),
+            DeleteAction::make(),
+        ])]);
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::relation(SectionComments::class)];
     }
 }

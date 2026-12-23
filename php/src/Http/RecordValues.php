@@ -9,8 +9,13 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Entries\Entry;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Files\RecordFiles;
 use Halogen\Form\Field;
 use Halogen\Form\Link;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CellState;
@@ -18,6 +23,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -31,22 +37,27 @@ use Illuminate\Support\Facades\Date;
  */
 final readonly class RecordValues
 {
+    public function __construct(private RecordFiles $files) {}
+
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Column>  $columns
+     * @param  array<string, CellState>  $links  Those of the cells that lead to a related record.
      */
-    public function row(Resource $resource, Model $record, array $columns): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = []): ResourceRecord
     {
-        $names = $cells = [];
+        $names = [];
+        $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            $names[] = $column->column instanceof ModelColumn ? $column->name() : null;
+            $names[] = $column->column instanceof ModelColumn && ! ManagedResource::isOfJoinRow($column->column) ? $column->name() : null;
             $names[] = $column instanceof TextColumn ? $column->description?->name() : null;
         }
         $values = $this->attributes($record, array_values(array_filter($names, is_string(...))));
         foreach ($columns as $column) {
             $source = $column->column;
-            if (! $source instanceof ModelColumn) {
+            if (! $source instanceof ModelColumn || ManagedResource::isOfJoinRow($source)) {
                 $values[$column->name()] = match (true) {
+                    $source instanceof ModelColumn => $this->ofJoinRow($record, $source->name()),
                     $source instanceof RelatedColumn => $this->related($record, $source),
                     $source instanceof Aggregate => $source->read($record),
                     default => $this->computed(($source->state)($record)),
@@ -58,7 +69,35 @@ final readonly class RecordValues
             }
         }
 
+        // The list's images are files of its records, so each row's policy says who sees them.
+        foreach ($columns as $column) {
+            if ($column instanceof ImageColumn) {
+                $values[$column->name()] = $this->files->images($resource, $record, $column, $values[$column->name()] ?? null);
+            }
+        }
+
         return $this->record($resource, $record, $values, $cells);
+    }
+
+    /**
+     * What the View page's entries show.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Entry>  $entries
+     */
+    public function infolist(Resource $resource, Model $record, array $entries): ResourceRecord
+    {
+        $values = $this->attributes($record, array_map(fn (Entry $entry): string => $entry->name(), $entries));
+        foreach ($entries as $entry) {
+            $value = $values[$entry->name()] ?? null;
+            $values[$entry->name()] = match (true) {
+                $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $value),
+                $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $value),
+                default => $value,
+            };
+        }
+
+        return $this->record($resource, $record, $values);
     }
 
     /**
@@ -167,6 +206,13 @@ final readonly class RecordValues
         }
 
         return $hydrated;
+    }
+
+    private function ofJoinRow(Model $record, string $name): mixed
+    {
+        $row = $record->relationLoaded('pivot') ? $record->getRelation('pivot') : null;
+
+        return $row instanceof Model ? $this->attributes($row, [$name])[$name] ?? null : null;
     }
 
     private function computed(mixed $value): mixed

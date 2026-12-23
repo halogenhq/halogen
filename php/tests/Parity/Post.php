@@ -21,7 +21,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $category
  * @property list<string> $tags
  * @property string|null $cover
- * @property list<string> $gallery
  * @property bool $published
  * @property bool $featured
  * @property bool $sponsored
@@ -32,6 +31,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $content
  * @property string|null $icon
  * @property string|null $newsletter_at
+ * @property string|null $cover
+ * @property list<string> $gallery
  * @property array<string, mixed>|null $schema_markup
  * @property list<float>|null $fee_range
  * @property list<string> $channels
@@ -50,13 +51,13 @@ final class Post extends Model
     {
         return [
             'tags' => 'array',
-            'gallery' => 'array',
             'published' => 'boolean',
             'featured' => 'boolean',
             'sponsored' => 'boolean',
             'fee' => 'float',
             'reading_time' => 'integer',
             'author_id' => 'integer',
+            'gallery' => 'array',
             'schema_markup' => 'array',
             'fee_range' => 'array',
             'channels' => 'array',

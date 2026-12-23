@@ -1,0 +1,235 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Tests\ArchiveTestCase;
+use Halogen\Tests\Fixtures\Archive\Binder;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
+use League\Flysystem\Filesystem;
+use League\Flysystem\Local\LocalFilesystemAdapter as Adapter;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\json;
+use function Pest\Laravel\travel;
+
+uses(ArchiveTestCase::class);
+
+/** @param array<string, mixed> $attributes */
+function binder(array $attributes = []): Binder
+{
+    return Binder::query()->create(['name' => 'Accounts', ...$attributes]);
+}
+
+/** @return array<string, mixed> The page's props, as the browser reads them. */
+function shown(string $url): array
+{
+    /** @var array<string, mixed> */
+    return get($url)->assertOk()->inertiaProps();
+}
+
+/** The text that a page's props hold there. */
+function shownAt(string $url, string|int ...$path): string
+{
+    $text = data_get(shown($url), $path);
+
+    return is_string($text) ? $text : throw new UnexpectedValueException("The page [{$url}] shows no text there.");
+}
+
+/**
+ * Each surface that shows a file, with what it answers.
+ *
+ * @return array<string, Closure(int, int): string>
+ */
+function surfaces(): array
+{
+    $page = fn (string $url): string => (string) json_encode(shown($url));
+
+    return [
+        'the list' => fn (int $paper): string => $page('/archive/papers'),
+        'the edit page' => fn (int $paper): string => $page("/archive/papers/{$paper}/edit"),
+        'the view modal' => fn (int $paper): string => (string) getJson("/archive/papers/{$paper}/record-view")->assertOk()->getContent(),
+        'a simple list' => fn (): string => $page('/archive/binders'),
+        'the edit modal' => fn (int $paper, int $binder): string => $page("/archive/binders?edit={$binder}"),
+        'the form of an option' => fn (int $paper, int $binder): string => (string) getJson("/archive/papers/fields/binder_id/option-form/{$binder}")->assertOk()->getContent(),
+        'the table of a select' => fn (): string => (string) getJson('/archive/papers/fields/binder_id/table')->assertOk()->getContent(),
+    ];
+}
+
+/** @return list<string> */
+function links(string $answer): array
+{
+    preg_match_all('#/archive/uploads/(?:file|pdf|download)\?[^"]+#', stripslashes($answer), $links);
+
+    return $links[0];
+}
+
+it('signs a private file on each surface for a user who may view its record', function (string $surface) {
+    [$paper, $binder] = archive(isSecret: true);
+    actingAs(user('admin'));
+
+    $links = links(surfaces()[$surface]($paper, $binder));
+
+    expect($links)->not->toBe([]);
+    foreach (array_filter($links, fn (string $link): bool => ! str_contains($link, 'gone.pdf')) as $link) {
+        get($link)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+})->with(['the list', 'the edit page', 'the view modal', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select']);
+
+it('signs none on any surface for a user who may not', function (string $surface) {
+    [$paper, $binder] = archive(isSecret: true);
+    actingAs(user('editor'));
+
+    $answer = stripslashes(surfaces()[$surface]($paper, $binder));
+
+    expect(links($answer))->toBe([])->and($answer)->not->toContain('signature=');
+})->with(['the list', 'the edit page', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select']);
+
+it('signs none on the create pages', function () {
+    actingAs(user('admin'));
+
+    expect(json_encode(shown('/archive/papers/create')))->not->toContain('signature')
+        ->and(getJson('/archive/papers/fields/binder_id/option-form')->assertOk()->json())->toMatchArray(['fileUrls' => [], 'downloadUrls' => [], 'fileDetails' => []]);
+});
+
+it('refuses the View page, and then its entries show files', function () {
+    [$paper] = archive(isSecret: true);
+    actingAs(user('editor'));
+    get("/reading/papers/{$paper}")->assertForbidden();
+    getJson("/reading/papers/{$paper}/record-view")->assertForbidden();
+
+    switchTo(user('admin', 'grace@example.com'));
+    $page = "/reading/papers/{$paper}";
+    $scans = data_get(shown($page), 'record.scans');
+    expect(array_column((array) getJson("{$page}/record-view")->assertOk()->json('resource.infolist.components'), 'name'))->toBe(['cover', 'scans', 'poster'])
+        ->and(getJson("{$page}/record-view")->json('record.scans.0.name'))->toBe('Ledger 1.pdf');
+
+    expect(shownAt($page, 'record', 'cover'))->toStartWith('/reading/uploads/file?')
+        ->and(shownAt($page, 'record', 'poster'))->toStartWith('/storage/posters/')
+        ->and(data_get($scans, 0))->toMatchArray(['name' => 'Ledger 1.pdf', 'size' => strlen(ArchiveTestCase::PDF), 'type' => 'application/pdf', 'viewer' => 'pdf'])
+        ->and(array_keys((array) data_get($scans, 1)))->toEqualCanonicalizing(['name', 'downloadUrl', 'expiresAt', 'size'])
+        ->and(data_get($scans, 2))->toBe(['name' => 'gone.pdf']);
+
+    Storage::disk('local')->delete(kept('covers', 'a', 'png'));
+    expect(data_get(shown($page), 'record.cover'))->toBeNull();
+});
+
+it('withholds an entry with the ability that decides on it', function () {
+    [$paper] = archive(isSecret: false);
+    actingAs(user('editor'));
+
+    $props = shown("/reading/papers/{$paper}");
+
+    expect(array_column((array) data_get($props, 'resource.infolist.components'), 'name'))->toBe(['cover', 'scans'])
+        ->and($props['record'])->not->toHaveKey('poster')
+        ->and($props)->not->toHaveKeys(['fileUrls', 'downloadUrls']);
+});
+
+it('serves a PDF in a page of its own, without a session', function () {
+    [$paper] = archive(isSecret: false);
+    actingAs(user('editor'));
+    $url = shownAt("/reading/papers/{$paper}", 'record', 'scans', 0, 'url');
+    auth()->logout();
+
+    $response = get($url)->assertOk()->assertHeaderMissing('Set-Cookie');
+
+    expect($url)->toStartWith('/reading/uploads/pdf?')->and(collect([
+        'content-type', 'content-disposition', 'x-content-type-options', 'content-security-policy', 'referrer-policy',
+    ])->mapWithKeys(fn (string $name): array => [$name => $response->headers->get($name)])->all())->toBe([
+        'content-type' => 'application/pdf',
+        'content-disposition' => "inline; filename*=UTF-8''Ledger%201.pdf",
+        'x-content-type-options' => 'nosniff',
+        'content-security-policy' => "default-src 'none'; base-uri 'none'; form-action 'none'",
+        'referrer-policy' => 'no-referrer',
+    ])->and($response->headers->get('cache-control'))->toBe('no-store, private');
+    get($url, ['Range' => 'bytes=0-4'])->assertStatus(206)->assertHeader('Content-Range', 'bytes 0-4/'.strlen(ArchiveTestCase::PDF));
+});
+
+it('serves no link that the panel did not write, or that is over', function () {
+    [$paper] = archive(isSecret: false);
+    actingAs(user('editor'));
+    $url = shownAt("/archive/papers/{$paper}/edit", 'fileUrls', 'cover', kept('covers', 'a', 'png'));
+    get($url)->assertOk();
+
+    get(str_replace(str_repeat('a', 40), str_repeat('b', 40), $url))->assertNotFound();
+    get(str_replace('disk=local', 'disk=public', $url))->assertNotFound();
+    get(str_replace('/uploads/file', '/uploads/download', $url))->assertNotFound();
+    get(str_replace('/archive/', '/reading/', $url))->assertNotFound();
+    get('/archive/uploads/pdf?file=covers/a.png')->assertNotFound();
+    get('/archive/uploads/pdf')->assertNotFound();
+    travel(30)->minutes();
+    get($url)->assertOk();
+    travel(1)->minutes();
+    get($url)->assertNotFound();
+});
+
+it('reads the file from the signed address, whatever the body names', function () {
+    [$paper] = archive(isSecret: false);
+    actingAs(user('editor'));
+    $url = shownAt("/archive/papers/{$paper}/edit", 'fileUrls', 'cover', kept('covers', 'a', 'png'));
+    Storage::disk('local')->put('payroll.csv', 'private');
+
+    $response = json('GET', $url, ['disk' => 'local', 'file' => 'payroll.csv', 'name' => 'payroll.csv'])->assertOk();
+
+    expect($response->headers->get('Content-Type'))->toBe('image/png')
+        ->and($response->headers->get('Content-Disposition'))->not->toContain('payroll');
+});
+
+it('never shows an SVG, a page or a script in the panel', function (string $contents, string $as, string $type) {
+    $path = kept('scans', 'a', 'pdf');
+    $paper = paper(['scans' => [$path]]);
+    actingAs(user('editor'));
+    $url = $as === 'pdf' ? shownAt("/archive/papers/{$paper->id}/edit", 'fileDetails', 'scans', $path, 'url') : shownAt("/archive/papers/{$paper->id}/edit", 'fileUrls', 'scans', $path);
+    // The file changes once its link is out.
+    Storage::disk('local')->put($path, $contents);
+
+    $response = get($url);
+    if ($as === 'pdf') {
+        $response->assertNotFound();
+
+        return;
+    }
+    $response->assertOk()->assertHeader('Content-Type', $type)->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Content-Security-Policy', "default-src 'none'; base-uri 'none'; form-action 'none'; sandbox");
+    expect($response->headers->get('Content-Disposition'))->toStartWith('attachment; ');
+})->with([
+    [ArchiveTestCase::SVG, 'file', 'image/svg+xml'],
+    [ArchiveTestCase::SVG, 'pdf', ''],
+    ['<!DOCTYPE html><html><script>alert(1)</script></html>', 'file', 'application/octet-stream'],
+    ['<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><script/></html>', 'file', 'application/octet-stream'],
+    ["\xEF\xBB\xBF<html>".ArchiveTestCase::PDF, 'pdf', ''],
+]);
+
+it('streams a file of a disk that is not local, without a file of its own', function () {
+    $path = kept('covers', 'a', 'png');
+    $paper = paper(['cover' => $path]);
+    $remote = new Adapter(Storage::disk('local')->path(''));
+    Storage::set('local', new FilesystemAdapter(new Filesystem($remote), $remote));
+    actingAs(user('editor'));
+
+    $url = shownAt("/archive/papers/{$paper->id}/edit", 'fileUrls', 'cover', $path);
+    expect(get($url)->assertOk()->assertHeader('Content-Type', 'image/png')->streamedContent())->toBe(png());
+
+    Session::regenerateToken();
+    Pest\Laravel\patchJson("/archive/papers/{$paper->id}", ['cover' => token(sent(png()))])->assertRedirect();
+    Storage::disk('local')->assertMissing($path);
+});
+
+/** @return array{int, int} The IDs of a paper and of a binder with files. */
+function archive(bool $isSecret): array
+{
+    [$pdf, $text] = [kept('scans', 'a', 'pdf'), kept('scans', 'b', 'txt')];
+    $paper = paper([
+        'cover' => kept('covers', 'a', 'png'), 'scans' => [$pdf, $text], 'scan_names' => [$pdf => 'Ledger 1.pdf', $text => 'Notes.txt'],
+        'poster' => kept('posters', 'a', 'png'), 'secret' => $isSecret,
+    ]);
+    Storage::disk('local')->put($text, 'Plain words.');
+    $paper->update(['scans' => [$pdf, $text, 'scans/gone.pdf']]);
+    Storage::disk('local')->put($label = kept('labels', 'a', 'png'), png());
+    $binder = binder(['label' => $label, 'secret' => $isSecret]);
+
+    return [$paper->id, $binder->id];
+}

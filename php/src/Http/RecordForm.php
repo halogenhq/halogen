@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
+use Halogen\Files\FileSaves;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\FormValues;
@@ -57,6 +60,7 @@ final readonly class RecordForm
         private RecordValues $values,
         private TenantOwnership $tenant,
         private CurrentPassword $passwords,
+        private FileSaves $files,
     ) {}
 
     /**
@@ -122,9 +126,9 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent): array
+    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?BoundAction $action = null): array
     {
-        $values = $this->validated($resource, $seen, $sent, null);
+        $values = $this->validated($resource, $seen, $sent, null, action: $action);
         $asked = self::passwords($seen);
         $this->confirm($asked, $values);
 
@@ -142,12 +146,12 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?BoundAction $action = null): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($resource, $seen, $sent, $record, $only);
+            $this->validated($resource, $seen, $sent, $record, $only, $action);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => self::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -243,7 +247,7 @@ final readonly class RecordForm
             return $state;
         }
 
-        return (new ($resource->model()))->forceFill([$field->name() => $field->store($state)])->getAttribute($field->name());
+        return $field->column->holder()->forceFill([$field->name() => $field->store($state)])->getAttribute($field->name());
     }
 
     /**
@@ -265,7 +269,7 @@ final readonly class RecordForm
             return $value;
         }
 
-        return $this->values->encoded((new ($resource->model()))->forceFill([$field->name() => $value]), [$field])[$field->name()] ?? null;
+        return $this->values->encoded($field->column->holder()->forceFill([$field->name() => $value]), [$field])[$field->name()] ?? null;
     }
 
     /**
@@ -275,12 +279,15 @@ final readonly class RecordForm
      * @param  list<Field>  $seen  Those that the user sees.
      * @param  array<mixed>  $sent
      * @param  list<string>|null  $only  The paths to check, or null for each.
+     * @param  BoundAction|null  $action  The one whose modal the fields are of.
      * @return array<string, mixed>
      */
-    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?BoundAction $action = null): array
     {
         $operation = self::operation($record);
-        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation));
+        // The server alone writes the names of a file field's uploads.
+        $names = array_map(fn (Field $field): ?string => $field instanceof FileUpload ? $field->names?->name() : null, [...$resource->resolveForm()->fields, ...$seen]);
+        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation) && ! in_array($field->name(), $names, true));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
@@ -320,6 +327,7 @@ final readonly class RecordForm
                 $isRequired ? 'required' : 'nullable',
                 ...$field->rules(),
                 ...$this->choiceRules($field, $record, $submitted),
+                ...($field instanceof FileUpload ? [$this->fileRule($resource, $field, $record, $action)] : []),
                 ...$field->rulesBeside($submitted),
                 ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($resource, $name, $lookup, $record), array_values($field->lookups)),
             ];
@@ -344,6 +352,17 @@ final readonly class RecordForm
         }
 
         return $values;
+    }
+
+    /** @param Resource<*> $resource */
+    private function fileRule(Resource $resource, FileUpload $field, ?Model $record, ?BoundAction $action): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($resource, $field, $record, $action): void {
+            $problem = $this->files->problem($resource, $field, $value, $record, $action);
+            if ($problem !== null) {
+                $fail($problem);
+            }
+        };
     }
 
     /** @param Resource<*> $resource */

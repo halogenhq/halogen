@@ -15,6 +15,7 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\I18n\Words;
 use Halogen\Navigation\SubNavigationPage;
@@ -31,6 +32,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 abstract class Resource
 {
+    /** @use HasWriteHooks<TModel> */
+    use HasWriteHooks;
+
     /** @var class-string<TModel> */
     protected string $model;
 
@@ -80,6 +84,16 @@ abstract class Resource
      * @return Column<TModel, int>|null
      */
     public function version(Columns $columns): ?Column
+    {
+        return null;
+    }
+
+    /**
+     * What the View page shows in place of the form.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function infolist(Columns $columns): ?Infolist
     {
         return null;
     }
@@ -135,6 +149,22 @@ abstract class Resource
     }
 
     /**
+     * The related records that a record's View and edit pages show, each manager or group of them in a tab.
+     *
+     * @return list<class-string<RelationManager<*, *>>|RelationGroup>
+     */
+    public function relationManagers(): array
+    {
+        return [];
+    }
+
+    /** Whether the form is the first of the relation managers' tabs, rather than over them. */
+    public function hasCombinedRelationManagers(): bool
+    {
+        return false;
+    }
+
+    /**
      * Edit, unless the record's tabs lead to its edit page.
      *
      * @param  Columns<TModel>  $columns
@@ -167,67 +197,21 @@ abstract class Resource
         return $query;
     }
 
-    /**
-     * Changes the values that the edit page's form starts with.
-     *
-     * @param  TModel  $record
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeFill(Model $record, array $attributes): array
-    {
-        return $attributes;
-    }
-
-    /**
-     * Changes the validated values before they fill a new record.
-     *
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeCreate(array $attributes): array
-    {
-        return $attributes;
-    }
-
-    /**
-     * Changes the validated values before they fill the record.
-     *
-     * @param  TModel  $record
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    public function mutateBeforeSave(Model $record, array $attributes): array
-    {
-        return $attributes;
-    }
-
-    /**
-     * Each hook runs in the write's transaction, which an exception rolls back.
-     *
-     * @param  TModel  $record
-     */
-    public function beforeCreate(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterCreate(Model $record): void {}
-
-    /** @param TModel $record The record with its changes, which it hasn't saved yet. */
-    public function beforeSave(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterSave(Model $record): void {}
-
-    /** @param TModel $record */
-    public function beforeDelete(Model $record): void {}
-
-    /** @param TModel $record */
-    public function afterDelete(Model $record): void {}
-
     /** @return class-string<TModel> */
     final public function model(): string
     {
         return $this->model;
+    }
+
+    /**
+     * The page of a manager that `recordSubNavigation()` lists.
+     *
+     * @param  TModel  $record
+     * @param  class-string<RelationManager<*, *>>  $manager
+     */
+    final public static function relationUrl(Model $record, string $manager): string
+    {
+        return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
     }
 
     /**
@@ -244,6 +228,11 @@ abstract class Resource
 
         // The tenant's condition comes last, past what `query()` can loosen.
         return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
+    }
+
+    final public function resolveInfolist(): ?Infolist
+    {
+        return $this->infolist(new Columns($this->model));
     }
 
     final public function resolveForm(): Form

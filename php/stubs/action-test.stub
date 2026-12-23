@@ -1,0 +1,21 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+class {{ class }} extends TestCase
+{
+    use InteractsWithPanels, RefreshDatabase;
+
+    public function test_it_runs_on_{{ subject }}(): void
+    {
+        ${{ records }} = {{ model }}::factory(){{ count }}->create();
+
+        $this->actingAs({{ user }}::factory()->create())
+            ->panel('{{ panel }}')
+            ->resource({{ resource }}::class)
+            ->{{ call }}({{ action }}::class, {{ selected }})
+            ->assertSaved();
+    }
+}

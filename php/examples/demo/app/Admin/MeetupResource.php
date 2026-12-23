@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\TestStream;
+use App\Admin\RelationManagers\MeetupIssues;
 use App\Enums\Audience;
 use App\Enums\Level;
 use App\Enums\MeetupKind;
@@ -21,9 +22,11 @@ use Halogen\Form\CheckboxList;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Fieldset;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
 use Halogen\Form\Group;
+use Halogen\Form\Hidden;
 use Halogen\Form\Select;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
@@ -167,6 +170,18 @@ final class MeetupResource extends Resource
                 ->reorderable()
                 ->default('vi'),
             CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->columns(2)->bulkToggleable(),
+            // The event page offers each deck under the name its speaker gave it.
+            FileUpload::make($meetup->slides)
+                ->disk('public')
+                ->directory('slides')
+                ->acceptedFileTypes('application/pdf')
+                ->maxSize(20_480)
+                ->storeFileNamesIn($meetup->slide_names)
+                ->downloadable()
+                ->openable()
+                ->helperText(__("The speakers' decks, after the meetup."))
+                ->columnSpanFull(),
+            Hidden::make($meetup->slide_names),
         ])->columns(2);
     }
 
@@ -201,6 +216,11 @@ final class MeetupResource extends Resource
     public function recordSubNavigation(): array
     {
         return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
+    public function relationManagers(): array
+    {
+        return [MeetupIssues::class];
     }
 
     private function nextMonth(): ReplicateAction

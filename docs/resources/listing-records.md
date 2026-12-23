@@ -13,21 +13,23 @@ filament: ListRecords
 
 ## Introduction
 
-The list is the page your team sees when they choose a resource in the sidebar. Use :rust[`table`]:go[`Table`] to choose its columns. For example, your team may want to search by order number and switch between pending and shipped orders.
+The list is the page your team sees when they choose a resource in the sidebar. Use :rust[`table`]:go[`Table`]:php[`table`] to choose its columns. For example, your team may want to search by order number and switch between pending and shipped orders.
 
-Use :rust[`tabs`]:go[`Tabs`] to put these choices above the table. Give each tab a filter except **All**, which shows every order the user may see:
+Use :rust[`tabs`]:go[`Tabs`]:php[`tabs`] to put these choices above the table. Give each tab a filter except **All**, which shows every order the user may see:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/3]{meta='title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three searchable order numbers."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/tabs/orders.go#resources/pages/3]{meta='title="admin/orders.go"'}
 
-Choosing **Pending** keeps the same columns and shows just the orders waiting for payment. If you need a different set of columns as well, you may give the resource a [lens](lenses.md).
+::include[../../php/examples/shop/docs/app/Pages/Tabs/OrderResource.php#resources/pages/3]{meta='title="app/Admin/OrderResource.php"'}
+
+Choosing **Pending** keeps the same columns and shows just the orders waiting for payment.:rust[ If you need a different set of columns as well, you may give the resource a [lens](lenses.md).]:go[ If you need a different set of columns as well, you may give the resource a [lens](lenses.md).]
 
 You may also choose which [columns](../tables/columns.md) to [search](../tables/searching.md) or show a count beside each [tab](../tables/tabs-and-saved-views.md).
 
 ## Adding actions to the header
 
-If an action applies to the list as a whole, your team shouldn't have to select a row. You may put it above the table using :rust[`index_header_actions`]:go[`IndexHeaderActions`] and :rust[`add_resource_action`]:go[`NewResourceAction`].
+If an action applies to the list as a whole, your team shouldn't have to select a row. You may put it above the table using :rust[`index_header_actions` and `add_resource_action`]:go[`IndexHeaderActions` and `NewResourceAction`]:php[`indexHeaderActions`].
 
 For example, an admin may want to cancel every order that has waited more than two weeks for payment:
 
@@ -35,7 +37,9 @@ For example, an admin may want to cancel every order that has waited more than t
 
 ::include[../../go/examples/shop/docs/resources/pages/actions/orders.go#resources/pages/1]{meta='title="admin/orders.go"'}
 
-The [action](../actions/index.md) checks who may run it and asks for confirmation. It starts with :rust[`scoped_query`]:go[`ScopedQuery`] so it only changes orders the current user can reach. The search box and selected tab don't narrow this query.
+::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#resources/pages/1]{meta='title="app/Policies/OrderPolicy.php"'}
+
+The [action](../actions/index.md) checks who may run it and asks for confirmation. It starts with :rust[`scoped_query`]:go[`ScopedQuery`]:php[`scopedQuery`] so it only changes orders the current user can reach. The search box and selected tab don't narrow this query.
 
 ### Keeping Import and Export
 
@@ -49,9 +53,15 @@ When you replace the header, use :rust[`add_import`]:go[`NewImportAction`] and :
 
 ### Choosing actions for a row or selection
 
-By default, each row's menu offers **Edit** and **Delete**. The toolbar offers **Delete** when someone selects records. You may replace these lists using :rust[`record_actions`]:go[`RecordActions`] and :rust[`toolbar_actions`]:go[`ToolbarActions`].
+By default, each row's menu offers **Edit** and **Delete**. The toolbar offers **Delete** when someone selects records. You may replace these lists using :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] and :rust[`toolbar_actions`]:go[`ToolbarActions`]:php[`toolbarActions`].
 
+:::rust
 For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
+:::
+
+:::go
+For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
+:::
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
 
@@ -69,13 +79,21 @@ Here the team can compare orders by status and revenue by week. Restrict each [w
 
 ## Explaining an empty list
 
-Before a store makes its first sale, you may want to tell the team when to expect an order. Use :rust[`empty_state_heading`]:go[`EmptyStateHeading`], :rust[`empty_state_description`]:go[`EmptyStateDescription`] and :rust[`empty_state_icon`]:go[`EmptyStateIcon`] to change the message and its icon:
+Before a store makes its first sale, you may want to tell the team when to expect an order. Use :rust[`empty_state_heading`]:go[`EmptyStateHeading`]:php[`emptyStateHeading`], :rust[`empty_state_description`]:go[`EmptyStateDescription`]:php[`emptyStateDescription`] and :rust[`empty_state_icon`]:go[`EmptyStateIcon`]:php[`emptyStateIcon`] to change the message and its icon:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/4]{meta='preview="An empty Orders list with a shopping cart, No orders yet and a message about checkout."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/emptystate/orders.go#resources/pages/4]
 
-If the user can do something to fill the list, use :rust[`empty_state_action`]:go[`EmptyStateAction`] to offer an action there. Register it in the list's header too. For example, an admin may sync the supplier's catalog:
+::include[../../php/examples/shop/docs/resources/listing-records.php#resources/pages/4]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
+If the user can do something to fill the list, use `empty_state_action` to offer an action there. Register it in the list's header too. For example, an admin may sync the supplier's catalog:
+:::
+
+:::go
+If the user can do something to fill the list, use `EmptyStateAction` to offer an action there. Register it in the list's header too. For example, an admin may sync the supplier's catalog:
+:::
 
 ::include[../../rust/examples/shop/docs/tables/src/layout/empty_state.rs#tables/layout/empty-state-2]{meta='title="src/admin/resources/products.rs"'}
 
@@ -93,25 +111,35 @@ To change the title, subheading or last breadcrumb, use [page headings](labels-a
 
 ## Creating and editing in modals [#simple-resources]
 
-If the form is short, you may want to keep the list in sight. Use :rust[`simple`]:go[`Simple`] to open Create and Edit in modals over the table:
+If the form is short, you may want to keep the list in sight. Use :rust[`simple`]:go[`Simple`]:php[`isSimple`] to open Create and Edit in modals over the table:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-1]{meta='title="src/admin/resources/categories.rs" preview="The Categories list with the actions menu open for Headphones, offering Edit and Delete."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/simple-resources/admin/categories.go#resources/pages/simple-resources-1]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/app/Pages/Simple/CategoryResource.php#resources/pages/simple-resources-1]{meta='title="app/Admin/CategoryResource.php"'}
+
 The modals have no page header actions. [Links to Create and Edit](labels-and-urls.md#linking) open the same modals. View keeps its own page.
 
-If validation fails, the modal stays open so the user can correct the fields. Saving refreshes the list. You may [replace the modal's save](lifecycle-hooks.md#replacing-writes) without changing how other edits are saved.
+If validation fails, the modal stays open so the user can correct the fields. Saving refreshes the list.:rust[ You may [replace the modal's save](lifecycle-hooks.md#replacing-writes) without changing how other edits are saved.]:go[ You may [replace the modal's save](lifecycle-hooks.md#replacing-writes) without changing how other edits are saved.]
 
 ### Sliding the form in from the side
 
-Use :rust[`slide_over`]:go[`SlideOver`] on the Edit action to open a side panel. You may set its width using :rust[`modal_width`]:go[`ModalWidth`]:
+Use :rust[`slide_over`]:go[`SlideOver`]:php[`slideOver`] on the Edit action to open a side panel. You may set its width using :rust[`modal_width`]:go[`ModalWidth`]:php[`modalWidth`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-2]{meta='title="src/admin/resources/categories.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/simple-resources/slide/categories.go#resources/pages/simple-resources-2]{meta='title="admin/categories.go"'}
 
-Use :rust[`without_create_another`]:go[`WithoutCreateAnother`] on the table to hide **Create & create another**:
+::include[../../php/examples/shop/docs/app/Pages/SlideOver/CategoryResource.php#resources/pages/simple-resources-2]{meta='title="app/Admin/CategoryResource.php"'}
+
+:::rust
+Use `without_create_another` on the table to hide **Create & create another**:
+:::
+
+:::go
+Use `WithoutCreateAnother` on the table to hide **Create & create another**:
+:::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-3]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -169,27 +197,27 @@ For a short list, you may give :rust[`options`]:go[`Options`] the values and lab
 
 These methods arrange the list and extend the resources on a panel.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| List | `table`, `tabs` | `Table`, `Tabs` | Define columns and switch between subsets. |
-| Header | `index_header_actions`, `add_resource_action` | `IndexHeaderActions`, `NewResourceAction` | Run an action without a record. |
-| Scope | `scoped_query` | `ScopedQuery` | Query the records this user can reach. |
-| Files | `add_import`, `add_export` | `NewImportAction`, `NewExportAction` | Keep the file actions in a custom header. |
-| Rows | `record_actions`, `toolbar_actions` | `RecordActions`, `ToolbarActions` | Choose row and bulk actions. |
-| Summaries | `header_widgets`, `footer_widgets`, `on` | `HeaderWidgets`, `FooterWidgets`, `On` | Put widgets above or below the list. |
-| Empty list | `empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action` | `EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction` | Explain an empty table and offer a header action. |
-| Width | `max_content_width` | `MaxContentWidth` | Override the panel's width. |
-| Modals | `simple`, `slide_over`, `modal_width` | `Simple`, `SlideOver`, `ModalWidth` | Create and edit over the list. |
-| Repeat entry | `without_create_another` | `WithoutCreateAnother` | Hide **Create & create another**. |
-| Registrations | `resources_with` | `ResourcesFunc` | Extend each resource on the panel. |
-| Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | Load values by route key. |
-| Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | Let users choose when the column appears. |
-| List action | `add_header_action`, `PanelResourceAction` | `AddHeaderAction`, `NewPanelResourceAction` | Act on a list. |
-| Record action | `add_record_action`, `add_record_header_action`, `PanelRecordAction` | `AddRecordAction`, `AddRecordHeaderAction`, `NewPanelRecordAction` | Act on a row or record page. |
-| Selection | `add_bulk_action`, `PanelBulkAction`, `atomic` | `AddBulkAction`, `NewPanelBulkAction`, `Atomic` | Check each record and optionally share a transaction. |
-| Permission | `ABILITY` | `Ability` | Choose the policy check. |
-| Feedback | `success_notification_title`, `failure_notification_title` | `SuccessNotificationTitle`, `FailureNotificationTitle` | Set the result messages. |
-| Filter | `add_filter`, `PanelFilter::new` | `AddFilter`, `NewPanelFilter` | Select matching primary keys. |
-| Text | `label`, `placeholder` | `Label`, `Placeholder` | Set column or filter text. |
-| Choices | `multiple`, `always_visible`, `promoted`, `options` | `Multiple`, `AlwaysVisible`, `Promoted`, `Options` | Allow several values, keep the control visible, put it beside the search or supply choices. |
-| Search | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | Search and resolve selected values. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| List | `table`, `tabs` | `Table`, `Tabs` | `table`, `tabs` | Define columns and switch between subsets. |
+| Header | `index_header_actions`, `add_resource_action` | `IndexHeaderActions`, `NewResourceAction` | `indexHeaderActions` | Run an action without a record. |
+| Scope | `scoped_query` | `ScopedQuery` | `scopedQuery` | Query the records this user can reach. |
+| Files | `add_import`, `add_export` | `NewImportAction`, `NewExportAction` | | Keep the file actions in a custom header. |
+| Rows | `record_actions`, `toolbar_actions` | `RecordActions`, `ToolbarActions` | `recordActions`, `toolbarActions` | Choose row and bulk actions. |
+| Summaries | `header_widgets`, `footer_widgets`, `on` | `HeaderWidgets`, `FooterWidgets`, `On` | | Put widgets above or below the list. |
+| Empty list | `empty_state_heading`, `empty_state_description`, `empty_state_icon`, `empty_state_action` | `EmptyStateHeading`, `EmptyStateDescription`, `EmptyStateIcon`, `EmptyStateAction` | `emptyStateHeading`, `emptyStateDescription`, `emptyStateIcon` | Explain an empty table and offer a header action. |
+| Width | `max_content_width` | `MaxContentWidth` | | Override the panel's width. |
+| Modals | `simple`, `slide_over`, `modal_width` | `Simple`, `SlideOver`, `ModalWidth` | `isSimple`, `slideOver`, `modalWidth` | Create and edit over the list. |
+| Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Hide **Create & create another**. |
+| Registrations | `resources_with` | `ResourcesFunc` | | Extend each resource on the panel. |
+| Column | `add_column`, `PanelColumn::new` | `AddColumn`, `NewPanelColumn` | | Load values by route key. |
+| Visibility | `toggleable`, `toggled_hidden_by_default` | `Toggleable`, `ToggleableHiddenByDefault` | | Let users choose when the column appears. |
+| List action | `add_header_action`, `PanelResourceAction` | `AddHeaderAction`, `NewPanelResourceAction` | | Act on a list. |
+| Record action | `add_record_action`, `add_record_header_action`, `PanelRecordAction` | `AddRecordAction`, `AddRecordHeaderAction`, `NewPanelRecordAction` | | Act on a row or record page. |
+| Selection | `add_bulk_action`, `PanelBulkAction`, `atomic` | `AddBulkAction`, `NewPanelBulkAction`, `Atomic` | | Check each record and optionally share a transaction. |
+| Permission | `ABILITY` | `Ability` | | Choose the policy check. |
+| Feedback | `success_notification_title`, `failure_notification_title` | `SuccessNotificationTitle`, `FailureNotificationTitle` | | Set the result messages. |
+| Filter | `add_filter`, `PanelFilter::new` | `AddFilter`, `NewPanelFilter` | | Select matching primary keys. |
+| Text | `label`, `placeholder` | `Label`, `Placeholder` | | Set column or filter text. |
+| Choices | `multiple`, `always_visible`, `promoted`, `options` | `Multiple`, `AlwaysVisible`, `Promoted`, `Options` | | Allow several values, keep the control visible, put it beside the search or supply choices. |
+| Search | `search_results_with`, `option_labels_with` | `SearchResultsFunc`, `OptionLabelsFunc` | | Search and resolve selected values. |

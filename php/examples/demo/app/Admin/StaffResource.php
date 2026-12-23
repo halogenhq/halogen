@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\RelationManagers\StaffBeats;
+use App\Admin\RelationManagers\StaffPosts;
+use App\Admin\RelationManagers\StaffReviews;
 use App\Enums\Role;
 use App\Models\User;
 use DateTimeZone;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Files\FileVisibility;
 use Halogen\Form\CheckboxList;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
@@ -21,6 +26,7 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
@@ -95,6 +101,15 @@ final class StaffResource extends Resource
                         ->placeholder(__("Hanoi, the newsroom's"))
                         ->helperText(__('The panel shows them times in this zone.'))
                         ->hiddenOn(Operation::Create),
+                    // A round portrait, which the staff page and the website crop alike. The website shows it, so its URL is public.
+                    FileUpload::make($user->avatar)
+                        ->avatar()
+                        ->circleCropper()
+                        ->disk('public')
+                        ->directory('avatars')
+                        ->visibility(FileVisibility::Public)
+                        ->maxSize(1_024)
+                        ->hiddenOn(Operation::Create),
                 ]),
                 // An invited colleague sets their own password.
                 Tab::make(__('Security'))->key('security')->icon(Icon::KeyRound)->hiddenOn(Operation::Create)->schema([
@@ -123,6 +138,8 @@ final class StaffResource extends Resource
     public function table(Columns $user): Table
     {
         return Table::make([
+            // The name beside it says who.
+            ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
             TextColumn::make($user->name)->sortable()->searchable(),
             TextColumn::make($user->email)->sortable()->searchable()->toggleable(),
             TextColumn::make($user->role)->badge()->labels(Role::options()),
@@ -147,6 +164,11 @@ final class StaffResource extends Resource
     public function recordSubNavigation(): array
     {
         return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
+    public function relationManagers(): array
+    {
+        return [StaffPosts::class, StaffReviews::class, StaffBeats::class];
     }
 
     /**
