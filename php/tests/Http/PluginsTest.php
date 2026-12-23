@@ -113,11 +113,12 @@ it("loads what a plugin brings under the panel's policy, from a CDN too", functi
     $content = (string) $page->getContent();
     $policy = (string) $page->headers->get('Content-Security-Policy');
     preg_match("/'nonce-([^']+)'/", $policy, $nonce);
+    $held = $nonce[1] ?? '';
     preg_match_all('/<(?:script|style)\b[^>]*>|<link rel="modulepreload"[^>]*>/', $content, $run);
     preg_match_all('/<link rel="stylesheet" href="([^"]+)"/', $content, $sheets);
     $origin = $cdn ?? 'http://localhost';
 
-    expect($run[0])->not->toBeEmpty()->and(array_filter($run[0], fn (string $tag): bool => ! str_contains($tag, 'type="application/json"') && ! str_contains($tag, "nonce=\"{$nonce[1]}\"")))->toBe([])
+    expect($run[0])->not->toBeEmpty()->and(array_filter($run[0], fn (string $tag): bool => ! str_contains($tag, 'type="application/json"') && ! str_contains($tag, "nonce=\"{$held}\"")))->toBe([])
         ->and($sheets[1])->toContain("{$origin}/vendor/redirects/redirects.css?id=".hash_file('xxh64', dirname(__DIR__).'/Fixtures/Plugins/dist/redirects.css'))
         ->and(array_filter($sheets[1], fn (string $url): bool => ! str_starts_with($url, '/') && ! str_starts_with($url, "{$origin}/")))->toBe([]);
     if ($cdn !== null) {
