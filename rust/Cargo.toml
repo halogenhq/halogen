@@ -1,7 +1,11 @@
 [workspace]
 resolver = "3"
 members = [
-    "halogen*",
+    # By name: Dependabot reads `halogen*` as the directories inside `halogen`.
+    "halogen",
+    "halogen-macros",
+    "halogen-react",
+    "halogen-schema",
     "examples/demo",
     "examples/demo/plugins/*",
     "examples/demo/themes/*",

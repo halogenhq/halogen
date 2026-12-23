@@ -7,8 +7,12 @@ namespace Halogen;
 use Closure;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\Form\MorphKey;
+use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
+use Halogen\Schema\Operation;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
@@ -17,6 +21,7 @@ use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -152,7 +157,12 @@ final class Declarations
     {
         $owner = $resource->isScopedToTenant() ? $resource->resolveTenantOwnershipRelationship()?->name() : null;
         $holder = $owner === null ? null : (new ($resource->model()))->{$owner}();
-        if ($holder instanceof BelongsTo && $holder->getRelated()::class === $this->tenants && $holder->getForeignKeyName() === $field->name()) {
+        $name = match (true) {
+            $holder instanceof BelongsTo && $holder->getRelated()::class === $this->tenants => $holder->getForeignKeyName(),
+            $holder instanceof BelongsToMany => $owner,
+            default => null,
+        };
+        if ($name === $field->name()) {
             $this->problems[] = "{$at} writes the record's tenant, which the panel takes from the URL. Remove the field.";
         }
     }
@@ -172,8 +182,12 @@ final class Declarations
 
             return;
         }
+        $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && $this->isNamed($item)));
         foreach ($items as $item) {
-            $this->item($resource, $at.': '.class_basename($item), $item);
+            $this->item($resource, $at.': '.($item instanceof MorphKey ? 'MorphToSelect' : class_basename($item)), $item);
+            if ($item instanceof Select && array_diff($item->parentsOfOptions(), $names) !== []) {
+                $this->problems[] = "{$at}: Select [{$item->name()}] finds its options from [".implode('], [', array_diff($item->parentsOfOptions(), $names)).'], which the form has no field of.';
+            }
         }
     }
 
@@ -220,16 +234,21 @@ final class Declarations
                 return;
             }
             $isToOne = is_a($type, BelongsTo::class, true) && ! is_a($type, MorphTo::class, true);
-            if (! $isToOne && ($item instanceof Select || $item instanceof SelectFilter)) {
-                $this->problems[] = "{$at} needs a BelongsTo relation, and {$relation}() is a ".class_basename($type).'.';
+            $needed = match (true) {
+                $item instanceof ChoosesRecords && $item->link() !== null => BelongsToMany::class,
+                $item instanceof Field || $item instanceof SelectFilter => BelongsTo::class,
+                default => null,
+            };
+            if ($needed === BelongsTo::class && ! $isToOne || $needed === BelongsToMany::class && ! is_a($type, BelongsToMany::class, true)) {
+                $this->problems[] = "{$at} needs a ".class_basename($needed)." relation, and {$relation}() is a ".class_basename($type).'.';
 
                 return;
             }
             $related = $model->{$relation}();
             assert($related instanceof Relation);
             $holder = $related->getRelated();
-            if (! $item instanceof Column && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
-                $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
+            if (! $item instanceof Column && $this->resourceOf($holder::class) === null) {
+                $this->problems[] = $this->unlisted($at, $holder::class);
             }
             if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a($type, HasOne::class, true) && ! is_a($type, MorphOne::class, true)) {
                 $this->problems[] = "{$at} can't be sortable(), since {$relation}() is a ".class_basename($type).'.';
@@ -246,6 +265,12 @@ final class Declarations
         if ($item instanceof Field && count($this->problems) === $before) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
             $this->nullability($at, $model, $item);
+            foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
+                if ($item instanceof MorphKey && $this->resourceOf($offered->model) === null) {
+                    $this->problems[] = $this->unlisted($at, $offered->model);
+                }
+                $this->offered($at, $resource, $offered);
+            }
         }
         if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
             $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
@@ -264,6 +289,88 @@ final class Declarations
                 $this->problems[] = "{$at} asks for the ability [{$item->ability}], which ".$policy::class.' lacks.';
             }
         }
+    }
+
+    /** @param Resource<*> $resource */
+    private function offered(string $at, Resource $resource, OfferedRecords $offered): void
+    {
+        $related = $this->resourceOf($offered->model);
+        if ($related === null) {
+            return;
+        }
+        $model = new ($offered->model);
+        $settings = $offered->settings;
+        $this->column("{$at}, by [{$offered->title}]", $model, $offered->title, [ValueKind::Text]);
+        if ($offered->parent !== null) {
+            $this->column("{$at}, nested by [{$offered->parent}]", $model, $offered->parent, [ValueKind::Text, ValueKind::Number]);
+        }
+        foreach ($settings->searched as $column) {
+            if ($column->holder()::class !== $offered->model) {
+                $this->problems[] = "{$at} searches [{$column->name()}] of ".$column->holder()::class.", and it offers records of {$offered->model}.";
+
+                continue;
+            }
+            $this->column("{$at}, searched by [{$column->name()}]", $model, $column->name(), ValueKind::cases());
+        }
+        foreach ([$offered->title, ...array_map(fn ($column): string => $column->name(), $settings->searched)] as $name) {
+            if (in_array($name, $model->getHidden(), true)) {
+                $this->problems[] = "{$at} would tell what {$offered->model} hides, its [{$name}].";
+            }
+        }
+        if ($settings->ignoresRecord && $offered->model !== $resource->model()) {
+            $this->problems[] = "{$at} offers records of {$offered->model}, which the form doesn't edit: drop `ignoreRecord()`.";
+        }
+        if ($settings->createForm !== null) {
+            $this->createForm("{$at}: createOptionFormUsing()", $related, $offered);
+        }
+    }
+
+    /** @param Resource<*> $related */
+    private function createForm(string $at, Resource $related, OfferedRecords $offered): void
+    {
+        $form = $offered->createForm();
+        if ($form === null) {
+            $this->problems[] = "{$at} returns no Form.";
+
+            return;
+        }
+        $own = [];
+        foreach ($related->resolveForm()->fields as $field) {
+            $own[$field->name()] = $field;
+        }
+        $names = array_map(fn (Field $field): string => $field->name(), $form->fields);
+        $unknown = array_diff($names, array_keys($own));
+        $missing = array_diff(array_keys(array_filter($own, fn (Field $field): bool => $field->requiresOn(Operation::Create) && $field->writesOn(Operation::Create) && $field->defaults() === [])), $names);
+        if ($unknown !== []) {
+            $this->problems[] = "{$at} has [".implode('], [', $unknown).'], which '.$related::class."'s own form lacks.";
+        }
+        if ($missing !== []) {
+            $this->problems[] = "{$at} leaves out [".implode('], [', $missing).'], which '.$related::class.' requires.';
+        }
+        foreach ($form->fields as $field) {
+            $this->item($related, "{$at}: ".class_basename($field), $field);
+        }
+    }
+
+    /**
+     * @param  class-string<Model>  $model
+     * @return Resource<*>|null
+     */
+    private function resourceOf(string $model): ?Resource
+    {
+        return array_find($this->resources, fn (Resource $resource): bool => $resource->model() === $model);
+    }
+
+    /** @param class-string<Model> $model */
+    private function unlisted(string $at, string $model): string
+    {
+        return "{$at}: the panel has no resource of {$model}, whose query and policy say which records it offers.";
+    }
+
+    // A field of a relation that the model lacks, or of another kind, can't tell its name.
+    private function isNamed(Field $field): bool
+    {
+        return ! $field->column instanceof RelatedColumn || is_a($field->column->relationType() ?? '', BelongsTo::class, true);
     }
 
     /** @param list<ValueKind> $accepted */

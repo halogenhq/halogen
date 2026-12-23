@@ -13,6 +13,6 @@ final class NewsroomPanelProvider extends PanelProvider
     public function panel(): Panel
     {
         return Panel::make('newsroom')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
-            ->resources([ArticleResource::class, IssueResource::class, TagResource::class, VenueResource::class, StaffResource::class]);
+            ->resources([ArticleResource::class, IssueResource::class, TagResource::class, VenueResource::class, StaffResource::class, SeriesResource::class]);
     }
 }

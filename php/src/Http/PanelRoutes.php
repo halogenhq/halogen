@@ -11,8 +11,10 @@ use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\ResourceController;
+use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\EncryptCookies;
@@ -121,6 +123,11 @@ final readonly class PanelRoutes
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+            'option-form' => $router->get("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'create']),
+            'option-form.store' => $router->post("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'store']),
+            'option-form.edit' => $router->get("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'edit']),
+            'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update']),
+            'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
         ];

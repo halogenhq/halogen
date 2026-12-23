@@ -6,6 +6,7 @@ namespace Halogen\Eloquent;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 
 /**
@@ -50,10 +51,19 @@ final readonly class RelatedColumn
     /** @internal The model that has the column. */
     public function holder(): Model
     {
-        $relation = (new $this->model)->{$this->relation}();
-        assert($relation instanceof EloquentRelation);
+        return $this->loader()->getRelated();
+    }
 
-        return $relation->getRelated();
+    /** @internal The related model's column that a foreign key or a join table holds. */
+    public function keyName(): string
+    {
+        $relation = $this->loader();
+
+        return match (true) {
+            $relation instanceof BelongsTo => $relation->getOwnerKeyName(),
+            $relation instanceof BelongsToMany => $relation->getRelatedKeyName(),
+            default => $relation->getRelated()->getKeyName(),
+        };
     }
 
     /**
@@ -63,8 +73,17 @@ final readonly class RelatedColumn
      */
     public function belongsTo(): BelongsTo
     {
-        $relation = (new $this->model)->{$this->relation}();
+        $relation = $this->loader();
         assert($relation instanceof BelongsTo);
+
+        return $relation;
+    }
+
+    /** @return EloquentRelation<*, *, *> */
+    private function loader(): EloquentRelation
+    {
+        $relation = (new $this->model)->{$this->relation}();
+        assert($relation instanceof EloquentRelation);
 
         return $relation;
     }

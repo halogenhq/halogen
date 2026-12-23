@@ -11,6 +11,7 @@ use Halogen\Form\DateTimePicker;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
+use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Schema\Operation;
 use Halogen\Table\IconColumn;
@@ -38,7 +39,7 @@ final class ResourceBody
     private const array UNWRITTEN = ['created_at', 'updated_at', 'deleted_at', 'remember_token', 'email_verified_at'];
 
     private const array NAMED = [
-        DateTimePicker::class, IconColumn::class, Operation::class, Select::class, SelectFilter::class, TernaryFilter::class, Textarea::class, TextColumn::class, TextInput::class, Toggle::class,
+        DateTimePicker::class, IconColumn::class, Operation::class, Select::class, SelectFilter::class, TernaryFilter::class, Textarea::class, TextColumn::class, TextInput::class, TimePicker::class, Toggle::class,
     ];
 
     private const array TITLES = ['name', 'title'];
@@ -193,10 +194,9 @@ final class ResourceBody
     {
         $name = $column['name'];
         if ($cast !== null && is_a($cast, BackedEnum::class, true)) {
-            $this->skipped[] = "[{$name}] is left out of the form: no field offers the cases of an enum.";
             $this->filters[] = $this->call(SelectFilter::class, $at, 'enum');
 
-            return [null, $this->call(TextColumn::class, $at).'->badge()->sortable()'];
+            return [$this->call(Select::class, $at, 'enum').($column['nullable'] ? '->nullable()' : ''), $this->call(TextColumn::class, $at).'->badge()->sortable()'];
         }
         if ($cast !== null && Str::startsWith($cast, 'encrypted')) {
             $this->skip($name, 'the model encrypts it');
@@ -204,6 +204,9 @@ final class ResourceBody
             return [null, null];
         }
         $kind = $cast === null ? ValueKind::ofColumn($column) : ValueKind::ofCast($cast);
+        if ($cast === null && strtolower($column['type_name']) === 'time') {
+            return [$this->call(TimePicker::class, $at), $this->call(TextColumn::class, $at).'->sortable()'];
+        }
         // Uncast, the driver gives a time as text and a boolean as a number.
         if ($cast === null && ($kind === ValueKind::Boolean || $kind === ValueKind::Date)) {
             $needed = match (true) {

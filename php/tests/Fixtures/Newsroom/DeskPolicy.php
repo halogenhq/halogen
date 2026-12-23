@@ -11,7 +11,12 @@ final class DeskPolicy
 {
     public function viewAny(Editor $user): bool
     {
-        return true;
+        return $user->role !== 'stringer';
+    }
+
+    public function annotate(Editor $user): bool
+    {
+        return $user->role === 'chief';
     }
 
     public function create(Editor $user): Response

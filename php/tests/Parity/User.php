@@ -7,9 +7,11 @@ namespace Halogen\Tests\Parity;
 use Illuminate\Database\Eloquent\Model;
 
 /**
+ * @property string $name
  * @property string $email
  * @property string|null $phone
  * @property string|null $website
+ * @property int|null $mentor_id
  * @property string $password
  */
 final class User extends Model

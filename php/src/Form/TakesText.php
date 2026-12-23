@@ -7,21 +7,13 @@ namespace Halogen\Form;
 /** @internal */
 trait TakesText
 {
-    private ?int $maxLength = null;
+    use TakesNull;
 
-    private bool $isNullable = false;
+    private ?int $maxLength = null;
 
     public function maxLength(int $length): static
     {
         $this->maxLength = $length;
-
-        return $this;
-    }
-
-    /** Writes null for a blank value, where the column takes it. A text column holds an empty text otherwise. */
-    public function nullable(): static
-    {
-        $this->isNullable = true;
 
         return $this;
     }
