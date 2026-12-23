@@ -41,6 +41,7 @@ use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
+use Halogen\Table\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -63,6 +64,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         if ($resource instanceof PageResource) {
             $asked = $resource->abilityFor($ability);
             $record = $resource->parentRecord();
@@ -124,6 +126,18 @@ final readonly class ResourceAccess
     public function authorize(Resource $resource, string $ability, ?Model $record = null): void
     {
         $this->inspect($resource, $ability, $record)->authorize();
+    }
+
+    /**
+     * The resource's table, without what changes a record for a user whom it is read-only for.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function table(Resource $resource): Table
+    {
+        $table = $resource->resolveTable();
+
+        return $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
     }
 
     /**
@@ -209,6 +223,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function takesRecord(Resource $resource, string $ability): bool
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         $policy = $this->gate->getPolicyFor($resource instanceof PageResource ? $resource->abilityModel() ?? $resource->model() : $resource->model());
 
         return is_object($policy) && method_exists($policy, $ability)
@@ -229,6 +244,10 @@ final readonly class ResourceAccess
      */
     private static function subject(Resource $resource, ?Model $record): Model|string|array
     {
+        if ($resource instanceof SourceResource) {
+            return $resource->page->abilityModel() ?? [];
+        }
+
         return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
     }
 

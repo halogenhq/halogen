@@ -78,6 +78,7 @@ final readonly class PanelDefinition
         public GlobalSearchSettings $globalSearch,
         public ?ActivityLogSettings $activityLog,
         public array $widgets,
+        public bool $savesViews,
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,

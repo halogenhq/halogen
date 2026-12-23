@@ -36,18 +36,18 @@ use LogicException;
  */
 final readonly class ResourceActions
 {
-    public function __construct(private Container $container) {}
+    public function __construct(private Container $container, private ResourceAccess $access) {}
 
     /** @param \Halogen\Resource<*> $resource */
     public function ofRows(Resource $resource): BoundActions
     {
-        return BoundActions::of($resource->resolveTable()->recordActions, $resource->model(), $this->container);
+        return BoundActions::of($this->access->table($resource)->recordActions, $resource->model(), $this->container);
     }
 
     /** @param \Halogen\Resource<*> $resource */
     public function ofToolbar(Resource $resource): BoundActions
     {
-        return BoundActions::of($resource->resolveTable()->toolbarActions, $resource->model(), $this->container);
+        return BoundActions::of($this->access->table($resource)->toolbarActions, $resource->model(), $this->container);
     }
 
     /** @param \Halogen\Resource<*> $resource */

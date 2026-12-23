@@ -78,7 +78,7 @@ final readonly class OptionFormController
 
     public function store(Request $request, OptionSave $save): Response
     {
-        $attributes = $this->form->validate($request, $save->related, null, $save->offered->createForm());
+        $attributes = $this->form->validate($request->all(), $save->related, null, $save->offered->createForm());
 
         return $this->choose($save, $this->writer->create($save->related, $attributes, $save->offered->createForm()));
     }
@@ -110,7 +110,7 @@ final readonly class OptionFormController
     {
         $record = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            return $this->choose($save, $this->writer->update($save->related, $record, $request));
+            return $this->choose($save, $this->writer->update($save->related, $record, $request->all()));
         } catch (StaleRecord $stale) {
             throw new ConflictHttpException($stale->getMessage(), $stale);
         }

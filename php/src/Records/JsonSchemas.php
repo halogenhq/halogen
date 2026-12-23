@@ -233,6 +233,7 @@ final class JsonSchemas
             $type === null => [],
             is_a($type, BackedEnum::class, true) => ['enum' => array_map(fn (BackedEnum $case): int|string => $case->value, $type::cases())],
             is_a($type, DateTimeInterface::class, true) => ['type' => 'string', 'format' => 'date-time'],
+            is_a($type, Input::class, true) => self::ofInput($type),
             $type !== stdClass::class && class_exists($type) => self::ofClass($type),
             default => match ($type) {
                 'int' => ['type' => 'integer'],

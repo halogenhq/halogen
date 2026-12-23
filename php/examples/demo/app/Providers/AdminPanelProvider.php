@@ -119,6 +119,7 @@ final class AdminPanelProvider extends PanelProvider
             ->api(Api::make())
             ->mcp(Mcp::make()->action(PurgeCache::class))
             ->databaseNotifications()
+            ->savedViews()
             ->broadcasting()
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.

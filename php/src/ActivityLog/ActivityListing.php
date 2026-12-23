@@ -22,6 +22,7 @@ use Halogen\Schema\ActivityOriginKind;
 use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
+use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\HasTenants;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -82,7 +83,7 @@ final class ActivityListing
         $asked = ListQuery::read($request, $table);
         $query = $this->reader->query()->where(fn (Builder $query) => $query->whereNull('resource')->orWhereIn('resource', array_map(strval(...), array_keys($this->places))));
         foreach ($table->filters as $filter) {
-            if (isset($asked->filters[$filter->name])) {
+            if ($filter instanceof ValueFilter && isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
             }
         }
@@ -293,6 +294,9 @@ final class ActivityListing
         $events = [];
         foreach (LoggedEvent::cases() as $event) {
             $events[$event->value] = Catalog::current()->message("activity.event.{$event->value}");
+        }
+        if (array_any($this->places, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->ownTable()->position !== null)) {
+            $events['reorder'] = $this->reader->ran('reorder', null);
         }
         foreach ($this->actions as $actions) {
             foreach ($actions as $name => $action) {

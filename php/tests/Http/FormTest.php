@@ -13,7 +13,6 @@ use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Fixtures\Models\Member;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -139,7 +138,7 @@ it('leaves the column to its own default on a create that may not write the fiel
         }
     };
 
-    expect(app(RecordForm::class)->validate(Request::create('/', 'POST', ['plan' => 'max']), $resource, null))->toBe(['handle' => 'ada']);
+    expect(app(RecordForm::class)->validate(['plan' => 'max'], $resource, null))->toBe(['handle' => 'ada']);
 });
 
 it('refuses a form whose conditions never settle', function () {
@@ -159,6 +158,6 @@ it('refuses a form whose conditions never settle', function () {
         }
     };
 
-    expect(fn () => app(RecordForm::class)->validate(Request::create('/', 'POST', ['quote' => 'Hello']), $resource, null))
+    expect(fn () => app(RecordForm::class)->validate(['quote' => 'Hello'], $resource, null))
         ->toThrow(ValidationException::class, "The quote field's expressions never settle.");
 });

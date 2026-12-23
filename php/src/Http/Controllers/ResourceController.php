@@ -19,10 +19,13 @@ use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\FormChoices;
+use Halogen\Http\LazyValues;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
+use Halogen\Http\ListViews;
 use Halogen\Http\MemberRecord;
+use Halogen\Http\OptionalMerge;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
@@ -57,7 +60,12 @@ use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordNavigation;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\SavedViews;
+use Halogen\Schema\SearchMode;
+use Halogen\Table\Column;
+use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Widgets\Context;
@@ -69,7 +77,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\DeferProp;
 use Inertia\Inertia;
+use Inertia\MergeProp;
 use Inertia\OnceProp;
 use Inertia\OptionalProp;
 use Inertia\Response as InertiaResponse;
@@ -105,6 +115,7 @@ final readonly class ResourceController
         private RecordEntries $entries,
         private PanelNavigation $navigation,
         private RelatedItems $items,
+        private ListViews $views,
         private LivePages $live,
         private DiscussionAccess $discussions,
         private DiscussionProp $discussion,
@@ -114,12 +125,23 @@ final readonly class ResourceController
         $this->resource = $resources->get($resource);
     }
 
-    public function index(Request $request): InertiaResponse
+    public function index(Request $request): InertiaResponse|RedirectResponse
     {
         $this->access->authorize($this->resource, 'viewAny');
         $table = $this->tables->of($this->resource);
+        $opening = $request->query->all() === [] && ! $request->headers->has(Header::PARTIAL_COMPONENT) && $this->views->isKept($table) ? $this->views->opening($this->resource, $table) : null;
+        if ($opening !== null) {
+            return redirect()->to("{$this->resources->url($this->resource, 'index')}?{$opening}");
+        }
         $toolbar = $this->actions->ofToolbar($this->resource);
-        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
+        $scrolls = $table->declared->pagination === Pagination::Scroll;
+        // A full visit shows the list, whatever row the last write named.
+        $row = $scrolls && $request->headers->has(Header::PARTIAL_COMPONENT) ? ListQuery::text($request->query('row')) : null;
+        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar, row: $row);
+        $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
+        // The next page's join those above them.
+        $ofRows = fn (Closure $prop): Closure|DeferProp|MergeProp => $scrolls ? Inertia::merge($prop) : $read($prop);
+        $isLazy = LazyValues::columns($table) !== [];
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
         // A nested list is a page of its parent.
@@ -136,20 +158,26 @@ final readonly class ResourceController
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)),
             ...$this->heading(),
-            'records' => $list->records(...),
-            'query' => $list->query(...),
-            'can' => $list->can(...),
-            'recordActions' => $list->actions(...),
-            'recordIconNodes' => $list->iconNodes(...),
-            'bulkActions' => $list->bulkActions(...),
-            'recordVersions' => $list->versions(...),
-            'pageSummaries' => null,
-            'allSummaries' => null,
+            'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
+            ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
+            ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
+            'groups' => $ofRows($list->groups(...)),
+            ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
+            ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
+            'query' => $read($list->query(...)),
+            'can' => $ofRows($list->can(...)),
+            'recordActions' => $ofRows($list->actions(...)),
+            'recordIconNodes' => $ofRows($list->iconNodes(...)),
+            ...($table->declared->recordUrl === null ? [] : ['recordUrls' => $ofRows($list->urls(...))]),
+            'bulkActions' => $ofRows($list->bulkActions(...)),
+            'recordVersions' => $ofRows($list->versions(...)),
+            'pageSummaries' => $table->declared->isClientSide ? null : $read($list->pageSummaries(...)),
+            'allSummaries' => ! $table->declared->isClientSide && array_any($table->columns, fn (Column $column): bool => $column->summarizers !== []) ? Inertia::defer($list->allSummaries(...), 'summaries') : null,
             'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,
             'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
                 ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))
                 : null,
-            'savedViews' => null,
+            'savedViews' => $this->views->isKept($table) ? fn (): SavedViews => $this->views->shown($this->resource, $table) : null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
         ]));
     }
@@ -183,7 +211,7 @@ final readonly class ResourceController
 
     public function store(Request $request, RecordSave $save): Response
     {
-        $record = $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record));
+        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record));
         $this->saved->created($this->resource, $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
@@ -259,7 +287,7 @@ final readonly class ResourceController
         $found = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
             $edit = $this->resource->isSimple() ? ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null : null;
-            $saved = $this->writer->update($this->resource, $found, $request, write: $edit?->write);
+            $saved = $this->writer->update($this->resource, $found, $request->all(), write: $edit?->write);
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

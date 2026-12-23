@@ -36,6 +36,7 @@ final class InputClass
             $type === null => null,
             is_a($type, DateTimeInterface::class, true) => 'datetime',
             is_a($type, BackedEnum::class, true) => $type,
+            is_a($type, Input::class, true) => 'array',
             default => ['string' => 'string', 'int' => 'integer', 'float' => 'float', 'bool' => 'boolean', 'array' => 'array'][$type] ?? null,
         };
     }
@@ -116,6 +117,7 @@ final class InputClass
         return match (true) {
             $value instanceof BackedEnum => $value->value,
             $value instanceof DateTimeInterface => Date::instance($value)->toJSON(),
+            $value instanceof Input => self::values($value),
             default => $value,
         };
     }
@@ -186,6 +188,7 @@ final class InputClass
         return match (true) {
             $type === null, $type === 'mixed' => true,
             is_a($type, DateTimeInterface::class, true) => is_string($value) && strtotime($value) !== false,
+            is_a($type, Input::class, true) => is_array($value) && self::decode($type, $value) !== null,
             is_a($type, BackedEnum::class, true) => is_scalar($value) && array_any($type::cases(), fn (BackedEnum $case): bool => $case->value === $value),
             default => match ($type) {
                 'int' => is_int($value),
@@ -256,8 +259,12 @@ final class InputClass
         return $type instanceof ReflectionNamedType ? $type->getName() : null;
     }
 
-    private static function cast(mixed $value, ?string $type): mixed
+    public static function cast(mixed $value, ?string $type): mixed
     {
+        if ($type !== null && is_a($type, Input::class, true) && is_array($value)) {
+            /** @var array<string, mixed> $value */
+            return self::make($type, $value);
+        }
         if ($type !== null && is_a($type, DateTimeInterface::class, true) && ($value instanceof DateTimeInterface || is_string($value))) {
             $date = $value instanceof DateTimeInterface ? $value : Date::parse($value);
 

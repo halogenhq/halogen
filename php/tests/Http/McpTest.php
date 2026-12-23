@@ -166,9 +166,12 @@ it('leaves a token in the tenants that it names', function () {
 
 it('goes on from a page with the cursor that its caller got', function () {
     $desk = new Desk;
-    Article::query()->create(['issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id, 'title' => 'Closures']);
+    foreach (['Closures', ...array_map(fn (int $number): string => "Borrowing {$number}", range(1, 9))] as $title) {
+        Article::query()->create(['issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id, 'title' => $title]);
+    }
     $token = WireTestCase::token($desk->ada);
-    $first = tool($token, 'list-records', ['resource' => 'articles', 'per_page' => 1, 'sort' => 'title'])->assertJsonPath('result.structuredContent.records.*.title', ['Borrowing']);
+    // The table offers no smaller page.
+    $first = tool($token, 'list-records', ['resource' => 'articles', 'per_page' => 1, 'sort' => 'title'])->assertJsonCount(10, 'result.structuredContent.records')->assertJsonPath('result.structuredContent.records.0.title', 'Borrowing');
     $next = ['resource' => 'articles', 'cursor' => $first->json('result.structuredContent.next')];
 
     tool($token, 'list-records', $next)->assertJsonPath('result.structuredContent.records.*.title', ['Closures']);

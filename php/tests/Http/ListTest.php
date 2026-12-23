@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Halogen\Http\ListRecords;
+use Halogen\Http\ListSearch;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\PanelTestCase;
@@ -57,7 +57,7 @@ it('searches every word in one of the searchable columns, and reads a wildcard a
 });
 
 it('splits a search into words and quoted phrases', function (string $search, array $terms) {
-    expect(ListRecords::terms($search))->toBe($terms);
+    expect(ListSearch::terms($search))->toBe($terms);
 })->with([
     [' rust  release ', ['rust', 'release']],
     ['"rust release" notes', ['rust release', 'notes']],

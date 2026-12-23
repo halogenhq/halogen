@@ -73,7 +73,7 @@ final readonly class ActivityRestoreController
             return $this->back($found, 'nothing', Status::Info);
         }
         try {
-            $writer->update($this->resource, $found, Request::create('/', 'PATCH', [...$values, 'version' => $version]), restoredFrom: $source->id);
+            $writer->update($this->resource, $found, [...$values, 'version' => $version], restoredFrom: $source->id);
         } catch (StaleRecord) {
             return $this->back($found, 'stale', Status::Danger);
         }
@@ -103,7 +103,7 @@ final readonly class ActivityRestoreController
      */
     private function changes(Model $found, array $values): array
     {
-        $after = (clone $found)->forceFill($this->form->validate(Request::create('/', 'PATCH', $values), $this->resource, $found));
+        $after = (clone $found)->forceFill($this->form->validate($values, $this->resource, $found));
 
         return $this->reader->projection($this->resource, $found)->changes($this->recorder->changes($this->resource, $found, $after));
     }

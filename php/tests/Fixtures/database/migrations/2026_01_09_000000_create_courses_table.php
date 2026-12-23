@@ -16,6 +16,8 @@ return new class extends Migration
             $table->string('cover')->nullable();
             $table->string('invite_code')->nullable();
             $table->boolean('secret')->default(false);
+            $table->unsignedInteger('position')->default(0);
+            $table->unsignedInteger('revision')->default(0);
             $table->timestamps();
             $table->softDeletes();
         });
@@ -27,6 +29,7 @@ return new class extends Migration
             $table->string('title');
             $table->string('handout')->nullable();
             $table->boolean('done')->default(false);
+            $table->unsignedInteger('position')->default(0);
             $table->timestamps();
             $table->unique(['course_id', 'slug']);
         });

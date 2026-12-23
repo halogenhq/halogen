@@ -40,11 +40,11 @@ use Halogen\Http\StaleRecord;
 use Halogen\ResourceWithoutPages;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Operation;
+use Halogen\Schema\RecordGroup;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Lens;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -86,7 +86,12 @@ final readonly class ProgramRecords
     {
         $listed = $this->listed($at, $asked, $list);
 
-        return [...$listed->pagination, 'data' => array_map(fn (array $row): object => (object) $row[1], $listed->rows)];
+        return [
+            ...$listed->pagination,
+            'data' => array_map(fn (array $row): object => (object) $row[1], $listed->rows),
+            ...($listed->groups === null ? [] : ['groups' => $listed->groups]),
+            ...($listed->summaries === null ? [] : ['summaries' => $listed->summaries]),
+        ];
     }
 
     /**
@@ -98,16 +103,40 @@ final readonly class ProgramRecords
     {
         $this->gate->authorize($at, ProgramOperation::ViewAny);
         [$at, $table, $query] = $this->asked($at, $asked, $list);
-        $page = new RecordList($at->resource, $table, $query, $this->access, $this->values, $this->states, BoundActions::none(), BoundActions::none());
+        $page = new RecordList($at->resource, $table, $query, $this->access, $this->values, $this->states, BoundActions::none(), BoundActions::none(), perPage: $query->perPage);
         $represent = $at->representation();
-        $records = $represent === null ? $page->models() : array_values(array_filter($page->models(), fn (Model $record): bool => $this->access->allows($at->resource, 'view', $record)));
+        $records = $represent === null ? $page->models() : array_filter($page->models(), fn (Model $record): bool => $this->access->allows($at->resource, 'view', $record));
         $shown = $represent === null ? $page->rows() : [];
         $rows = [];
         foreach ($records as $place => $record) {
             $rows[] = [$record, $represent === null ? $shown[$place]->attributes : $this->represented($at, $record, $represent)];
         }
+        $isSummed = in_array($asked['summaries'] ?? null, [true, 'true', '1'], true);
+        $groups = $page->groups($isSummed);
 
-        return new ListedPage($at, $table, $page->pagination(), $rows);
+        return new ListedPage($at, $table, $page->pagination(), $rows, $groups === null ? null : self::groupsOf($groups, array_keys($records)), $isSummed ? $page->tableSummaries() : null);
+    }
+
+    /**
+     * The groups of the rows that a page keeps.
+     *
+     * @param  list<RecordGroup>  $groups
+     * @param  list<int>  $places  Where the rows were on the page.
+     * @return list<RecordGroup>
+     */
+    private static function groupsOf(array $groups, array $places): array
+    {
+        $kept = [];
+        $start = 0;
+        foreach ($groups as $group) {
+            $count = count(array_filter($places, fn (int $at): bool => $at >= $group->start && $at < $group->start + $group->count));
+            if ($count > 0) {
+                $kept[] = new RecordGroup($count, $group->key, $start, $group->title, $group->summaries);
+                $start += $count;
+            }
+        }
+
+        return $kept;
     }
 
     /** What names the record to the program: its key where the program reads no title, or a representation leaves it out. */
@@ -132,7 +161,7 @@ final readonly class ProgramRecords
             $at = new Exposed($at->resource->through($lens), $at->access, $at->program);
         }
         $table = $this->tables->of($at->resource);
-        $table = $table->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, $at->tellsColumn(...)))));
+        $table = $table->asRows()->only(array_values(array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, $at->tellsColumn(...)))));
 
         return [$at, $table, ListQuery::ofProgram($asked, $table, $lens === null ? $list : "{$list}#{$lens->name}")];
     }
@@ -175,7 +204,7 @@ final readonly class ProgramRecords
         $at = $at->saving(null);
         $sent = $this->written($at, null, $sent);
 
-        return $this->writer->create($at->resource, $this->form->validate(self::request($sent), $at->resource, null));
+        return $this->writer->create($at->resource, $this->form->validate($sent, $at->resource, null));
     }
 
     /**
@@ -193,7 +222,7 @@ final readonly class ProgramRecords
         $at = $at->saving($record);
         $sent = $this->written($at, $record, $sent);
         try {
-            return $this->writer->update($at->resource, $record, self::request($version === null ? $sent : [...$sent, 'version' => $version]));
+            return $this->writer->update($at->resource, $record, $version === null ? $sent : [...$sent, 'version' => $version]);
         } catch (StaleRecord) {
             throw new StaleVersion($at, $this->find($at, self::key($record)));
         }
@@ -350,12 +379,6 @@ final readonly class ProgramRecords
                 array_map(fn (string $name): string => "`{$name}` isn't a field that this takes.", $unknown),
             ));
         }
-    }
-
-    /** @param array<string, mixed> $values */
-    private static function request(array $values): Request
-    {
-        return Request::create('/', 'POST', $values);
     }
 
     /**

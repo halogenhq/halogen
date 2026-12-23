@@ -25,6 +25,8 @@ use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
 use Halogen\Form\MarkdownEditor;
 use Halogen\Form\Select;
@@ -37,7 +39,12 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\MarkdownEditorTool;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\RecordActionsPosition;
+use Halogen\Schema\RecordClick;
+use Halogen\Schema\TableDensity;
+use Halogen\Table\Count;
 use Halogen\Table\DateFilter;
+use Halogen\Table\Group;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
@@ -147,12 +154,12 @@ final class CommentResource extends Resource implements HasNavigationBadge
     public function table(Columns $comment): Table
     {
         return Table::make([
-            TextColumn::make($comment->author_name)->label(__('Author'))->searchable()->description($comment->author_email),
-            TextColumn::make($comment->body)->searchable()->wrap()->lineClamp(2),
-            TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40),
-            TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors(CommentStatus::colors()),
-            // A narrow list leaves the room to the comment.
-            TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable()->visibleFrom(ContainerSize::FiveXl),
+            TextColumn::make($comment->author_name)->label(__('Author'))->searchable()->description($comment->author_email)->cardTitle(),
+            TextColumn::make($comment->body)->searchable()->markdown()->lineClamp(2)->grow()->cardDescription()->summarize(Count::make()->label(__('Comments'))),
+            TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40)->cardMeta(),
+            SelectColumn::enum($comment->status)->width('8rem')->cardMeta(),
+            // The groups name the day already, so a narrow list leaves the room to the comment.
+            TextColumn::make($comment->created_at)->label(__('Received'))->since()->dateTooltip()->sortable()->visibleFrom(ContainerSize::FiveXl)->cardMeta(),
         ])->filters([
             SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
             DateFilter::make($comment->created_at)->label(__('Received'))->time(),
@@ -174,14 +181,22 @@ final class CommentResource extends Resource implements HasNavigationBadge
                 ->badgeColor(Color::Danger),
         ])
             ->defaultSort($comment->created_at, SortDirection::Descending)
+            // The queue by the day that each comment came in, with how many of them the tab holds.
+            ->groups([Group::date($comment->created_at)->label(__('Received'))->descending()])
+            ->defaultGroup($comment->created_at)
             ->emptyStateHeading(__('No comments yet'))
             ->emptyStateDescription(__('Comments show here once a reader writes one.'))
             ->emptyStateIcon(Icon::MessageSquare)
             ->poll(30)
             ->pollingToggle()
-            ->cursorPaginate()
+            ->infiniteScroll()
             ->withoutSplitSearchTerms()
             ->maxSelectableRecords(500)
+            ->recordClick(RecordClick::Select)
+            ->expand(Infolist::make([TextEntry::make($comment->body)->label(__('Comment'))]))
+            ->expandSingle()
+            ->density(TableDensity::Comfortable)
+            ->recordColorUsing(fn (Comment $comment): ?Color => $comment->status === CommentStatus::Spam ? Color::Danger : null)
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->recordActions([
                 Approve::class,
