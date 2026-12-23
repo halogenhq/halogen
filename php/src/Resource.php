@@ -62,6 +62,12 @@ abstract class Resource
         return null;
     }
 
+    /** Whether the list creates and edits the records in a modal, and they have no pages of their own. */
+    public function isSimple(): bool
+    {
+        return false;
+    }
+
     /**
      * What holds each record's tenant, in a panel with tenants: a BelongsTo relation to the tenant, or to a record that a
      * tenant owns, or a BelongsToMany relation to the tenants. The panel writes it, so the form has no field of it.

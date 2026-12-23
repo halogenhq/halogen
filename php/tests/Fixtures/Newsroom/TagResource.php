@@ -18,6 +18,11 @@ class TagResource extends Resource
 {
     protected string $model = Tag::class;
 
+    public function isSimple(): bool
+    {
+        return true;
+    }
+
     public function tenantOwnershipRelationship(Columns $tag): Relation
     {
         return $tag->publication;

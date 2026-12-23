@@ -100,11 +100,18 @@ final class PanelResources
     /** @param \Halogen\Resource<Model> $resource */
     public function url(Resource $resource, string $verb, ?Model $record = null): string
     {
+        $key = $record?->getRouteKey();
+        // A simple resource's list opens the modal that its query names.
+        [$verb, $parameters] = match (true) {
+            $resource->isSimple() && $verb === 'create' => ['index', ['create' => 1]],
+            $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
+            default => [$verb, $key === null ? [] : ['record' => $key]],
+        };
         $tenant = $this->tenant->get();
 
         return route(
             "halogen.{$this->panel->id}.{$resource->slug()}.{$verb}",
-            [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...($record === null ? [] : ['record' => $record->getRouteKey()])],
+            [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters],
             absolute: false,
         );
     }

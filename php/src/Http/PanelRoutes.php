@@ -110,9 +110,11 @@ final readonly class PanelRoutes
         $slug = $resource->slug();
         $routes = [
             'index' => $router->get($slug, [ResourceController::class, 'index']),
-            'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
-            'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
-            'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
+            ...($resource->isSimple() ? [] : [
+                'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
+                'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
+                'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
+            ]),
             'store' => $router->post($slug, [ResourceController::class, 'store']),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
             'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),

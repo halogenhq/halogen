@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Closure;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
@@ -20,6 +21,7 @@ use Halogen\Schema\Action;
 use Halogen\Schema\Map;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
+use Halogen\Schema\RecordModal;
 use Halogen\Schema\Status;
 use Halogen\Table\Column;
 use Illuminate\Container\Attributes\RouteParameter;
@@ -29,6 +31,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\OnceProp;
+use Inertia\OptionalProp;
 use Inertia\Response as Page;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -74,6 +77,7 @@ final readonly class ResourceController
             'tabCounts' => null,
             'filters' => null,
             'savedViews' => null,
+            ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
         ]);
     }
 
@@ -99,6 +103,10 @@ final readonly class ResourceController
         }
         $record = $this->writer->create($this->resource, $attributes);
         $this->toast('resources.notifications.created', $record);
+        if ($this->resource->isSimple()) {
+            // The list's modal sent it, and creates another itself.
+            return redirect()->back(fallback: $this->url('index'));
+        }
 
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->savedUrl($record));
     }
@@ -148,6 +156,9 @@ final readonly class ResourceController
             return $this->back($this->url('edit', $found));
         }
         $this->toast('resources.notifications.saved', $saved);
+        if ($this->resource->isSimple()) {
+            return $this->back($this->url('index'));
+        }
 
         return redirect($this->savedUrl($saved), Response::HTTP_SEE_OTHER);
     }
@@ -162,6 +173,36 @@ final readonly class ResourceController
 
         // The list keeps its page, and the record's own page is gone.
         return parse_url(url()->previous(), PHP_URL_PATH) === parse_url($list, PHP_URL_PATH) ? $this->back($list) : redirect($list);
+    }
+
+    /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
+    private function recordModal(Request $request): Closure|OptionalProp
+    {
+        $key = $request->query('edit');
+        $modal = fn (): RecordModal => is_string($key) ? $this->editModal($key) : $this->createModal();
+
+        return is_string($key) || $request->query->has('create') ? $modal : Inertia::optional($modal);
+    }
+
+    private function createModal(): RecordModal
+    {
+        $this->access->authorize($this->resource, 'create');
+
+        return new RecordModal(downloadUrls: new Map, fileUrls: new Map, optionLabels: new Map);
+    }
+
+    private function editModal(string $key): RecordModal
+    {
+        $record = $this->find($key);
+        $this->access->authorize($this->resource, 'update', $record);
+        $fields = $this->form->fields($this->resource, $record);
+
+        return new RecordModal(
+            downloadUrls: new Map,
+            fileUrls: new Map,
+            optionLabels: $this->form->optionLabels($fields, $record),
+            record: $this->values->form($this->resource, $record, $fields),
+        );
     }
 
     private function find(string $key): Model
@@ -226,7 +267,7 @@ final readonly class ResourceController
         if ($title !== null) {
             $toast->body($title);
         }
-        if ($this->reaches($record) && $this->access->allows($this->resource, 'view', $record)) {
+        if (! $this->resource->isSimple() && $this->reaches($record) && $this->access->allows($this->resource, 'view', $record)) {
             $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->url('show', $record)));
         }
         $toast->send();
