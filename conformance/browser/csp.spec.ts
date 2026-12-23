@@ -9,7 +9,7 @@
 // its View page. It creates a category under the run's name.
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { cards, expect, navigation, openDashboard, records, runRowAction, signIn, test, toast } from './support';
+import { cards, expect, navigation, openDashboard, records, runPageAction, runRowAction, signIn, test, toast } from './support';
 
 type Violation = { directive: string; blocked: string; source: string; page: string };
 
@@ -116,7 +116,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await visit(page, '/admin/forge/posts');
     await page.getByRole('button', { name: /^Notifications/ }).click();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await runPageAction(page, 'Import');
     await expect(page.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
     await page.keyboard.press('Escape');
     await runRowAction(posts(page).filter({ has: page.getByText('Draft', { exact: true }) }).first(), 'Publish');

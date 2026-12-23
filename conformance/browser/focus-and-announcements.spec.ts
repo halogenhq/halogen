@@ -12,7 +12,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { words } from './forge';
-import { answers, audit, cellsOf, closing, expect, navigation, records, staff, test } from './support';
+import { answers, audit, cellsOf, closing, expect, navigation, records, runRowAction, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -169,19 +169,17 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
 
 test('modals hold the focus and the page behind them is inert', async ({ page }) => {
 
-    // A draft offers Publish in its row, where the table has the room, a dialog with a field, which Escape closes back to its trigger.
-    await page.setViewportSize({ width: 1920, height: 900 });
+    // A draft's menu offers Publish, a dialog with a field, which Escape closes back to the menu's trigger.
     await page.goto('/admin/forge/posts?search=in%20practice');
     const draft = records(page.getByRole('table', { name: 'Posts', exact: true }))
-        .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
+        .filter({ has: page.getByText('Draft', { exact: true }) })
         .first();
-    const publish = draft.getByRole('button', { name: 'Publish', exact: true });
-    await publish.click();
+    await runRowAction(draft, 'Publish');
     const confirmation = page.getByRole('dialog', { name: 'Publish' });
     await expectContained(page, confirmation, 'Publish modal');
     await page.keyboard.press('Escape');
     await confirmation.waitFor({ state: 'detached' });
-    await expect(publish, 'the focus returns to Publish').toBeFocused();
+    await expect(draft.getByRole('button', { name: 'Open actions' }), "the focus returns to the row's menu").toBeFocused();
 
     // Delete, an alert dialog in the row's menu.
     await draft.getByRole('button', { name: 'Open actions' }).click();

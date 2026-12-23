@@ -398,7 +398,13 @@ export const records = (table: Locator) =>
 // A row's cells in order, the one with the record's title, which heads the row, among them.
 export const cellsOf = (row: Locator | Page) => row.getByRole('cell').or(row.getByRole('rowheader'));
 
-// Runs a worded action of a table's row, which the row's menu holds where the table lacks the room for its words.
+// Runs an action of a list's header, whose menu holds it.
+export async function runPageAction(page: Page, name: string) {
+    await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
+// Runs an action of a table's row, from beside its menu where the table shows it there.
 export async function runRowAction(row: Locator, name: string) {
     const worded = row.getByRole('button', { name, exact: true });
     const menu = row.getByRole('button', { name: 'Open actions' });

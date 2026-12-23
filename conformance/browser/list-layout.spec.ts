@@ -6,7 +6,7 @@
 // under a formatted row limit (UX-074). It changes no data.
 import type { Locator } from '@playwright/test';
 
-import { cellsOf, expect, staff, test } from './support';
+import { cellsOf, expect, runPageAction, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -146,7 +146,7 @@ test.describe('on a phone', () => {
 
 test("the import's selects line up", async ({ page }) => {
     await page.goto('/admin/forge/posts');
-    await page.getByRole('button', { name: /^Import/ }).click();
+    await runPageAction(page, 'Import');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(/at most 10,000 rows/), 'the row limit in the locale’s digits').toBeVisible();
     // The label names the drop zone's browse button (54f6a94fb), which opens the picker.

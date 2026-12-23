@@ -46,11 +46,12 @@ async function dragOntoTitle(page: Page, from: Locator, to: Locator, title: stri
 test.describe('the desk', () => {
     test.use({ storageState: staff('admin') });
 
-    test('opens the board from the toolbar, drags a pitch to Draft and back, and finds it there after a reload', async ({
+    test('opens the board from Display, drags a pitch to Draft and back, and finds it there after a reload', async ({
         page,
     }) => {
         // Room for the dragged card below the drafts that other tests leave.
         await page.goto('/admin/forge/posts?per_page=50');
+        await page.getByRole('button', { name: 'Display', exact: true }).click();
         await page.getByRole('button', { name: 'Board', exact: true }).click();
         await expect(page).toHaveURL(/layout=board/);
 
