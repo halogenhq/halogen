@@ -38,6 +38,8 @@ final readonly class AccountSettings
         public ?Closure $onDeletion = null,
         public ?Closure $userName = null,
         public ?Closure $userAvatar = null,
+        public ?MultiFactorAuthentication $multiFactor = null,
+        public bool $hasPasskeyLogin = false,
     ) {}
 
     public function resetsPasswords(): bool

@@ -31,6 +31,7 @@ use Halogen\Form\Hidden;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 use Halogen\Notification;
@@ -78,6 +79,11 @@ final class SubscriberResource extends Resource
     public function navigationSort(): int
     {
         return 1;
+    }
+
+    public function globalSearch(Columns $subscriber): GlobalSearch
+    {
+        return GlobalSearch::make([$subscriber->email, $subscriber->first_name, $subscriber->last_name]);
     }
 
     public function form(Columns $subscriber): Form

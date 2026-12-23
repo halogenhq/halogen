@@ -9,7 +9,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
-use Halogen\Http\UserMenuPage;
+
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;
@@ -64,7 +64,7 @@ final readonly class PanelPages
     /** The page whose header has the action. The user menu has no page of its own. */
     public function ofPage(PageResource $page, string $action): ?string
     {
-        return $this->panel->renderer === null || $page->page instanceof UserMenuPage ? null : $this->resources->url($page, 'index', query: ['action' => $action], isAbsolute: true);
+        return $this->panel->renderer === null || $page->isPanelsOwn() ? null : $this->resources->url($page, 'index', query: ['action' => $action], isAbsolute: true);
     }
 
     /** @param array<BoundAction> $placed */

@@ -19,6 +19,11 @@ abstract class PanelProvider extends ServiceProvider
         if (! $this->app->routesAreCached()) {
             $routes->register($panel);
         }
+        $this->app->booted(function () use ($panel): void {
+            foreach ($panel->extensions->boot as $callback) {
+                $callback($panel->info());
+            }
+        });
         if ($panel->renderer !== null) {
             $this->publishes(
                 [$panel->renderer->directory => public_path("vendor/halogen-{$panel->renderer->id}")],

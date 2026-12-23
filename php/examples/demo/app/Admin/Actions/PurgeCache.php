@@ -7,18 +7,14 @@ namespace App\Admin\Actions;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\Input;
-use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
 use Halogen\Schema\Icon;
 use Illuminate\Support\Facades\Cache;
 
-/**
- * Starts a new generation of the website's page cache, which each cached page is keyed by, such as after a correction.
- *
- * @extends PageAction<NoInput>
- */
+/** Gives readers fresh pages, such as after a correction. */
 final class PurgeCache extends PageAction
 {
+    /** The website keys each cached page by its number, so the next one makes every page render afresh. */
     public const string GENERATION = 'website:pages:generation';
 
     public function ability(): string

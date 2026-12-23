@@ -57,13 +57,7 @@ final class ListRecords
     {
         $asked->tab?->apply($query);
         $search = $asked->search ?? '';
-        foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search]) as $term) {
-            $query->where(function (Builder $query) use ($resource, $table, $term): void {
-                foreach ($table->searched as $column) {
-                    self::orContains($resource, $query, $column, $term);
-                }
-            });
-        }
+        self::searching($resource, $query, $table->searched, $table->declared->splitsSearch ? self::terms($search) : array_filter([$search]));
         foreach ($table->filters as $filter) {
             if (isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
@@ -220,6 +214,28 @@ final class ListRecords
             array_map(fn (Tab $tab): string => $tab->name, $tabs),
             array_map(fn (int $at): int => (int) (is_numeric($row["tab_{$at}"] ?? null) ? $row["tab_{$at}"] : 0), array_keys($tabs)),
         );
+    }
+
+    /**
+     * Keeps the records that hold each term in one of the columns.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<Model>  $query
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  array<string>  $terms
+     * @return Builder<Model>
+     */
+    public static function searching(Resource $resource, Builder $query, array $columns, array $terms): Builder
+    {
+        foreach ($terms as $term) {
+            $query->where(function (Builder $query) use ($resource, $columns, $term): void {
+                foreach ($columns as $column) {
+                    self::orContains($resource, $query, $column, $term);
+                }
+            });
+        }
+
+        return $query;
     }
 
     /**

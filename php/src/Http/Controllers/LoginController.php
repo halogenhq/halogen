@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountForm;
+use Halogen\Accounts\LoginFlow;
 use Halogen\Http\Catalog;
 use Halogen\Http\LoginThrottle;
 use Halogen\Http\PanelGuard;
@@ -13,7 +14,6 @@ use Halogen\Schema\PageComponent;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,11 +31,12 @@ final readonly class LoginController
             'form' => $this->form->schema($this->form->page($accounts->login)),
             'url' => $this->panel->url('login'),
             ...($accounts->registration === null ? [] : ['registrationUrl' => $this->panel->url('register')]),
+            ...($accounts->hasPasskeyLogin ? ['passkeyLoginUrl' => $this->panel->url('login/passkey')] : []),
             ...($accounts->resetsPasswords() ? ['requestPasswordResetUrl' => $this->panel->url('forgot-password')] : []),
         ]);
     }
 
-    public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle): RedirectResponse
+    public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): RedirectResponse
     {
         $catalog = Catalog::current();
         $page = $this->form->page($this->panel->accounts->login);
@@ -46,20 +47,10 @@ final readonly class LoginController
             throw ValidationException::withMessages(['email' => $catalog->choice('auth.throttled', $wait)]);
         }
         $page->authenticate($request, $data);
-        if (! $guard->login($data->email, $data->password, $data->remember)) {
-            throw ValidationException::withMessages(['email' => $catalog->message('auth.login.failed')]);
-        }
+        $user = $guard->check($data->email, $data->password, $data->remember)
+            ?? throw ValidationException::withMessages(['email' => $catalog->message('auth.login.failed')]);
         $throttle->forgive($request, $data->email);
 
-        return redirect($this->intended($request));
-    }
-
-    // Laravel keeps one intended page for the whole application, and another part's isn't a page of the panel.
-    private function intended(Request $request): string
-    {
-        $intended = $request->session()->pull('url.intended');
-        $isOwn = is_string($intended) && Str::startsWith(Str::before($intended, '?').'/', rtrim($this->panel->url(), '/').'/');
-
-        return $isOwn ? $intended : $this->panel->url();
+        return $flow->afterPassword($request, $user, $data->remember);
     }
 }
