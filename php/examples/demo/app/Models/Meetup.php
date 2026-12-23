@@ -14,7 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
-/** @property Collection<int, Audience> $audiences */
+/**
+ * @property Collection<int, Audience> $audiences
+ * @property list<array{name: string, topic: string, minutes: int, email?: string|null, keynote?: bool, github?: string|null, headshot?: string|null}> $speakers
+ */
 #[Hidden(['stream_key'])]
 final class Meetup extends Model
 {

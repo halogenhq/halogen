@@ -12,6 +12,7 @@ use App\Admin\Actions\PublishNow;
 use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
+use App\Admin\Blocks\MeetupCard;
 use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
@@ -37,12 +38,15 @@ use Halogen\Form\Grid;
 use Halogen\Form\Group;
 use Halogen\Form\Markdown;
 use Halogen\Form\Radio;
+use Halogen\Form\RichEditor;
+use Halogen\Form\RichEditorNode;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
+use Halogen\Form\ToolbarButtonGroup;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
@@ -52,6 +56,7 @@ use Halogen\Schema\Derive;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
 use Halogen\Table\IconColumn;
@@ -138,6 +143,7 @@ final class PostResource extends Resource
                         ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
                         ->editableFor('assignReviewer')
                         ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
+                    $this->content($post),
                     Textarea::make($post->excerpt)
                         ->rows(3)
                         ->autosize()
@@ -200,6 +206,47 @@ final class PostResource extends Resource
                 ]),
             ]),
         ])->tableOfContents();
+    }
+
+    /**
+     * Images stay on the private disk. Once the editor passes the post as ready, its text is frozen.
+     *
+     * @param  Columns<Post>  $post
+     */
+    private function content(Columns $post): RichEditor
+    {
+        return RichEditor::make($post->content)
+            ->nullable()
+            ->disabledWhen(field($post->stage)->eq(Stage::Ready))
+            ->hint(__('Locked while the post is Ready.'))
+            ->toolbarButtons([
+                [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Strike, RichEditorTool::Code, RichEditorTool::Highlight, RichEditorTool::Small, RichEditorTool::Link],
+                [ToolbarButtonGroup::make(__('Heading'), [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4])->textualButtons(), RichEditorTool::Lead],
+                [RichEditorTool::Blockquote, RichEditorTool::CodeBlock, RichEditorTool::BulletList, RichEditorTool::OrderedList],
+                [RichEditorTool::Table, RichEditorTool::Grid, RichEditorTool::Details, RichEditorTool::AttachFiles, RichEditorTool::CustomBlocks],
+                [RichEditorTool::Undo, RichEditorTool::Redo],
+            ])
+            ->floatingToolbar(
+                RichEditorNode::Table,
+                RichEditorTool::TableAddColumnAfter,
+                RichEditorTool::TableDeleteColumn,
+                RichEditorTool::TableAddRowAfter,
+                RichEditorTool::TableDeleteRow,
+                RichEditorTool::TableToggleHeaderRow,
+                RichEditorTool::TableDelete,
+            )
+            ->floatingToolbar(RichEditorNode::Grid, RichEditorTool::GridAddColumnAfter, RichEditorTool::GridDeleteColumn, RichEditorTool::GridDelete)
+            ->customBlocks(MeetupCard::class)
+            ->mentions(User::class, fn (Columns $user) => $user->name, fn (Columns $user): array => [$user->name, $user->email])
+            ->minHeight('20rem')
+            ->resizableImages()
+            ->fileAttachmentsDisk('local')
+            ->fileAttachmentsDirectory('posts')
+            ->fileAttachmentsAcceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
+            ->fileAttachmentsMaxSize(4_096)
+            // Another article may show the same image.
+            ->withoutDeletingFilesWithRecord()
+            ->columnSpanFull();
     }
 
     public function table(Columns $post): Table

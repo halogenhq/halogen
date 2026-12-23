@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Items\HeadingBlock;
+use App\Admin\Items\SponsorBlock;
+use App\Admin\Items\StoryBlock;
 use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\Meetup;
@@ -11,14 +14,21 @@ use App\Models\Post;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\Builder;
+use Halogen\Form\BuilderBlock;
 use Halogen\Form\Callout;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\MorphToSelect;
 use Halogen\Form\MorphType;
 use Halogen\Form\Radio;
 use Halogen\Form\RelativeDate;
+use Halogen\Form\RichEditor;
+use Halogen\Form\Select;
 use Halogen\Form\Step;
+use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\UnorderedList;
@@ -27,10 +37,12 @@ use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\Status;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
-use Illuminate\Database\Eloquent\Builder;
+use Halogen\Tenancy\CurrentTenant;
+use Illuminate\Database\Eloquent\Builder as Query;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use SortDirection;
@@ -65,10 +77,22 @@ final class IssueResource extends Resource
                         MorphType::make(Post::class, fn (Columns $post) => $post->title)->label(__('Post'))->tableSelect(),
                         MorphType::make(Meetup::class, fn (Columns $meetup) => $meetup->title)
                             ->label(__('Meetup'))
-                            ->queryUsing(fn (Builder $meetups) => $meetups->whereNull('cancelled_at'))
+                            ->queryUsing(fn (Query $meetups) => $meetups->whereNull('cancelled_at'))
                             ->optionDescriptionUsing(fn (Meetup $meetup): string => $meetup->starts_at->setTimezone(self::TIMEZONE)->format('l j F Y, H:i')),
                     ])->nullable(),
+                    // Email clients mangle tables, so its toolbar has none.
+                    RichEditor::make($issue->intro)
+                        ->label(__("Editor's note"))
+                        ->nullable()
+                        ->toolbarButtons([
+                            [RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                            [RichEditorTool::BulletList, RichEditorTool::OrderedList],
+                            [RichEditorTool::MergeTags],
+                            [RichEditorTool::Undo, RichEditorTool::Redo],
+                        ])
+                        ->mergeTags(['first_name' => __('First name'), 'email' => __('Email')]),
                 ]),
+                Step::make(__('Sections'))->key('sections')->description(__('The headings, stories and sponsors, in order.'))->icon(Icon::LayoutList)->schema([$this->sections($issue)]),
                 Step::make(__('Sending time'))->key('sending-time')->description(__('When the issue goes out.'))->icon(Icon::CalendarClock)->schema([
                     Callout::make(__('Issues go out on Hanoi time'))
                         ->description(__('The send time is Asia/Ho_Chi_Minh, whatever your own time zone.'))
@@ -93,6 +117,61 @@ final class IssueResource extends Resource
                 ]),
             ])->skippableOn(Operation::Edit),
         ]);
+    }
+
+    /** @param Columns<Issue> $issue */
+    private function sections(Columns $issue): Builder
+    {
+        return Builder::make($issue->sections)->blocks([
+            BuilderBlock::make('heading', HeadingBlock::class, fn (Columns $heading): array => [
+                TextInput::make($heading->content)->label(__('Heading'))->hiddenLabel()->required()->maxLength(100),
+            ])->label(__('Heading'))->icon(Icon::Heading2),
+            BuilderBlock::make('story', StoryBlock::class, fn (Columns $story): array => [
+                Select::records($story->post_id, Post::class, fn (Columns $post) => $post->title)
+                    ->label(__('Post'))
+                    ->searchable()
+                    ->helperText(__("The magazine's post that the story is, if it is one."))
+                    ->afterStateUpdated(fn (FormState $state) => $this->fillStory($state, $story)),
+                TextInput::make($story->title)->required()->maxLength(150),
+                Textarea::make($story->summary)->required()->rows(3)->maxLength(500),
+                TextInput::make($story->url)->label(__('URL'))->required()->url(),
+            ])->label(__('Story'))->icon(Icon::Newspaper),
+            BuilderBlock::make('sponsor', SponsorBlock::class, fn (Columns $sponsor): array => [
+                TextInput::make($sponsor->name)->required()->maxLength(100),
+                TextInput::make($sponsor->url)->label(__('URL'))->required()->url(),
+                Textarea::make($sponsor->blurb)->required()->maxLength(300)->columnSpanFull(),
+                FileUpload::make($sponsor->logo)->image()->disk('public')->directory('sponsors')->maxSize(1_024),
+            ])->label(__('Sponsor'))->icon(Icon::BadgeDollarSign)->maxItems(1)->columns(2),
+        ])
+            ->blockIcons()
+            ->addActionLabel(__('Add a section'))
+            ->addBetween()
+            ->requiresDeleteConfirmation()
+            ->maxItems(20)
+            ->cloneable()
+            ->collapsed();
+    }
+
+    /**
+     * Starts a story from one of the issue's magazine's posts, which the editor then rewrites for the newsletter.
+     *
+     * @param  Columns<StoryBlock>  $story
+     */
+    private function fillStory(FormState $state, Columns $story): void
+    {
+        $post = Post::query()
+            ->where('publication_id', app(CurrentTenant::class)->get()?->getKey())
+            ->find($state->get($story->post_id));
+        if ($post === null) {
+            return;
+        }
+        $state->set($story->title, $post->title);
+        if ($post->excerpt !== null) {
+            $state->set($story->summary, $post->excerpt);
+        }
+        if ($post->canonical_url !== null) {
+            $state->set($story->url, $post->canonical_url);
+        }
     }
 
     public function table(Columns $issue): Table

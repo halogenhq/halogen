@@ -20,13 +20,14 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Form\MarkdownEditor;
 use Halogen\Form\Select;
-use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Icon;
+use Halogen\Schema\MarkdownEditorTool;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Table\DateFilter;
@@ -62,7 +63,19 @@ final class CommentResource extends Resource
             Select::relationship($comment->post->title)->label(__('Post'))->searchable()->tableSelect()->required(),
             TextInput::make($comment->author_name)->required()->maxLength(255),
             TextInput::make($comment->author_email)->email()->required(),
-            Textarea::make($comment->body)->required()->maxLength(10_000)->rows(6)->autosize()->columnSpanFull(),
+            MarkdownEditor::make($comment->body)
+                ->required()
+                ->maxLength(10_000)
+                ->toolbarButtons([
+                    [MarkdownEditorTool::Bold, MarkdownEditorTool::Italic, MarkdownEditorTool::Link],
+                    [MarkdownEditorTool::Blockquote, MarkdownEditorTool::CodeBlock, MarkdownEditorTool::BulletList, MarkdownEditorTool::OrderedList],
+                    [MarkdownEditorTool::AttachFiles],
+                    [MarkdownEditorTool::Undo, MarkdownEditorTool::Redo],
+                ])
+                ->fileAttachmentsDisk('public')
+                ->fileAttachmentsDirectory('comments')
+                ->maxHeight('32rem')
+                ->columnSpanFull(),
             Select::enum($comment->status)->required(),
             TextInput::make($comment->ip_address)->label(__('IP address'))->ip()->nullable()->readOnly(),
         ]);

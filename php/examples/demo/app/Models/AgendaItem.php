@@ -19,6 +19,7 @@ final class AgendaItem extends Model
     {
         return [
             'confirmed' => 'boolean',
+            'minutes' => 'integer',
         ];
     }
 }
