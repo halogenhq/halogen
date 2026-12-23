@@ -85,6 +85,10 @@ it('refuses a post at an address that the title has', function () {
 it('refuses a change of an issue that its readers have', function () {
     actingAs(persona(Role::Editor));
 
+    get('/admin/forge/issues/1/edit')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('resource.form.locked', true)
+        ->where('resource.form.components.0.heading', "This issue has been sent, so it can't change.")
+        ->etc());
     patchJson('/admin/forge/issues/1', ['number' => 1, 'subject' => 'Rewritten'])->assertConflict();
     patchJson('/admin/forge/issues/6', ['number' => 6, 'subject' => 'Rewritten'])->assertStatus(302);
 });

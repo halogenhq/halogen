@@ -69,6 +69,11 @@ final class IssueResource extends Resource
         return 2;
     }
 
+    public function formLocked(Model $issue): ?string
+    {
+        return $issue->status === IssueStatus::Sent ? __("This issue has been sent, so it can't change.") : null;
+    }
+
     public function form(Columns $issue): Form
     {
         return Form::make([
@@ -122,10 +127,5 @@ final class IssueResource extends Resource
             TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->timezone(self::TIMEZONE)->sortable(),
             TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
         ])->defaultSort($issue->number, SortDirection::Descending);
-    }
-
-    public function beforeSave(Model $issue): void
-    {
-        abort_if($issue->status === IssueStatus::Sent, 409, __("This issue has been sent, so it can't change."));
     }
 }
