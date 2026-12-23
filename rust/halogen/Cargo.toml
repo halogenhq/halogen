@@ -60,7 +60,7 @@ percent-encoding = "2"
 syn = { version = "3", features = ["full", "visit"], optional = true }
 # The byte ranges of those places, which syn's spans hold only with `span-locations`.
 proc-macro2 = { version = "1.0.91", features = ["span-locations"], optional = true }
-ammonia = "4.2"
+ammonia = "4.2.7"
 # Merges the updates of a collaborative field's Yjs document into its stored draft, and answers what a browser lacks.
 yrs.workspace = true
 # The Yjs updates in the collaborative sync's JSON and broadcasts.
