@@ -9,6 +9,7 @@ import {
     type ResourceRecord,
     isPanelUrl,
     isSafeUrl,
+    pathOf,
     sameJson,
 } from '@halogenhq/core';
 import { isEditableColumn, type RowTarget, type Selection } from '@halogenhq/core/table';
@@ -287,7 +288,9 @@ function cellUrl(record: ResourceRecord, name: string) {
 // Whether a cell of one line names a related record, by a link to it or a card of it.
 function leadsToRecord(record: ResourceRecord, column: Column, panelPath: string) {
     const state = cellState(record, column.name);
-    if (!state?.peek && !(state?.url && isPanelUrl(state.url, panelPath))) return false;
+    // By its path alone: the server that renders the page doesn't know the panel's origin.
+    const isPage = !!state?.url && isSafeUrl(state.url) && pathOf(state.url).startsWith(`${panelPath}/`);
+    if (!state?.peek && !isPage) return false;
     return !['wrap', 'list', 'bulleted', 'html'].some((name) => (column as Record<string, unknown>)[name] === true);
 }
 

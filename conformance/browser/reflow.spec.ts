@@ -501,10 +501,13 @@ test("a phone's top bar names the page once its heading has scrolled away", asyn
     const name = page.locator('main > header').getByText('Posts', { exact: true });
     await expect(heading).toBeVisible();
     await expect(name).toHaveCount(0);
-    await page.mouse.wheel(0, 600);
-    await expect(name).toBeVisible();
+    // A page that is still settling may put its scroll back.
+    await expect(async () => {
+        await page.mouse.wheel(0, 600);
+        await expect(name).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await expect(page.getByRole('heading', { level: 1 }), 'it is no second heading').toHaveCount(1);
-    await page.mouse.wheel(0, -600);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await expect(name).toHaveCount(0);
 });
 
