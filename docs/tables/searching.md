@@ -11,53 +11,65 @@ related:
 
 ## Introduction
 
-To add a search box to your [table](index.md), call the :rust[`searchable`]:go[`Searchable`] method on the columns you want to search. Here your team can find an order by its number or its customer's name:
+To add a search box to your [table](index.md), call the :rust[`searchable`]:go[`Searchable`]:php[`searchable`] method on the columns you want to search. Here your team can find an order by its number or its customer's name:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/1]{meta='title="src/admin/resources/orders.rs" preview="A Search Number or Customer box above orders 10263, 10264 and 10265 with their customers and totals."'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/1]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/1]{meta='title="app/Admin/OrderResource.php"'}
+
 The search looks for text anywhere in a value, so "264" finds order 10264. It ignores capital letters and, on most databases, [accents](#accents-and-capital-letters).
 
 Your team may press `/` to go to the search box and `Esc` to empty it.
 
-:rust[Only a column that holds text can be searchable. To search a number or a date, [pass its field to the table](#searching-fields-without-a-column). Your team must then type the whole value.]:go[You may also search numbers and dates. Halogen looks for the typed text inside those values too.]
+:rust[Only a column that holds text can be searchable. To search a number or a date, [pass its field to the table](#searching-fields-without-a-column). Your team must then type the whole value.]:go[You may also search numbers and dates. Halogen looks for the typed text inside those values too.]:php[You may also search numbers and dates. Halogen looks for the typed text inside those values too.]
 
 ## Searching several words
 
 By default, Halogen looks for each word on its own, and every word must match somewhere. For example, "carter 10263" finds order 10263 when its customer is Ethan Carter. Your team may put words in double quotes to keep them together.
 
-To always look for the whole phrase, use the :rust[`without_split_search_terms`]:go[`WithoutSplitSearchTerms`] method:
+To always look for the whole phrase, use the :rust[`without_split_search_terms`]:go[`WithoutSplitSearchTerms`]:php[`withoutSplitSearchTerms`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/2]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/2]{meta='title="app/Admin/OrderResource.php"'}
+
 Halogen reads the first 1,000 characters of a search. If it holds more than 50 words, Halogen looks for the whole phrase.
 
 ## Searching fields without a column
 
-You may search a field that your table doesn't show. Pass the fields to :rust[`searchable`]:go[`Searchable`] on the table itself:
+You may search a field that your table doesn't show. Pass the fields to :rust[`searchable`]:go[`Searchable`]:php[`searchable`] on the table itself:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/searching/extra-fields]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/searching/extra-fields]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/searching.php#tables/searching/extra-fields]{meta='title="app/Admin/OrderResource.php"'}
+
 The table still searches its own searchable columns.
 
 ### Searching a related record's column [#search-a-related-records-column]
 
-You may also search a field of a related record by passing the relationship and the field:rust[ together]:go[ to `table.NewRelatedSearch`]. In this example, your team can find an order by its customer's email address:
+You may also search a field of a related record by passing the relationship and the field:rust[ together]:go[ to `table.NewRelatedSearch`]:php[ together]. In this example, your team can find an order by its customer's email address:
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/search/admin/orders.go#tables/search/7]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/searching.php#tables/search/7]{meta='title="app/Admin/OrderResource.php"'}
 
 :::rust
 A tuple may hold up to 32 fields and relationships.
 :::
 
 :::go
+The relationship can't be a morph-to, since its records come from several tables.
+:::
+
+:::php
 The relationship can't be a morph-to, since its records come from several tables.
 :::
 
@@ -109,7 +121,15 @@ You may enable the PostgreSQL extension in a migration:
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
-If capital letters and accents matter in a column, such as one that holds codes, use the :rust[`without_search_folding`]:go[`WithoutSearchFolding`] method:
+::include[../../php/examples/shop/docs/database/samples/2026_12_24_000001_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/2026_12_24_000001_enable_unaccent.php"'}
+
+:::rust
+If capital letters and accents matter in a column, such as one that holds codes, use the `without_search_folding` method:
+:::
+
+:::go
+If capital letters and accents matter in a column, such as one that holds codes, use the `WithoutSearchFolding` method:
+:::
 
 ::include[../../rust/examples/shop/docs/tables/src/search/mod.rs#tables/search/5]{meta='title="src/admin/resources/products.rs"'}
 
@@ -225,22 +245,22 @@ You may check that a search finds one order and leaves out another:
 
 These methods go on the table:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Extra fields | `searchable` | `Searchable`, `NewRelatedSearch` | Search fields without a column, or a related record's fields. |
-| Whole phrase | `without_split_search_terms` | `WithoutSplitSearchTerms` | Look for the typed text as one phrase. |
-| Placeholder | `search_placeholder` | `SearchPlaceholder` | Change the text inside the search box. |
-| Timing | `search_debounce`, `search_on_blur` | `SearchDebounce`, `SearchOnBlur` | Change the delay, or wait for `Enter` or for the user to leave the box. |
-| Mode | `search_mode` | `SearchMode` | Choose how the database finds matches. |
-| Full text | `search_language`, `search_vector` | `SearchLanguage`, `SearchVector` | Set the PostgreSQL language or read a stored search vector. |
-| Engine | `search_engine` | `SearchMode` | Search through Laravel's search engine. |
-| Your own search | `search_with` | `SearchFunc` | Write the query yourself. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Extra fields | `searchable` | `Searchable`, `NewRelatedSearch` | `searchable` | Search fields without a column, or a related record's fields. |
+| Whole phrase | `without_split_search_terms` | `WithoutSplitSearchTerms` | `withoutSplitSearchTerms` | Look for the typed text as one phrase. |
+| Placeholder | `search_placeholder` | `SearchPlaceholder` | | Change the text inside the search box. |
+| Timing | `search_debounce`, `search_on_blur` | `SearchDebounce`, `SearchOnBlur` | | Change the delay, or wait for `Enter` or for the user to leave the box. |
+| Mode | `search_mode` | `SearchMode` | | Choose how the database finds matches. |
+| Full text | `search_language`, `search_vector` | `SearchLanguage`, `SearchVector` | | Set the PostgreSQL language or read a stored search vector. |
+| Engine | `search_engine` | `SearchMode` | | Search through Laravel's search engine. |
+| Your own search | `search_with` | `SearchFunc` | | Write the query yourself. |
 
 These methods go on a column:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Search | `searchable` | `Searchable` | Include the column in the table's search box. |
-| Own box | `searchable_individually` | `SearchableIndividually` | Give the column a search box of its own. |
-| Main box | `without_global_search` | `WithoutGlobalSearch` | Keep the column out of the main search box. |
-| Exact text | `without_search_folding` | `WithoutSearchFolding` | Tell capital letters and accents apart. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Search | `searchable` | `Searchable` | `searchable` | Include the column in the table's search box. |
+| Own box | `searchable_individually` | `SearchableIndividually` | | Give the column a search box of its own. |
+| Main box | `without_global_search` | `WithoutGlobalSearch` | | Keep the column out of the main search box. |
+| Exact text | `without_search_folding` | `WithoutSearchFolding` | | Tell capital letters and accents apart. |
