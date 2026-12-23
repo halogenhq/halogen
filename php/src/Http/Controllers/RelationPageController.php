@@ -21,6 +21,7 @@ use Halogen\Relations\ManagerTables;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\ResourceRecord;
@@ -99,7 +100,7 @@ final readonly class RelationPageController
         return [
             ...$this->navigation->breadcrumbs($resource),
             new Breadcrumb($resource->navigationLabel(), $this->resources->url($resource, 'index')),
-            new Breadcrumb($this->title($resource, $owner), $this->resources->url($resource, 'show', $owner)),
+            new Breadcrumb($this->title($resource, $owner), $resource->hasViewPage() ? $this->resources->url($resource, 'show', $owner) : Absent::Property),
             new Breadcrumb($title),
         ];
     }

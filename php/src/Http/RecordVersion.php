@@ -6,6 +6,8 @@ namespace Halogen\Http;
 
 use Halogen\Form\Field;
 use Halogen\Resource;
+use Halogen\Stores\StoredRecord;
+use Halogen\Stores\VersionsRecords;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -20,6 +22,10 @@ final class RecordVersion
     /** @param Resource<*> $resource */
     public static function of(Resource $resource, Model $record): int|string
     {
+        $store = $resource->recordStore();
+        if ($store instanceof VersionsRecords) {
+            return StoredRecord::version($store, $record);
+        }
         $count = $resource->resolveVersion()?->name();
         if ($count !== null) {
             return self::count($record, $count);

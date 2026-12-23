@@ -54,13 +54,7 @@ Set `$model` to the class of the model. Laravel finds its [policy](../users/poli
 Halogen passes your form and table the columns of the model. Take each one as a property, such as `$customer->email`. The `@extends` line tells PHPStan and your editor which model it is. They then report a column that doesn't exist, or a field that doesn't accept its type.
 :::
 
-:::rust
 If another system keeps the records, you may use a [record store](custom-data-sources.md) instead of a model.
-:::
-
-:::go
-If another system keeps the records, you may use a [record store](custom-data-sources.md) instead of a model.
-:::
 
 ## Generating a resource
 
@@ -208,31 +202,17 @@ If your team needs another way to find a record, add a [lens](lenses.md). You ma
 
 ### Leaving out pages
 
-:::rust
 Suppose your team adds and replaces photos on the product form. A [record store](custom-data-sources.md) can list those files and let an admin delete unused photos.
 
-Use `without_create_page` and `without_edit_page` to leave out the two forms. If the list shows everything your team needs, you may leave out View with `without_view_page` too:
+:rust[Use `without_create_page` and `without_edit_page` to leave out the two forms.]:go[Use `WithoutCreatePage` and `WithoutEditPage` to leave out the two forms.]:php[Return `false` from `hasCreatePage` and `hasEditPage` to leave out the two forms.] If the list shows everything your team needs, you may leave out View with :rust[`without_view_page`]:go[`WithoutViewPage`]:php[`hasViewPage`] too:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
-A resource with its own model takes the same three options. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's `view` still decides who sees a record's private files and its other pages.
-:::
-
-:::go
-Suppose your team adds and replaces photos on the product form. A [record store](custom-data-sources.md) can list those files and let an admin delete unused photos.
-
-Use `WithoutCreatePage` and `WithoutEditPage` to leave out the two forms. If the list shows everything your team needs, you may leave out View with `WithoutViewPage` too:
-
 ::include[../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
 
-A resource with its own model takes the same three options. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's `View` still decides who sees a record's private files and its other pages.
-:::
+::include[../../php/examples/shop/docs/app/Stores/PhotoResource.php#resources/record-stores/2]{meta='title="app/Admin/PhotoResource.php"'}
 
-:::php
-Suppose orders only come from your store. Return `false` from `hasCreatePage` on the resource to leave out the Create page and its buttons.
-
-A resource has a View page once its policy has a `view` method. If the list shows everything your team needs, leave the method out. The Edit page always exists, and the policy's `update` decides who may open it.
-:::
+A resource with its own model takes the same three :rust[options]:go[options]:php[methods]. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's :rust[`view`]:go[`View`]:php[`view`] still decides who sees a record's private files and its other pages.
 
 If you list actions yourself, leave out those that open a missing page. :rust[The panel doesn't start with one.]:go[The panel doesn't start with one.]:php[The panel's test fails with one.]
 
@@ -247,4 +227,4 @@ These methods define your first resource.:rust[ See [resource methods](../refere
 | List | `table` | `Table` | `table` | Define the table. |
 | Fields | `form` | `Form` | `form` | Define the form for creating and editing records. |
 | Registration | `resource` | `Resources` | `resources` | Add the resource to a panel. |
-| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | `hasCreatePage` | Leave out a page. |
+| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | `hasCreatePage`, `hasEditPage`, `hasViewPage` | Leave out a page. |

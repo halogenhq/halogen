@@ -5,11 +5,13 @@ declare(strict_types=1);
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Panel;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
+use Halogen\Tests\Fixtures\Depot\PackerResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\MigratedTables;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
@@ -377,4 +380,35 @@ it('boots with what its queue needs', function () {
     DB::statement('drop table halogen_import_rows');
     DB::statement('drop table job_batches');
     expect(fn () => DepotTestCase::assertPanelBoots('depot'))->toThrow('halogen-migrations');
+});
+
+it("resumes an import from the bell on another tenant's host", function () {
+    tenantPanel(fn (Panel $panel) => $panel->path('quay')->tenantDomain('{tenant}.quay.test')->domain('quay.test')->databaseNotifications()
+        ->resources([OrderResource::class, PackerResource::class]), 'quay');
+    [$publication, $editor] = depot();
+    $editor->publications()->attach(publication('mill'));
+    config(['queue.default' => 'database']);
+    OrderResource::$fails = 'a@example.com';
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('quay')];
+    from('http://forge.quay.test/quay/orders')->post('http://forge.quay.test/quay/orders/imports', ['file' => UploadedFile::fake()->createWithContent('orders.csv', "Reference,Email\nF-1,a@example.com")], $headers)->assertRedirect();
+    foreach (range(1, 4) as $try) {
+        work();
+        Date::setTestNow(now()->addMinutes(5));
+    }
+    $url = textOf(data_get(told($editor), 'actions.0.runUrl'));
+    expect($url)->toStartWith('/quay/orders/imports/retry/');
+    OrderResource::$fails = null;
+    $retry = fn (string $at) => from('http://mill.quay.test/quay/orders')->post("http://mill.quay.test{$at}", [], $headers);
+
+    $retry(Str::before($url, '?'))->assertNotFound();
+    $retry(str_replace('=forge', '=nowhere', $url));
+    expect(toasted()['status'])->toBe('danger');
+    $retry($url)->assertRedirect('http://mill.quay.test/quay/orders');
+    expect(toasted()['title'])->toBe('Import resumed');
+    work();
+    expect(Order::query()->sole()->publication_id)->toBe($publication->id);
+
+    $editor->publications()->detach($publication);
+    $retry($url);
+    expect(toasted()['status'])->toBe('danger');
 });

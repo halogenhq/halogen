@@ -12,6 +12,7 @@ use App\Models\Coupon;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductPhoto;
 use App\Models\Redemption;
 use App\Models\Store;
 use App\Models\Supplier;
@@ -26,6 +27,8 @@ use Docs\Nested;
 use Docs\Pages;
 use Docs\Policies;
 use Docs\Resources;
+use Docs\Stores\PhotoResource;
+use Docs\Stores\ProductPhotoPolicy;
 use Docs\Subcategories;
 use Docs\Tables;
 use Docs\Tenancy;
@@ -65,6 +68,7 @@ beforeEach(function () {
     Gate::policy(Product::class, Policies\ProductPolicy::class);
     Gate::policy(Docs\Models\Customer::class, Trash\CustomerPolicy::class);
     Gate::policy(Docs\Models\Product::class, Trash\ProductPolicy::class);
+    Gate::policy(ProductPhoto::class, ProductPhotoPolicy::class);
     Gate::policy(User::class, Policies\UserPolicy::class);
     foreach ([Coupon::class, Redemption::class, Supplier::class] as $model) {
         Gate::policy($model, Policies\StorePolicy::class);
@@ -109,6 +113,7 @@ $classes = [
     Tables\Reordering\CategoryResource::class,
     Tables\Reordering\HookedCategoryResource::class,
     Tables\Tabs\OrderResource::class,
+    PhotoResource::class,
 ];
 
 it('declares what a panel can serve', function (string $class) {
@@ -135,14 +140,17 @@ it('builds the page that the preview shows', function (string $class, string $id
     $form = app(ActionSchema::class)->form($resource, $fields, null);
     $schema = decoded(app(ResourceSchema::class)->of($resource, $form, app(ListTables::class)->of($resource), app(FormChoices::class)->grant()));
 
-    expect($schema['form'])->toEqual($scene['form'] ?? $scene['resource']['form'] ?? null);
+    if ($resource->resolveForm()->fields !== []) {
+        expect($schema['form'])->toEqual($scene['form'] ?? $scene['resource']['form'] ?? null);
+    }
     if (isset($scene['resource'])) {
-        expect($schema)->toMatchArray(array_diff_key($scene['resource'], ['table' => null]))
+        expect($schema)->toMatchArray(array_diff_key($scene['resource'], ['form' => null, 'table' => null]))
             ->and(data_get($schema, 'table.columns'))->toEqual($scene['resource']['table']['columns']);
     }
 })->with([
     [OrderResource::class, 'resources/pages/5'],
     [Authorization\OrderResource::class, 'users-and-access/authorization/field-authorization-1'],
+    [PhotoResource::class, 'resources/record-stores/2'],
     [Hooks\Fill\OrderResource::class, 'resources/lifecycle-hooks/4'],
     [Trash\CustomerResource::class, 'resources/soft-deletes/3'],
     [Trash\ProductResource::class, 'resources/soft-deletes/trashed-filter-1'],

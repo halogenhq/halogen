@@ -15,6 +15,7 @@ use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Status;
+use Halogen\Stores\StoredRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -65,7 +66,7 @@ final readonly class UndoController
             }
         };
         try {
-            $this->announcer->gather(fn () => (new ($this->resource->model()))->getConnection()->transaction($run));
+            $this->announcer->gather(fn () => StoredRecord::connection($this->resource)->transaction($run));
         } catch (Throwable $failure) {
             $isKept = $this->undos->giveBack($this->resource, $this->token, $undos, $ends);
             report($failure);

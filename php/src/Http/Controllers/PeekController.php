@@ -25,6 +25,7 @@ final readonly class PeekController
     public function __invoke(Request $request, string $record): JsonResponse
     {
         $of = $this->resources->get($this->resource);
+        abort_unless($of->hasViewPage(), 404);
         $infolist = $of->resolveInfolist() ?? abort(404);
         $found = RecordQuery::ofRoute($of, $record)->firstOrFail();
         $this->access->authorize($of, 'view', $found);

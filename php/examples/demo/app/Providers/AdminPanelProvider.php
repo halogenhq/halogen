@@ -18,6 +18,7 @@ use App\Admin\DeliveryResource;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
 use App\Admin\IssueTranslations;
+use App\Admin\MediaResource;
 use App\Admin\MeetupResource;
 use App\Admin\Pages\ProfilePage;
 use App\Admin\Pages\PublicationProfile;
@@ -112,6 +113,7 @@ final class AdminPanelProvider extends PanelProvider
             ->resources([
                 PostResource::class,
                 ArchivedPostResource::class,
+                MediaResource::class,
                 CommentResource::class,
                 CategoryResource::class,
                 TagResource::class,

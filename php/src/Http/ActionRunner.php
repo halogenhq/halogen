@@ -28,6 +28,7 @@ use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
 use Halogen\Runs\QueuedChunk;
 use Halogen\Schema\Outcome;
+use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -76,7 +77,7 @@ final readonly class ActionRunner
             throw new LogicException("[{$action->name}] runs on no record.");
         }
         $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $input instanceof ModalInput
-            ? $input->handle($record->getConnection(), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
+            ? $input->handle(StoredRecord::connection($resource, $record), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
             : $handler->handle($record, $input), $action->name, null, $undo,
             fn (array $changes): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes));
 
@@ -104,7 +105,7 @@ final readonly class ActionRunner
             return $run($record);
         };
 
-        return $isDownload ? $go() : $found->getConnection()->transaction($go);
+        return $isDownload ? $go() : StoredRecord::connection($resource, $found)->transaction($go);
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -132,7 +133,7 @@ final readonly class ActionRunner
     {
         $outcome ??= $chunk->outcome ?? BulkOutcome::of($action);
         $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo);
-        $connection = (new ($resource->model()))->getConnection();
+        $connection = StoredRecord::connection($resource);
 
         return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
     }
@@ -257,6 +258,9 @@ final readonly class ActionRunner
                 $before = array_map(fn (Model $record): ?Model => $this->log->snapshot($run->resource, $record), $records);
                 $result = $handler->handle(new Collection(array_values($records)), $run->input);
                 foreach ($records as $key => $record) {
+                    if ($run->resource->recordStore() !== null) {
+                        StoredRecord::reread($run->resource, $record);
+                    }
                     $this->writer->keep($run->resource, $record);
                     $this->log->write($run->resource, $run->action->name, $before[$key], $record, $run->batch);
                     $run->undo?->add($run->resource, $record, $stored[$key]);
@@ -328,6 +332,10 @@ final readonly class ActionRunner
         $before = $this->log->snapshot($resource, $record);
         $stored = $record->getRawOriginal();
         $result = $handle();
+        if ($resource->recordStore() !== null) {
+            // The action wrote through the store, past the record.
+            StoredRecord::reread($resource, $record);
+        }
         $this->writer->keep($resource, $record);
         $this->log->write($resource, $action, $before, $record, $batch);
         $undo?->add($resource, $record, $stored);

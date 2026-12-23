@@ -184,7 +184,8 @@ final readonly class ImportQueue
                     ->status(Status::Danger)
                     ->body(fn (): string => Catalog::current()->message('imports.failed.body'));
                 if ($this->files($run)->disk()->exists(ImportRun::manifest($run->origin, $run->id))) {
-                    [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id]);
+                    $named = $this->app->make(PanelDefinition::class)->tenancy->named($run->origin->tenant);
+                    [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id, ...$named]);
                     $message->actions([NotificationAction::make(fn (): string => Catalog::current()->message('imports.failed.retry'))->runUrl(route($name, $parameters, absolute: false))->markAsRead()->close()]);
                 }
                 $this->tell($user, $message);

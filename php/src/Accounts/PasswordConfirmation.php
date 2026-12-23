@@ -8,6 +8,7 @@ use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Action\BoundAction;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -26,11 +27,14 @@ final readonly class PasswordConfirmation
 
     private const string RETURN = 'halogen.password_confirmation_return';
 
-    public function __construct(private PanelDefinition $panel, private SecondFactors $factors) {}
+    public function __construct(private PanelDefinition $panel, private SecondFactors $factors, private CurrentTenant $tenant) {}
 
+    /** On the host of the page that asks, since a visit can't follow it to another. */
     public function url(): string
     {
-        return $this->panel->url('confirm-password');
+        $tenant = $this->panel->tenancy->domain === null ? null : $this->tenant->get();
+
+        return $tenant === null ? $this->panel->url('confirm-password') : $this->panel->tenantUrl($tenant, 'confirm-password');
     }
 
     public function isRecent(Request $request): bool
