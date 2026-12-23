@@ -366,15 +366,19 @@ export default function ShelfTag({ component, slots }: CustomLayoutProps<{ curre
 
 ## Storing a value in another table
 
-Usually a field edits one column of its record. If the value is in a table of your own, implement :rust[`RelatedValue`]:go[`form.RelatedValue`]. It has one method that loads the value and one that saves it. This one keeps the stock at which a product must be ordered again:
+Usually a field edits one column of its record. If the value is in a table of your own, :rust[implement `RelatedValue`]:go[implement `form.RelatedValue`]:php[extend `RelatedValue`]. It has one method that loads the value and one that saves it. This one keeps the stock at which a product must be ordered again:
 
 ::include[../../rust/examples/shop/src/admin/plugins/stock_alerts.rs#extending/build-a-plugin/reorder-points]{meta='title="src/admin/plugins/stock_alerts.rs"'}
 
 ::include[../../go/examples/shop/admin/plugins/reorder_points.go#extending/build-a-plugin/reorder-points]{meta='title="admin/plugins/reorder_points.go"'}
 
-The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.
+::include[../../php/examples/shop/app/Plugins/ReorderPoints.php#extending/build-a-plugin/reorder-points]{meta='title="app/Plugins/ReorderPoints.php"'}
 
-:rust[`load`]:go[`Load`] receives all the records of a page at once. Return one value for each, in the same order. :rust[`save`]:go[`Save`] runs in the same transaction as the record, so either both are saved or neither is.
+:rust[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:go[The table needs a [migration](../plugins/build-a-plugin.md#keep-a-products-reorder-point) of its own.]:php[The table needs a migration of its own, with the ID of the product as its key.]
+
+:php[`cast` says what the value is, as the `casts` of a model do.]
+
+:rust[`load`]:go[`Load`]:php[`load`] receives all the records of a page at once. :rust[Return one value for each, in the same order.]:go[Return one value for each, in the same order.]:php[Return the values by the ID of their record. You may leave out a record without a value.] :rust[`save`]:go[`Save`]:php[`save`] runs in the same transaction as the record, so either both are saved or neither is.
 
 ::::rust
 The field takes a name, the props and the value. The name must differ from the model's columns and relationships:
@@ -388,9 +392,19 @@ The type of the value must implement `Serialize`, `Deserialize` and `JsonSchema`
 The model needs a field for the value, with the tag `db:"-"` because it isn't a column. Pass a pointer to it:
 :::
 
+:::php
+Name the field with `input`, since no column holds its value. The name must differ from the model's columns and relationships:
+:::
+
 ::include[../../rust/examples/shop/src/admin/resources/products.rs#extending/build-a-plugin/reorder-point-field]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/admin/products.go#extending/build-a-plugin/reorder-point-field]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/app/Admin/ProductResource.php#extending/build-a-plugin/reorder-point-field]{meta='title="app/Admin/ProductResource.php"'}
+
+:::php
+The [HTTP API](../ai-and-api/http-api.md) and AI clients read and write the value too. Return a JSON Schema from `schema` if they should know more about it than its cast says.
+:::
 
 This needs a model in your database. A [resource that reads from an API](../resources/custom-data-sources.md) saves everything in its own store instead.
 
@@ -398,11 +412,13 @@ If the user only picks from a list of options, use a [checkbox list](../forms/ch
 
 ### Knowing who saves and what changed
 
-The next examples belong to a field that edits a product's tags. Its :rust[`save`]:go[`Save`] returns the old and the new names for the [activity log](../resources/activity-log.md), or :rust[`None`]:go[`nil`] if there is nothing to log:
+The next examples belong to a field that edits a product's tags. Its :rust[`save`]:go[`Save`]:php[`save`] returns the old and the new names for the [activity log](../resources/activity-log.md), or :rust[`None`]:go[`nil`]:php[`null`] if there is nothing to log:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-save]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-save]{meta='title="admin/tag_slugs.go"'}
+
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-save]{meta='title="app/Admin/TagSlugs.php"'}
 
 :::rust
 `Change::new` takes the two values. The last argument of `save` and `check` tells you about the request:
@@ -412,12 +428,16 @@ The next examples belong to a field that edits a product's tags. Its :rust[`save
 `form.Change` holds the two values. The last argument of `Save` and `Check` tells you about the field and the record, and the context about the request:
 :::
 
-| To read | Rust | Go |
-|---|---|---|
-| The name of the field, for an error | `field()` | `Field` |
-| Whether the record is new | `created()` in `save`, `creates()` in `check` | `Created` in `Save`, `Creates` in `Check` |
-| The user | `user::<User>()` | `auth.User[models.User](ctx)` |
-| The language of the page | `locale()`, in `load` too | `i18n.Locale(ctx)` |
+:::php
+`Change` holds the two values. The last argument of `save` and `check` tells you about the field and the record:
+:::
+
+| To read | Rust | Go | PHP |
+|---|---|---|---|
+| The name of the field, for an error | `field()` | `Field` | `$save->field`, `$check->field` |
+| Whether the record is new | `created()` in `save`, `creates()` in `check` | `Created` in `Save`, `Creates` in `Check` | `$save->created`, `$check->creates` |
+| The user | `user::<User>()` | `auth.User[models.User](ctx)` | `Auth::user()` |
+| The language of the page | `locale()`, in `load` too | `i18n.Locale(ctx)` | `app()->getLocale()` |
 
 :rust[`user` returns `None` if the panel's users have another type.]
 
@@ -429,9 +449,11 @@ A text column or entry may show the same value:
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/reorder_points.go#extending/custom-components/related-columns]{meta='title="admin/products.go"'}
 
-The column only needs :rust[`load`, but its type must implement the whole trait]:go[the `Load` method, which is the `form.RelatedLoader` interface]. It loads its values after the table is on the page, with one call for all rows. It can't be sorted or searched, and it stays empty in relation managers and table widgets.
+::include[../../php/examples/shop/docs/app/RelatedValues/ReorderedProductResource.php#extending/custom-components/related-columns]{meta='title="app/Admin/ProductResource.php"'}
 
-The entry reads its value from the form, so the form must have a field with the same name. If only some users may see that field, give the column the same :rust[`visible_for`]:go[`VisibleFor`].
+The column only needs :rust[`load`, but its type must implement the whole trait]:go[the `Load` method, which is the `form.RelatedLoader` interface]:php[the `load` method]. It loads its values after the table is on the page, with one call for all rows. It can't be sorted or searched:rust[, and it stays empty in relation managers and table widgets]:go[, and it stays empty in relation managers and table widgets]. :php[In a relation manager or a table widget, it loads with the rows.]
+
+:rust[The entry reads its value from the form, so the form must have a field with the same name.]:go[The entry reads its value from the form, so the form must have a field with the same name.]:php[The entry calls `load` with one record.] If only some users may see :rust[that field, give the column]:go[that field, give the column]:php[the form's field, give the column and the entry] the same :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`].
 
 You may also draw the value with a component of your own:
 
@@ -439,43 +461,55 @@ You may also draw the value with a component of your own:
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/reorder_mark.go#extending/custom-components/related-custom-columns]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/app/RelatedValues/ProductResource.php#extending/custom-components/related-custom-columns]{meta='title="app/Admin/ProductResource.php"'}
+
+:php[A custom column loads its values with the table, in one call.]
+
 ### Validating the value
 
-To refuse a value, implement :rust[`check`]:go[`form.RelatedChecker`]:
+To refuse a value, :rust[implement `check`]:go[implement `form.RelatedChecker`]:php[write a `check` method that throws a `ValidationException`]:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-check]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-check]{meta='title="admin/tag_slugs.go"'}
 
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-check]{meta='title="app/Admin/TagSlugs.php"'}
+
 This always runs before the record is saved. If the field uses [live validation](../forms/validation.md), it also runs when the user changes the value and leaves the field. The error shows under the field. For an error about one item of a list, add its position to the name of the field.
 
 ### Noticing changes by someone else
 
-Halogen warns the user when someone else changed the value while they were editing it. It compares the whole value as JSON. If two values can look different and mean the same, return a version of your own from :rust[`version`]:go[`Version`, the method of `form.RelatedVersioner`]. Here, the order of the tags doesn't matter:
+Halogen warns the user when someone else changed the value while they were editing it. It compares the whole value as JSON. If two values can look different and mean the same, return a version of your own from :rust[`version`]:go[`Version`, the method of `form.RelatedVersioner`]:php[`version`]. Here, the order of the tags doesn't matter:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-version]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-version]{meta='title="admin/tag_slugs.go"'}
 
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-version]{meta='title="app/Admin/TagSlugs.php"'}
+
 ### Searching for options
 
-If there are too many options to send at once, let the component search for them. :rust[Set `SEARCHES` to `true` and implement `search` and `labels`:]:go[Implement `form.RelatedSearcher`:]
+If there are too many options to send at once, let the component search for them. :rust[Set `SEARCHES` to `true` and implement `search` and `labels`:]:go[Implement `form.RelatedSearcher`:]:php[Implement the `SearchesOptions` interface:]
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-search]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-search]{meta='title="admin/tag_slugs.go"'}
 
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-search]{meta='title="app/Admin/TagSlugs.php"'}
+
 In the browser, `options.search(text)` returns the options that match. `options.labels(values)` returns the names of the values that are already saved, up to 50 at a time.
 
 ### Uploading files
 
-The component may also take files. Use :rust[`uploads`]:go[`Uploads`] to say which ones:
+The component may also take files. Use :rust[`uploads`]:go[`Uploads`]:php[`uploads`] to say which ones:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-upload-field]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/certificates_form.go#extending/custom-components/related-upload-field]{meta='title="admin/products.go"'}
 
-:rust[`accepted_file_types`]:go[`AcceptedFileTypes`] takes MIME types, such as `application/pdf`, or extensions. :rust[`max_size`]:go[`MaxSize`] is the largest size in kilobytes of 1,024 bytes. You may also set the smallest size using :rust[`min_size`]:go[`MinSize`], or only accept images using :rust[`image`]:go[`Image`].
+::include[../../php/examples/shop/docs/app/RelatedValues/ProductResource.php#extending/custom-components/related-upload-field]{meta='title="app/Admin/ProductResource.php"'}
+
+:rust[`accepted_file_types`]:go[`AcceptedFileTypes`]:php[`acceptedFileTypes`] takes MIME types, such as `application/pdf`, or extensions. :rust[`max_size`]:go[`MaxSize`]:php[`maxSize`] is the largest size in kilobytes of 1,024 bytes. You may also set the smallest size using :rust[`min_size`]:go[`MinSize`]:php[`minSize`], or only accept images using :rust[`image`]:go[`Image`]:php[`image`].
 
 In the browser, `upload(file, { signal, onProgress })` sends the file and returns a token. Put the token in the value. When the user saves the form, your code exchanges it for the file:
 
@@ -483,38 +517,46 @@ In the browser, `upload(file, { signal, onProgress })` sends the file and return
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/certificates.go#extending/custom-components/related-uploads]{meta='title="admin/certificates.go"'}
 
+::include[../../php/examples/shop/docs/app/RelatedValues/Certificates.php#extending/custom-components/related-uploads]{meta='title="app/Admin/Certificates.php"'}
+
 Both methods find the file by its token, but they do different things:
 
-- In :rust[`check`, `upload` only looks at the file. It returns `None`]:go[`Check`, `Upload` only looks at the file. It returns `nil`] if the token isn't valid. Imports have no uploaded files, so it returns :rust[`None`]:go[`nil`] there too.
-- In :rust[`save`, `upload`]:go[`Save`, `Upload`] takes the file. Halogen deletes the uploaded copy once the record is saved, so store the file somewhere else. If the save fails, the copy stays and the user can save again.
+- In :rust[`check`, `upload` only looks at the file. It returns `None`]:go[`Check`, `Upload` only looks at the file. It returns `nil`]:php[`check`, `upload` only looks at the file. It returns `null`] if the token isn't valid. :rust[Imports have no uploaded files, so it returns `None` there too.]:go[Imports have no uploaded files, so it returns `nil` there too.]
+- In :rust[`save`, `upload`]:go[`Save`, `Upload`]:php[`save`, `upload`] takes the file. Halogen deletes the uploaded copy once the record is saved, so store the file somewhere else. If the save fails, the copy stays and the user can save again.
 
-:rust[`name`]:go[`Name`] returns the file's name on the user's device. :rust[`read`]:go[`Open`] returns its contents as a stream, so a large file doesn't fill the memory. :go[Close the stream when you are done.]
+:rust[`name` returns]:go[`Name` returns]:php[`name` is] the file's name on the user's device. :rust[`read` returns its contents as a stream, so a large file doesn't fill the memory.]:go[`Open` returns its contents as a stream, so a large file doesn't fill the memory. Close the stream when you are done.]:php[`file()` returns the file itself, which `putFile` stores without reading it into memory.]
 
-If the save fails later, the database goes back to how it was, but the file that you stored is still on the disk. :rust[`on_rollback`]:go[`OnRollback`] runs your code in that case, so you can delete it. It never runs for a save without a transaction.
+If the save fails later, the database goes back to how it was, but the file that you stored is still on the disk. :rust[`on_rollback`]:go[`OnRollback`]:php[`onRollback`] runs your code in that case, so you can delete it. :rust[It never runs for a save without a transaction.]:go[It never runs for a save without a transaction.]
 
 ### Copying and importing the value
 
-When the user [replicates a record](../actions/built-in-actions.md), the copy starts without the value. Implement :rust[`replicate`]:go[`form.RelatedReplicator`] to copy it:
+When the user [replicates a record](../actions/built-in-actions.md), the copy starts without the value. :rust[Implement `replicate`]:go[Implement `form.RelatedReplicator`]:php[Write a `replicate` method] to copy it:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-replicate]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-replicate]{meta='title="admin/tag_slugs.go"'}
 
-The person who writes the action can still leave the value out, with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]. Your method isn't called then, or when the user may not see or change the field.
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-replicate]{meta='title="app/Admin/TagSlugs.php"'}
 
-An [import](../resources/importing.md) reads the value from one cell of a file. :rust[Set `IMPORTS` to `true` and implement `import`]:go[Implement `form.RelatedImporter`] to turn that text into a value:
+The person who writes the action can still leave the value out, with :rust[`excluded_attributes`]:go[`ExcludedAttributes`]:php[`excludedAttributes`]. Your method isn't called then, or when the user may not see or change the field.
+
+An [import](../resources/importing.md) reads the value from one cell of a file. :rust[Set `IMPORTS` to `true` and implement `import`]:go[Implement `form.RelatedImporter`]:php[Implement the `ImportsValue` interface] to turn that text into a value:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-import]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-import]{meta='title="admin/tag_slugs.go"'}
 
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-import]{meta='title="app/Admin/TagSlugs.php"'}
+
 ### Checking your settings at startup
 
-If your type has settings that could be wrong, return a message for each problem from :rust[`problems`]:go[a method named `Problems`]. The application then stops at startup and prints them:
+If your type has settings that could be wrong, return a message for each problem from :rust[`problems`]:go[a method named `Problems`]:php[`problems`]. The application then stops at startup and prints them:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-problems]{meta='title="src/admin/tag_slugs.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/tag_slugs.go#extending/custom-components/related-problems]{meta='title="admin/tag_slugs.go"'}
+
+::include[../../php/examples/shop/docs/app/RelatedValues/TagSlugs.php#extending/custom-components/related-problems]{meta='title="app/Admin/TagSlugs.php"'}
 
 ## Testing the component
 
@@ -545,21 +587,22 @@ A custom field, column or entry also has the methods that every [field](../forms
 
 These belong to a value that you [store in another table](#storing-a-value-in-another-table):
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Field | `CustomField::related` | `form.NewRelatedCustomField` | Edit the value. |
-| Column | `TextColumn::related`, `CustomColumn::related` | `table.NewRelatedTextColumn`, `table.NewRelatedCustomColumn` | Show the value in a table. |
-| Entry | `TextEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedCustomEntry` | Show the value on the view page. |
-| Load and save | `load`, `save` | `Load`, `Save` | Read and write your table. |
-| Validation | `check` | `RelatedChecker` | Refuse a value. |
-| Version | `version` | `RelatedVersioner` | Decide when two values are the same. |
-| Search | `SEARCHES`, `search`, `labels` | `RelatedSearcher` | Send options to the component. |
-| Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | Accept files. |
-| Request | `Check`, `Save` and `Read` | `Check` and `Save` | Read the field, the user and the language. |
-| Change | `Change::new` | `form.Change` | Report the old and new value to the activity log. |
-| File rules | `accepted_file_types`, `max_size`, `min_size`, `image` | `AcceptedFileTypes`, `MaxSize`, `MinSize`, `Image` | Limit the type and size of the files. |
-| Uploaded file | `Check::upload`, `Save::upload`, with `name` and `read` | `Check.Upload`, `Save.Upload`, with `Name` and `Open` | Look at a file, or take it. |
-| Undo | `Save::on_rollback` | `Save.OnRollback` | Clean up when a save fails. |
-| Copy | `replicate` | `RelatedReplicator` | Copy the value with its record. |
-| Import | `IMPORTS`, `import` | `RelatedImporter` | Read the value from a file's cell. |
-| Problems | `problems` | `Problems` | Stop the application if a setting is wrong. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Field | `CustomField::related` | `form.NewRelatedCustomField` | `CustomField::related` | Edit the value. |
+| Column | `TextColumn::related`, `CustomColumn::related` | `table.NewRelatedTextColumn`, `table.NewRelatedCustomColumn` | `TextColumn::loaded`, `CustomColumn::loaded` | Show the value in a table. |
+| Entry | `TextEntry::related`, `CustomEntry::related` | `entries.NewRelatedTextEntry`, `entries.NewRelatedCustomEntry` | `TextEntry::loaded`, `CustomEntry::loaded` | Show the value on the view page. |
+| Load and save | `load`, `save` | `Load`, `Save` | `cast`, `load`, `save` | Read and write your table. |
+| Validation | `check` | `RelatedChecker` | `check` | Refuse a value. |
+| Version | `version` | `RelatedVersioner` | `version` | Decide when two values are the same. |
+| Search | `SEARCHES`, `search`, `labels` | `RelatedSearcher` | `SearchesOptions` | Send options to the component. |
+| Uploads | `uploads`, with `FileRules` | `Uploads`, with `form.NewFileRules` | `uploads`, with `FileRules::make` | Accept files. |
+| Request | `Check`, `Save` and `Read` | `Check` and `Save` | `Check` and `Save` | Read the field, the user and the language. |
+| Change | `Change::new` | `form.Change` | `Change` | Report the old and new value to the activity log. |
+| File rules | `accepted_file_types`, `max_size`, `min_size`, `image` | `AcceptedFileTypes`, `MaxSize`, `MinSize`, `Image` | `acceptedFileTypes`, `maxSize`, `minSize`, `image` | Limit the type and size of the files. |
+| Uploaded file | `Check::upload`, `Save::upload`, with `name` and `read` | `Check.Upload`, `Save.Upload`, with `Name` and `Open` | `Check::upload`, `Save::upload`, with `name` and `file` | Look at a file, or take it. |
+| Undo | `Save::on_rollback` | `Save.OnRollback` | `Save::onRollback` | Clean up when a save fails. |
+| Copy | `replicate` | `RelatedReplicator` | `replicate` | Copy the value with its record. |
+| Import | `IMPORTS`, `import` | `RelatedImporter` | `ImportsValue` | Read the value from a file's cell. |
+| Description | | | `schema` | Tell scripts and AI clients what the value is. |
+| Problems | `problems` | `Problems` | `problems` | Stop the application if a setting is wrong. |

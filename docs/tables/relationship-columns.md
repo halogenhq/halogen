@@ -229,11 +229,13 @@ A record missing from the :rust[map]:go[map]:php[array] shows the placeholder. T
 
 ### Reusing a loader
 
-A form field or a plugin may already [load a value](../customization/custom-components.md) from a table of its own. Its :rust[`load`]:go[`Load`] method receives the records of a page and returns one value for each, in the same order. Pass it to :rust[`TextColumn::related`]:go[`table.NewRelatedTextColumn`] to show the value in a column:
+A form field or a plugin may already [load a value](../customization/custom-components.md) from a table of its own. Its :rust[`load`]:go[`Load`]:php[`load`] method receives the records of a page and returns :rust[one value for each, in the same order]:go[one value for each, in the same order]:php[their values by ID]. Pass it to :rust[`TextColumn::related`]:go[`table.NewRelatedTextColumn`]:php[`TextColumn::loaded`] to show the value in a column:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/related]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/reorder_points.go#tables/relationship-columns/related]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/related]{meta='title="app/Admin/ProductResource.php"'}
 
 This column also loads after the rows.
 

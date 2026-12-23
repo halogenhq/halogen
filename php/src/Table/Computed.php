@@ -31,7 +31,7 @@ final readonly class Computed
             $records = new Collection([$record]);
             /** @var array-key $key */
             $key = $record->getKey();
-            $loaded = $load($records);
+            $loaded = $record->exists ? $load($records) : [];
 
             return (is_array($loaded) ? $loaded : iterator_to_array($loaded))[$key] ?? null;
         });

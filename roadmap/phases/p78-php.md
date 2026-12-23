@@ -462,7 +462,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop** runs every sample. `SamplesTest` compares each with its frozen scene, `ListLayoutsTest` serves the whole resources, and `docs/database/samples` holds the migrations of a trigram index, a full-text index and a stored vector, for PostgreSQL alone.
 - **PHP's own rules, which the pages state:** a full-text search on SQLite works like the default mode, and on PostgreSQL its columns may hold no `null` without `searchVector()`; `searchEngine()` takes a function that returns keys, as Scout does; and a column that loads a page of values also loads in a relation manager and a table widget.
 - **Faults that the samples found in the package:** a reorderable board that `only()` narrows passed the boot check; a grid of cards and of filters with one count took it at every width; an icon column refused a collection of enum cases in PHPStan; and a column with a search box of its own alone was named in the list's placeholder.
-- **Left to T78.42,** since PHP lacks them: `sortNulls()`, `sortCollation()`, `withoutSearchFolding()`, a filter's options by user, a calendar widget, headings of a resource's pages, a save without the version check, guests, an entry that loads its value from a service, and the test kit's helpers for saved views.
+- **Left to T78.42,** since PHP lacks them: `sortNulls()`, `sortCollation()`, `withoutSearchFolding()`, a filter's options by user, a calendar widget, headings of a resource's pages, a save without the version check, guests, and the test kit's helpers for saved views.
 
 **T78.36 notes**
 - **Pages:** global search, the command palette, the activity log, multi-factor authentication with passkeys, render hooks, routes, the code that runs at boot and a panel's stylesheet, with the test kit's sections on each. Shop runs every sample, and `web-auth/webauthn-lib` is in its `require-dev` for the passkeys.
@@ -611,7 +611,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The index's rebuild waits for T78.36. Invite staff has its repeater and isn't placed.
-- **For the tasks that own them:** a host's field that uploads (T78.42, with the values kept in another table); and a tenant's pages and an amount's locale on an entry (T78.39).
+- **For the tasks that own them:** a tenant's pages and an amount's locale on an entry (T78.39).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -865,7 +865,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
 - **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset. A plugin may set it where the panel doesn't. `plugins/build-a-plugin` lists it with `formDefaults()` once T78.47 writes the page.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
-- **Left in this task,** besides what the T78.32 notes list: a change of several lists at once, the list of the abilities that a panel checks, and a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads, a host's own field that uploads among them. Tags and Media (T78.45) need it. Four sections of the docs wait for it.
+- **A value kept in another table:** `RelatedValue`, an abstract class with `cast()`, `load()` and `save()`. `check()`, `version()`, `replicate()`, `schema()` and `problems()` have defaults, and `SearchesOptions`, `OffersOptions` and `ImportsValue` are interfaces. `CustomField::related()` and `CheckboxList::related()` take one, with the field named by `input()`. Tags, Media library and Permissions (T78.45) build on it.
+- **`cast()` stands for the type** that Rust and Go read from the value's own: the wire, the rules, the API and MCP read it, and `schema()` says more of an array.
+- **`load()` answers by the record's key,** as `TextColumn::loaded()` takes it, so a column, an entry and a field share one method. `TextEntry::loaded()`, `CustomEntry::loaded()` and `CustomColumn::loaded()` came with it. An entry reads no field of the form, so it takes a `visibleFor()` of its own.
+- **Inside a check,** a `ValidationException` places an error, at `tags.2` for an item. The user comes from `Auth`, and the locale from the application.
+- **A panel without pages** boots with components that no asset module lists, since it draws none.
+- **Shop's reorder point** is `App\Plugins\ReorderPoints` with the small plugin `ProductReorderPoints`, until T78.47 writes the Stock alerts plugin whole.
+- **Left in this task,** besides what the T78.32 notes list: a change of several lists at once and the list of the abilities that a panel checks.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
