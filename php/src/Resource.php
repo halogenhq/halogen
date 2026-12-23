@@ -16,6 +16,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
@@ -220,6 +221,18 @@ abstract class Resource
     final public static function relationUrl(Model $record, string $manager): string
     {
         return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
+    }
+
+    /**
+     * The URL that runs one of the resource's record actions, for a button of a notification. It opens no form, and the
+     * run asks the action's own authorization of whoever presses it.
+     *
+     * @param  TModel  $record
+     * @param  class-string<Action<*, *>>  $action
+     */
+    final public static function runUrl(Model $record, string $action): string
+    {
+        return app(ResourceActions::class)->runUrl(app(PanelResources::class)->get(static::class), $record, $action);
     }
 
     /**

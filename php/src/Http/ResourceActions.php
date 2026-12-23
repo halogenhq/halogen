@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\Action;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
@@ -14,9 +15,12 @@ use Halogen\Action\Page;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
+use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /**
  * The actions that a resource places on its table and in its pages' headers.
@@ -25,7 +29,7 @@ use Illuminate\Contracts\Container\Container;
  */
 final readonly class ResourceActions
 {
-    public function __construct(private Container $container) {}
+    public function __construct(private Container $container, private PanelResources $resources) {}
 
     /** @param \Halogen\Resource<*> $resource */
     public function ofRows(Resource $resource): BoundActions
@@ -72,6 +76,26 @@ final readonly class ResourceActions
     public function onRecord(Resource $resource, string $name): BoundAction
     {
         return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)]);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  class-string<Action<*, *>>  $class
+     */
+    public function runUrl(Resource $resource, Model $record, string $class): string
+    {
+        foreach ([fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)] as $place) {
+            $action = array_find($place()->all(), fn (BoundAction $action): bool => $action->handler !== null && $class === $action->handler::class);
+            if ($action === null) {
+                continue;
+            }
+            if ($action->fields !== []) {
+                throw new LogicException("A button of a notification can't run {$class}, whose form it has no place for. Link to the record's page.");
+            }
+
+            return $this->resources->url($resource, 'record-action', $record).'/'.$action->name;
+        }
+        throw new LogicException($resource::class." has no record action {$class} to run.");
     }
 
     /** @param \Halogen\Resource<*> $resource */

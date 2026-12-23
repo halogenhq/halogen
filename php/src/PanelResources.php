@@ -22,7 +22,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout'];
+    private const array RESERVED = ['database-notifications', 'lang', 'login', 'logout'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;

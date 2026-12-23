@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Form\FormDefaults;
+use Halogen\Notifications\NotificationSettings;
 use Halogen\Tenancy\Tenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -41,6 +42,7 @@ final readonly class PanelDefinition
         public ?string $timezone,
         public ?Closure $timezoneUsing,
         public ?FormDefaults $formDefaults,
+        public NotificationSettings $notifications,
     ) {}
 
     public function url(string $path = ''): string

@@ -30,13 +30,15 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Auth as Guard;
 use Illuminate\Support\Str;
+use Inertia\ProvidesInertiaProperties;
+use Inertia\RenderContext;
 
 /**
  * The props of every page.
  *
  * @internal
  */
-final readonly class SharedPanel
+final readonly class SharedPanel implements ProvidesInertiaProperties
 {
     public function __construct(
         private PanelDefinition $panel,
@@ -45,6 +47,7 @@ final readonly class SharedPanel
         private ResourceAccess $resourceAccess,
         private CurrentTenant $tenant,
         private Membership $membership,
+        private UserNotifications $notifications,
     ) {}
 
     public function auth(): Auth
@@ -58,7 +61,8 @@ final readonly class SharedPanel
     {
         $catalog = Catalog::current();
         $user = Guard::user();
-        $isMember = $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+        $isMember = $this->isMember($user);
+        $settings = $this->panel->notifications;
 
         return new Panel(
             brandName: $this->panel->brandName ?? config()->string('app.name'),
@@ -72,10 +76,32 @@ final readonly class SharedPanel
             timezone: Timezone::current(),
             loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
             creatableResources: $isMember ? $this->creatable() : Absent::Property,
+            databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema() : Absent::Property,
             navigation: $isMember ? $this->navigation() : Absent::Property,
+            notificationsPosition: $settings->toasts ?? Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
             userMenu: $user === null ? Absent::Property : new UserMenu,
         );
+    }
+
+    /**
+     * The bell's, for a user whom the page knows by then.
+     *
+     * @return array<string, mixed>
+     */
+    public function toInertiaProperties(RenderContext $context): array
+    {
+        $user = Guard::user();
+
+        return $user !== null && $this->panel->notifications->isStored && $this->isMember($user) ? [
+            'unreadDatabaseNotificationsCount' => fn (): ?int => $this->notifications->unread($user),
+            'databaseNotifications' => $this->notifications->page($user, $context->request),
+        ] : [];
+    }
+
+    private function isMember(?Authenticatable $user): bool
+    {
+        return $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     /**

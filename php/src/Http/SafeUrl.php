@@ -28,6 +28,12 @@ final class SafeUrl
         };
     }
 
+    /** A URL that the page may send a request to. */
+    public static function isWeb(string $url): bool
+    {
+        return self::isSafe($url) && preg_match('/^\s*(mailto|tel):/i', $url) !== 1;
+    }
+
     /** The URL that the host's code gives, unless a browser would run it. */
     public static function check(string $url): string
     {

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Halogen\Declarations;
+use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
+use Halogen\Notifications\StoredNotification;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 
@@ -25,13 +28,24 @@ trait InteractsWithPanels
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
     }
 
+    /** Asserts that `Notification::fake()` kept a message of the title for the user's bell. */
+    public static function assertDatabaseNotificationSent(Model $user, string $title): void
+    {
+        Notification::assertSentTo($user, StoredNotification::class, fn (StoredNotification $sent): bool => ($sent->message['title'] ?? null) === $title);
+    }
+
+    public static function assertDatabaseNotificationNotSent(Model $user): void
+    {
+        Notification::assertNotSentTo($user, StoredNotification::class);
+    }
+
     /** Checks each resource of the panel against its model, its policy and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
         $problems = '';
         try {
             $definition = app(Panels::class)->get($panel);
-            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, app(Catalogs::class)->problems($definition));
+            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, [...app(Catalogs::class)->problems($definition), ...app(UserNotifications::class)->problems($definition)]);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

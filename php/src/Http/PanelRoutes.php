@@ -9,6 +9,7 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
@@ -110,6 +111,12 @@ final readonly class PanelRoutes
         $router->get('/', DashboardController::class)->name('dashboard');
         foreach (PanelResources::build($panel, $this->container) as $class => $resource) {
             $this->resource($router, $class, $resource);
+        }
+        if ($panel->notifications->isStored) {
+            $router->patch('database-notifications', [DatabaseNotificationController::class, 'readAll'])->name('database-notifications.read-all');
+            $router->delete('database-notifications', [DatabaseNotificationController::class, 'clear'])->name('database-notifications.clear');
+            $router->patch('database-notifications/{notification}', [DatabaseNotificationController::class, 'update'])->name('database-notifications.update');
+            $router->delete('database-notifications/{notification}', [DatabaseNotificationController::class, 'destroy'])->name('database-notifications.destroy');
         }
         // A page that the panel lacks is a 404 in its own shell.
         $router->fallback(fn () => abort(404))->name('missing');
