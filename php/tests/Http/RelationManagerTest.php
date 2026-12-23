@@ -166,10 +166,12 @@ it('associates the records that the user may change, all or none', function () {
 
     // The host's `orWhere()` offers neither another tenant's nor what the issue has.
     expect(getJson("/newsroom/forge/issues/{$issue->id}/relations/series/actions/associate/fields/records/options")->assertOk()->json('*.label'))->toBe(['Free', 'Moved', 'Sealed']);
-    foreach ([[$their], [$own], [$free, $their], [$free, $sealed]] as $chosen) {
+    foreach ([[$their], [$own], [$free, $their]] as $chosen) {
         $associate(...$chosen)->assertSessionHasErrors(['records' => 'The selected record is invalid.']);
     }
     $associate()->assertSessionHasErrors(['records']);
+    $associate($free, $sealed)->assertRedirect('/newsroom/forge/issues');
+    expect(toasted()['status'])->toBe('danger');
     expect($free->refresh()->issue_id)->toBeNull()->and($their->refresh()->issue_id)->toBe($theirs->id)->and($sealed->refresh()->issue_id)->toBe($autumn->id);
 
     Event::fake([ActionRan::class]);
@@ -278,6 +280,6 @@ it('keeps the link that a field of the related resource locks', function () {
 
     // An intern sees no issue on the form of a series.
     relate("issues/{$issue->id}/relations/series/{$series->id}/actions/dissociate")->assertRedirect('/newsroom/forge/issues');
-    relate("issues/{$issue->id}/relations/series/actions/associate", ['records' => [(string) $series->id]])->assertForbidden();
+    relate("issues/{$issue->id}/relations/series/actions/associate", ['records' => [(string) $series->id]])->assertRedirect('/newsroom/forge/issues');
     expect($series->refresh()->issue_id)->toBe($issue->id);
 });

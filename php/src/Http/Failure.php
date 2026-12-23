@@ -45,6 +45,12 @@ final readonly class Failure
         $request->attributes->set(self::class, false);
     }
 
+    /** Answers a refusal of the request as the panel does by default. */
+    public static function followsDefault(Request $request): void
+    {
+        $request->attributes->remove(self::class);
+    }
+
     public function answer(Request $request, Response $response): Response
     {
         $exception = $response->exception ?? null;
@@ -62,11 +68,12 @@ final readonly class Failure
         }
         // Laravel's page of an error, with its trace.
         $isDebugged = $status >= 500 && config()->boolean('app.debug');
-        if ($status === Response::HTTP_UNPROCESSABLE_ENTITY || $request->expectsJson() || $isDebugged) {
+        $goesBack = $request->attributes->get(self::class) === false && in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT], true) && ! $request->isAttemptingPrecognition();
+        if ($status === Response::HTTP_UNPROCESSABLE_ENTITY || ($request->expectsJson() && ! $goesBack) || $isDebugged) {
             return $response;
         }
         $isKept = $request->attributes->getBoolean(self::class) && ($status >= 500 || in_array($status, self::KEPT, true));
-        if ($request->attributes->get(self::class) === false && in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT], true)) {
+        if ($goesBack) {
             $this->toast($status, $exception, null);
 
             return redirect()->back(fallback: $this->panel->url());

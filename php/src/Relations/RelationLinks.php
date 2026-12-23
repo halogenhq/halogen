@@ -61,9 +61,10 @@ final readonly class RelationLinks
                 $offered = $resource->linkable($picker);
                 foreach ($keys as $key) {
                     $record = RecordQuery::whereKeyIs($this->related->offered($offered, null), $offered->key, $key)->lockForUpdate()->first();
-                    if ($record === null || ! $this->access->allows($resource, 'update', $record) || ! $this->access->relinks($resource, $record)) {
+                    if ($record === null || ! $this->access->relinks($resource, $record)) {
                         throw self::invalid();
                     }
+                    $this->access->authorize($resource, 'update', $record);
                     $this->add($resource, $action, $record, $row);
                 }
             });

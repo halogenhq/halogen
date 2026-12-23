@@ -46,7 +46,7 @@ final class ActionRequest implements ValidatesWhenResolved
         Failure::keepsStatus($this->request);
         $this->action = $this->key === null ? $this->actions->onResource($this->resource, $this->name) : $this->actions->onRecord($this->resource, $this->name);
         $this->record = $this->key === null ? null : RecordQuery::ofRoute($this->resource, $this->key)->firstOrFail();
-        if ($this->action->isBuiltin('detach') || $this->action->isBuiltin('dissociate')) {
+        if (array_any(['attach', 'associate', 'detach', 'dissociate'], $this->action->isBuiltin(...))) {
             Failure::goesBack($this->request);
         }
         $this->access->authorizeAction($this->resource, $this->action, $this->record);

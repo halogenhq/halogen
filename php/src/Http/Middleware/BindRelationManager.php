@@ -6,6 +6,7 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\Action\Page;
+use Halogen\Http\Failure;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
@@ -30,6 +31,7 @@ final readonly class BindRelationManager
     {
         $route = $request->route();
         abort_unless($route instanceof Route, Response::HTTP_NOT_FOUND);
+        Failure::keepsStatus($request);
         ['resource' => $class, 'owner' => $key, 'relation' => $name] = array_map(fn (mixed $value): string => is_string($value) ? $value : '', $route->parameters()) + ['resource' => '', 'owner' => '', 'relation' => ''];
         $holder = $this->resources->get($class);
         $isViewing = $request->isMethod('GET') && $request->query('operation') === 'view';
@@ -47,6 +49,7 @@ final readonly class BindRelationManager
         // Laravel passes a route's parameters to a controller by their order.
         $route->forgetParameter('owner');
         $route->forgetParameter('relation');
+        Failure::followsDefault($request);
 
         return $next($request);
     }
