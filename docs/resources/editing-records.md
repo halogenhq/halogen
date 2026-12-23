@@ -98,11 +98,13 @@ Return :rust[`None`]:go[`nil, nil`] to skip the notification. To show it, use :r
 
 ## Saving automatically
 
-Use :rust[`autosave`]:go[`Autosave`] to save the form after a pause in typing. This product form waits five seconds:
+Use :rust[`autosave`]:go[`Autosave`]:php[`autosave`] to save the form after a pause in typing. This product form waits five seconds:
 
 ::include[../../rust/examples/shop/docs/forms/src/drafts_and_autosave.rs#forms/drafts-and-autosave/3]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/drafts-and-autosave/admin/products.go#forms/drafts-and-autosave/3]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Forms/Saving/ProductResource.php#forms/drafts-and-autosave/3]{meta='title="app/Admin/ProductResource.php"'}
 
 An [automatic save](../forms/drafts-and-autosave.md) runs the same checks as a manual save and skips the success notification. Create still waits for the user to submit the form.
 
@@ -110,7 +112,7 @@ An [automatic save](../forms/drafts-and-autosave.md) runs the same checks as a m
 
 Suppose Olivia and Sam both open an order. Olivia adds a delivery note and saves first. Sam's form still has the version he opened.
 
-When Sam saves, Halogen leaves Olivia's changes intact. The form combines changes to different fields. If both people changed the note, Sam may choose **Keep mine** or **Take theirs**.:rust[ An automatic save can open the same dialog.]:go[ An automatic save can open the same dialog.]
+When Sam saves, Halogen leaves Olivia's changes intact. The form combines changes to different fields. If both people changed the note, Sam may choose **Keep mine** or **Take theirs**. An automatic save can open the same dialog.
 
 ### Counting saves
 

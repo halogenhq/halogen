@@ -12,13 +12,13 @@ related:
 
 ## Introduction
 
-A Halogen panel is part of your Laravel application, so you deploy the two together. This page covers what the panel adds. For the server itself, read :rust[[Laravel's deployment guide](https://laravel.com/rust/docs/0.x/deployment)]:go[[Laravel's deployment guide](https://laravel.com/go/docs/0.x/deployment)].
+A Halogen panel is part of your Laravel application, so you deploy the two together. This page covers what the panel adds. For the server itself, read :rust[[Laravel's deployment guide](https://laravel.com/rust/docs/0.x/deployment)]:go[[Laravel's deployment guide](https://laravel.com/go/docs/0.x/deployment)]:php[[Laravel's deployment guide](https://laravel.com/docs/deployment)].
 
 If you are short on time, start with the [checklist](#checklist) at the end.
 
 ## Building the application
 
-If you have a theme or components of your own, build your frontend first. Then build the release binary:
+If you have a theme or components of your own, build your frontend first. Then :rust[build the release binary]:go[build the release binary]:php[install the packages and cache what doesn't change until the next release]:
 
 :::rust
 ```sh
@@ -38,11 +38,38 @@ go build -o shop .
 Copy the binary, `shop` here, to the server. Send any files your application reads from the disk with it, such as `public`.
 :::
 
-:rust[The binary has the name of your package.]:go[The `-o` option names the binary.] These pages call it `shop`, and run its commands as `./shop migrate`.
+:::php
+```sh
+npm run build
+composer install --no-dev --optimize-autoloader
+php artisan vendor:publish --tag=halogen-assets --force
+php artisan optimize
+```
+
+The third command copies the panel's scripts and styles to `public/vendor`, so that your web server sends them without starting PHP. You don't need Node on the server.
+
+The last command caches your configuration, events, routes and views, and your panels with them. It checks every panel first. If a panel has a problem, such as a policy that is missing, the command fails and tells you what to fix. Run it on the server, or with the same environment, because the cache holds the values of that environment.
+
+A field or a widget may read your database when the panel is built. In that case, migrate before you run `php artisan optimize`.
+
+If you use Octane, reload its workers after each release with `php artisan octane:reload`. A worker keeps the code that it started with.
+:::
+
+:::rust
+The binary has the name of your package. These pages call it `shop`, and run its commands as `./shop migrate`.
 
 The panel's own scripts and styles are inside the binary. You only need Node on the server for [server rendering](performance.md#server-rendering).
 
 Start the binary in your application's directory. If your process manager starts it somewhere else, set `APP_BASE_PATH` to that directory. Your application also needs a `storage` directory it can write to.
+:::
+
+:::go
+The `-o` option names the binary. These pages call it `shop`, and run its commands as `./shop migrate`.
+
+The panel's own scripts and styles are inside the binary. You only need Node on the server for [server rendering](performance.md#server-rendering).
+
+Start the binary in your application's directory. If your process manager starts it somewhere else, set `APP_BASE_PATH` to that directory. Your application also needs a `storage` directory it can write to.
+:::
 
 ## Setting the environment
 
@@ -61,11 +88,11 @@ CACHE_STORE=database
 QUEUE_CONNECTION=database
 ```
 
-- `APP_NAME` is the panel's name, unless you set another with :rust[`brand_name`]:go[`BrandName`].
+- `APP_NAME` is the panel's name, unless you set another with :rust[`brand_name`]:go[`BrandName`]:php[`brandName`].
 - `APP_URL` is the address in your emails and notifications. Use the public one, with `https`.
 - `APP_KEY` must be the same on every server and stay the same between releases. To change it, keep the old key in `APP_PREVIOUS_KEYS`.
 
-You also need `DATABASE_URL` and the settings your [plugins](../plugins/index.md) ask for.
+You also need :rust[`DATABASE_URL`]:go[`DATABASE_URL`]:php[the `DB_*` variables of your database] and the settings your [plugins](../plugins/index.md) ask for.
 
 ## Trusting your proxy and hosts
 
@@ -74,6 +101,8 @@ A load balancer usually stands in front of your application. Tell Laravel which 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/deployment.rs#test-and-deploy/deployment/3]{meta='title="src/app.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/deployment/bootstrap/app.go#test-and-deploy/deployment/3]{meta='title="bootstrap/app.go"'}
+
+::include[../../php/examples/shop/docs/bootstrap/app.php#test-and-deploy/deployment/3]{meta='title="bootstrap/app.php"'}
 
 Replace `10.0.0.0/8` with your load balancer's networks. A request for a host that isn't on the list gets a `400` response. If your [tenants have domains of their own](../users/tenant-domains-and-billing.md), include those too.
 
@@ -119,40 +148,112 @@ A release usually changes the database, so take the panel out of use while you m
 
 ### Pausing the panel
 
+:::rust
 The `halogen:down` command shows a maintenance page on every panel. You may tell browsers when to try again and how often to refresh the page:
 
 ```sh
 ./shop halogen:down --retry=60 --refresh=15 --with-secret
 ```
 
-The panels answer `503` until you bring them back, while `/up` keeps answering. These options change what visitors get:
+The panels answer `503` until you bring them back, while `/up` keeps answering.
+:::
+
+:::go
+The `halogen:down` command shows a maintenance page on every panel. You may tell browsers when to try again and how often to refresh the page:
+
+```sh
+./shop halogen:down --retry=60 --refresh=15 --with-secret
+```
+
+The panels answer `503` until you bring them back, while `/up` keeps answering.
+:::
+
+:::php
+Laravel's `down` command shows a maintenance page on your whole application, with its panels. You may tell browsers when to try again and how often to refresh the page:
+
+```sh
+php artisan down --retry=60 --refresh=15 --with-secret
+```
+
+Your application answers `503` until you bring it back, while `/up` keeps answering.
+:::
+
+These options change what visitors get:
 
 | Option | Does |
 |---|---|
 | `--retry` | Set the `Retry-After` header, in seconds. |
 | `--refresh` | Reload the maintenance page after this many seconds. |
 | `--with-secret` | Print an address that lets you in during maintenance. |
-| `--secret` | Choose the secret in that address yourself, from letters, digits, `-` and `_`. |
+| `--secret` | Choose the secret in that address yourself. |
 
-If you open the secret address, your browser may use the panel for 12 hours. Share it only with the people who check the release.
+If you open the secret address, your browser may use the panel for 12 hours. Share it only with the people who check the release. :rust[A secret takes letters, digits, `-` and `_`.]:go[A secret takes letters, digits, `-` and `_`.]
 
+:::rust
 The command writes to your cache, so the web server and the console must share one. It refuses the `memory` and `discard` stores. The rest of your application stays up. To pause your own pages too, let your platform show a maintenance page.
+:::
+
+:::go
+The command writes to your cache, so the web server and the console must share one. It refuses the `memory` and `discard` stores. The rest of your application stays up. To pause your own pages too, let your platform show a maintenance page.
+:::
+
+:::php
+The command writes a file on the server where it runs. If you have several servers, keep this state in a cache they share, so that one command pauses them all:
+
+```ini
+APP_MAINTENANCE_DRIVER=cache
+APP_MAINTENANCE_STORE=database
+```
+:::
 
 ### Checking the release
 
 Then migrate the database once and run the [health checks](health-checks.md):
 
+:::rust
 ```sh
 ./shop migrate --force
 ./shop halogen:doctor --strict
 ```
+:::
+
+:::go
+```sh
+./shop migrate --force
+./shop halogen:doctor --strict
+```
+:::
+
+:::php
+```sh
+php artisan migrate --force
+php artisan optimize
+php artisan halogen:doctor --strict
+```
+:::
 
 If the checks find nothing, bring the panels back and restart your queue workers:
 
+:::rust
 ```sh
 ./shop halogen:up
 ./shop queue:restart
 ```
+:::
+
+:::go
+```sh
+./shop halogen:up
+./shop queue:restart
+```
+:::
+
+:::php
+```sh
+php artisan up
+php artisan queue:restart
+```
+:::
 
 ### Running two versions at once
 
@@ -188,11 +289,25 @@ Two more settings matter:
 
 A new production database has no users, so nobody can log in yet. After the first migration, create your own account on the server:
 
+:::rust
 ```sh
 ./shop make:halogen-user --name "Olivia Martin" --email olivia@example.com --role admin --verified
 ```
+:::
 
-The command asks for the password, so that it doesn't stay in your shell's history. Pass whatever your panel's [access rule](../users/index.md) reads. In this example, that is the role. If your users have an `is_admin` column instead, pass `--is-admin`.
+:::go
+```sh
+./shop make:halogen-user --name "Olivia Martin" --email olivia@example.com --role admin --verified
+```
+:::
+
+:::php
+```sh
+php artisan make:halogen-user --name="Olivia Martin" --email=olivia@example.com --set=role=admin --verified
+```
+:::
+
+The command asks for the password, so that it doesn't stay in your shell's history. Pass whatever your panel's [access rule](../users/index.md) reads. In this example, that is the role. If your users have an `is_admin` column instead, pass :rust[`--is-admin`]:go[`--is-admin`]:php[`--set=is_admin=1`].
 
 If no panel would let the user in, the command creates nothing and says so. The usual cause is the rule that the installer wrote, which lets nobody in outside local work. [Write your own](../getting-started/installation.md#choosing-who-may-open-the-panel), release it, and run the command again.
 
@@ -210,6 +325,10 @@ For the queue, use a managed queue with Laravel's `sqs` feature, or run a worker
 For the queue, use a managed queue through the `cloud` connection, or run a worker.
 :::
 
+:::php
+For the queue, use a managed queue or run a worker. Add `php artisan optimize` to your build commands, and `php artisan migrate --force` to your deploy commands.
+:::
+
 ## Production checklist [#checklist]
 
 Before your team uses the panel, check that:
@@ -222,6 +341,7 @@ Before your team uses the panel, check that:
 - The [private disk](queues-and-files.md#files) isn't public, and all your servers share it.
 - [Live updates](../panels/realtime.md) reach the browser, if you use them, through `BROADCAST_CONNECTION` and the `REVERB_*` settings.
 - The [content security policy](security.md#csp) allows every address your panel loads images or scripts from.
+:php[- `php artisan optimize` runs in each release, and Octane's workers reload after it.]
 - `halogen:doctor --strict` finds nothing.
 - You can restore the database from a backup, and somebody hears about errors.
 
@@ -229,10 +349,10 @@ Before your team uses the panel, check that:
 
 These methods go on the panel:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Domain | `domain` | `Domain` | Answer on one host. |
-| Address | `path` | `Path` | Change where the panel opens on its host. |
-| Longest hold | `session_lock` | `SessionLock` | Set how long a request may hold its session. |
-| Longest wait | `session_lock_wait` | `SessionLockWait` | Set how long the next request waits. |
-| No lock | `without_session_lock` | `WithoutSessionLock` | Let requests of one session overlap. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Domain | `domain` | `Domain` | | Answer on one host. |
+| Address | `path` | `Path` | `path` | Change where the panel opens on its host. |
+| Longest hold | `session_lock` | `SessionLock` | | Set how long a request may hold its session. |
+| Longest wait | `session_lock_wait` | `SessionLockWait` | | Set how long the next request waits. |
+| No lock | `without_session_lock` | `WithoutSessionLock` | | Let requests of one session overlap. |
