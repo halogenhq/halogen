@@ -23,8 +23,12 @@ final class CustomColumn extends Column implements DrawnByHost
     /** @internal */
     public private(set) string $component = '';
 
-    /** @var array<string, mixed> */
-    private array $props = [];
+    /**
+     * @internal
+     *
+     * @var array<string, mixed>
+     */
+    public private(set) array $props = [];
 
     /** @param ModelColumn<Model, mixed> $column */
     public static function make(ModelColumn $column, string $component): self

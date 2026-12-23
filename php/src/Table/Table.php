@@ -271,6 +271,13 @@ final class Table
     /**
      * @internal
      *
+     * @var array<string, mixed>
+     */
+    public private(set) array $emptyStateProps = [];
+
+    /**
+     * @internal
+     *
      * @var list<Column>
      */
     public readonly array $columns;
@@ -978,6 +985,7 @@ final class Table
     public function emptyState(string $component, array $props = []): self
     {
         $this->emptyState = new EmptyStateComponent($component, new Map($props));
+        $this->emptyStateProps = $props;
 
         return $this;
     }

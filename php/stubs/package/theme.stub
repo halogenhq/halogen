@@ -1,0 +1,14 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Theme;
+
+/** The {{ title }} theme, which a panel lays over its renderer's stylesheet. */
+class {{ class }}
+{
+    public static function make(): Theme
+    {
+        return Theme::make('{{ id }}', contract: {{ contract }}, directory: __DIR__.'/../dist');
+    }
+}
