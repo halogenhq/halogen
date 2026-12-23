@@ -6,8 +6,10 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Filters\CustomerOrders;
 use Docs\Tables\Filters\PriceRange;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Width;
@@ -301,6 +303,16 @@ return [
     'tables/filters/without-deferred-filters' => $immediate,
     'tables/filters/filter-layout-3' => $applied,
     'tables/filters/query-filter-5' => Table::make([TextColumn::make($product->name)])->filters([$price]),
+    'tables/filters/form-relationship' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/form-relationship
+        FormFilter::make('orders_of', CustomerOrders::class, fn (Columns $orders): array => [
+            Select::relationship($order->customer->name)->label('Customer')->nullable(),
+            TextInput::make($orders->min_total)->label('Total from')->prefix('$')->numeric()->nullable(),
+        ])->label('Orders of a customer')->queryUsing(fn (Builder $query, CustomerOrders $orders) => $query
+            ->when($orders->customer_id, fn (Builder $query, int $customer) => $query->where('customer_id', $customer))
+            ->when($orders->min_total, fn (Builder $query, string $total) => $query->where('total', '>=', $total))),
+        // #endregion tables/filters/form-relationship
+    ]),
     'tables/filters/indicators' => Table::make([TextColumn::make($product->name)])->filters([
         (clone $price)
             // #region tables/filters/indicators

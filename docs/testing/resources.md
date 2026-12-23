@@ -295,7 +295,7 @@ You may add these to the address:php[, as in `/admin/orders/fields/customer_id/o
 :::rust
 Other places have their own methods:
 
-- A filter has `filter_options`, and an editable column has `column_options`.
+- A filter has `filter_options`, a select in a [filter's form](../tables/filters.md#schema) has `filter_field_options`, and an editable column has `column_options`.
 - An action has `action_options`, `bulk_action_options`, `resource_action_options` or `page_action_options`.
 - A page has `page_options`, a record page `record_page_options` and a dashboard filter `dashboard_options`.
 - A select that opens a table has `select_table`. Read it with `assert_select_table`.
@@ -306,7 +306,7 @@ If the select can create a record, open its form with `option_form` and read it 
 :::go
 Other places have their own address:
 
-- A filter's choices are at `{resource}/filters/{filter}/options`.
+- A filter's choices are at `{resource}/filters/{filter}/options`, and those of a select in its [form](../tables/filters.md#schema) at `{resource}/filters/{filter}/fields/{field}/options`.
 - An action's choices are at the action's address, followed by `/fields/{field}/options`.
 - Use `ReadSelectTable` to read the rows of a select that opens a table.
 
@@ -316,7 +316,7 @@ If the select can create a record, its form is at `{resource}/fields/{field}/opt
 :::php
 Other places have their own address:
 
-- A filter's choices are at `{resource}/filters/{filter}/options`.
+- A filter's choices are at `{resource}/filters/{filter}/options`, and those of a select in its [form](../tables/filters.md#schema) at `{resource}/filters/{filter}/fields/{field}/options`.
 - An action's choices are at the action's address, followed by `/fields/{field}/options`.
 
 If the select can create a record, its form is at `{resource}/fields/{field}/option-form`. Add the key to edit a choice. After the save, check `option.value` and `option.label` in the flash.
@@ -649,7 +649,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Field path | `FieldPath` | Dots | | Name a field inside another. |
 | Change a field | `form_state`, `set`, `set_item`, `set_block_item`, `set_related`, `record` | `FormState`, `Set`, `Record` | `formState` | Change a field that updates others. |
 | Field changes | `patch`, `assert_set`, `assert_not_set` | `Patch`, `AssertSet`, `AssertNotSet` | `assertJsonPath`, `assertJsonMissingPath` | Check what the change filled. |
-| Choices | `options`, `filter_options`, `column_options`, `assert_options`, `assert_option_page`, `select_table` | The address, `ReadSelectTable` | `options` | Read the choices of a select. |
+| Choices | `options`, `filter_options`, `filter_field_options`, `column_options`, `assert_options`, `assert_option_page`, `select_table` | The address, `ReadSelectTable` | `options` | Read the choices of a select. |
 | Create a choice | `option_form`, `create_option`, `edit_option_form`, `update_option` | The address | The address | Create or edit a choice. |
 | Upload | `upload`, `edit_upload`, `action_upload`, `page_upload`, `record_page_upload`, `assert_upload_invalid` | `Upload` | The address | Send a file. |
 | View page | `assert_infolist_entry_exists`, `assert_infolist_entry_hidden`, `assert_infolist_entry_state` | `Entry`, `AssertInfolistEntryExists`, `AssertInfolistEntryHidden`, `AssertInfolistEntryState` | `assertProp`, `assertMissingProp` | Check a value on the View page. |

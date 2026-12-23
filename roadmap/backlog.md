@@ -7,13 +7,11 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 | Bug | Who meets it | Size | Phase |
 |---|---|---|---|
 | A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
-| A custom field in a filter's form gets text where its type says number. Send the list the values that the server decoded, as a dashboard does | A developer of host components | M | P34 |
 
 ## Features
 
 | Feature | Why | Size | Phase |
 |---|---|---|---|
-| A select in a filter's form that searches the server | A record choice beside other fields in one filter | M | P25 |
 | The assistant in a record's discussion | D55 keeps it for 1.0 | L | P56 |
 | Choose what a password reset does to a user's access tokens and connected apps: keep them, end them, or let the panel say. An ordinary password change keeps them | One answer in every language, and a line in the docs | S | P54 |
 | Screens inside Claude, ChatGPT and VS Code, through MCP Apps | D50 | L | P55 |
