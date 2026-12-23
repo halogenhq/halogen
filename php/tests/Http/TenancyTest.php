@@ -85,7 +85,7 @@ it("leads from the panel's own path to the user's tenant", function () {
     $props = wire(propsOf(get('/newsroom/forge'), 'DashboardProps'));
     expect(data_get($props, 'panel.path'))->toBe('/newsroom/forge')
         ->and(data_get($props, 'panel.tenant'))->toBe(['name' => 'The Forge', 'url' => '/newsroom/forge', 'menu' => []])
-        ->and(data_get($props, 'panel.navigation.0.items.*.url'))->toBe(['/newsroom/forge', '/newsroom/forge/articles', '/newsroom/forge/issues', '/newsroom/forge/tags', '/newsroom/forge/venues', '/newsroom/forge/staff'])
+        ->and(data_get($props, 'panel.navigation.0.items.*.url'))->toBe(['/newsroom/forge/articles', '/newsroom/forge/issues', '/newsroom/forge/tags', '/newsroom/forge/venues', '/newsroom/forge/staff'])
         ->and(data_get($props, 'panel.creatableResources.*.url'))->toContain('/newsroom/forge/issues/create', '/newsroom/forge/tags?create=1')
         ->and(array_key_exists('tenants', $props))->toBeFalse();
 

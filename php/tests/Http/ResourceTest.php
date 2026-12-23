@@ -69,7 +69,7 @@ it('lists the records with what the user may do to each', function () {
         ->and($props['can'])->toBe([$own->id => ['view', 'update'], $other->id => ['view', 'update']])
         ->and(data_get($props, "recordActions.{$own->id}"))->toBe(['edit' => ['url' => "/admin/posts/{$own->id}/edit"]])
         ->and($props['canCreate'])->toBeTrue()
-        ->and(data_get($props, 'panel.navigation.0.items.1'))->toBe(['activePattern' => '/admin/posts*', 'label' => 'Posts', 'url' => '/admin/posts'])
+        ->and(data_get($props, 'panel.navigation.0.items.0'))->toBe(['activePattern' => '/admin/posts*', 'label' => 'Posts', 'url' => '/admin/posts'])
         ->and(data_get($props, 'panel.creatableResources'))->toBe([['modelLabel' => 'post', 'url' => '/admin/posts/create']]);
 });
 
@@ -149,7 +149,8 @@ it('asks the policy before each page and each write', function () {
     Session::flush();
     $props = actingAs(user('guest-writer', 'guest@example.com'))->get('/admin');
     get('/admin/posts')->assertForbidden();
-    expect(data_get(wire(propsOf($props, 'DashboardProps')), 'panel.navigation.0.items'))->toHaveCount(1);
+    $panel = data_get(wire(propsOf($props, 'DashboardProps')), 'panel');
+    expect(data_get($panel, 'navigation'))->toBe([])->and(data_get($panel, 'userMenu'))->toBe([]);
 });
 
 it('creates a record, and leads to its page', function () {
