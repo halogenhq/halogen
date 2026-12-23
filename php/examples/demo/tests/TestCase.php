@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use Halogen\Testing\InteractsWithPanels;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+
+/** The Forge on its seed. */
+abstract class TestCase extends BaseTestCase
+{
+    use InteractsWithPanels;
+    use RefreshDatabase;
+
+    protected bool $seed = true;
+
+    /** @var array<string, mixed> */
+    private array $replaced = [];
+
+    public function createApplication(): Application
+    {
+        // Laravel reads the environment as it boots.
+        foreach ($this->environment() as $name => $value) {
+            $this->replaced[$name] = $_ENV[$name] ?? null;
+            $_ENV[$name] = $value;
+        }
+
+        return parent::createApplication();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        foreach ($this->replaced as $name => $value) {
+            if ($value === null) {
+                unset($_ENV[$name]);
+            } else {
+                $_ENV[$name] = $value;
+            }
+        }
+    }
+
+    /** @return array<string, string> */
+    private function environment(): array
+    {
+        $case = $this->providedData()[0] ?? null;
+
+        return is_string($case) && in_array($case, ForgeCases::read()->names(), true) ? ForgeCases::read()->env($case) : [];
+    }
+}

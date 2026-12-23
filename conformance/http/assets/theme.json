@@ -18,6 +18,12 @@
                     "vary": "Accept-Encoding",
                     "cache-control": "no-cache",
                     "etag": "$any"
+                },
+                "php": {
+                    "replace": {
+                        "/headers/cache-control": "no-cache, public"
+                    },
+                    "note": "Symfony names a scope in every Cache-Control."
                 }
             }
         },
@@ -34,6 +40,12 @@
                     "vary": "Accept-Encoding",
                     "cache-control": "no-cache",
                     "etag": "$any"
+                },
+                "php": {
+                    "replace": {
+                        "/headers/cache-control": "no-cache, public"
+                    },
+                    "note": "Symfony names a scope in every Cache-Control."
                 }
             }
         },
@@ -49,6 +61,12 @@
                 "status": 200,
                 "headers": {
                     "cache-control": "no-cache"
+                },
+                "php": {
+                    "replace": {
+                        "/headers/cache-control": "no-cache, public"
+                    },
+                    "note": "Symfony names a scope in every Cache-Control."
                 }
             }
         },
@@ -69,6 +87,12 @@
                     "vary": "Accept-Encoding",
                     "content-encoding": null,
                     "content-type": null
+                },
+                "php": {
+                    "replace": {
+                        "/headers/cache-control": "no-cache, public"
+                    },
+                    "note": "Symfony names a scope in every Cache-Control."
                 }
             }
         }

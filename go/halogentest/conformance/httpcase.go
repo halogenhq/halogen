@@ -70,7 +70,7 @@ func ReadHTTPCases(t testing.TB, directory string) *HTTPCases {
 			return fmt.Errorf("the case %s isn't one: %w", name, err)
 		}
 		for i, step := range c.Steps {
-			for _, accepted := range []*accepted{step.Response.Rust, step.Response.Go} {
+			for _, accepted := range []*accepted{step.Response.Rust, step.Response.Go, step.Response.PHP} {
 				if accepted != nil && strings.TrimSpace(accepted.Note) == "" {
 					return fmt.Errorf("the case %s, step %d, accepts a difference without a note", name, i+1)
 				}
@@ -547,6 +547,7 @@ type expected struct {
 	Stream    jsontext.Value `json:"stream,omitzero"`
 	Rust      *accepted      `json:"rust,omitzero"`
 	Go        *accepted      `json:"go,omitzero"`
+	PHP       *accepted      `json:"php,omitzero"`
 }
 
 type accepted struct {
@@ -559,7 +560,7 @@ func (e expected) expected() (expected, error) {
 		return e, nil
 	}
 	shared := e
-	shared.Rust, shared.Go = nil, nil
+	shared.Rust, shared.Go, shared.PHP = nil, nil, nil
 	data, err := json.Marshal(shared)
 	if err != nil {
 		return e, err

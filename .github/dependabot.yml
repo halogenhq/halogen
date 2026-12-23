@@ -42,7 +42,7 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: composer
-    directory: /php
+    directories: ['/php', '/php/examples/demo']
     schedule:
       interval: weekly
     cooldown:

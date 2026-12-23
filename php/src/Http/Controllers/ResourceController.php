@@ -116,7 +116,7 @@ final readonly class ResourceController
         $this->toast('resources.notifications.created', $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
-            return redirect()->back(fallback: $this->url('index'));
+            return $this->back($this->url('index'));
         }
 
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->savedUrl($record));
@@ -171,7 +171,7 @@ final readonly class ResourceController
             return $this->back($this->url('index'));
         }
 
-        return redirect($this->savedUrl($saved), Response::HTTP_SEE_OTHER);
+        return redirect($this->savedUrl($saved));
     }
 
     public function destroy(string $record): RedirectResponse
@@ -290,7 +290,7 @@ final readonly class ResourceController
 
     private function back(string $fallback): RedirectResponse
     {
-        return redirect()->back(Response::HTTP_SEE_OTHER, fallback: $fallback);
+        return redirect()->back(fallback: $fallback);
     }
 
     // A live validation writes nothing.

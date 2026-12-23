@@ -144,7 +144,7 @@ final readonly class OptionFormController
         $option = $this->related->option($offered, $record->refresh());
         Inertia::flash('option', json_decode((string) json_encode($option, JSON_THROW_ON_ERROR), true));
 
-        return redirect()->back(Response::HTTP_SEE_OTHER, fallback: $this->resources->url($this->resource, 'index'));
+        return redirect()->back(fallback: $this->resources->url($this->resource, 'index'));
     }
 
     /** @param array<string, string> $names */

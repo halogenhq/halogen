@@ -10,7 +10,6 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Auth;
 use Halogen\Schema\CreatableResource;
 use Halogen\Schema\Density;
-use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationGroup;
 use Halogen\Schema\NavigationItem;
 use Halogen\Schema\Panel;
@@ -19,6 +18,7 @@ use Halogen\Schema\PanelUser;
 use Halogen\Schema\Sidebar;
 use Halogen\Schema\TenantItem;
 use Halogen\Schema\TenantMenu;
+use Halogen\Schema\UserMenu;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
@@ -57,7 +57,7 @@ final readonly class SharedPanel
     {
         $catalog = Catalog::current();
         $user = Guard::user();
-        $menu = $this->access->admits($user) ? $this->menu() : [];
+        $isMember = $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
 
         return new Panel(
             brandName: $this->panel->brandName ?? config()->string('app.name'),
@@ -70,9 +70,10 @@ final readonly class SharedPanel
             sidebar: new Sidebar(isCollapsed: $request->cookie('sidebar_state') === 'false' ? true : Absent::Property),
             timezone: config()->string('app.timezone'),
             loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
-            creatableResources: $menu === [] ? Absent::Property : $this->creatable(),
-            navigation: $menu === [] ? Absent::Property : [new NavigationGroup($menu)],
+            creatableResources: $isMember ? $this->creatable() : Absent::Property,
+            navigation: $isMember ? $this->navigation() : Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
+            userMenu: $user === null ? Absent::Property : new UserMenu,
         );
     }
 
@@ -110,22 +111,22 @@ final readonly class SharedPanel
         return $tenant === null ? $path : $path.'/'.rawurlencode((string) RecordKey::of($tenant->getRouteKey()));
     }
 
-    /** @return list<NavigationItem> */
-    private function menu(): array
+    /**
+     * The renderer leads them with the dashboard's.
+     *
+     * @return list<NavigationGroup>
+     */
+    private function navigation(): array
     {
-        if ($this->panel->tenant !== null && $this->tenant->get() === null) {
-            return [];
-        }
-        $home = $this->path() ?: '/';
-        $menu = [new NavigationItem($home, Catalog::current()->message('pages.dashboard.title'), $home, icon: Icon::LayoutDashboard)];
+        $items = [];
         foreach ($this->resources->all() as $resource) {
             if ($this->resourceAccess->allows($resource, 'viewAny')) {
                 $url = $this->resources->url($resource, 'index');
-                $menu[] = new NavigationItem("{$url}*", $resource->navigationLabel(), $url);
+                $items[] = new NavigationItem("{$url}*", $resource->navigationLabel(), $url);
             }
         }
 
-        return $menu;
+        return $items === [] ? [] : [new NavigationGroup($items)];
     }
 
     /** @return list<CreatableResource> */
@@ -156,6 +157,6 @@ final readonly class SharedPanel
 
     public static function catalogUrl(PanelDefinition $panel, Catalog $catalog): string
     {
-        return route("halogen.{$panel->id}.lang", ['locale' => $catalog->locale, 'id' => StaticFile::hash($catalog->module())], absolute: false);
+        return route("halogen.{$panel->id}.lang", ['file' => "{$catalog->locale}.js", 'id' => StaticFile::hash($catalog->module())], absolute: false);
     }
 }

@@ -101,6 +101,7 @@ it('lists every problem that the models show in PHP, with no query', function ()
 
 it('lists the columns that the tables lack too', function () {
     expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Faults\PostResource])))->toBe([
+        'version(): [title] takes a number, and the column holds text.',
         'form(): TextInput [titel]: the table [posts] has no column [titel].',
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Toggle [title] takes a boolean, and the column holds text.',

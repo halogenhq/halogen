@@ -63,7 +63,7 @@ function newsrooms(string $role = 'editor'): array
 /** @param array<string, mixed> $values */
 function saves(Series $series, array $values): Series
 {
-    patchJson("/newsroom/forge/series/{$series->id}", $values)->assertStatus(303)->assertSessionHasNoErrors();
+    patchJson("/newsroom/forge/series/{$series->id}", $values)->assertStatus(302)->assertSessionHasNoErrors();
 
     return $series->refresh();
 }
@@ -334,7 +334,7 @@ it("creates a related record in the open tenant, by its own resource's fields", 
         ->and(data_get($form, 'form.components.*.name'))->toBe(['title']);
 
     chooses('POST', '/newsroom/forge/series/fields/issue_id/option-form', title: 'Autumn', note: 'secret', publication_id: $anvil->publication->id)
-        ->assertStatus(303)->assertRedirect('/newsroom/forge/series/create');
+        ->assertStatus(302)->assertRedirect('/newsroom/forge/series/create');
     $issue = Issue::query()->where('title', 'Autumn')->sole();
     expect([$issue->publication_id, $issue->note])->toBe([$forge->publication->id, null])
         ->and(Session::get('inertia.flash_data.option'))->toBe(['label' => 'Issue: Autumn', 'value' => (string) $issue->id]);
@@ -342,7 +342,7 @@ it("creates a related record in the open tenant, by its own resource's fields", 
 
     postJson('/newsroom/forge/series/fields/issue_id/option-form', ['title' => ''])->assertOnlyJsonValidationErrors(['title']);
     postJson('/newsroom/forge/series/fields/issue_id/option-form', ['title' => 'x'], ['Precognition' => 'true'])->assertNoContent();
-    chooses('POST', '/newsroom/forge/series/fields/lead_id/option-form?parent='.urlencode(Venue::class), name: 'Garage')->assertStatus(303);
+    chooses('POST', '/newsroom/forge/series/fields/lead_id/option-form?parent='.urlencode(Venue::class), name: 'Garage')->assertStatus(302);
     $venue = Venue::query()->where('name', 'Garage')->sole();
     expect($venue->publications()->allRelatedIds()->all())->toBe([$forge->publication->id])->and(Issue::query()->count())->toBe(3)
         ->and(Session::get('inertia.flash_data.option'))->toBe(['label' => 'Garage', 'value' => (string) $venue->id]);

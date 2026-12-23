@@ -47,6 +47,8 @@ final class PostResource extends Resource
 
 The model's policy decides each page and each write with `viewAny`, `view`, `create`, `update` and `delete`. What a policy leaves out is denied. Override `query` to narrow the records that a user reaches.
 
+A save that another one overtook writes nothing, and the page shows both saves' values to merge. Name an integer column in `version` to count a record's saves, or leave it out to compare what the form shows.
+
 A simple resource, whose `isSimple()` returns true, creates and edits its records in a modal of its list.
 
 ## Tenants
