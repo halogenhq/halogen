@@ -18,7 +18,6 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
-use Illuminate\Auth\SessionGuard;
 use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
@@ -400,8 +399,7 @@ describe('a password confirmation', function () {
     });
 
     it('is no login that a cookie remembered', function () {
-        $guard = Auth::guard();
-        $name = $guard instanceof SessionGuard ? $guard->getRecallerName() : '';
+        $name = Auth::guard()->getRecallerName();
         withCookie($name, (string) social()->getCookie($name)?->getValue());
         Session::flush();
         Auth::forgetGuards();
