@@ -7,7 +7,6 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
-use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
@@ -130,10 +129,10 @@ final readonly class RelatedRecords
     public function loaded(array $filters): array
     {
         return array_map(function (Filter $filter): Filter {
-            if (! $filter instanceof SelectFilter || ! $filter->loadsOptions() || ! $filter->column instanceof RelatedColumn) {
+            $offered = $filter instanceof SelectFilter && $filter->loadsOptions() ? $filter->offeredRecords() : null;
+            if (! $filter instanceof SelectFilter || $offered === null) {
                 return $filter;
             }
-            $offered = OfferedRecords::of($filter->column);
             $options = $this->resourceOf($offered) === null ? [] : $this->read($offered, $this->sorted($offered, $this->matching($offered, null, null))->limit(self::LIMIT + 1));
 
             return $filter->withLoaded(array_column(array_slice($options, 0, self::LIMIT), 'label', 'value'), count($options) > self::LIMIT);

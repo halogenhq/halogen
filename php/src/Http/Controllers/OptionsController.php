@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
-use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\ChoosesRecords;
-use Halogen\Form\OfferedRecords;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
@@ -62,14 +60,13 @@ final readonly class OptionsController
         $search = ListQuery::text($request->query('search'));
         $keys = $request->query('values');
         $keys = is_array($keys) ? ListQuery::texts($keys) : null;
-        $title = $found->column;
-        if (! $title instanceof RelatedColumn) {
+        $offered = $found->offeredRecords();
+        if ($offered === null) {
             $options = $keys === null ? $found->found($search ?? '') : $found->labelled($keys);
             abort_if($options === null || ! $found->findsOptions(), 404);
 
             return response()->json($options);
         }
-        $offered = OfferedRecords::of($title);
         if ($this->related->resourceOf($offered) === null) {
             throw new AuthorizationException;
         }

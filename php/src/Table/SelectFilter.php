@@ -10,6 +10,8 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Form\OfferedRecords;
+use Halogen\Form\OptionSettings;
 use Halogen\HasLabel;
 use Halogen\Schema\Absent;
 use Halogen\Schema\FilterRelationship;
@@ -49,6 +51,8 @@ final class SelectFilter extends Filter
     private ?string $placeholder = null;
 
     private ?Closure $query = null;
+
+    private ?Closure $optionLabel = null;
 
     /** @var Closure(string): array<string>|null */
     private ?Closure $searchResults = null;
@@ -104,7 +108,8 @@ final class SelectFilter extends Filter
 
     /**
      * Keeps the records that match the conditions which the closure adds for the chosen values. It gets no value that the
-     * filter doesn't offer, and one alone without `multiple()`.
+     * filter doesn't offer, and one alone without `multiple()`. A relationship's filter keeps what it does, and the closure
+     * narrows the related records that it offers.
      *
      * @template TModel of Model
      *
@@ -137,6 +142,20 @@ final class SelectFilter extends Filter
     public function optionLabelsUsing(Closure $labels): self
     {
         $this->optionLabels = $labels;
+
+        return $this;
+    }
+
+    /**
+     * Labels each related record in place of its title.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): string  $label
+     */
+    public function optionLabelUsing(Closure $label): self
+    {
+        $this->optionLabel = $label;
 
         return $this;
     }
@@ -267,6 +286,24 @@ final class SelectFilter extends Filter
         return array_map(fn (string $label, int|string $value): SelectOption => new SelectOption($label, (string) $value), array_values($labels), array_keys($labels));
     }
 
+    /** @internal The related records that the filter offers, or null for one without a relationship. */
+    public function offeredRecords(): ?OfferedRecords
+    {
+        if (! $this->column instanceof RelatedColumn) {
+            return null;
+        }
+        $settings = new OptionSettings;
+        $settings->label = $this->optionLabel;
+        $narrow = $this->query;
+        $settings->query = $narrow === null ? null : function (Builder $query) use ($narrow): Builder {
+            $narrow($query);
+
+            return $query;
+        };
+
+        return OfferedRecords::of($this->column, $settings);
+    }
+
     /** @internal Whether the list reads the first related records with the page. */
     public function loadsOptions(): bool
     {
@@ -339,7 +376,8 @@ final class SelectFilter extends Filter
             'offers no '.implode(' or ', $unknown).' for its default()' => $unknown !== [] && ($isRelationship || $this->options !== null),
             "can't have an emptyOption() with multiple()" => $this->hasEmptyOption && $this->isMultiple,
             'has no query to keep: call queryUsing()' => $isOfQuery && $this->query === null,
-            'keeps a column, so its queryUsing() never runs. Make it with query()' => ! $isOfQuery && $this->query !== null,
+            'keeps a column, so its queryUsing() never runs. Make it with query()' => ! $isOfQuery && ! $isRelationship && $this->query !== null,
+            'has no related records for its optionLabelUsing()' => ! $isRelationship && $this->optionLabel !== null,
             'finds its options with searchResultsUsing(), which only a filter made with query() takes' => ! $isOfQuery && $isFound,
             'takes no options() beside searchResultsUsing()' => $isFound && $this->options !== null,
             'needs both searchResultsUsing() and optionLabelsUsing()' => $isFound !== ($this->optionLabels !== null),

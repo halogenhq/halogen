@@ -11,6 +11,7 @@ use App\Admin\Actions\Publish;
 use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
+use App\Enums\Role;
 use App\Enums\Stage;
 use App\Models\Post;
 use App\Models\Tag;
@@ -166,7 +167,11 @@ final class PostResource extends Resource
                 ->trueLabel(__('With a cover'))
                 ->falseLabel(__('Without a cover')),
             SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
-            SelectFilter::relationship($post->user->name)->label(__('Author')),
+            // Only a writer signs a post, and the desk plans the freelancers' apart.
+            SelectFilter::relationship($post->user->name)
+                ->label(__('Author'))
+                ->queryUsing(fn (Builder $staff) => $staff->whereIn('role', [Role::Author, Role::Contributor]))
+                ->optionLabelUsing(fn (User $writer): string => $writer->role === Role::Contributor ? __(':name (freelance)', ['name' => $writer->name]) : $writer->name),
             SelectFilter::relationship($post->category->name)
                 ->label(__('Category'))
                 ->preload()
