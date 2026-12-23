@@ -7,6 +7,7 @@ namespace Halogen\Tests\Fixtures\Newsroom;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\Page;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -62,5 +63,10 @@ class ArticleResource extends Resource
             ReplicateAction::make()->mutateRecordDataUsing(fn (array $values, Article $article): array => [...$values, 'title' => "Copy of {$article->title}"]),
             Move::class,
         ])->toolbarActions([DeleteBulkAction::make(), MoveSelected::class]);
+    }
+
+    public function headerWidgets(): array
+    {
+        return [ArticleFigures::make()->on(Page::Index)->eager()->cache(60, 60)];
     }
 }

@@ -52,6 +52,8 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
@@ -64,6 +66,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use InvalidArgumentException;
 use LogicException;
 use ReflectionMethod;
 use TypeError;
@@ -135,6 +138,7 @@ final class Declarations
             $this->subNavigation($resource);
             $this->actions($resource);
             $this->managers($resource);
+            $this->widgetsOf($resource);
         }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
@@ -896,16 +900,60 @@ final class Declarations
         }
     }
 
-    /** @param class-string<Model> $model */
-    private function ability(string $at, string $model, string $ability, bool $takesRecord): void
+    /** @param \Halogen\Resource<Model> $resource */
+    private function widgetsOf(Resource $resource): void
     {
-        $policy = $this->gate->getPolicyFor($model);
+        $at = self::at($resource);
+        try {
+            $widgets = WidgetProps::placed([...$resource->headerWidgets(), ...$resource->footerWidgets()]);
+        } catch (InvalidArgumentException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $this->widgets($at, $widgets, $resource->model());
+    }
+
+    /**
+     * @param  list<Placement<*>>  $widgets
+     * @param  class-string<Model>|null  $model  Whose policy decides where a widget names none.
+     */
+    private function widgets(string $at, array $widgets, ?string $model): void
+    {
+        $placed = [];
+        foreach ($widgets as $widget) {
+            $name = $widget->widget()->name();
+            $onIt = "{$at}: ".class_basename($widget->widget);
+            if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $name) !== 1) {
+                $this->problems[] = "{$onIt} has the name [{$name}], which isn't in kebab case.";
+            }
+            foreach ($widget->pages as $page) {
+                if (isset($placed[$name][$page->name])) {
+                    $this->problems[] = "{$onIt} and ".class_basename($placed[$name][$page->name])." are both [{$name}] on one page, which keeps their state by it. Drop one, or give it a `name()` of its own.";
+                    break;
+                }
+                $placed[$name][$page->name] = $widget->widget;
+            }
+            if ($widget->ability !== null) {
+                $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ! in_array(Page::Index, $widget->pages, true));
+            }
+        }
+    }
+
+    /** @param class-string<Model>|null $model */
+    private function ability(string $at, ?string $model, string $ability, bool $takesRecord): void
+    {
+        $policy = $model === null ? null : $this->gate->getPolicyFor($model);
         if (is_object($policy) && is_callable([$policy, $ability])) {
             if (! $takesRecord && method_exists($policy, $ability) && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1) {
                 $this->problems[] = "{$at} runs on no record, and ".$policy::class."::{$ability}() takes one.";
             }
         } elseif (! $this->gate->has($ability)) {
-            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".(is_object($policy) ? $policy::class.' lacks.' : "no policy of {$model} and no gate has.");
+            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".match (true) {
+                is_object($policy) => $policy::class.' lacks.',
+                $model === null => 'no gate has. Name the model whose policy to ask.',
+                default => "no policy of {$model} and no gate has.",
+            };
         }
     }
 

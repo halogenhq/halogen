@@ -21,6 +21,9 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -151,6 +154,22 @@ abstract class Resource
     public function hasCombinedRelationManagers(): bool
     {
         return false;
+    }
+
+    /**
+     * The widgets over the resource's list and its record's pages. `on()` keeps one to some of them.
+     *
+     * @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>>
+     */
+    public function headerWidgets(): array
+    {
+        return [];
+    }
+
+    /** @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    public function footerWidgets(): array
+    {
+        return [];
     }
 
     /**

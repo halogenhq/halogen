@@ -25,8 +25,11 @@ final readonly class ListTables
 {
     public function __construct(private ResourceAccess $access) {}
 
-    /** @param \Halogen\Resource<*> $resource */
-    public function of(Resource $resource): ListTable
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Sort|null  $sort  What a widget sorts by in place of the table's own.
+     */
+    public function of(Resource $resource, ?Sort $sort = null): ListTable
     {
         $table = $resource->resolveTable();
         [$open, $closed] = $this->columns($resource, $table);
@@ -56,7 +59,7 @@ final readonly class ListTables
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
             $this->searchLabels($columns, $extra),
-            array_values(array_filter($table->defaultSort, fn (Sort $level): bool => $isOpen($level->column))),
+            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $isOpen($level->column))),
         );
     }
 

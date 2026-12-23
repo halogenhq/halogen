@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
@@ -72,6 +73,16 @@ final readonly class ResourceSchema
     public function choosing(Resource $resource, ListTable $table): Schema
     {
         return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
+    }
+
+    /**
+     * The resource's table on another page, with no form and nothing on several records.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function inWidget(Resource $resource, ListTable $table, BoundActions $rows): Schema
+    {
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
     }
 
     /** @param Resource<*> $resource */

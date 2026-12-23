@@ -61,6 +61,18 @@ final readonly class ListTable
         return $named($name) ?? $named($this->declared->defaultTab) ?? $this->tabs[0] ?? null;
     }
 
+    /**
+     * The table with only these columns, whose search and filters still know what the others withhold.
+     *
+     * @param  list<string>  $names
+     */
+    public function only(array $names): self
+    {
+        $columns = array_map(fn (string $name): ?Column => array_find($this->columns, fn (Column $column): bool => $column->name() === $name), $names);
+
+        return new self($this->declared, array_values(array_filter($columns)), $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+    }
+
     /** The table on numbered pages, whichever way the resource's own list pages. */
     public function numbered(): self
     {
