@@ -83,6 +83,8 @@ export type RowsContextValue = {
     withoutLinks: boolean;
     // `inline` on a card's first line, which its triggers keep to, and `folded` in a table too narrow for their words.
     actions: (row: RowState, place?: 'inline' | 'folded') => ReactNode;
+    // What the host's render hooks put beside a row's actions, for a place that holds the actions in a menu.
+    hooks: (row: RowState) => ReactNode;
     // Whether any row shows the action that stands beside the menu.
     hasPrimaryAction: boolean;
     // The menus that the rows' actions open, and what each shows on a row.

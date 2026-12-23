@@ -2,7 +2,18 @@
 import { checkServer, mount } from '@ui-sdk/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { wordsOf } from '../test/words';
-import { board, boardLanes, boardMessage, movedOrder, withMovedCard, type BoardMove } from './board';
+import type { Board, Filter, FilterValue } from './contract.gen';
+import { EMPTY_OPTION } from './filters';
+import {
+    board,
+    boardLanes,
+    boardMessage,
+    filteredLanes,
+    leavesList,
+    movedOrder,
+    withMovedCard,
+    type BoardMove,
+} from './board';
 
 const lists = { draft: ['a', 'b'], ready: ['c'] };
 
@@ -87,6 +98,26 @@ describe('boardLanes', () => {
     });
 });
 
+describe('filteredLanes', () => {
+    const own = { column: 'stage' } as Board;
+    const lanes = boardLanes(own, [
+        { value: null, total: 1 },
+        { value: 'draft', total: 2 },
+        { value: 'ready', total: 3 },
+    ]);
+    const filters = [{ component: 'SelectFilter', name: 'stage', label: 'Stage' }] as Filter[];
+    const kept = (values: Record<string, FilterValue>, all = filters) =>
+        filteredLanes(lanes, own, all, values).map(({ key }) => key);
+
+    it("leaves in the columns that the board's own filter keeps", () => {
+        expect(kept({ stage: ['draft', EMPTY_OPTION] })).toEqual(['', 'draft']);
+        expect(kept({ stage: 'ready' })).toEqual(['ready']);
+        expect(kept({ author: '1' })).toEqual(['', 'draft', 'ready']);
+        expect(kept({ stage: ['gone'] })).toEqual(['', 'draft', 'ready']);
+        expect(kept({ stage: 'ready' }, [])).toEqual(['', 'draft', 'ready']);
+    });
+});
+
 describe('withMovedCard', () => {
     it('writes the value, counts the columns and keeps the place that the card dropped in', () => {
         const move = { key: '1', from: 'draft', to: 'ready', index: 1, value: { draft: ['2'], ready: ['3', '1'] } };
@@ -101,6 +132,26 @@ describe('withMovedCard', () => {
             { id: 1, stage: 'ready' },
         ]);
         expect(moved.boardColumns.map(({ total }) => total)).toEqual([1, 2]);
+    });
+});
+
+describe('leavesList', () => {
+    it('says that a moved card is gone only where the page holds its whole column', () => {
+        const move = { key: '1', from: 'draft', to: 'ready', index: 0, value: {} };
+        const leaves = (keys: number[], total: number) =>
+            leavesList(
+                {
+                    records: { data: keys.map((id) => ({ id, stage: 'ready' })) },
+                    boardColumns: [{ value: 'ready', total }],
+                },
+                stages,
+                'id',
+                move,
+            );
+        expect(leaves([], 0)).toBe(true);
+        expect(leaves([3], 1)).toBe(true);
+        expect(leaves([1, 3], 2)).toBe(false);
+        expect(leaves([3], 9)).toBe(false);
     });
 });
 

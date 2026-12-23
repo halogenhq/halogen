@@ -55,12 +55,12 @@ const ONE_COLUMN: ResponsiveCount = { default: 1 };
 type ImageColumn = Extract<Column, { component: 'ImageColumn' }>;
 
 // A value without text has no baseline but its bottom edge, which would lift it over its label, so it centres on it.
-const WITHOUT_TEXT = new Set<Column['component']>(['IconColumn', 'ImageColumn', 'ToggleColumn', 'CheckboxColumn']);
-
-// A mouse finds them as it reaches the card, the keyboard as it reaches them, and a selected card keeps its mark. A touch
-// screen has no hover, so there they take a row.
-const CORNER =
-    'pointer-fine:absolute pointer-fine:end-1.5 pointer-fine:top-1.5 pointer-fine:z-1 pointer-fine:rounded-md pointer-fine:border pointer-fine:bg-card pointer-fine:py-0.5 pointer-fine:ps-2 pointer-fine:pe-1.5 pointer-fine:opacity-0 pointer-fine:transition-opacity pointer-fine:duration-(--duration-fast) pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:group-data-[state=selected]/card:opacity-100';
+export const WITHOUT_TEXT = new Set<Column['component']>([
+    'IconColumn',
+    'ImageColumn',
+    'ToggleColumn',
+    'CheckboxColumn',
+]);
 
 type CardProps = {
     state: RowState;
@@ -71,21 +71,16 @@ type CardProps = {
     linkColumn: string | undefined;
     // Whether the cards take checkboxes, whose room a card that can't be selected keeps.
     selectable: boolean;
-    // `li` by default, as an item of the cards' list.
-    as?: 'li' | 'div';
-    // Puts the actions under the content, and what it gives with the checkbox over the card's corner, for a card as
-    // narrow as a board's column. The same function on each render keeps the card as it is.
-    footer?: (state: RowState) => ReactNode;
 };
 
-type Props = Omit<CardProps, 'state' | 'as' | 'footer'> & {
+type Props = Omit<CardProps, 'state'> & {
     label: string;
     cards: RowState[];
     grid?: ResponsiveCount | null;
     loading: boolean;
 };
 
-function cell(column: Column, record: ResourceRecord, truncate?: boolean) {
+export function cardCell(column: Column, record: ResourceRecord, truncate?: boolean) {
     return <DataCell column={column} value={record[column.name]} truncate={truncate} card />;
 }
 
@@ -105,20 +100,61 @@ export function DataTableCards({ label, cards, grid, loading, ...card }: Props) 
     );
 }
 
+// A record's box, which takes the clicks of the card and renders alone as the selection changes.
+export function CardBox({
+    state,
+    as: Box = 'li',
+    className,
+    children,
+}: {
+    state: RowState;
+    // `li` by default, as an item of the cards' list.
+    as?: 'li' | 'div';
+    className?: string;
+    children: ReactNode;
+}) {
+    const rows = use(RowsContext)!;
+    const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
+    return (
+        <RowContext value={state}>
+            <WithSnapshot source={rows.selection} select={({ keys }) => keys.has(state.key)}>
+                {(selected) => (
+                    // The click only widens the target of the card's own link and checkbox, which take the keys.
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+                    <Box
+                        data-record-row={state.key}
+                        data-state={selected ? 'selected' : undefined}
+                        onMouseDown={click}
+                        onMouseUp={click}
+                        onClick={click}
+                        className={cn(
+                            '@container group/card relative flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
+                            rows.tint(state.record, 0),
+                            state.clicks && 'cursor-pointer',
+                            className,
+                        )}
+                    >
+                        {children}
+                    </Box>
+                )}
+            </WithSnapshot>
+        </RowContext>
+    );
+}
+
 // The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
 // width. As a table's row does, a card renders again only when what it shows changes, and the selection renders the
 // card's box and its checkbox alone.
 export const RecordCard = memo(
-    function RecordCard({ state, columns, layout, linkColumn, selectable, as: Box = 'li', footer }: CardProps) {
+    function RecordCard({ state, columns, layout, linkColumn, selectable }: CardProps) {
         const rows = use(RowsContext)!;
         const { record } = state;
         const byName = new Map(columns.map((column) => [column.name, column]));
         const image = layout?.length ? undefined : cardImage(columns, linkColumn);
-        const click = (event: ReactMouseEvent<HTMLElement>) => rows.click(event, state);
         const checkbox = state.canSelect ? (
             <SelectRowCheckbox />
         ) : (
-            selectable && !footer && <span aria-hidden="true" className="size-4 shrink-0" />
+            selectable && <span aria-hidden="true" className="size-4 shrink-0" />
         );
         const actions = (
             <>
@@ -130,14 +166,12 @@ export const RecordCard = memo(
             <>
                 <div className="flex min-w-0 items-start gap-2">
                     {/* As a row keeps its checkbox's cell, so that the card's image and lines start where the others' do. */}
-                    {!footer && checkbox}
+                    {checkbox}
                     {image && <CardImage column={image} value={record[image.name]} />}
                     <div className="min-w-0 flex-1 flow-root">
-                        {!footer && (
-                            <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
-                                {actions}
-                            </div>
-                        )}
+                        <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
+                            {actions}
+                        </div>
                         {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
                         <div className="space-y-1">
                             {layout?.length ? (
@@ -150,56 +184,21 @@ export const RecordCard = memo(
                         </div>
                     </div>
                 </div>
-                {footer && (
-                    <div className="flex items-center gap-2 pointer-fine:contents">
-                        <div className={cn('flex items-center gap-2 empty:hidden', CORNER)}>
-                            {footer(state)}
-                            {checkbox}
-                        </div>
-                        <div className="ms-auto flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
-                            {actions}
-                        </div>
-                    </div>
-                )}
                 {rows.expansion(state)}
             </>
         );
-        return (
-            <RowContext value={state}>
-                <WithSnapshot source={rows.selection} select={({ keys }) => keys.has(state.key)}>
-                    {(selected) => (
-                        // The click only widens the target of the card's own link and checkbox, which take the keys.
-                        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-                        <Box
-                            data-record-row={state.key}
-                            data-state={selected ? 'selected' : undefined}
-                            onMouseDown={click}
-                            onMouseUp={click}
-                            onClick={click}
-                            className={cn(
-                                '@container group/card relative flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
-                                rows.tint(record, 0),
-                                state.clicks && 'cursor-pointer',
-                            )}
-                        >
-                            {content}
-                        </Box>
-                    )}
-                </WithSnapshot>
-            </RowContext>
-        );
+        return <CardBox state={state}>{content}</CardBox>;
     },
     (previous, next) =>
         previous.columns === next.columns &&
         previous.layout === next.layout &&
         previous.linkColumn === next.linkColumn &&
         previous.selectable === next.selectable &&
-        previous.footer === next.footer &&
         sameRow(previous.state, next.state),
 );
 
 // An image that titles its card, as its only column does, holds the card's link and shows there alone.
-function cardImage(columns: Column[], linkColumn: string | undefined) {
+export function cardImage(columns: Column[], linkColumn: string | undefined) {
     const image = columns.find(
         (column): column is ImageColumn => column.card === 'image' && column.component === 'ImageColumn',
     );
@@ -209,7 +208,7 @@ function cardImage(columns: Column[], linkColumn: string | undefined) {
 
 // The card's image keeps its box whether its record has one, it loads or it fails, so that the lines of every card
 // start at one place, with no broken image's glyph.
-function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
+export function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
     const t = useTranslator();
     const [failed, setFailed] = useState<string | null>(null);
     const images = imagesOf(value);
@@ -251,16 +250,13 @@ function CardImage({ column, value }: { column: ImageColumn; value: unknown }) {
 }
 
 // A column without a place stays off the card, but for the one that titles it and the one that holds the link.
-function Placed({
-    columns,
-    linkColumn,
-    record,
-}: {
-    columns: Column[];
-    linkColumn: string | undefined;
-    record: ResourceRecord;
-}) {
-    const recordLink = recordLinkColumn(use(RowsContext)!.linkColumns, record);
+export function placesOf(
+    columns: Column[],
+    linkColumn: string | undefined,
+    linkColumns: string[],
+    record: ResourceRecord,
+) {
+    const recordLink = recordLinkColumn(linkColumns, record);
     const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
     // A card's only column titles it, and takes no second place beside or under itself.
     const badge = columns.find((column) => column !== title && column.card === 'badge' && hasValue(column, record));
@@ -272,6 +268,19 @@ function Placed({
                 ? !column.card || column.card === 'meta'
                 : column.card === 'meta' && hasValue(column, record)),
     );
+    return { title, badge, description, meta };
+}
+
+function Placed({
+    columns,
+    linkColumn,
+    record,
+}: {
+    columns: Column[];
+    linkColumn: string | undefined;
+    record: ResourceRecord;
+}) {
+    const { title, badge, description, meta } = placesOf(columns, linkColumn, use(RowsContext)!.linkColumns, record);
     return (
         <>
             {title && (
@@ -281,13 +290,13 @@ function Placed({
                     data-column={title.name}
                     className="flex min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                 >
-                    {cell(title, record)}
+                    {cardCell(title, record)}
                 </div>
             )}
             {description && (
                 <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
                     <span className="sr-only">{description.label}: </span>
-                    {cell(description, record, true)}
+                    {cardCell(description, record, true)}
                 </div>
             )}
             {(badge || meta.length > 0) && (
@@ -300,7 +309,7 @@ function Placed({
                         <div className="flex min-w-0">
                             <dt className="sr-only">{badge.label}</dt>
                             <dd data-column={badge.name} className="flex min-w-0">
-                                {cell(badge, record)}
+                                {cardCell(badge, record)}
                             </dd>
                         </div>
                     )}
@@ -315,7 +324,7 @@ function Placed({
                             <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
                             {/* The value cuts its own text, so a tooltip's trigger in it keeps its hit area. */}
                             <dd data-column={column.name} className="flex min-w-0">
-                                {cell(column, record, true)}
+                                {cardCell(column, record, true)}
                             </dd>
                         </div>
                     ))}
@@ -356,7 +365,7 @@ function Part({ part, columns, record }: PartProps) {
             return (
                 <div data-column={column.name} className="min-w-0">
                     <span className="sr-only">{column.label}: </span>
-                    {cell(column, record)}
+                    {cardCell(column, record)}
                 </div>
             );
         }
