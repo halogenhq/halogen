@@ -24,9 +24,11 @@ abstract class PanelProvider extends ServiceProvider
                 $callback($panel->info());
             }
         });
-        $this->publishes(
-            [$panel->renderer->directory => public_path("vendor/halogen-{$panel->renderer->id}")],
-            ['halogen-assets', 'laravel-assets'],
-        );
+        if ($panel->renderer !== null) {
+            $this->publishes(
+                [$panel->renderer->directory => public_path("vendor/halogen-{$panel->renderer->id}")],
+                ['halogen-assets', 'laravel-assets'],
+            );
+        }
     }
 }

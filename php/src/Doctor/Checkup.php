@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Doctor;
 
+use Halogen\Ai\ServerAddress;
 use Halogen\AssetModule;
 use Halogen\Files\Uploads;
 use Halogen\Http\PageResource;
@@ -111,8 +112,8 @@ final readonly class Checkup
     /** @return list<Finding> */
     private function settings(PanelDefinition $panel): array
     {
-        $published = public_path("vendor/halogen-{$panel->renderer->id}/manifest.json");
-        $isStale = is_file($published) && hash_file('xxh128', $published) !== hash_file('xxh128', "{$panel->renderer->directory}/manifest.json");
+        $published = $panel->renderer === null ? '' : "vendor/halogen-{$panel->renderer->id}";
+        $isStale = $panel->renderer !== null && is_file(public_path("{$published}/manifest.json")) && hash_file('xxh128', public_path("{$published}/manifest.json")) !== hash_file('xxh128', "{$panel->renderer->directory}/manifest.json");
         $isProduction = ! $this->app->environment('local', 'testing');
         $uncached = array_keys(array_filter([
             'config' => ! $this->app->configurationIsCached(),
@@ -120,15 +121,17 @@ final readonly class Checkup
             'routes' => ! $this->app->routesAreCached(),
             'halogen' => ! $this->files->isCached(),
         ]));
+        $address = ServerAddress::url('');
         $queue = config()->string('queue.default');
         $mailer = config()->string('mail.default');
         $mails = $panel->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
-            "The files of the panel in [public/vendor/halogen-{$panel->renderer->id}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
+            "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
             "The default queue [{$queue}] is `sync`, so queued actions, exports, imports and notifications run inside the request." => $isProduction && config("queue.connections.{$queue}.driver") === 'sync',
             "The default mailer [{$mailer}] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers." => $isProduction && $mails && in_array(config("mail.mailers.{$mailer}.transport"), ['array', 'log'], true),
+            "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),
             'The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost: set `SESSION_DRIVER` to a store on the server, such as `database`.' => $isProduction && config('session.driver') === 'cookie',
         ])));
     }

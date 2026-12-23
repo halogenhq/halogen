@@ -32,6 +32,11 @@ enum LoggedEvent: string
     case EmailChangeReverted = 'email_change_reverted';
     case ImpersonationStarted = 'impersonation_started';
     case ImpersonationStopped = 'impersonation_stopped';
+    case AccessTokenCreated = 'access_token_created';
+    case AccessTokenRevoked = 'access_token_revoked';
+    case AiClientAuthorized = 'ai_client_authorized';
+    case AiClientRevoked = 'ai_client_revoked';
+    case AiScopeElevated = 'ai_scope_elevated';
     case AccountDeleted = 'account_deleted';
     case AuthorizationDenied = 'authorization_denied';
     case ExportDownloaded = 'export_downloaded';

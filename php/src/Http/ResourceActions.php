@@ -143,6 +143,58 @@ final readonly class ResourceActions
         throw new LogicException($resource::class." has no record action {$class} to run.");
     }
 
+    /**
+     * The action of the class as the resource places it, for a program that the resource opens it to.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  class-string  $class
+     */
+    public function opened(Resource $resource, string $class): ?BoundAction
+    {
+        foreach ($this->all($resource) as $action) {
+            if (($action->handler ?? $action->definition)::class === $class) {
+                return $action;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Those of every place, as each has them.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return iterable<BoundAction>
+     */
+    public function all(Resource $resource): iterable
+    {
+        $places = [
+            fn (): BoundActions => $this->ofRows($resource),
+            fn (): BoundActions => $this->ofToolbar($resource),
+            fn (): BoundActions => $this->ofHeader($resource, Page::Index),
+            fn (): BoundActions => $this->ofHeader($resource, Page::Create),
+            ...$this->recordPages($resource),
+            ...$this->lenses($resource, $this->ofRows(...)),
+            ...$this->lenses($resource, $this->ofToolbar(...)),
+        ];
+        foreach ($places as $place) {
+            foreach ($place()->all() as $action) {
+                yield $action;
+            }
+        }
+    }
+
+    /**
+     * Whether a row or a page of a record has the action.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     */
+    public function has(Resource $resource, string $name): bool
+    {
+        return array_any([fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$this->lenses($resource, $this->ofRows(...))],
+            fn (Closure $place): bool => array_any($place()->all(), fn (BoundAction $action): bool => $action->name === $name));
+    }
+
     /** @param \Halogen\Resource<*> $resource */
     public function onSelection(Resource $resource, string $name): BoundAction
     {

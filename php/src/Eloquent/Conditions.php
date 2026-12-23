@@ -63,6 +63,7 @@ final class Conditions
     {
         $isNumber = $column === $model->getKeyName() && in_array($model->getKeyType(), ['int', 'integer'], true);
 
-        return ! $isNumber || filter_var($key, FILTER_VALIDATE_INT) !== false;
+        // "+1" and " 1" would name the record a second time.
+        return ! $isNumber || (string) (int) $key === (string) $key;
     }
 }

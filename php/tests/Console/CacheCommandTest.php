@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Icons\IconDrawings;
 use Halogen\InvalidDeclarations;
@@ -35,6 +36,12 @@ it('reads a file that changed since from the file itself', function () {
 
     expect((new JsonFiles(app(), app('files')))->read($path))->toBe(['a' => 2]);
     unlink($path);
+});
+
+it('caches a panel without pages, which has no renderer', function () {
+    app(Panels::class)->add(Panel::make('feed')->accessFor('view-panel')->withoutUi()->accessTokens()->api(Api::make())->definition());
+
+    expect(Artisan::call('halogen:cache'))->toBe(0)->and(app(JsonFiles::class)->isCached())->toBeTrue();
 });
 
 it('refuses a panel whose declarations have a problem, so that the deploy stops', function () {

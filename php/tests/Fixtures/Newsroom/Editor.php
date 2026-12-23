@@ -6,6 +6,7 @@ namespace Halogen\Tests\Fixtures\Newsroom;
 
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tests\Fixtures\Models\User;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,7 @@ use Illuminate\Support\Collection;
 /** @implements HasTenants<Publication> */
 #[Table('users')]
 #[UsePolicy(DeskPolicy::class)]
-class Editor extends User implements HasTenants
+class Editor extends User implements HasTenants, MustVerifyEmail
 {
     /** @return HasMany<Article, $this> */
     public function articles(): HasMany

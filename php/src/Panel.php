@@ -15,6 +15,9 @@ use Halogen\Accounts\SocialProvider;
 use Halogen\Action\KeyBinding;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityLogSettings;
+use Halogen\Ai\OAuthServer;
+use Halogen\Ai\ProgramSettings;
+use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
 use Halogen\Discussions\DiscussionReason;
@@ -25,6 +28,7 @@ use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
 use Halogen\Icons\IconSet;
+use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\NavigationBuilder;
@@ -143,6 +147,18 @@ final class Panel
     private readonly Look $look;
 
     private bool $isBroadcasting = false;
+
+    private bool $hasUi = true;
+
+    private ?Api $api = null;
+
+    private ?Mcp $mcp = null;
+
+    private ?OAuthServer $oauth = null;
+
+    private bool $hasTokens = false;
+
+    private int $maxTokenLifetime = ProgramSettings::LONGEST_LIFETIME;
 
     private bool $hasReadinessRoute = false;
 
@@ -1146,6 +1162,71 @@ final class Panel
     }
 
     /**
+     * Lets users make personal access tokens, which scripts of theirs sign in with. They act as the user, under the
+     * policies, and do no more than their scopes say. Their table is `php artisan halogen:install --ai`'s.
+     */
+    public function accessTokens(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->hasTokens = true;
+
+        return $this;
+    }
+
+    /** The most days before a token expires. 90, unless set. */
+    public function maxTokenLifetime(int $days): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        if ($days < 1) {
+            throw new InvalidArgumentException('A token lives for at least a day.');
+        }
+        $this->maxTokenLifetime = $days;
+
+        return $this;
+    }
+
+    /** Serves what the resources' `api()` opens as an HTTP API, with its OpenAPI document. */
+    public function api(Api $api): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->api = $api;
+
+        return $this;
+    }
+
+    /**
+     * Serves what the resources' `ai()` opens to AI clients, such as Claude and ChatGPT, over MCP. It runs on `laravel/mcp`.
+     */
+    public function mcp(Mcp $mcp): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->mcp = $mcp;
+
+        return $this;
+    }
+
+    /**
+     * Lets apps such as Claude connect with OAuth 2.1 instead of a token that the user copies. The user chooses on a page
+     * of the panel what the app may do as them. Its tables are `php artisan halogen:install --ai`'s.
+     */
+    public function oauth(OAuthServer $server): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->oauth = $server;
+
+        return $this;
+    }
+
+    /** Serves programs alone: the panel has no page, no login and no renderer. */
+    public function withoutUi(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->hasUi = false;
+
+        return $this;
+    }
+
+    /**
      * Answers `GET {path}/ready` with a 204 once the database has the tables and the columns that the panel reads and its
      * disk takes a file, and with a 503 before. A load balancer asks it, without a session and six times a minute at most,
      * and `halogen:doctor` tells what is wrong.
@@ -1369,19 +1450,20 @@ final class Panel
     /** @internal */
     public function definition(): PanelDefinition
     {
+        $programs = new ProgramSettings($this->api, $this->hasTokens, $this->maxTokenLifetime, $this->oauth, $this->mcp);
+        $this->refuseUiOfPrograms($programs);
         $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
         if ($problems !== []) {
             throw new InvalidDeclarations($problems);
         }
 
-        $renderer = $this->renderer ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`.");
-
         return new PanelDefinition(
             id: $this->id,
             path: $this->path,
             brandName: $this->brandName,
-            renderer: $renderer->bundle(),
-            rendererClass: $renderer::class,
+            renderer: $this->hasUi ? $this->renderer?->bundle()
+                ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`.") : null,
+            rendererClass: $this->hasUi ? $this->renderer::class : null,
             guard: $this->guard ?? config()->string('auth.defaults.guard'),
             access: $this->access
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
@@ -1411,6 +1493,7 @@ final class Panel
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
+            programs: $programs,
             hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
@@ -1423,6 +1506,30 @@ final class Panel
             allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
             maxPendingUploadBytes: $this->maxPendingUploadBytes,
         );
+    }
+
+    /** A setting of a page that the panel doesn't have would do nothing. */
+    private function refuseUiOfPrograms(ProgramSettings $programs): void
+    {
+        if ($this->hasUi) {
+            return;
+        }
+        if (! $programs->servesPrograms()) {
+            throw new LogicException("The [{$this->id}] panel is withoutUi() and serves no programs: add `api()` or `mcp()` to it.");
+        }
+        $shown = array_keys(array_filter([
+            'renderer()' => $this->renderer !== null,
+            'pages()' => $this->pages !== [],
+            'widgets()' => $this->widgets !== [],
+            'navigationItems()' => $this->navigationItems !== [],
+            'userMenuItems()' => $this->userMenu !== [],
+            'oauth()' => $this->oauth !== null,
+            'broadcasting()' => $this->isBroadcasting,
+            'its accounts' => array_diff_key($this->accounts, ['verifiesEmail' => true]) !== [],
+        ]));
+        if ($shown !== []) {
+            throw new LogicException("The [{$this->id}] panel is withoutUi(), and has no page for ".implode(' and ', $shown).'. Leave them out.');
+        }
     }
 
     /** @return list<string> */

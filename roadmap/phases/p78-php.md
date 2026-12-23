@@ -294,11 +294,11 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text | in part, see the notes |
-| T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | todo |
-| T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
-| T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | todo |
+| T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
+| T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**`, `php/src/Ai/Tools/**` | done |
+| T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
-| T78.52 | **PH12's pages.** | `docs/**`'s PHP text | todo |
+| T78.52 | **PH12's pages.** See the notes below. | `docs/**`'s PHP text | in progress |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
 | T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
@@ -703,7 +703,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A passkey** belongs to the host and origin of `app.url`. The boot check refuses one without HTTPS, localhost aside.
 - **Global search** asks each resource's policy and scoped query, sets the tenant's condition after the host's own, and leaves out the columns that the user can't see.
 - **The activity log** is a table of its own, written in the write's transaction. `spatie/laravel-activitylog` logs a model's events, not a panel's writes, and previews no restore.
-- **Changes to a user's own way in** are entries too, under the names in `conformance/vectors/stored-names.json`. The events of access tokens and connected clients come with T78.49, and `VectorsTest` lists them until then.
+- **Changes to a user's own way in** are entries too, under the names in `conformance/vectors/stored-names.json`. Those of access tokens and connected apps hold the name, the scopes and the address, and never the token.
 - **What it leaves out:** the values of hidden, encrypted, hashed and password fields, files, many-to-many links and an action's input.
 - **Under a tenant,** the Activity page shows the logins of those who may enter it, where Go shows everyone's.
 - **A render hook** finds its page's record again and checks it, since a request may ask for its props in place of a page that refuses it.
@@ -735,7 +735,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A form that PHP cut.** `max_input_vars` drops the fields past its limit without an error, so `RefuseCutForm` answers 413 before anything reads the rest. A multipart form that is exactly full is refused too, since PHP keeps no body to count.
 - **Waiting uploads** have `maxPendingUploadBytes()`, counted on the disk under a cache lock. `allowPublicFilesDisk()` lifts the private disk that uploads and transfers ask for.
 - **A listener that fails** is reported, and the write stays with its own answer (`Support\Dispatch`). Laravel's own events keep Laravel's behavior.
-- **The log** has the panel's logins, refusals, password and address changes, second factors, impersonations, exports and imports with their end, from Laravel's events and Halogen's own (`SecurityLog`). It never has a password.
+- **The log** has the panel's logins, refusals, password and address changes, second factors, impersonations, access tokens, connected apps, exports and imports with their end, from Laravel's events and Halogen's own (`SecurityLog`). It never has a password.
 - **The audit of the routes.** Each route that names a resource asks its policy, and finds its record through the resource's own query, tenant and parent. The routes that ask nobody are the bundle, the catalog, the policy's reports and the guests' pages. A stored file's URL is signed.
 
 | Routes | Who | Bounds | Throttle |
@@ -759,6 +759,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | `email-change/verify` | The user, and never who acts as them | A signed link of an hour and one use | 6 a minute by network and by user, and 2 requests a minute |
 | `email-change/revert` | Whoever has the old address's mail | A signed link of 24 hours | The same 6 |
 | `impersonation` | `canImpersonate()` and `canBeImpersonated()`, asked again on each request | A signed link of a minute, for its admin alone | 6 a minute by network and by user |
+| The HTTP API and the MCP server | A token of this panel, then the resource's exposure, the grant and the policy | Tenant, parent, `query()`, the version where the record has one | 600 a minute by network, then `rateLimit()` and `writeRateLimit()` by user |
+| `oauth/token`, `oauth/revoke`, `oauth/register` | A client, with a code, a refresh token or an assertion | One use of each, for its own client and resource | 60 a minute by network, and 10 registrations |
+| `oauth/authorize`, `access-tokens`, `ai-clients` | The user, or `revokeAiAccess` for another's | What the user may do themselves | |
 | Global search | The user | `viewAny`, tenant, `query()` and the fields that they may see | 60 a minute by user |
 | Discussions | `view`, then `discuss` or `moderateDiscussion` | The record's own, and mentions of who may view it | 30 posts and edits a minute by user |
 | Collaborative text | `update` and the field's ability | The record's own field | |
@@ -829,7 +832,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left for its task:** the reference pages' rows (T78.44).
 
 **T78.42 notes**
-- **Done, on records:** `ProgressEntry`, `SparklineEntry`, `ProgressColumn` and `SparklineColumn`, and `peek()` and `peekUsing()` on an entry and a column. `known-missing.json` of the builders' parity lists `ai-access` alone for PHP.
+- **Done, on records:** `ProgressEntry`, `SparklineEntry`, `ProgressColumn` and `SparklineColumn`, and `peek()` and `peekUsing()` on an entry and a column. `known-missing.json` of the builders' parity is empty for PHP.
 - **Done, on the rest:** widgets above and below a page's form, which bring a resource's table to it too, `Form::disabledWhen()`, `withoutTopbar()`, `stripCharacters()` on tags, and in the test kit `assertWorks()`, `assertSchemaSnapshot()`, `export()`, `exportRows()`, `import()` and `FakeExportFormat`. Custom filters came with T78.29.
 - **A peek** is a route of the related resource, `{slug}/{record}/peek`, which asks for `view` in that resource's scope, tenant and parent. A cell carries its address only where the user may view the record.
 - **A trend** counts the related records that the user reaches, and nothing for a user who may not list them. Its periods follow `app.timezone`, as the widgets' do.
@@ -838,7 +841,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
 - **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset. A plugin may set it where the panel doesn't. `plugins/build-a-plugin` lists it with `formDefaults()` once T78.47 writes the page.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
-- **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads, a host's own field that uploads among them. Its case `samples/related-value` needs the MCP server (T78.49). Tags and Media (T78.45) need it. Four sections of the docs wait for it.
+- **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads, a host's own field that uploads among them. Tags and Media (T78.45) need it. Four sections of the docs wait for it.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
@@ -872,23 +875,66 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Policy methods** (`Http\PolicyMethods`, which the doctor reads too) are in snake case, as the contract names abilities: `PostPolicy::view_any` is `viewAny()`. A gate's own ability has its name alone.
 - **A panel whose declarations are refused** answers with its problems, so the agent reads what to fix.
 - **The skill** is `halogen-development`. `halogen:install --agents` writes it on its own for a panel that exists.
-- **Left for their tasks:** `aiAccess` (T78.48), `apiAccess` and `jsonSchemas` (T78.50); the words of The Forge in PHP that its Vietnamese catalog lacks, which the doctor lists (T78.43); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
+- **Left for their tasks:** the words of The Forge in PHP that its Vietnamese catalog lacks, which the doctor lists (T78.43); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
 
 **T78.47 notes**
 - **Done:** `getting-started/ai-coding-agents`.
 
 **T78.48 notes**
 - **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
-- **Passport 13** is the candidate for the OAuth server. The task runs P54's HTTP cases against it, and Halogen's own implementation covers what it can't pass (D38). The answer goes in this note.
+- **Passport 13 isn't the server.** Passport 13.14 on `league/oauth2-server` failed each of P54's OAuth cases that the task ran against it. It binds no token to a resource (RFC 8707), sends no `iss` (RFC 9207), reads no Client ID Metadata Document, registers no client and serves no metadata. It takes PKCE's `plain`, and answers errors in its own words. A consent of its own is an active token's scopes, so none is kept for a server or a tenant. Its routes, its key pair and its views are one for the application and not one for a panel. Halogen's own server covers the whole of it (D38).
+- **`oauth(OAuthServer::make())`** serves it in `src/Ai/OAuth`, on four tables. Codes and tokens are opaque, and the tables keep their SHA-256. A consent belongs to a panel, a user, a client and a server, so tables that two panels share mix nothing.
+- **One address:** the issuer, the servers' URLs and their metadata come from `app.url`, whatever host a request names, and another host gets a 421. A panel's own domain takes its place once PHP has one.
+- **A token works** at the URL that it was asked for alone.
+- **A consent that loses a scope or a tenant** ends the client's tokens at that panel, and a refresh reads the consent again. A code that comes twice ends the tokens that it gave.
+- **A client's document** is read over HTTPS from a public address, which `CURLOPT_RESOLVE` pins to the one that was checked, so it needs `ext-curl`. Its host is a plain ASCII name. No redirect, no proxy, 5 KB and 5 seconds.
+- **`AiAccess`** places the section on the profile. The View page of the panel's users shows it to whom the policy's `revokeAiAccess` lets, and `accessTokens()` and `oauth()` add its two routes there.
+- **The events:** `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked` and `AiScopeElevated`. `halogen:prune` deletes what stopped working over a day ago.
+- **The second factor:** the consent page, a new token and the profile's section wait for a passed factor and a required set-up, and the first two for a recent confirmation. A token works on without them, as its user's password change leaves it.
+- **An impersonator** gives no client access: the consent page refuses them.
+- **Left:** No page sends an ability's name yet, so the conversion of camel case waits for the first that does.
 
 **T78.49 notes**
-- **P55 in PHP** on `laravel/mcp` 1.x over Streamable HTTP.
-- **The task reads** which of P55's protocol features `laravel/mcp` serves (tasks, confirmation, origin checks, limits). What it lacks is built over its public API. If it can't be, the task takes `mcp/sdk` for that server and records why under D68.
-- **The HTTP cases** of the MCP server pass, with a `php` entry for what the SDK writes apart from the others.
+- **A run on no record** answers a tool's client `empty`, in the user's language. The API answers a bulk action's with `200` and no records. A call that couldn't run asks for no wider token: a resource beyond its token is unknown to it.
+- **`mcp()`** serves P55's tools at `{panel}/{tenant}/mcp`, on `laravel/mcp` 1.x over Streamable HTTP. The panel's own URL runs no call when the panel has tenants, and gives the OAuth metadata.
+- **`laravel/mcp` serves the protocol:** the transport, the versions, the headers and the errors. Halogen adds its methods through the server's `addMethod`: `tools/list` by the token's grant, `tools/call` with the user's confirmation, and `tasks/get` and `tasks/cancel` over a queued run. The origins and the limits are middleware. `mcp/sdk` wasn't needed.
+- **AI clients read by default** (D49), and `AiAccess::none()` closes a resource. Writes and actions open one by one, and the API opens nothing by itself.
+- **The tools** in `src/Ai/Tools` name no protocol, so the assistant takes them (T78.51). They read and write through `src/Records`, as the API does.
+- **A confirmation** is sealed with the user, the credential, the panel, the tenant and the arguments, and works once.
+- **`identityProvider()`** on `OAuthServer` is Enterprise-Managed Authorization, for this server alone. `firebase/php-jwt` verifies the signature, and Halogen checks the claims. A user is linked by a verified address, then by the provider's subject in `halogen_oauth_identities`.
+- **The HTTP cases** of the server pass but one. `blank-choice` and `oauth-metadata` have a `php` entry.
+- **`search-records`** finds what the panel's palette does (T78.35), and no value that a resource withholds.
+- **The origin** of a change is `Halogen\Events\Origin`: Laravel's hidden context carries the server, the client's name and the token's ID to the listeners, the queued run and the activity log, whose readers see the name alone.
+- **A list takes `group`, `summaries` and `filters`** with the table's own. A filter's form takes an object of values.
+- **The server's address** is `APP_URL` as a URL parser writes it, in lower case and without its scheme's own port, for the issuer, the resource and the audience alike.
+- **Left:** `tools-run-under-a-title` waits for the roles' page (T78.45).
+
+**T78.50 notes**
+- **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
+- **The tokens** arrive with the API: `accessTokens()`, the `halogen_access_tokens` table and `access-tokens`, where the profile's section makes and revokes one. `AccessToken` extends Sanctum's model over a table of the panel's own, so a token of the host's API opens no panel and a panel's token opens no route of the host's.
+- **A request signs in** through the token alone, never a session: its expiry, its user, the panel's `accessFor()`, the verified address and the tenant are asked each time.
+- **One path** reads and writes for a page and for a program: `ListQuery`, `RecordEntries`, `RecordForm`, `RecordWriter`, `ActionRunner` and `RelationLinks`. `src/Records` adds what a program sees of it.
+- **The limits** count a user's calls across their tokens, and an address's before its token is read.
+- **A route keeps its controller,** and Octane keeps the route, so `ApiCall`, which holds the token's grant, is a method's argument and never a constructor's.
+- **`GET {api}/openapi.json`** and `halogen:openapi` write one document for every user, in English.
+- **`Api::search()`** serves `/search`, off by default, over the resources that tell a program all that their pages do.
+- **A withheld field** closes its search, filters, tabs, sorts and relations, its foreign key's included. The host's own closures can still read it.
+- **An operation that a resource leaves closed** answers `404`, and a method that the path never has `405`.
+- **The writes** are the resource's own: `createRecord()`, `saveRecord()`, `deleteRecord()` and a `deleteUsing()`.
+- **Left:** The media case waits for the media resource (T78.39).
+- **The gate's answers are kept for a user in a tenant,** for a request that only reads. The profile's token offer goes through the user's tenants in one request, and each MCP call asks again.
+- **Only the application turns programs on.** A plugin that sets `api()`, `mcp()`, `oauth()`, `accessTokens()`, `maxTokenLifetime()` or `withoutUi()` fails the check, as one that sets the way in does. Its resources open what their own `api()` and `ai()` say, once the application serves programs.
+- **`halogen:doctor` and the readiness route** ask for the tables of the tokens and of OAuth. In production the doctor also asks for an `APP_URL` with `https` where apps connect. A panel without pages has its readiness route and its place in `halogen:cache` too.
 
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.
 - **The provider cases** of `conformance/assistant/providers` replay through `Http::fake()`, and the stream cases pass.
+
+**T78.52 notes**
+- **Done:** the HTTP API, the MCP server, access tokens, OAuth and what AI can do, the sections on testing the server and the API, and those of actions, panels and policies that waited for them.
+- **`panel()->mcp($token)`** in the test kit is an AI client: it lists the tools, runs one and answers the server's question. The API needs no helper beside Laravel's own HTTP tests.
+- **`Grant::with()`** joins grants, for scopes that cover different resources.
+- **Left:** the assistant and its screens, with the introduction of the section and of its tests, once T78.51 has landed.
 
 **T78.53 notes**
 - **The release check** (Packaging and release, above) runs on each push to a release branch.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -14,7 +15,7 @@ use WeakMap;
 
 /**
  * What the gate answers. A page asks the same of a record for its row, its actions and its form, so a request that only
- * reads asks once. A write and a job ask each time, since what they change may change the answer.
+ * reads asks once, for each user and each tenant. A write and a job ask each time, since what they change may change the answer.
  *
  * @internal
  */
@@ -27,7 +28,7 @@ final class Answers
     /** @var WeakMap<Model, array<string, Response>> */
     private WeakMap $ofRecords;
 
-    public function __construct(private readonly Gate $gate)
+    public function __construct(private readonly Gate $gate, private readonly CurrentTenant $tenant)
     {
         $this->ofRecords = new WeakMap;
     }
@@ -45,9 +46,8 @@ final class Answers
         if ($this->kept === null) {
             return $ask();
         }
-        $asked = $user ?? Auth::user();
-        $id = $asked?->getAuthIdentifier();
-        $key = $ability.' '.($asked === null ? '' : $asked::class).' '.(is_scalar($id) ? $id : '');
+        [$asked, $tenant] = [$user ?? Auth::user(), $this->tenant->get()];
+        $key = (string) json_encode([$ability, $asked === null ? null : [$asked::class, $asked->getAuthIdentifier()], $tenant === null ? null : [$tenant::class, $tenant->getKey()]], JSON_THROW_ON_ERROR);
         if (! $subject instanceof Model) {
             return $this->kept["{$key} ".(is_string($subject) ? $subject : '')] ??= $ask();
         }

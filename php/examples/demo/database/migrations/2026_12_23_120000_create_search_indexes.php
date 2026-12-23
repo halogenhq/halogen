@@ -22,6 +22,7 @@ return new class extends Migration
         // Dropping the tables leaves the configuration and the function behind.
         foreach ([
             'create extension if not exists pg_trgm',
+            'create extension if not exists unaccent',
             'drop text search configuration if exists english_unaccent cascade',
             'create text search configuration english_unaccent (copy = english)',
             'alter text search configuration english_unaccent alter mapping for hword, hword_part, word with unaccent, english_stem',
