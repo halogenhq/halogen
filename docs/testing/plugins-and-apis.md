@@ -165,11 +165,25 @@ An AI client may do only what its [access token](../ai-and-api/access-tokens.md)
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/mcp/tests/mcp_test.go#test-and-deploy/test-extensions/mcp-1]{meta='title="tests/mcp_test.go"'}
 
-You may leave out the token. The helper then creates one with the :rust[`scopes`, `only` and `only_tenants`]:go[`Scopes`, `Only` and `OnlyTenants`] that you set on it. A token you create yourself is called "Test token", unless you :rust[name it with `name`]:go[set its `Name`].
+::include[../../php/examples/shop/tests/Samples/McpReadTest.php#test-and-deploy/test-extensions/mcp-1]{meta='title="tests/Feature/McpTest.php"'}
 
-To read all the tools, use :rust[`names`]:go[`Names`] on the list. The :rust[`definition`]:go[`Definition`] of a tool holds the values it takes and returns. To read a tool's answer, use :rust[`structured`]:go[`Structured`] for its data and :rust[`text`]:go[`Text`] for the text that the model reads.
+:::rust
+You may leave out the token. The helper then creates one with the `scopes`, `only` and `only_tenants` that you set on it. A token you create yourself is called "Test token", unless you name it with `name`.
 
-Text that a customer wrote may try to give the AI model orders, so Halogen marks it as untrusted. Check the mark with :rust[`assert_untrusted`]:go[`AssertUntrusted`].
+To read all the tools, use `names` on the list. The `definition` of a tool holds the values it takes and returns. To read a tool's answer, use `structured` for its data and `text` for the text that the model reads.
+:::
+
+:::go
+You may leave out the token. The helper then creates one with the `Scopes`, `Only` and `OnlyTenants` that you set on it. A token you create yourself is called "Test token", unless you set its `Name`.
+
+To read all the tools, use `Names` on the list. The `Definition` of a tool holds the values it takes and returns. To read a tool's answer, use `Structured` for its data and `Text` for the text that the model reads.
+:::
+
+:::php
+The `mcp` method of `$this->panel()` takes the token and returns a client. Its `tools` method lists the names of the tools, and `tool` runs one. Read what a tool answers with Laravel's JSON assertions. The data is in `result.structuredContent`, and the text that the model reads is in `result.content`.
+:::
+
+Text that a customer wrote may try to give the AI model orders, so Halogen marks it as untrusted. :rust[Check the mark with `assert_untrusted`.]:go[Check the mark with `AssertUntrusted`.]:php[Check that `result.content.0.text` says so.]
 
 ### Confirming a change
 
@@ -179,31 +193,59 @@ Before it deletes a record, the server asks the user. Say no first, then yes, th
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/mcp/tests/confirmation_test.go#test-and-deploy/test-extensions/mcp-2]{meta='title="tests/confirmation_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/McpDeleteTest.php#test-and-deploy/test-extensions/mcp-2]{meta='title="tests/Feature/ConfirmationTest.php"'}
+
 The second yes must fail, because each confirmation works once.
 
-A client may not be able to ask its user. Set what it can do with :rust[`capabilities`]:go[`Capabilities`], and check that the server answers `confirmation_unavailable`. If the client opens a page instead, check the address with :rust[`assert_input_required_at`]:go[`AssertInputRequiredAt`]. For any other reply, use :rust[`cancel` or `answer`]:go[`Cancel` or `Answer`]. Each question carries a state, which the client sends back with its reply. To test a changed one, read it with :rust[`request_state`]:go[`RequestState`].
+:::rust
+A client may not be able to ask its user. Set what it can do with `capabilities`, and check that the server answers `confirmation_unavailable`. If the client opens a page instead, check the address with `assert_input_required_at`. For any other reply, use `cancel` or `answer`. Each question carries a state, which the client sends back with its reply. To test a changed one, read it with `request_state`.
+:::
+
+:::go
+A client may not be able to ask its user. Set what it can do with `Capabilities`, and check that the server answers `confirmation_unavailable`. If the client opens a page instead, check the address with `AssertInputRequiredAt`. For any other reply, use `Cancel` or `Answer`. Each question carries a state, which the client sends back with its reply. To test a changed one, read it with `RequestState`.
+:::
+
+:::php
+Answer a question with `accept` or `decline`, which take the response that asked.
+
+A client may not be able to ask its user. Set what it can do with `capabilities`, as in `capabilities([])` for one that can't ask at all, and check that the server answers `confirmation_unavailable`.
+:::
 
 ### Checking errors and long work
 
 The server reports a failure in one of three places:
 
 - A wrong token fails with an HTTP status.
-- A wrong request fails with a code, which :rust[`assert_error_code`]:go[`AssertErrorCode`] checks.
-- A tool that can't do its work answers with its own error, which :rust[`assert_tool_error`]:go[`AssertToolError`] checks.
+- A wrong request fails with a code:rust[, which `assert_error_code` checks]:go[, which `AssertErrorCode` checks]:php[ in `error.code`].
+- A tool that can't do its work answers with its own error:rust[, which `assert_tool_error` checks]:go[, which `AssertToolError` checks]:php[ in `result.structuredContent.error`].
 
-A tool that runs in the queue answers with a task. Get its ID with :rust[`assert_task_started` and the fake queue, as in `assert_task_started::<ArchiveSelected>(&queue)`]:go[`AssertTaskStarted`]. Then follow it with :rust[`task`]:go[`Task`] and stop it with :rust[`cancel_task`]:go[`CancelTask`].
+:::rust
+A tool that runs in the queue answers with a task. Get its ID with `assert_task_started` and the fake queue, as in `assert_task_started::<ArchiveSelected>(&queue)`. Then follow it with `task` and stop it with `cancel_task`.
 
-To send any other request, use :rust[`call`]:go[`Call`], and read its answer with :rust[`result`]:go[`Result`]. :rust[If you need to change the request before you send it, such as one of its headers, use `request`.]:go[To send another header, add it with `WithHeader`.] To read what the server offers, use :rust[`discover`]:go[`Discover`].
+To send any other request, use `call`, and read its answer with `result`. If you need to change the request before you send it, such as one of its headers, use `request`. To read what the server offers, use `discover`.
+:::
+
+:::go
+A tool that runs in the queue answers with a task. Get its ID with `AssertTaskStarted`. Then follow it with `Task` and stop it with `CancelTask`.
+
+To send any other request, use `Call`, and read its answer with `Result`. To send another header, add it with `WithHeader`. To read what the server offers, use `Discover`.
+:::
+
+:::php
+To send any other method of the protocol, use `call`. For example, a client that declares the `io.modelcontextprotocol/tasks` extension gets a task for a tool that runs in the queue. Follow it with `call('tasks/get', ['taskId' => $id])`, and stop it with `tasks/cancel`.
+:::
 
 ## Testing the HTTP API [#http-api]
 
 ### Reading and saving
 
-Your panel must serve [the API](../ai-and-api/http-api.md). Each record comes with a tag, which you send back when you save:
+Your panel must serve [the API](../ai-and-api/http-api.md).:php[ You call it with Laravel's own HTTP tests.] Each record comes with a tag, which you send back when you save:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/http_api.rs#test-and-deploy/test-extensions/http-api-1]{meta='title="tests/api.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/http-api/tests/api_test.go#test-and-deploy/test-extensions/http-api-1]{meta='title="tests/api_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/OrdersApiTest.php#test-and-deploy/test-extensions/http-api-1]{meta='title="tests/Feature/ApiTest.php"'}
 
 ### Checking what fails
 
@@ -213,7 +255,9 @@ By default, a save without the tag, with a wrong value or with an old tag must f
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/http-api/tests/problems_test.go#test-and-deploy/test-extensions/http-api-2]{meta='title="tests/problems_test.go"'}
 
-These answers have the statuses `428`, `422` and `412`. If the resource uses :rust[`without_version_check`]:go[`WithoutVersionCheck`], the first and the last save go through, because it doesn't compare the tag.
+::include[../../php/examples/shop/tests/Samples/OrdersApiTest.php#test-and-deploy/test-extensions/http-api-2]{meta='title="tests/Feature/ApiTest.php"'}
+
+These answers have the statuses `428`, `422` and `412`.:rust[ If the resource uses `without_version_check`, the first and the last save go through, because it doesn't compare the tag.]:go[ If the resource uses `WithoutVersionCheck`, the first and the last save go through, because it doesn't compare the tag.]
 
 ### Running an action
 
@@ -223,9 +267,11 @@ A client needs the scope for actions. Try without it first, then compare the rec
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/http-api/tests/problems_test.go#test-and-deploy/test-extensions/http-api-3]{meta='title="tests/problems_test.go"'}
 
-A client may also be kept to some resources or stores with :rust[`only` and `only_tenants`]:go[`Only` and `OnlyTenants`]. Any other record must answer `404`.
+::include[../../php/examples/shop/tests/Samples/OrdersApiTest.php#test-and-deploy/test-extensions/http-api-3]{meta='title="tests/Feature/ApiTest.php"'}
 
-An action that runs in the queue answers `202`, which :rust[`assert_accepted`]:go[`AssertRunQueued`] checks. Read its progress with :rust[`run`]:go[`Run`] and the `Location` header.
+A client may also be kept to some resources or stores with :rust[`only` and `only_tenants`]:go[`Only` and `OnlyTenants`]:php[`only` and `onlyTenants` on the grant]. Any other record must answer `404`.
+
+An action that runs in the queue answers `202`:rust[, which `assert_accepted` checks. Read its progress with `run` and the `Location` header.]:go[, which `AssertRunQueued` checks. Read its progress with `Run` and the `Location` header.]:php[. Read its progress at the address in the `Location` header.]
 
 :::rust
 Fake the queue before the request, then [run the jobs](actions-and-accounts.md#testing-a-queued-action) and read the progress again.
@@ -237,9 +283,21 @@ Start the test's client with `laraveltest.Queue("database")`. Then call `client.
 
 ### Sending other requests
 
-You may create and delete records with :rust[`post` and `delete`]:go[`Post` and `Delete`], and list them with :rust[`index`]:go[`Index`]. Use :rust[`search`]:go[`Search`] to find records and :rust[`openapi`]:go[`OpenAPI`] to fetch the API description.
+:::rust
+You may create and delete records with `post` and `delete`, and list them with `index`. Use `search` to find records and `openapi` to fetch the API description.
 
-For anything else, use :rust[`request`]:go[`Request`]. :rust[Add a header with `header` and a body with `json`. To change the request further with Laravel's own helpers, call `build`.]:go[Add a header with `WithHeader`.] To send a token that you created, use :rust[`token`]:go[`Token`].
+For anything else, use `request`. Add a header with `header` and a body with `json`. To change the request further with Laravel's own helpers, call `build`. To send a token that you created, use `token`.
+:::
+
+:::go
+You may create and delete records with `Post` and `Delete`, and list them with `Index`. Use `Search` to find records and `OpenAPI` to fetch the API description.
+
+For anything else, use `Request`. Add a header with `WithHeader`. To send a token that you created, use `Token`.
+:::
+
+:::php
+Every other address of the API works the same way. Use `postJson` and `deleteJson` to create and delete records, and `getJson` to list them, to search at `/admin/api/search` and to read the description at `/admin/api/openapi.json`. To send a header with a request, use `withHeader`.
+:::
 
 ## Testing the assistant [#assistant]
 
@@ -320,10 +378,10 @@ The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) ins
 | Fake search | `FakeGlobalSearchProvider`, `result`, `searches`, `assert_searched`, `assert_nothing_searched`, `assert_global_search_provider_results` | `NewFakeGlobalSearchProvider`, `Result`, `Searches`, `AssertSearched`, `AssertNothingSearched`, `AssertGlobalSearchProviderResults` |  | Stand in for a search of your own. |
 | Fake translations | `FakeTranslations`, `translates`, `fallback` | `NewFakeTranslations`, `Translates`, `Fallback` |  | Stand in for the store of translated values. |
 | Fake company login | `FakeIdentityProvider`, `jwk_set`, `id_jag` | `NewFakeIdentityProvider`, `JWKSet`, `IDJAG` |  | Stand in for a company login. |
-| Access token | `access_token`, `name`, `expires_in`, `create` | `CreateAccessToken` |  | Create a token. |
-| Rights | `scopes`, `only`, `only_tenants`, `token` | `Scopes`, `Only`, `OnlyTenants`, `Token` |  | Limit what a client may do. |
-| MCP client | `mcp`, `tools`, `tool`, `call`, `discover`, `capabilities`, `request` | `NewMCP`, `Tools`, `Tool`, `Call`, `Discover`, `Capabilities`, `WithHeader` |  | Send a request to the MCP server. |
-| MCP confirmation | `accept`, `decline`, `cancel`, `answer` | `Accept`, `Decline`, `Cancel`, `Answer` |  | Answer the question of a tool. |
+| Access token | `access_token`, `name`, `expires_in`, `create` | `CreateAccessToken` | `AccessTokens::create` | Create a token. |
+| Rights | `scopes`, `only`, `only_tenants`, `token` | `Scopes`, `Only`, `OnlyTenants`, `Token` | `Grant::make`, `only`, `onlyTenants` | Limit what a client may do. |
+| MCP client | `mcp`, `tools`, `tool`, `call`, `discover`, `capabilities`, `request` | `NewMCP`, `Tools`, `Tool`, `Call`, `Discover`, `Capabilities`, `WithHeader` | `mcp`, `tools`, `tool`, `call`, `capabilities` | Send a request to the MCP server. |
+| MCP confirmation | `accept`, `decline`, `cancel`, `answer` | `Accept`, `Decline`, `Cancel`, `Answer` | `accept`, `decline` | Answer the question of a tool. |
 | MCP answer | `names`, `definition`, `result`, `structured`, `text`, `request_state` | `Names`, `Definition`, `Result`, `Structured`, `Text`, `RequestState` |  | Read an answer yourself. |
 | MCP task | `task`, `cancel_task`, `assert_task_started` | `Task`, `CancelTask`, `AssertTaskStarted` |  | Follow work in the queue. |
 | MCP checks | `assert_listed`, `assert_not_listed`, `assert_ok`, `assert_structured`, `assert_untrusted`, `assert_input_required`, `assert_input_required_at`, `assert_error_code`, `assert_tool_error` | `AssertListed`, `AssertNotListed`, `AssertOK`, `AssertStructured`, `AssertUntrusted`, `AssertInputRequired`, `AssertInputRequiredAt`, `AssertErrorCode`, `AssertToolError` |  | Check an answer of the MCP server. |

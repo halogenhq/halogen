@@ -11,6 +11,7 @@ use Halogen\Tests\Fixtures\Vault\VaultPanelProvider;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Sleep;
 use Inertia\ServiceProvider;
+use Laravel\Mcp\Server\McpServiceProvider;
 
 /** A panel whose users have second factors. */
 abstract class VaultTestCase extends PanelTestCase
@@ -33,8 +34,13 @@ abstract class VaultTestCase extends PanelTestCase
         Gate::define('hold-the-key', fn (Keeper $user): bool => $user->role === 'admin');
     }
 
+    protected function migrations(): array
+    {
+        return [...parent::migrations(), dirname(__DIR__).'/database/ai'];
+    }
+
     protected function getPackageProviders($app): array
     {
-        return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, VaultPanelProvider::class];
+        return [ServiceProvider::class, HalogenServiceProvider::class, McpServiceProvider::class, AppServiceProvider::class, VaultPanelProvider::class];
     }
 }

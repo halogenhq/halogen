@@ -75,9 +75,9 @@ it('keeps the views of a list, and writes the migration of their table once', fu
 
 it('publishes the tables of the activity log, the discussions and the drafts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--activity-log' => true, '--discussions' => true, '--collaboration' => true])
-        ->expectsOutputToContain("The migration of the panel's activity log published.")
-        ->expectsOutputToContain("The migration of the panel's discussions published.")
-        ->expectsOutputToContain("The migration of the panel's collaboration published.")
+        ->expectsOutputToContain('The migrations for --activity-log published.')
+        ->expectsOutputToContain('The migrations for --discussions published.')
+        ->expectsOutputToContain('The migrations for --collaboration published.')
         ->assertSuccessful();
 
     expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->databaseNotifications()\n            ->activityLog()\n            ->discussions()\n            ->collaborationDrafts()\n            ->resources([")
@@ -85,6 +85,14 @@ it('publishes the tables of the activity log, the discussions and the drafts', f
         ->and(File::glob(database_path('migrations/*_create_halogen_discussion_messages_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_collaboration_drafts_table.php')))->toHaveCount(1)
         ->and(File::glob(database_path('migrations/*_create_halogen_import_rows_table.php')))->toBe([]);
+});
+
+it('publishes the tables of the access tokens and of OAuth', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--ai' => true])->expectsOutputToContain('The migrations for --ai published.')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->accessTokens()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_halogen_access_tokens_table.php')))->toHaveCount(1)
+        ->and(File::glob(database_path('migrations/*_create_halogen_oauth_tables.php')))->toHaveCount(1);
 });
 
 it('keeps the files that exist', function () {

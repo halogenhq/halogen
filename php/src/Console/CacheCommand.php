@@ -11,6 +11,7 @@ use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\RendererBundle;
 use Halogen\Support\JsonFiles;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Container\Container;
@@ -31,7 +32,7 @@ final class CacheCommand extends Command
         $files->cache([
             IconDrawings::FILE,
             ...Catalogs::files(),
-            ...array_values(array_unique(array_map(fn (PanelDefinition $panel): string => "{$panel->renderer->directory}/manifest.json", $panels->all()))),
+            ...array_values(array_unique(array_map(fn (RendererBundle $renderer): string => "{$renderer->directory}/manifest.json", array_filter(array_map(fn (PanelDefinition $panel): ?RendererBundle => $panel->renderer, $panels->all()))))),
         ]);
         $this->components->info('Panels cached successfully.');
 

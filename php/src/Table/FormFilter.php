@@ -61,11 +61,11 @@ final class FormFilter extends FieldsFilter
     /**
      * @internal
      *
-     * @return class-string<TInput>
+     * @return list<Field> Those that the user sees.
      */
-    public function inputClass(): string
+    public function shownFields(): array
     {
-        return $this->input;
+        return $this->shown?->fields() ?? $this->form->fields;
     }
 
     /**
@@ -92,7 +92,7 @@ final class FormFilter extends FieldsFilter
 
     public function read(array $asked): ?array
     {
-        $names = array_map(fn (Field $field): string => $field->name(), $this->shown?->fields() ?? $this->form->fields);
+        $names = array_map(fn (Field $field): string => $field->name(), $this->shownFields());
         $known = array_intersect_key($asked, array_flip($names));
 
         return $known === [] || $this->values($known) === null ? null : $known;

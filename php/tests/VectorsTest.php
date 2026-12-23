@@ -106,8 +106,7 @@ it('stores what the activity log keeps beside a write under the vectors\' names'
     $vectors = vectors('stored-names');
     $own = array_column(array_filter(LoggedEvent::cases(), fn (LoggedEvent $event): bool => $event->kind() === ActivityKind::Security), 'value');
 
-    expect(array_diff($own, $vectors['events']))->toBe([])
-        ->and(array_values(array_diff($vectors['events'], $own)))->toBe(['access_token_created', 'access_token_revoked', 'ai_client_authorized', 'ai_client_revoked', 'ai_scope_elevated']);
+    expect($own)->toEqualCanonicalizing($vectors['events']);
 });
 
 it('averages a decimal column', function (array $case) {

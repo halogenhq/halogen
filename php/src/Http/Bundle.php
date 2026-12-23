@@ -8,6 +8,7 @@ use Halogen\PanelDefinition;
 use Halogen\RendererBundle;
 use Halogen\Schema\PageComponent;
 use Illuminate\Support\Str;
+use LogicException;
 use RuntimeException;
 
 /**
@@ -30,7 +31,7 @@ final class Bundle
 
     public function __construct(PanelDefinition $panel)
     {
-        $this->renderer = $panel->renderer;
+        $this->renderer = $panel->renderer ?? throw new LogicException("The [{$panel->id}] panel is withoutUi(), and has no page to show.");
     }
 
     public function version(): string

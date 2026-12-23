@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $event
  * @property string|null $batch
  * @property string|null $tenant
+ * @property array{kind: string, client: string, token: string}|null $origin What acted as the user, where it wasn't the panel's own pages.
  * @property list<array{field: string, old: mixed, new: mixed, masked?: true}> $changes
  * @property string|null $restored_from
  * @property CarbonImmutable $created_at
@@ -34,7 +35,7 @@ class ActivityLogEntry extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['changes' => 'array', 'created_at' => 'immutable_datetime'];
+        return ['origin' => 'array', 'changes' => 'array', 'created_at' => 'immutable_datetime'];
     }
 
     /**

@@ -27,6 +27,7 @@ final class InstallCommand extends Command
     {--saved-views : Keeps the views that each user saves of a list}
     {--discussions : Keeps the discussions of records and pages, which need the notifications}
     {--collaboration : Keeps the drafts of the rich editors that several people write in together}
+    {--ai : Lets users make access tokens for AI clients and scripts}
     {--renderer= : The class of the renderer that draws the panel}';
 
     protected $description = 'Create an admin panel';
@@ -68,6 +69,7 @@ final class InstallCommand extends Command
                 'activityLog' => $this->option('activity-log'),
                 'discussions' => $this->option('discussions'),
                 'collaborationDrafts' => $this->option('collaboration'),
+                'accessTokens' => $this->option('ai'),
                 'savedViews' => $this->option('saved-views'),
             ])))),
         ]);
@@ -95,9 +97,9 @@ final class InstallCommand extends Command
             }
         }
 
-        foreach (array_filter(['activity-log', 'discussions', 'collaboration'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+        foreach (array_filter(['activity-log', 'discussions', 'collaboration', 'ai'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
             $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
-            $this->components->info("The migration of the panel's ".str_replace('-', ' ', $kept).' published.');
+            $this->components->info("The migrations for --{$kept} published.");
         }
 
         $this->components->info((new Name($id))->label()." is at [/{$id}].");

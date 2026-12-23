@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
-use Halogen\PanelDefinition;
 use Halogen\Theme;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
@@ -52,7 +51,7 @@ final class ThemeMakeCommand extends Command
         return ($isPackage ? $this->makePackage($name, $panel) : $this->makeInApplication($panel)) ? self::SUCCESS : self::FAILURE;
     }
 
-    private function makeInApplication(PanelDefinition $panel): bool
+    private function makeInApplication(DrawnPanel $panel): bool
     {
         if ($this->refusesExisting([self::ENTRY])) {
             return false;
@@ -68,7 +67,7 @@ final class ThemeMakeCommand extends Command
         return true;
     }
 
-    private function makePackage(string $given, PanelDefinition $panel): bool
+    private function makePackage(string $given, DrawnPanel $panel): bool
     {
         $class = Str::finish(Str::studly($given), 'Theme');
         if (preg_match('/^[A-Z][A-Za-z0-9]*Theme$/D', $class) !== 1 || $class === 'Theme') {

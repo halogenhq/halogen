@@ -29,6 +29,7 @@ use Halogen\Resource;
 use Halogen\Runs\QueuedChunk;
 use Halogen\Schema\Outcome;
 use Halogen\Support\Dispatch;
+use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
@@ -125,10 +126,11 @@ final readonly class ActionRunner
      * @param  list<string>  $keys
      * @param  array<string>  $versions  Those of the records as the list showed them, by key.
      * @param  UndoLog|null  $undo  Takes what each record held before.
+     * @param  BulkOutcome|null  $outcome  Takes what the run did with each record, for a caller that tells it beside the action's own answer.
      */
-    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null): BulkOutcome|ActionResult
+    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null, ?BulkOutcome $outcome = null): BulkOutcome|ActionResult
     {
-        $outcome = $chunk->outcome ?? BulkOutcome::of($action);
+        $outcome ??= $chunk->outcome ?? BulkOutcome::of($action);
         $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo);
         $connection = (new ($resource->model()))->getConnection();
 
@@ -289,8 +291,12 @@ final readonly class ActionRunner
      */
     private function selected(BulkRun $run, string $key, ?string &$title): Model
     {
-        $record = RecordQuery::ofRoute($run->resource, $key)->lockForUpdate()->first() ?? throw new Skip;
-        $title = $this->values->title($run->resource, $record);
+        $record = RecordQuery::ofRoute($run->resource, $key)->lockForUpdate()->first();
+        // A collation may find one record by two spellings of its key, and the run takes it once.
+        if ($record === null || (string) RecordKey::of($record->getRouteKey()) !== $key) {
+            throw new Skip;
+        }
+        $title = $this->access->allows($run->resource, 'view', $record) ? $this->values->title($run->resource, $record) : null;
         $seen = $run->versions[$key] ?? null;
         if ($run->action->isVersioned() && $seen !== null && ! hash_equals((string) RecordVersion::of($run->resource, $record), $seen)) {
             throw new Skip(Catalog::current()->message('bulk_actions.changed_since_selected'));
