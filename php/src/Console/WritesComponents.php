@@ -62,13 +62,14 @@ trait WritesComponents
         $kebab = Str::kebab($name);
         $values = [
             '{{ name }}' => $name,
+            '{{ title }}' => Str::headline($name),
             '{{ kebab }}' => $kebab,
             // A custom element's name needs a hyphen.
             '{{ tag }}' => $tag = $isPage ? "app-{$kebab}-page" : "app-{$kebab}",
             '{{ props }}' => "{$name}Props",
             '{{ types }}' => "../../../resources/js/halogen/{$kebab}.schema",
         ];
-        $this->put($schema, strtr($this->files->get($this->stubPath($isPage ? 'component.schema.json' : 'component.value.schema.json')), $values));
+        $this->put($schema, strtr($this->files->get($this->stubPath($isPage || $kind === 'hook' ? 'component.schema.json' : 'component.value.schema.json')), $values));
         $stub = match (true) {
             $this->renderer === null => $this->stubPath("element.{$kind}.js"),
             default => $this->rendererStub($this->renderer, ($isPage ? 'page.custom' : "component.{$kind}").".{$this->renderer->extension}"),

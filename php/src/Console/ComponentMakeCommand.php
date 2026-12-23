@@ -21,6 +21,7 @@ final class ComponentMakeCommand extends GeneratorCommand
     {name : The component, such as MapPicker}
     {--column : Draw a table\'s cells rather than a form\'s field}
     {--entry : Draw an infolist\'s entry rather than a form\'s field}
+    {--hook : With --element, draw at a place of the panel\'s pages, such as under the login form}
     {--element : Write a custom element, which imports no framework, rather than a component of the panel\'s renderer}
     {--panel=admin : The ID of the panel whose directory and renderer the component is for}
     {--f|force : Replace the component if it exists}';
@@ -31,10 +32,13 @@ final class ComponentMakeCommand extends GeneratorCommand
 
     public function handle(): ?bool
     {
-        if ($this->option('column') && $this->option('entry')) {
-            $this->components->error('A component is a column\'s or an entry\'s: pass one of --column and --entry.');
+        if (count(array_filter(['column', 'entry', 'hook'], fn (string $kind): bool => $this->option($kind) === true)) > 1) {
+            $this->components->error('A component has one kind: pass one of --column, --entry and --hook.');
 
             return false;
+        }
+        if ($this->option('hook')) {
+            return $this->writeHook();
         }
         $name = class_basename($this->qualifyClass($this->getNameInput()));
         if (! $this->findsRenderer() || $this->refusesExisting($this->componentFiles($name)) || parent::handle() === false) {
@@ -44,6 +48,24 @@ final class ComponentMakeCommand extends GeneratorCommand
         $this->writeComponent($name, $kind);
         $part = ['field' => 'form()', 'column' => 'table()', 'entry' => 'infolist()'][$kind];
         $this->components->bulletList(["Use it as [{$name}::make(\$record->column)] in a resource's {$part}."]);
+
+        return null;
+    }
+
+    /** What a hook receives is written on the panel, so it has no class. */
+    private function writeHook(): ?bool
+    {
+        if (! $this->option('element')) {
+            $this->components->error('A hook\'s component is a custom element: pass --element with --hook.');
+
+            return false;
+        }
+        $name = class_basename($this->getNameInput());
+        if ($this->refusesExisting($this->componentFiles($name))) {
+            return false;
+        }
+        $this->writeComponent($name, 'hook');
+        $this->components->bulletList(["Add [HookComponent::make(RenderHook::BodyEnd, '{$name}')] to the panel's renderHooks(), in the place that it draws in."]);
 
         return null;
     }
