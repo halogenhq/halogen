@@ -92,9 +92,11 @@ abstract class ResourceWithoutPages extends Resource
         }
         $rules = $this->rules($this->saved);
         $optional = InputClass::optional($this->input);
+        // A rule such as `between` measures a number as one only beside these.
+        $numbers = array_filter(array_map(fn (?string $type): ?string => ['int' => 'integer', 'float' => 'numeric'][$type ?? ''] ?? null, InputClass::types($this->input)));
 
-        return Form::make(array_map(function (string $name) use ($rules, $optional): Field {
-            $field = Hidden::make(new Column($this->model, $name))->rule(...$rules[$name] ?? []);
+        return Form::make(array_map(function (string $name) use ($rules, $optional, $numbers): Field {
+            $field = Hidden::make(new Column($this->model, $name))->rule(...isset($numbers[$name]) ? [$numbers[$name]] : [], ...$rules[$name] ?? []);
 
             return $optional[$name] ? $field : $field->required();
         }, array_keys($optional)));
