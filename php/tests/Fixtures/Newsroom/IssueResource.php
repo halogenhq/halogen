@@ -12,6 +12,7 @@ use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Model;
 
 /** @extends \Halogen\Resource<Issue> */
 class IssueResource extends Resource
@@ -31,6 +32,11 @@ class IssueResource extends Resource
     public function version(Columns $issue): Column
     {
         return $issue->revision;
+    }
+
+    public function formLocked(Model $issue): ?string
+    {
+        return $issue->title === 'Archived' ? 'It is in the archive.' : null;
     }
 
     public function form(Columns $issue): Form

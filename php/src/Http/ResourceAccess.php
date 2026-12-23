@@ -25,6 +25,7 @@ use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionMethod;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * What the model's policy lets the user do. A model without a policy, or a policy without the method, lets them do nothing.
@@ -75,9 +76,9 @@ final readonly class ResourceAccess
      * @param  list<Field>  $fields  Those that the user sees.
      * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions
      */
-    public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null): ShownForm
+    public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null, ?string $lockReason = null): ShownForm
     {
-        return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
+        return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions, $lockReason);
     }
 
     /**
@@ -87,6 +88,19 @@ final readonly class ResourceAccess
     public function infolist(Resource $resource, Model $record, Closure $actions): ShownInfolist
     {
         return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
+    }
+
+    /**
+     * Refuses a save of a record that the resource locks.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function refuseLocked(Resource $resource, Model $record): void
+    {
+        $reason = $resource->formLocked($record);
+        if ($reason !== null) {
+            throw new ConflictHttpException($reason);
+        }
     }
 
     /**

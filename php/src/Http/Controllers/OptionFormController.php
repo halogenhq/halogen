@@ -89,7 +89,7 @@ final readonly class OptionFormController
         $fields = $this->form->fields($related, $record);
         $values = $this->values->form($related, $record, $fields);
 
-        $schema = $related->resolveForm()->toSchema($this->actionSchema->form($related, $fields, $record), $this->choices->grant());
+        $schema = $related->resolveForm()->toSchema($this->actionSchema->editForm($related, $fields, $record), $this->choices->grant());
 
         return response()->json(new OptionForm(
             downloadUrls: new Map,

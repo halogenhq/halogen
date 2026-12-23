@@ -30,9 +30,13 @@ readonly class ShownForm
      * @param  list<Field>  $fields
      * @param  Closure(string): bool  $allows  Whether the policy's method lets the user see what asks for it.
      * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions  How the wire describes a layout's actions, in a form that runs them.
+     * @param  string|null  $lockReason  Why nobody may save the form, which shows it above the fields.
      */
-    public function __construct(array $fields, private Closure $allows, private ?Closure $actions = null)
+    public function __construct(array $fields, private Closure $allows, private ?Closure $actions = null, public ?string $lockReason = null)
     {
+        if ($lockReason !== null) {
+            array_map(fn (Field $field): Field => $field->lock(), $fields);
+        }
         $this->fields = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
     }
 

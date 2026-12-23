@@ -12,6 +12,7 @@ use Halogen\Schema\Component;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
+use Halogen\Schema\Status;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
 
@@ -123,7 +124,7 @@ final class Form
      */
     public function toSchema(ShownForm $form, ?Closure $grant = null): Schema
     {
-        if ($grant !== null) {
+        if ($grant !== null && $form->lockReason === null) {
             foreach ($form->fields() as $field) {
                 if ($field instanceof OpensRecords) {
                     $field->grant($grant);
@@ -131,10 +132,12 @@ final class Form
             }
         }
         $components = $this->draw($form);
+        $locked = $form->lockReason === null ? [] : $form->draw([Callout::make($form->lockReason)->status(Status::Warning)]);
 
         return new Schema(
             columns: $this->columns ?? new Map($components === [] ? [] : ['default' => 1, 'md' => 2]),
-            components: $components,
+            components: [...$locked, ...$components],
+            locked: $locked === [] ? Absent::Property : true,
             maxWidth: $this->maxWidth,
             tableOfContents: $this->tableOfContents,
         );

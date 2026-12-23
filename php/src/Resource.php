@@ -98,6 +98,17 @@ abstract class Resource
         return null;
     }
 
+    /**
+     * Why the record can't change, or null where it can. The Edit page shows its form read-only under the reason, and a
+     * save answers 409 with it. A save asks again on the locked row.
+     *
+     * @param  TModel  $record
+     */
+    public function formLocked(Model $record): ?string
+    {
+        return null;
+    }
+
     /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
     public function isSimple(): bool
     {

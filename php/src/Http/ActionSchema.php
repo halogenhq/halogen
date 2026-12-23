@@ -63,6 +63,19 @@ final readonly class ActionSchema
     }
 
     /**
+     * What the user sees of the form that would save the record. A locked one runs no action.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $fields  Those that the user sees.
+     */
+    public function editForm(Resource $resource, array $fields, Model $record): ShownForm
+    {
+        $reason = $resource->formLocked($record);
+
+        return $reason === null ? $this->form($resource, $fields, $record) : $this->access->form($resource, $fields, $record, lockReason: $reason);
+    }
+
+    /**
      * A layout's actions.
      *
      * @param  \Halogen\Resource<*>  $resource

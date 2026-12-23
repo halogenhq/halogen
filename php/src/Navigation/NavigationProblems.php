@@ -23,7 +23,7 @@ final class NavigationProblems
     /** @var list<string> */
     private array $problems = [];
 
-    /** @var array<class-string, resource<Model>|PanelPage> */
+    /** @var array<class-string, \Halogen\Resource<Model>|PanelPage> */
     private readonly array $members;
 
     /** @var array<class-string, NavigationItem> By what each stands for. */

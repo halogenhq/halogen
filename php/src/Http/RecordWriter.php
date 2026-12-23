@@ -101,6 +101,7 @@ final readonly class RecordWriter
         $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request): array {
             $record = $this->lock($resource, $found);
             $this->access->authorize($resource, 'update', $record);
+            $this->access->refuseLocked($resource, $record);
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
             [$columns, $links] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));

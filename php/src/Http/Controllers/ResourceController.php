@@ -190,7 +190,7 @@ final readonly class ResourceController
         return Inertia::render(PageComponent::ResourcesEdit->value, [
             ...$this->recordProps($found, Page::Edit),
             'canView' => $this->access->allows($this->resource, 'view', $found),
-            'formActions' => $this->formActions($found),
+            'formActions' => $this->resource->formLocked($found) === null ? $this->formActions($found) : new Map,
         ]);
     }
 
@@ -233,11 +233,13 @@ final readonly class ResourceController
         $record = $this->find($key);
         $this->access->authorize($this->resource, 'update', $record);
         $fields = $this->form->fields($this->resource, $record);
+        $shown = $this->actionSchema->editForm($this->resource, $fields, $record);
 
         return new RecordModal(
             downloadUrls: new Map,
             fileUrls: new Map,
             optionLabels: $this->form->optionLabels($fields, $record),
+            lockedForm: $shown->lockReason === null ? Absent::Property : $this->resource->resolveForm()->toSchema($shown),
             record: $this->values->form($this->resource, $record, $fields, $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, Operation::Edit)->values->entries),
         );
     }
@@ -250,9 +252,12 @@ final readonly class ResourceController
     /**
      * Sent until the browser holds it. The key names what the user sees of it, since a policy may show them other fields.
      */
-    private function resource(?Model $record, ListTable $table): OnceProp
+    private function resource(?Model $record, ListTable $table, Page $page = Page::View): OnceProp
     {
-        return $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource)));
+        $fields = $this->form->fields($this->resource, $record);
+        $form = $record !== null && $page === Page::Edit ? $this->actionSchema->editForm($this->resource, $fields, $record) : $this->actionSchema->form($this->resource, $fields, $record);
+
+        return $this->once($this->schema->of($this->resource, $form, $table, $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource)));
     }
 
     private function once(Schema $schema): OnceProp
@@ -290,7 +295,7 @@ final readonly class ResourceController
         $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, $page === Page::Edit ? Operation::Edit : Operation::View);
 
         return [
-            'resource' => $this->resource($record, $this->tables->of($this->resource)),
+            'resource' => $this->resource($record, $this->tables->of($this->resource), $page),
             'record' => fn () => $this->values->form($this->resource, $record, $fields, $states->values->entries),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
             ...$this->headerProps($page, $record, entries: $states),
