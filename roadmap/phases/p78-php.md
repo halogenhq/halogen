@@ -450,6 +450,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **No task builds these yet.** Their sections wait at T78.44, and T78.42 is the closest owner: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, and the test kit's helpers for exports, imports and a format of one's own.
 - **For the tasks that own them:** a username at the login and a changed email address (T78.37), and `Form::disabledWhen()` and a hidden top bar (T78.42).
 
+**T78.32, T78.36 and T78.44 notes**
+- **Done:** soft deletes, undo, lenses, nested resources, record pages, record navigation, the redirect after a create, a create page left out, a link that fills in a form, two lists of one model, `createRecord()` and `onInputs()`, queued actions, a stopped import's **Try again**, realtime, live messages, and the test kit's sections on each.
+- **`resources/soft-deletes`** has a customer of its own in `docs/app/Models`, since Shop's customers have no trash and `conformance/http/smoke` deletes one for good.
+- **Faults that the samples found in the package,** each fixed with a test: a nested resource stopped the boot of a panel without tenants, and an action that is `undoable()` on the queue passed the boot check and offered nothing.
+- **Sections that wait at T78.32,** which PHP has no builder of: the nested list as a manager of its parent, a record page's heading and URL, and replacing an update, a delete or one action's write.
+- **A list's pause button** (`pollingToggle()`) comes with T78.29. The page on realtime names it in Rust and Go alone.
+
 **T78.23 notes**
 - **A plugin** implements `Halogen\Plugin`: `id()`, `schema()` and `register(Panel $panel)`. `plugins()` registers each as it is called, so its links follow those that the panel added before it. Its migrations, config, catalogs, commands and listeners come from its service provider, which Laravel discovers.
 - **Its classes take it in their constructors,** and return its settings from `cluster()` or `navigationGroup()`. That is PHP's `Placement`. Each panel binds its own plugins and forgets another panel's.
