@@ -450,6 +450,12 @@ impl<M, V, R> SelectFilter<M, V, R> {
         self
     }
 
+    // The options come from the filter's own endpoint, which the caller answers.
+    pub(crate) fn searches_server(mut self) -> Self {
+        self.spec.schema.search_results = true;
+        self
+    }
+
     /// Loads a searchable relationship filter's first related records with the page, as one that
     /// isn't searchable does, so that its first choices show before any search.
     pub fn preload(mut self) -> Self {

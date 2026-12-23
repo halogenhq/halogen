@@ -23,7 +23,7 @@ This page goes through every ability that Halogen knows. If you haven't written 
 
 ### Listing, creating, editing and deleting
 
-- :rust[`view_any`]:go[`ViewAny`] opens the list. It also decides whether the resource appears in the sidebar, in the search, and in the selects of other forms. A bulk action needs it too.
+- :rust[`view_any`]:go[`ViewAny`] opens the list. It also decides whether the resource appears in the sidebar, in the search, and in the selects of other forms. A bulk action needs it too. Everyone it allows sees the title of each record in the list, even of one they can't open.
 - :rust[`create`]:go[`Create`] adds a record, also from the form of a select.
 - :rust[`update`]:go[`Update`] changes a record, also from an editable column of the table.
 - :rust[`delete`]:go[`Delete`] deletes a record. When a user deletes several, Halogen asks about each one.

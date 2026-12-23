@@ -336,9 +336,7 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 				source = render(source)
 			}
 			if e.attachments != nil {
-				source, err = richtext.ShowAttachments(source, func(path string) (string, error) {
-					return e.attachments.URL(ctx, path)
-				})
+				source, err = attached(ctx, *e.attachments, source)
 			}
 			if err != nil || e.rules == nil {
 				return source, err
@@ -353,6 +351,18 @@ func (e *TextEntry) bindEntry(probe *bind.Probe, place bind.EntryPlace) (schema.
 	component, props, err := e.finish(probe, b, schema.BuiltinComponent{TextEntry: &text}, joinErrors([]error{err, formatErr}))
 
 	return component, withLabels(props, format.Labels, textformat.ValueLabels(&e.formatter)), err
+}
+
+func attached(ctx context.Context, storage files.Storage, content string) (string, error) {
+	shown, err := storage.IsShown(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !shown {
+		return richtext.WithoutAttachments(content), nil
+	}
+
+	return richtext.ShowAttachments(content, func(path string) (string, error) { return storage.URL(ctx, path) })
 }
 
 // A translatable entry's field: a JSON map of content locales.

@@ -28,10 +28,12 @@ type Endpoints struct {
 	// for.
 	Provider *IdentityProvider
 	Users    users.Users
-	// Issuer returns the URL that identifies the server, the panel's, and MCP
-	// that of the panel's MCP server, which an identity provider's grant is
-	// for.
-	Issuer, MCP func(ctx context.Context) string
+	// Issuer returns the URL that identifies the server, the panel's, and
+	// Canonical that URL whichever host the request names, which an identity
+	// provider's assertion is for.
+	Issuer, Canonical func(ctx context.Context) string
+	// MCP is the path of the panel's MCP server under those URLs.
+	MCP string
 	// ConsentOf returns the URL of the consent that a token bound to resource
 	// stands on, or false for a resource that is no server of the panel.
 	ConsentOf func(ctx context.Context, resource string) (string, bool)
@@ -47,7 +49,10 @@ var clientLimit = rate.PerMinute(60)
 
 // Metadata answers the server's metadata document (RFC 8414).
 func (e *Endpoints) Metadata(r *web.Request) *web.Response {
-	return Document(e.Server.Metadata(e.Issuer(r), e.Provider != nil))
+	issuer := e.Issuer(r)
+
+	// An assertion for the server at another of the application's hosts is refused.
+	return Document(e.Server.Metadata(issuer, e.Provider != nil && issuer == e.Canonical(r)))
 }
 
 // Document answers a metadata document, which any cache may keep for an hour.
@@ -120,8 +125,10 @@ func (e *Endpoints) tokens(r *web.Request, client *Client, parameters Parameters
 			return nil, InvalidRequest("the request has no `assertion`")
 		}
 
+		issuer := e.Canonical(r)
+
 		return e.assert(r, client, AssertionRequest{
-			Assertion: parameters["assertion"], ClientID: client.ClientID, Issuer: e.Issuer(r), Resource: e.MCP(r),
+			Assertion: parameters["assertion"], ClientID: client.ClientID, Issuer: issuer, Resource: issuer + e.MCP,
 		})
 	case "":
 		return nil, InvalidRequest("the request has no `grant_type`")

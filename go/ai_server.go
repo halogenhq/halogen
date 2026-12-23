@@ -1,17 +1,21 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
+	"go.laravel.com/urls"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/ai"
@@ -46,6 +50,26 @@ func (p *panel) rootURL(ctx context.Context) string {
 
 func (p *panel) mcpURL(ctx context.Context) string {
 	return p.serverURL(ctx, tokenServerMCP)
+}
+
+// The panel's URL whatever the request names: at APP_URL's origin, on the panel's domain if it has one. What an identity
+// provider signs for the panel names it, and the application may answer on the host of another of the provider's servers.
+func (p *panel) canonicalURL(ctx context.Context) string {
+	return appOrigin(ctx, p.serving.domain) + p.basePath()
+}
+
+// APP_URL's origin, on domain in place of its host if one is given, as the framework writes a request's: without a path,
+// in lower case and without its scheme's default port.
+func appOrigin(ctx context.Context, domain string) string {
+	origin := config.From(ctx).App.URL
+	if app, err := url.Parse(origin); err == nil && app.Host != "" {
+		if port := app.Port(); domain != "" && port != "" {
+			domain += ":" + port
+		}
+		origin = app.Scheme + "://" + cmp.Or(domain, app.Host)
+	}
+
+	return strings.TrimSuffix((&urls.Generator{Root: origin}).To("/"), "/")
 }
 
 // The panel's path without the slash of a panel at the root.

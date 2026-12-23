@@ -101,7 +101,7 @@ It runs after Halogen has checked that the user may open the store.
 
 Each resource with a model must say how its records belong to a store. If one doesn't, the panel fails to boot, so you can't forget it.
 
-A user never reaches a record of another store. This is true for lists, searches, selects and saves. Your [own queries](#working-outside-a-request) are the exception.
+A user never reaches a record of another store. This is true for lists, searches, selects and saves. Your [own queries](#working-outside-a-request) are the exception. The numbers a list works out from related records, such as [a count](../tables/relationship-columns.md#counting-related-records), are another: they include the related records of every store.
 
 ### By a column
 

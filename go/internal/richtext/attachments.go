@@ -163,6 +163,12 @@ func ShowMissingAttachments(content string, url func(path string) (string, error
 	return showAttachments(content, url, func(image *html.Token) bool { return Attribute(*image, "src") == "" })
 }
 
+// WithoutAttachments returns content, HTML, without the path of each attached
+// image's file.
+func WithoutAttachments(content string) string {
+	return rewriteImages(content, func(token *html.Token) { takeAttribute(token, "data-id") })
+}
+
 func showAttachments(content string, url func(path string) (string, error), shows func(image *html.Token) bool) (string, error) {
 	urls := map[string]string{}
 	var failed error

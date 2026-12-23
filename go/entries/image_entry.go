@@ -199,6 +199,9 @@ func urls(storage files.Storage, checks bool, state func(context.Context, any, s
 		return storage.Use(ctx).Missing(ctx, path)
 	}
 	return func(ctx context.Context, record any, attributes schema.ResourceRecord) (any, error) {
+		if shown, err := storage.IsShown(ctx); !shown || err != nil {
+			return nil, err
+		}
 		value, err := state(ctx, record, attributes)
 		if err != nil {
 			return nil, err

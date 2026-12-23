@@ -1593,7 +1593,8 @@ pub trait ResourceActivityLog<U>: Send + Sync + Sealed {
     fn activity_subject<'a>(&'a self, user: &'a U, record: &'a ErasedRecord<'a>) -> BoxFuture<'a, Option<String>>;
 
     /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
-    /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
+    /// `keys`, in their order: the View page of each whose entries the policy's `view` and
+    /// `view_activity` let them read.
     fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>>;
 
     /// Whether Restore puts back the old values that the records' timelines kept, as

@@ -18,6 +18,17 @@ pub(crate) fn host(domain: &str, segment: &str) -> Option<String> {
     is_label(segment).then(|| domain.replace(PARAMETER, &segment.to_ascii_lowercase()))
 }
 
+// Whether `host` is a tenant's on `domain`.
+pub(crate) fn is_of(domain: &str, host: &str) -> bool {
+    let domain = domain.to_ascii_lowercase();
+    let Some((before, after)) = domain.split_once(PARAMETER) else {
+        return false;
+    };
+    host.strip_prefix(before)
+        .and_then(|rest| rest.strip_suffix(after))
+        .is_some_and(is_label)
+}
+
 pub(crate) fn url(root: &str, host: &str, panel_path: &str, path: &str) -> String {
     let (scheme, rest) = root.split_once("://").unwrap_or(("http", root));
     let authority = rest.split('/').next().unwrap_or_default();
@@ -56,6 +67,15 @@ mod tests {
             "{tenant:slug}.example.com",
         ] {
             assert!(problem(domain).is_some(), "{domain}");
+        }
+    }
+
+    #[test]
+    fn a_tenants_host_has_one_label_in_place_of_the_parameter() {
+        assert!(is_of("{tenant}.Example.com", "forge.example.com"));
+        assert!(is_of("admin.{tenant}.example.com", "admin.forge.example.com"));
+        for host in ["example.com", ".example.com", "a.b.example.com", "forge.example.org"] {
+            assert!(!is_of("{tenant}.example.com", host), "{host}");
         }
     }
 

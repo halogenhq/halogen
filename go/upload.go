@@ -414,6 +414,14 @@ func (r *resource) storeFiles(ctx context.Context, w write, written *written, re
 	return settled, err
 }
 
+// forViewer is the context of what shows record to a user whom the policy may not let view it: the list, an action's modal
+// and the edit page, whose entries show a private file to whom View allows.
+func (pg *resourcePages) forViewer(r *web.Request, record any) context.Context {
+	return files.ForViewer(r, func() (bool, error) {
+		return isAllowed(pg.authorize(r, schema.RecordAbilityView, record))
+	})
+}
+
 // A private image has a URL for a user who may read its record. The pages keep what the policy said of each of rows.
 func (pg *resourcePages) imageURLs(r *web.Request, rows []any, records *schema.Records) error {
 	if len(pg.resource.resolved.list.Images) == 0 {

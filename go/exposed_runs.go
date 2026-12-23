@@ -350,7 +350,7 @@ func (e exposed) ownVersion(r *web.Request, record any, key, sent string) (strin
 func (e exposed) staleRecords(r *web.Request, keys []string, records []any) error {
 	var named []string
 	for _, record := range records[:min(len(records), namedRecords)] {
-		title, err := e.title(r, record)
+		title, err := e.viewedTitle(r, record)
 		if err != nil {
 			return err
 		}
@@ -516,6 +516,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 		return readyRun{}, err
 	}
 	asked.versions, asked.batch, asked.withoutTitles = versions, str.ULID(), !e.reads()
+	pg.namesViewed = true
 
 	return readyRun{keys: keys, run: func() (ranAction, error) {
 		if isQueued(action) {

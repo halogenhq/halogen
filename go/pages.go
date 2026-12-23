@@ -39,6 +39,8 @@ type resourcePages struct {
 	manager *relationManager
 	// Nil but while a page is read.
 	decisions *recordDecisions
+	// Whether a run's outcomes name only the records that the user may view, as what a program reads does.
+	namesViewed bool
 }
 
 // The records are lazy props over one read, so a partial reload of a badge or a widget reads no record.
@@ -282,8 +284,8 @@ func (pg *resourcePages) completeRows(r *web.Request, listing recordList) error 
 	return pg.imageURLs(r, listing.Rows, &listing.Records)
 }
 
-// A filter whose related records the user may not list offers none. The options that a filter reads for the user
-// stay out of the schema, which other users share.
+// A filter whose related records the user may not list, or the tenant has no subscription for, offers none. The options
+// that a filter reads for the user stay out of the schema, which other users share.
 func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *inertia.Prop {
 	if !slices.ContainsFunc(filters, func(filter schema.Filter) bool { return filter.Props["relationship"] != nil }) && !pg.resource.loadsFilterOptions() {
 		return nil
@@ -311,7 +313,7 @@ func (pg *resourcePages) filtersProp(r *web.Request, filters []schema.Filter) *i
 			}
 			query := optionsQuery{Limit: optionsLimit + 1}
 			resource, err := pg.related(r, related)
-			if isForbidden(err) {
+			if isForbidden(err) || web.StatusOf(err) == http.StatusPaymentRequired {
 				continue
 			}
 			if err != nil {
@@ -427,7 +429,7 @@ func (pg *resourcePages) modalOf(r *web.Request, key string) (schema.ActionModal
 		}
 	}
 	if action.Content != nil {
-		if modal.Content, err = modalContent(r, action.Content, record); err != nil {
+		if modal.Content, err = modalContent(pg.forViewer(r, record), action.Content, record); err != nil {
 			return modal, err
 		}
 	}

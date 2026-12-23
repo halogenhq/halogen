@@ -670,7 +670,7 @@ func (pg *resourcePages) infolistView(r *web.Request, record any, shown recordEn
 }
 
 func (pg *resourcePages) formEntries(r *web.Request, record any, operation schema.Operation, attributes schema.ResourceRecord, urls map[string]string) error {
-	shown, err := pg.resource.recordEntries(r, record, operation, nil)
+	shown, err := pg.resource.recordEntries(pg.forViewer(r, record), record, operation, nil)
 	if err != nil {
 		return err
 	}

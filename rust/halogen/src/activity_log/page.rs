@@ -2,14 +2,16 @@
 // until it fills the page.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::auth::Authenticatable;
+use laravel::http::Request;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
+use crate::form::OPTIONS_LIMIT;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -24,7 +26,7 @@ use crate::{Admin, PanelId, PanelUser, Resource};
 /// What a viewer may reach of the record of an entry of the activity log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ActivityReach {
-    /// The policy's `view` lets the viewer see the record.
+    /// The policy's `view` and `view_activity` let the viewer read the record's entries.
     Viewable {
         /// The record's route key, which its View page's URL holds, or none when it has no View page.
         route_key: Option<String>,
@@ -71,19 +73,99 @@ impl Row for ActivityRow {
     const KEY: &'static str = "id";
 }
 
-pub(crate) async fn table<U: PanelUser>(
+/// Whether each user, by key, may access the request's tenant, asked once.
+pub(crate) struct TenantMembers {
+    request: Request,
+    asked: Mutex<BTreeMap<String, bool>>,
+}
+
+impl TenantMembers {
+    pub(crate) fn new(request: Request) -> Self {
+        Self {
+            request,
+            asked: Mutex::default(),
+        }
+    }
+
+    async fn has<U: PanelUser>(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
+        let (Some(members), Some(_)) = (panel.tenancy.members(), crate::tenancy::current_key()) else {
+            return Ok(true);
+        };
+        let key = actor_key(user)?;
+        let asked = || self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = asked().get(&key).copied();
+        if let Some(is_member) = known {
+            return Ok(is_member);
+        }
+        let is_member = members.is_member(&self.request, user).await?;
+        asked().insert(key, is_member);
+        Ok(is_member)
+    }
+}
+
+// A check of the tenant may cost a query, so a search asks it of this many of the people whom it finds.
+const MEMBER_CHECKS: usize = 200;
+// As long as it has nobody to offer, it goes on up to this many.
+const MAX_MEMBER_CHECKS: usize = 1000;
+
+/// The first people by name whose name holds `search`, whom the page's filter by user offers.
+pub(crate) async fn found_actors<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserActivity<U>,
-    user: &U,
-) -> laravel::Result<TableSpec> {
+    members: &TenantMembers,
+    search: &str,
+) -> laravel::Result<Vec<schema::SelectOption>> {
+    let search = search.to_lowercase();
+    let mut people = Vec::new();
+    for actor in store.actors(panel.rows_place().key()).await? {
+        let option = actor_option(panel, &actor)?;
+        let name = option.label.to_lowercase();
+        if name.contains(&search) {
+            people.push((name, option, actor));
+        }
+    }
+    people.sort_by(|(name, option, _), (other_name, other, _)| (name, &option.value).cmp(&(other_name, &other.value)));
+    let mut found = Vec::new();
+    for (checked, (_, option, actor)) in people.into_iter().take(MAX_MEMBER_CHECKS).enumerate() {
+        if found.len() == OPTIONS_LIMIT as usize || checked >= MEMBER_CHECKS && !found.is_empty() {
+            break;
+        }
+        if members.has(panel, &actor).await? {
+            found.push(option);
+        }
+    }
+    Ok(found)
+}
+
+/// Those of the users `keys` whom the filter offers: they have an entry, and may access the tenant.
+pub(crate) async fn chosen_actors<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    store: &dyn UserActivity<U>,
+    members: &TenantMembers,
+    keys: &[String],
+) -> laravel::Result<Vec<schema::SelectOption>> {
+    let mut chosen = Vec::new();
+    for actor in store.actors(panel.rows_place().key()).await? {
+        if keys.contains(&actor_key(&actor)?) && members.has(panel, &actor).await? {
+            chosen.push(actor_option(panel, &actor)?);
+        }
+    }
+    Ok(chosen)
+}
+
+fn actor_key<U: PanelUser>(actor: &U) -> laravel::Result<String> {
+    Ok(super::key_text(&serde_json::to_value(actor.auth_id())?))
+}
+
+fn actor_option<U: PanelUser>(panel: &AnyPanel<U>, actor: &U) -> laravel::Result<schema::SelectOption> {
+    let attributes = serde_json::to_value(actor)?;
+    let shown = crate::http::middleware::panel_user(panel, actor, &attributes)?;
+    Ok(schema::SelectOption::new(super::key_text(&shown.id), shown.name))
+}
+
+pub(crate) async fn table<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<TableSpec> {
     let resources = listed(panel, user).await?;
     let pages = listed_pages(panel, user).await?;
-    let mut actors = Vec::new();
-    for actor in store.actors(panel.rows_place().key()).await? {
-        let attributes = serde_json::to_value(&actor)?;
-        let shown = crate::http::middleware::panel_user(panel, &actor, &attributes)?;
-        actors.push((super::key_text(&shown.id), shown.name));
-    }
     let mut events: Vec<(String, String)> = WRITES
         .iter()
         .map(|(event, _, key)| (*event, *key))
@@ -125,9 +207,8 @@ pub(crate) async fn table<U: PanelUser>(
         .filters((
             SelectFilter::new(ActivityRow::user_id)
                 .label(trans("activity.column.actor"))
-                .options(actors)
                 .multiple()
-                .searchable(),
+                .searches_server(),
             SelectFilter::new(ActivityRow::resource)
                 .label(trans("activity.column.resource"))
                 .options(
@@ -265,6 +346,7 @@ impl<U: PanelUser> Default for ActivityUrl<U> {
 pub(crate) struct ActivitySource<U> {
     pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) store: Arc<dyn UserActivity<U>>,
+    pub(crate) members: TenantMembers,
 }
 
 impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
@@ -289,12 +371,22 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             limit: CHUNK,
             ..ActivityQuery::default()
         };
-        let table = table(&self.panel, &*self.store, user).await?;
+        let table = table(&self.panel, user).await?;
         for constraint in table.constraints(None, &asked.filters) {
             narrow(&mut query, constraint);
         }
         if query.record_key.is_some() {
             query.without_record = false;
+        }
+        if !query.actors.is_empty() {
+            let chosen = chosen_actors(&self.panel, &*self.store, &self.members, &query.actors).await?;
+            if chosen.is_empty() {
+                return Ok(SourcePage {
+                    rows: Vec::new(),
+                    total: None,
+                });
+            }
+            query.actors = chosen.into_iter().map(|actor| actor.value).collect();
         }
 
         let tenant = crate::tenancy::current_key();
@@ -306,7 +398,14 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.before = chunk.last().map(|entry| entry.id.clone());
             let reach = reach(&resources, user, &chunk).await?;
             for (mut entry, reach) in chunk.into_iter().zip(reach) {
-                if !is_shown(&entry, reach.as_ref(), tenant.as_deref()) {
+                let is_shown = match &entry.actor {
+                    // A login belongs to no tenant, but its user may access some.
+                    Some(actor) if entry.resource.is_none() && entry.tenant.is_none() => {
+                        self.members.has(&self.panel, actor).await?
+                    }
+                    _ => is_shown(&entry, reach.as_ref(), tenant.as_deref()),
+                };
+                if !is_shown {
                     continue;
                 }
                 let place = entry.resource.clone().filter(|_| !timeline::is_security(&entry));
@@ -374,12 +473,10 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
 // under a tenant the page keeps only its own tenant's.
 fn is_shown<U>(entry: &StoredActivity<U>, reach: Option<&ActivityReach>, tenant: Option<&str>) -> bool {
     let is_under = tenant.is_none_or(|tenant| entry.tenant.as_deref() == Some(tenant));
-    match (reach, &entry.resource) {
-        (Some(ActivityReach::Hidden), _) => false,
-        (Some(ActivityReach::Viewable { .. }), _) => true,
-        (Some(ActivityReach::Gone), _) | (None, Some(_)) => is_under,
-        // A login belongs to no tenant.
-        (None, None) => is_under || entry.tenant.is_none(),
+    match reach {
+        Some(ActivityReach::Hidden) => false,
+        Some(ActivityReach::Viewable { .. }) => true,
+        Some(ActivityReach::Gone) | None => is_under,
     }
 }
 
@@ -522,7 +619,8 @@ mod tests {
             record_key: None,
             ..entry(tenant)
         };
-        assert!(is_shown(&login(None), None, Some("forge")));
+        assert!(is_shown(&login(None), None, None));
+        assert!(!is_shown(&login(None), None, Some("forge")));
         assert!(!is_shown(&login(Some("anvil")), None, Some("forge")));
         let viewable = ActivityReach::Viewable {
             route_key: None,

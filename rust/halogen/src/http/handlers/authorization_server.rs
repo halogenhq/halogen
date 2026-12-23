@@ -11,7 +11,10 @@ use crate::{Panel, PanelId, PanelUser};
 
 pub(crate) async fn show<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<Response> {
     server(&panel)?;
-    let metadata = authorization_server_metadata(&panel.root_url(""), panel.ai.has_registration, enterprise(&panel));
+    let issuer = panel.root_url("");
+    // An assertion for the server at another of the application's hosts is refused.
+    let takes_assertions = enterprise(&panel) && issuer == panel.canonical_url("");
+    let metadata = authorization_server_metadata(&issuer, panel.ai.has_registration, takes_assertions);
     Ok(([(header::CACHE_CONTROL, "public, max-age=3600")], Json(metadata)).into_response())
 }
 

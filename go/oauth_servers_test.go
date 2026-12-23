@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"halogenhq.dev/halogen/ai"
+	"halogenhq.dev/halogen/internal/registry"
 	"halogenhq.dev/halogen/internal/tenant"
 )
 
@@ -55,5 +56,61 @@ func TestACodeForATenantsURLWorksInThatTenantAlone(t *testing.T) {
 	root := door{url: "https://forge.test/admin/mcp", server: tokenServerMCP}
 	if !root.reachedBy(inTheAnvil) || root.narrow(everywhere).String() != everywhere.String() {
 		t.Error("the panel's URL narrows a consent to a tenant")
+	}
+}
+
+func TestAServersURLBelongsToOnePanel(t *testing.T) {
+	panels := &registry.Panels{}
+	mounted := func(id, domain, path string, change func(*panel)) *panel {
+		p := &panel{id: id, path: path, siblings: panels}
+		p.serving.domain = domain
+		if change != nil {
+			change(p)
+		}
+		if err := panels.Add(p, domain, path); err != nil {
+			t.Fatal(err)
+		}
+
+		return p
+	}
+	under := func(prefix, domain string) func(*panel) {
+		return func(p *panel) {
+			p.tenancy, p.tenantOptions.prefix, p.tenantOptions.domain = &tenants[struct{}]{}, prefix, domain
+		}
+	}
+	root := mounted("root", "", "/", under("", ""))
+	write := mounted("write", "", "/write", under("t", ""))
+	press := mounted("press", "Press.example.com", "/write", under("", "{tenant}.press.example.com"))
+	// A fixed domain goes before a tenants', whichever registered first.
+	first := mounted("first", "", "/print", under("", "{tenant}.example.org"))
+	desk := mounted("desk", "desk.example.org", "/", under("", ""))
+	sister := mounted("sister", "desk.example.org", "/desk", nil)
+
+	for resource, want := range map[string]*panel{
+		"https://example.com/mcp":                     root,
+		"https://example.com/forge/api":               root,
+		"https://example.com/forge/posts/mcp":         nil,
+		"http://staging.example.com:8080/write/mcp":   write,
+		"https://example.com/write/t/forge/mcp":       write,
+		"https://example.com/write/t/forge/x/mcp":     nil,
+		"https://press.example.com/write/api":         press,
+		"https://forge.press.example.com/write/mcp":   press,
+		"https://press.example.com/write/t/forge/mcp": write,
+		"https://press.example.com/forge/mcp":         root,
+		"https://desk.example.org/mcp":                desk,
+		"https://desk.example.org/forge/api":          desk,
+		"https://desk.example.org/write/mcp":          desk,
+		"https://desk.example.org/desk/mcp":           sister,
+		"https://desk.example.org/print/mcp":          desk,
+		"https://forge.example.org/print/mcp":         first,
+		"https://example.com/gone/for/good/mcp":       nil,
+		"https://example.com/write":                   nil,
+	} {
+		if got := root.serverOwner(resource); got != want {
+			t.Errorf("%s belongs to %+v", resource, got)
+		}
+		if got := root.isServedElsewhere(resource); got != (want != nil && want != root) {
+			t.Errorf("%s is elsewhere: %t", resource, got)
+		}
 	}
 }
