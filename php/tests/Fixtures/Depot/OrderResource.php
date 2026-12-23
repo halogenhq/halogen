@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Depot;
 
+use Closure;
 use Halogen\Action\ExportBulkAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -31,6 +32,9 @@ use RuntimeException;
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
 {
+    /** @var (Closure(Columns<Order>): Table)|null */
+    public static ?Closure $table = null;
+
     protected string $model = Order::class;
 
     public static int $maxRows = 50_000;
@@ -68,7 +72,7 @@ final class OrderResource extends Resource
 
     public function table(Columns $order): Table
     {
-        return Table::make([
+        return self::$table !== null ? (self::$table)($order) : Table::make([
             TextColumn::make($order->reference)->sortable()->searchable(),
             TextColumn::make($order->email)->searchable()->copyable(),
             TextColumn::make($order->status)->labels(['open' => 'To pack', 'sent' => 'On its way']),
