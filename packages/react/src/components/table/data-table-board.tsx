@@ -27,6 +27,7 @@ import { Icon } from '@/components/icon';
 import { RecordCard } from '@/components/table/data-table-cards';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
 import { Button } from '@/components/patterns/button';
+import { NameTip } from '@/components/patterns/tip';
 import { useRecordWrite } from '@/hooks/use-record-write';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -133,18 +134,18 @@ export function DataTableBoard({
     return (
         <div className="flex flex-col gap-2">
             <span id={instructions} hidden>
-                {t('table.board.instructions')}
+                {t(ordered ? 'table.board.instructions' : 'table.board.instructions_unordered')}
             </span>
             <parts.Root
                 value={lists}
                 onMove={move}
                 ordered={ordered}
-                message={boardMessage(t)}
+                message={boardMessage(t, ordered)}
                 role="group"
                 aria-label={resource.table.heading ?? resource.navigationLabel}
                 aria-busy={loading}
                 className={cn(
-                    'flex items-start gap-3 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-proximity max-sm:scroll-px-4 max-sm:px-4',
+                    'flex items-start gap-3 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-proximity max-sm:has-data-dragging:snap-none max-sm:scroll-px-4 max-sm:px-4',
                     loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
                 )}
             >
@@ -204,6 +205,7 @@ type LaneProps = Pick<Props, 'resource' | 'query' | 'loading' | 'onVisit'> & {
 
 function Lane({ lane, shown, resource, query, loading, onVisit, children }: LaneProps) {
     const t = useTranslator();
+    const Heading = resource.table.heading ? 'h3' : 'h2';
     const heading = useId();
     const label = lane.label ?? t('table.board.blank');
     const capped = cappedCount(lane.total, resource.table.countLimit);
@@ -216,7 +218,7 @@ function Lane({ lane, shown, resource, query, loading, onVisit, children }: Lane
             aria-labelledby={heading}
             className="flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-muted sm:min-w-60 sm:flex-1"
         >
-            <h3 className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 text-sm font-medium">
+            <Heading className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 text-sm font-medium">
                 {lane.icon ? (
                     <Icon
                         name={lane.icon}
@@ -237,11 +239,12 @@ function Lane({ lane, shown, resource, query, loading, onVisit, children }: Lane
                 <span className="ms-auto font-normal text-muted-foreground tabular-nums">
                     {capped === null ? lane.total : t('table.tabs.capped_count', { count: capped })}
                 </span>
-            </h3>
+            </Heading>
             <div className="flex max-h-[70svh] flex-col gap-2 overflow-y-auto px-2 pt-1 pb-2">
                 <parts.Column
                     value={lane.key}
                     label={label}
+                    unloaded={Math.max(0, lane.total - shown)}
                     className="flex min-h-16 shrink-0 flex-col gap-2 rounded-lg data-over:outline-2 data-over:outline-offset-1 data-over:outline-ring/40"
                 >
                     {children}
@@ -285,17 +288,19 @@ function MoreCards({ label, loading, onMore }: { label: string; loading: boolean
 
 function BoardHandle({ value, label, instructions }: { value: string; label: string; instructions: string }) {
     const t = useTranslator();
-    const name = t('table.board.handle', { label });
     return (
-        <parts.Handle
-            value={value}
-            aria-label={name}
-            aria-describedby={instructions}
-            title={name}
-            className="-ms-1.5 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-            render={<Button variant="ghost" iconOnly size="xs" />}
+        <NameTip
+            name={t('table.board.handle', { label })}
+            render={
+                <parts.Handle
+                    value={value}
+                    aria-describedby={instructions}
+                    className="-ms-1.5 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+                    render={<Button variant="ghost" iconOnly size="xs" />}
+                />
+            }
         >
             <GripVerticalIcon aria-hidden="true" />
-        </parts.Handle>
+        </NameTip>
     );
 }

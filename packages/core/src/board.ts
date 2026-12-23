@@ -12,6 +12,7 @@ import {
     type TransferMessage,
 } from '@ui-sdk/core';
 import type { Board, BoardColumn, BoardColumnRecords, ResourceRecord } from './contract.gen';
+import { stopDragRelease } from './drag-release';
 import type { MessageKey, Translator } from './i18n';
 
 // A card's move: the keys of the columns it left and entered, and its place in the last.
@@ -27,11 +28,16 @@ export type BoardOptions = {
     message?: (message: TransferMessage) => string;
 };
 
-type ColumnProps = { value: string; label?: string };
+// `unloaded` is how many of the column's records the board doesn't hold, which its messages count.
+type ColumnProps = { value: string; label?: string; unloaded?: number };
 // A `fixed` card keeps to its column, where it may still change its place.
 type ItemProps = { value: string; label?: string; disabled?: boolean; fixed?: boolean };
 
 type BoardState = { value: TransferLists; moving: TransferDraft | null };
+
+const isDragging = ({ moving }: BoardState) => !!moving?.pointer && moving.keys.length > 0;
+
+const PLACES = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
 
 // A mouse drags the whole card. A finger scrolls the column with it, so it drags the handle, which also takes the keys. A
 // renderer gives the handle `touch-action: none`.
@@ -45,7 +51,12 @@ export const board = definePrimitive({
         const change = createChange(context);
         const item = (key: string) =>
             elements<ItemProps>(context, 'item').find(({ props }) => props.value === key)?.props;
+        const column = (key: string) =>
+            elements<ColumnProps>(context, 'column').find(({ props }) => props.value === key)?.props;
         return {
+            // A key for a place that the board wouldn't keep.
+            isIdle: (key: string) =>
+                !context.options().ordered && context.store.get().moving !== null && PLACES.has(key),
             transfer: createTransfer<BoardState>(context, {
                 key: 'value',
                 draft: 'moving',
@@ -58,9 +69,11 @@ export const board = definePrimitive({
                 accepts: (key) => item(key)?.fixed !== true,
                 disabled: (key) => item(key)?.disabled === true,
                 label: (key) => item(key)?.label,
-                listLabel: (list) =>
-                    elements<ColumnProps>(context, 'column').find(({ props }) => props.value === list)?.props.label,
-                message: (message) => context.options().message?.(message) ?? transferMessage(message),
+                message: ({ list, total, ...rest }) => {
+                    const { label = list, unloaded = 0 } = column(list) ?? {};
+                    const message = { ...rest, list: label, total: total + unloaded };
+                    return context.options().message?.(message) ?? transferMessage(message);
+                },
             }),
         };
     },
@@ -70,7 +83,7 @@ export const board = definePrimitive({
             state: (state, { api }) => ({ lists: api.transfer.lists(state) }),
         }),
         column: slot<ColumnProps>({
-            props: { value: 'string', label: 'string' },
+            props: { value: 'string', label: 'string', unloaded: 'number' },
             keys: { none: "Each card's handle takes the keys that move it." },
             attrs: (state, { api, key }) => ({
                 'data-over': state.moving?.keys.some((moving) => api.transfer.lists(state)[key]?.includes(moving))
@@ -87,10 +100,11 @@ export const board = definePrimitive({
                 'data-moving': api.transfer.moving(state, key) ? '' : undefined,
             }),
             on: {
-                pointerdown: (event, { api, key }) => {
+                pointerdown: (event, { api, key, store }) => {
                     const press = event as PointerEvent;
-                    if (press.pointerType === 'mouse' && !(press.target as Element).closest(CONTROLS))
-                        api.transfer.pointerdown(press, key);
+                    if (press.pointerType !== 'mouse' || (press.target as Element).closest(CONTROLS)) return;
+                    stopDragRelease(press, store, isDragging);
+                    api.transfer.pointerdown(press, key);
                 },
                 // A link in the card would drag its address in place of the card.
                 dragstart: (event) => event.preventDefault(),
@@ -108,9 +122,15 @@ export const board = definePrimitive({
             }),
             on: {
                 keydown: (event, { api, key }) => {
-                    if (api.transfer.keydown(event as KeyboardEvent, key)) event.stopPropagation();
+                    const press = event as KeyboardEvent;
+                    if (api.isIdle(press.key)) press.preventDefault();
+                    else if (!api.transfer.keydown(press, key)) return;
+                    event.stopPropagation();
                 },
-                pointerdown: (event, { api, key }) => api.transfer.pointerdown(event as PointerEvent, key),
+                pointerdown: (event, { api, key, store }) => {
+                    stopDragRelease(event as PointerEvent, store, isDragging);
+                    api.transfer.pointerdown(event as PointerEvent, key);
+                },
             },
         }),
     }),
@@ -127,8 +147,17 @@ const MESSAGES: Record<TransferMessage['type'], MessageKey> = {
     cancel: 'table.board.cancel',
 };
 
-export function boardMessage(t: Translator): (message: TransferMessage) => string {
-    return ({ type, label, list, position, total }) => t(MESSAGES[type], { label, column: list, position, total });
+const UNORDERED_MESSAGES: Record<TransferMessage['type'], MessageKey> = {
+    grab: 'table.board.grab_unordered',
+    move: 'table.board.move_unordered',
+    drop: 'table.board.drop_unordered',
+    cancel: 'table.board.cancel_unordered',
+};
+
+// The table's sort places the cards of a board that isn't `ordered`, so its messages name no position.
+export function boardMessage(t: Translator, ordered: boolean): (message: TransferMessage) => string {
+    const messages = ordered ? MESSAGES : UNORDERED_MESSAGES;
+    return ({ type, label, list, position, total }) => t(messages[type], { label, column: list, position, total });
 }
 
 // A column of the board as the list shows it. `key` is its value, or empty for the records without one, as the query's

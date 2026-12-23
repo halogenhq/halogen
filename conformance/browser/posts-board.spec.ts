@@ -16,13 +16,30 @@ const written = (page: Page) =>
         (response) => response.request().method() === 'PATCH' && response.url().endsWith('/columns/stage'),
     );
 
-async function drag(page: Page, from: Locator, to: Locator) {
+// Up to the release, 120 px down the column that it enters.
+async function carry(page: Page, from: Locator, to: Locator) {
     await to.getByRole('listitem').first().scrollIntoViewIfNeeded();
     await from.scrollIntoViewIfNeeded();
     const [start, end] = [await from.boundingBox(), await to.boundingBox()];
     await page.mouse.move(start!.x + start!.width / 2, start!.y + start!.height / 2);
     await page.mouse.down();
     await page.mouse.move(end!.x + end!.width / 2, end!.y + 120, { steps: 12 });
+}
+
+async function drag(page: Page, from: Locator, to: Locator) {
+    await carry(page, from, to);
+    await page.mouse.up();
+}
+
+// Releases over the card's title in its new place, whose link a click there opens.
+async function dragOntoTitle(page: Page, from: Locator, to: Locator, title: string) {
+    await carry(page, from, to);
+    const link = card(to, title).getByRole('link', { name: title, exact: true });
+    // The card makes way for the pointer once more as it comes up to the title.
+    for (let step = 0; step < 2; step++) {
+        const place = (await link.boundingBox())!;
+        await page.mouse.move(place.x + 20, place.y + 10, { steps: 4 });
+    }
     await page.mouse.up();
 }
 
@@ -63,6 +80,23 @@ test.describe('the desk', () => {
         await audit(page, "the posts' board");
     });
 
+    test('stays on the board as a card drops with its title under the pointer', async ({ page }) => {
+        await page.goto(BOARD);
+        const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
+        const title = 'The case for TypeScript 6';
+        for (const [from, to] of [
+            [pitches, drafts],
+            [drafts, pitches],
+        ]) {
+            const saved = written(page);
+            await dragOntoTitle(page, card(from, title), to, title);
+            await saved;
+            await page.waitForLoadState('networkidle');
+            await expect(page).toHaveURL(/layout=board/);
+            await expect(card(to, title)).toBeVisible();
+        }
+    });
+
     test('loads more of a column as it scrolls', async ({ page }) => {
         await page.goto(`${BOARD}&per_page=10`);
         const ready = stage(page, 'Ready');
@@ -100,8 +134,41 @@ test.describe('a contributor', () => {
         await page.keyboard.press('Space');
         expect((await refused).status()).toBe(403);
         const region = said['notifications.heading'];
-        await expect(toast(page, translated('vi', "The editors review a post before it's ready."), region)).toBeVisible();
+        await expect(
+            toast(page, translated('vi', "The editors review a post before it's ready."), region),
+        ).toBeVisible();
         await expect(card(drafts, title)).toBeVisible();
         await expect(total(ready)).toHaveText(waiting);
+
+        const refusedDrop = written(page);
+        await dragOntoTitle(page, card(drafts, title), ready, title);
+        expect((await refusedDrop).status()).toBe(403);
+        await expect(card(drafts, title)).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        await expect(page).toHaveURL(/layout=board/);
+    });
+});
+
+test.describe('a phone', () => {
+    test.use({ storageState: staff('admin'), hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('scrolls to the last column as a finger holds a card at the edge', async ({ page, browserName }) => {
+        test.skip(browserName !== 'chromium', "Only Chromium's protocol sends a finger's drag.");
+        await page.goto(BOARD);
+        const grip = stage(page, 'Pitch')
+            .getByRole('button', { name: /^Move / })
+            .first();
+        await grip.scrollIntoViewIfNeeded();
+        const start = (await grip.boundingBox())!;
+        const session = await page.context().newCDPSession(page);
+        const touch = (type: 'touchStart' | 'touchMove' | 'touchCancel', x: number) =>
+            session.send('Input.dispatchTouchEvent', {
+                type,
+                touchPoints: type === 'touchCancel' ? [] : [{ x, y: start.y + start.height / 2 }],
+            });
+        await touch('touchStart', start.x + start.width / 2);
+        for (let x = start.x + 20; x < 380; x += 20) await touch('touchMove', x);
+        await expect(stage(page, 'Ready').getByRole('heading')).toBeInViewport({ ratio: 1 });
+        await touch('touchCancel', 0);
     });
 });
