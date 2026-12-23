@@ -196,9 +196,9 @@ final class HttpCase
         // As a server's front controller does, which reads a JSON body into the input.
         $request = Request::createFromBase(SymfonyRequest::create($url, $method, $form, $this->cookies[$persona] ?? [], $files, $server, $body));
 
-        // Laravel skips the forgery check in the environment of the tests.
+        // Laravel skips the forgery check in the environment `testing`, by that exact name. The panel's badge reads the same.
         $environment = (string) $this->app->environment();
-        $this->app->detectEnvironment(fn (): string => 'conformance');
+        $this->app->detectEnvironment(fn (): string => 'Testing');
         try {
             $kernel = $this->app->make(Kernel::class);
             $response = $kernel->handle($request);

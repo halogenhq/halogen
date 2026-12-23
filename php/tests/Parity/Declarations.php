@@ -20,7 +20,11 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\DetachAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ForceDeleteAction;
+use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\Item;
+use Halogen\Action\RestoreAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
@@ -136,6 +140,7 @@ use Halogen\Tests\Parity\Actions\PublishSelected;
 use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\Parity\Actions\SuggestKeywords;
 use Halogen\Tests\Parity\Actions\Unpublish;
+use Halogen\Tests\Parity\Trash\PostResource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -557,7 +562,7 @@ final class Declarations
         ];
     }
 
-    /** @return array<string, array<int, resource<Post>>> */
+    /** @return array<string, array<int, resource<Post>|PostResource>> */
     public static function resources(): array
     {
         return [
@@ -573,6 +578,10 @@ final class Declarations
             'toolbar-actions' => [
                 self::toolbar(PublishSelected::class, DeleteBulkAction::make()),
                 self::toolbar(ActionGroup::make([ArchiveSelected::class, FeatureSelected::class])),
+            ],
+            'soft-deletes' => [
+                new PostResource(fn (Table $table): Table => $table->recordActions([DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()])),
+                new PostResource(fn (Table $table): Table => $table->toolbarActions([DeleteBulkAction::make(), RestoreBulkAction::make(), ForceDeleteBulkAction::make()])),
             ],
             'optimistic-actions' => [
                 self::toolbar(DraftSelected::class),
@@ -855,6 +864,30 @@ final class Declarations
             public function table(Columns $entry): Table
             {
                 return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+        };
+    }
+
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function apart(): Resource
+    {
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
+
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+
+            public function hasRecordNavigation(): bool
+            {
+                return false;
             }
         };
     }

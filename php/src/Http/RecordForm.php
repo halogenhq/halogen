@@ -11,6 +11,7 @@ use Halogen\Files\FileSaves;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormLevel;
 use Halogen\Form\FormState;
@@ -18,6 +19,7 @@ use Halogen\Form\FormTree;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
 use Halogen\Form\Layout;
+use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
@@ -58,11 +60,13 @@ final readonly class RecordForm
     /**
      * @param  Resource<*>  $resource
      * @param  ?Form  $form  A form of some of the resource's fields, in place of its own.
+     * @param  list<string>  $imported  The fields that an import writes, which a page may only show.
      * @return list<Field>
      */
-    public function fields(Resource $resource, ?Model $record, ?Form $form = null): array
+    public function fields(Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $own = $this->access->seen($resource, $resource->resolveForm()->fields, $record);
+        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->resolveForm()->fields);
+        $own = $this->access->seen($resource, $fields, $record);
         if ($form === null) {
             return $own;
         }
@@ -73,15 +77,31 @@ final readonly class RecordForm
     }
 
     /**
+     * The create form's fields, which start with the values that the page's URL holds. It fills what the user may write,
+     * as the user would, and never a password, a file, an input that no record holds or a related record.
+     *
+     * @param  Resource<*>  $resource
+     * @return list<Field>
+     */
+    public function starting(Resource $resource, mixed $fill): array
+    {
+        return array_map(fn (Field $field): Field => is_array($fill) && array_key_exists($field->name(), $fill) && $field->writesOn(Operation::Create)
+            && ! $field->isInput() && ! $field->isWriteOnly() && ! $field instanceof ListField && ! $field instanceof FileUpload
+            ? $field->startingWith($fill[$field->name()])
+            : $field, $this->fields($resource, null));
+    }
+
+    /**
      * An update may leave a field out, which keeps its value.
      *
      * @param  array<mixed>  $sent
      * @param  Resource<*>  $resource
+     * @param  list<string>  $imported
      * @return array<string, mixed>
      */
-    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null): array
+    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $seen = $this->fields($resource, $record, $form);
+        $seen = $this->fields($resource, $record, $form, $imported);
 
         return array_diff_key($this->validated($resource, $seen, $sent, $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
@@ -281,6 +301,7 @@ final readonly class RecordForm
     private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null): array
     {
         $isNew = $record === null && $stored === null;
+        $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
         $operation = $isNew ? Operation::Create : Operation::Edit;
         $fields = FormRules::writable($seen, $operation, $resource->resolveForm()->fields);
         $stored ??= $record === null ? [] : $this->values->fields($record, $seen);
@@ -298,7 +319,7 @@ final readonly class RecordForm
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
         $set = new RuleSet;
-        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $record), $record, $only, $action);
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
         $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
 

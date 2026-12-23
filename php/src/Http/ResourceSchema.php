@@ -8,11 +8,13 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\ShownForm;
 use Halogen\Icons\IconDrawings;
+use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -21,9 +23,12 @@ use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\EntryStates;
+use Halogen\Schema\Exporter;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
+use Halogen\Schema\Importer;
 use Halogen\Schema\Infolist;
+use Halogen\Schema\Live;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\RecordClick;
@@ -52,7 +57,7 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
-    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private ResourceAccess $access) {}
+    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private ResourceAccess $access, private TransferSchema $transfers, private PanelDefinition $panel, private LivePages $live) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -76,7 +81,7 @@ final readonly class ResourceSchema
         $infolist = $viewed->infolist ?? $resource->resolveInfolist()?->toSchema($this->access->form($resource, [], null)) ?? Absent::Property;
         $table = $table->withColumns($this->running($table->columns, $this->actions->ofRows($resource)));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, expansion: $this->expansion($resource, $table)), $infolist, $viewed?->states, $breadcrumbs);
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, isPage: ! $resource instanceof ManagedResource, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource), expansion: $this->expansion($resource, $table)), $infolist, $viewed?->states, $breadcrumbs);
     }
 
     /**
@@ -143,7 +148,10 @@ final readonly class ResourceSchema
             breadcrumbs: $breadcrumbs ?: Absent::Property,
             iconNodes: $icons === [] ? Absent::Property : new Map($icons),
             infolist: $infolist,
+            lens: $resource->lens()->name ?? Absent::Property,
+            maxContentWidth: $resource->maxContentWidth() ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
+            withoutRecordNavigation: $resource->hasRecordNavigation() ? Absent::Property : true,
         );
     }
 
@@ -153,7 +161,7 @@ final readonly class ResourceSchema
      * @param  list<ActionItem>  $headerActions
      * @param  list<string>  $emptyStateActions
      */
-    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, ?Infolist $expansion = null): Table
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, bool $isPage = false, Exporter|Absent $exporter = Absent::Property, Importer|Absent $importer = Absent::Property, ?Infolist $expansion = null): Table
     {
         $columns = $table->columns;
         $declared = $table->declared;
@@ -200,15 +208,18 @@ final readonly class ResourceSchema
             emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,
             expansion: $expansion ?? Absent::Property,
             expandSingle: $expansion !== null && $declared->expandsSingle ?: Absent::Property,
+            exporter: $exporter,
             extremePaginationLinks: $declared->hasExtremeLinks ?: Absent::Property,
             filtersFormMaxHeight: $declared->filtersFormMaxHeight ?? Absent::Property,
             filtersFormSchema: $parts === [] ? Absent::Property : $parts,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
             groups: array_map(fn (Group $group): TableGroup => $group->toSchema(), $table->groups) ?: Absent::Property,
             heading: $declared->heading ?? Absent::Property,
+            importer: $importer,
             infiniteScroll: $declared->pagination === Pagination::Scroll ?: Absent::Property,
             lazyLoaded: $declared->isLazyLoaded && ! $isChoosing ?: Absent::Property,
-            pollingInterval: $isChoosing || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
+            live: $isPage && $this->panel->isBroadcasting ? new Live($declared->refreshesAlone ?: Absent::Property) : Absent::Property,
+            pollingInterval: $isChoosing || $isPage && $this->live->isConnected() || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
             pollingToggle: $declared->pausesPolling && ! $isChoosing ?: Absent::Property,
             readOnly: $declared->isReadOnly && $declared->readOnlyAbility !== null ?: Absent::Property,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,

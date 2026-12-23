@@ -47,6 +47,11 @@ final class UserPolicy
         };
     }
 
+    public function changeRole(User $user, User $member): bool
+    {
+        return $user->isAdmin() && ! $member->is($user);
+    }
+
     public function assignRole(User $user): bool
     {
         return $user->isAdmin();

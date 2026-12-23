@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Accounts\AccountResource;
+use Halogen\Accounts\Registration;
 use Halogen\Action\ActionKind;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
@@ -28,7 +30,10 @@ use Halogen\Action\Page as HeaderPage;
 use Halogen\Action\PageAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Action\SaveSectionAction;
+use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
+use Halogen\Appearance\CustomColors;
+use Halogen\Broadcasting\Channels;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Columns;
@@ -42,6 +47,9 @@ use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
+use Halogen\Export\ExportColumn;
+use Halogen\Export\Exporter;
+use Halogen\Export\Format;
 use Halogen\Files\FileStorage;
 use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
@@ -63,17 +71,22 @@ use Halogen\Form\Shown;
 use Halogen\Form\Step;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardFilters;
+use Halogen\Http\FieldOptions;
 use Halogen\Http\ListSearch;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
+use Halogen\Http\Pages\OfRecord;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\SourceResource;
 use Halogen\Http\UserMenuPage;
+use Halogen\Imports\Importer;
+use Halogen\Imports\Imports;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
+use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
@@ -90,13 +103,18 @@ use Halogen\Table\QueryBuilder;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
+use Halogen\Table\Tab as ListTab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TrashedFilter;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Transfers\TransferProblems;
 use Halogen\Widgets\Placement;
+use Halogen\Widgets\TableWidget;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -108,6 +126,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use Inertia\LiveProp;
 use InvalidArgumentException;
 use LogicException;
 use ReflectionMethod;
@@ -115,11 +134,17 @@ use TypeError;
 
 final class Declarations
 {
+    // What a record's own paths take after its key.
+    private const array RECORD_SEGMENTS = ['create', 'edit', 'record-view', 'action-modal', 'action-downloads', 'actions', 'fields', 'relations'];
+
     /** @var list<string> */
     private array $problems = [];
 
     /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>>|null */
     private ?array $tables = null;
+
+    /** @var array<PageResource> */
+    private array $pages = [];
 
     /** @var array<\Halogen\Resource<Model>> */
     private array $resources = [];
@@ -132,7 +157,13 @@ final class Declarations
 
     private bool $hasUploads = false;
 
-    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions, private readonly RelationManagers $managers) {}
+    /** @var list<string>|null */
+    private ?array $colors = null;
+
+    /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
+    private array $queued = [];
+
+    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions, private readonly RelationManagers $managers, private readonly TransferProblems $transfers) {}
 
     /**
      * What the models declare in PHP, with no query.
@@ -141,13 +172,15 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
+     * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
+     * @param  list<string>|null  $colors  The names of those that the panel registers.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors);
     }
 
     /**
@@ -157,29 +190,35 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
+     * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
+     * @param  list<string>|null  $colors  The names of those that the panel registers.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors);
     }
 
     /**
      * @param  array<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems
+     * @param  list<string>|null  $colors
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, ?array $colors): void
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
-        $resources = array_diff_key($resources, $pages);
-        [$this->problems, $this->resources, $this->tenants, $this->drawn, $this->hasUploads] = [$problems, $resources, $tenants, [], false];
+        $lenses = array_filter($resources, fn (Resource $resource): bool => $resource->lens() !== null);
+        $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
+        $resources = array_diff_key($resources, $pages, $lenses, $accounts);
+        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors] = [$problems, $resources, $pages, $tenants, [], false, [], $colors];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
+            $this->nesting($resource);
             $this->version($resource);
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
                 $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: true);
@@ -189,18 +228,44 @@ final class Declarations
             $this->list($resource);
             $this->subNavigation($resource);
             $this->actions($resource);
+            $this->transfers($resource);
             $this->managers($resource);
             $this->widgetsOf($resource);
         }
+        array_map($this->lens(...), $lenses);
         array_map($this->page(...), $pages);
+        array_map($this->accountPage(...), $accounts);
         if ($filesDisk !== null) {
             $this->filesDisk($filesDisk);
         }
         if ($modules !== null) {
             $this->unlistedComponents($modules);
         }
+        $this->queue($hasBell);
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
+        }
+    }
+
+    /** What the queued actions need around them. */
+    private function queue(bool $hasBell): void
+    {
+        if ($this->queued === []) {
+            return;
+        }
+        $first = array_key_first($this->queued);
+        if (! $hasBell) {
+            $this->problems[] = "{$first} runs on the queue, and tells its user how it ended under the bell: add databaseNotifications() to the panel.";
+        }
+        $connection = config()->string('queue.default');
+        $retryAfter = config("queue.connections.{$connection}.retry_after");
+        foreach ($this->queued as $at => $timeout) {
+            if (is_int($retryAfter) && $timeout >= $retryAfter) {
+                $this->problems[] = "{$at} may run for {$timeout} seconds, and the queue [{$connection}] takes its job for lost after {$retryAfter}: raise the connection's `retry_after`.";
+            }
+        }
+        if ($this->tables !== null) {
+            $this->problems = array_values(array_unique([...$this->problems, ...$this->transfers->batches()]));
         }
     }
 
@@ -214,6 +279,13 @@ final class Declarations
         }
     }
 
+    private function colors(string $at, object $declared): void
+    {
+        foreach ($this->colors === null ? [] : array_diff(CustomColors::in($declared), $this->colors) as $name) {
+            $this->problems[] = "{$at} names the color [{$name}], which the panel doesn't have. Add it to its colors() with `register('{$name}', '#0d9488')`.";
+        }
+    }
+
     /** @param list<object> $parts */
     private function drawn(string $at, array $parts): void
     {
@@ -224,11 +296,45 @@ final class Declarations
         }
     }
 
+    /** @param \Halogen\Resource<Model> $resource */
+    private function lens(Resource $resource): void
+    {
+        $at = self::at($resource);
+        $name = $resource->lens()->name ?? '';
+        if ($resource->parentResource() !== null) {
+            $this->problems[] = "{$at}: the list of a nested resource is a page of its parent, so it has no lenses. Give its table a tab.";
+        }
+        $this->recordSegment($at, $resource, $name);
+        foreach ([...$this->resources, ...$this->pages] as $other) {
+            if ($other->parentResource() !== null && $other->parentResource()::class === $resource::class && $other->slug() === $name) {
+                $this->problems[] = "{$at} has the slug of ".($other instanceof PageResource ? $other->declaredClass() : $other::class).', whose routes are under a record of the same resource. Name it otherwise.';
+            }
+        }
+        try {
+            if ($resource->resolveTable()->columns === []) {
+                $this->problems[] = "{$at} has no columns: give it some with `table()`.";
+            }
+            if (array_any($resource->ownTable()->tabs, fn (ListTab $tab): bool => $tab->name === $name)) {
+                $this->problems[] = "{$at} has the name of a tab of the list. Name it otherwise.";
+            }
+        } catch (TypeError) {
+            // `each()` says which column it is.
+        }
+        $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
+        $this->list($resource);
+        $this->actions($resource);
+    }
+
     private function page(PageResource $resource): void
     {
         $page = $resource->page;
-        $at = $page::class;
-        $this->ability("{$at}::ability()", self::gated($resource), $page->ability(), takesRecord: false);
+        $at = $resource->declaredClass();
+        $takesRecord = $page instanceof OfRecord;
+        $this->ability("{$at}::ability()", self::gated($resource), $page->ability(), takesRecord: $takesRecord);
+        $holder = $resource->parentResource();
+        if ($holder !== null) {
+            $this->recordSegment($at, $holder, $resource->slug());
+        }
         $places = $page instanceof UserMenuPage ? 'userMenuItems()' : "{$at}::headerActions()";
         try {
             $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
@@ -250,6 +356,36 @@ final class Declarations
         } elseif ($page instanceof Dashboard) {
             $this->dashboard($resource, $page);
         }
+    }
+
+    private function accountPage(AccountResource $resource): void
+    {
+        $at = $resource->page::class.'::form()';
+        /** @var class-string<Input> $data */
+        $data = $resource->page->data();
+        try {
+            $form = $resource->resolveForm();
+        } catch (TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $this->form($at, $resource, $form, isModal: true);
+        foreach ($form->fields as $field) {
+            $name = "{$at}: ".class_basename($field)." [{$field->name()}]";
+            $this->input($resource, $name, $data, $form->fields, $field);
+            if ($field->column instanceof RelatedColumn || $field->afterStateUpdated !== null || FieldOptions::offers($field)) {
+                $this->problems[] = "{$name} asks the panel for more while a guest fills it in, which this page doesn't answer: give it its choices and keep it from running anything.";
+            }
+        }
+        $names = array_map(fn (Field $field): string => $field->name(), $form->fields);
+        if ($resource->page instanceof Registration) {
+            $taken = array_intersect(['password', 'password_confirmation'], $names);
+            if ($taken !== []) {
+                $this->problems[] = "{$at} has [".implode('] and [', $taken).'], which the panel asks for itself below the form.';
+            }
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields)));
     }
 
     private function customPage(CustomPage $page): void
@@ -293,6 +429,9 @@ final class Declarations
             $this->input($resource, "{$own}: ".class_basename($field)." [{$field->name()}]", $page->filters(), $form->fields, $field);
             if ($field->afterStateUpdated !== null) {
                 $this->problems[] = "{$own}: [{$field->name()}] runs afterStateUpdated(), and filters are in the page's URL alone.";
+            }
+            if ($field instanceof FileUpload) {
+                $this->problems[] = "{$own}: [{$field->name()}] uploads a file, and filters are in the page's URL alone.";
             }
         }
         $problems = InputClass::problems($page->filters(), $form->fields);
@@ -341,7 +480,8 @@ final class Declarations
     /** @param Page<*> $page */
     private function formPage(PageResource $resource, Page $page): void
     {
-        $at = $page::class.'::form()';
+        $at = $resource->declaredClass().'::form()';
+        $takesRecord = $page instanceof OfRecord;
         /** @var class-string<Input> $data */
         $data = $page->data();
         try {
@@ -354,13 +494,19 @@ final class Declarations
         $this->pageTable($resource, $page);
         $isSaved = $page instanceof FormPage;
         if ($page instanceof FormPage && $page->submitAbility() !== null) {
-            $this->ability($page::class.'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: false);
+            $this->ability($resource->declaredClass().'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: $takesRecord);
         }
         $this->form($at, $resource, $form, isPage: $isSaved, isModal: true);
         foreach ($form->fields as $field) {
             $this->input($resource, "{$at}: ".self::kindOf($field)." [{$field->name()}]", $data, $form->fields, $field);
             if (! $isSaved && $field->afterStateUpdated !== null) {
                 $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.";
+            }
+            if ($isSaved && $takesRecord && $field->afterStateUpdated !== null) {
+                $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), which a record's page has no place for. Work it out in submit(), or use an expression.";
+            }
+            if (! $isSaved && $field instanceof FileUpload) {
+                $this->problems[] = "{$at}: [{$field->name()}] uploads a file, and the page saves nothing. Extend FormPage.";
             }
             if ($isSaved && $field->name() === 'version') {
                 $this->problems[] = "{$at}: a page's form keeps [version] for what version() answers. Name the field otherwise.";
@@ -411,15 +557,18 @@ final class Declarations
             if (! $field instanceof HoldsFiles || ! $field->takesFiles()) {
                 continue;
             }
-            $isRefused = $resource instanceof PageResource || $resource instanceof ManagedResource;
-            $this->hasUploads = $this->hasUploads || ! $resource instanceof PageResource;
-            if (! $isRefused || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
+            $isOfPage = $resource instanceof PageResource;
+            // A page keeps the path of an upload in its data, and its item or its text has none that it could serve.
+            $isTaken = ! $resource instanceof ManagedResource && ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
+            $this->hasUploads = $this->hasUploads || $isTaken;
+            if ($isTaken || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
                 continue;
             }
             $of = $field === $item ? $at : "{$at}: ".self::kindOf($field)." [{$field->name()}]";
             $this->problems[] = match (true) {
-                $field instanceof FileUpload && $resource instanceof PageResource => "{$of} uploads a file, which a page has no record to keep for. Upload it on a resource's form, or in the modal of one of its actions.",
-                $resource instanceof PageResource => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
+                $resource instanceof AccountResource => "{$of} uploads a file, which only a user who logged in can.",
+                $field instanceof FileUpload && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
+                $isOfPage => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
                 $field instanceof FileUpload => "{$of} uploads files, which a relation manager doesn't take. Upload them on the related resource's own page.",
                 default => "{$of} attaches images, which a relation manager doesn't take. Leave the attachFiles tool out of its toolbarButtons().",
             };
@@ -432,6 +581,7 @@ final class Declarations
         return match (true) {
             $resource instanceof ManagedResource => $resource->registered->manager::class,
             $resource instanceof SourceResource => $resource->source::class,
+            $resource->lens() !== null => $resource::class."'s {$resource->lens()->name} lens",
             default => $resource::class,
         };
     }
@@ -446,7 +596,7 @@ final class Declarations
             return;
         }
         // Laravel denies what a policy leaves out, without asking its `before()`.
-        $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
+        $missing = array_filter(['viewAny', ...($resource->hasCreatePage() ? ['create'] : []), 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== []) {
             $this->problems[] = self::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
@@ -476,6 +626,39 @@ final class Declarations
         $first = array_find($this->resources, fn (Resource $other): bool => $other->model() === $resource->model());
         if ($this->tenants !== null && $first !== null && $first->isScopedToTenant() !== $resource->isScopedToTenant()) {
             $this->problems[] = "{$at}: it and ".$first::class." share a model, and only one of them keeps to the tenant's records.";
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function nesting(Resource $resource): void
+    {
+        $parent = $resource->parentResource();
+        if ($parent === null) {
+            return;
+        }
+        $at = $resource::class;
+        if ($resource->isSimple()) {
+            $this->problems[] = "{$at}: a nested resource has pages of its own, so it can't be simple.";
+        }
+        if ($resource->cluster() !== null) {
+            $this->problems[] = "{$at}: its pages go under those of ".$parent::class.", so it can't join the cluster {$resource->cluster()} too.";
+        }
+        $this->recordSegment($at, $parent, $resource->slug());
+    }
+
+    /**
+     * Refuses a place under a record that another of its pages has.
+     *
+     * @param  \Halogen\Resource<Model>  $resource  The record's.
+     */
+    private function recordSegment(string $at, Resource $resource, string $slug): void
+    {
+        $taken = [
+            ...array_fill_keys(self::RECORD_SEGMENTS, 'the panel'),
+            ...array_map(fn (RegisteredManager $one): string => $one->manager::class, array_column(array_map(fn (RegisteredManager $one): array => [$one->slug(), $one], $this->managers->pages($resource)), 1, 0)),
+        ];
+        if (isset($taken[$slug])) {
+            $this->problems[] = "{$at} has the slug [{$slug}], which {$taken[$slug]} has under a record of ".$resource::class.'. Give it a `slug()` of its own.';
         }
     }
 
@@ -573,6 +756,13 @@ final class Declarations
                 $this->problems[] = "{$at}: a layout edits the related record of [{$field->name()}], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.";
             }
         }
+        foreach ($resource instanceof PageResource ? $form->fields : [] as $field) {
+            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
+            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
+                $this->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
+            }
+        }
+        $this->colors($at, $form);
         $this->drawn($at, [...$form->fields, ...$form->layouts(), ...$form->entries()]);
         $abilities = [];
         foreach ($form->layouts() as $layout) {
@@ -605,6 +795,7 @@ final class Declarations
             if ($infolist === null) {
                 return;
             }
+            $this->colors($at, $infolist);
             $this->entries($at, $resource, $infolist);
             foreach ($infolist->entries as $entry) {
                 if ($entry->suffixAction !== null) {
@@ -788,6 +979,11 @@ final class Declarations
         if ($items === []) {
             return;
         }
+        if ($resource instanceof PageResource && $resource->page instanceof OfRecord) {
+            $this->problems[] = "{$at}: a record's page runs no action of its form. Place it on the resource's form, or in the header of its edit page.";
+
+            return;
+        }
         if (! $isPage) {
             $this->problems[] = "{$at}: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.";
 
@@ -853,6 +1049,7 @@ final class Declarations
             return;
         }
         $at = self::at($resource).'::table()';
+        $this->colors($at, $table);
         $names = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
         foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
             $this->problems[] = "{$at}: two filters are [{$name}]. Give one a name() of its own.";
@@ -871,13 +1068,20 @@ final class Declarations
         if ($table->readOnlyAbility !== null) {
             $this->itemAbility("{$at}: readOnlyFor()", $resource, $table->readOnlyAbility);
         }
+        if (! $resource->hasTrash() && array_any($table->filters, fn (Filter $filter): bool => $filter instanceof TrashedFilter)) {
+            $this->problems[] = "{$at}: TrashedFilter ".$this->withoutTrash($resource);
+        }
         foreach ($table->defaultSort as $level) {
-            if ($level->column !== null) {
+            if ($level->column === null) {
+                if ($table->pagination->isByCursor()) {
+                    $this->problems[] = "{$at}: defaultSort() [{$level->name}] can't order a list that pages by cursor, which orders by its columns.";
+                } elseif (in_array($level->name, $names, true)) {
+                    $this->problems[] = "{$at}: defaultSort() [{$level->name}] has the name of a column.";
+                }
+            } elseif (! $level->column instanceof Aggregate) {
                 $this->named($resource, "{$at}: defaultSort()", $level->column);
-            } elseif ($table->pagination->isByCursor()) {
-                $this->problems[] = "{$at}: defaultSort() [{$level->name}] can't order a list that pages by cursor, which orders by its columns.";
-            } elseif (in_array($level->name, $names, true)) {
-                $this->problems[] = "{$at}: defaultSort() [{$level->name}] has the name of a column.";
+            } elseif (! array_any($table->columns, fn (Column $column): bool => $column->column instanceof Aggregate && $column->name() === $level->column->name())) {
+                $this->problems[] = "{$at}: defaultSort() counts [{$level->column->relation()}], which no column of the list shows. Add a TextColumn::count().";
             }
         }
         foreach ($table->filters as $filter) {
@@ -904,6 +1108,9 @@ final class Declarations
         }
         if ($table->pagination->isByCursor()) {
             $this->cursor($at, $resource, $table);
+        }
+        foreach ($table->liveEvents as [$event, $channel]) {
+            $this->liveEvent("{$at}: liveOnChannel()", $event, $channel);
         }
         $this->writes($at, $resource, $table);
     }
@@ -958,6 +1165,9 @@ final class Declarations
         if ($table->position !== null) {
             $this->named($resource, "{$at}: reorderable()", $table->position);
             $this->ability("{$at}: reorderable()", $resource->model(), 'reorder', false);
+            if ($resource->lens() !== null) {
+                $this->problems[] = "{$at}: reorderable() needs every record of the resource, and a lens has some of them. Reorder them in the resource's own table.";
+            }
         }
         if ($resource instanceof ManagedResource) {
             if ($written !== [] || $table->position !== null) {
@@ -976,11 +1186,166 @@ final class Declarations
         }
     }
 
+    private function liveEvent(string $at, string $event, string $channel): void
+    {
+        if (! is_a($event, ShouldBroadcast::class, true)) {
+            $this->problems[] = "{$at} follows [{$event}], which isn't an event that broadcasts. Implement ".ShouldBroadcast::class.' on it.';
+
+            return;
+        }
+        try {
+            (new LiveProp(null, $event, $channel))->liveListeners();
+        } catch (LogicException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
+        $problem = Channels::problem($channel, $this->tenants !== null);
+        if ($problem !== null) {
+            $this->problems[] = "{$at}: {$problem}";
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function transfers(Resource $resource): void
+    {
+        foreach (['export' => $resource->resolveExporter(...), 'import' => $resource->resolveImporter(...)] as $transfer => $resolve) {
+            $at = self::at($resource)."::{$transfer}()";
+            try {
+                $declared = $resolve();
+            } catch (LogicException|TypeError $error) {
+                $this->problems[] = "{$at}: {$error->getMessage()}";
+
+                continue;
+            }
+            if ($declared instanceof Exporter) {
+                $this->exporter($at, $resource, $declared);
+            } elseif ($declared instanceof Importer) {
+                $this->importer($at, $resource, $declared);
+            }
+            if ($declared?->options !== null) {
+                $this->action($resource, "{$at}: options()", $declared->options, isPlaced: true);
+                foreach ($declared->options->fields as $field) {
+                    if ($field instanceof FileUpload || RecordForm::isCurrentPassword($field)) {
+                        $this->problems[] = "{$at}: options() asks for [{$field->name()}], and a queue keeps neither a file nor a password.";
+                    }
+                }
+            }
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function exporter(string $at, Resource $resource, Exporter $exporter): void
+    {
+        foreach (self::twice(array_map(fn (Format $format): string => $format->id(), $exporter->formats)) as $id) {
+            $this->problems[] = "{$at}: two formats are [{$id}].";
+        }
+        foreach ($exporter->formats as $format) {
+            if (preg_match('/^[a-z0-9]+$/D', $format->extension()) !== 1) {
+                $this->problems[] = "{$at}: the format [{$format->id()}] has the extension [{$format->extension()}]. Give lower case letters and digits, without a dot.";
+            }
+            if ($format->label() === null && ! in_array($format->id(), ['csv', 'xlsx'], true)) {
+                $this->problems[] = "{$at}: the format [{$format->id()}] has no label().";
+            }
+        }
+        foreach (self::twice(array_map(fn (ExportColumn $column): string => $column->name(), $exporter->columns)) as $name) {
+            $this->problems[] = "{$at}: two columns are [{$name}].";
+        }
+        foreach ($exporter->columns as $column) {
+            $this->exportColumn("{$at}: [{$column->name()}]", $resource, $column->column);
+        }
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed  $column
+     */
+    private function exportColumn(string $at, Resource $resource, ModelColumn|RelatedColumn|Aggregate|Computed $column): void
+    {
+        if ($column instanceof Computed || $resource instanceof ManagedResource && ManagedResource::isOfJoinRow($column)) {
+            return;
+        }
+        if ($column->model() !== $resource->model()) {
+            $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+
+            return;
+        }
+        if ($column instanceof Aggregate) {
+            $this->aggregate($at, TextColumn::computed('value', fn (): string => ''), $column);
+
+            return;
+        }
+        $holder = $column instanceof RelatedColumn ? $this->related($at, $column) : $column->holder();
+        if ($holder !== null) {
+            $this->column($at, $holder, $column->name(), ValueKind::cases());
+            if (in_array($column->name(), $holder->getHidden(), true)) {
+                $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+            }
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function importer(string $at, Resource $resource, Importer $importer): void
+    {
+        $names = [];
+        foreach ($importer->columns as $column) {
+            $source = $column->column;
+            $name = $source instanceof RelatedColumn ? "{$source->relation()}.{$source->name()}" : $source->name();
+            if ($source->model() !== $resource->model()) {
+                $this->problems[] = "{$at}: [{$name}] names a column of {$source->model()}, but the resource's model is {$resource->model()}.";
+
+                continue;
+            }
+            if ($source instanceof RelatedColumn && Imports::name($column) === null) {
+                $this->problems[] = "{$at}: [{$name}] relates through {$source->relation()}(), whose key another table holds. Import a BelongsTo.";
+
+                continue;
+            }
+            $names[] = (string) Imports::name($column);
+            $field = Imports::field($resource, $column);
+            if ($field === null) {
+                $this->problems[] = "{$at}: [{$name}] is no field that the form writes, which an import writes through.";
+            } elseif ($field instanceof FileUpload) {
+                $this->problems[] = "{$at}: [{$name}] is a field of files, which no cell holds.";
+            } elseif ($source instanceof RelatedColumn && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null)) {
+                $this->problems[] = "{$at}: [{$name}] finds a record by its title, and the form's field offers none. Make it a Select::relationship().";
+            }
+            if ($column->fallback !== null && ! $source instanceof RelatedColumn) {
+                $this->problems[] = "{$at}: [{$name}] has a fallback(), which only a relationship's column takes.";
+            }
+        }
+        foreach (self::twice($names) as $name) {
+            $this->problems[] = "{$at}: two columns are [{$name}].";
+        }
+        if ($names === []) {
+            $this->problems[] = "{$at} has no columns.";
+        }
+        $resolve = $importer->resolve?->name();
+        if ($resolve !== null && ! in_array($resolve, $names, true)) {
+            $this->problems[] = "{$at}: resolveRecord() finds records by [{$resolve}], which the import has no column of.";
+        }
+        if ($resolve === null && $importer->isUpdateOnly) {
+            $this->problems[] = "{$at}: updateOnly() needs resolveRecord(), which finds the records.";
+        }
+        if ($resource instanceof ManagedResource && ! $importer->isUpdateOnly && ! array_any($resource->indexHeaderActions(), fn (mixed $action): bool => $action instanceof CreateAction)) {
+            $this->problems[] = "{$at} creates records, which this manager doesn't offer: add CreateAction to headerActions(), or updateOnly().";
+        }
+    }
+
     /** @param \Halogen\Resource<Model> $resource */
     private function subNavigation(Resource $resource): void
     {
         $at = self::at($resource).'::recordSubNavigation()';
-        $pages = array_map(fn (SubNavigationPage $page): string => $page->manager ?? (string) $page->page?->name, $resource->recordSubNavigation());
+        foreach ($resource->recordSubNavigation() as $page) {
+            $nested = $page->nested === null ? null : $this->resources[$page->nested] ?? null;
+            if ($page->nested !== null && ($nested === null || $nested->parentResource() !== $resource)) {
+                $this->problems[] = "{$at}: {$page->nested} isn't nested under this resource. Name the relation with `parentRelationship()`, and register both.";
+            }
+        }
+        foreach ($resource->recordSubNavigation() as $page) {
+            if ($page->own !== null && ($resource->isSimple() || $resource->parentResource() !== null)) {
+                $this->problems[] = "{$at}: {$page->own} is a page of a record, which a ".($resource->isSimple() ? 'simple' : 'nested').' resource has no place for.';
+            }
+        }
+        $pages = array_map(fn (SubNavigationPage $page): string => $page->own ?? $page->manager ?? $page->nested ?? (string) $page->page?->name, $resource->recordSubNavigation());
         foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
             $this->problems[] = "{$at} lists the page [{$page}] twice.";
         }
@@ -1030,7 +1395,7 @@ final class Declarations
 
             return;
         }
-        if ($registered->isPage && in_array($registered->slug(), ['edit', 'record-view', 'action-modal'], true)) {
+        if ($registered->isPage && in_array($registered->slug(), self::RECORD_SEGMENTS, true)) {
             $this->problems[] = "{$at} has the page [{$registered->slug()}], which the panel has. Rename the relation.";
         }
         $managed = $this->managers->bind($resource, $registered, new ($registered->owner), 'update', related: $related);
@@ -1040,6 +1405,7 @@ final class Declarations
         $this->each($managed, 'table', fn (): array => [...($table = $managed->resolveTable())->columns, ...$table->filters]);
         $this->list($managed);
         $this->actions($managed);
+        $this->transfers($managed);
         $this->joinRow($at, $managed);
         foreach ($managed->resolveForm()->fields as $field) {
             $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
@@ -1284,6 +1650,9 @@ final class Declarations
         }
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
+            if ($item->name() === $resource->parentLink()?->getForeignKeyName()) {
+                $this->problems[] = "{$at} writes the parent of a nested record, which the panel takes from the URL. Remove the field.";
+            }
         }
         $this->upload($at, $resource, $item);
         if ($item instanceof Field && count($this->problems) === $before) {
@@ -1468,6 +1837,9 @@ final class Declarations
         foreach ($places as $place => [$build, $kinds]) {
             $at = self::at($resource).'::'.($resource instanceof ManagedResource && $place === 'indexHeaderActions()' ? 'headerActions()' : $place);
             $isPage = in_array($place, ['createHeaderActions()', 'editHeaderActions()'], true);
+            if ($resource->lens() !== null && ($isPage || $place === 'viewHeaderActions()')) {
+                continue;
+            }
             if ($resource->isSimple() && $isPage) {
                 if ((new ReflectionMethod($resource, rtrim($place, '()')))->getDeclaringClass()->getName() !== Resource::class) {
                     $this->problems[] = "{$at}: a simple resource has no such page. Place its actions on the table or in indexHeaderActions().";
@@ -1526,12 +1898,20 @@ final class Declarations
                 default => 'no selection, so place it on the rows or in a page\'s header.',
             };
         }
+        $this->colors($at, $action->definition);
         if ($action->definition instanceof BuiltinAction) {
             $this->builtin($resource, $at, $action->definition);
         } elseif ($resource instanceof ManagedResource && $action->own()?->isDownload) {
             $this->problems[] = "{$at} downloads a file, which a relation manager's rows can't. Place it on the related resource's own pages.";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
+        $own = $action->own();
+        if ($own !== null && $own->isQueued) {
+            $this->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
+            if ($resource instanceof PageResource && $resource->page instanceof UserMenuPage) {
+                $this->problems[] = "{$at} runs on the queue, which an action of the user menu can't.";
+            }
+        }
         $handler = $action->handler;
         if ($handler !== null) {
             $form = $resource instanceof PageResource && $handler instanceof FormAction && $resource->page instanceof Page ? $resource->page->data() : null;
@@ -1569,6 +1949,22 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function builtin(Resource $resource, string $at, BuiltinAction $action): void
     {
+        $ofTrash = in_array($action->builtin(), ['restore', 'force-delete'], true);
+        if ($ofTrash && ! $resource->hasTrash()) {
+            $this->problems[] = "{$at} ".$this->withoutTrash($resource);
+
+            return;
+        }
+        if ($ofTrash) {
+            $this->ability($at, $resource->model(), $action->builtin() === 'restore' ? 'restore' : 'forceDelete', takesRecord: true);
+        }
+        if ($action instanceof TransferAction) {
+            if (($action->builtin() === 'export' ? $resource->resolveExporter() : $resource->resolveImporter()) === null) {
+                $this->problems[] = "{$at} opens the dialog of ".self::at($resource)."::{$action->builtin()}(), which gives none.";
+            }
+
+            return;
+        }
         if ($resource instanceof ManagedResource) {
             $action instanceof ReplicateAction
                 ? $this->problems[] = "{$at} copies a record through its resource's create. Place it on the related resource's own pages."
@@ -1576,6 +1972,14 @@ final class Declarations
         } elseif (in_array($action::class, [CreateAction::class, AttachAction::class, AssociateAction::class, DetachAction::class, DissociateAction::class, DetachBulkAction::class, DissociateBulkAction::class], true)) {
             $this->problems[] = "{$at} works on the records of a relation: place it in a relation manager.";
         }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function withoutTrash(Resource $resource): string
+    {
+        return $resource instanceof ManagedResource
+            ? 'finds nothing, as a relation manager leaves out the deleted records. Place it on the related resource\'s own table.'
+            : "finds nothing, as {$resource->model()} keeps no deleted record. Use SoftDeletes on the model.";
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -1611,6 +2015,19 @@ final class Declarations
                     break;
                 }
                 $placed[$name][$page->name] = $widget->widget;
+            }
+            foreach ($widget->models as $followed) {
+                $lists = array_filter($this->resources, fn (Resource $resource): bool => $resource->model() === $followed);
+                if ($lists === []) {
+                    $this->problems[] = "{$onIt} is live() with {$followed}, whose records no resource of the panel lists.";
+                } elseif (array_all($lists, fn (Resource $resource): bool => $resource->parentResource() !== null)) {
+                    $this->problems[] = "{$onIt} is live() with {$followed}, whose lists are each under a parent record and told of apart. Leave it out.";
+                }
+            }
+            $shown = $widget->widget();
+            $nested = $shown instanceof TableWidget ? $this->resources[$shown->resource()] ?? null : null;
+            if ($nested?->parentResource() !== null) {
+                $this->problems[] = "{$onIt} shows the table of ".$nested::class.', whose records have their pages under a parent record. Show another resource\'s.';
             }
             if ($widget->ability !== null) {
                 $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ! in_array(HeaderPage::Index, $widget->pages, true));
@@ -2005,6 +2422,9 @@ final class Declarations
         }
         if ($settings->ignoresRecord && $offered->model !== $resource->model()) {
             $this->problems[] = "{$at} offers records of {$offered->model}, which the form doesn't edit: drop `ignoreRecord()`.";
+        }
+        if (($settings->createsOption || $settings->editsOption) && ! $related->isPlaced()) {
+            $this->problems[] = "{$at} opens an option form of ".$related::class.', whose records are nested under a parent that the form names nowhere. Drop createOptionForm() and editOptionForm().';
         }
         if ($settings->createForm !== null) {
             $this->createForm("{$at}: createOptionFormUsing()", $related, $offered);

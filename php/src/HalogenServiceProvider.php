@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Accounts\RecentLogin;
+use Halogen\Accounts\SendEmailVerificationNotification;
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
 use Halogen\Console\ComponentMakeCommand;
 use Halogen\Console\DashboardMakeCommand;
+use Halogen\Console\ExporterMakeCommand;
+use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PruneCommand;
@@ -17,10 +22,13 @@ use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -28,19 +36,26 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class HalogenServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(Listener::class, SendEmailVerificationNotification::class);
+    }
+
     public function boot(): void
     {
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
+        Event::listen(Login::class, RecentLogin::class);
+        Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
-            $this->publishesMigrations([dirname(__DIR__).'/database/migrations' => $this->app->databasePath('migrations')], 'halogen-saved-views');
+            $this->publishesMigrations([dirname(__DIR__).'/database/migrations' => $this->app->databasePath('migrations')], 'halogen-migrations');
         }
     }
 

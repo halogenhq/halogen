@@ -21,10 +21,14 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ActionAnswer
 {
-    public function __construct(private PanelResources $resources) {}
+    public function __construct(private PanelResources $resources, private Undos $undos) {}
 
-    /** @param \Halogen\Resource<Model> $resource */
-    public function of(Request $request, Resource $resource, ?ActionResult $result): Response
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  UndoLog|null  $undo  What takes the run back, for an action that offers it.
+     * @param  Model|null  $record  The one that it ran on.
+     */
+    public function of(Request $request, Resource $resource, ?ActionResult $result, ?UndoLog $undo = null, ?Model $record = null): Response
     {
         if ($result?->download !== null) {
             throw new LogicException('The action answered with a download: call downloads() in its definition.');
@@ -33,7 +37,11 @@ final readonly class ActionAnswer
         if ($url !== null && ! SafeUrl::isSafe($url)) {
             throw new LogicException("An action can't lead to [{$url}]: only to a relative URL, or one whose scheme is http, https, mailto or tel.");
         }
-        $result?->notification?->send();
+        $toast = $undo === null ? $result?->notification : $this->undos->offer($resource, $result?->notification, $undo);
+        if ($result?->undo !== null) {
+            $toast = $this->undos->offerAction($resource, $toast, $result->undo, $record ?? throw new LogicException("{$result->undo} undoes a run on one record, and this one ran on none, or on many."));
+        }
+        $toast?->send();
         if ($url === null) {
             return $this->back($resource);
         }

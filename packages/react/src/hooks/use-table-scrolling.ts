@@ -1,4 +1,3 @@
-import type { Selection } from '@halogenhq/core/table';
 import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 
 // How a list's table scrolls: sideways in its box, under its pinned columns and their shadows, and down the page under
@@ -86,12 +85,13 @@ export function useFoldedActions(table: TableRef, key: string) {
 }
 
 // A sticky header sticks within its nearest scrolling box, which the box is, so the header moves down by as much as the
-// table's top has gone under the page's top bar, or the selection's under it, and no further than the table's last row: its
-// cells read the offset from `--table-head-offset`.
+// table's top has gone under the page's top bar, and no further than the table's last row: its cells read the offset from
+// `--table-head-offset`. The selection's bar, which `cover` holds, lies over the header from the end of its checkbox's
+// cell, and reads the header's height too.
 export function useStickyHeader(
     table: TableRef,
     head: RefObject<HTMLTableSectionElement | null>,
-    selection: Pick<Selection, 'subscribe'>,
+    cover: RefObject<HTMLElement | null>,
 ) {
     useEffect(() => {
         const box = boxOf(table);
@@ -101,11 +101,18 @@ export function useStickyHeader(
         let frame = 0;
         const update = () => {
             frame = 0;
-            const selected = box.closest('[data-halogen-table]')?.querySelector(':scope [data-list-selection]');
-            const top = (selected ?? bar)?.getBoundingClientRect().bottom ?? 0;
+            const top = bar?.getBoundingClientRect().bottom ?? 0;
             const bounds = box.getBoundingClientRect();
-            const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - header.offsetHeight));
+            const height = header.offsetHeight;
+            const offset = Math.max(0, Math.min(top - bounds.top, bounds.height - height));
+            const checkbox = header.querySelector('[data-select-head]')?.getBoundingClientRect();
+            const isRtl = getComputedStyle(box).direction === 'rtl';
+            const start = !checkbox ? 0 : isRtl ? bounds.right - checkbox.left : checkbox.right - bounds.left;
             header.style.setProperty('--table-head-offset', `${offset}px`);
+            if (!cover.current) return;
+            cover.current.style.setProperty('--table-head-offset', `${offset}px`);
+            cover.current.style.setProperty('--table-head-height', `${height}px`);
+            cover.current.style.setProperty('--table-head-start', `${start}px`);
         };
         const schedule = () => {
             frame ||= requestAnimationFrame(update);
@@ -116,15 +123,16 @@ export function useStickyHeader(
             passive: true,
         });
         window.addEventListener('resize', schedule, { passive: true });
-        const unsubscribe = selection.subscribe(schedule);
+        const observer = new ResizeObserver(schedule);
+        observer.observe(header);
         update();
         return () => {
-            unsubscribe();
+            observer.disconnect();
             cancelAnimationFrame(frame);
             window.removeEventListener('scroll', schedule, { capture: true });
             window.removeEventListener('resize', schedule);
         };
-    }, [table, head, selection]);
+    }, [table, head, cover]);
 }
 
 export function useScrollEdges(frame: RefObject<HTMLElement | null>, table: TableRef) {

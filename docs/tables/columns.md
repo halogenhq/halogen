@@ -243,11 +243,13 @@ Links normally open in the same tab. You may keep the table open using `openUrlI
 
 ### Linking to a related record [#url_to_related]
 
-If the text comes from a [related record](relationship-columns.md), use :rust[`url_to_related`]:go[`URLToRelated`] to link to its page. Links normally open in the same tab. You may keep the table open using :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:
+If the text comes from a [related record](relationship-columns.md), use :rust[`url_to_related`]:go[`URLToRelated`]:php[`urlToRelated`] to link to its page. Links normally open in the same tab. You may keep the table open using :rust[`open_url_in_new_tab`]:go[`OpenURLInNewTab`]:php[`openUrlInNewTab`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/column_basics.rs#tables/column-basics/19]{meta='preview="A Customer column with links to Ethan Carter and Poppy Turner."'}
 
 ::include[../../go/examples/shop/docs/tables/column-basics/admin/orders.go#tables/column-basics/19]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/columns.php#tables/column-basics/19]{meta='title="app/Admin/OrderResource.php"'}
 
 The relationship must point to one record and its model must have a resource in the panel. For a belongs-to relationship, the foreign key must hold the related record's primary key.
 
@@ -271,4 +273,4 @@ These are the options you may use on a column. Sorting, searching and links depe
 | Alignment | `alignment`, `vertical_alignment` | `Alignment`, `VerticalAlignment` | `alignment` | Position the heading and the values. |
 | Cards | `card_title`, `card_description`, `card_badge`, `card_meta` | `CardTitle`, `CardDescription`, `CardBadge`, `CardMeta` | | Choose which values appear on a card and where. |
 | Links | `url_with`, `open_url_in_new_tab` | `URLFunc`, `OpenURLInNewTab` | `urlUsing`, `openUrlInNewTab` | Choose a cell's destination and tab. |
-| Relationship | `url_to_related` | `URLToRelated` | | Link to the related record's page. |
+| Relationship | `url_to_related` | `URLToRelated` | `urlToRelated` | Link to the related record's page. |

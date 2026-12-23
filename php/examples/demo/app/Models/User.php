@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Role;
+use Halogen\Redirects\KeepsLinks;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,15 +18,32 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * @implements HasDefaultTenant<Publication>
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants
+final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, KeepsLinks, MustVerifyEmail
 {
     use Notifiable;
+
+    private const int MAX_DRAFTS = 20;
+
+    protected static function booted(): void
+    {
+        self::updating(function (User $user): void {
+            if ($user->isDirty('email') && ! $user->isDirty('email_verified_at')) {
+                $user->email_verified_at = null;
+            }
+        });
+    }
+
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar === null ? null : Storage::disk('public')->url($this->avatar);
+    }
 
     public function preferredLocale(): string
     {
@@ -34,6 +53,16 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
+    }
+
+    public function canKeepLinks(): bool
+    {
+        return $this->role->canEdit();
+    }
+
+    public function canReadLinks(): bool
+    {
+        return $this->role->canEdit() || $this->role === Role::Viewer;
     }
 
     public function panelTenants(): Collection
@@ -70,6 +99,22 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
         return $this->hasMany(Post::class);
     }
 
+    public function refuseAnotherDraft(): void
+    {
+        $drafts = $this->posts()->where('published', false)->count();
+        abort_if($drafts >= self::MAX_DRAFTS, 409, __('You have :count drafts. Publish or delete one before starting another.', ['count' => $drafts]));
+    }
+
+    /**
+     * Those of their posts that readers got this quarter.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function postsThisQuarter(): HasMany
+    {
+        return $this->posts()->where('published', true)->whereBetween('published_at', [now()->startOfQuarter(), now()]);
+    }
+
     /**
      * The posts that they review.
      *
@@ -78,6 +123,16 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
     public function reviewedPosts(): HasMany
     {
         return $this->hasMany(Post::class, 'reviewer_id');
+    }
+
+    /** Gives a freelance writer's posts to an editor of each title, or to the first admin, before their account goes. */
+    public function handOverPosts(): void
+    {
+        foreach ($this->posts()->distinct()->pluck('publication_id') as $title) {
+            $heir = self::query()->where('role', Role::Editor)->whereRelation('publications', 'publications.id', $title)->oldest('id')->first()
+                ?? self::query()->where('role', Role::Admin)->oldest('id')->firstOrFail();
+            $this->posts()->where('publication_id', $title)->update(['user_id' => $heir->id]);
+        }
     }
 
     /** @return BelongsToMany<Category, $this, Beat> */

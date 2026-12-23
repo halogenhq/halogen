@@ -65,6 +65,7 @@ use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
+use Halogen\Schema\Width;
 use Halogen\Table\Calendar;
 use Halogen\Table\Count;
 use Halogen\Table\FormFilter;
@@ -105,6 +106,11 @@ final class MeetupResource extends Resource implements HasNavigationBadge
     public function navigationIcon(): Icon
     {
         return Icon::CalendarDays;
+    }
+
+    public function maxContentWidth(): Width
+    {
+        return Width::Full;
     }
 
     public function navigationSort(): int
@@ -315,6 +321,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->cardMeta(),
             TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
         ])
             ->filters([
                 QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
@@ -376,7 +383,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::resource(AgendaItemResource::class)];
     }
 
     public function relationManagers(): array

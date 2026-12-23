@@ -28,6 +28,7 @@ use Halogen\Schema\FieldSlot;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Support\RecordKey;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -112,6 +113,9 @@ abstract class Field
 
     /** @var (Closure(): mixed)|null */
     private ?Closure $defaultUsing = null;
+
+    /** What the create page's URL starts the field with. */
+    private mixed $started = null;
 
     /** @var list<Item|class-string<FormAction<*>>> */
     private array $hintActions = [];
@@ -354,6 +358,18 @@ abstract class Field
         return $this;
     }
 
+    /**
+     * The field as an import writes it, which sets what the page only shows. The policy's refusal stays.
+     *
+     * @internal
+     */
+    public function open(): static
+    {
+        [$this->isDisabled, $this->isReadOnly, $this->disabledOn] = [false, false, []];
+
+        return $this;
+    }
+
     public function hiddenOn(Operation ...$operations): static
     {
         $this->hiddenOn = self::add($this->hiddenOn, $operations);
@@ -494,9 +510,35 @@ abstract class Field
      */
     public function defaults(): array
     {
+        if ($this->started !== null) {
+            return [$this->name() => $this->started];
+        }
         $default = $this->defaultUsing === null ? $this->default : ($this->defaultUsing)();
 
         return $default === null ? [] : [$this->name() => $this->toDefault($default)];
+    }
+
+    /**
+     * The field as the create page's URL starts it, or as it is where the URL holds no value of its kind.
+     *
+     * @internal
+     */
+    public function startingWith(mixed $asked): static
+    {
+        $texts = is_array($asked) && array_is_list($asked) ? $asked : [$asked];
+        // Text that isn't UTF-8 has no place in the page's JSON.
+        if (! array_all($texts, fn (mixed $text): bool => is_string($text) && mb_check_encoding($text, 'UTF-8'))) {
+            return $this;
+        }
+        /** @var list<string> $texts */
+        $value = $this->takesTexts() ? $texts : (is_string($asked) ? $this->read($asked) : null);
+        if ($value === null) {
+            return $this;
+        }
+        $field = clone $this;
+        $field->started = $value;
+
+        return $field;
     }
 
     /**
@@ -762,6 +804,34 @@ abstract class Field
     protected function toDefault(mixed $value): mixed
     {
         return enum_value($value);
+    }
+
+    /** Whether the value is a list of texts. */
+    protected function takesTexts(): bool
+    {
+        return false;
+    }
+
+    /** The value that a text of a URL stands for, or null where it is none of the field's. */
+    protected function read(string $text): mixed
+    {
+        $offered = $this instanceof ChoosesRecords ? $this->relatedRecords() : null;
+        if ($offered !== null) {
+            $related = new ($offered->model);
+            $isNumber = $offered->key === $related->getKeyName() && in_array($related->getKeyType(), ['int', 'integer'], true);
+
+            return ! $isNumber ? $text : (filter_var($text, FILTER_VALIDATE_INT) === false ? null : RecordKey::of((int) $text));
+        }
+
+        return match ($this->kind()) {
+            ValueKind::Number => match (true) {
+                filter_var($text, FILTER_VALIDATE_INT) !== false => RecordKey::of((int) $text),
+                default => is_numeric($text) ? $text : null,
+            },
+            ValueKind::Boolean => filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
+            ValueKind::Json => null,
+            default => $text,
+        };
     }
 
     protected function hasDefault(): bool

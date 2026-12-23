@@ -12,8 +12,15 @@ final class AdminPolicy
 {
     public function viewPanel(User $user): bool
     {
-        // The panel has no page yet that asks an invitee to verify their address.
-        return $user->hasVerifiedEmail();
+        return true;
+    }
+
+    /** An admin closes a staff account, and a freelance writer deletes theirs in the portal. */
+    public function deleteOwnAccount(User $user): Response
+    {
+        return Response::deny($user->role === Role::Contributor
+            ? __("A freelance writer deletes their account in the writers' portal.")
+            : __('An admin closes a staff account from the Staff list.'));
     }
 
     public function viewAnalytics(User $user): Response

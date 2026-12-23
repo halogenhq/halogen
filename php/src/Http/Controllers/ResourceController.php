@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
@@ -22,6 +23,7 @@ use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
+use Halogen\Http\RecordNeighbours;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
@@ -43,8 +45,10 @@ use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PageComponent;
+use Halogen\Schema\PageHeading;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
+use Halogen\Schema\RecordNavigation;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\SavedViews;
@@ -94,12 +98,14 @@ final readonly class ResourceController
         private SavedRecord $saved,
         private FormChoices $choices,
         private SubNavigation $subNavigation,
+        private RecordNeighbours $neighbours,
         private ManagerTables $managers,
         private WidgetProps $widgets,
         private RecordEntries $entries,
         private PanelNavigation $navigation,
         private RelatedItems $items,
         private ListViews $views,
+        private LivePages $live,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -124,12 +130,20 @@ final readonly class ResourceController
         $isLazy = LazyValues::columns($table) !== [];
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
-        return Inertia::render(PageComponent::ResourcesIndex->value, [
+        // A nested list is a page of its parent.
+        [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
+        $above = $parents === null || $parent === null ? $this->navigation->listProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
+        $header = $this->headerProps(Page::Index, null, array_values($pageActions));
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $above['subNavigation'] ?? []);
+
+        return Inertia::render(PageComponent::ResourcesIndex->value, $this->live->ofList($this->resource, [
             'resource' => $this->resource(null, $table),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Index, null, array_values($pageActions)),
+            ...$above,
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
+            ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)),
+            ...$this->heading(),
             'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
             ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
@@ -151,20 +165,33 @@ final readonly class ResourceController
                 : null,
             'savedViews' => $this->views->isKept($table) ? fn (): SavedViews => $this->views->shown($this->resource, $table) : null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
-        ]);
+        ]));
     }
 
-    public function create(): InertiaResponse
+    /** @return array{heading?: PageHeading} */
+    private function heading(): array
+    {
+        $label = $this->resource->lens()?->shownLabel();
+
+        return $label === null ? [] : ['heading' => new PageHeading(breadcrumb: $label, title: $label)];
+    }
+
+    public function create(Request $request): InertiaResponse
     {
         $this->access->authorize($this->resource, 'create');
         $this->items->authorizeNew($this->resource);
+        $fields = $this->form->starting($this->resource, $request->query->all()['fill'] ?? null);
+        $tabs = $this->navigation->clusterProps($this->resource);
+        $header = $this->headerProps(Page::Create, null);
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs['subNavigation'] ?? []);
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
-            'resource' => $this->resource(null, $this->tables->of($this->resource)),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Create, null),
+            'resource' => $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, null), $this->tables->of($this->resource), $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
+            ...$tabs,
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
             'formActions' => $this->formActions(null),
-            'optionLabels' => fn (): Map => $this->form->optionLabels($this->form->fields($this->resource, null), null),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);
     }
 
@@ -177,7 +204,7 @@ final readonly class ResourceController
             return $this->back($this->url('index'));
         }
 
-        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
+        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record, page: $this->resource->createPageRedirect($record)));
     }
 
     public function show(Request $request, string $record): InertiaResponse
@@ -226,8 +253,11 @@ final readonly class ResourceController
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
 
+        $props = $this->recordProps($request, $found, Page::Edit);
+
         return Inertia::render(PageComponent::ResourcesEdit->value, [
-            ...$this->recordProps($request, $found, Page::Edit),
+            ...$props,
+            ...$this->live->ofRecord($this->resource, $found, $props['record']),
             'canView' => $this->access->allows($this->resource, 'view', $found),
             'formActions' => $this->resource->formLocked($found) === null ? $this->formActions($found) : new Map,
         ]);
@@ -248,7 +278,9 @@ final readonly class ResourceController
             return $this->back($this->url('index'));
         }
 
-        return redirect($this->saved->url($this->resource, $saved));
+        $list = self::list($request);
+
+        return redirect($this->saved->url($this->resource, $saved, $list === null ? [] : ['list' => $list]));
     }
 
     /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
@@ -382,10 +414,29 @@ final readonly class ResourceController
             ...$header,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
             ...$tabs,
-            ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record)),
+            ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)),
             ...$managers,
             'entryUrls' => $entries->urls,
+            ...$this->neighbours($request, $record, $page),
         ];
+    }
+
+    /** The query string of the list that the record's page was opened from. Laravel reads an empty one, the list as it opens, as null. */
+    private static function list(Request $request): ?string
+    {
+        $list = $request->query->all()['list'] ?? '';
+
+        return $request->query->has('list') && is_string($list) ? $list : null;
+    }
+
+    /** @return array{recordNavigation?: OptionalProp} */
+    private function neighbours(Request $request, Model $record, Page $page): array
+    {
+        $list = self::list($request);
+
+        return $list !== null && $this->resource->hasRecordNavigation()
+            ? ['recordNavigation' => Inertia::optional(fn (): ?RecordNavigation => $this->neighbours->of($this->resource, $record, $list, $page === Page::Edit ? 'update' : 'view'))]
+            : [];
     }
 
     /**
@@ -397,7 +448,7 @@ final readonly class ResourceController
     {
         return $this->resource->recordSubNavigation() === []
             ? ['subNavigation' => [], ...$this->navigation->clusterProps($this->resource)]
-            : ['subNavigation' => $this->subNavigation->of($this->resource, $record, $page)];
+            : $this->subNavigation->props($this->resource, $record, $page);
     }
 
     /** @return Map<RecordActionState> */

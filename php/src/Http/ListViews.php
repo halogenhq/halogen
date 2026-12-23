@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\SavedViews\SavedView;
 use Halogen\Schema\Map;
@@ -75,7 +76,7 @@ final readonly class ListViews
      */
     public function create(Resource $resource, array $values): void
     {
-        $this->write($resource, new SavedView(['user_id' => $this->user(), 'panel' => $this->scope(), 'resource' => $resource->path()]), $values);
+        $this->write($resource, new SavedView(['user_id' => $this->user(), 'panel' => $this->scope(), 'resource' => PanelResources::listPath($resource)]), $values);
     }
 
     /**
@@ -153,7 +154,7 @@ final readonly class ListViews
      */
     private function of(Resource $resource): Builder
     {
-        return SavedView::query()->where('panel', $this->scope())->where('resource', $resource->path());
+        return SavedView::query()->where('panel', $this->scope())->where('resource', PanelResources::listPath($resource));
     }
 
     /**

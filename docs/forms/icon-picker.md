@@ -39,6 +39,8 @@ To draw the icon in a list, pass the same field to an [icon column](../tables/ic
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/categories.go#tables/icon-column/stored]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/stored]{meta='title="app/Admin/CategoryResource.php"'}
+
 On the View page, an [icon entry](../infolists/icon-entry.md#showing-a-stored-icon) does the same.
 
 ## Limiting the icons

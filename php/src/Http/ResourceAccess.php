@@ -8,15 +8,27 @@ use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ExportAction;
+use Halogen\Action\ExportBulkAction;
+use Halogen\Action\ForceDeleteAction;
+use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\FormAction;
+use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
 use Halogen\Action\PageAction;
+use Halogen\Action\RestoreAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
+use Halogen\Eloquent\Trash;
 use Halogen\Entries\ShownInfolist;
+use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
+use Halogen\Imports\Importer;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Relations\ManagedResource;
@@ -26,6 +38,7 @@ use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
 use Halogen\Table\Table;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
@@ -46,13 +59,38 @@ final readonly class ResourceAccess
     {
         $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         if ($resource instanceof PageResource) {
-            return $this->gate->inspect($resource->abilityFor($ability), $resource->abilityModel() ?? []);
+            $asked = $resource->abilityFor($ability);
+            $record = $resource->parentRecord();
+            $holder = $resource->parentResource();
+
+            if ($record === null || $holder === null) {
+                return $this->gate->inspect($asked, $resource->abilityModel() ?? []);
+            }
+            $answer = $this->ofRecord($holder, $record, $asked);
+            $locked = $ability === 'update' && $answer->allowed() ? $holder->formLocked($record) : null;
+
+            return $locked === null ? $answer : Response::deny($locked);
+        }
+        if ($ability === 'create' && ! $resource->hasCreatePage()) {
+            return Response::deny();
         }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
         }
 
         return $this->gate->inspect($ability, $record ?? $resource->model());
+    }
+
+    /**
+     * What a page of the record asks for, beside the record's `view`.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function ofRecord(Resource $resource, Model $record, string $asked): Response
+    {
+        $view = $this->inspect($resource, 'view', $record);
+
+        return $view->denied() || $asked === 'view' ? $view : $this->gate->inspect($asked, $record);
     }
 
     /** @param Resource<*> $resource */
@@ -153,6 +191,8 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
+        $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
+
         return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
     }
@@ -224,6 +264,65 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether the user may export the list's records, which its policy's `export()` decides after `viewAny()`, where it has one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function exports(Resource $resource): Response
+    {
+        $answer = $this->inspect($resource, 'viewAny');
+
+        return $answer->allowed() && $this->hasMethod($resource->model(), 'export') ? $this->inspect($resource, 'export') : $answer;
+    }
+
+    /**
+     * The resource's export, once its policy lets the user run it. Null where it has none.
+     *
+     * @param  Resource<*>  $resource
+     *
+     * @throws AuthorizationException
+     */
+    public function exporter(Resource $resource): ?Exporter
+    {
+        $this->exports($resource)->authorize();
+
+        return $resource->resolveExporter();
+    }
+
+    /**
+     * Whether the user may import records. The policy's `import()` decides where it has one, and else `create()`, unless the
+     * import only updates.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function imports(Resource $resource, ?Importer $importer): Response
+    {
+        $answer = $this->inspect($resource, 'viewAny');
+
+        return match (true) {
+            $answer->denied() => $answer,
+            $this->hasMethod($resource->model(), 'import') => $this->inspect($resource, 'import'),
+            $importer?->isUpdateOnly === true => $answer,
+            default => $this->inspect($resource, 'create'),
+        };
+    }
+
+    /**
+     * The resource's import, once its policy lets the user run it. Null where it has none.
+     *
+     * @param  Resource<*>  $resource
+     *
+     * @throws AuthorizationException
+     */
+    public function importer(Resource $resource): ?Importer
+    {
+        $importer = $resource->resolveImporter();
+        $this->imports($resource, $importer)->authorize();
+
+        return $importer;
+    }
+
+    /**
      * Whether the action's policy lets the user run it, on the record where it runs on one.
      *
      * @param  Resource<*>  $resource
@@ -239,6 +338,8 @@ final readonly class ResourceAccess
         }
 
         return match (true) {
+            $shown instanceof ExportAction, $shown instanceof ExportBulkAction => $this->exports($resource),
+            $shown instanceof ImportAction => $this->imports($resource, $resource->resolveImporter()),
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
             $action->handler instanceof PageAction => $this->gate->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
             $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),
@@ -247,8 +348,51 @@ final readonly class ResourceAccess
             // Each record of a link is asked about as it links.
             $shown instanceof LinkAction => Response::allow(),
             $action->isBuiltin('edit'), $action->isBuiltin('detach'), $action->isBuiltin('dissociate') => $this->inspect($resource, 'update', $record),
+            $shown instanceof DeleteAction, $shown instanceof DeleteBulkAction, $shown instanceof RestoreAction, $shown instanceof RestoreBulkAction,
+            $shown instanceof ForceDeleteAction, $shown instanceof ForceDeleteBulkAction => $this->removes($resource, $action->name, $record),
             default => $this->inspect($resource, $action->name, $record),
         };
+    }
+
+    /**
+     * Refuses a delete, a restore or a delete for good that the user may not run on the record.
+     *
+     * @param  Resource<*>  $resource
+     * @param  string  $action  The built-in one's name.
+     */
+    public function authorizeRemoval(Resource $resource, string $action, Model $record): void
+    {
+        $this->removes($resource, $action, $record)->authorize();
+    }
+
+    /** @param Resource<*> $resource */
+    public function mayRestore(Resource $resource, Model $record): bool
+    {
+        return $this->removes($resource, 'restore', $record)->allowed();
+    }
+
+    /**
+     * Whether a record that the user deletes is theirs to take back, so that a delete needs no confirmation.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function keepsDeleted(Resource $resource): bool
+    {
+        return $resource->model()::isSoftDeletable() && $this->hasMethod($resource->model(), 'restore');
+    }
+
+    /**
+     * A record goes to the trash once, and only from there back or for good.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function removes(Resource $resource, string $action, ?Model $record): Response
+    {
+        if ($record === null || Trash::holds($record) === ($action === 'delete')) {
+            return Response::deny();
+        }
+
+        return $this->inspect($resource, $action === 'force-delete' ? 'forceDelete' : $action, $record);
     }
 
     /** @param Resource<*> $resource */

@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Docs\Testing;
+
+use App\Models\Product;
+use Docs\Modals\Restock;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\FileUpload;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+/** @extends \Halogen\Resource<Product> */
+final class ProductResource extends Resource
+{
+    protected string $model = Product::class;
+
+    public function recordTitle(Columns $product): Column
+    {
+        return $product->name;
+    }
+
+    public function form(Columns $product): Form
+    {
+        return Form::make([
+            TextInput::make($product->name)->required(),
+            FileUpload::make($product->images)->disk('public')->directory('products'),
+        ]);
+    }
+
+    public function table(Columns $product): Table
+    {
+        return Table::make([
+            TextColumn::make($product->name)->searchable(),
+        ])->recordActions([Restock::class]);
+    }
+}

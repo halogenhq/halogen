@@ -8,13 +8,21 @@
             "type": "path",
             "url": "../..",
             "options": { "reference": "none", "versions": { "halogen/halogen": "dev-main" } }
+        },
+        {
+            "type": "path",
+            "url": "plugins/redirects",
+            "options": { "reference": "none", "versions": { "halogen/redirects": "dev-main" } }
         }
     ],
     "require": {
         "php": "^8.4",
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
-        "laravel/framework": "^13.47"
+        "halogen/redirects": "dev-main",
+        "laravel/framework": "^13.47",
+        "laravel/reverb": "^1.15",
+        "openspout/openspout": "^5.16.1"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",
@@ -28,7 +36,8 @@
     "autoload": {
         "psr-4": {
             "App\\": "app/",
-            "Database\\Seeders\\": "database/seeders/"
+            "Database\\Seeders\\": "database/seeders/",
+            "Themes\\Forge\\": "themes/forge/src/"
         }
     },
     "autoload-dev": {

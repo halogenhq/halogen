@@ -15,13 +15,15 @@ api:
 
 ## Introduction
 
-A repeater lets your team add several items with the same fields, such as the addresses of a customer. Pass the fields of one item to the :rust[`schema`]:go[`Schema`] method:
+A repeater lets your team add several items with the same fields, such as the addresses of a customer. :rust[Pass the fields of one item to the `schema` method]:go[Pass the fields of one item to the `Schema` method]:php[Pass the column, the class of an item and the item's fields to the `make` method]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/1]{meta='title="src/admin/resources/customers.rs" preview="An Addresses field holding one card with a label, a street, a city and a country, above a button to add another."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/1]{meta='title="admin/customers.go"'}
 
-The other examples of addresses on this page reuse :rust[`address_fields`]:go[`addressFields`].
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/1]{meta='title="app/Admin/CustomerResource.php"'}
+
+The other examples of addresses on this page reuse :rust[`address_fields`]:go[`addressFields`]:php[`Address::fields`].
 
 :::rust
 The column holds the items as JSON, in a `Json<Vec<Address>>` that may sit in an `Option`. Derive `halogen::Input` on the item so its fields can bind to it:
@@ -31,12 +33,18 @@ The column holds the items as JSON, in a `Json<Vec<Address>>` that may sit in an
 The field holds the items as JSON, in a `db.JSON[[]Address]` or a pointer to one. Each form field takes a pointer to a field of the item:
 :::
 
+:::php
+The column holds the items as JSON, so cast it to `array` on the model. The class of an item implements `Input`, and its constructor has a parameter for each field of the form:
+:::
+
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/2]{meta='title="src/models/customer.rs"'}
 
 ::include[../../go/examples/shop/models/customer.go#forms/repeater/2]{meta='title="models/customer.go"'}
 
+::include[../../php/examples/shop/docs/app/Items/Address.php#forms/repeater/2]{meta='title="app/Admin/Items/Address.php"'}
+
 :::warning
-Saving the form writes the whole list again. If a field of the item isn't in the form, it goes back to :rust[its default. Unless it's an `Option`, give it `#[serde(default)]`, or the save fails]:go[its zero value]. To keep a value without showing it, use a [hidden field](hidden.md).
+Saving the form writes the whole list again. If a field of the item isn't in the form, it goes back to :rust[its default. Unless it's an `Option`, give it `#[serde(default)]`, or the save fails]:go[its zero value]:php[the default of its constructor parameter. The panel doesn't start if that parameter has no default and can't be `null`]. To keep a value without showing it, use a [hidden field](hidden.md).
 :::
 
 If each item has a different set of fields, use a [builder](builder.md). For a list of plain words, use a [tags input](tags-input.md). Like every field, a repeater has methods for its [label, help and required mark](fields.md).
@@ -45,31 +53,39 @@ If each item has a different set of fields, use a [builder](builder.md). For a l
 
 ### Putting fields in columns
 
-By default, the fields of an item stack. You may put them side by side using the :rust[`columns`]:go[`Columns`] method :rust[of the item's form]:go[of the repeater]:
+By default, the fields of an item stack. You may put them side by side using the :rust[`columns`]:go[`Columns`]:php[`columns`] method :rust[of the item's form]:go[of the repeater]:php[of the repeater]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/columns]{meta='title="src/admin/resources/customers.rs" preview="An address whose four fields sit in two columns."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/columns]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/columns]{meta='title="app/Admin/CustomerResource.php"'}
+
 ### Showing the cards in a grid
 
-You may put the cards themselves side by side using :rust[`grid`]:go[`Grid`]:
+You may put the cards themselves side by side using :rust[`grid`]:go[`Grid`]:php[`grid`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/8]{meta='title="src/admin/resources/customers.rs" preview="Two address cards side by side."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/8]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/8]{meta='title="app/Admin/CustomerResource.php"'}
+
 On a narrow screen, the cards stack again.
 
 ### Using a table
 
-If the items have a few short fields, you may show each one as a row using the :rust[`table`]:go[`Table`] method. In this example, a buying guide has a list of links:
+If the items have a few short fields, you may show each one as a row using the :rust[`table`]:go[`Table`]:php[`table`] method. In this example, a buying guide has a list of links:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/7]{meta='title="src/admin/resources/guides.rs" preview="A table of two links, each row with a label, an address and a toggle for a new tab."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/7]{meta='title="admin/guides.go"'}
 
-Pass one :rust[`TableColumn`]:go[`form.NewTableColumn`] for each field, in the same order. If you group fields in a [layout](layout.md), the group takes one column. The panel doesn't start if the numbers differ.
+::include[../../php/examples/shop/docs/app/Items/Link.php#forms/repeater/7]{meta='title="app/Admin/Items/Link.php"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/7]{meta='title="app/Admin/GuideResource.php"'}
+
+Pass one :rust[`TableColumn`]:go[`form.NewTableColumn`]:php[`TableColumn`] for each field, in the same order. If you group fields in a [layout](layout.md), the group takes one column. The panel doesn't start if the numbers differ.
 
 Where the form is narrower than 36rem, as on a phone, the fields of a row stack under their headings.
 
@@ -79,95 +95,117 @@ You may adjust each column. This table marks the first as required, hides the se
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/table-columns]{meta='title="admin/guides.go"'}
 
-- :rust[`mark_as_required`]:go[`MarkAsRequired`] adds an asterisk to the heading. The field itself still needs :rust[`required`]:go[`Required`].
-- :rust[`hidden_header_label`]:go[`HiddenHeaderLabel`] hides the heading but keeps it for screen readers.
-- :rust[`wrap_header`]:go[`WrapHeader`] lets a long heading take several lines.
-- :rust[`alignment`]:go[`Alignment`] aligns the heading.
-- :rust[`width`]:go[`Width`] takes a CSS length.
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/table-columns]{meta='title="app/Admin/GuideResource.php"'}
+
+- :rust[`mark_as_required`]:go[`MarkAsRequired`]:php[`markAsRequired`] adds an asterisk to the heading. The field itself still needs :rust[`required`]:go[`Required`]:php[`required`].
+- :rust[`hidden_header_label`]:go[`HiddenHeaderLabel`]:php[`hiddenHeaderLabel`] hides the heading but keeps it for screen readers.
+- :rust[`wrap_header`]:go[`WrapHeader`]:php[`wrapHeader`] lets a long heading take several lines.
+- :rust[`alignment`]:go[`Alignment`]:php[`alignment`] aligns the heading.
+- :rust[`width`]:go[`Width`]:php[`width`] takes a CSS length.
 
 ### Using one field per item
 
-If an item has a single field, you may leave out the card using :rust[`simple`]:go[`Simple`]:
+If an item has a single field, you may leave out the card using :rust[`simple`]:go[`Simple`]:php[`simple`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/9]{meta='title="src/admin/resources/guides.rs" preview="Two tips, each a single text input with a button to delete it."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/9]{meta='title="admin/guides.go"'}
 
+::include[../../php/examples/shop/docs/app/Items/Tip.php#forms/repeater/9]{meta='title="app/Admin/Items/Tip.php"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/9]{meta='title="app/Admin/GuideResource.php"'}
+
 The column still holds a list of objects, here with a `text` in each.
 
 ### Saving space
 
-You may tighten the space around the fields using :rust[`compact`]:go[`Compact`]:
+You may tighten the space around the fields using :rust[`compact`]:go[`Compact`]:php[`compact`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/10]{meta='title="src/admin/resources/customers.rs" preview="An address card with less space around its fields."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/10]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/10]{meta='title="app/Admin/CustomerResource.php"'}
+
 This works with cards and with tables.
 
 ## Labeling the items
 
-By default, a card's heading is its position, such as "Item 1". You may show the value of a field instead using :rust[`item_label`]:go[`ItemLabel`]:
+By default, a card's heading is its position, such as "Item 1". You may show the value of a field instead using :rust[`item_label`]:go[`ItemLabel`]:php[`itemLabel`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/11]{meta='title="src/admin/resources/customers.rs" preview="An address card headed Home."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/11]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/11]{meta='title="app/Admin/CustomerResource.php"'}
+
 The heading changes as your team types. While the field is empty, the card shows its position.
 
-To show both, add :rust[`item_numbers`]:go[`ItemNumbers`]:
+To show both, add :rust[`item_numbers`]:go[`ItemNumbers`]:php[`itemNumbers`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/12]{meta='title="src/admin/resources/customers.rs" preview="An address card headed 1. Home."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/12]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/12]{meta='title="app/Admin/CustomerResource.php"'}
+
 ## Adding items
 
 ### Customizing the add button
 
-The button under the list says "Add to" and the field's label. You may change its text using :rust[`add_action_label`]:go[`AddActionLabel`]:
+The button under the list says "Add to" and the field's label. You may change its text using :rust[`add_action_label`]:go[`AddActionLabel`]:php[`addActionLabel`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/14]{meta='title="src/admin/resources/customers.rs" preview="A button that says Add address under an address card."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/14]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/14]{meta='title="app/Admin/CustomerResource.php"'}
+
 ### Adding an item between others
 
-By default, a new item goes to the end. The :rust[`add_between`]:go[`AddBetween`] method adds a button between every two cards:
+By default, a new item goes to the end. The :rust[`add_between`]:go[`AddBetween`]:php[`addBetween`] method adds a button between every two cards:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/16]{meta='title="src/admin/resources/customers.rs" preview="A plus button between the Home and Office cards."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/16]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/16]{meta='title="app/Admin/CustomerResource.php"'}
+
 It has no effect in a grid or a table.
 
 ### Copying an item
 
-You may add a button that copies an item using :rust[`cloneable`]:go[`Cloneable`]:
+You may add a button that copies an item using :rust[`cloneable`]:go[`Cloneable`]:php[`cloneable`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/19]{meta='title="src/admin/resources/customers.rs" preview="An address card with a copy button beside the delete button."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/19]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/19]{meta='title="app/Admin/CustomerResource.php"'}
+
 The copy appears right after the original.
 
 ### Starting with a few items
 
-A new record starts with an empty list. You may start it with a few items to fill in using :rust[`default_items`]:go[`DefaultItems`]. Each one holds the default values of its fields:
+A new record starts with an empty list. You may start it with a few items to fill in using :rust[`default_items`]:go[`DefaultItems`]:php[`defaultItems`]. Each one holds the default values of its fields:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/default-items]{meta='title="src/admin/resources/customers.rs" preview="Two empty address cards on a Create form."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/default-items]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/default-items]{meta='title="app/Admin/CustomerResource.php"'}
+
 If the list has a higher [minimum](#limiting-the-number-of-items), it starts with that many instead. An Edit form always shows the items that are saved.
 
 ## Limiting the number of items
 
-Use :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`] to set the minimum and maximum number of items:
+Use :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`]:php[`minItems` and `maxItems`] to set the minimum and maximum number of items:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/17]{meta='title="src/admin/resources/customers.rs" preview="Two address cards without a button to add a third."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/17]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/17]{meta='title="app/Admin/CustomerResource.php"'}
 
 Once the list is full, the buttons that add an item disappear.
 
@@ -175,19 +213,23 @@ The panel doesn't start if the maximum is less than the minimum or the number of
 
 ### Limiting the size of a request
 
-By default, a list may hold 500 items when a record is opened or saved. With more, the server answers with a 413 error before it checks them. A list inside an item has its own limit. You may change the limit using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:
+By default, a list may hold 500 items when a record is opened or saved. With more, the server answers with a 413 error before it checks them. A list inside an item has its own limit. You may change the limit using :rust[`max_items_for_processing`]:go[`MaxItemsForProcessing`]:php[`maxItemsForProcessing`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/processing]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/processing]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/processing]{meta='title="app/Admin/CustomerResource.php"'}
+
 ## Requiring different values
 
-You may ask that no two items hold the same value using the :rust[`distinct`]:go[`Distinct`] rule on a field. On a toggle, it lets one item at most be on:
+You may ask that no two items hold the same value using the :rust[`distinct`]:go[`Distinct`]:php[`distinct`] rule on a field. On a toggle, it lets one item at most be on:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/distinct]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/distinct]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/distinct]{meta='title="app/Admin/CustomerResource.php"'}
 
 Here, each address needs its own label, and one of them may be the primary address. Empty fields don't count. In a field with several choices, each choice may appear in one item only.
 
@@ -195,57 +237,71 @@ Here, each address needs its own label, and one of them may be the primary addre
 
 Your team may drag items by their handles. The handles also work from the keyboard. Press Space to pick up an item, move it with the arrow keys and press Space again.
 
-You may add buttons that move an item up or down using :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:
+You may add buttons that move an item up or down using :rust[`reorderable_with_buttons`]:go[`ReorderableWithButtons`]:php[`reorderableWithButtons`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/27]{meta='title="src/admin/resources/customers.rs" preview="Two address cards with buttons to move them up or down."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/27]{meta='title="admin/customers.go"'}
 
-If the order doesn't matter, turn reordering off using :rust[`without_reordering`]:go[`WithoutReordering`]:
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/27]{meta='title="app/Admin/CustomerResource.php"'}
+
+If the order doesn't matter, turn reordering off using :rust[`without_reordering`]:go[`WithoutReordering`]:php[`withoutReordering`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/26]{meta='title="src/admin/resources/customers.rs" preview="An address card without a handle."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/26]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/26]{meta='title="app/Admin/CustomerResource.php"'}
+
 ## Folding the cards
 
-Long lists are easier to read if your team can fold the cards. Use the :rust[`collapsible`]:go[`Collapsible`] method:
+Long lists are easier to read if your team can fold the cards. Use the :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/20]{meta='title="src/admin/resources/customers.rs" preview="An open address card with a button to fold it."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/20]{meta='title="admin/customers.go"'}
 
-To start with every card folded, use :rust[`collapsed`]:go[`Collapsed`]:
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/20]{meta='title="app/Admin/CustomerResource.php"'}
+
+To start with every card folded, use :rust[`collapsed`]:go[`Collapsed`]:php[`collapsed`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/21]{meta='title="src/admin/resources/customers.rs" preview="Two folded address cards, Home and Office."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/21]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/21]{meta='title="app/Admin/CustomerResource.php"'}
+
 You don't need to call both. A card opens by itself if one of its fields has an error, and an item that was just added starts open.
 
 ## Removing items
 
-A deleted item disappears from the form at once, and from the record when the form is saved. A message offers to put it back. You may ask your team to confirm first using :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:
+A deleted item disappears from the form at once, and from the record when the form is saved. A message offers to put it back. You may ask your team to confirm first using :rust[`requires_delete_confirmation`]:go[`RequiresDeleteConfirmation`]:php[`requiresDeleteConfirmation`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/24]{meta='title="src/admin/resources/customers.rs" preview="A dialog that asks whether to delete Home."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/24]{meta='title="admin/customers.go"'}
 
-If your team should only edit the items that are already there, you may remove the add button using :rust[`without_adding`]:go[`WithoutAdding`] and the delete buttons using :rust[`without_deleting`]:go[`WithoutDeleting`]:
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/24]{meta='title="app/Admin/CustomerResource.php"'}
+
+If your team should only edit the items that are already there, you may remove the add button using :rust[`without_adding`]:go[`WithoutAdding`]:php[`withoutAdding`] and the delete buttons using :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/22]{meta='title="src/admin/resources/customers.rs" preview="An address card without buttons to add or delete."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/22]{meta='title="admin/customers.go"'}
 
-When the items are kept in a column, these methods only change what the form offers. The server accepts a list with other items, so limit their number with :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`] too.
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/22]{meta='title="app/Admin/CustomerResource.php"'}
+
+When the items are kept in a column, these methods only change what the form offers. The server accepts a list with other items, so limit their number with :rust[`min_items` and `max_items`]:go[`MinItems` and `MaxItems`]:php[`minItems` and `maxItems`] too.
 
 ## Adding buttons to each item
 
-You may add your own buttons using :rust[`extra_item_actions`]:go[`ExtraItemActions`]. This one copies the street to the clipboard:
+You may add your own buttons using :rust[`extra_item_actions`]:go[`ExtraItemActions`]:php[`extraItemActions`]. This one copies the street to the clipboard:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/25]{meta='title="src/admin/resources/customers.rs" preview="An address card with a Copy street button in its heading."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/addresses.go#forms/repeater/25]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/25]{meta='title="app/Admin/CustomerResource.php"'}
 
 These buttons work in the browser, so they can copy a value or fill in a field. They can only use fields that are in the item's form. For the actions you may use, see [form actions](form-actions.md).
 
@@ -253,20 +309,22 @@ These buttons work in the browser, so they can copy a value or fill in a field. 
 
 Most fields work inside an item, with a few exceptions:
 
-- A field can't use the :rust[`unique`]:go[`Unique`] rule. To keep the items of one list different, see [requiring different values](#requiring-different-values).
+- A field :php[of a JSON column ]can't use the :rust[`unique`]:go[`Unique`]:php[`unique`] rule. To keep the items of one list different, see [requiring different values](#requiring-different-values).
 - A field can't have a form action that runs on the server.
-- A select can't create or edit its options, or choose them from a table.
+- :rust[A select can't create or edit its options, or choose them from a table.]:go[A select can't create or edit its options, or choose them from a table.]:php[A select of a JSON column can't read a relationship or create its options. Choose a record with `Select::records`.]
 - The items of a JSON column can't hold a repeater of related records.
 
 A JSON column is saved as a whole. If the user may not see or change one field of the items, they can't edit the list.
 
 ## Editing related records
 
-A repeater may also edit the records of a has-many relationship, such as the items of an order. Pass the relationship to :rust[`Repeater::has_many`]:go[`form.NewHasManyRepeater`]:
+A repeater may also edit the records of a has-many relationship, such as the items of an order. Pass the relationship to :rust[`Repeater::has_many`]:go[`form.NewHasManyRepeater`]:php[`Repeater::hasMany`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/28]{meta='title="src/admin/resources/orders.rs" preview="A table of two order items, each with a product, a quantity and a unit price."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/orders.go#forms/repeater/28]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/28]{meta='title="app/Admin/OrderResource.php"'}
 
 Each item keeps the key of its record. When the form is saved, Halogen updates those records and creates one for each item that was added or copied. This happens in the same transaction as the order, so a failure undoes everything.
 
@@ -274,7 +332,7 @@ Each item keeps the key of its record. When the form is saved, Halogen updates t
 A record that is missing from the list is deleted. If your team should only see part of the records, use a [relation manager](../resources/managing-relationships.md) instead.
 :::
 
-If you call :rust[`without_deleting`]:go[`WithoutDeleting`], missing records stay in the database.
+If you call :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`], missing records stay in the database.
 
 The related model needs a [resource](../resources/index.md) in the same panel. If it has none, the panel doesn't start. The [policy](../users/policies.md) of that resource decides who may create, update and delete each record. If it refuses one, nothing is saved.
 
@@ -282,11 +340,13 @@ A relation manager also suits longer lists, since your team can search and sort 
 
 ### Keeping the order
 
-By default, related records are listed by their keys and can't be moved. If the related table has an integer column for the position, pass it to :rust[`order_column`]:go[`OrderColumn`]:
+By default, related records are listed by their keys and can't be moved. If the related table has an integer column for the position, pass it to :rust[`order_column`]:go[`OrderColumn`]:php[`orderColumn`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/order-column]{meta='title="src/admin/resources/guides.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/guides/guides.go#forms/repeater/order-column]{meta='title="admin/guides.go"'}
+
+::include[../../php/examples/shop/docs/app/Repeaters/Guides/GuideResource.php#forms/repeater/order-column]{meta='title="app/Admin/GuideResource.php"'}
 
 Your team may then reorder the items. Each save writes their positions, starting from 1.
 
@@ -298,7 +358,9 @@ The items of a has-many repeater may hold another one. Here, a customer has orde
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/customer_orders.go#forms/repeater/29]{meta='title="admin/customers.go"'}
 
-When an order is removed, its items are deleted first. If the inner repeater has :rust[`without_deleting`]:go[`WithoutDeleting`], an order that still has items can't be removed, and the save is refused.
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/29]{meta='title="app/Admin/CustomerResource.php"'}
+
+When an order is removed, its items are deleted first. If the inner repeater has :rust[`without_deleting`]:go[`WithoutDeleting`]:php[`withoutDeleting`], an order that still has items can't be removed, and the save is refused.
 
 ### Uploading files
 
@@ -308,33 +370,49 @@ An item may hold a [file upload](file-upload.md) too. This form edits the manual
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/categories.go#forms/repeater/30]{meta='title="admin/categories.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/30]{meta='title="app/Admin/CategoryResource.php"'}
+
 ### Running code when an item is saved
 
-You may run your own code as each related record is written. The :rust[`after_create`]:go[`AfterCreate`] and :rust[`after_delete`]:go[`AfterDelete`] methods run after a record is created or deleted. This example subtracts stock when your team adds an item and puts it back when they delete one:
+You may run your own code as each related record is written. The :rust[`after_create`]:go[`AfterCreate`]:php[`afterCreate`] and :rust[`after_delete`]:go[`AfterDelete`]:php[`afterDelete`] methods run after a record is created or deleted. This example subtracts stock when your team adds an item and puts it back when they delete one:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/31]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/order_stock.go#forms/repeater/31]{meta='title="admin/orders.go"'}
 
-The :rust[`after_save`]:go[`AfterSave`] method runs after an existing record is updated, but not for an item without changes. The :rust[`before_delete`]:go[`BeforeDelete`] method runs before a record is deleted, once the policy allows it. Here, a changed item sends the order back to pending, and the items of a shipped order can't be deleted:
+::include[../../php/examples/shop/docs/app/Repeaters/OrderResource.php#forms/repeater/31]{meta='title="app/Admin/OrderResource.php"'}
+
+The :rust[`after_save`]:go[`AfterSave`]:php[`afterSave`] method runs after an existing record is updated, but not for an item without changes. The :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] method runs before a record is deleted, once the policy allows it. Here, a changed item sends the order back to pending, and the items of a shipped order can't be deleted:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/item-hooks]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/admin/order_hooks.go#forms/repeater/item-hooks]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/app/Repeaters/Checked/OrderResource.php#forms/repeater/item-hooks]{meta='title="app/Admin/OrderResource.php"'}
+
 All four run in the same transaction as the save, so an error undoes everything.
 
 ## Editing a join table
 
-In a many-to-many relationship, the join table may have columns of its own. For example, a supplier has many products, with a delivery time for each. Pass the relationship and the column to show as the label to :rust[`Repeater::belongs_to_many`]:go[`form.NewBelongsToManyRepeater`]:
+In a many-to-many relationship, the join table may have columns of its own. For example, a supplier has many products, with a delivery time for each. Pass the relationship and the column to show as the label to :rust[`Repeater::belongs_to_many`]:go[`form.NewBelongsToManyRepeater`]:php[`Repeater::belongsToMany`]:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/repeater/mod.rs#forms/repeater/join-rows]{meta='title="src/admin/resources/suppliers.rs" preview="A Products field with a card for Aria Wireless Headphones, marked as preferred, with a lead time of 5 days."'}
 
 ::include[../../go/examples/shop/docs/forms/repeater/suppliers/suppliers.go#forms/repeater/join-rows]{meta='title="admin/suppliers.go"'}
 
-Each item starts with a select for the related record, and the same record can't appear twice. The fields in :rust[`schema`]:go[`Schema`] belong to the join row. :rust[If the join row has nothing to fill in, you may leave `schema` out.]:go[The panel doesn't start without `Schema`.]
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/repeater/join-rows]{meta='title="app/Admin/SupplierResource.php"'}
 
-The :rust[`related_label`]:go[`RelatedLabel`] method names the select. :rust[Call it before `schema`.] The select offers the records that the related model's [resource](../resources/index.md) lets the user list.
+:::php
+The second argument is the model of the join table. Name it in the relationship's `using` method, with its columns in `withPivot`:
+
+::include[../../php/examples/shop/docs/app/Models/Supplier.php#forms/repeater/join-rows]{meta='title="app/Models/Supplier.php"'}
+
+::include[../../php/examples/shop/docs/app/Models/Supply.php#forms/repeater/join-rows]{meta='title="app/Models/Supply.php"'}
+:::
+
+Each item starts with a select for the related record, and the same record can't appear twice. :rust[The fields in `schema` belong to the join row.]:go[The fields in `Schema` belong to the join row.]:php[The other fields belong to the join row.] :rust[If the join row has nothing to fill in, you may leave `schema` out.]:go[The panel doesn't start without `Schema`.]:php[If the join row has nothing to fill in, return an empty array.]
+
+The :rust[`related_label`]:go[`RelatedLabel`]:php[`relatedLabel`] method names the select. :rust[Call it before `schema`.] The select offers the records that the related model's [resource](../resources/index.md) lets the user list.
 
 When the form is saved, Halogen updates the join rows to match the list, in the same transaction as the supplier. The items can't be reordered. If you only need to choose the records, use a [relationship select](relationship-select.md#many-to-many-relationships).
 
@@ -342,29 +420,29 @@ When the form is saved, Halogen updates the join rows to match the list, in the 
 
 A repeater also has the [methods fields share](fields.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Repeater | `Repeater::new` | `NewRepeater` | Edit a list in a JSON column. |
-| Fields | `schema` | `Schema` | Set the fields of an item. |
-| Columns | `columns` on the item's form | `Columns` | Put the fields side by side. |
-| Grid | `grid` | `Grid` | Put the cards side by side. |
-| Table | `table`, `TableColumn::new` | `Table`, `NewTableColumn` | Show each item as a row. |
-| Table headings | `mark_as_required`, `hidden_header_label`, `wrap_header`, `alignment`, `width` | `MarkAsRequired`, `HiddenHeaderLabel`, `WrapHeader`, `Alignment`, `Width` | Adjust a column of the table. |
-| One field | `simple` | `Simple` | Show one field without a card. |
-| Space | `compact` | `Compact` | Tighten the space around the fields. |
-| Item label | `item_label`, `item_numbers` | `ItemLabel`, `ItemNumbers` | Name each card. |
-| Add button | `add_action_label` | `AddActionLabel` | Change the button's text. |
-| Insert | `add_between` | `AddBetween` | Add an item between two others. |
-| Copy | `cloneable` | `Cloneable` | Copy an item. |
-| Default | `default_items` | `DefaultItems` | Start a new record with a few items. |
-| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | Limit the number of items. |
-| Processing | `max_items_for_processing` | `MaxItemsForProcessing` | Limit the items that the server reads. |
-| Different values | `distinct` on a field | `Distinct` on a field | Refuse a value that another item has. |
-| Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | Add buttons to move items, or keep them in place. |
-| Folding | `collapsible`, `collapsed` | `Collapsible`, `Collapsed` | Fold the cards. |
-| Confirmation | `requires_delete_confirmation` | `RequiresDeleteConfirmation` | Ask before an item is deleted. |
-| Fixed list | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | Remove the add or delete buttons. |
-| Item buttons | `extra_item_actions` | `ExtraItemActions` | Add buttons to each item. |
-| Related records | `Repeater::has_many`, `order_column` | `NewHasManyRepeater`, `OrderColumn` | Edit related records and keep their order. |
-| Hooks | `after_create`, `after_save`, `before_delete`, `after_delete` | `AfterCreate`, `AfterSave`, `BeforeDelete`, `AfterDelete` | Run code as a related record is written. |
-| Join table | `Repeater::belongs_to_many`, `related_label` | `NewBelongsToManyRepeater`, `RelatedLabel` | Edit linked records and their join rows. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Repeater | `Repeater::new` | `NewRepeater` | `Repeater::make` | Edit a list in a JSON column. |
+| Fields | `schema` | `Schema` | the last argument of `make` | Set the fields of an item. |
+| Columns | `columns` on the item's form | `Columns` | `columns` | Put the fields side by side. |
+| Grid | `grid` | `Grid` | `grid` | Put the cards side by side. |
+| Table | `table`, `TableColumn::new` | `Table`, `NewTableColumn` | `table`, `TableColumn::make` | Show each item as a row. |
+| Table headings | `mark_as_required`, `hidden_header_label`, `wrap_header`, `alignment`, `width` | `MarkAsRequired`, `HiddenHeaderLabel`, `WrapHeader`, `Alignment`, `Width` | `markAsRequired`, `hiddenHeaderLabel`, `wrapHeader`, `alignment`, `width` | Adjust a column of the table. |
+| One field | `simple` | `Simple` | `simple` | Show one field without a card. |
+| Space | `compact` | `Compact` | `compact` | Tighten the space around the fields. |
+| Item label | `item_label`, `item_numbers` | `ItemLabel`, `ItemNumbers` | `itemLabel`, `itemNumbers` | Name each card. |
+| Add button | `add_action_label` | `AddActionLabel` | `addActionLabel` | Change the button's text. |
+| Insert | `add_between` | `AddBetween` | `addBetween` | Add an item between two others. |
+| Copy | `cloneable` | `Cloneable` | `cloneable` | Copy an item. |
+| Default | `default_items` | `DefaultItems` | `defaultItems` | Start a new record with a few items. |
+| Count | `min_items`, `max_items` | `MinItems`, `MaxItems` | `minItems`, `maxItems` | Limit the number of items. |
+| Processing | `max_items_for_processing` | `MaxItemsForProcessing` | `maxItemsForProcessing` | Limit the items that the server reads. |
+| Different values | `distinct` on a field | `Distinct` on a field | `distinct` on a field | Refuse a value that another item has. |
+| Order | `reorderable_with_buttons`, `without_reordering` | `ReorderableWithButtons`, `WithoutReordering` | `reorderableWithButtons`, `withoutReordering` | Add buttons to move items, or keep them in place. |
+| Folding | `collapsible`, `collapsed` | `Collapsible`, `Collapsed` | `collapsible`, `collapsed` | Fold the cards. |
+| Confirmation | `requires_delete_confirmation` | `RequiresDeleteConfirmation` | `requiresDeleteConfirmation` | Ask before an item is deleted. |
+| Fixed list | `without_adding`, `without_deleting` | `WithoutAdding`, `WithoutDeleting` | `withoutAdding`, `withoutDeleting` | Remove the add or delete buttons. |
+| Item buttons | `extra_item_actions` | `ExtraItemActions` | `extraItemActions` | Add buttons to each item. |
+| Related records | `Repeater::has_many`, `order_column` | `NewHasManyRepeater`, `OrderColumn` | `Repeater::hasMany`, `orderColumn` | Edit related records and keep their order. |
+| Hooks | `after_create`, `after_save`, `before_delete`, `after_delete` | `AfterCreate`, `AfterSave`, `BeforeDelete`, `AfterDelete` | `afterCreate`, `afterSave`, `beforeDelete`, `afterDelete` | Run code as a related record is written. |
+| Join table | `Repeater::belongs_to_many`, `related_label` | `NewBelongsToManyRepeater`, `RelatedLabel` | `Repeater::belongsToMany`, `relatedLabel` | Edit linked records and their join rows. |

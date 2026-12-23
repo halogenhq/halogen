@@ -27,6 +27,7 @@ use App\Models\Issue;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\Publication;
+use App\Models\Tag;
 use App\Models\User;
 use App\Models\Venue;
 use Halogen\Action\AssociateAction;
@@ -39,6 +40,7 @@ use Halogen\Schema\Status;
 use Halogen\Testing\PanelTester;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 use function Pest\Laravel\get;
@@ -164,6 +166,23 @@ it('retags a post, and keeps the tags', function () {
     expect($post->tags()->exists())->toBeFalse()->and($tags[0]->fresh())->not->toBeNull();
     $manager->attach([$tags[0]])->assertSaved();
     expect($post->tags()->count())->toBe(1);
+});
+
+it('gives a post the title\'s own tag of the name or the handle', function () {
+    /** @var TestCase $this */
+    actAs(Role::Editor);
+    $post = Post::query()->where('publication_id', 1)->firstOrFail();
+    $post->tags()->detach();
+    $tag = Tag::query()->where('publication_id', 1)->firstOrFail();
+    $count = Tag::query()->count();
+    $manager = forge($this)->resource(PostResource::class)->relationManager(PostTags::class, $post);
+
+    $manager->store(['name' => $tag->name, 'handle' => 'another'])->assertSaved();
+    $manager->store(['name' => 'Another', 'handle' => Str::upper($tag->handle)])->assertSaved();
+    expect($post->tags()->pluck('post_tags.id')->all())->toBe([$tag->id])->and(Tag::query()->count())->toBe($count);
+
+    $manager->store(['name' => 'Brand new', 'handle' => 'BrandNew'])->assertSaved();
+    expect($post->tags()->pluck('handle')->all())->toContain('brandnew')->and(Tag::query()->count())->toBe($count + 1);
 });
 
 it('leaves an issue that is out as its readers have it', function () {

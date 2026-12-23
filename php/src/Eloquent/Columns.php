@@ -27,7 +27,7 @@ final class Columns
 
     /**
      * A value that the form takes and no record holds, such as the current password. The resource's `mutateBeforeCreate()`
-     * and `mutateBeforeSave()` find it among the validated values.
+     * and `mutateBeforeSave()` find it among the validated values, and `onInputs()` takes it once the record is saved.
      *
      * @return Column<TModel, never>
      */

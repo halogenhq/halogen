@@ -13,14 +13,14 @@ use Illuminate\Database\Eloquent\Model;
 final class RecordQuery
 {
     /**
-     * The record of a URL, if the user reaches it.
+     * The record of a URL, if the user reaches it, and in the trash too unless the caller leaves that out.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @return Builder<Model>
      */
-    public static function ofRoute(Resource $resource, string $key): Builder
+    public static function ofRoute(Resource $resource, string $key, bool $isInTrash = true): Builder
     {
-        $query = $resource->scopedQuery();
+        $query = $isInTrash ? $resource->reachedQuery() : $resource->scopedQuery();
         $model = $query->getModel();
 
         /** @var Builder<Model> */

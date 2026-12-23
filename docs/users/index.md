@@ -14,13 +14,15 @@ related:
 
 This section covers the people who use your panel: how they log in, what each of them may do, and how to keep the records of several stores apart.
 
-Halogen uses the users your application already has. :rust[The panel takes the same user type that your session guard loads, as in `Panel<User>`.]:go[The panel takes the same user type that your session loads, as in `halogen.Panel[models.User]`.]:php[The panel logs them in through the default guard of `config/auth.php`. To use another one, name it with the panel's `guard` method.] :rust[You tell it who may open the panel, then add the account pages your team needs. In this example, your team may also reset a forgotten password and edit their profile:]:go[You tell it who may open the panel, then add the account pages your team needs. In this example, your team may also reset a forgotten password and edit their profile:]
+Halogen uses the users your application already has. :rust[The panel takes the same user type that your session guard loads, as in `Panel<User>`.]:go[The panel takes the same user type that your session loads, as in `halogen.Panel[models.User]`.]:php[The panel logs them in through the default guard of `config/auth.php`. To use another one, name it with the panel's `guard` method.] You tell it who may open the panel, then add the account pages your team needs. In this example, your team may also reset a forgotten password and edit their profile:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/index.rs#users-and-access/index/1]{meta='title="src/admin/mod.rs" preview="The login form of the panel, with an Email address field, a Password field with a button that reveals it, and a Remember me checkbox."'}
 
 ::include[../../go/examples/shop/docs/users-and-access/index/admin/panel.go#users-and-access/index/1]{meta='title="admin/panel.go"'}
 
-You don't write the login form. By default, every panel comes with one, and a guest sees it before any protected page.:rust[ You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.]:go[ You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.]
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/index/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+You don't write the login form. By default, every panel comes with one, and a guest sees it before any protected page.:rust[ You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.]:go[ You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.]:php[ You may use [your application's login page](login.md#using-your-applications-login-page) instead.]
 
 ## Panel access
 
@@ -126,7 +128,14 @@ Each account page is one method on the panel. Add the ones your team needs:
 :::
 
 :::php
-The panel comes with a [login page](login.md), which limits failed logins. You create each account with the [`make:halogen-user` command](../getting-started/installation.md#creating-a-user) or in your own code.
+Each account page is one method on the panel. Add the ones your team needs:
+
+- [Login](login.md) changes the form and its limits, or hands over to your application's own login page.
+- [Registration](registration.md) lets colleagues create their own account and verify their email address.
+- [Password Reset](password-reset.md) emails a link to someone who forgot their password.
+- [Profile](profile.md) lets users edit their details, change their password and delete their account.
+
+Without a registration page, you create each account with the [`make:halogen-user` command](../getting-started/installation.md#creating-a-user) or in your own code.
 :::
 
 ## Several stores in one panel

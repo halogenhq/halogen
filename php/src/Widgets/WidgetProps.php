@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page;
+use Halogen\Broadcasting\LivePages;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -41,6 +42,7 @@ final readonly class WidgetProps
         private PanelDefinition $panel,
         private PanelResources $resources,
         private CurrentTenant $tenant,
+        private LivePages $live,
     ) {}
 
     /**
@@ -79,8 +81,9 @@ final readonly class WidgetProps
             $own = $request->query->all()[$widget->name()] ?? [];
             $own = is_array($own) ? $own : [];
             $asked = $context->picking(self::filter($widget, $own['filter'] ?? null), is_string($own['range'] ?? null) ? $own['range'] : null);
-            $schemas[] = self::schema($placed, $widget, $asked);
-            $props["widget:{$widget->name()}"] = self::prop($placed, $widget, fn (): mixed => $this->data($request, $placed, $widget, $asked));
+            $listeners = $this->live->ofWidget($placed, $widget);
+            $schemas[] = self::schema($placed, $widget, $asked, isLive: $listeners !== []);
+            $props["widget:{$widget->name()}"] = LivePages::live(self::prop($placed, $widget, fn (): mixed => $this->data($request, $placed, $widget, $asked)), $listeners);
         }
 
         return [$schemas, $props];
@@ -126,8 +129,9 @@ final readonly class WidgetProps
      * @param  Placement<TFilters>  $placed
      * @param  Widget<TFilters>  $widget
      * @param  Context<TFilters>  $context
+     * @param  bool  $isLive  Whether it follows changes, and so needs no timer.
      */
-    public static function schema(Placement $placed, Widget $widget, Context $context): Schema
+    public static function schema(Placement $placed, Widget $widget, Context $context, bool $isLive = false): Schema
     {
         return new Schema(
             component: $widget->component(),
@@ -137,7 +141,7 @@ final readonly class WidgetProps
             eager: $placed->isEager ?: Absent::Property,
             heading: $widget->heading($context) ?? Absent::Property,
             placeholderHeight: $placed->placeholderHeight ?? Absent::Property,
-            pollingInterval: $placed->pollingSeconds === null ? Absent::Property : $placed->pollingSeconds * 1000,
+            pollingInterval: $isLive || $placed->pollingSeconds === null ? Absent::Property : $placed->pollingSeconds * 1000,
             visibleFrom: $placed->visibleFrom ?? Absent::Property,
             whenVisible: ! $placed->isEager && $widget->isLoadedWhenVisible() ?: Absent::Property,
         );

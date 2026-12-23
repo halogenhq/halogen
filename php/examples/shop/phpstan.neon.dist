@@ -4,6 +4,8 @@ parameters:
     databaseMigrationsPath:
         - database/migrations
         - docs/database/migrations
+    configDirectories:
+        - docs/plugins/config
     paths:
         - app
         - database

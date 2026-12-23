@@ -384,6 +384,7 @@ pub mod repeaterhas_many {
                 .schema(|item: Form<OrderItem>| {
                     item.components((
                         Select::relationship(OrderItem::product_id, Product::name)
+                            .label("Product")
                             .searchable()
                             .required(),
                         TextInput::new(OrderItem::quantity).required().min_value(1),

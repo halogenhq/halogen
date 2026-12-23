@@ -9,9 +9,11 @@ use App\Models\Order;
 use App\Models\Product;
 use Docs\Models\Parcel;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\Callout;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
+use Halogen\Form\Group;
 use Halogen\Form\KeyValue;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
@@ -19,6 +21,7 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Schema\Operation;
+use Halogen\Schema\Status;
 use Illuminate\Support\Str;
 
 use function Halogen\Form\field;
@@ -73,6 +76,21 @@ return [
         DateTimePicker::make($product->sale_ends_at)
             ->hiddenWhen(field($product->sale_price)->blank()),
         // #endregion forms/expressions/hidden-when
+    ]),
+    'forms/expressions/5' => Form::make([
+        // #region forms/expressions/5
+        Select::enum($product->status),
+        Group::make()
+            ->visibleWhen(field($product->status)->eq(ProductStatus::Active))
+            ->schema([
+                TextInput::make($product->stock)->required()->minValue(0),
+                Toggle::make($product->featured),
+            ]),
+        Callout::make('Running low')
+            ->description('Reorder before the last units are sold.')
+            ->status(Status::Warning)
+            ->visibleWhen(field($product->stock)->lt(10)),
+        // #endregion forms/expressions/5
     ]),
     'forms/expressions/7' => Form::make([
         // #region forms/expressions/7

@@ -15,15 +15,29 @@ api:
 
 ## Introduction
 
-Not every page is a list of records. A page may hold a form, a table or a report, such as the settings of a store. You build it from the same fields, tables and widgets as a resource, so you don't write any frontend code.
+Not every page is a list of records. :rust[A page may hold a form, a table or a report, such as the settings of a store.]:go[A page may hold a form, a table or a report, such as the settings of a store.]:php[A page may hold a form of its own, such as the settings of a store.] :rust[You build it from the same fields, tables and widgets as a resource, so]:go[You build it from the same fields, tables and widgets as a resource, so]:php[You build it from the same fields as a resource, so] you don't write any frontend code.
 
 This command creates a page with a form:
 
+:::rust
 ```bash
 laravel make:halogen-page Settings --form
 ```
+:::
 
-If the page only shows values, use `--read-only` instead of `--form`. To create it in another panel, add :rust[`--panel Warehouse`]:go[`--dir warehouse`].
+:::go
+```bash
+laravel make:halogen-page Settings --form
+```
+:::
+
+:::php
+```bash
+php artisan make:halogen-page Settings --form
+```
+:::
+
+If the page only shows values, use `--read-only` instead of `--form`. To create it in another panel, add :rust[`--panel Warehouse`]:go[`--dir warehouse`]:php[`--panel=warehouse`].
 
 In our store, everyone on the team may read the settings, and admins may change them:
 
@@ -31,13 +45,23 @@ In our store, everyone on the team may read the settings, and admins may change 
 
 ::include[../../go/examples/shop/admin/settings.go#panels/pages/1]{meta='title="admin/settings.go"'}
 
-Register the page on the panel with :rust[`page`]:go[`Pages`]. It gets an address and an item in the sidebar, both named after the page.
+::include[../../php/examples/shop/docs/app/CustomPages/Settings/SettingsPage.php#panels/pages/1]{meta='title="app/Admin/Pages/SettingsPage.php"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Settings/StoreSettings.php#panels/pages/1]{meta='title="app/Admin/Pages/StoreSettings.php"'}
+
+::::php
+The abilities belong to your [policies and gates](../users/policies.md). The page asks for `view-panel`, which opens the panel, and a save asks for `change-settings`. Define the second one in your own provider:
+
+::include[../../php/examples/shop/docs/app/CustomPages/Settings/AppServiceProvider.php#panels/pages/1]{meta='title="app/Providers/AppServiceProvider.php"'}
+::::
+
+Register the page on the panel with :rust[`page`]:go[`Pages`]:php[`pages`]. It gets an address and an item in the sidebar, both named after the page.
 
 If you need something that fields can't do, such as scanning parcels, you may [draw the page yourself](#custom-pages).
 
 ## Building the form [#schema-pages]
 
-The form belongs to a struct of your own, with one member for each field. The page works in three steps:
+The form belongs to a :rust[struct]:go[struct]:php[class] of your own, with one :rust[member]:go[member]:php[constructor parameter] for each field. The page works in three steps:
 
 :::rust
 1. `components` lists the fields. You may use every [field and layout](../forms/index.md) that a resource has.
@@ -51,9 +75,15 @@ The form belongs to a struct of your own, with one member for each field. The pa
 3. `SubmitFunc` receives the values once they are valid, and saves them.
 :::
 
-Without :rust[`submit`]:go[`SubmitFunc`], the form is read-only and has no button.
+:::php
+1. `form` lists the fields. You may use every [field and layout](../forms/index.md) that a resource has, except a [file upload](../forms/file-upload.md).
+2. `mount` returns the values that the form starts with. Without it, the fields start with their defaults.
+3. `submit` receives the values once they are valid, and saves them in a database transaction.
+:::
 
-After a save, the user sees "Saved." and stays on the page. You may show another message by returning :rust[an [action result](../actions/results-and-undo.md)]:go[a [notification](notifications.md)]. If you return an error that is meant for the user, such as a `409` with a message, they see that message and keep what they typed.
+Without :rust[`submit`]:go[`SubmitFunc`]:php[`submit`], the form is read-only and has no button. :php[Such a page extends `Page` instead of `FormPage`.]
+
+After a save, the user sees "Saved." and stays on the page. You may show another message by returning :rust[an [action result](../actions/results-and-undo.md)]:go[a [notification](notifications.md)]:php[a `Notification`]. If you :rust[return]:go[return]:php[throw] an error that is meant for the user, such as a `409` with a message, they see that message and keep what they typed.
 
 ### Leading to another page after a save
 
@@ -65,41 +95,57 @@ You may send the user to another page once they have saved. :rust[Add `redirect`
 
 ### Choosing related records and checking unique values
 
-A page isn't tied to a model, so Halogen can't guess which table a field belongs to. For a value that must be unique, name the column using :rust[`unique_in`]:go[`UniqueIn`]. For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show:
+A page isn't tied to a model, so Halogen can't guess which table a field belongs to. For a value that must be unique, name the column using :rust[`unique_in`]:go[`UniqueIn`]:php[`uniqueIn`]. :rust[For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show]:go[For a [relationship select](../forms/relationship-select.md), name the relationship and the column to show]:php[To let the user choose a [related record](../forms/relationship-select.md), pass its model and the column to show to `Select::records`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/2]{meta='title="src/admin/pages/receive_stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/receive_stock.go#panels/pages/2]{meta='title="admin/receive_stock.go"'}
 
-The panel must have a resource for the related records, categories in this case. If only some rows count for the unique check, use :rust[`unique_in_where`]:go[`UniqueInWhere`].
+::include[../../php/examples/shop/docs/app/CustomPages/Receiving/Arrival.php#panels/pages/2]{meta='title="app/Admin/Pages/Arrival.php"'}
 
-You may search in such a select. You can't create or edit an option from it, or choose from a table, because :rust[`create_option_form`]:go[`CreateOptionForm`], :rust[`edit_option_form`]:go[`EditOptionForm`] and :rust[`table_select`]:go[`TableSelect`] only work in the form of a resource.
+::include[../../php/examples/shop/docs/app/CustomPages/Receiving/ReceiveStockPage.php#panels/pages/2]{meta='title="app/Admin/Pages/ReceiveStockPage.php"'}
+
+The panel must have a resource for the related records, categories in this case. If only some rows count for the unique check, use :rust[`unique_in_where`]:go[`UniqueInWhere`]:php[`uniqueInWhere`].
+
+You may search in such a select. You can't create or edit an option from it, or choose from a table, because :rust[`create_option_form`]:go[`CreateOptionForm`]:php[`createOptionForm`], :rust[`edit_option_form`]:go[`EditOptionForm`]:php[`editOptionForm`] and :rust[`table_select`]:go[`TableSelect`]:php[`tableSelect`] only work in the form of a resource.
 
 ## Choosing who may open and save [#access]
 
-The access rule :rust[in `policy`]:go[you pass to `NewPage`] decides who may open the page. Users it refuses don't see the item in the sidebar, and get a `403` response if they open the address.
+The access rule :rust[in `policy`]:go[you pass to `NewPage`]:php[that `ability` names] decides who may open the page. Users it refuses don't see the item in the sidebar, and get a `403` response if they open the address.
 
-By default, everyone who may open the page may also save it. To limit that, use :rust[`authorize_submit`]:go[`SubmitFor`], as the settings page above does. Other users then see the values without being able to change them, with your message above the form. Halogen checks the rule again when the form is sent.
+By default, everyone who may open the page may also save it. To limit that, use :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`], as the settings page above does. Other users then see the values without being able to change them, with your message above the form. Halogen checks the rule again when the form is sent.
 
 :::go
 Halogen names the access rule after your function when it [lists the panel's abilities](../users/authorization.md). You may give it another name with `AccessAbility`.
+:::
+
+:::php
+If a policy holds the ability, name its model in `abilityModel`. The page that receives stock does this: it asks the policy of `Product` for `create`.
 :::
 
 ## Saving safely
 
 ### Noticing changes by someone else
 
-Two admins may have the settings open at the same time. By default, the last one to save wins. To avoid that, return a value that changes with every save from :rust[`version`]:go[`VersionFunc`], such as the time of the last update:
+Two admins may have the settings open at the same time. By default, the last one to save wins. To avoid that, return a value that changes with every save from :rust[`version`]:go[`VersionFunc`]:php[`version`], such as the time of the last update:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/settings-version]{meta='title="src/admin/pages/settings.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/version.go#panels/pages/settings-version]{meta='title="admin/settings.go"'}
 
+::include[../../php/examples/shop/docs/app/CustomPages/Version/SettingsPage.php#panels/pages/settings-version]{meta='title="app/Admin/Pages/SettingsPage.php"'}
+
 If someone else saved in the meantime, Halogen writes nothing. The form takes over the other person's changes and asks the user to choose where both changed the same field.
 
 Halogen reads the version again inside a database transaction. Lock the row there, as this example does, so that a second save waits for the first. The form sends the version under the name `version`, so you can't have a field with that name.
 
+:::rust
 If you want every save on the panel to run in a transaction, turn on [database transactions](../reference/panel-methods.md).
+:::
+
+:::go
+If you want every save on the panel to run in a transaction, turn on [database transactions](../reference/panel-methods.md).
+:::
 
 ### Keeping loading and saving together
 
@@ -111,21 +157,51 @@ Our store takes payments with a secret key, so the database keeps it encrypted:
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/models/setting.go#panels/pages/gateway-key-column]{meta='title="models/setting.go"'}
 
-A store is a :rust[`PageStore`]:go[`halogen.PageStore`] with three methods:
+::include[../../php/examples/shop/docs/models/Setting.php#panels/pages/gateway-key-column]{meta='title="app/Models/Setting.php"'}
 
-- :rust[`mount`]:go[`Mount`] returns the values that the form starts with, or :rust[`None`]:go[`nil`] for the defaults.
-- :rust[`version`]:go[`Version`] returns a value that changes with every save. :rust[Leave it out]:go[Return an empty text] if the last save may win.
-- :rust[`save`]:go[`Save`] receives the valid values and writes them.
+::::php
+The store is a plain class. Laravel's container gives it to the page's constructor, so the page's `mount`, `version` and `submit` only call it:
 
-The page uses the store with :rust[`store`]:go[`Store`]:
+::include[../../php/examples/shop/docs/app/CustomPages/Store/StoreSettings.php#panels/pages/settings-store]{meta='title="app/Admin/Pages/StoreSettings.php"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Store/SettingsStore.php#panels/pages/settings-store]{meta='title="app/Admin/Pages/SettingsStore.php"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Store/SettingsPage.php#panels/pages/settings-store]{meta='title="app/Admin/Pages/SettingsPage.php"'}
+
+The page never loads the key, so the browser doesn't receive it. The field is empty when the form opens, and `save` keeps the current key when the field comes back empty.
+::::
+
+:::rust
+A store is a `PageStore` with three methods:
+
+- `mount` returns the values that the form starts with, or `None` for the defaults.
+- `version` returns a value that changes with every save. Leave it out if the last save may win.
+- `save` receives the valid values and writes them.
+
+The page uses the store with `store`:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/settings-store]{meta='title="src/admin/pages/settings.rs"'}
 
+A `Secret` is never sent to the browser. The field is empty when the form opens, and leaving it empty keeps the current key. Call `expose` only where you write the value.
+
+A page with a store can't have its own `mount`, `version` or `submit`.
+:::
+
+:::go
+A store is a `halogen.PageStore` with three methods:
+
+- `Mount` returns the values that the form starts with, or `nil` for the defaults.
+- `Version` returns a value that changes with every save. Return an empty text if the last save may win.
+- `Save` receives the valid values and writes them.
+
+The page uses the store with `Store`:
+
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/store/settings.go#panels/pages/settings-store]{meta='title="admin/settings.go"'}
 
-A :rust[`Secret`]:go[`form.Secret`] is never sent to the browser. The field is empty when the form opens, and leaving it empty keeps the current key. Call :rust[`expose`]:go[`Expose`] only where you write the value.
+A `form.Secret` is never sent to the browser. The field is empty when the form opens, and leaving it empty keeps the current key. Call `Expose` only where you write the value.
 
-A page with a store can't have its own :rust[`mount`]:go[`MountFunc`], :rust[`version`]:go[`VersionFunc`] or :rust[`submit`]:go[`SubmitFunc`].
+A page with a store can't have its own `MountFunc`, `VersionFunc` or `SubmitFunc`.
+:::
 
 ## Adding a table [#tables]
 
@@ -155,25 +231,31 @@ You may show [widgets](../widgets/index.md) above and below the content using :r
 
 ## Adding buttons to the header
 
-You may put [actions](../actions/index.md) beside the title using :rust[`header_actions`]:go[`HeaderActions`]. An action has its own access rule. Here, only admins may clear the cache, and they confirm it first:
+You may put [actions](../actions/index.md) beside the title using :rust[`header_actions`]:go[`HeaderActions`]:php[`headerActions`]. An action has its own access rule. Here, only admins may clear the cache, and they confirm it first:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/6]{meta='title="src/admin/pages/settings.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/settings.go#panels/pages/6]{meta='title="admin/settings.go"'}
 
+::include[../../php/examples/shop/docs/app/CustomPages/Header/SettingsPage.php#panels/pages/6]{meta='title="app/Admin/Pages/SettingsPage.php"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Header/ClearCache.php#panels/pages/6]{meta='title="app/Admin/Pages/ClearCache.php"'}
+
 ## Changing the texts
 
-Three texts of the page may depend on the user and on the loaded values:
+Three texts of the page may depend on the user and on the :rust[loaded]:go[loaded]:php[saved] values:
 
-- :rust[`heading`]:go[`HeadingFunc`] replaces the title at the top of the page, which is otherwise the page's title.
-- :rust[`subheading`]:go[`SubheadingFunc`] adds a line below it.
-- :rust[`submit_label`]:go[`SubmitLabelFunc`] changes the button, which otherwise says "Save changes".
+- :rust[`heading`]:go[`HeadingFunc`]:php[`title`] :rust[replaces the title at the top of the page, which is otherwise the page's title.]:go[replaces the title at the top of the page, which is otherwise the page's title.]:php[sets the title, which is otherwise the page's name. The sidebar item shows it too, unless you set `navigationLabel`.]
+- :rust[`subheading`]:go[`SubheadingFunc`]:php[`subheading`] adds a line below it.
+- :rust[`submit_label`]:go[`SubmitLabelFunc`]:php[`submitLabel`] changes the button, which otherwise says "Save changes".
 
 In this example, the title has the name of the store, and staff see whom to ask:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/7]{meta='title="src/admin/pages/settings.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/wording.go#panels/pages/7]{meta='title="admin/settings.go"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Texts/SettingsPage.php#panels/pages/7]{meta='title="app/Admin/Pages/SettingsPage.php"'}
 
 :::go
 If a text is always the same, use `Subheading` and `SubmitLabel` instead.
@@ -187,6 +269,8 @@ You may set where the page lives and how its sidebar item looks:
 
 ::include[../../go/examples/shop/docs/panels/pages/schema-pages/admin/placement.go#panels/pages/page-options]{meta='title="admin/settings.go"'}
 
+::include[../../php/examples/shop/docs/app/CustomPages/Placement/SettingsPage.php#panels/pages/page-options]{meta='title="app/Admin/Pages/SettingsPage.php"'}
+
 These options work as they do for a resource. The [navigation page](navigation.md) explains groups, [clusters](navigation.md#clusters), counts and hiding an item. The [appearance page](appearance.md#layout) explains widths.
 
 :::rust
@@ -197,19 +281,47 @@ A count on the item comes from `navigation_badge`. A page may also have a `navig
 A count on the item comes from `NavigationBadgeFunc`. If the page belongs to a plugin, `Placement` puts it where the application chose.
 :::
 
-If your panel keeps an [activity log](../resources/activity-log.md), it records each save that changes a field. The :rust[`without_activity_log`]:go[`WithoutActivityLog`] option leaves the page out.
+:::php
+A count on the item comes from [`navigationBadge`](navigation.md#showing-a-count). A page may also have a `navigationParentItem` and a `navigationActiveIcon`.
+:::
 
-If your panel is for paying tenants, :rust[`requires_tenant_subscription`]:go[`RequiresTenantSubscription`] keeps the page for those with a [subscription](../users/tenant-domains-and-billing.md). :rust[Set it to `false`]:go[Use `WithoutTenantSubscription`] to open a page to everyone in a panel that requires one.
+:::rust
+If your panel keeps an [activity log](../resources/activity-log.md), it records each save that changes a field. The `without_activity_log` option leaves the page out.
+
+If your panel is for paying tenants, `requires_tenant_subscription` keeps the page for those with a [subscription](../users/tenant-domains-and-billing.md). Set it to `false` to open a page to everyone in a panel that requires one.
 
 Your team may also [discuss a page](collaboration.md#discussions).
+:::
+
+:::go
+If your panel keeps an [activity log](../resources/activity-log.md), it records each save that changes a field. The `WithoutActivityLog` option leaves the page out.
+
+If your panel is for paying tenants, `RequiresTenantSubscription` keeps the page for those with a [subscription](../users/tenant-domains-and-billing.md). Use `WithoutTenantSubscription` to open a page to everyone in a panel that requires one.
+
+Your team may also [discuss a page](collaboration.md#discussions).
+:::
 
 ## Drawing the page yourself [#custom-pages]
 
 When fields aren't enough, you may write the page as a component of your own. The server still decides who may open it and what data it receives. This command creates both parts:
 
+:::rust
 ```bash
 laravel make:halogen-page ScanToShip --custom
 ```
+:::
+
+:::go
+```bash
+laravel make:halogen-page ScanToShip --custom
+```
+:::
+
+:::php
+```bash
+php artisan make:halogen-page ScanToShip --custom
+```
+:::
 
 With `--element`, you get a [custom element](../customization/custom-elements.md) instead of a React component.
 
@@ -219,12 +331,20 @@ In this example, a packer scans a parcel and the page ships the order:
 
 ::include[../../go/examples/shop/docs/panels/pages/custom-pages/admin/scan_to_ship.go#panels/pages/custom-pages-1]{meta='title="admin/scan_to_ship.go"'}
 
+::include[../../php/examples/shop/docs/app/CustomPages/Scan/ScanToShipPage.php#panels/pages/custom-pages-1]{meta='title="app/Admin/Pages/ScanToShipPage.php"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Scan/ShipScanned.php#panels/pages/custom-pages-1]{meta='title="app/Http/Controllers/ShipScanned.php"'}
+
 :::rust
 The page has an address and a title, which come from `PanelPage`. `CustomPage` adds the name of the component, the access rule and `props`, the data that the component receives. Register it with `custom_page`.
 :::
 
 :::go
 The definition gives the address, the title, the name of the component, the access rule and `Props`, the data that the component receives. Pass it to `NewCustomPage` and register the result with `CustomPages`.
+:::
+
+:::php
+The page has a component, an access rule and `props`, the data that the component receives. Its address and title come from its name, like those of any page. Register it with `pages`.
 :::
 
 The sidebar options are the ones above.
@@ -237,35 +357,77 @@ You set them as constants and methods of `PanelPage`. `CustomPage` has the width
 You set them on the value that `NewCustomPage` returns, which also has `Title`, `Cluster`, `Placement`, `MaxContentWidth` and `HeaderActions`. For a page that needs a paying tenant, use `RequiresTenantSubscription`, or `WithoutTenantSubscription` for an exception.
 :::
 
+:::php
+A page you draw also has `maxContentWidth`, `navigationBadge` and `headerActions`.
+:::
+
 ### Answering the component
 
-A handler answers what the component sends. In the example above, `ShipScanned` is one. Its :rust[`handle`]:go[`Handle`] method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with :rust[`handlers.add` inside the page's `handlers`]:go[`Handler`].
+:::rust
+A handler answers what the component sends. In the example above, `ShipScanned` is one. Its `handle` method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with `handlers.add` inside the page's `handlers`.
 
 The handler's name is part of its address, so this one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words, and use it once on the page. You can't use `actions`, because the header actions have that address.
 
 Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`.
 
-A handler may also have an :rust[`authorize`]:go[`Authorize`] method, for users who may open the page but not run this handler.
+A handler may also have an `authorize` method, for users who may open the page but not run this handler.
+:::
+
+:::go
+A handler answers what the component sends. In the example above, `ShipScanned` is one. Its `Handle` method receives the user and the input, and what it returns goes back to the component as JSON. You add it to the page with `Handler`.
+
+The handler's name is part of its address, so this one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words, and use it once on the page. You can't use `actions`, because the header actions have that address.
+
+Halogen checks that the user may open the page before the handler runs. If the input isn't valid, it answers with a `422`.
+
+A handler may also have an `Authorize` method, for users who may open the page but not run this handler.
+:::
+
+:::php
+A handler answers what the component sends. In the example above, `ShipScanned` is one. It is a controller with an `__invoke` method, so it receives the request and returns a response like any other in your application. You add it to the page in `handlers`, under the name it has in the address.
+
+This one is at `/admin/scan-to-ship/ship`. Write the name in lowercase, with hyphens between words. You can't use `actions`, because the header actions have that address.
+
+Halogen checks that the user may open the page before the handler runs. Validate the input yourself, as this one does. If the input isn't valid, Laravel answers with a `422`.
+:::
 
 :::warning
 Halogen doesn't know which record your handler changes. Find the record within the user's scope and check the policy before you write, as this example does.
 :::
 
-Send the handler's address to the component as part of its data. You get it from :rust[the handler's `url`]:go[`halogen.HandlerURL`].
+:::rust
+Send the handler's address to the component as part of its data. You get it from the handler's `url`.
+:::
+
+:::go
+Send the handler's address to the component as part of its data. You get it from `halogen.HandlerURL`.
+:::
+
+:::php
+Send the handler's address to the component as part of its data. You get it from the page's `handlerUrl` method.
+:::
 
 ### Reading the address
 
-You may read values from the query string, such as a period to report on. Declare them as a type:
+You may read values from the query string, such as a period to report on. :rust[Declare them as a type:]:go[Declare them as a type:]:php[Your `props` method receives the request, so read them there. Keep the values within limits, since anyone can edit an address:]
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/scan-query]{meta='title="src/admin/pages/scan_to_ship.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/custom-pages/query/scan_to_ship.go#panels/pages/scan-query]{meta='title="admin/scan_to_ship.go"'}
 
-Then receive it in :rust[`props`]:go[`Props`]. Keep the values within limits, since anyone can edit an address:
+:::rust
+Then receive it in `props`. Keep the values within limits, since anyone can edit an address:
+:::
+
+:::go
+Then receive it in `Props`. Keep the values within limits, since anyone can edit an address:
+:::
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/custom-pages-2]{meta='title="src/admin/pages/scan_to_ship.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/custom-pages/query/scan_to_ship.go#panels/pages/custom-pages-2]{meta='title="admin/scan_to_ship.go"'}
+
+::include[../../php/examples/shop/docs/app/CustomPages/Query/ScanToShipPage.php#panels/pages/custom-pages-2]{meta='title="app/Admin/Pages/ScanToShipPage.php"'}
 
 ### Writing the component [#draw-a-custom-page]
 
@@ -277,13 +439,15 @@ import { registerHalogenPage } from '@halogenhq/core/registry';
 registerHalogenPage('ScanToShip', () => import('./pages/scan-to-ship'));
 ```
 
-The panel also has to know which file holds the component. Name it once, using the :rust[`pages`]:go[`Pages`] method of an asset module:
+The panel also has to know which file holds the component. Name it once, using the :rust[`pages`]:go[`Pages`]:php[`pages`] method of an asset module:
 
 ::include[../../rust/examples/shop/docs/panels/src/pages.rs#panels/pages/asset-module]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/pages/custom-pages/admin/panel.go#panels/pages/asset-module]{meta='title="admin/panel.go"'}
 
-If no asset module names the component, the application doesn't start.
+::include[../../php/examples/shop/docs/app/CustomPages/AdminPanelProvider.php#panels/pages/asset-module]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+If no asset module names the component, the :rust[application]:go[application]:php[panel] doesn't start.
 
 The component finds your data under `props`. This one lists the orders that were shipped. To ship another, it would send the number to `props.shipUrl`:
 
@@ -312,38 +476,38 @@ Halogen draws the sidebar, the title and the header actions around your componen
 
 ## Available methods
 
-These belong to a page made of fields, tables and widgets:
+These belong to a page made of :rust[fields, tables and widgets]:go[fields, tables and widgets]:php[fields]:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Page | `#[halogen::page]`, `policy` | `NewPage`, `AccessAbility` | Declare the page and who may open it. |
-| Form | `components` | `Form` | List the fields. |
-| Loading | `mount` | `MountFunc` | Return the values to start with. |
-| Saving | `submit`, `authorize_submit` | `SubmitFunc`, `SubmitFor` | Save the values, and decide who may. |
-| After a save | `redirect` | `RedirectFunc` | Lead to another page. |
-| Conflicts | `version` | `VersionFunc` | Notice a save by someone else. |
-| Store | `store` | `Store` | Load, check and save in one place. |
-| Table | `table`, `PageTable::resource`, `PageTable::source` | `Table`, or a table widget in `FooterWidgets` | Show rows below the form. |
-| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | Show widgets around the content. |
-| Actions | `header_actions` | `HeaderActions` | Add buttons beside the title. |
-| Texts | `heading`, `subheading`, `submit_label` | `HeadingFunc`, `Subheading`, `SubheadingFunc`, `SubmitLabel`, `SubmitLabelFunc` | Change the title, the line below it and the button. |
-| Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | Set the path and the name. |
-| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | Arrange the [sidebar item](navigation.md). |
-| Width | `max_content_width` | `MaxContentWidth` | Limit the width of the content. |
-| Activity log | `without_activity_log` | `WithoutActivityLog` | Leave the page out. |
-| Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Require one, or make an exception. |
-| Discussion | `discussions`, `moderate_discussion` | `Discussions`, `ModerateDiscussionFor` | Let users [discuss the page](collaboration.md#discussions). |
-| Links | `url`, `url_in` | `URL`, `URLIn` | Link to the page. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Page | `#[halogen::page]`, `policy` | `NewPage`, `AccessAbility` | `FormPage`, `Page`, `ability`, `abilityModel` | Declare the page and who may open it. |
+| Form | `components` | `Form` | `form` | List the fields. |
+| Loading | `mount` | `MountFunc` | `mount` | Return the values to start with. |
+| Saving | `submit`, `authorize_submit` | `SubmitFunc`, `SubmitFor` | `submit`, `submitAbility` | Save the values, and decide who may. |
+| After a save | `redirect` | `RedirectFunc` | | Lead to another page. |
+| Conflicts | `version` | `VersionFunc` | `version` | Notice a save by someone else. |
+| Store | `store` | `Store` | | Load, check and save in one place. |
+| Table | `table`, `PageTable::resource`, `PageTable::source` | `Table`, or a table widget in `FooterWidgets` | | Show rows below the form. |
+| Widgets | `header_widgets`, `footer_widgets` | `HeaderWidgets`, `FooterWidgets` | | Show widgets around the content. |
+| Actions | `header_actions` | `HeaderActions` | `headerActions` | Add buttons beside the title. |
+| Texts | `heading`, `subheading`, `submit_label` | `HeadingFunc`, `Subheading`, `SubheadingFunc`, `SubmitLabel`, `SubmitLabelFunc` | `title`, `subheading`, `submitLabel` | Change the title, the line below it and the button. |
+| Address | `slug`, `title`, `cluster` | `Slug`, `Cluster` | `slug`, `title`, `cluster` | Set the path and the name. |
+| Item | `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation_badge`, `navigation_parent_item`, `navigation_active_icon`, `navigation = false` | `NavigationLabel`, `NavigationIcon`, `NavigationGroup`, `NavigationSort`, `NavigationBadgeFunc`, `WithoutNavigation`, `Placement` | `navigationLabel`, `navigationIcon`, `navigationGroup`, `navigationSort`, `navigationBadge`, `navigationParentItem`, `navigationActiveIcon`, `hasNavigation` | Arrange the [sidebar item](navigation.md). |
+| Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
+| Activity log | `without_activity_log` | `WithoutActivityLog` | | Leave the page out. |
+| Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | | Require one, or make an exception. |
+| Discussion | `discussions`, `moderate_discussion` | `Discussions`, `ModerateDiscussionFor` | | Let users [discuss the page](collaboration.md#discussions). |
+| Links | `url`, `url_in` | `URL`, `URLIn` | `url` | Link to the page. |
 
 These belong to a page you draw yourself:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Component | `COMPONENT` | `Component` | Name the component to draw. |
-| Access | `authorize` | `Authorize` | Decide who may open the page. |
-| Data | `props`, `Query` | `Props` | Return the component's data. |
-| Handlers | `handlers`, `add`, `handle` | `Handler`, `Handle` | Answer the component's requests. |
-| Handler links | `url`, `url_in` | `HandlerURL` | Return a handler's address. |
-| Header and width | `header_actions`, `MAX_CONTENT_WIDTH` | `HeaderActions`, `MaxContentWidth` | Add buttons beside the title and limit the width. |
-| Subscription | `REQUIRES_TENANT_SUBSCRIPTION` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | Require one, or make an exception. |
-| Asset module | `pages` | `Pages` | Name the components that a file holds. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Component | `COMPONENT` | `Component` | `component` | Name the component to draw. |
+| Access | `authorize` | `Authorize` | `ability`, `abilityModel` | Decide who may open the page. |
+| Data | `props`, `Query` | `Props` | `props` | Return the component's data. |
+| Handlers | `handlers`, `add`, `handle` | `Handler`, `Handle` | `handlers` | Answer the component's requests. |
+| Handler links | `url`, `url_in` | `HandlerURL` | `handlerUrl` | Return a handler's address. |
+| Header and width | `header_actions`, `MAX_CONTENT_WIDTH` | `HeaderActions`, `MaxContentWidth` | `headerActions`, `maxContentWidth` | Add buttons beside the title and limit the width. |
+| Subscription | `REQUIRES_TENANT_SUBSCRIPTION` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | | Require one, or make an exception. |
+| Asset module | `pages` | `Pages` | `pages` | Name the components that a file holds. |

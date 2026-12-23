@@ -197,7 +197,19 @@ final class Dialect
         if ($isDescending === ($engine === 'pgsql')) {
             $query->orderBy(new Sql("{$sql} is null"))->getQuery()->addBinding($bindings, 'order');
         }
-        $query->orderBy(new Sql($engine === 'sqlite' ? "{$sql} collate nocase" : $sql), $direction)->getQuery()->addBinding($bindings, 'order');
+        $query->orderBy(new Sql(self::caseless($query, $sql)), $direction)->getQuery()->addBinding($bindings, 'order');
+    }
+
+    /**
+     * A value to order by, whose case the collation of the other engines leaves aside itself.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function caseless(Builder $query, string $sql): string
+    {
+        return self::engine($query) === 'sqlite' ? "{$sql} collate nocase" : $sql;
     }
 
     /**

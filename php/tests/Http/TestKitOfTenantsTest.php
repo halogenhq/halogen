@@ -53,8 +53,10 @@ it('attaches with the values of the join row', function () {
     $tag = Tag::query()->create(['publication_id' => $forge->id, 'name' => 'Rust']);
     $manager = $this->panel('newsroom', $forge)->resource(SeriesResource::class)->relationManager(SeriesTags::class, $alpha);
 
+    $manager->formState('name', ['name' => '#Rust'])->assertOk()->assertJsonPath('state.name', 'Rust');
     $manager->attach([$tag])->assertInvalid('source');
     $manager->attach([$tag], ['source' => 'desk'])->assertSaved();
+    $manager->formState('name', ['name' => '#Rust'], $tag)->assertOk()->assertJsonPath('state.name', 'Rust');
     expect($alpha->tags()->withPivot('source')->firstOrFail()->pivot->source)->toBe('desk');
 });
 

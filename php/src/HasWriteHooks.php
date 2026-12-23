@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Illuminate\Database\Eloquent\Model;
+use SensitiveParameter;
 
 /** @template TModel of Model */
 trait HasWriteHooks
@@ -51,6 +52,20 @@ trait HasWriteHooks
      */
     public function beforeCreate(Model $record): void {}
 
+    /**
+     * Saves the new record. Another record may take its place, such as the tag of the same name. The panel links it as it
+     * would the new one, and refuses one of another tenant.
+     *
+     * @param  TModel  $record
+     * @return TModel
+     */
+    public function createRecord(Model $record): Model
+    {
+        $record->saveOrFail();
+
+        return $record;
+    }
+
     /** @param TModel $record */
     public function afterCreate(Model $record): void {}
 
@@ -65,6 +80,15 @@ trait HasWriteHooks
 
     /** @param list<TModel> $records */
     public function afterReorder(array $records): void {}
+
+    /**
+     * Runs after `afterCreate()` and `afterSave()` with the valid values that no column holds, as in
+     * `$order->input('send_confirmation')`. `$record->wasRecentlyCreated` tells a create.
+     *
+     * @param  TModel  $record
+     * @param  array<string, mixed>  $inputs
+     */
+    public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void {}
 
     /** @param TModel $record */
     public function beforeDelete(Model $record): void {}

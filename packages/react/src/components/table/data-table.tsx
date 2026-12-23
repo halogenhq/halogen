@@ -9,6 +9,7 @@ import {
     shownTab,
     shownView,
 } from '@halogenhq/core/table';
+import { announce } from '@ui-sdk/core';
 import { memo, useMemo, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
@@ -37,6 +38,7 @@ import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';
 import { ListToolbar } from '@/components/table/list-toolbar';
+import { isSelecting, SelectionStrip } from '@/components/table/selection-strip';
 import { useListTable } from '@/components/table/use-list-table';
 import { useRowExpansion } from '@/components/table/use-row-expansion';
 import { useRowTarget } from '@/components/table/use-row-target';
@@ -48,7 +50,8 @@ import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
 import { useKept } from '@/hooks/use-kept';
 import { useListSession } from '@/hooks/use-list-session';
-import { useSelection } from '@/hooks/use-selection';
+import { useClearOnEscape, useSelection } from '@/hooks/use-selection';
+import { useSlot } from '@/hooks/use-slot';
 import { useSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -274,6 +277,25 @@ export function ListTable({
 
     // A table without its toolbar keeps the query that it came with, so its empty state offers no Reset.
     const toolbar = !embedded?.withoutToolbar;
+    const slot = useSlot();
+    const bar =
+        toolbar && !reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable)
+            ? slot
+            : undefined;
+    const focusCaption = () => elements.tableElement.current?.caption?.focus();
+    // The focus stays where it is, but in the bar, which goes with the selection.
+    const clearSelection = (fromBar: boolean) => {
+        if (!isSelecting(selection.getSnapshot())) return;
+        selection.clear();
+        announce(t('table.selection.cleared'));
+        if (!fromBar) return;
+        const checkbox = list.current?.querySelector<HTMLElement>('[data-select-page]');
+        if (checkbox) checkbox.focus();
+        else focusCaption();
+    };
+    useClearOnEscape(list, !!bar && !board && !calendar, () =>
+        clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)),
+    );
     const narrowed =
         toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
     const { tabs } = resource.table;
@@ -335,6 +357,7 @@ export function ListTable({
             linkColumn={linkColumns[0]}
             loading={loading}
             tableRef={elements.tableElement}
+            bar={bar}
             stateOf={stateOf}
             rowIndexes={rowIndexes}
             groupProps={groupProps}
@@ -392,11 +415,29 @@ export function ListTable({
             />
         </Suspense>
     );
-    const content = infinite ? (
+    const body = infinite ? (
         <DataTableScroll props={RECORD_PROPS}>{rowsBody}</DataTableScroll>
     ) : (
         calendarBody || boardBody || rowsBody
     );
+    const content =
+        toolbar && (cards || calendar) ? (
+            <>
+                <SelectionStrip
+                    selection={selection}
+                    bar={bar}
+                    selectPage={
+                        cards && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
+                            <SelectPageCheckbox />
+                        ) : undefined
+                    }
+                    sticky={!embedded?.choosing}
+                />
+                {body}
+            </>
+        ) : (
+            body
+        );
 
     // An embedded table shows the content locale of the page that embeds it.
     const locales = embedded ? undefined : resource.table.locales;
@@ -425,14 +466,9 @@ export function ListTable({
                     runner={listRunner}
                     toolbarStates={toolbarStates}
                     bulkActions={bulkActions}
-                    onDeselected={() => elements.tableElement.current?.caption?.focus()}
-                    selectPage={
-                        cards && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
-                            <RowsContext value={rowsContext}>
-                                <SelectPageCheckbox />
-                            </RowsContext>
-                        ) : undefined
-                    }
+                    bar={bar}
+                    onClear={() => clearSelection(true)}
+                    onDeselected={focusCaption}
                     reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
                     filters={listed.props}
                     beside={beside}

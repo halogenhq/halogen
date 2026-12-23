@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\ProductStatus;
+use Database\Factories\ProductFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -17,6 +19,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 final class Product extends Model
 {
+    /** @use HasFactory<ProductFactory> */
+    use HasFactory;
+
     public function getRouteKeyName(): string
     {
         return 'slug';
@@ -28,10 +33,10 @@ final class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
-    /** @return BelongsToMany<Tag, $this> */
+    /** @return BelongsToMany<Tag, $this, ProductTag> */
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(Tag::class)->withPivot('curated');
+        return $this->belongsToMany(Tag::class)->using(ProductTag::class)->withPivot('curated');
     }
 
     /** @return HasMany<OrderItem, $this> */

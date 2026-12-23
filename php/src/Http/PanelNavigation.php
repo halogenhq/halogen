@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Action\BoundAction;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Cluster;
 use Halogen\HasNavigationBadge;
 use Halogen\I18n\Words;
@@ -21,12 +22,15 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Breadcrumb;
+use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\MenuItem as MenuItemSchema;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\NavigationGroup as Group;
 use Halogen\Schema\SubNavigationItem;
 use Halogen\Schema\UserMenu;
+use Halogen\Support\RecordKey;
+use Halogen\Table\Lens;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -46,6 +50,8 @@ final readonly class PanelNavigation
         private ResourceAccess $access,
         private ResourceActions $actions,
         private ActionSchema $actionSchema,
+        private RecordValues $values,
+        private LivePages $live,
     ) {}
 
     /** @return list<Group> */
@@ -108,17 +114,55 @@ final readonly class PanelNavigation
         }
         $entries = $this->inCluster($cluster);
         $active = $this->resources->url($resource, 'index');
+        $followed = array_filter($this->resources->all(), fn (Resource $member): bool => $member->cluster() === $cluster && LivePages::isCounted($member));
         $isBadged = array_any($entries, fn (NavigationEntry $entry): bool => $entry->badge !== null);
 
         return [
-            'subNavigation' => array_map(fn (NavigationEntry $entry): SubNavigationItem => new SubNavigationItem(
-                $entry->label,
-                $entry->url,
-                $entry->icon ?? Absent::Property,
-                $entry->url === $active ?: Absent::Property,
-            ), $entries),
-            ...($isBadged ? ['subNavigationBadges' => Inertia::defer(fn (): Map => new Map(NavigationEntry::badges($entries)))] : []),
+            'subNavigation' => array_merge([], ...array_map(fn (NavigationEntry $entry): array => [
+                new SubNavigationItem(
+                    $entry->label,
+                    $entry->url,
+                    $entry->icon ?? Absent::Property,
+                    $entry->url === $active ?: Absent::Property,
+                ),
+                ...($entry->target === null ? [] : $this->lenses($this->resources->get($entry->target), $active)),
+            ], $entries)),
+            ...($isBadged ? ['subNavigationBadges' => LivePages::live(Inertia::defer(fn (): Map => new Map(NavigationEntry::badges($entries))), $this->live->ofResources($followed))] : []),
         ];
+    }
+
+    /**
+     * The tabs of a list: its cluster's members with their lenses, or else itself and its own.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    public function listProps(Resource $resource): array
+    {
+        $props = $this->clusterProps($resource);
+        if ($props !== [] || $resource->resolveLenses() === []) {
+            return $props;
+        }
+        $active = $this->resources->url($resource, 'index');
+        $url = $this->resources->url($this->resources->get($resource::class), 'index');
+
+        return ['subNavigation' => [
+            new SubNavigationItem($resource->navigationLabel(), $url, $resource->navigationIcon() ?? Absent::Property, $url === $active ?: Absent::Property),
+            ...$this->lenses($resource, $active),
+        ]];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<SubNavigationItem>
+     */
+    private function lenses(Resource $resource, string $active): array
+    {
+        return array_map(function (Lens $lens) use ($resource, $active): SubNavigationItem {
+            $url = $this->resources->url($resource->through($lens), 'index');
+
+            return new SubNavigationItem($lens->shownLabel(), $url, $lens->icon ?? Absent::Property, $url === $active ?: Absent::Property);
+        }, $resource->resolveLenses());
     }
 
     /**
@@ -129,6 +173,20 @@ final readonly class PanelNavigation
      */
     public function breadcrumbs(Resource $resource): array
     {
+        $parents = $resource->parentResource();
+        $parent = $resource->parentRecord();
+        if ($parents !== null && $parent !== null) {
+            return [
+                ...$this->breadcrumbs($parents),
+                new Breadcrumb($parents->navigationLabel(), $this->resources->url($parents, 'index')),
+                new Breadcrumb($this->values->title($parents, $parent) ?? (string) RecordKey::of($parent->getRouteKey()), $this->resources->url($parents, 'show', $parent)),
+            ];
+        }
+        if ($resource->lens() !== null) {
+            $list = $this->resources->get($resource::class);
+
+            return [...$this->breadcrumbs($list), new Breadcrumb($list->navigationLabel(), $this->resources->url($list, 'index'))];
+        }
         $cluster = $resource->cluster();
 
         return $cluster === null ? [] : [new Breadcrumb(($made = Cluster::of($cluster))->breadcrumb(), $this->resources->clusterUrl($made))];
@@ -162,11 +220,28 @@ final readonly class PanelNavigation
             $menu->userMenu,
         )));
 
+        $profile = $this->profile();
+        if ($profile !== null) {
+            $groups[0] = [$profile, ...$groups[0] ?? []];
+        }
+
         return new UserMenu(
             groups: $groups === [] ? Absent::Property : $groups,
             iconNodes: IconDrawings::in($groups) ?? Absent::Property,
             position: $menu->userMenuPosition ?? Absent::Property,
         );
+    }
+
+    private function profile(): ?MenuItemSchema
+    {
+        $class = $this->panel->accounts->profile;
+        if ($class === null || ! $this->opens($class)) {
+            return null;
+        }
+        $page = $this->resources->get($class);
+        assert($page instanceof PageResource);
+
+        return new MenuItemSchema($page->page->navigationLabel(), icon: $page->page->navigationIcon() ?? Icon::User, url: $this->resources->url($page, 'index'));
     }
 
     /** @param \Halogen\Resource<Model>|null $page What the menu's actions run on. */
@@ -323,10 +398,13 @@ final readonly class PanelNavigation
         return $this->access->allows($this->resources->get($class), 'viewAny');
     }
 
-    /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. */
+    /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. A nested one is reached from its parent. */
     private function members(): array
     {
-        return array_map(PageResource::declared(...), [...$this->resources->all(), ...$this->resources->pages()]);
+        $resources = array_filter($this->resources->all(), fn (Resource $resource): bool => $resource->isPlaced());
+        $pages = array_diff_key($this->resources->pages(), [(string) $this->panel->accounts->profile => true]);
+
+        return array_map(PageResource::declared(...), [...$resources, ...$pages]);
     }
 
     private static function link(string|Closure|null $url, Authenticatable $user, string $label): ?string

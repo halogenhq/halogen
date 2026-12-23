@@ -58,6 +58,11 @@ trait TakesBoolean
         return $this->isAccepted && $this->isDeclined ? ['asks for both on and off: keep `accepted()` or `declined()`.'] : [];
     }
 
+    protected function read(string $text): ?bool
+    {
+        return filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    }
+
     protected function hasDefault(): bool
     {
         return true;

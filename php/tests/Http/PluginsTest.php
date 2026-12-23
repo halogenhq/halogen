@@ -1,0 +1,130 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\AssetModule;
+use Halogen\Colors;
+use Halogen\Http\AssetModules;
+use Halogen\InvalidDeclarations;
+use Halogen\Panel;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Halogen\Panels;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Plugins\CheckLinkPage;
+use Halogen\Tests\Fixtures\Plugins\Redirects;
+use Halogen\Tests\Fixtures\Plugins\WebsiteCluster;
+use Halogen\Tests\PluginTestCase;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+
+uses(PluginTestCase::class);
+
+/**
+ * @param  list<Redirects>  $plugins
+ * @param  (Closure(Panel): Panel)|null  $host
+ */
+function plugged(array $plugins, ?Closure $host = null): PanelDefinition
+{
+    $panel = Panel::make('plugged')->renderer(PlainRenderer::class)->accessFor('open-admin')->plugins($plugins);
+
+    return ($host === null ? $panel : $host($panel))->definition();
+}
+
+it('serves what a plugin brings behind the checks of the panel, where the application places it', function () {
+    get('/workshop/website/check-link')->assertRedirect('/workshop/login');
+    actingAs(user('reader'))->get('/workshop/website/check-link')->assertForbidden();
+});
+
+it('draws the page of a plugin', function () {
+    expect(actingAs(user('admin'))->get('/workshop/website/check-link')->assertOk()->inertiaPage()['component'] ?? null)->toBe('CheckLink');
+});
+
+it("gives a plugin's classes the object of their own panel", function () {
+    $other = plugged([new Redirects]);
+    app(Panels::class)->add($other);
+    PanelResources::build($other, app());
+    expect(app(CheckLinkPage::class)->cluster())->toBeNull();
+
+    PanelResources::build(app(Panels::class)->get('workshop'), app());
+    expect(app(CheckLinkPage::class)->cluster())->toBe(WebsiteCluster::class);
+
+    PanelResources::build(app(Panels::class)->get('admin'), app());
+    expect(app()->bound(Redirects::class))->toBeFalse();
+});
+
+it('refuses a plugin that another one, the panel or this Halogen cannot stand beside', function (Closure $boot, string $problem) {
+    expect($boot)->toThrow(InvalidDeclarations::class, $problem);
+})->with([
+    'twice' => [fn () => plugged([new Redirects, new Redirects]), 'plugins(): [redirects] is added twice. Add it once.'],
+    'no kebab case' => [fn () => plugged([new Redirects('../x')]), "the ID [../x] of Halogen\\Tests\\Fixtures\\Plugins\\Redirects isn't in kebab case"],
+    'a later schema' => [fn () => plugged([new Redirects(schema: 2)]), 'was built for version 2 of the schema, and this Halogen draws version 1. Update Halogen'],
+    'the way in' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accessFor('anyone'))]), 'plugins(): [redirects] sets accessFor(), which only the application may.'],
+    'the guard' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->guard('api'))]), 'sets guard(), which only the application may.'],
+    'account deletion' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accountDeletionFor('anyone'))]), 'sets accountDeletion(), which only the application may.'],
+    "the panel's colors, set after it" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->colors(Colors::make()))], fn (Panel $panel) => $panel->colors(Colors::make())), 'plugins(): [redirects] sets colors(), which the panel sets too. Keep one of them.'],
+    "another's name" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->brandName('One')), new Redirects('two', also: fn (Panel $panel) => $panel->brandName('Two'))]), 'plugins(): [two] sets brandName(), which [one] sets too. Keep one of them.'],
+]);
+
+it('lets a plugin set what the panel leaves, and the panel change its mind', function () {
+    $definition = plugged([new Redirects(also: fn (Panel $panel) => $panel->brandName('Redirects'))], fn (Panel $panel) => $panel->locale('en')->locale('vi'));
+
+    expect($definition->brandName)->toBe('Redirects')->and($definition->locale)->toBe('vi');
+});
+
+it("loads a plugin's module with the pages that show it, at its content's URL", function () {
+    $url = fn (string $file): string => "http://localhost/vendor/redirects/{$file}?id=".hash_file('xxh64', dirname(__DIR__)."/Fixtures/Plugins/dist/{$file}");
+    actingAs(user('admin'));
+    $list = get('/workshop/users')->assertOk();
+    $page = get('/workshop/website/check-link')->assertOk();
+
+    expect($list->inertiaProps('panel.assetModules'))->toBe([['url' => $url('redirects.js'), 'components' => ['LinkField'], 'pages' => ['CheckLink'], 'stylesheets' => [$url('redirects.css')]]])
+        ->and($list->getContent())->toContain('<meta name="halogen-module-stylesheets" content="">')
+        ->and(str_contains((string) $list->getContent(), 'href="http://localhost/vendor/redirects/'))->toBeFalse()
+        ->and($page->getContent())->toContain('<link rel="modulepreload" href="'.$url('redirects.js').'"', '<link rel="modulepreload" href="'.$url('assets/shared.js').'"', '<link rel="stylesheet" href="'.$url('redirects.css').'">');
+
+    preg_match('~<script type="importmap" nonce="[^"]+">(.+?)</script>~', (string) $page->getContent(), $map);
+    expect(((array) json_decode($map[1] ?? '', true))['imports'] ?? [])->toHaveKey('http://localhost/vendor/redirects/assets/shared.js', $url('assets/shared.js'));
+});
+
+it('serves the built files of a package, and nothing else of the disk', function () {
+    $hash = hash_file('xxh64', dirname(__DIR__).'/Fixtures/Plugins/dist/redirects.js');
+
+    expect(get("/vendor/redirects/redirects.js?id={$hash}")->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8')->headers->get('Cache-Control'))->toContain('immutable')
+        ->and(get('/vendor/redirects/redirects.js?id=other')->assertOk()->headers->get('Cache-Control'))->toContain('no-cache')
+        ->and(get('/vendor/soft/fonts/soft.woff2')->assertOk()->headers->getCookies())->toBe([]);
+    foreach (['notes.txt', '../Redirects.php', '..%2FRedirects.php', '%2e%2e/theme/theme.css', 'gone.js', 'gone%00.js', 'assets', ''] as $file) {
+        get("/vendor/redirects/{$file}")->assertNotFound();
+    }
+    get('/vendor/another/redirects.js')->assertNotFound();
+});
+
+it("leaves Halogen's names to Halogen", function (string $namespace) {
+    expect(fn () => AssetModule::embedded($namespace, __DIR__, 'a.js'))->toThrow(InvalidArgumentException::class);
+})->with(['halogen', 'halogen-react', '../redirects', 'Redirects', '']);
+
+it('lists what keeps a module of a plugin from loading', function () {
+    $dist = dirname(__DIR__).'/Fixtures/Plugins/dist';
+    $modules = new AssetModules(plugged([new Redirects(also: fn (Panel $panel) => $panel->assetModules([
+        AssetModule::embedded('redirects', $dist, 'redirects.js'),
+        AssetModule::embedded('redirects', $dist, '../Redirects.php')->schema(2),
+    ]))], fn (Panel $panel) => $panel->assetModules([AssetModule::embedded('own', $dist, 'redirects.js')->renderer('vue')])));
+
+    expect($modules->problems())->toBe([
+        "assetModules(): [/vendor/redirects/redirects.js] of the plugin [redirects] doesn't say which version of the schema it was built for. Call schema(1).",
+        "assetModules(): [/vendor/redirects/../Redirects.php] isn't a file that [{$dist}] serves. Ship the build with the package.",
+        'assetModules(): [/vendor/redirects/../Redirects.php] was built for version 2 of the schema, and this Halogen draws version 1. Build it again.',
+        'assetModules(): [/vendor/own/redirects.js] is written for the renderer [vue], and [plain] draws the panel.',
+    ]);
+});
+
+it("runs a plugin's custom elements only where it has no module for the renderer", function () {
+    $dist = dirname(__DIR__).'/Fixtures/Plugins/dist';
+    $urls = fn (string $renderer): array => array_map(fn ($module): string => strtok($module->url, '?') ?: '', (new AssetModules(plugged([new Redirects(also: fn (Panel $panel) => $panel->assetModules([
+        AssetModule::embedded('redirects', $dist, 'redirects.js')->schema(1),
+        AssetModule::embedded('redirects', $dist, 'redirects-plain.js')->renderer($renderer)->schema(1),
+    ]))])))->schemas());
+
+    expect($urls('plain'))->toBe(['http://localhost/vendor/redirects/redirects-plain.js'])->and($urls('react'))->toBe(['http://localhost/vendor/redirects/redirects.js']);
+});

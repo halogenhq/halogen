@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Http\PageResource;
 use Halogen\Table\CustomSummary;
@@ -44,7 +43,7 @@ function rates(string $query = ''): array
 function sourceProblems(Closure $table): string
 {
     RateSource::$table = $table;
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new PageResource(new AboutPage)]));
+    $problems = startProblems([new PageResource(new AboutPage)]);
 
     return implode("\n", array_filter($problems, fn (string $problem): bool => str_contains($problem, RateSource::class)));
 }

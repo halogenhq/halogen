@@ -15,15 +15,17 @@ api:
 
 ## Introduction
 
-A color entry shows a swatch beside a CSS color. A progress entry shows a number beside a bar. For example, the shop shows the colors a product comes in and how full its shelf is.
+A color entry shows a swatch beside a CSS color. :rust[A progress entry shows a number beside a bar. For example, the shop shows the colors a product comes in and how full its shelf is.]:go[A progress entry shows a number beside a bar. For example, the shop shows the colors a product comes in and how full its shelf is.]:php[For example, the shop shows the colors a product comes in.]
 
 ## Showing colors
 
-Pass a field that holds one color or a list to :rust[`ColorEntry::new`]:go[`entries.NewColorEntry`]:
+Pass a field that holds one color or a list to :rust[`ColorEntry::new`]:go[`entries.NewColorEntry`]:php[`ColorEntry::make`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/color_entry.rs#infolists/icon-entry/color-entry-1]{meta='title="src/admin/resources/products.rs" preview="Three swatches, each beside its hex code."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/color_entry.go#infolists/icon-entry/color-entry-1]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/icon-entry/color-entry-1]{meta='title="app/Admin/ProductResource.php"'}
 
 Each color is text such as `#1d4ed8`. The code beside the swatch helps your team tell similar shades apart.
 
@@ -39,15 +41,21 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 ```
 :::
 
+:::php
+The panel doesn't start if the column holds something else, such as a stock count.
+:::
+
 ### Copying the colors
 
-You may add a copy button using :rust[`copyable`]:go[`Copyable`]. It copies every color, separated by a comma and a space. By default, the swatches stay on one line, so this example also lets them continue on another using :rust[`wrap`]:go[`Wrap`]:
+You may add a copy button using :rust[`copyable`]:go[`Copyable`]:php[`copyable`]. It copies every color, separated by a comma and a space. By default, the swatches stay on one line, so this example also lets them continue on another using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
 
 ::include[../../rust/examples/shop/docs/infolists/src/icon_entry/color_entry.rs#infolists/color-and-progress-entries/copyable]{meta='title="src/admin/resources/products.rs" preview="Three swatches and their codes beside a copy button."'}
 
 ::include[../../go/examples/shop/docs/infolists/icon-entry/admin/color_entry.go#infolists/color-and-progress-entries/copyable]{meta='title="admin/products.go"'}
 
-Only a list can wrap. :rust[The compiler rejects `wrap` on a single color.]:go[The panel fails to start if you use `Wrap` on a single color.]
+::include[../../php/examples/shop/docs/infolists/color-and-progress-entries.php#infolists/color-and-progress-entries/copyable]{meta='title="app/Admin/ProductResource.php"'}
+
+:rust[Only a list can wrap. The compiler rejects `wrap` on a single color.]:go[Only a list can wrap. The panel fails to start if you use `Wrap` on a single color.]:php[On a single color, `wrap` changes nothing.]
 
 ## Showing progress
 
@@ -135,15 +143,15 @@ Both only work in an infolist, because a form doesn't load related records. Halo
 
 ## Available methods
 
-Both entries also have the [methods that entries share](entries.md).
+:rust[Both entries also have]:go[Both entries also have]:php[A color entry also has] the [methods that entries share](entries.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Colors | `ColorEntry::new` | `NewColorEntry` | Show a swatch and the text of each color. |
-| Copy | `copyable` | `Copyable` | Copy all the colors. |
-| Wrapping | `wrap` | `Wrap` | Let the swatches take more than one line. |
-| Progress | `ProgressEntry::new` | `NewProgressEntry` | Show a number beside a bar. |
-| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | Use a fixed number, a field or a function. |
-| Bar color | `color`, `thresholds` | `Color`, `Thresholds`, `ProgressThreshold` | Choose the starting color and when it changes. |
-| Warning | `lower_is_better` | `LowerIsBetter` | Warn at 75% and show danger at 100%. |
-| Related records | `ProgressEntry::count`, `ProgressEntry::sum` | `NewCountProgressEntry`, `NewSumProgressEntry` | Measure a count or a sum. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Colors | `ColorEntry::new` | `NewColorEntry` | `ColorEntry::make` | Show a swatch and the text of each color. |
+| Copy | `copyable` | `Copyable` | `copyable` | Copy all the colors. |
+| Wrapping | `wrap` | `Wrap` | `wrap` | Let the swatches take more than one line. |
+| Progress | `ProgressEntry::new` | `NewProgressEntry` | | Show a number beside a bar. |
+| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | | Use a fixed number, a field or a function. |
+| Bar color | `color`, `thresholds` | `Color`, `Thresholds`, `ProgressThreshold` | | Choose the starting color and when it changes. |
+| Warning | `lower_is_better` | `LowerIsBetter` | | Warn at 75% and show danger at 100%. |
+| Related records | `ProgressEntry::count`, `ProgressEntry::sum` | `NewCountProgressEntry`, `NewSumProgressEntry` | | Measure a count or a sum. |

@@ -37,8 +37,17 @@ final class ProductPolicy
         return $this->keepsCatalog($user);
     }
 
+    // #region infolists/entry-basics/9
     public function viewCost(User $user): bool
     {
         return $user->isAdmin();
     }
+    // #endregion infolists/entry-basics/9
+
+    // #region actions/placing-actions/3
+    public function archiveSoldOut(User $user): Response
+    {
+        return $this->keepsCatalog($user);
+    }
+    // #endregion actions/placing-actions/3
 }

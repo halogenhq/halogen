@@ -48,7 +48,12 @@ trait JoinsCluster
     }
 
     /** @internal */
-    final public function path(): string
+    public function path(): string
+    {
+        return $this->clusteredPath();
+    }
+
+    private function clusteredPath(): string
     {
         $cluster = $this->cluster();
 

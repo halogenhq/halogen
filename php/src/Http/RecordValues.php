@@ -51,24 +51,16 @@ final readonly class RecordValues
      */
     public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null, array $carried = [], array $loaded = []): ResourceRecord
     {
-        $names = $carried;
+        $sources = $descriptions = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            $names[] = $column->column instanceof ModelColumn && ! ManagedResource::isOfJoinRow($column->column) ? $column->name() : null;
-            $names[] = $column->description?->name();
-        }
-        $values = $this->attributes($record, array_values(array_filter($names, is_string(...))));
-        foreach ($columns as $column) {
-            $source = $column->column;
-            if ($source instanceof ModelColumn) {
-                if (ManagedResource::isOfJoinRow($source)) {
-                    $values[$column->name()] = $this->ofJoinRow($record, $source->name());
-                }
-            } elseif (array_key_exists($column->name(), $loaded)) {
-                $values[$column->name()] = $loaded[$column->name()];
-            } elseif (! $column instanceof TextColumn || ! $column->isLazy) {
-                $values[$column->name()] = $this->of($record, $source);
+            if (! array_key_exists($column->name(), $loaded) && ! ($column instanceof TextColumn && $column->isLazy)) {
+                $sources[$column->name()] = $column->column;
             }
+            $descriptions[] = $column->description?->name();
+        }
+        $values = [...$this->read($record, $sources, [...$carried, ...array_values(array_filter($descriptions, is_string(...)))]), ...$loaded];
+        foreach ($columns as $column) {
             if ($column instanceof TextColumn && $column->rendersHtml() && ! $column->isLazy) {
                 $values[$column->name()] = $column->render($values[$column->name()] ?? null);
             }
@@ -86,6 +78,24 @@ final readonly class RecordValues
         }
 
         return $this->record($resource, $record, $values, $cells, $color);
+    }
+
+    /**
+     * What the sources hold of the record, by the name that each goes by, after its own attributes of the names.
+     *
+     * @param  array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed>  $sources
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     */
+    public function read(Model $record, array $sources, array $names = []): array
+    {
+        $own = array_filter($sources, fn (ModelColumn|RelatedColumn|Aggregate|Computed $source): bool => $source instanceof ModelColumn && ! ManagedResource::isOfJoinRow($source));
+        $values = $this->attributes($record, [...array_keys($own), ...$names]);
+        foreach (array_diff_key($sources, $own) as $name => $source) {
+            $values[$name] = $source instanceof ModelColumn ? $this->ofJoinRow($record, $source->name()) : $this->of($record, $source);
+        }
+
+        return $values;
     }
 
     /**
@@ -155,7 +165,7 @@ final readonly class RecordValues
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = $name === null ? null : ($this->attributes($record, [$name])[$name] ?? null);
+        $title = $resource->recordTitleUsing($record) ?? ($name === null ? null : ($this->attributes($record, [$name])[$name] ?? null));
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
     }
@@ -169,9 +179,10 @@ final readonly class RecordValues
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
+        $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), color: $color ?? Absent::Property);
+        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), color: $color ?? Absent::Property);
     }
 
     /**

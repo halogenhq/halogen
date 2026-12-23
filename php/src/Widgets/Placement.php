@@ -50,6 +50,13 @@ final class Placement
     /**
      * @internal
      *
+     * @var list<class-string<Model>>
+     */
+    public private(set) array $models = [];
+
+    /**
+     * @internal
+     *
      * @var array{int, int}|null
      */
     public private(set) ?array $cache = null;
@@ -127,6 +134,21 @@ final class Placement
     }
 
     /**
+     * Reads the data again as the panel, or an event that the model's list follows, changes records of the model, on a panel
+     * with `broadcasting()`. It then needs no `poll()`, which stays for a panel that no Reverb server reaches.
+     *
+     * @param  class-string<Model>  $model  Of one of the panel's resources. A table widget follows its own without it.
+     * @param  class-string<Model>  ...$others
+     * @return $this
+     */
+    public function live(string $model, string ...$others): self
+    {
+        $this->models = array_values(array_unique([$model, ...$others]));
+
+        return $this;
+    }
+
+    /**
      * Keeps each user's data in the application's cache. Past `$fresh` it still answers, and computes the data again after
      * the response. Past `$stale` it is gone.
      *
@@ -164,7 +186,7 @@ final class Placement
     }
 
     /**
-     * Leaves it out of a page narrower than this, which doesn't load its data either.
+     * Leaves it out of a page narrower than this. A chart there doesn't load its data either.
      *
      * @return $this
      */

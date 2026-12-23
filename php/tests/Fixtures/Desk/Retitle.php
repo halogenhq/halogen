@@ -30,7 +30,7 @@ final class Retitle extends Action
 
     public function definition(Definition $action): Definition
     {
-        return $action->requiresVersion()->rateLimit(Limit::perMinute(3))
+        return $action->rateLimit(Limit::perMinute(3))
             ->labelUsing(fn (Post $post): string => "Retitle {$post->title}")
             ->colorUsing(fn (): Color => Color::Info)
             ->iconUsing(fn (): Icon => Icon::Pencil)

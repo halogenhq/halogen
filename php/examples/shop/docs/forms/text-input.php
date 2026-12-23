@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use Docs\Models\Address;
+use Docs\Models\GatewaySettings;
 use Docs\Models\Gift;
 use Docs\Models\Listing;
 use Docs\Models\Quote;
@@ -30,6 +31,7 @@ $supplier = new Columns(Supplier::class);
 $address = new Columns(Address::class);
 $gift = new Columns(Gift::class);
 $quote = new Columns(Quote::class);
+$gateway = new Columns(GatewaySettings::class);
 $listing = new Columns(Listing::class);
 $shipment = new Columns(Shipment::class);
 
@@ -212,5 +214,13 @@ return [
         // #region forms/text-input/29
         TextInput::make($customer->name)->required()->trim(),
         // #endregion forms/text-input/29
+    ]),
+    'forms/text-input/payment-gateway-key' => Form::make([
+        // #region forms/text-input/payment-gateway-key
+        TextInput::make($gateway->payment_gateway_key)
+            ->password()
+            ->nullable()
+            ->helperText('Leave it blank to keep the current key.'),
+        // #endregion forms/text-input/payment-gateway-key
     ]),
 ];

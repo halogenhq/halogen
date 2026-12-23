@@ -47,6 +47,10 @@ final readonly class ListTables
         $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
         $shown = array_map(fn (Column $column): string => $column->name(), $open);
         $closed = array_map(fn (Column|Field $item): string => $item->name(), [...$closed, ...array_values($fields)]);
+        if ($resource->lens() !== null) {
+            // What the resource's own list keeps from the user, a lens neither sorts nor filters by.
+            $closed = [...$closed, ...array_map(fn (Column $column): string => $column->name(), $this->columns($resource, $resource->ownTable())[1])];
+        }
         $withheld = array_diff($closed, $shown);
         $isOpen = fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
 
@@ -80,7 +84,7 @@ final readonly class ListTables
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             $searched,
             $this->searchLabels($columns, $extra),
-            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || $isOpen($level->column))),
+            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || ($level->column instanceof Aggregate ? in_array($level->name, $shown, true) : $isOpen($level->column)))),
             array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
             $table->board !== null && $isOpen($table->board->column) && ($table->board->title === null || $isOpen($table->board->title)) ? $table->board : null,
             $table->calendar?->shownTo($isOpen),
@@ -136,6 +140,22 @@ final readonly class ListTables
         $of = (new ($relation->model()))->{$relation->name()}();
 
         return ! $of instanceof BelongsTo || $isOpen(new ModelColumn($relation->model(), $of->getForeignKeyName()));
+    }
+
+    /**
+     * The names of the columns and the fields that the policy keeps from the user, on some records at least.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<string>
+     */
+    public function withheld(Resource $resource): array
+    {
+        $items = [...$resource->resolveTable()->columns, ...$resource->resolveForm()->fields];
+
+        return array_values(array_map(
+            fn (Column|Field $item): string => $item->name(),
+            array_filter($items, fn (Column|Field $item): bool => ! $this->access->shows($resource, $item, null)),
+        ));
     }
 
     /**

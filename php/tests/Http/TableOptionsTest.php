@@ -6,6 +6,7 @@ use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
+use Halogen\InvalidDeclarations;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Table\ColumnGroup;
@@ -36,6 +37,23 @@ function repair(array $attributes = []): Repair
 }
 
 /**
+ * What a start refuses of the resources.
+ *
+ * @param  list<\Halogen\Resource<*>>  $resources
+ * @return list<string>
+ */
+function startProblems(array $resources): array
+{
+    try {
+        app(Declarations::class)->checkWithSchema($resources);
+    } catch (InvalidDeclarations $invalid) {
+        return $invalid->problems;
+    }
+
+    return [];
+}
+
+/**
  * What a start refuses of the table.
  *
  * @param  Closure(Columns<Repair>): Table  $table
@@ -45,7 +63,7 @@ function tableProblems(Closure $table): array
 {
     repairs($table);
     $of = RepairResource::class.'::table(): ';
-    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new RepairResource, new MechanicResource]));
+    $problems = startProblems([new RepairResource, new MechanicResource]);
 
     return array_values(array_map(fn (string $problem): string => str_replace($of, '', $problem), array_filter($problems, fn (string $problem): bool => str_starts_with($problem, $of))));
 }

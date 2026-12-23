@@ -5,6 +5,7 @@ type: how-to
 api:
   rust: halogen::custom
   go: halogenhq.dev/halogen/form.CustomField
+  php: Halogen\Form\CustomField
 related:
   - customization/custom-elements
   - customization/render-hooks
@@ -23,22 +24,34 @@ A custom component has two halves:
 
 Halogen does the rest. It shows the label, the help text and the errors, checks the value, and saves it with the form.
 
-This page starts with a field. [Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter) and [layouts](#drawing-a-layout) work the same way. If you want to write plain JavaScript instead of React, read [Custom Elements](custom-elements.md).
+This page starts with a field. :rust[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:go[[Columns and entries](#drawing-a-column-or-an-entry), [filters](#drawing-a-filter)]:php[[Columns, entries](#drawing-a-column-or-an-entry)] and [layouts](#drawing-a-layout) work the same way. If you want to write plain JavaScript instead of React, read [Custom Elements](custom-elements.md).
 
 ## Creating a field
 
 This command creates the files of a field:
 
+:::rust
 ```shell
 laravel make:halogen-component StockStepper
 ```
 
-:::rust
 The command also adds the component to your panel.
 :::
 
 :::go
+```shell
+laravel make:halogen-component StockStepper
+```
+
 The command prints the `AssetModules` line for your panel. [Add it yourself](#registering-the-component).
+:::
+
+:::php
+```shell
+php artisan make:halogen-component StockStepper
+```
+
+The command prints the `assetModules` line for your panel. [Add it yourself](#registering-the-component).
 :::
 
 Then install the packages that build the component and its types:
@@ -47,7 +60,7 @@ Then install the packages that build the component and its types:
 npm install --save-dev @halogenhq/react @vitejs/plugin-react vite json-schema-to-typescript
 ```
 
-Add `--column` for a table column or `--entry` for an infolist entry. You write the server half of a filter or a layout by hand.
+Add `--column` for a table column or `--entry` for an infolist entry. You write the server half of a :rust[filter or a layout]:go[filter or a layout]:php[layout] by hand.
 
 ### Describing the field on the server
 
@@ -56,6 +69,8 @@ The stepper receives the number of units that one press adds:
 ::include[../../rust/examples/shop/src/admin/components/stock_stepper.rs#extending/custom-components/2]{meta='title="src/admin/components/stock_stepper.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_stepper.go#extending/custom-components/2]{meta='title="admin/stock_stepper.go"'}
+
+::include[../../php/examples/shop/docs/app/Components/StockStepper.php#extending/custom-components/2]{meta='title="app/Admin/Components/StockStepper.php"'}
 
 :::rust
 - `COMPONENT` is the name that you register the React component with.
@@ -69,15 +84,23 @@ The stepper receives the number of units that one press adds:
 - The parameter's type is the type of the value. For a column that may be empty, take a `**int`.
 :::
 
+:::php
+- `StockStepper` in `CustomField::make` is the name that you register the React component with.
+- `props` takes the data that the component receives. Leave it out if the component needs no data.
+- The column's cast says what value the field takes. This one is an integer, so Halogen refuses text. For a cast of your own, add a [rule](../forms/validation.md).
+:::
+
 The browser can read the props, so don't put anything in them that the user may not see.
 
 ### Adding the field to a form
 
-Use the component like a built-in field. It has the [methods that all fields have](../forms/fields.md), such as :rust[`label`]:go[`Label`] and :rust[`required`]:go[`Required`]:
+Use the component like a built-in field. It has the [methods that all fields have](../forms/fields.md), such as :rust[`label`]:go[`Label`]:php[`label`] and :rust[`required`]:go[`Required`]:php[`required`]:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/5]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/products.go#extending/custom-components/5]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Components/ProductResource.php#extending/custom-components/5]{meta='title="app/Admin/ProductResource.php"'}
 
 :::rust
 If you use the field for a column of another type, your code doesn't compile. A stepper for numbers can't edit the SKU:
@@ -97,13 +120,19 @@ error[E0277]: a component whose `Value` is `i32` can't bind to a column of type 
 The function takes an `*int`, so your code doesn't compile if you pass `&p.SKU`, which is a string.
 :::
 
+:::php
+The `Column<Product, int>` comment tells PHPStan which columns the field may edit. It reports `$product->sku`, which is a string.
+:::
+
 ### Setting a default value
 
-You may fill the field in on the create page using the :rust[`default`]:go[`Default`] method:
+You may fill the field in on the create page using the :rust[`default`]:go[`Default`]:php[`default`] method:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/default]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_default.go#extending/custom-components/default]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/default]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Drawing the field [#draw]
 
@@ -153,12 +182,12 @@ A field receives these props:
 | `id` | Put it on the control, so that a click on the label focuses it. |
 | `ariaDescribedBy`, `error` | Put them on the control, so that a screen reader reads the help text and the error. |
 | `disabled` | Don't let the user change the value while it is true. |
-| `options` | [Search for options](#searching-for-options). |
-| `upload` | [Upload a file](#uploading-files). |
+| `options` | :rust[[Search for options](#searching-for-options).]:go[[Search for options](#searching-for-options).]:php[Not sent in PHP.] |
+| `upload` | :rust[[Upload a file](#uploading-files).]:go[[Upload a file](#uploading-files).]:php[Not sent in PHP.] |
 
 ### Translating the text [#give-the-component-words]
 
-If the component has text of its own, send it in the props as :rust[a `Label`]:go[an `i18n.Label`]. The user then reads it in the language of the panel, once you [add the translations](../panels/languages.md). Replace a placeholder such as `:count` in the component.
+If the component has text of its own, send it in the props as :rust[a `Label`]:go[an `i18n.Label`]:php[a call to `__()`]. The user then reads it in the language of the panel, once you [add the translations](../panels/languages.md). Replace a placeholder such as `:count` in the component.
 
 ## Registering the component
 
@@ -172,17 +201,19 @@ registerHalogenComponent('StockStepper', () => import('./halogen/components/stoc
 
 The name must be the same as on the server, and different from Halogen's own components.
 
-An asset module is the built JavaScript file with a list of the components in it. The panel loads it with the :rust[`asset_module`]:go[`AssetModules`] method. It only has the stepper so far:
+An asset module is the built JavaScript file with a list of the components in it. The panel loads it with the :rust[`asset_module`]:go[`AssetModules`]:php[`assetModules`] method. It only has the stepper so far:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/7]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/panel.go#extending/custom-components/7]{meta='title="admin/panel.go"'}
 
-When you write another component, register it in the file above and add its name to this list. If a page uses a component that no module lists, or two modules list the same one, the application doesn't start.
+::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/custom-components/7]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+When you write another component, register it in the file above and add its name to this list. If a page uses a component that no module lists, or two modules list the same one, the panel doesn't start.
 
 ### Building the JavaScript
 
-Build the file before you start the application, because the panel checks that it exists:
+Build the file before you :rust[start the application]:go[start the application]:php[open the panel], because the panel checks that it exists:
 
 ```shell
 npm run build:halogen
@@ -190,31 +221,35 @@ npm run build:halogen
 
 While you work on a component, run `npm run watch:halogen` instead. It builds the file again after each change.
 
-The build empties `public/build/halogen-extensions` first, so don't keep other files there. Deploy the whole directory, with its `manifest.json`, and restart the application afterwards. The manifest tells browsers when a file has changed.
+The build empties `public/build/halogen-extensions` first, so don't keep other files there. Deploy the whole directory, with its `manifest.json`:rust[, and restart the application afterwards]:go[, and restart the application afterwards]. The manifest tells browsers when a file has changed.
 
 If your components use Tailwind classes, also [compile a stylesheet](themes.md#compiling-your-own-stylesheet) that includes them.
 
 ### Loading more than one module [#targets]
 
-A module holds either React components or [custom elements](custom-elements.md). The first value says which, so a panel that has both adds two modules:
+A module holds either React components or [custom elements](custom-elements.md). :rust[The first value says which, so a panel]:go[The first value says which, so a panel]:php[A panel] that has both adds two modules:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/asset-modules/admin/panel.go#extending/asset-modules/1]{meta='title="admin/panel.go"'}
 
-List the components of [custom pages](../panels/custom-pages.md#custom-pages) with :rust[`pages`]:go[`Pages`], and everything else with :rust[`components`]:go[`Components`].
+::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/asset-modules/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A plugin embeds its files in its own package, which [Building a Plugin](../plugins/build-a-plugin.md#adding-javascript-to-the-plugin) explains.
+List the components of [custom pages](../panels/custom-pages.md#custom-pages) with :rust[`pages`]:go[`Pages`]:php[`pages`], and everything else with :rust[`components`]:go[`Components`]:php[`components`].
+
+:rust[A plugin embeds its files in its own package, which [Building a Plugin](../plugins/build-a-plugin.md#adding-javascript-to-the-plugin) explains.]:go[A plugin embeds its files in its own package, which [Building a Plugin](../plugins/build-a-plugin.md#adding-javascript-to-the-plugin) explains.]
 
 ### Loading a stylesheet
 
-If you have plain CSS that needs no Tailwind, load it using the :rust[`stylesheet`]:go[`Stylesheet`] method. It comes after Halogen's own CSS, so your rules win:
+If you have plain CSS that needs no Tailwind, load it using the :rust[`stylesheet`]:go[`Stylesheet`]:php[`stylesheets`] method:php[ of a module]. It comes after Halogen's own CSS, so your rules win:
 
 ::include[../../rust/examples/shop/docs/extending/src/asset_modules.rs#extending/asset-modules/stylesheet]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/asset-modules/stylesheet/panel.go#extending/asset-modules/stylesheet]{meta='title="admin/panel.go"'}
 
-The file is under `public/`. For a stylesheet on another site, also allow its address in the [content security policy](../production/security.md#csp).
+::include[../../php/examples/shop/docs/app/Components/Snippets.php#extending/asset-modules/stylesheet]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+The file is under `public/`. :rust[For a stylesheet on another site, also allow its address in the [content security policy](../production/security.md#csp).]:go[For a stylesheet on another site, also allow its address in the [content security policy](../production/security.md#csp).]:php[A stylesheet on another site isn't accepted.]
 
 ### When a component fails
 
@@ -230,17 +265,23 @@ A column shows a value in the table, and an entry shows it on the view page. Thi
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_level.go#extending/custom-components/8]{meta='title="admin/stock_level.go"'}
 
+::include[../../php/examples/shop/docs/app/Components/StockLevel.php#extending/custom-components/8]{meta='title="app/Admin/Components/StockLevel.php"'}
+
 Add the column to the table. It has the [methods that all columns have](../tables/columns.md), so your team may sort by it or read more in a tooltip:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/9]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_table.go#extending/custom-components/9]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/app/Components/ProductResource.php#extending/custom-components/9]{meta='title="app/Admin/ProductResource.php"'}
+
 Add the entry to the infolist:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/10]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_table.go#extending/custom-components/10]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Components/ProductResource.php#extending/custom-components/10]{meta='title="app/Admin/ProductResource.php"'}
 
 Describe the data of the column in its schema, then [generate the types](#draw) again:
 
@@ -299,9 +340,11 @@ A layout is a frame around other fields. This one draws the prices of a product 
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/shelf_tag.go#extending/custom-components/13]{meta='title="admin/products.go"'}
 
-:rust[Put the fields in `schema`.]:go[Pass the fields after the name.] They keep their own names and validation, as if the layout weren't there. If you hide the layout, its fields are hidden too.
+::include[../../php/examples/shop/docs/customization/custom-components.php#extending/custom-components/13]{meta='title="app/Admin/ProductResource.php"'}
 
-By default, the layout is as wide as the form. Use :rust[`column_span`]:go[`ColumnSpan`] to make it narrower, and :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`] to place it. They work as they do for a [field](../forms/fields.md). You may also show or hide the layout with the same methods as a field, such as :rust[`hidden_on`]:go[`HiddenOn`].
+:rust[Put the fields in `schema`.]:go[Pass the fields after the name.]:php[Put the fields in `schema`.] They keep their own names and validation, as if the layout weren't there. If you hide the layout, its fields are hidden too.
+
+By default, the layout is as wide as the form. Use :rust[`column_span`]:go[`ColumnSpan`]:php[`columnSpan`] to make it narrower, and :rust[`column_start` and `column_order`]:go[`ColumnStart` and `ColumnOrder`]:php[`columnStart` and `columnOrder`] to place it. They work as they do for a [field](../forms/fields.md). You may also show or hide the layout with the same methods as a field, such as :rust[`hidden_on`]:go[`HiddenOn`]:php[`hiddenOn`].
 
 The React component has the type `CustomLayoutProps`. It receives your data in `component.props` and the fields in `slots`, a list in the order that you wrote them:
 
@@ -471,30 +514,32 @@ If your type has settings that could be wrong, return a message for each problem
 
 ## Testing the component
 
-A test can check that the props match the JSON Schema, so that the two halves don't drift apart. Use :rust[`assert_custom_props`]:go[`halogentest.AssertCustomProps`], which [Testing plugins](../testing/plugins-and-apis.md) shows.
+A test can check that the props match the JSON Schema, so that the two halves don't drift apart. Use :rust[`assert_custom_props`, which [Testing plugins](../testing/plugins-and-apis.md) shows.]:go[`halogentest.AssertCustomProps`, which [Testing plugins](../testing/plugins-and-apis.md) shows.]:php[`assertCustomProps` on a page that shows the component, with the component's name and the path of its schema.]
 
 ## Available methods
 
 A custom field, column or entry also has the methods that every [field](../forms/fields.md#available-methods), [column](../tables/columns.md#available-methods) or [entry](../infolists/entries.md#available-methods) has.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Field | `CustomField` | `form.NewCustomField` | Edit a value with your component. |
-| Column | `CustomColumn` | `table.NewCustomColumn` | Show a value in a table. |
-| Entry | `CustomEntry` | `entries.NewCustomEntry` | Show a value on the view page. |
-| Filter | `CustomFilter` | `table.NewCustomFilter` | Narrow a list with your component. |
-| Layout | `CustomLayout`, with `schema` | `form.NewCustomLayout` | Draw a frame around fields. |
-| Layout's place | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | Set its width and position in the grid. |
-| Data | `Props`, set in `new` | `Props` | Send data to the component. |
-| Default | `default` | `Default` | Fill the field in on the create page. |
-| Filter query | `query_with` | `QueryFunc` | Narrow the query with the chosen value. |
-| Filter labels | `indicators_with` | `IndicatorsFunc` | Show what the filter keeps. |
-| Filter position | `always_visible` | `AlwaysVisible` | Show the filter above the table. |
-| Module | `asset_module` | `AssetModules` | Load your JavaScript. |
-| Module's lists | `components`, `pages` | `Components`, `Pages` | Name what the JavaScript contains. |
-| Stylesheet | `stylesheet` | `Stylesheet` | Load plain CSS after Halogen's. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Field | `CustomField` | `form.NewCustomField` | `CustomField::make` | Edit a value with your component. |
+| Column | `CustomColumn` | `table.NewCustomColumn` | `CustomColumn::make` | Show a value in a table. |
+| Entry | `CustomEntry` | `entries.NewCustomEntry` | `CustomEntry::make` | Show a value on the view page. |
+| Filter | `CustomFilter` | `table.NewCustomFilter` |  | Narrow a list with your component. |
+| Layout | `CustomLayout`, with `schema` | `form.NewCustomLayout` | `CustomLayout::make`, with `schema` | Draw a frame around fields. |
+| Layout's place | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Set its width and position in the grid. |
+| Data | `Props`, set in `new` | `Props` | `props` | Send data to the component. |
+| Default | `default` | `Default` | `default` | Fill the field in on the create page. |
+| Filter query | `query_with` | `QueryFunc` |  | Narrow the query with the chosen value. |
+| Filter labels | `indicators_with` | `IndicatorsFunc` |  | Show what the filter keeps. |
+| Filter position | `always_visible` | `AlwaysVisible` |  | Show the filter above the table. |
+| Module | `asset_module` | `AssetModules` | `assetModules` | Load your JavaScript. |
+| Module's lists | `components`, `pages` | `Components`, `Pages` | `components`, `pages` | Name what the JavaScript contains. |
+| Stylesheet | `stylesheet` | `Stylesheet` | `stylesheets` | Load plain CSS after Halogen's. |
 
-These belong to a value that you store in another table:
+### Values in another table
+
+These belong to a value that you [store in another table](#storing-a-value-in-another-table):
 
 | Option | Rust | Go | Does |
 |---|---|---|---|

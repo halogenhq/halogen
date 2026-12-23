@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Accounts;
+
+use Closure;
+use Halogen\FormPage;
+use Illuminate\Contracts\Auth\Authenticatable;
+
+/**
+ * What a panel offers of its users' accounts.
+ *
+ * @internal
+ */
+final readonly class AccountSettings
+{
+    /**
+     * @param  class-string<Login>|null  $login  Null where the application's own page logs users in.
+     * @param  class-string<RequestPasswordReset>|null  $requestPasswordReset
+     * @param  class-string<ResetPassword>|null  $resetPassword
+     * @param  class-string<Registration<*>>|null  $registration
+     * @param  class-string<FormPage<*>>|null  $profile
+     * @param  (Closure(Authenticatable): void)|null  $onDeletion
+     * @param  (Closure(Authenticatable): string)|null  $userName
+     * @param  (Closure(Authenticatable): ?string)|null  $userAvatar
+     */
+    public function __construct(
+        public ?string $login = Login::class,
+        public ?string $requestPasswordReset = null,
+        public ?string $resetPassword = null,
+        public ?string $registration = null,
+        public bool $verifiesEmail = false,
+        public ?string $profile = null,
+        public ?int $confirmationSeconds = null,
+        public bool $deletesAccounts = false,
+        public ?string $deletionAbility = null,
+        public ?Closure $onDeletion = null,
+        public ?Closure $userName = null,
+        public ?Closure $userAvatar = null,
+    ) {}
+
+    public function resetsPasswords(): bool
+    {
+        return $this->requestPasswordReset !== null;
+    }
+
+    /** @return list<class-string<AccountPage<*>>> */
+    public function pages(): array
+    {
+        return array_values(array_filter([$this->login, $this->requestPasswordReset, $this->resetPassword, $this->registration]));
+    }
+}

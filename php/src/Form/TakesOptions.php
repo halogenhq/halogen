@@ -133,6 +133,11 @@ trait TakesOptions
         return false;
     }
 
+    protected function takesTexts(): bool
+    {
+        return $this->isMultiple();
+    }
+
     protected function hasDefault(): bool
     {
         return $this->isMultiple() || parent::hasDefault();

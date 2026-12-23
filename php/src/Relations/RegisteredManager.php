@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Relations;
 
 use Halogen\Action\Page;
+use Halogen\Eloquent\Columns;
+use Halogen\Export\Exporter;
+use Halogen\Imports\Importer;
 use Halogen\RelationGroup;
 use Halogen\RelationManager;
 use Halogen\Schema\Absent;
@@ -59,6 +62,16 @@ final readonly class RegisteredManager
     public function related(): string
     {
         return $this->of(new ($this->owner))->getRelated()::class;
+    }
+
+    public function exporter(): ?Exporter
+    {
+        return $this->manager->export(new Columns($this->related()));
+    }
+
+    public function importer(): ?Importer
+    {
+        return $this->manager->import(new Columns($this->related()));
     }
 
     public function isShownOn(Page $page): bool

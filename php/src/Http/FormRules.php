@@ -232,6 +232,12 @@ final readonly class FormRules
             $rule->where($lookup->where);
         }
 
+        // A page of a record writes what its input's own class names.
+        $record = $resource instanceof PageResource ? $resource->parentRecord() : null;
+        if ($rule instanceof Unique && $record instanceof $model) {
+            return $rule->ignore($record->getKey(), $record->getKeyName());
+        }
+
         return $rule instanceof Unique && $key !== null && $model === $own ? $rule->ignore($key, (new $model)->getKeyName()) : $rule;
     }
 }

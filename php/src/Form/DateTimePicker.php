@@ -20,6 +20,7 @@ use Halogen\Schema\DateTimePicker as Schema;
 use Halogen\Schema\Icon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
 /** Picks a date and a time, which the browser sends in UTC, or a date alone where the model casts the column to `date`. */
@@ -204,11 +205,7 @@ final class DateTimePicker extends Field
     public function rules(): array
     {
         return [
-            match (true) {
-                ! $this->picksTime() => 'date_format:Y-m-d',
-                ! $this->hasTimezone => 'date_format:Y-m-d\TH:i:s,Y-m-d\TH:i',
-                default => 'date_format:Y-m-d\TH:i:s\Z,Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:sP',
-            },
+            $this->format(),
             function (string $attribute, mixed $value, Closure $fail): void {
                 /** @var Closure(string): PotentiallyTranslatedString $fail */
                 assert(is_string($value));
@@ -288,6 +285,11 @@ final class DateTimePicker extends Field
         ]));
     }
 
+    protected function read(string $text): ?string
+    {
+        return Validator::make(['date' => $text], ['date' => $this->format()])->passes() ? $text : null;
+    }
+
     protected function toDefault(mixed $value): mixed
     {
         return match (true) {
@@ -296,6 +298,15 @@ final class DateTimePicker extends Field
             $this->isDay() => $value->format('Y-m-d'),
             ! $this->hasTimezone => $value->format(self::WALL),
             default => $this->onWire(Date::instance($value)),
+        };
+    }
+
+    private function format(): string
+    {
+        return match (true) {
+            ! $this->picksTime() => 'date_format:Y-m-d',
+            ! $this->hasTimezone => 'date_format:Y-m-d\TH:i:s,Y-m-d\TH:i',
+            default => 'date_format:Y-m-d\TH:i:s\Z,Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:sP',
         };
     }
 

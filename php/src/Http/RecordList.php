@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\Trash;
 use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -15,7 +16,6 @@ use Halogen\Schema\BoardColumnRecords;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColumnSummary;
 use Halogen\Schema\FilterIndicator;
-use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
@@ -279,7 +279,7 @@ final class RecordList
     /** @return Builder<Model> */
     private function base(): Builder
     {
-        return $this->records === null ? $this->resource->scopedQuery() : clone $this->records;
+        return $this->records === null ? ListRecords::listed($this->resource, $this->table, $this->asked) : clone $this->records;
     }
 
     /** @return Map<list<RecordAbility>> */
@@ -287,7 +287,7 @@ final class RecordList
     {
         return $this->each(fn (Model $record): array => array_values(array_filter(
             RecordAbility::cases(),
-            fn (RecordAbility $ability): bool => $this->access->allows($this->resource, $ability->value, $record),
+            fn (RecordAbility $ability): bool => ! ($ability === RecordAbility::Delete && Trash::holds($record)) && $this->access->allows($this->resource, $ability->value, $record),
         )));
     }
 
@@ -307,7 +307,7 @@ final class RecordList
         $named = array_filter(Arr::flatten($values), is_string(...));
         $cells = array_map(fn (ResourceRecord $row): Map|Absent => $row->cells, $this->rows());
 
-        return IconDrawings::in($this->actions(), $cells, array_map(Icon::tryFrom(...), array_values($named))) ?? new Map;
+        return IconDrawings::in($this->actions(), $cells, array_map(IconDrawings::icon(...), array_values($named))) ?? new Map;
     }
 
     /**

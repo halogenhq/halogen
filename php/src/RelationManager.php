@@ -7,10 +7,14 @@ namespace Halogen;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
 use Halogen\Action\CreateAction;
+use Halogen\Action\ExportAction;
+use Halogen\Action\ImportAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Export\Exporter;
 use Halogen\Form\Form;
+use Halogen\Imports\Importer;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
@@ -45,6 +49,26 @@ abstract class RelationManager
 
     /** @param Columns<TRelated> $columns */
     abstract public function table(Columns $columns): Table;
+
+    /**
+     * What the user downloads of the list. `Exporter::make()` holds the list's own columns.
+     *
+     * @param  Columns<TRelated>  $columns
+     */
+    public function export(Columns $columns): ?Exporter
+    {
+        return null;
+    }
+
+    /**
+     * What a file of the user's writes.
+     *
+     * @param  Columns<TRelated>  $columns
+     */
+    public function import(Columns $columns): ?Importer
+    {
+        return null;
+    }
 
     /** The label of the tab, or the title of the page. */
     public function title(): ?string
@@ -100,7 +124,7 @@ abstract class RelationManager
      * What stands over the table, in place of Create.
      *
      * @param  Columns<TRelated>  $columns
-     * @return list<CreateAction|AttachAction|AssociateAction>|null
+     * @return list<CreateAction|AttachAction|AssociateAction|ExportAction|ImportAction>|null
      */
     public function headerActions(Columns $columns): ?array
     {
@@ -144,7 +168,18 @@ abstract class RelationManager
      * @internal
      *
      * @param  class-string<TRelated>  $related
-     * @return list<CreateAction|AttachAction|AssociateAction>
+     * @return Column<TRelated, mixed>|null
+     */
+    final public function resolveRecordTitle(string $related): ?Column
+    {
+        return $this->recordTitle(new Columns($related));
+    }
+
+    /**
+     * @internal
+     *
+     * @param  class-string<TRelated>  $related
+     * @return list<CreateAction|AttachAction|AssociateAction|ExportAction|ImportAction>
      */
     final public function resolveHeaderActions(string $owner, string $related): array
     {

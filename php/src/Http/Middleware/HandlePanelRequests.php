@@ -10,6 +10,7 @@ use Halogen\Http\AssetModules;
 use Halogen\Http\Bundle;
 use Halogen\Http\Failure;
 use Halogen\Http\SharedPanel;
+use Halogen\PanelDefinition;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -20,7 +21,7 @@ final class HandlePanelRequests extends Middleware
 {
     protected $rootView = 'halogen::app';
 
-    public function __construct(private readonly Bundle $bundle, private readonly AssetModules $modules, private readonly SharedPanel $shared, private readonly Failure $failure) {}
+    public function __construct(private readonly PanelDefinition $panel, private readonly Bundle $bundle, private readonly AssetModules $modules, private readonly SharedPanel $shared, private readonly Failure $failure) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next)
@@ -39,7 +40,7 @@ final class HandlePanelRequests extends Middleware
 
     public function version(Request $request): string
     {
-        return $this->bundle->version().$this->modules->version();
+        return $this->bundle->version().$this->modules->version().$this->panel->look->version();
     }
 
     /** @return array<mixed> */
@@ -49,7 +50,6 @@ final class HandlePanelRequests extends Middleware
             ...parent::share($request),
             'auth' => $this->shared->auth(...),
             'panel' => fn (): array => $this->shared->panel($request),
-            'navigationBadges' => Inertia::optional($this->shared->navigationBadges(...)),
             $this->shared,
             // The tenant menu asks for them as it opens.
             ...($request->route('tenant') === null ? [] : ['tenants' => Inertia::optional(fn () => $this->shared->tenants($request))]),

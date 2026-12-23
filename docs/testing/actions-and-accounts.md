@@ -12,13 +12,15 @@ related:
 
 ## Introduction
 
-An action changes your data with one click, so test what it changes and who may run it. This page also covers events, notifications, logins and tenants.
+An action changes your data with one click, so test what it changes and who may run it. This page also covers events, :rust[notifications, ]:go[notifications, ]logins and tenants.
 
 This test ships an order, checks the message and the order, then tries to ship it again:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/mod.rs#test-and-deploy/test-actions/1]{meta='title="tests/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/mark_as_shipped_test.go#test-and-deploy/test-actions/1]{meta='title="tests/mark_as_shipped_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/ShipOnceTest.php#test-and-deploy/test-actions/1]{meta='title="tests/Feature/ShipOnceTest.php"'}
 
 The second request must answer `403`, because a shipped order can't ship again.
 
@@ -32,16 +34,38 @@ Compare a record that offers the action with one that doesn't:
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/offers_test.go#test-and-deploy/test-actions/2]{meta='title="tests/offers_test.go"'}
 
-An action may also show but be disabled. Check it with :rust[`assert_record_action_disabled`, which also takes the message that explains why]:go[`AssertRecordActionDisabled`, which also takes the message that explains why]. For one that must work, use :rust[`assert_record_action_enabled`]:go[`AssertRecordActionEnabled`]. If the action is a link, check its address with :rust[`assert_record_action_has_url`]:go[`AssertRecordActionHasURL`].
+::include[../../php/examples/shop/tests/Samples/ShipButtonTest.php#test-and-deploy/test-actions/2]{meta='title="tests/Feature/ShipButtonTest.php"'}
 
+An action may also show but be disabled. Check it with :rust[`assert_record_action_disabled`, which also takes the message that explains why]:go[`AssertRecordActionDisabled`, which also takes the message that explains why]:php[`assertRecordActionDisabled`, which also takes the message that explains why]. For one that must work, use :rust[`assert_record_action_enabled`]:go[`AssertRecordActionEnabled`]:php[`assertRecordActionEnabled`]. If the action is a link, check its address with :rust[`assert_record_action_has_url`]:go[`AssertRecordActionHasURL`]:php[`assertRecordActionHasUrl`].
+
+:::rust
 Buttons in other places have their own checks:
 
-- In the header of a resource, use :rust[`assert_header_action_visible` or `assert_header_action_hidden`]:go[`AssertHeaderActionVisible` or `AssertHeaderActionHidden`].
-- In the header of a page or a dashboard, use :rust[`assert_page_action_visible` or `assert_page_action_hidden`]:go[`AssertPageActionVisible` or `AssertPageActionHidden`].
-- To check that such a button works or not, use :rust[`assert_page_action_enabled` or `assert_page_action_disabled`]:go[`AssertPageActionEnabled` or `AssertPageActionDisabled`].
-- Above the selected rows, use :rust[`assert_bulk_action_visible` or `assert_bulk_action_hidden`]:go[`AssertBulkActionVisible` or `AssertBulkActionHidden`]. :go[For one row, use `AssertBulkActionAllowed` or `AssertBulkActionNotAllowed`.]
+- In the header of a resource, use `assert_header_action_visible` or `assert_header_action_hidden`.
+- In the header of a page or a dashboard, use `assert_page_action_visible` or `assert_page_action_hidden`.
+- To check that such a button works or not, use `assert_page_action_enabled` or `assert_page_action_disabled`.
+- Above the selected rows, use `assert_bulk_action_visible` or `assert_bulk_action_hidden`. 
 
-Check the text of any button with :rust[`assert_action_has_label`, and its color with `assert_action_has_color`]:go[`AssertActionHasLabel`]. :go[To read everything about a button on a row, use `RecordActionState`.]
+Check the text of any button with `assert_action_has_label`, and its color with `assert_action_has_color`.
+:::
+
+:::go
+Buttons in other places have their own checks:
+
+- In the header of a resource, use `AssertHeaderActionVisible` or `AssertHeaderActionHidden`.
+- In the header of a page or a dashboard, use `AssertPageActionVisible` or `AssertPageActionHidden`.
+- To check that such a button works or not, use `AssertPageActionEnabled` or `AssertPageActionDisabled`.
+- Above the selected rows, use `AssertBulkActionVisible` or `AssertBulkActionHidden`. For one row, use `AssertBulkActionAllowed` or `AssertBulkActionNotAllowed`.
+
+Check the text of any button with `AssertActionHasLabel`. To read everything about a button on a row, use `RecordActionState`.
+:::
+
+:::php
+Buttons in other places have their own checks:
+
+- In the header of a resource, use `assertHeaderActionVisible` or `assertHeaderActionHidden`.
+- Above the selected rows, use `assertBulkActionVisible` or `assertBulkActionHidden`. For one row, use `assertBulkActionAllowed` or `assertBulkActionNotAllowed`.
+:::
 
 ### Running an action on many records
 
@@ -51,15 +75,27 @@ Select a record that the action accepts and one that it skips. Check both, and t
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/bulk_test.go#test-and-deploy/test-actions/3]{meta='title="tests/bulk_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/ShipSelectedTest.php#test-and-deploy/test-actions/3]{meta='title="tests/Feature/ShipSelectedTest.php"'}
+
 :::rust
 If your action takes the whole selection at once, use `call_bulk_collection_action`. To run it on every row that the list matches, use `call_bulk_action_on_matching`. To leave a few out, use `call_bulk_action_on_matching_except`. If only the warning matters to you, check it with `assert_partial`.
 :::
 
+:::php
+To run the action on every row that the list matches, use `callBulkActionOnMatching`. To leave a few out, name them in `except`.
+:::
+
 ### Running an action from another place
 
-An action without a record runs with :rust[`call_resource_action`]:go[`CallResourceAction`]. :rust[An action in the header of a page runs with `call_page_action`.]:go[For an action in the header of a page, use `CallAction` with the page's address.]
+An action without a record runs with :rust[`call_resource_action`]:go[`CallResourceAction`]:php[`callResourceAction`]. :rust[An action in the header of a page runs with `call_page_action`.]:go[For an action in the header of a page, use `CallAction` with the page's address.]:php[For an action in the header of a page, send a `POST` to the page's address, followed by `/actions/` and the name of the action.]
 
-Some actions [only run on the version that the user saw](../actions/index.md). Send this version with :rust[`versions`]:go[`CallActionAsShown`].
+:::rust
+Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `versions`.
+:::
+
+:::go
+Some actions [only run on the version that the user saw](../actions/index.md). Send this version with `CallActionAsShown`.
+:::
 
 ### Testing an action with a form
 
@@ -69,11 +105,23 @@ Read what the form starts with, send a wrong value, then a right one:
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/products/tests/restock_test.go#testing/actions-and-accounts/modal]{meta='title="tests/restock_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/RestockTest.php#testing/actions-and-accounts/modal]{meta='title="tests/Feature/RestockTest.php"'}
+
 :::go
 This action fills nothing in, so `Fill` holds no quantity.
 :::
 
-A form may have [a second action in its footer](../actions/modals.md). Read its form with :rust[`footer_action_modal`]:go[`FooterActionModal`] and the values of the first form. Run it with :rust[`call_footer_action`]:go[`CallFooterAction`].
+:::php
+This action fills nothing in, so `fill` holds no quantity. You may name an action by its class, or by its name as here.
+:::
+
+:::rust
+A form may have [a second action in its footer](../actions/modals.md). Read its form with `footer_action_modal` and the values of the first form. Run it with `call_footer_action`.
+:::
+
+:::go
+A form may have [a second action in its footer](../actions/modals.md). Read its form with `FooterActionModal` and the values of the first form. Run it with `CallFooterAction`.
+:::
 
 ### Testing an action inside a form
 
@@ -83,18 +131,39 @@ An action beside a field changes the open form and saves nothing. This one fills
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tests/form_action_test.go#testing/actions-and-accounts/form-action]{meta='title="tests/form_action_test.go"'}
 
-To run it on the Edit form, add :rust[`record`]:go[`Record`] with the key. :rust[For the form of a page, use `call_page_form_action`.]:go[You may also check its message with `AssertNotification`, and its next page with `AssertRedirect`.]
+::include[../../php/examples/shop/tests/Samples/CustomerCountryTest.php#testing/actions-and-accounts/form-action]{meta='title="tests/Feature/CustomerCountryTest.php"'}
+
+To run it on the Edit form, :rust[add `record` with the key]:go[add `Record` with the key]:php[set `action` to `update` and add `key` with the record's key]. :rust[For the form of a page, use `call_page_form_action`.]:go[You may also check its message with `AssertNotification`, and its next page with `AssertRedirect`.]
 
 ### Checking the result
 
 Most actions end with a message. You have a check for each case:
 
-- :rust[`assert_notified`]:go[`AssertNotified`] checks the status, such as success or danger, and the title.
-- :rust[`assert_notification`]:go[`AssertNotification`] checks the whole message, with its text, color and buttons.
-- :rust[`assert_not_notified`]:go[`AssertNotNotified`] checks that there is none.
-- :rust[`assert_action_halted`]:go[`AssertActionHalted`] checks that the action stopped with a danger message. The browser keeps the form open in this case, which only a [browser test](index.md#testing-in-a-browser) can see.
+:::rust
+- `assert_notified` checks the status, such as success or danger, and the title.
+- `assert_notification` checks the whole message, with its text, color and buttons.
+- `assert_not_notified` checks that there is none.
+- `assert_action_halted` checks that the action stopped with a danger message. The browser keeps the form open in this case, which only a [browser test](index.md#testing-in-a-browser) can see.
 
-:go[To read every message of a page, use `Toasts`. ]If the action sends the user to another page, check the address. A download answers `409` with the file's address in the `X-Inertia-Location` header.
+If the action sends the user to another page, check the address. A download answers `409` with the file's address in the `X-Inertia-Location` header.
+:::
+
+:::go
+- `AssertNotified` checks the status, such as success or danger, and the title.
+- `AssertNotification` checks the whole message, with its text, color and buttons.
+- `AssertNotNotified` checks that there is none.
+- `AssertActionHalted` checks that the action stopped with a danger message. The browser keeps the form open in this case, which only a [browser test](index.md#testing-in-a-browser) can see.
+
+To read every message of a page, use `Toasts`. If the action sends the user to another page, check the address. A download answers `409` with the file's address in the `X-Inertia-Location` header.
+:::
+
+:::php
+- `assertNotified` checks the status, such as `Status::Success` or `Status::Danger`, and the title.
+- `assertNotNotified` checks that there is none.
+- `assertSaved` checks that the action went through. It fails after a danger message or a wrong value.
+
+If the action sends the user to another page, check the address with `assertRedirect`. A download answers `409` with the file's address in the `X-Inertia-Location` header.
+:::
 
 ### Testing Undo
 
@@ -128,17 +197,27 @@ Halogen sends [events](../reference/events.md) when somebody saves a record or r
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/events-and-notifications/tests/customers_test.go#test-and-deploy/test-actions/events-and-notifications-1]{meta='title="tests/customers_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/RecordEventsTest.php#test-and-deploy/test-actions/events-and-notifications-1]{meta='title="tests/Feature/RecordEventsTest.php"'}
+
 If a save fails its validation, it must send no such event.
 
-Logins send events too. This test checks a wrong password:
+:rust[Logins send events too.]:go[Logins send events too.]:php[Logins send Laravel's own events.] This test checks a wrong password:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/events_and_notifications.rs#test-and-deploy/test-actions/events-and-notifications-2]{meta='title="tests/login.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/events-and-notifications/tests/login_test.go#test-and-deploy/test-actions/events-and-notifications-2]{meta='title="tests/login_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/FailedLoginTest.php#test-and-deploy/test-actions/events-and-notifications-2]{meta='title="tests/Feature/FailedLoginTest.php"'}
+
 A fake keeps your listeners from running. If you want to see what a listener writes, test it without the fake.
 
-For the [activity log](../resources/activity-log.md), use :rust[`assert_activity_logged` or `assert_activity_not_logged`]:go[`AssertActivityLogged` or `AssertActivityNotLogged`]. :go[If the log is written in the queue, get its job with `AssertActivityQueued`.]
+:::rust
+For the [activity log](../resources/activity-log.md), use `assert_activity_logged` or `assert_activity_not_logged`.
+:::
+
+:::go
+For the [activity log](../resources/activity-log.md), use `AssertActivityLogged` or `AssertActivityNotLogged`. If the log is written in the queue, get its job with `AssertActivityQueued`.
+:::
 
 ## Testing notifications
 
@@ -150,7 +229,9 @@ This test checks a notification that waits [behind the bell](../panels/notificat
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/tests/stock_test.go#panels/notifications/database-13]{meta='title="tests/stock_test.go"'}
 
-To check that a user received nothing, use :rust[`assert_database_notification_not_sent`]:go[`AssertDatabaseNotificationNotSent`].
+::include[../../php/examples/shop/tests/Samples/SoldOutTest.php#panels/notifications/database-13]{meta='title="tests/Feature/SoldOutTest.php"'}
+
+To check that a user received nothing, use :rust[`assert_database_notification_not_sent`]:go[`AssertDatabaseNotificationNotSent`]:php[`assertDatabaseNotificationNotSent`].
 
 ### Checking a live message
 
@@ -195,6 +276,8 @@ Without a user, the panel sends the request to the login page:
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/accounts.rs#test-and-deploy/test-actions/accounts-2]{meta='title="tests/guests.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/accounts/tests/guests_test.go#test-and-deploy/test-actions/accounts-2]{meta='title="tests/guests_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/GuestTest.php#test-and-deploy/test-actions/accounts-2]{meta='title="tests/Feature/GuestTest.php"'}
 
 ### Skipping the second step
 
@@ -243,7 +326,9 @@ Some pages [ask for the password again](../users/profile.md). Until they have it
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/password_test.go#users-and-access/profile/password-confirmation-3]{meta='title="tests/password_test.go"'}
 
-To start after this step, use :rust[`with_password_confirmed`]:go[`WithPasswordConfirmed`].
+::include[../../php/examples/shop/tests/Samples/ConfirmPasswordTest.php#users-and-access/profile/password-confirmation-3]{meta='title="tests/Feature/ConfirmPasswordTest.php"'}
+
+:rust[To start after this step, use `with_password_confirmed`.]:go[To start after this step, use `WithPasswordConfirmed`.]:php[To test what comes after this step, send the password first, as here. The rest of the test then counts as confirmed.]
 
 ### Changing an email address
 
@@ -259,7 +344,7 @@ To confirm the address of somebody who just registered, use `VerificationLink`.
 
 ### Deleting an account and revoking tokens
 
-A profile may let users [delete their account](../users/profile.md) or manage their [access tokens](../ai-and-api/access-tokens.md). :rust[Read these sections of the page with `account_deletion` and `ai_access`. Each is `None` when the page doesn't show it.]:go[Read the tokens and apps on the page with `ReadAIAccess`. The section that deletes the account is in `accountDeletion`, which you may read with `AssertProp`.]
+A profile may let users [delete their account](../users/profile.md#delete-the-account):rust[ or manage their [access tokens](../ai-and-api/access-tokens.md)]:go[ or manage their [access tokens](../ai-and-api/access-tokens.md)]. :rust[Read these sections of the page with `account_deletion` and `ai_access`. Each is `None` when the page doesn't show it.]:go[Read the tokens and apps on the page with `ReadAIAccess`. The section that deletes the account is in `accountDeletion`, which you may read with `AssertProp`.]:php[The section is in the `accountDeletion` property of the page, which you may read with `inertiaProps`. It has a `denial` when the user may not. To delete the account, confirm the password, then send a `DELETE` request to the profile's address.]
 
 ### Acting as another user
 
@@ -279,57 +364,82 @@ To start as the other user at once, use `ImpersonatedBy`.
 
 ## Testing tenants [#tenancy]
 
-If your panel has [tenants](../users/tenancy.md), prove that one store never reaches the records of another. Give this check a user of one store, and an order of another store:
+If your panel has [tenants](../users/tenancy.md), prove that one store never reaches the records of another. :rust[Give this check a user of one store, and an order of another store:]:go[Give this check a user of one store, and an order of another store:]:php[This test works as a member of the store Home, and tries a coupon of the store Audio:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/tenancy.rs#test-and-deploy/test-actions/tenancy-1]{meta='title="tests/support/tenancy.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/tenancy/tests/tenancy.go#test-and-deploy/test-actions/tenancy-1]{meta='title="tests/tenancy.go"'}
 
+::include[../../php/examples/shop/tests/Samples/StoresTest.php#test-and-deploy/test-actions/tenancy-1]{meta='title="tests/Feature/StoresTest.php"'}
+
+:::rust
 It opens the list and the pages of the order, and tries to save, delete, upload, export and search. It also looks for the order in the choices of selects and in relation managers. After that, the order must be as it was. The helper doesn't run your own actions, so test each of those with an order of another store.
 
-:::go
-For records in a [store of your own](../resources/custom-data-sources.md), use `AssertStoreTenantIsolation`. It takes a `StoredRecords`, a type that you write with two methods. `Stored` returns a record by its key, and `StoredCount` returns how many there are. Both must read the records of every tenant.
-:::
-
-Then test a save with :rust[`assert_tenant_owns`]:go[`AssertTenantOwns`]. You give it two kinds of forms:
+Then test a save with `assert_tenant_owns`. You give it two kinds of forms:
 
 - One that names the other store as the owner. The record must still belong to the user's store.
 - One for each related record of the other store that somebody might choose. The form must refuse it and save nothing.
 
-To run your own query as a store, use :rust[`scope` after `tenant(&store)`]:go[`InTenant`]. A queued job must also run in the store that queued it, so test one.
+To run your own query as a store, use `scope` after `tenant(&store)`. A queued job must also run in the store that queued it, so test one.
+:::
 
+:::go
+It opens the list and the pages of the order, and tries to save, delete, upload, export and search. It also looks for the order in the choices of selects and in relation managers. After that, the order must be as it was. The helper doesn't run your own actions, so test each of those with an order of another store.
+
+For records in a [store of your own](../resources/custom-data-sources.md), use `AssertStoreTenantIsolation`. It takes a `StoredRecords`, a type that you write with two methods. `Stored` returns a record by its key, and `StoredCount` returns how many there are. Both must read the records of every tenant.
+
+Then test a save with `AssertTenantOwns`. You give it two kinds of forms:
+
+- One that names the other store as the owner. The record must still belong to the user's store.
+- One for each related record of the other store that somebody might choose. The form must refuse it and save nothing.
+
+To run your own query as a store, use `InTenant`. A queued job must also run in the store that queued it, so test one.
+:::
+
+:::php
+Each address must answer `404`, as if the coupon didn't exist. Write such a test for each resource and for your own actions. Try a user of both stores too, because a page shows one store at a time.
+
+Then test a save with the key of a record of the other store in each select. The form must refuse it and save nothing.
+:::
+
+:::rust
 If a store [has to pay](../users/tenant-domains-and-billing.md) first, the browser goes to the billing page with `303`. A client that asks for JSON receives `402`.
+:::
+
+:::go
+If a store [has to pay](../users/tenant-domains-and-billing.md) first, the browser goes to the billing page with `303`. A client that asks for JSON receives `402`.
+:::
 
 ## Available methods
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Record action | `call_action` | `CallAction`, `CallActionAsShown` | Run an action on a record. |
-| Bulk action | `call_bulk_action`, `call_bulk_collection_action`, `call_bulk_action_on_matching`, `call_bulk_action_on_matching_except` | `CallBulkAction` | Run an action on many records. |
-| Other places | `call_resource_action`, `call_page_action` | `CallResourceAction` | Run an action without a record. |
-| Form of an action | `action_modal`, `footer_action_modal`, `call_footer_action` | `ActionModal`, `FooterActionModal`, `CallFooterAction` | Read an action's form, or run the one in its footer. |
-| Action in a form | `call_form_action`, `call_page_form_action` | `FormAction` | Run an action beside a field. |
-| Button on a row | `assert_record_action_visible`, `assert_record_action_hidden`, `assert_record_action_enabled`, `assert_record_action_disabled`, `assert_record_action_has_url` | `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled`, `AssertRecordActionHasURL`, `RecordActionState` | Check a button on a record. |
-| Button above rows | `assert_bulk_action_visible`, `assert_bulk_action_hidden` | `AssertBulkActionVisible`, `AssertBulkActionHidden`, `AssertBulkActionAllowed`, `AssertBulkActionNotAllowed` | Check a bulk action. |
-| Button in a header | `assert_header_action_visible`, `assert_header_action_hidden`, `assert_page_action_visible`, `assert_page_action_hidden`, `assert_page_action_enabled`, `assert_page_action_disabled` | `AssertHeaderActionVisible`, `AssertHeaderActionHidden`, `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled`, `AssertPageActionDisabled` | Check a button in a header. |
-| Look of a button | `assert_action_has_label`, `assert_action_has_color` | `AssertActionHasLabel` | Check the label or the color. |
-| Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | Check the message after a request. |
-| Stopped action | `assert_action_halted` | `AssertActionHalted` | Check that the action stopped. |
-| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | Test the buttons in a message. |
-| Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | Run an action's jobs in the test. |
-| Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | Check an event. |
-| Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | Check the log of a record. |
-| Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | Check a stored notification. |
-| Live message | `assert_notification_broadcast`, `assert_record_broadcast` | `AssertNotificationBroadcast`, `AssertRecordBroadcast` | Check a broadcast. |
-| Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | Build a comment. |
-| Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | Use the discussion of a record or a page. |
-| Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | Check who is told, and how. |
-| Shared editing | `start_draft`, `collaboration_draft`, `sync_draft`, `assert_draft_synced`, `assert_draft_not_synced`, `assert_attachments_settled` | `StartDraft`, `CollaborationDraft`, `ReadDraft`, `SyncDraft`, `AssertDraftSynced`, `AssertDraftNotSynced`, `AssertAttachmentsSettled` | Test a draft that several people write. |
-| Second step | `acting_as_past_challenge`, `app_authentication_code`, `email_authentication_code`, `FakeMultiFactorAuthenticationProvider` | `WithMultiFactorChallengePassed`, `AppAuthenticationCode`, `EmailAuthenticationCode`, `NewFakeMultiFactorAuthenticationProvider` | Skip or answer the second step. |
-| Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | Set up the fake, and check what it was asked. |
-| Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | Stand in for a passkey. |
-| Password | `with_password_confirmed` | `WithPasswordConfirmed`, `ConfirmPassword` | Skip or answer the password question. |
-| Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | Read a link from an email. |
-| Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | Read the account and token sections of a page. |
-| Acting as a user | `impersonated_by`, `impersonation_url`, `assert_impersonated_by`, `assert_not_impersonating` | `ImpersonatedBy`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` | Test an admin who acts as another user. |
-| Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | Keep the stores apart. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Record action | `call_action` | `CallAction`, `CallActionAsShown` | `callAction` | Run an action on a record. |
+| Bulk action | `call_bulk_action`, `call_bulk_collection_action`, `call_bulk_action_on_matching`, `call_bulk_action_on_matching_except` | `CallBulkAction` | `callBulkAction`, `callBulkActionOnMatching` | Run an action on many records. |
+| Other places | `call_resource_action`, `call_page_action` | `CallResourceAction` | `callResourceAction` | Run an action without a record. |
+| Form of an action | `action_modal`, `footer_action_modal`, `call_footer_action` | `ActionModal`, `FooterActionModal`, `CallFooterAction` | The address | Read an action's form, or run the one in its footer. |
+| Action in a form | `call_form_action`, `call_page_form_action` | `FormAction` | The address | Run an action beside a field. |
+| Button on a row | `assert_record_action_visible`, `assert_record_action_hidden`, `assert_record_action_enabled`, `assert_record_action_disabled`, `assert_record_action_has_url` | `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled`, `AssertRecordActionHasURL`, `RecordActionState` | `assertRecordActionVisible`, `assertRecordActionHidden`, `assertRecordActionEnabled`, `assertRecordActionDisabled`, `assertRecordActionHasUrl` | Check a button on a record. |
+| Button above rows | `assert_bulk_action_visible`, `assert_bulk_action_hidden` | `AssertBulkActionVisible`, `AssertBulkActionHidden`, `AssertBulkActionAllowed`, `AssertBulkActionNotAllowed` | `assertBulkActionVisible`, `assertBulkActionHidden`, `assertBulkActionAllowed`, `assertBulkActionNotAllowed` | Check a bulk action. |
+| Button in a header | `assert_header_action_visible`, `assert_header_action_hidden`, `assert_page_action_visible`, `assert_page_action_hidden`, `assert_page_action_enabled`, `assert_page_action_disabled` | `AssertHeaderActionVisible`, `AssertHeaderActionHidden`, `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled`, `AssertPageActionDisabled` | `assertHeaderActionVisible`, `assertHeaderActionHidden` | Check a button in a header. |
+| Look of a button | `assert_action_has_label`, `assert_action_has_color` | `AssertActionHasLabel` | | Check the label or the color. |
+| Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | `assertNotified`, `assertNotNotified`, `assertSaved` | Check the message after a request. |
+| Stopped action | `assert_action_halted` | `AssertActionHalted` | | Check that the action stopped. |
+| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | | Test the buttons in a message. |
+| Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | | Run an action's jobs in the test. |
+| Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | `Event::assertDispatched` | Check an event. |
+| Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | | Check the log of a record. |
+| Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | | Check a stored notification. |
+| Live message | `assert_notification_broadcast`, `assert_record_broadcast` | `AssertNotificationBroadcast`, `AssertRecordBroadcast` | | Check a broadcast. |
+| Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | | Build a comment. |
+| Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | | Use the discussion of a record or a page. |
+| Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | | Check who is told, and how. |
+| Shared editing | `start_draft`, `collaboration_draft`, `sync_draft`, `assert_draft_synced`, `assert_draft_not_synced`, `assert_attachments_settled` | `StartDraft`, `CollaborationDraft`, `ReadDraft`, `SyncDraft`, `AssertDraftSynced`, `AssertDraftNotSynced`, `AssertAttachmentsSettled` | | Test a draft that several people write. |
+| Second step | `acting_as_past_challenge`, `app_authentication_code`, `email_authentication_code`, `FakeMultiFactorAuthenticationProvider` | `WithMultiFactorChallengePassed`, `AppAuthenticationCode`, `EmailAuthenticationCode`, `NewFakeMultiFactorAuthenticationProvider` | | Skip or answer the second step. |
+| Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | | Set up the fake, and check what it was asked. |
+| Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | | Stand in for a passkey. |
+| Password | `with_password_confirmed` | `WithPasswordConfirmed`, `ConfirmPassword` | | Skip or answer the password question. |
+| Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | | Read a link from an email. |
+| Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | | Read the account and token sections of a page. |
+| Acting as a user | `impersonated_by`, `impersonation_url`, `assert_impersonated_by`, `assert_not_impersonating` | `ImpersonatedBy`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` | | Test an admin who acts as another user. |
+| Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | `panel(tenant: $store)` | Keep the stores apart. |

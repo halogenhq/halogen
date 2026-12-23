@@ -14,6 +14,10 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ForceDeleteAction;
+use Halogen\Action\ForceDeleteBulkAction;
+use Halogen\Action\RestoreAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
@@ -43,6 +47,9 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TrashedFilter;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
 /** @extends \Halogen\Resource<Comment> */
@@ -53,6 +60,19 @@ final class CommentResource extends Resource implements HasNavigationBadge
     public function recordTitle(Columns $comment): Column
     {
         return $comment->author_name;
+    }
+
+    /** "Comment by Ada on Rust in the kernel": a reader's name alone doesn't tell one comment from another. */
+    public function recordTitleUsing(Model $comment): string
+    {
+        return $comment->post === null
+            ? $comment->author_name
+            : __('Comment by :author on :post', ['author' => $comment->author_name, 'post' => $comment->post->title]);
+    }
+
+    public function query(Builder $query): Builder
+    {
+        return $query->with('post');
     }
 
     public function version(Columns $comment): Column
@@ -123,6 +143,8 @@ final class CommentResource extends Resource implements HasNavigationBadge
         ])->filters([
             SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
             DateFilter::make($comment->created_at)->label(__('Received'))->time(),
+            // Where an editor finds a comment that a moderator deleted by mistake.
+            TrashedFilter::make()->label(__('Deleted comments')),
         ])->tabs([
             Tab::make('pending')
                 ->label(__('Pending'))
@@ -159,9 +181,9 @@ final class CommentResource extends Resource implements HasNavigationBadge
             ->recordActions([
                 Approve::class,
                 MarkAsSpam::class,
-                ActionGroup::make([EditAction::make(), DeleteAction::make()]),
+                ActionGroup::make([EditAction::make(), DeleteAction::make(), RestoreAction::make(), ForceDeleteAction::make()]),
             ])
-            ->toolbarActions([ActionGroup::make([ApproveSelected::class, MarkSelectedAsSpam::class, DeleteBulkAction::make()])]);
+            ->toolbarActions([ActionGroup::make([ApproveSelected::class, MarkSelectedAsSpam::class, DeleteBulkAction::make(), RestoreBulkAction::make(), ForceDeleteBulkAction::make()])]);
     }
 
     /** A moderator who searched the list or left its first tab gets back to the queue. */

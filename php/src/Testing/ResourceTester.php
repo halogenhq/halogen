@@ -6,12 +6,16 @@ namespace Halogen\Testing;
 
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\RecordFormPage;
+use Halogen\RecordPage;
 use Halogen\RelationManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Halogen\Table\Lens;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Testing\TestResponse;
 use LogicException;
@@ -28,6 +32,20 @@ final class ResourceTester
      * @param  \Halogen\Resource<Model>  $resource
      */
     public function __construct(private readonly PanelTester $panel, private readonly Resource $resource) {}
+
+    /** The pages of a nested resource under a parent record. */
+    public function under(Model $parent): self
+    {
+        return new self($this->panel, $this->resource->under($parent));
+    }
+
+    /** The resource with the lens's list in place of its own. */
+    public function lens(string $name): self
+    {
+        $lens = array_find($this->resource->resolveLenses(), fn (Lens $lens): bool => $lens->name === $name);
+
+        return new self($this->panel, $this->resource->through($lens ?? throw new LogicException($this->resource::class." has no lens [{$name}].")));
+    }
 
     public function index(): HalogenPage
     {
@@ -49,6 +67,25 @@ final class ResourceTester
     public function edit(Model|int|string $record): HalogenPage
     {
         return $this->panel->get($this->form($record));
+    }
+
+    /**
+     * A page of the host's own that `recordSubNavigation()` gives the record.
+     *
+     * @param  class-string<RecordPage<*, *>>  $page
+     */
+    public function page(string $page, Model|int|string $record): HalogenPage
+    {
+        return $this->panel->get($this->own($page, $record));
+    }
+
+    /**
+     * @param  class-string<RecordFormPage<*, *>>  $page
+     * @param  array<string, mixed>  $values
+     */
+    public function savePage(string $page, Model|int|string $record, array $values): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->own($page, $record), $values, $this->own($page, $record));
     }
 
     /** @param array<string, mixed> $values */
@@ -103,7 +140,7 @@ final class ResourceTester
      */
     public function formState(Column|RelatedColumn|string $field, array $state, Model|int|string|null $record = null): TestResponse
     {
-        return $this->panel->post($this->path('form-state'), ['field' => WireNames::column($field), 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
+        return $this->panel->post($this->path('form-state'), ['action' => $record === null ? 'create' : 'update', 'field' => WireNames::column($field), 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
     }
 
     /**
@@ -183,13 +220,24 @@ final class ResourceTester
         return $this->path($this->resource->isSimple() ? '?'.http_build_query(['edit' => $key]) : "{$key}/edit");
     }
 
+    /** @param class-string<RecordPage<*, *>> $page */
+    private function own(string $page, Model|int|string $record): string
+    {
+        /** @var RecordPage<Model, Input> $own */
+        $own = app()->make($page);
+
+        return $this->path(WireNames::key($record)."/{$own->slug()}");
+    }
+
     private function list(string $path = ''): string
     {
-        return $this->path($path).($this->query === [] ? '' : '?'.http_build_query($this->query));
+        $lens = $this->resource->lens() === null ? '' : "lenses/{$this->resource->lens()->name}".($path === '' ? '' : '/');
+
+        return $this->path($lens.$path).($this->query === [] ? '' : '?'.http_build_query($this->query));
     }
 
     private function path(string $path = ''): string
     {
-        return $this->resource->slug().($path === '' || $path[0] === '?' ? '' : '/').$path;
+        return $this->resource->path().($path === '' || $path[0] === '?' ? '' : '/').$path;
     }
 }

@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Export;
+
+use Generator;
+use Halogen\Http\Catalog;
+use Halogen\Http\ResourceAccess;
+use Halogen\Notification;
+use Halogen\NotificationAction;
+use Halogen\Panels;
+use Halogen\Resource;
+use Halogen\Schema\Status;
+use Halogen\Transfers\PanelSession;
+use Halogen\Transfers\TransferFiles;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Bus\Batch;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Bus;
+
+/**
+ * Writes an export in parts that no job's time runs out on, then the file of them all.
+ *
+ * @internal
+ */
+final readonly class ExportQueue
+{
+    // Of the records that one job writes.
+    private const int PART = 1_000;
+
+    public function __construct(private Application $app, private PanelSession $session, private Panels $panels) {}
+
+    public static function start(ExportRun $run): void
+    {
+        Bus::batch([new PlanExport($run)])
+            ->name("halogen: export {$run->slug}")
+            ->then(static function () use ($run): void {
+                FinishExport::dispatch($run);
+            })
+            ->catch(static fn (Batch $batch) => app(self::class)->fail($run))
+            ->dispatch();
+    }
+
+    /**
+     * One job for each part of the records, whose keys it takes along.
+     *
+     * @return list<WriteExportPart>
+     */
+    public function plan(ExportRun $run): array
+    {
+        return $this->resume($run, function (Resource $resource, Exporter $exporter) use ($run): array {
+            $parts = array_chunk($this->app->make(Exports::class)->keys($resource, $run->asked), self::PART) ?: [[]];
+
+            return array_map(fn (array $keys, int $at): WriteExportPart => new WriteExportPart($run, $at, $keys), $parts, array_keys($parts));
+        });
+    }
+
+    /** @param list<int|string> $keys */
+    public function write(ExportRun $run, int $at, array $keys): void
+    {
+        $this->resume($run, function (Resource $resource, Exporter $exporter, Sheet $sheet) use ($run, $at, $keys): void {
+            $part = TransferFiles::temporary();
+            foreach ($this->app->make(Exports::class)->rows($resource, $exporter, $sheet, $run->asked, $keys, $run->origin->timezone) as $cells) {
+                fwrite($part, json_encode(array_map(fn (Cell $cell): array => [$cell->text, $cell->isNumber], $cells), JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)."\n");
+            }
+            rewind($part);
+            $this->files($run)->put($run->part($at), $part);
+        });
+    }
+
+    public function finish(ExportRun $run): void
+    {
+        $this->resume($run, function (Resource $resource, Exporter $exporter, Sheet $sheet, Authenticatable $user) use ($run): void {
+            $files = $this->files($run);
+            // Another try wrote the file and told the user.
+            if ($files->disk()->directoryMissing($run->parts())) {
+                return;
+            }
+            $written = 0;
+            $file = TransferFiles::temporary();
+            $format = $exporter->format($run->format) ?? throw new AuthorizationException;
+            $format->write($file, $sheet->exported(), $this->parts($run, $sheet, $files, $written));
+            rewind($file);
+            $files->put($run->file(), $file);
+            [$name, $parameters] = $run->origin->route($run->slug, 'exports.show', ['file' => basename($run->file())]);
+            $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('exports.completed.title'))
+                ->status(Status::Success)
+                ->body(fn (): string => Catalog::current()->choice('exports.completed.body', $written))
+                ->actions([NotificationAction::make(fn (): string => Catalog::current()->message('exports.completed.download'))->url(route($name, $parameters, absolute: false))->openUrlInNewTab()->markAsRead()]));
+            $files->disk()->deleteDirectory($run->parts());
+        });
+    }
+
+    /** Leaves nothing of the export, and tells its user, whom the panel may refuse by now. */
+    public function fail(ExportRun $run): void
+    {
+        $files = $this->files($run)->disk();
+        $files->deleteDirectory($run->parts());
+        $files->delete($run->file());
+        try {
+            $this->session->asUser($run->origin, fn (Authenticatable $user) => $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('exports.failed.title'))
+                ->status(Status::Danger)
+                ->body(fn (): string => Catalog::current()->message('exports.failed.body'))));
+        } catch (AuthorizationException) {
+            // The user is gone.
+        }
+    }
+
+    /** @return Generator<int, list<Cell>> */
+    private function parts(ExportRun $run, Sheet $sheet, TransferFiles $files, int &$written): Generator
+    {
+        $protected = array_map(fn (SheetColumn $column): bool => $column->isProtected(), $sheet->columns);
+        $parts = $files->disk()->files($run->parts());
+        sort($parts);
+        foreach ($parts as $part) {
+            $lines = $files->read($part);
+            while (($line = fgets($lines)) !== false) {
+                /** @var list<array{string, bool}> $cells */
+                $cells = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+                $written++;
+                yield array_map(fn (array $cell, bool $isProtected): Cell => new Cell($cell[0], $cell[1], $isProtected), $cells, $protected);
+            }
+            fclose($lines);
+        }
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  callable(\Halogen\Resource<Model>, Exporter, Sheet, Authenticatable): TResult  $run
+     * @return TResult
+     */
+    private function resume(ExportRun $export, callable $run): mixed
+    {
+        return $this->session->resume($export->origin, function (Resource $resource, Authenticatable $user) use ($export, $run): mixed {
+            $exporter = $this->app->make(ResourceAccess::class)->exporter($resource) ?? throw new AuthorizationException;
+            $sheet = $this->app->make(Sheets::class)->of($resource, $exporter)->choose($export->columns);
+            // The file would mix two sets of columns under one header.
+            if ($sheet->names() !== $export->columns) {
+                throw new AuthorizationException;
+            }
+
+            return $run($resource, $exporter, $sheet, $user);
+        });
+    }
+
+    private function files(ExportRun $run): TransferFiles
+    {
+        return new TransferFiles($this->panels->get($run->origin->panel), $run->disk);
+    }
+
+    private function tell(Authenticatable $user, Notification $message): void
+    {
+        assert($user instanceof Model);
+        $message->sendToDatabase($user);
+    }
+}

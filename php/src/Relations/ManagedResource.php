@@ -13,12 +13,14 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Relation;
+use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\Group;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RecordsSelect;
 use Halogen\Form\RelatedRecord;
+use Halogen\Imports\Importer;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
@@ -32,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use LogicException;
+use SensitiveParameter;
 
 /**
  * The related resource, kept to the records that one relation of one owner relates, with the manager's form and table. A
@@ -95,9 +98,24 @@ final class ManagedResource extends Resource
         return $this->isReadOnly ? [] : $this->registered->manager->resolveHeaderActions($this->registered->owner, $this->model);
     }
 
+    public function export(Columns $columns): ?Exporter
+    {
+        return $this->isReadOnly ? null : $this->registered->manager->export($columns);
+    }
+
+    public function import(Columns $columns): ?Importer
+    {
+        return $this->isReadOnly ? null : $this->registered->manager->import($columns);
+    }
+
     public function recordTitle(Columns $columns): ?Column
     {
-        return $this->registered->manager->recordTitle($columns) ?? $this->related->recordTitle($columns);
+        return $this->registered->manager->resolveRecordTitle($this->model) ?? $this->related->recordTitle($columns);
+    }
+
+    public function recordTitleUsing(Model $record): ?string
+    {
+        return $this->registered->manager->resolveRecordTitle($this->model) === null ? $this->related->recordTitleUsing($record) : null;
     }
 
     public function version(Columns $columns): ?Column
@@ -112,7 +130,7 @@ final class ManagedResource extends Resource
 
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
     {
-        return $this->related->tenantOwnershipRelationship($columns);
+        return $this->related->resolveTenantOwnershipRelationship();
     }
 
     public function isScopedToTenant(): bool
@@ -186,6 +204,11 @@ final class ManagedResource extends Resource
         $this->registered->manager->beforeCreate($record);
     }
 
+    public function createRecord(Model $record): Model
+    {
+        return $this->registered->manager->createRecord($record);
+    }
+
     public function afterCreate(Model $record): void
     {
         $this->registered->manager->afterCreate($record);
@@ -199,6 +222,11 @@ final class ManagedResource extends Resource
     public function afterSave(Model $record): void
     {
         $this->registered->manager->afterSave($record);
+    }
+
+    public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void
+    {
+        $this->registered->manager->onInputs($record, $inputs);
     }
 
     public function beforeDelete(Model $record): void
@@ -256,7 +284,7 @@ final class ManagedResource extends Resource
         $visible = fn (BuiltinAction $offered): bool => $offered->visible === null || ($record === null ? ($offered->visible)() : ($offered->visible)($record)) === true;
 
         return array_any(
-            self::builtins($action === CreateAction::class ? $this->indexHeaderActions() : $this->resolveTable()->recordActions),
+            ActionGroup::within($action === CreateAction::class ? $this->indexHeaderActions() : $this->resolveTable()->recordActions, BuiltinAction::class),
             fn (BuiltinAction $offered): bool => $offered instanceof $action && $visible($offered),
         );
     }
@@ -330,18 +358,5 @@ final class ManagedResource extends Resource
                 }
             });
         };
-    }
-
-    /**
-     * @param  array<mixed>  $items
-     * @return list<BuiltinAction>
-     */
-    private static function builtins(array $items): array
-    {
-        return array_merge([], ...array_values(array_map(fn (mixed $item): array => match (true) {
-            $item instanceof ActionGroup => self::builtins($item->items),
-            $item instanceof BuiltinAction => [$item],
-            default => [],
-        }, $items)));
     }
 }
