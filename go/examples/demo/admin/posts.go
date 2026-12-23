@@ -577,7 +577,7 @@ type Publish struct {
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
 	return d.Label("Publish").PastLabel("Published").
-		Color(schema.ColorSuccess).
+		Color(schema.ColorPrimary).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
 			return i18n.LabelWith("Readers see “:title” on the website.", "title", post.Title)
