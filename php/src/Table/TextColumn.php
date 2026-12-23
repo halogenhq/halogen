@@ -28,6 +28,14 @@ final class TextColumn extends Column
         return new self($column);
     }
 
+    /** The list's search looks in the column. */
+    public function searchable(): self
+    {
+        $this->isSearchable = true;
+
+        return $this;
+    }
+
     public function accepts(): array
     {
         return [ValueKind::Text, ValueKind::Number, ValueKind::Date];

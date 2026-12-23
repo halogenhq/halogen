@@ -12,6 +12,7 @@ use Halogen\Schema\Action;
 use Halogen\Schema\ActionGroup;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\Color;
+use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
 use Halogen\Schema\Icon;
@@ -20,6 +21,7 @@ use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\Table;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
+use Halogen\Table\Filter;
 use Halogen\Table\TextColumn;
 
 /**
@@ -29,15 +31,17 @@ use Halogen\Table\TextColumn;
  */
 final readonly class ResourceSchema
 {
+    /** How many records a bulk action takes at once. */
+    public const int MAX_SELECTED = 1000;
+
     // What a card shows under its title.
     private const int CARD_META = 2;
 
     /**
      * @param  Resource<*>  $resource
      * @param  list<Field>  $fields
-     * @param  list<Column>  $columns
      */
-    public function of(Resource $resource, array $fields, array $columns): Schema
+    public function of(Resource $resource, array $fields, ListTable $table): Schema
     {
         $model = new ($resource->model());
 
@@ -51,7 +55,7 @@ final readonly class ResourceSchema
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
-            table: $this->table($columns, $resource->resolveRecordTitle()?->name()),
+            table: $this->table($table, $resource->resolveRecordTitle()?->name()),
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }
@@ -67,24 +71,27 @@ final readonly class ResourceSchema
         };
     }
 
-    /** @param list<Column> $columns */
-    private function table(array $columns, ?string $title): Table
+    private function table(ListTable $table, ?string $title): Table
     {
+        $columns = $table->columns;
+        $sort = $table->defaultSort;
         $cards = $this->cards($columns, $title);
 
         return new Table(
             columns: array_map(fn (Column $column, int $at) => $column->toSchema($cards[$at] ?? Absent::Property), $columns, array_keys($columns)),
             defaultPaginationPageOption: RecordList::PER_PAGE[0],
-            filters: [],
+            filters: array_map(fn (Filter $filter) => $filter->toSchema(), $table->filters),
             filtersFormColumns: new Map(['default' => 1, 'md' => 2, '2xl' => 3, '4xl' => 4]),
             filtersLayout: FiltersLayout::Dropdown,
             headerActions: [],
-            maxSelectableRecords: 1000,
+            maxSelectableRecords: self::MAX_SELECTED,
             paginationPageOptions: RecordList::PER_PAGE,
             recordActions: [new ActionGroup([self::action('edit'), self::action('delete')])],
             toolbarActions: [],
             createAnother: true,
+            defaultSort: $sort === null ? Absent::Property : new DefaultSort($sort->name, $sort->descending),
             filtersFormWidth: Width::Sm,
+            searchable: $table->searched() === [] ? Absent::Property : true,
         );
     }
 

@@ -39,7 +39,7 @@ function problems(Closure $check): array
 }
 
 it('passes a resource whose columns the models and the tables hold', function () {
-    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Admin\PostResource])))->toBe([]);
+    expect(problems(fn (Declarations $declarations) => $declarations->checkWithSchema([new Admin\PostResource, new Admin\UserResource])))->toBe([]);
 });
 
 it('lists every problem that the models show in PHP, with no query', function () {
@@ -48,9 +48,20 @@ it('lists every problem that the models show in PHP, with no query', function ()
     expect(problems(fn (Declarations $declarations) => $declarations->check([new Faults\PostResource])))->toBe([
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
         'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+        "table(): TextColumn [comments.body] can't be sortable(), since comments() is a HasMany.",
+        'table(): SelectFilter [title] needs a column that the model casts to a backed enum.',
+        'table(): SelectFilter [title] has no options.',
+        'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'table(): SelectFilter [author.password]: the panel has no resource of User, whose query and policy say which records it offers.',
+        'table(): SelectFilter [author.password] would tell what User hides.',
+        "table(): SelectFilter [author.password] can't have an emptyOption() with multiple().",
+        'table(): SelectFilter [status] offers no live for its default().',
+        'table(): two filters are [title]. Give one a name() of its own.',
+        'table(): two filters are [heading]. Give one a name() of its own.',
     ])->and(DB::getQueryLog())->toBe([]);
 });
 
@@ -60,6 +71,7 @@ it('lists the columns that the tables lack too', function () {
         'form(): TextInput [settings] takes text or a number, and the column holds JSON.',
         'form(): Toggle [title] takes a boolean, and the column holds text.',
         'form(): Select [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'form(): Select [author.nmae]: the panel has no resource of User, whose query and policy say which records it offers.',
         'form(): Select [author.nmae]: the table [users] has no column [nmae].',
         'form(): TextInput [exists]: the table [posts] has no column [exists].',
         'form(): TextInput [sub_title]: the table [posts] has no column [sub_title].',
@@ -67,6 +79,18 @@ it('lists the columns that the tables lack too', function () {
         'table(): TextColumn [writer.name]: Post declares no relation writer(). A relation is a method with its return type, such as BelongsTo.',
         'table(): TextColumn [fee] asks for the ability [viewFees], which PostPolicy lacks.',
         'table(): IconColumn [published_at] takes a boolean, and the column holds a date.',
+        "table(): TextColumn [comments.body] can't be sortable(), since comments() is a HasMany.",
+        'table(): TernaryFilter [title] takes a boolean, and the column holds text.',
+        'table(): SelectFilter [title] needs a column that the model casts to a backed enum.',
+        'table(): SelectFilter [title] has no options.',
+        'table(): SelectFilter [comments.body] needs a BelongsTo relation, and comments() is a HasMany.',
+        'table(): SelectFilter [author.password]: the panel has no resource of User, whose query and policy say which records it offers.',
+        'table(): SelectFilter [author.password] would tell what User hides.',
+        "table(): SelectFilter [author.password] can't have an emptyOption() with multiple().",
+        'table(): SelectFilter [status] offers no live for its default().',
+        'table(): two filters are [title]. Give one a name() of its own.',
+        'table(): two filters are [heading]. Give one a name() of its own.',
+        'table(): defaultSort() [rank]: the table [posts] has no column [rank].',
     ]);
 });
 

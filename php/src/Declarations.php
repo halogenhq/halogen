@@ -10,9 +10,14 @@ use Halogen\Eloquent\ValueKind;
 use Halogen\Form\Field;
 use Halogen\Form\Select;
 use Halogen\Table\Column;
+use Halogen\Table\Filter;
+use Halogen\Table\SelectFilter;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use TypeError;
 
@@ -20,6 +25,9 @@ final class Declarations
 {
     /** @var list<string> */
     private array $problems = [];
+
+    /** @var list<class-string<Model>> The models that the panel has a resource of. */
+    private array $models = [];
 
     /** @var array<string, array<string, array{type_name: string, type: string}>>|null */
     private ?array $tables = null;
@@ -56,10 +64,13 @@ final class Declarations
     private function run(iterable $resources): void
     {
         $this->problems = [];
+        $resources = [...$resources];
+        $this->models = array_values(array_map(fn (Resource $resource): string => $resource->model(), $resources));
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
-            $this->each($resource, 'table', fn (): array => $resource->resolveTable()->columns);
+            $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
+            $this->list($resource);
         }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
@@ -84,7 +95,7 @@ final class Declarations
 
     /**
      * @param  Resource<*>  $resource
-     * @param  Closure(): list<Field|Column>  $build
+     * @param  Closure(): list<Field|Column|Filter>  $build
      */
     private function each(Resource $resource, string $part, Closure $build): void
     {
@@ -103,7 +114,26 @@ final class Declarations
     }
 
     /** @param Resource<*> $resource */
-    private function item(Resource $resource, string $at, Field|Column $item): void
+    private function list(Resource $resource): void
+    {
+        try {
+            $table = $resource->resolveTable();
+        } catch (TypeError) {
+            return;
+        }
+        $at = $resource::class.'::table()';
+        $names = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
+        foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
+            $this->problems[] = "{$at}: two filters are [{$name}]. Give one a name() of its own.";
+        }
+        $sorted = $table->defaultSort;
+        if ($sorted !== null) {
+            $this->column("{$at}: defaultSort() [{$sorted->name()}]", $sorted->holder(), $sorted->name(), ValueKind::cases());
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function item(Resource $resource, string $at, Field|Column|Filter $item): void
     {
         $column = $item->column;
         $name = $column->name();
@@ -125,7 +155,8 @@ final class Declarations
 
                 return;
             }
-            if ($item instanceof Select && ! is_a($type, BelongsTo::class, true)) {
+            $isToOne = is_a($type, BelongsTo::class, true) && ! is_a($type, MorphTo::class, true);
+            if (! $isToOne && ($item instanceof Select || $item instanceof SelectFilter)) {
                 $this->problems[] = "{$at} needs a BelongsTo relation, and {$relation}() is a ".class_basename($type).'.';
 
                 return;
@@ -133,8 +164,25 @@ final class Declarations
             $related = $model->{$relation}();
             assert($related instanceof Relation);
             $holder = $related->getRelated();
+            if (! $item instanceof Column && ! in_array($holder::class, $this->models, true)) {
+                $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
+            }
+            if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a($type, HasOne::class, true) && ! is_a($type, MorphOne::class, true)) {
+                $this->problems[] = "{$at} can't be sortable(), since {$relation}() is a ".class_basename($type).'.';
+            }
+            if ($item instanceof Column && $item->isSearchable && is_a($type, MorphTo::class, true)) {
+                $this->problems[] = "{$at} can't be searchable(), since {$relation}() is a MorphTo.";
+            }
         }
         $this->column($at, $holder, $name, $item->accepts());
+        if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
+            $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+        }
+        if ($item instanceof Filter) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}.", $item->problems()));
+
+            return;
+        }
 
         if ($item->ability !== null) {
             $policy = $this->gate->getPolicyFor($model);

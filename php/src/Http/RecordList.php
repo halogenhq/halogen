@@ -14,7 +14,6 @@ use Halogen\Schema\TableQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
@@ -32,12 +31,11 @@ final class RecordList
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  list<Column>  $columns
      */
     public function __construct(
         private readonly Resource $resource,
-        private readonly array $columns,
-        private readonly Request $request,
+        private readonly ListTable $table,
+        private readonly ListQuery $asked,
         private readonly ResourceAccess $access,
         private readonly RecordValues $values,
         private readonly PanelResources $resources,
@@ -46,7 +44,7 @@ final class RecordList
     /** @return array<string, mixed> */
     public function records(): array
     {
-        $byRecord = array_filter($this->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
+        $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
 
         /** @var array<string, mixed> $page */
         $page = $this->page()->toArray();
@@ -54,23 +52,13 @@ final class RecordList
         return [...$page, 'data' => array_map(function (Model $record) use ($byRecord) {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->columns, $withheld)));
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)));
         }, $this->page()->items())];
     }
 
     public function query(): TableQuery
     {
-        return new TableQuery(
-            cursor: null,
-            filters: new Map,
-            group: null,
-            page: $this->page()->currentPage(),
-            perPage: $this->page()->perPage(),
-            search: null,
-            searchColumns: new Map,
-            sort: [],
-            tab: null,
-        );
+        return $this->asked->toSchema();
     }
 
     /** @return Map<list<RecordAbility>> */
@@ -113,18 +101,20 @@ final class RecordList
         if ($this->page !== null) {
             return $this->page;
         }
-        $perPage = $this->request->integer('per_page');
         $relations = array_map(
             fn (Column $column): ?string => $column->column instanceof RelatedColumn ? $column->column->relation() : null,
-            $this->columns,
+            $this->table->columns,
         );
-        $query = $this->resource->scopedQuery();
+        $query = ListRecords::matching($this->resource, $this->table, $this->asked);
+        $perPage = $this->asked->perPage ?? self::PER_PAGE[0];
+        $total = $query->toBase()->getCountForPagination();
+        // Past the last page is the last, since the records that filled one may be gone.
+        $number = min($this->asked->page ?? 1, max(1, intdiv($total + $perPage - 1, $perPage)));
 
         /** @var LengthAwarePaginator<int, Model> $page */
-        $page = $query->with(array_values(array_unique(array_filter($relations))))
-            // Without an order, an engine may show a record on two pages and another on none.
-            ->orderBy($query->getModel()->getQualifiedKeyName())
-            ->paginate(in_array($perPage, self::PER_PAGE, true) ? $perPage : self::PER_PAGE[0]);
+        $page = ListRecords::sorted($query, $this->table, $this->asked)
+            ->with(array_values(array_unique(array_filter($relations))))
+            ->paginate($perPage, page: $number, total: $total);
 
         return $this->page = $page->withQueryString();
     }

@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Http\Catalog;
+use Halogen\Http\ListQuery;
+use Halogen\Http\ListTable;
+use Halogen\Http\ListTables;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
+use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\StaleRecord;
@@ -21,7 +25,8 @@ use Halogen\Schema\Map;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
-use Halogen\Table\Column;
+use Halogen\Table\Filter;
+use Halogen\Table\SelectFilter;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +50,8 @@ final readonly class ResourceController
         private RecordValues $values,
         private RecordWriter $writer,
         private ResourceSchema $schema,
+        private ListTables $tables,
+        private RelatedRecords $related,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -53,11 +60,11 @@ final readonly class ResourceController
     public function index(Request $request): Page
     {
         $this->access->authorize($this->resource, 'viewAny');
-        $columns = $this->columns();
-        $list = new RecordList($this->resource, $columns, $request, $this->access, $this->values, $this->resources);
+        $table = $this->tables->of($this->resource);
+        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->resources);
 
         return Inertia::render(PageComponent::ResourcesIndex->value, [
-            'resource' => $this->resource(null, $columns),
+            'resource' => $this->resource(null, $table),
             'actionStates' => new Map,
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             'footerWidgets' => [],
@@ -72,7 +79,9 @@ final readonly class ResourceController
             'pageSummaries' => null,
             'allSummaries' => null,
             'tabCounts' => null,
-            'filters' => null,
+            'filters' => array_any($table->filters, fn (Filter $filter): bool => $filter instanceof SelectFilter && $filter->loadsOptions())
+                ? fn (): array => array_map(fn (Filter $filter) => $filter->toSchema(), $this->related->loaded($table->filters))
+                : null,
             'savedViews' => null,
         ]);
     }
@@ -82,7 +91,7 @@ final readonly class ResourceController
         $this->access->authorize($this->resource, 'create');
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
-            'resource' => $this->resource(null, $this->columns()),
+            'resource' => $this->resource(null, $this->tables->of($this->resource)),
             'actionStates' => new Map,
             'formActions' => new Map,
             'headerActions' => [],
@@ -166,32 +175,15 @@ final readonly class ResourceController
 
     private function find(string $key): Model
     {
-        $query = $this->resource->scopedQuery();
-
-        /** @var Model */
-        return $query->getModel()->resolveRouteBindingQuery(
-            RecordQuery::whereKeyIs($query, $query->getModel()->getRouteKeyName(), $key),
-            $key,
-        )->firstOrFail();
-    }
-
-    /** @return list<Column> */
-    private function columns(): array
-    {
-        return array_values(array_filter(
-            $this->resource->resolveTable()->columns,
-            fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column) || $this->access->shows($this->resource, $column, null),
-        ));
+        return RecordQuery::ofRoute($this->resource, $key)->firstOrFail();
     }
 
     /**
      * Sent until the browser holds it. The key names what the user sees of it, since a policy may show them other fields.
-     *
-     * @param  list<Column>  $columns
      */
-    private function resource(?Model $record, array $columns): OnceProp
+    private function resource(?Model $record, ListTable $table): OnceProp
     {
-        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $columns);
+        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $table);
 
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
     }
@@ -205,7 +197,7 @@ final readonly class ResourceController
         $fields = $this->form->fields($this->resource, $record);
 
         return [
-            'resource' => $this->resource($record, $this->columns()),
+            'resource' => $this->resource($record, $this->tables->of($this->resource)),
             'record' => fn () => $this->values->form($this->resource, $record, $fields),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
             'actionStates' => new Map(array_filter($actions)),

@@ -21,6 +21,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('author_id')->constrained('users');
             $table->string('title');
+            $table->string('status')->default('draft');
             $table->boolean('featured')->default(false);
             $table->json('settings')->nullable();
             $table->decimal('fee')->nullable();
@@ -33,5 +34,12 @@ return new class extends Migration
             $table->text('body');
             $table->timestamps();
         });
+    }
+
+    public function down(): void
+    {
+        Schema::drop('comments');
+        Schema::drop('posts');
+        Schema::drop('users');
     }
 };

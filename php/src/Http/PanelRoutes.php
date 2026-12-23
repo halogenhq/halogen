@@ -9,6 +9,7 @@ use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
@@ -92,6 +93,8 @@ final readonly class PanelRoutes
             'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
+            'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+            'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
         ];
         foreach ($routes as $verb => $route) {
