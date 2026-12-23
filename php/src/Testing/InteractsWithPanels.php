@@ -7,6 +7,9 @@ namespace Halogen\Testing;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Action\HasDefinition;
+use Halogen\Appearance\Stylesheet;
+use Halogen\Appearance\ThemeCheck;
+use Halogen\AssetModule;
 use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
 use Halogen\Events\NotificationBroadcast;
@@ -14,6 +17,7 @@ use Halogen\Events\RecordsChanged;
 use Halogen\Http\AssetModules;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
+use Halogen\Icons\IconSet;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
@@ -21,14 +25,18 @@ use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Renderer;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
+use Halogen\Schema\IconAlias;
+use Halogen\Theme;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
@@ -102,12 +110,72 @@ trait InteractsWithPanels
     /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
+        self::booted($panel);
+    }
+
+    /**
+     * Checks a plugin on a panel that adds it: the panel boots, and what `props()` gives each component of the plugin's modules
+     * is what the component's `<name>.schema.json` describes.
+     *
+     * @param  string  $plugin  Its ID.
+     * @param  string|null  $schemas  The directory of those files, such as the package's `resources/js/halogen`.
+     */
+    public static function assertPluginConforms(string $plugin, ?string $schemas = null, string $panel = 'admin'): void
+    {
+        $definition = app(Panels::class)->get($panel);
+        Assert::assertArrayHasKey($plugin, $definition->plugins->all, "The [{$panel}] panel has no plugin [{$plugin}]: add it with plugins().");
+        $modules = array_filter($definition->assetModules, fn (AssetModule $module): bool => $module->plugin === $plugin);
+        $components = array_merge([], ...array_map(fn (AssetModule $module): array => $module->components, array_values($modules)));
+        $problems = [];
+        foreach (self::booted($panel)->shownProps() as ['at' => $at, 'component' => $component, 'props' => $props]) {
+            if (! in_array($component, $components, true)) {
+                continue;
+            }
+            $file = $schemas.'/'.Str::kebab($component).'.schema.json';
+            $problems[] = is_file($file)
+                ? ContractValidator::describes($file, json_decode(json_encode((object) $props, JSON_THROW_ON_ERROR)), "the props of [{$component}] in {$at}")
+                : ["{$at} shows the component [{$component}], and [{$schemas}] has no ".basename($file).' that describes its props.'];
+        }
+        self::assertNothing("The plugin [{$plugin}] doesn't conform:", array_merge([], ...$problems));
+    }
+
+    /**
+     * Checks a theme as its package ships it: it loads its own files alone, sets the tokens and styles the hooks of the version
+     * of the theme contract that it follows, and keeps the contrast rules over the renderer's stylesheet in light and dark mode
+     * and in every density.
+     *
+     * @param  class-string<Renderer>  $renderer
+     */
+    public static function assertThemeConforms(Theme $theme, string $renderer): void
+    {
+        $base = (string) file_get_contents((new $renderer)->bundle()->directory.'/app.css');
+        self::assertNothing("The theme [{$theme->id}] doesn't conform:", ThemeCheck::problems($theme, [Stylesheet::parse($base)]));
+    }
+
+    /** Checks an icon set as its package ships it: it keeps the rules that a panel boots on, and draws every place where a panel shows an icon of its own. */
+    public static function assertIconSetConforms(IconSet $icons): void
+    {
+        self::assertNothing("The icon set [{$icons->id}] doesn't conform:", [
+            ...array_map(fn (string $rule): string => IconSet::RULES[$rule], $icons->problems()),
+            ...array_map(fn (IconAlias $place): string => "it gives IconAlias::{$place->name} no icon that it draws, so the place keeps the renderer's own.", $icons->uncovered()),
+        ]);
+    }
+
+    /** @param list<string> $problems */
+    private static function assertNothing(string $title, array $problems): void
+    {
+        Assert::assertSame([], $problems, implode("\n- ", [$title, ...$problems]));
+    }
+
+    private static function booted(string $panel): Declarations
+    {
         $problems = '';
+        $declarations = app(Declarations::class);
         try {
             $definition = app(Panels::class)->get($panel);
             $resources = PanelResources::build($definition, app());
             $modules = new AssetModules($definition);
-            app(Declarations::class)->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
+            $declarations->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
                 ...AccountProblems::of($definition),
                 ...app(Catalogs::class)->problems($definition),
                 ...NavigationProblems::of($definition, $resources),
@@ -121,5 +189,7 @@ trait InteractsWithPanels
             $problems = $invalid->getMessage();
         }
         Assert::assertSame('', $problems, $problems);
+
+        return $declarations;
     }
 }

@@ -1,0 +1,9 @@
+      # The npm package.
+      - name: Check the npm package's version
+        working-directory: ui
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::ui/package.json is at $version, and the tag is $TAG."
+            exit 1
+          fi

@@ -144,7 +144,7 @@ final class Declarations
     /** @var class-string<Model&Tenant>|null */
     private ?string $tenants = null;
 
-    /** @var list<array{string, string, bool}> Where each component of the host's shows, its name, and whether it's a page. */
+    /** @var list<array{string, string, bool, array<string, mixed>}> Where each component of the host's shows, its name, whether it's a page, and the props that it always gets. */
     private array $drawn = [];
 
     private bool $hasUploads = false;
@@ -264,11 +264,23 @@ final class Declarations
     /** What a page would show as a placeholder, since no module registers its component. */
     private function unlistedComponents(AssetModules $modules): void
     {
-        foreach (array_unique($this->drawn, SORT_REGULAR) as [$at, $component, $isPage]) {
+        foreach (array_unique(array_map(fn (array $drawn): array => array_slice($drawn, 0, 3), $this->drawn), SORT_REGULAR) as [$at, $component, $isPage]) {
             if (! $modules->lists($component, $isPage)) {
                 $this->problems[] = "{$at} shows the component [{$component}], which no module of assetModules() lists: register it in one, and name it in the module's ".($isPage ? 'pages()' : 'components()').'.';
             }
         }
+    }
+
+    /**
+     * What `props()` gives the components of the resources that the last check read.
+     *
+     * @internal
+     *
+     * @return list<array{at: string, component: string, props: array<string, mixed>}>
+     */
+    public function shownProps(): array
+    {
+        return array_map(fn (array $drawn): array => ['at' => $drawn[0], 'component' => $drawn[1], 'props' => $drawn[3]], array_values(array_filter($this->drawn, fn (array $drawn): bool => ! $drawn[2])));
     }
 
     private function colors(string $at, object $declared): void
@@ -283,7 +295,7 @@ final class Declarations
     {
         foreach ($parts as $part) {
             if ($part instanceof DrawnByHost) {
-                $this->drawn[] = [$at, $part->component, false];
+                $this->drawn[] = [$at, $part->component, false, $part->props];
             }
         }
     }
@@ -386,7 +398,7 @@ final class Declarations
         if (trim($page->component()) === '' || str_starts_with($page->component(), 'Halogen/')) {
             $this->problems[] = "{$at}::component() names [{$page->component()}]. Give the name that the host registers its component under, outside `Halogen/`.";
         } else {
-            $this->drawn[] = ["{$at}::component()", $page->component(), true];
+            $this->drawn[] = ["{$at}::component()", $page->component(), true, []];
         }
         foreach ($page->handlers() as $name => $handler) {
             if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', (string) $name) !== 1 || $name === 'actions') {

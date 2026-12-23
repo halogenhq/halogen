@@ -1,0 +1,12 @@
+## Frontend
+
+`ui/src` has the plugin's custom elements, plain ES modules that need no bundler, and `ui/resources` the schemas of their props. Both are copied into each language's package, which embeds and publishes them:
+
+```shell
+cd ui
+npm install
+npm test
+npm run build
+```
+
+`npm test` checks the elements against the element contract with `@halogenhq/conformance`, and `npm run build` makes the copies. Commit them, since CI compares them with `ui`.

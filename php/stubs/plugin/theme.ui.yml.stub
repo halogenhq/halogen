@@ -1,0 +1,54 @@
+name: ui
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # What each language's package embeds is the theme in `ui/src`, as git tracks it, and the npm package carries it.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npm run build
+        working-directory: ui
+      - name: Check that each language's package carries the theme
+        run: |
+          changed=$(git status --porcelain --ignored --untracked-files=all -- rust go php)
+          if [ -n "$changed" ]; then
+            echo "::error::A language's files aren't the ones in ui/src: run npm run build in ui, and commit them."
+            echo "$changed"
+            exit 1
+          fi
+      - name: Check that the npm package carries the stylesheet
+        working-directory: ui
+        run: |
+          if ! npm pack --dry-run --json | jq -e '.[0].files[] | select(.path == "src/theme.css")' >/dev/null; then
+            echo "::error::The npm package leaves out src/theme.css."
+            exit 1
+          fi
+
+  # The theme's colors, each a design token's value, by `stylelint.config.mjs`.
+  styles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'

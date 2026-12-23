@@ -6,12 +6,17 @@ use App\Enums\Role;
 use App\Models\Post;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\Status;
+use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
+
+it('brings what the panel boots with', function () {
+    TestCase::assertPluginConforms('redirects');
+});
 
 it('keeps the old link of a post whose headline an editor changes', function () {
     actingAs(persona(Role::Editor));

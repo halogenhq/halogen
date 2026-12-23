@@ -13,8 +13,12 @@ final class CustomLayout extends Layout implements DrawnByHost
 {
     use HoldsComponents, TakesPlace;
 
-    /** @var array<string, mixed> */
-    private array $props = [];
+    /**
+     * @internal
+     *
+     * @var array<string, mixed>
+     */
+    public private(set) array $props = [];
 
     private function __construct(public readonly string $component) {}
 

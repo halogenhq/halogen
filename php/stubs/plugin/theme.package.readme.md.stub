@@ -1,0 +1,14 @@
+# {{ name }}
+
+The {{ title }} theme of [Halogen](https://github.com/halogenhq/halogen) panels, for an application that compiles one stylesheet with `make:halogen-theme`. Import it after the renderer's:
+
+```css
+@import '{{ stylesheet }}';
+@import '{{ name }}/theme.css';
+```
+
+The Tailwind CLI leaves the relative URLs of an imported stylesheet as they are, so a theme with fonts of its own is layered on the panel as a theme preset, which serves them.
+
+## License
+
+Licensed under the MIT license.
