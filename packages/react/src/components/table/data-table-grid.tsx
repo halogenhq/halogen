@@ -49,7 +49,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import type { Slot } from '@/hooks/use-slot';
 import { WithSnapshot } from '@/hooks/use-snapshot';
-import { useFoldedActions, usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { useTableFit, usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -72,19 +72,20 @@ const SortableInstructions = lazyExport(() => import('@/components/fields/sortab
 export const SKELETON_ROWS = 5;
 
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
-const SELECT_CELL = 'w-10 min-w-10 ps-3';
+const SELECT_CELL = 'w-10 min-w-10 ps-(--cell-padding)';
 
 // `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
 // or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the
 // selection's, so that the box lines up with its heading.
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
-    center: 'text-center [&:has([role=checkbox])]:pe-3 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
-    end: 'text-end [&:has([role=checkbox])]:pe-3 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
+    center: 'text-center [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
+    end: 'text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
 };
 
-// 24 px between the end of a column and the start of the next.
-const CELL = 'px-3';
+// 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
+const CELL_PADDING = '[--cell-padding:--spacing(3)] data-tight:[--cell-padding:--spacing(2)]';
+const CELL = 'px-(--cell-padding)';
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
@@ -187,7 +188,7 @@ export function DataTableGrid({
         layout.columnSizing,
         layout.density,
     ]);
-    const folded = useFoldedActions(tableRef, foldKey);
+    const folded = useTableFit(tableRef, foldKey, rows.hasPrimaryAction);
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
@@ -330,7 +331,10 @@ export function DataTableGrid({
                     <Fixed width={column && fixedWidth(header.column)}>
                         {content}
                         {column?.headerTooltip && (
-                            <Suspense failed={null}>
+                            <Suspense
+                                fallback={<span className="ms-1 inline-block size-3.5 align-middle" />}
+                                failed={null}
+                            >
                                 {uncovered((tabIndex) => (
                                     <HeaderTooltip text={column.headerTooltip!} tabIndex={tabIndex} />
                                 ))}
@@ -432,7 +436,7 @@ export function DataTableGrid({
                 <Table
                     ref={tableRef}
                     aria-busy={loading}
-                    className={cn(ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+                    className={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
                 >
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
@@ -520,7 +524,7 @@ function NameRow({ spans, children }: { spans: boolean; children: ReactNode }) {
 function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {
     return (
         <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={columns} className="h-10 bg-inset px-3">
+            <TableCell colSpan={columns} className={cn(CELL, 'h-10 bg-inset')}>
                 {title}
             </TableCell>
         </TableRow>
@@ -598,7 +602,7 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
                 : column.id === SELECT
                   ? SELECT_CELL
                   : column.id === EXPAND
-                    ? 'w-10 ps-3 pe-0'
+                    ? 'w-10 ps-(--cell-padding) pe-0'
                     : cn(
                           CELL,
                           columnClassName(schemaColumns.get(column.id)),

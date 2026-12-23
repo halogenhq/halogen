@@ -6,7 +6,7 @@ import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { shortcuts } from '@ui-sdk/react/shortcuts';
 import type { ComponentProps, ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '@halogenhq/core/lang/en.json';
 import { DataTable } from '@/components/table/data-table';
 import { english } from '@/test/catalog';
@@ -156,7 +156,9 @@ describe('the table’s chrome', () => {
         const [row] = within(renderTable()).getAllByRole('row').slice(1);
         const title = within(row).getByRole('rowheader', { name: 'Rust in production' });
         expect(title.getAttribute('scope')).toBe('row');
-        expect(title.className.split(' ')).toEqual(expect.arrayContaining(['h-auto', 'px-3', 'py-2', 'font-normal']));
+        expect(title.className.split(' ')).toEqual(
+            expect.arrayContaining(['h-auto', 'px-(--cell-padding)', 'py-2', 'font-normal']),
+        );
         expect(within(row).getByRole('checkbox', { name: 'Select Rust in production' })).toBeTruthy();
         expect(within(row).getByRole('button', { name: 'Open actions for Rust in production' })).toBeTruthy();
     });
@@ -1991,6 +1993,23 @@ describe('a table too narrow for its actions’ words', () => {
         expect(await screen.findByRole('menuitem', { name: 'Publish' })).toBeTruthy();
     });
 
+    it('narrows the gaps between its columns before it folds the words', () => {
+        const table = () => screen.getByRole('table');
+        renderNarrow([publish], 700);
+        expect(table().hasAttribute('data-tight')).toBe(false);
+        cleanup();
+        vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+            return this.querySelector('table[data-tight]') ? 700 : 723;
+        });
+        renderTable(
+            undefined,
+            { recordActions: [publish] } as unknown as Partial<Resource['table']>,
+            { recordActions: { 1: { publish: {} } } } as Partial<ComponentProps<typeof DataTable>>,
+        );
+        expect(table().hasAttribute('data-tight')).toBe(true);
+        expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(1);
+    });
+
     it('leaves the icon of the one that has an icon', () => {
         renderNarrow([{ ...publish, icon: 'send' }], 780);
         const [button] = screen.getAllByRole('button', { name: 'Publish' });
@@ -2001,6 +2020,39 @@ describe('a table too narrow for its actions’ words', () => {
     it('spells it out while the table fits', () => {
         renderNarrow([publish], 700);
         expect(screen.getAllByRole('button', { name: 'Publish' })).toHaveLength(2);
+    });
+
+    // A cell's control or value may come after the paint.
+    it('keeps its words as a cell grows, and folds them as the box narrows', () => {
+        onTestFinished(() => void vi.unstubAllGlobals());
+        const resized: (() => void)[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                constructor(callback: () => void) {
+                    resized.push(callback);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        const resize = (box: number, needed: number) => {
+            vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(box);
+            vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+                return this.querySelector('[data-halogen-button=link]') ? needed : box;
+            });
+            act(() => resized.forEach((callback) => callback()));
+        };
+        const words = () => screen.queryAllByRole('button', { name: 'Publish' }).length;
+        renderNarrow([publish], 700);
+        resize(700, 723);
+        expect(words()).toBe(2);
+        resize(690, 723);
+        expect(words()).toBe(0);
+        resize(722, 723);
+        expect(words()).toBe(0);
+        resize(723, 723);
+        expect(words()).toBe(2);
     });
 });
 

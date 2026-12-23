@@ -83,6 +83,8 @@ export type RowsContextValue = {
     withoutLinks: boolean;
     // `inline` on a card's first line, which its triggers keep to, and `folded` in a table too narrow for their words.
     actions: (row: RowState, place?: 'inline' | 'folded') => ReactNode;
+    // Whether any row shows the action that stands beside the menu.
+    hasPrimaryAction: boolean;
     // The menus that the rows' actions open, and what each shows on a row.
     menus: ActionGroup[];
     menuItems: (row: RowState, group: ActionGroup, trigger: MenuTarget['trigger']) => ReactNode;
@@ -268,14 +270,12 @@ function isShiftEvent(event: Event | undefined) {
     return event instanceof MouseEvent || event instanceof KeyboardEvent ? event.shiftKey : false;
 }
 
-// The horizontal padding of a cell, which a column's fixed width includes.
-const CELL_PADDING = 24;
-
-// A cell grows to fit its content, so the content of a column of a fixed width is cut at that width.
+// A cell grows to fit its content, so the content of a column of a fixed width, which includes the cell's padding, is cut
+// at that width.
 export function Fixed({ width, children }: { width: number | undefined; children: ReactNode }) {
     if (width === undefined) return children;
     return (
-        <div className="truncate" style={{ maxWidth: width - CELL_PADDING }}>
+        <div className="truncate" style={{ maxWidth: `calc(${width}px - 2 * var(--cell-padding))` }}>
             {children}
         </div>
     );

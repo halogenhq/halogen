@@ -38,7 +38,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                 <TableCell key={id} {...props} />
             ))}
             {first > start && (
-                <TableHead scope="row" colSpan={first - start} className="px-3 text-muted-foreground">
+                <TableHead scope="row" colSpan={first - start} className="px-(--cell-padding) text-muted-foreground">
                     {heading}
                 </TableHead>
             )}
