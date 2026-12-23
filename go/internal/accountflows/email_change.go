@@ -42,7 +42,7 @@ func (a *Accounts) requestChange(r *web.Request, user accounts.HasEmailChangeVer
 	if err := mail.To(user).Locale(locale).Queue(r, accounts.EmailChangeNotice{URL: revert, Email: email}); err != nil {
 		return err
 	}
-	dispatch(r, accounts.EmailChangeRequested{Panel: panel, Actor: id})
+	dispatch(r, accounts.EmailChangeRequested{Panel: panel, Actor: id, IP: r.IP()})
 	a.notify(r, a.services.Trans(r, "auth.email_change.sent", map[string]string{"email": email}), schema.StatusInfo, false)
 
 	return nil

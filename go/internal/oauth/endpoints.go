@@ -140,7 +140,7 @@ func (e *Endpoints) assert(r *web.Request, client *Client, request AssertionRequ
 		}
 		return nil, err
 	}
-	e.Dispatch(r, ai.ClientAuthorized{Actor: user, Client: client.ClientID, Grant: assertion.Grant, Issuer: assertion.Issuer})
+	e.Dispatch(r, ai.ClientAuthorized{Actor: user, Client: client.ClientID, Grant: assertion.Grant, Issuer: assertion.Issuer, Name: client.Name})
 
 	return e.Server.IssueFor(r, user, client, assertion.Grant, assertion.Issuer, request.Resource)
 }

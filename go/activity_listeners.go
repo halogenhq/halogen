@@ -9,6 +9,7 @@ import (
 	laravel "go.laravel.com"
 
 	"halogenhq.dev/halogen/accounts"
+	"halogenhq.dev/halogen/ai"
 	"halogenhq.dev/halogen/internal/names"
 	"halogenhq.dev/halogen/tenancy"
 )
@@ -95,6 +96,49 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 		laravel.Listen(func(ctx context.Context, e PasswordReset) error {
 			return security(ctx, e.Panel, "", e.Actor, "password_reset", detail("ip", e.IP))
 		}),
+		laravel.Listen(func(ctx context.Context, e PasswordChanged) error {
+			return security(ctx, e.Panel, "", e.Actor, "password_changed", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e SecondFactorChanged) error {
+			if e.Factor == passkeyFactor {
+				return security(ctx, e.Panel, "", e.Actor, turned(e.Enabled, "passkey_added", "passkey_removed"), detail("ip", e.IP))
+			}
+
+			return security(ctx, e.Panel, "", e.Actor, turned(e.Enabled, "second_factor_enabled", "second_factor_disabled"), detail("factor", e.Factor), detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e RecoveryCodesRegenerated) error {
+			return security(ctx, e.Panel, "", e.Actor, "recovery_codes_regenerated", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e accounts.EmailChangeRequested) error {
+			return security(ctx, e.Panel, "", e.Actor, "email_change_requested", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e accounts.EmailChanged) error {
+			return security(ctx, e.Panel, "", e.Actor, "email_changed", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e accounts.EmailChangeReverted) error {
+			return security(ctx, e.Panel, "", e.Actor, "email_change_reverted", detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e accounts.ImpersonationStarted) error {
+			return security(ctx, e.Panel, "", e.Actor, "impersonation_started", detail("account", e.Impersonated), detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e accounts.ImpersonationStopped) error {
+			return security(ctx, e.Panel, "", e.Actor, "impersonation_stopped", detail("account", e.Impersonated), detail("ip", e.IP))
+		}),
+		laravel.Listen(func(ctx context.Context, e ai.AccessTokenCreated) error {
+			return security(ctx, e.Panel, "", e.Actor, "access_token_created", present(detail("token", e.Name), detail("scopes", e.Grant.String()), detail("ip", e.IP))...)
+		}),
+		laravel.Listen(func(ctx context.Context, e ai.AccessTokenRevoked) error {
+			return security(ctx, e.Panel, "", e.Actor, "access_token_revoked", present(detail("token", e.Name), detail("account", another(e.Actor, e.User)), detail("ip", e.IP))...)
+		}),
+		laravel.Listen(func(ctx context.Context, e ai.ClientAuthorized) error {
+			return security(ctx, e.Panel, "", e.Actor, "ai_client_authorized", present(detail("client", e.Name), detail("client_id", e.Client), detail("scopes", e.Grant.String()), detail("issuer", e.Issuer), detail("ip", e.IP))...)
+		}),
+		laravel.Listen(func(ctx context.Context, e ai.ClientRevoked) error {
+			return security(ctx, e.Panel, "", e.Actor, "ai_client_revoked", present(detail("client", e.Name), detail("client_id", e.Client), detail("account", another(e.Actor, e.User)), detail("ip", e.IP))...)
+		}),
+		laravel.Listen(func(ctx context.Context, e ai.ScopeElevated) error {
+			return security(ctx, e.Panel, "", e.Actor, "ai_scope_elevated", present(detail("client", e.Name), detail("client_id", e.Client), detail("scopes", e.Added.String()), detail("ip", e.IP))...)
+		}),
 		// In the deletion's transaction, while the user's row is still there for the entry's key to point to.
 		laravel.ListenAtDispatch(func(ctx context.Context, e accounts.AccountDeleted) error {
 			return security(ctx, e.Panel, "", e.Actor, "account_deleted", detail("account", e.Actor), detail("ip", e.IP))
@@ -112,6 +156,27 @@ func (p *panel) listenForActivity(app *laravel.Registrar) {
 			return security(ctx, e.Panel, e.Resource, e.Actor, "import_"+string(e.End), detail("written", e.Written), detail("refused", e.Refused))
 		}),
 	)
+}
+
+func turned(on bool, enabled, disabled string) string {
+	if on {
+		return enabled
+	}
+
+	return disabled
+}
+
+// Only an administrator acts on an account that isn't theirs.
+func another(actor, user string) string {
+	if actor == user {
+		return ""
+	}
+
+	return user
+}
+
+func present(details ...FieldChange) []FieldChange {
+	return slices.DeleteFunc(details, func(d FieldChange) bool { return string(d.New) == `""` })
 }
 
 // An action's own changes follow the form's, each under its label. The other listeners share the event's list, which
