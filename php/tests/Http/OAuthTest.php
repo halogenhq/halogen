@@ -340,6 +340,32 @@ it('answers at the application\'s own host, whichever the request names', functi
     $on('GET', '/wire/forge/api/articles')->assertHeader('WWW-Authenticate', 'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/wire/forge/api", scope="read"');
 });
 
+it('names itself as a client\'s URL parser does, however the application\'s URL is written', function (string $written, string $address) {
+    config(['app.url' => $written]);
+    $desk = new Desk;
+    $on = fn (string $method, string $path, array $form = [], array $server = []): TestResponse => call($method, "{$address}{$path}", content: http_build_query($form), server: ['CONTENT_TYPE' => 'application/x-www-form-urlencoded', 'HTTP_ACCEPT' => 'application/json', ...$server]);
+    $on('GET', '/.well-known/oauth-authorization-server/wire')->assertOk()->assertJsonPath('issuer', "{$address}/wire")->assertJsonPath('token_endpoint', "{$address}/wire/oauth/token");
+    $on('GET', '/.well-known/oauth-protected-resource/wire/forge/mcp')->assertOk()->assertJsonPath('resource', "{$address}/wire/forge/mcp");
+
+    $client = postJson("{$address}/wire/oauth/register", ['client_name' => 'Claude', 'redirect_uris' => [CALLBACK]])->assertCreated()->json('client_id');
+    assert(is_string($client));
+    signIn($desk->ada);
+    $page = HalogenPage::from(get($address.authorizeUrl($client, ['resource' => "{$address}/wire/forge/mcp"]))->assertOk());
+    post("{$address}/wire/confirm-password", ['password' => 'secret-password'])->assertRedirect();
+    $back = cameBack((string) postJson("{$address}/wire/oauth/authorize", ['request' => $page->props->request, 'allow' => true, 'scopes' => ['read']])->assertStatus(303)->headers->get('Location'));
+    expect($back['iss'])->toBe("{$address}/wire");
+    $grant = ['grant_type' => 'authorization_code', 'client_id' => $client, 'code' => $back['code'], 'redirect_uri' => CALLBACK, 'code_verifier' => str_repeat('v', 43)];
+    $token = $on('POST', '/wire/oauth/token', [...$grant, 'resource' => "{$address}/wire/forge/mcp"])->assertOk()->json('access_token');
+    assert(is_string($token));
+
+    call('POST', "{$address}/wire/forge/mcp", server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => "Bearer {$token}"], content: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+        ->assertOk()->assertJsonPath('result.tools.0.name', 'describe-resources');
+    $on('GET', '/wire/anvil/api/articles', server: ['HTTP_AUTHORIZATION' => "Bearer {$token}"])->assertUnauthorized();
+})->with([
+    'a host in capitals' => ['https://Shop.Example.com', 'https://shop.example.com'],
+    'a default port' => ['HTTPS://shop.example.com:443/', 'https://shop.example.com'],
+]);
+
 it('ends the tokens of a consent that loses a scope', function () {
     $desk = new Desk;
     $client = registered();
