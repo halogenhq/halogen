@@ -14,8 +14,6 @@ use Halogen\Eloquent\Columns;
 /** What each of a moderator's decisions shares, on one comment and on a selection. */
 trait Moderation
 {
-    protected string $model = Comment::class;
-
     public function ability(): string
     {
         return 'update';
