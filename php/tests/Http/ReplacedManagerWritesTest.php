@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Action\CreateAction;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Notification;
+use Halogen\RelationManager;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueSeries;
+use Halogen\Tests\Fixtures\Newsroom\Series;
+use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
+use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+
+uses(NewsroomTestCase::class);
+
+/** An issue whose manager writes its series, and leaves the delete to the resource. */
+function serialized(bool $hasButtons): Issue
+{
+    [$issue] = twoIssues();
+    app()->bind(IssueSeries::class, fn () => new /** @extends RelationManager<Issue, Series> */ class($hasButtons) extends RelationManager
+    {
+        public function __construct(private readonly bool $hasButtons) {}
+
+        public function relationship(Columns $issue): Relation
+        {
+            return $issue->series;
+        }
+
+        public function form(Columns $series): Form
+        {
+            return Form::make([TextInput::make($series->title)->required()]);
+        }
+
+        public function headerActions(Columns $series): array
+        {
+            return [$this->hasButtons ? CreateAction::make()->createUsing(fn (Series $one): Series => $this->write($one, 'created by the button')) : CreateAction::make()];
+        }
+
+        public function table(Columns $series): Table
+        {
+            return Table::make([TextColumn::make($series->title)])->recordActions($this->hasButtons
+                ? [EditAction::make()->saveUsing(fn (Series $one): Series => $this->write($one, 'saved by the button')), DeleteAction::make()->deleteUsing(fn (Series $one): bool => $one->update(['title' => 'Emptied by the button']))]
+                : [EditAction::make(), DeleteAction::make()]);
+        }
+
+        public function createRecord(Model $series): Model
+        {
+            return $this->write($series, 'created by the manager');
+        }
+
+        public function saveRecord(Model $series): void
+        {
+            $this->write($series, 'saved by the manager');
+        }
+
+        public function createdNotification(Model $series, Notification $notification): Notification
+        {
+            return Notification::make("{$series->title} runs in the issue");
+        }
+
+        public function savedNotification(Model $series, Notification $notification): ?Notification
+        {
+            return null;
+        }
+
+        private function write(Series $series, string $by): Series
+        {
+            $series->fill(['title' => "{$series->title}, {$by}"])->saveOrFail();
+
+            return $series;
+        }
+    });
+    app()->instance(SeriesResource::class, new class extends SeriesResource
+    {
+        public function deleteRecord(Model $series): bool
+        {
+            return $series->update(['title' => 'Emptied by the resource']);
+        }
+
+        // The manager's own save doesn't come here.
+        public function saveRecord(Model $series): void
+        {
+            throw new LogicException('Not this one.');
+        }
+    });
+
+    return $issue;
+}
+
+it('writes through the manager, or through one button in its place', function (bool $hasButtons, string $by) {
+    $issue = serialized($hasButtons);
+    $path = "issues/{$issue->id}/relations/series";
+
+    relate($path, ['title' => 'Crabs'])->assertSessionHas('inertia.flash_data.toasts.0.title', "Crabs, created by the {$by} runs in the issue");
+    $series = $issue->series()->sole();
+    session()->forget('inertia.flash_data');
+    relate("{$path}/{$series->id}", ['title' => 'Gophers'], 'patch')->assertSessionHasNoErrors()->assertSessionMissing('inertia.flash_data.toasts');
+    expect($series->refresh()->title)->toBe("Gophers, saved by the {$by}");
+    relate("{$path}/{$series->id}/actions/delete")->assertSessionHasNoErrors();
+    expect($series->refresh()->title)->toBe($hasButtons ? 'Emptied by the button' : 'Emptied by the resource');
+})->with([[false, 'manager'], [true, 'button']]);
+
+it('keeps the related policy and the owner around the writes of the host\'s', function () {
+    $issue = serialized(hasButtons: true);
+    $path = "issues/{$issue->id}/relations/series";
+    $series = series($issue, 'Crabs');
+    DB::table('users')->update(['role' => 'proofreader']);
+    auth()->user()?->refresh();
+
+    relate($path, ['title' => 'Gophers'])->assertForbidden();
+    relate("{$path}/{$series->id}", ['title' => 'Gophers'], 'patch')->assertForbidden();
+    relate("{$path}/{$series->id}/actions/delete")->assertForbidden();
+    expect($issue->series()->pluck('title')->all())->toBe(['Crabs']);
+});

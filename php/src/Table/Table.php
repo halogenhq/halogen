@@ -98,6 +98,9 @@ final class Table
     public private(set) ?int $pollingSeconds = null;
 
     /** @internal */
+    public private(set) bool $pausesPolling = false;
+
+    /** @internal */
     public private(set) bool $refreshesAlone = false;
 
     /**
@@ -111,6 +114,9 @@ final class Table
 
     /** @internal */
     public private(set) ?string $emptyStateHeading = null;
+
+    /** @internal */
+    public private(set) ?string $searchPlaceholder = null;
 
     /** @internal */
     public private(set) ?string $emptyStateDescription = null;
@@ -345,6 +351,14 @@ final class Table
         return $this;
     }
 
+    /** Lets the user pause and resume `poll()`. */
+    public function pollingToggle(): self
+    {
+        $this->pausesPolling = true;
+
+        return $this;
+    }
+
     /** Shows a change of the records at once, on a panel with `broadcasting()`, rather than behind a button. */
     public function autoRefresh(): self
     {
@@ -364,6 +378,14 @@ final class Table
     public function liveOnChannel(string $event, string $channel): self
     {
         $this->liveEvents[] = [$event, $channel];
+
+        return $this;
+    }
+
+    /** What the search box says before the user types. */
+    public function searchPlaceholder(string $placeholder): self
+    {
+        $this->searchPlaceholder = $placeholder;
 
         return $this;
     }
@@ -425,6 +447,7 @@ final class Table
             'paginated() needs a size of one record at least.' => $smallest < 1,
             "a page of {$largest} records is more than the {$this->maxSelectableRecords} that a selection takes. Lower it, or raise maxSelectableRecords()." => $largest > $this->maxSelectableRecords,
             "defaultPaginationPageOption() [{$this->defaultPageSize}] is none of the page sizes." => $this->defaultPageSize !== null && ! in_array($this->defaultPageSize, $this->pageSizes, true),
+            'pollingToggle() needs a poll() to pause.' => $this->pausesPolling && $this->pollingSeconds === null,
             'poll() needs a second at least.' => $this->pollingSeconds !== null && $this->pollingSeconds < 1,
             // A list has room for this many beside its search.
             "{$promoted} filters are promoted(). Keep three at most." => $promoted > 3,

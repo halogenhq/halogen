@@ -12,6 +12,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\RecordFormPage;
 use Halogen\RecordPage;
 use Halogen\RelationManager;
+use Halogen\Relations\NestedManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
@@ -177,14 +178,60 @@ final class ResourceTester
     }
 
     /**
-     * @param  class-string<RelationManager<*, *>>  $manager
+     * @param  class-string<RelationManager<*, *>|\Halogen\Resource<*>>  $manager  Or the nested resource that a manager lists.
      * @param  Model|int|string  $owner  The record of this resource whose relation it is.
      */
     public function relationManager(string $manager, Model|int|string $owner): RelationManagerTester
     {
-        $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => $one->manager instanceof $manager);
+        $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => ($one->manager instanceof NestedManager ? $one->manager->nested : $one->manager) instanceof $manager);
 
         return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::key($owner)));
+    }
+
+    /** @return TestResponse<Response> The newest messages of the record's discussion. */
+    public function discussion(Model|int|string $record): TestResponse
+    {
+        return $this->panel->fetch($this->path(WireNames::key($record).'/discussion'));
+    }
+
+    /**
+     * @param  list<Model|int|string>  $mentions
+     * @param  string|null  $replyTo  The ID of the message that this one replies to.
+     * @return TestResponse<Response>
+     */
+    public function postMessage(Model|int|string $record, string $body, array $mentions = [], ?string $replyTo = null): TestResponse
+    {
+        $keys = array_map(fn (Model|int|string $user): mixed => $user instanceof Model ? $user->getKey() : $user, $mentions);
+
+        return $this->panel->post($this->path(WireNames::key($record).'/discussion'), ['body' => $body, 'mentions' => $keys, 'parentId' => $replyTo]);
+    }
+
+    /**
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $field
+     * @return TestResponse<Response> The draft of a collaborative field, as a browser that opens the form fetches it.
+     */
+    public function draft(Model|int|string $record, Column|RelatedColumn|string $field): TestResponse
+    {
+        return $this->panel->fetch($this->document($record, $field));
+    }
+
+    /**
+     * Sends an edit of a collaborative field, as the browser of one of its editors does.
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $field
+     * @param  string  $update  The bytes of a Yjs update.
+     * @param  bool  $isInitial  Whether it starts the draft from the field's saved value.
+     * @return TestResponse<Response>
+     */
+    public function syncDraft(Model|int|string $record, Column|RelatedColumn|string $field, string $update, bool $isInitial = false): TestResponse
+    {
+        return $this->panel->post($this->document($record, $field), ['update' => base64_encode($update), 'initial' => $isInitial]);
+    }
+
+    /** @param Column<*, mixed>|RelatedColumn<*, mixed>|string $field */
+    private function document(Model|int|string $record, Column|RelatedColumn|string $field): string
+    {
+        return $this->path(WireNames::key($record).'/fields/'.WireNames::column($field).'/collaboration');
     }
 
     /** @param array<string, mixed> $selection */

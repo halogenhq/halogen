@@ -102,10 +102,14 @@ final readonly class TenantOwnership
         if (! $resource->isScopedToTenant()) {
             return false;
         }
-        // One that declares nothing goes on in a panel with tenants, where `path()` refuses it.
-        $isInTenantPanel = $this->container->bound(PanelDefinition::class) && $this->container->make(PanelDefinition::class)->tenant !== null;
+        $panel = $this->container->bound(PanelDefinition::class) ? $this->container->make(PanelDefinition::class) : null;
 
-        return $isInTenantPanel || $resource->resolveTenantOwnershipRelationship() !== null;
+        return match (true) {
+            // Whether a nested record is a tenant's is up to the panel.
+            $panel === null => $resource->resolveTenantOwnershipRelationship() !== null,
+            // One that declares nothing goes on in a panel with tenants, where `path()` refuses it.
+            default => $panel->tenant !== null || $resource->namesTenant(),
+        };
     }
 
     /**

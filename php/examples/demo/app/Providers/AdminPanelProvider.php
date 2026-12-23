@@ -25,7 +25,12 @@ use App\Admin\VenueResource;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
+use Halogen\Accounts\AppAuthentication;
+use Halogen\Accounts\EmailAuthentication;
+use Halogen\Accounts\MultiFactorAuthentication;
+use Halogen\ActivityLog\ActivityLog;
 use Halogen\AssetModule;
+use Halogen\Discussions\DiscussionReason;
 use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
@@ -71,6 +76,12 @@ final class AdminPanelProvider extends PanelProvider
             ->emailVerification()
             ->profile(ProfilePage::class)
             ->accountDeletionFor('delete-own-account')
+            ->multiFactorAuthentication(MultiFactorAuthentication::make()
+                ->app(AppAuthentication::make()->recoverable())
+                ->email(EmailAuthentication::make())
+                ->passkeys()
+                ->requiredFor('requires-multi-factor-authentication'))
+            ->passkeyLogin()
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')
@@ -94,8 +105,16 @@ final class AdminPanelProvider extends PanelProvider
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->databaseNotifications()
             ->broadcasting()
+            ->discussions('name', 'email')
+            // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
+            ->discussionMail(DiscussionReason::Mention)
+            ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
+            ->activityLog()
+            ->activityLogPageFor('view-activity')
+            // The annual review looks back one year.
+            ->activityLogRetention(365)
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
                 NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
@@ -116,9 +135,14 @@ final class AdminPanelProvider extends PanelProvider
                     ->icon(Icon::ChartLine)
                     ->group(Desk::Administration->value)
                     ->visibleFor('view-analytics'),
+                NavigationItem::make('Activity')
+                    ->urlUsing(fn (): string => ActivityLog::url())
+                    ->icon(Icon::Activity)
+                    ->group(Desk::Administration->value)
+                    ->visibleFor('view-activity'),
             ])
             // The plugin keeps the old links of the posts. Its pages join the website's settings.
-            ->plugins([Redirects::make()->cluster(WebsiteCluster::class)])
+            ->plugins([Redirects::make(PostResource::class)->cluster(WebsiteCluster::class)])
             ->userMenuItems([MenuItem::action(ClearMyDrafts::class)])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)

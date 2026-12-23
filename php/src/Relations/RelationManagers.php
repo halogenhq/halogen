@@ -8,6 +8,7 @@ use Halogen\PanelResources;
 use Halogen\RelationGroup;
 use Halogen\RelationManager;
 use Halogen\Resource;
+use Halogen\ResourceRelationManager;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -83,7 +84,7 @@ final readonly class RelationManagers
     public function bind(Resource $resource, RegisteredManager $registered, Model $owner, string $ability, bool $isReadOnly = false, ?Resource $related = null): ManagedResource
     {
         $related ??= $this->container->make(PanelResources::class)->ofModel($registered->related())
-            ?? throw new LogicException($registered->manager::class." relates records of {$registered->related()}, and the panel has no resource of them.");
+            ?? throw new LogicException($registered->declaredClass()." relates records of {$registered->related()}, and the panel has no resource of them.");
 
         // The records of a nested resource have their pages under the owner that they belong to.
         $relation = $registered->of($owner);
@@ -95,10 +96,16 @@ final readonly class RelationManagers
 
     /**
      * @param  \Halogen\Resource<*>  $resource
-     * @param  class-string  $class
+     * @param  ResourceRelationManager|class-string  $class
      */
-    private function register(Resource $resource, string $class, ?RelationGroup $group = null, bool $isPage = false): RegisteredManager
+    private function register(Resource $resource, ResourceRelationManager|string $class, ?RelationGroup $group = null, bool $isPage = false): RegisteredManager
     {
+        if ($class instanceof ResourceRelationManager) {
+            /** @var \Halogen\Resource<Model> $nested */
+            $nested = $this->container->make($class->resource);
+
+            return new RegisteredManager(new NestedManager($nested, $class), $resource->model(), $group);
+        }
         $manager = $this->container->make($class);
         if (! $manager instanceof RelationManager) {
             throw new LogicException("{$class} is no relation manager. Extend RelationManager.");

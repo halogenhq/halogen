@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Action\BoundAction;
+use Halogen\Collaboration\DocumentAccess;
+use Halogen\Collaboration\Documents;
 use Halogen\Files\HoldsFiles;
 use Halogen\Files\Uploads;
 use Halogen\Form\Field;
@@ -40,12 +42,18 @@ final readonly class UploadController
         private ActionForm $actionForm,
         private ResourceActions $actions,
         private Uploads $uploads,
+        private Documents $documents,
+        private DocumentAccess $editors,
         private Factory $validator,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
     {
-        [$resource, $field, $place, $action] = $this->target($request);
+        [$resource, $field, $place, $action, $record] = $this->target($request);
+        $document = $action === null ? $this->documents->of($resource, $record, $field, $place) : null;
+        if ($document !== null) {
+            $this->editors->join($resource, $resource->scopedQuery()->whereKey($record), $place);
+        }
         $file = $this->validator->make(
             ['file' => $request->file('file')],
             ['file' => ['bail', 'required', 'file', ...$field->fileRules()]],
@@ -53,10 +61,10 @@ final readonly class UploadController
         )->validate()['file'];
         assert($file instanceof UploadedFile);
 
-        return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->path(), $place, $action)));
+        return new JsonResponse($this->uploads->keep($file, Uploads::target($resource->path(), $place, $action), $document));
     }
 
-    /** @return array{\Halogen\Resource<Model>, Field&HoldsFiles, string, BoundAction|null} */
+    /** @return array{\Halogen\Resource<Model>, Field&HoldsFiles, string, BoundAction|null, Model|null} */
     private function target(Request $request): array
     {
         [$slug, $page, $name, $key, $run] = array_map(fn (string $part): mixed => $request->query($part), ['resource', 'page', 'field', 'record', 'action']);
@@ -94,6 +102,6 @@ final readonly class UploadController
         };
         abort_unless(array_all($chain, fn (Field $one): bool => $one->writesOn($operation)), 403);
 
-        return [$resource, $field, (string) $name, $action];
+        return [$resource, $field, (string) $name, $action, $record];
     }
 }

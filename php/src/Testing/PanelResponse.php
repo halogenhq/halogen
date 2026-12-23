@@ -46,6 +46,28 @@ final class PanelResponse extends TestResponse
         return $this;
     }
 
+    /** Where the button of a toast that runs on the server posts to, such as `restore`. */
+    public function toastActionUrl(string $action): string
+    {
+        $url = $this->toastActions()[$action] ?? null;
+        Assert::assertIsString($url, "No toast offers [{$action}] among ".json_encode(array_keys($this->toastActions())).'.');
+
+        return $url;
+    }
+
+    /** Where the Undo of the run posts to. Send it as the same user, as in `post($response->undoUrl())`. */
+    public function undoUrl(): string
+    {
+        return $this->toastActionUrl('undo');
+    }
+
+    public function assertNoToastAction(string $action): self
+    {
+        Assert::assertArrayNotHasKey($action, $this->toastActions(), "A toast offers [{$action}].");
+
+        return $this;
+    }
+
     /** The write went through: it left no error, and no toast of a danger. */
     public function assertSaved(): self
     {
@@ -56,6 +78,15 @@ final class PanelResponse extends TestResponse
         Assert::assertTrue($this->isRedirect() || $this->isSuccessful(), "The write got the status {$this->getStatusCode()}.");
 
         return $this;
+    }
+
+    /** @return array<array-key, mixed> The URL that each button of the toasts runs, by its name. */
+    private function toastActions(): array
+    {
+        /** @var list<array<string, mixed>> $actions */
+        $actions = Arr::flatten(Arr::pluck(Arr::wrap($this->flashed()['toasts'] ?? []), 'actions'), 1);
+
+        return array_column(array_filter($actions), 'runUrl', 'name');
     }
 
     /** @return array<mixed> */

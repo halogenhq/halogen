@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\ActivityLog;
+
+use Halogen\Schema\ActivityKind;
+
+/**
+ * The events that the panel itself logs. An action's run goes by the action's name.
+ *
+ * @internal
+ */
+enum LoggedEvent: string
+{
+    case Created = 'created';
+    case Updated = 'updated';
+    case ValuesRestored = 'values_restored';
+    case Deleted = 'deleted';
+    case PageSaved = 'page_saved';
+    case LoggedIn = 'logged_in';
+    case LoggedOut = 'logged_out';
+    case PasswordReset = 'password_reset';
+    case AccountDeleted = 'account_deleted';
+    case AuthorizationDenied = 'authorization_denied';
+    case ExportDownloaded = 'export_downloaded';
+    case ImportStarted = 'import_started';
+    case ImportFinished = 'import_finished';
+    case ImportFailed = 'import_failed';
+    case ImportCancelled = 'import_cancelled';
+
+    public function kind(): ActivityKind
+    {
+        return match ($this) {
+            self::Created => ActivityKind::Created,
+            self::Updated, self::ValuesRestored, self::PageSaved => ActivityKind::Updated,
+            self::Deleted => ActivityKind::Deleted,
+            default => ActivityKind::Security,
+        };
+    }
+}

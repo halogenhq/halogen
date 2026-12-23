@@ -155,6 +155,11 @@ return [
         ),
         // #endregion forms/rich-editor/14
     ]),
+    'forms/rich-editor/15' => Form::make([
+        // #region forms/rich-editor/15
+        RichEditor::make($product->description)->nullable()->collaborative(),
+        // #endregion forms/rich-editor/15
+    ]),
     'forms/rich-editor/block-entry' => Infolist::make([
         // #region forms/rich-editor/block-entry
         TextEntry::make($product->description)
