@@ -43,13 +43,17 @@ final class HttpCase
 
     private readonly CaseMatcher $matcher;
 
-    /** @param Closure(string): Authenticatable $persona */
+    /**
+     * @param  Closure(string): Authenticatable  $persona
+     * @param  (Closure(Request, ?Authenticatable): Response)|null  $serve
+     */
     public function __construct(
         private readonly string $name,
         private readonly stdClass $case,
         private readonly Application $app,
         private readonly Closure $persona,
         private readonly ?string $guard,
+        private readonly ?Closure $serve,
     ) {
         $this->matcher = new CaseMatcher;
     }
@@ -183,11 +187,8 @@ final class HttpCase
      */
     private function dispatch(string $persona, string $method, string $url, array $headers, array $form, array $files, string $body, string $ip): Response
     {
-        $this->forgetRequest();
-        if ($persona !== '') {
-            // Read again for each request, since the steps before it may have changed the user.
-            Auth::guard($this->guard)->setUser(($this->persona)($persona));
-        }
+        // Read again for each request, since the steps before it may have changed the user.
+        $user = $persona === '' ? null : ($this->persona)($persona);
         $server = ['REMOTE_ADDR' => $ip];
         foreach ($headers as $name => $value) {
             $name = strtoupper(strtr($name, '-', '_'));
@@ -200,9 +201,7 @@ final class HttpCase
         $environment = (string) $this->app->environment();
         $this->app->detectEnvironment(fn (): string => 'Testing');
         try {
-            $kernel = $this->app->make(Kernel::class);
-            $response = $kernel->handle($request);
-            $kernel->terminate($request, $response);
+            $response = $this->serve === null ? $this->serve($request, $user) : ($this->serve)($request, $user);
         } finally {
             $this->app->detectEnvironment(fn (): string => $environment);
         }
@@ -213,6 +212,19 @@ final class HttpCase
                 $this->cookies[$persona][$cookie->getName()] = (string) $cookie->getValue();
             }
         }
+
+        return $response;
+    }
+
+    private function serve(Request $request, ?Authenticatable $user): Response
+    {
+        $this->forgetRequest();
+        if ($user !== null) {
+            Auth::guard($this->guard)->setUser($user);
+        }
+        $kernel = $this->app->make(Kernel::class);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
 
         return $response;
     }
