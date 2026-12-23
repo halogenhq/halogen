@@ -91,8 +91,10 @@ If your team may [discuss a record](../panels/collaboration.md), you may choose 
 
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/discussions.go#users-and-access/policies/discussions]{meta='title="admin/orders.go"'}
 
-- :rust[`discuss`]:go[`Discuss`] posts a message or a reply. Without it, everyone who may read the record may write.
-- :rust[`moderate_discussion`]:go[`ModerateDiscussion`] edits and deletes the messages of others. Without it, nobody may.
+::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#users-and-access/policies/discussions]{meta='title="app/Policies/OrderPolicy.php"'}
+
+- :rust[`discuss`]:go[`Discuss`]:php[`discuss`] posts a message or a reply. Without it, everyone who may read the record may write.
+- :rust[`moderate_discussion`]:go[`ModerateDiscussion`]:php[`moderateDiscussion`] edits and deletes the messages of others. Without it, nobody may.
 
 ### Revoking a colleague's AI access
 

@@ -140,7 +140,7 @@ The row says **Shipped** as soon as someone presses the button. The server's ans
 
 This change is the same for every record, so Halogen doesn't check whether someone edited the record first. If that matters, add [a version check](#requiring-the-version-the-user-saw).
 
-:rust[This works in lists, relation managers and table widgets. The action can't have fields or run on the queue.]:go[This works in lists, relation managers and table widgets. The action can't have fields or run on the queue.]:php[This works in lists and relation managers. The action can't have fields.] In a record's header there's no row to change.
+:rust[This works in lists, relation managers and table widgets. The action can't have fields or run on the queue.]:go[This works in lists, relation managers and table widgets. The action can't have fields or run on the queue.]:php[This works in lists and relation managers. The action can't have fields or run on the queue.] In a record's header there's no row to change.
 
 ### Changing several rows
 

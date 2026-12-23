@@ -37,4 +37,28 @@ final class StockAlerts
             ->queueToDatabase(User::query()->where('role', Role::Admin)->get());
     }
     // #endregion panels/notifications/queue-to-database
+
+    // #region panels/notifications/broadcast-2
+    public static function tellLowStock(User $admin, Product $product): void
+    {
+        $low = Notification::make("{$product->name} is running low")
+            ->body("{$product->stock} left in stock.")
+            ->status(Status::Warning)
+            ->icon(Icon::Package)
+            ->actions([
+                NotificationAction::make('Restock')->url(ProductResource::editUrl($product))->markAsRead(),
+            ]);
+        $low->sendToDatabase($admin);
+        $low->broadcast($admin);
+    }
+    // #endregion panels/notifications/broadcast-2
+
+    // #region panels/notifications/broadcast-4
+    public static function announceSoldOut(Product $product): void
+    {
+        Notification::make("{$product->name} sold out")
+            ->status(Status::Danger)
+            ->broadcast(User::query()->where('role', Role::Admin)->get());
+    }
+    // #endregion panels/notifications/broadcast-4
 }

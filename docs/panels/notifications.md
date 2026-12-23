@@ -56,7 +56,7 @@ In a hook or a handler, use the :rust[`send`]:go[`Send`]:php[`send`] method. In 
 
 ::include[../../php/examples/shop/docs/app/Notifications/ProductResource.php#panels/notifications/toasts-2]{meta='title="app/Admin/ProductResource.php"'}
 
-You may send several during one request. They appear on the next page, in the order you sent them. Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`]:php[`send`] does nothing. Use the bell:rust[ or a broadcast]:go[ or a broadcast] there.
+You may send several during one request. They appear on the next page, in the order you sent them. Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`]:php[`send`] does nothing. Use the bell or a broadcast there.
 
 When a save fails, Halogen shows a toast by itself. You may [change its text](index.md#errors). Validation errors appear on the fields instead.
 
@@ -220,7 +220,7 @@ Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], t
 
 ::include[../../php/examples/shop/docs/app/Notifications/Snippets.php#panels/notifications/database-3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Halogen uses the bell too. :rust[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:go[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:php[It tells users when an [import](../resources/importing.md) or a [queued export](../resources/exporting.md) is done.] A panel with one of these features needs the bell, and doesn't start without it.
+Halogen uses the bell too. :rust[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:go[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:php[It tells users when an [import](../resources/importing.md), a [queued export](../resources/exporting.md) or a [queued action](../actions/queued-actions.md) is done, and when a colleague [mentions them](collaboration.md#discussions).] A panel with one of these features needs the bell, and doesn't start without it.
 
 :::go
 A store holds the messages of one type of user. If a panel with another type shares the store, that panel has no bell and stores no messages.
@@ -344,25 +344,33 @@ A broadcast shows a toast in every tab where the user has the panel open, whiche
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/panel.go#panels/notifications/broadcast-1]{meta='title="admin/panel.go"'}
 
-A user who has closed the panel never sees a broadcast. If the message matters, store it first, then send it with :rust[`broadcast`]:go[`Broadcast`]. The bell's count is updated at the same moment:
+::include[../../php/examples/shop/docs/app/Notifications/Snippets.php#panels/notifications/broadcast-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+A user who has closed the panel never sees a broadcast. If the message matters, store it first, then send it with :rust[`broadcast`]:go[`Broadcast`]:php[`broadcast`]. The bell's count is updated at the same moment:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-2]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/stock.go#panels/notifications/broadcast-2]{meta='title="admin/stock.go"'}
 
+::include[../../php/examples/shop/docs/notifications/StockAlerts.php#panels/notifications/broadcast-2]{meta='title="app/Notifications/StockAlerts.php"'}
+
 If the broadcast fails, the stored message is still there.
 
-Each broadcast goes to one user, on a channel that nobody else can read. To reach several, send it to each of them:
+Each broadcast goes to one user, on a channel that nobody else can read. :rust[To reach several, send it to each of them:]:go[To reach several, send it to each of them:]:php[To reach several, pass all of them:]
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-4]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/sold_out.go#panels/notifications/broadcast-4]{meta='title="admin/sold_out.go"'}
+
+::include[../../php/examples/shop/docs/notifications/StockAlerts.php#panels/notifications/broadcast-4]{meta='title="app/Notifications/StockAlerts.php"'}
 
 You may test a broadcast like this:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/notifications.rs#panels/notifications/broadcast-6]{meta='title="tests/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/tests/stock_test.go#panels/notifications/broadcast-6]{meta='title="tests/stock_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/LiveSoldOutTest.php#panels/notifications/broadcast-6]{meta='title="tests/Feature/LiveSoldOutTest.php"'}
 
 ## Available methods
 
@@ -379,7 +387,7 @@ These belong to a notification:
 | Actions | `actions` | `Actions` | `actions` | Add links and buttons. |
 | Toast | `send` | `Send` | `send` | Show it on the next page. |
 | Bell | `send_to_database`, `queue_to_database` | `SendToDatabase`, `QueueToDatabase` | `sendToDatabase`, `queueToDatabase` | Store it at once or from the queue. |
-| Open tabs | `broadcast` | `Broadcast` |  | Show it in every open tab of a user. |
+| Open tabs | `broadcast` | `Broadcast` | `broadcast` | Show it in every open tab of a user. |
 
 These belong to an action of a notification:
 
