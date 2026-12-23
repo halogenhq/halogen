@@ -158,6 +158,11 @@ test('a moderator moves along the queue by keyboard and selects rows with Space 
     const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
     await expect(sheet.getByText('Rows of the table'), 'the sheet lists the keys of the rows').toBeVisible();
     await expect(sheet.getByText('Select the row')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(rows(page).first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page, 'Enter opens the focused row').toHaveURL(/\/comments\/\d+/);
 });
 
 test("the focused row's ring shows on every side, above the pinned cells", async ({ page }) => {
