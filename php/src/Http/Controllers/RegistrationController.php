@@ -7,10 +7,10 @@ namespace Halogen\Http\Controllers;
 use Halogen\Accounts\AccountForm;
 use Halogen\Accounts\AccountThrottle;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\LoginFlow;
 use Halogen\Accounts\NewPasswordFields;
 use Halogen\Accounts\Registration;
 use Halogen\Action\Input;
-use Halogen\Http\PanelGuard;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
 use Illuminate\Auth\Events\Registered;
@@ -39,7 +39,7 @@ final readonly class RegistrationController
         ]);
     }
 
-    public function store(Request $request, AccountThrottle $throttle, Hasher $hasher, PanelGuard $guard, EmailVerification $verification): RedirectResponse
+    public function store(Request $request, AccountThrottle $throttle, Hasher $hasher, LoginFlow $flow, EmailVerification $verification): RedirectResponse
     {
         $throttle->attempt($request, 'register', self::PER_MINUTE, isByLogin: true);
         /** @var Registration<Input> $page */
@@ -55,7 +55,7 @@ final readonly class RegistrationController
         $page->authenticate($request, $data);
         $user = DB::transaction(fn (): Authenticatable => $page->register($data, $hasher->make($password)));
         event(new Registered($user));
-        $guard->guard()->login($user);
+        $flow->logIn($request, $user);
         if (! $verification->holds($user)) {
             return redirect($this->panel->url());
         }

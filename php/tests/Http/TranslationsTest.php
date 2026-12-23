@@ -6,6 +6,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
@@ -25,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 
@@ -91,6 +93,24 @@ it('writes the languages that a form sends, and keeps the others', function () {
 
     postJson('/lexicon/terms', ['name' => 'Colon', 'summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true])->assertValid();
     expect(Term::query()->where('name', 'Colon')->sole()->only('summary', 'is_featured'))->toBe(['summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true]);
+});
+
+it('finds a term by its text in the language of the page or in the main one', function () {
+    $searched = new class extends TermResource
+    {
+        public function globalSearch(Columns $term): GlobalSearch
+        {
+            return GlobalSearch::make([$term->summary]);
+        }
+    };
+    lexicon(resource: $searched::class);
+    newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu', 'fr' => 'Un trait']);
+    $found = fn (string $search, string $locale): mixed => data_get(getJson('/lexicon/global-search?'.http_build_query(['search' => $search, 'locale' => $locale]))->assertOk()->json(), '*.results.*.title');
+
+    expect($found('mark', 'en'))->toBe(['Dash'])->and($found('Dấu', 'vi'))->toBe(['Dash'])->and($found('mark', 'vi'))->toBe(['Dash'])
+        ->and($found('Dấu', 'en'))->toBe([])
+        // One that the panel doesn't list, and the names of the languages.
+        ->and($found('trait', 'fr'))->toBe([])->and($found('vi', 'en'))->toBe([]);
 });
 
 it('checks each language under its own name', function () {

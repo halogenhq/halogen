@@ -6,6 +6,7 @@ namespace Halogen\Imports;
 
 use Halogen\Broadcasting\RunProgress;
 use Halogen\Broadcasting\WriteAnnouncer;
+use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\Http\Catalog;
@@ -167,7 +168,7 @@ final readonly class ImportQueue
             $this->tell($user, $message->body($body));
             $this->clear($run);
             $this->release($run);
-            event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, count($errors), isStopped: false));
+            event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, count($errors), ImportEnd::Finished, $this->tenantOf($run)));
         });
     }
 
@@ -175,7 +176,7 @@ final readonly class ImportQueue
     public function fail(ImportRun $run): void
     {
         $this->release($run);
-        $this->end($run);
+        $this->end($run, ImportEnd::Failed);
         try {
             $this->session->asUser($run->origin, function (Authenticatable $user) use ($run): void {
                 $message = Notification::make(fn (): string => Catalog::current()->message('imports.failed.title'))
@@ -195,15 +196,23 @@ final readonly class ImportQueue
     /** Its user stopped it, so there is nobody to tell. */
     public function cancel(ImportRun $run): void
     {
-        $this->end($run);
+        $this->end($run, ImportEnd::Cancelled);
         $this->clear($run);
         $this->release($run);
     }
 
-    private function end(ImportRun $run): void
+    private function end(ImportRun $run, ImportEnd $end): void
     {
         $failed = count($this->receipts->errors($run));
-        event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $this->receipts->count($run->id) - $failed, $failed, isStopped: true));
+        event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $this->receipts->count($run->id) - $failed, $failed, $end, $this->tenantOf($run)));
+    }
+
+    private function tenantOf(ImportRun $run): int|string|null
+    {
+        $model = $this->panels->get($run->origin->panel)->tenant;
+        $key = $model === null || $run->origin->tenant === null ? null : (new $model)->resolveRouteBinding($run->origin->tenant)?->getKey();
+
+        return is_int($key) || is_string($key) ? $key : null;
     }
 
     /** @throws ValidationException */

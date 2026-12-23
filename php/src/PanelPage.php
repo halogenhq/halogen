@@ -47,6 +47,12 @@ abstract class PanelPage
         return $this->title();
     }
 
+    /** Whether the panel's activity log keeps the page's saves and the runs of its actions. */
+    public function hasActivityLog(): bool
+    {
+        return true;
+    }
+
     public function maxContentWidth(): ?Width
     {
         return null;

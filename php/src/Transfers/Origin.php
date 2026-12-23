@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Transfers;
 
-use Halogen\Http\PageResource;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
+use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Support\RecordKey;
@@ -26,7 +26,7 @@ final readonly class Origin
     private const string DIRECTORY = 'halogen-files';
 
     /**
-     * @param  class-string<\Halogen\Resource<Model>|PanelPage>  $resource  The owner's, for a relation manager.
+     * @param  class-string<\Halogen\Resource<Model>|PanelPage>  $resource  The class that the panel lists. The owner's, for a relation manager.
      * @param  string|null  $tenant  Its route key.
      * @param  string|null  $parent  The route key of the record that a nested resource is under.
      * @param  string|null  $lens  The name of the list, where it isn't the resource's own.
@@ -56,7 +56,7 @@ final readonly class Origin
         return new self(
             $panel->id,
             Auth::id() ?? throw new LogicException('Only a user who logged in starts a job.'),
-            PageResource::declared($placed)::class,
+            app(PanelResources::class)->listed($placed),
             $owner === null ? null : $panel->tenancy->keyOf($owner),
             $parent === null ? null : (string) RecordKey::of($parent->getRouteKey()),
             $resource->lens()?->name,

@@ -23,6 +23,11 @@ return new class extends Migration
             $table->string('portal_locale', 5)->nullable();
             $table->string('timezone')->nullable();
             $table->string('api_token')->nullable();
+            $table->text('app_authentication_secret')->nullable();
+            $table->unsignedBigInteger('app_authentication_last_step')->nullable();
+            $table->text('app_authentication_recovery_codes')->nullable();
+            $table->boolean('has_email_authentication')->default(false);
+            $table->json('passkeys')->nullable();
             $table->timestamps();
         });
 

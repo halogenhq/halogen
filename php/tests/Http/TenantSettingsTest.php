@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Halogen\ActivityLog\ActivityLog;
 use Halogen\Eloquent\Columns;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\MenuItem;
 use Halogen\Panel;
@@ -251,6 +253,40 @@ it('asks a tenant to pay for what a resource says, and for what it reads through
     getJson('/desk/anvil/articles/fields/issue_id/options?search=')->assertStatus(402);
     getJson('/desk/anvil/articles/filters/issue_id/options?search=')->assertStatus(402);
 });
+
+it('searches the open tenant alone, and lists neither there nor in the log what it has not paid for', function (bool $isPaid) {
+    $issues = new class extends IssueResource
+    {
+        public static bool $isPaid = false;
+
+        public function globalSearch(Columns $issue): GlobalSearch
+        {
+            return GlobalSearch::make([$issue->title]);
+        }
+
+        public function requiresTenantSubscription(): bool
+        {
+            return self::$isPaid;
+        }
+    };
+    $issues::$isPaid = $isPaid;
+    app()->bind(IssueResource::class, fn () => $issues);
+    Gate::define('view-activity', fn (): bool => true);
+    tenantPanel(fn (Panel $panel) => $panel->tenant(Publication::class, slugAttribute: fn (Columns $publications) => $publications->id)
+        ->tenantBillingProvider(Paywall::class)->activityLog()->activityLogPageFor('view-activity'));
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    foreach ([[$forge, 'Spring'], [$anvil, 'Spring sale']] as [$publication, $title]) {
+        app(ActivityLog::class)->record('counted', IssueResource::class, issue($publication, $title), $editor->id, $publication, 'desk');
+    }
+    actingAs($editor);
+
+    $found = fn (Publication $in): mixed => data_get(getJson("/desk/{$in->id}/global-search?search=Spring")->assertOk()->json(), '*.results.*.title');
+    $logged = fn (Publication $in): mixed => data_get(wire(propsOf(get("/desk/{$in->id}/activity"), 'ActivityIndexProps')), 'records.data.*.event');
+    expect([$found($forge), $found($anvil)])->toBe([['Spring'], $isPaid ? [] : ['Spring sale']])
+        ->and([$logged($forge), $logged($anvil)])->toBe([['counted'], $isPaid ? [] : ['counted']]);
+    expect(app(CurrentTenant::class)->run('desk', $forge, fn (): string => ActivityLog::url()))->toBe("http://localhost/desk/{$forge->id}/activity");
+})->with(['open to all' => false, 'for those who pay' => true]);
 
 it("runs the host's middleware in its order", function () {
     $seen = [];

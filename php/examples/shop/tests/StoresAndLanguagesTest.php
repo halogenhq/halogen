@@ -42,6 +42,12 @@ use function Pest\Laravel\withHeader;
 // What the form of an order chooses from, and what that chooses from.
 const OTHERS = [CustomerResource::class, OrderItemResource::class, ProductResource::class, CategoryResource::class, TagResource::class];
 
+/** @param Closure(): Panel $panel */
+function built(Closure $panel): Panel
+{
+    return $panel();
+}
+
 /** Serves a panel of the two stores to an admin, who opens both. */
 function serveStores(Panel $panel): Tenancy\User
 {
@@ -62,8 +68,8 @@ function serveStores(Panel $panel): Tenancy\User
     return $admin;
 }
 
-it('serves the panels with stores', /** @param Closure(): Panel $panel */ function (Closure $panel, string $home) {
-    serveStores($panel());
+it('serves the panels with stores', function (Closure $panel, string $home) {
+    serveStores(built($panel));
 
     get($home)->assertOk();
 })->with([
@@ -128,9 +134,9 @@ it('labels the open store', function () {
     expect((new Tenancy\Labelled\Store)->currentTenantLabel())->toBe('Current store');
 });
 
-it('serves the panels of the page about panels', /** @param Closure(): Panel $panel */ function (Closure $panel) {
+it('serves the panels of the page about panels', function (Closure $panel) {
     Gate::define('change-settings', fn (): bool => true);
-    ServesPanel::serve($panel());
+    ServesPanel::serve(built($panel));
     actingAs(member(Role::Admin));
 
     get('/admin')->assertOk();
@@ -187,8 +193,8 @@ it('shares the settings page under another name', function () {
     expect(get('/warehouse/rates')->assertOk()->inertiaProps('panel.navigation.0.items.0.label'))->toBe('Rates');
 });
 
-it('serves the panels of the page about languages', /** @param Closure(): Panel $panel */ function (Closure $panel, string $locale) {
-    ServesPanel::serve($panel());
+it('serves the panels of the page about languages', function (Closure $panel, string $locale) {
+    ServesPanel::serve(built($panel));
     actingAs(member(Role::Admin));
 
     expect(get('/admin')->assertOk()->inertiaProps('panel.locale'))->toBe($locale);

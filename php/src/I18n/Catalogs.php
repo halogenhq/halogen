@@ -28,11 +28,15 @@ final class Catalogs
 
     public function __construct(private readonly Application $app) {}
 
-    /** The one of the application's locale, or English where nothing translates Halogen's messages. */
     public function current(): Catalog
     {
-        $panel = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
-        [$tag, $language] = [self::tag($this->app->getLocale()), self::language($this->app->getLocale())];
+        return $this->of($this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null, $this->app->getLocale());
+    }
+
+    /** The one of a locale, or English where nothing translates Halogen's messages. */
+    public function of(?PanelDefinition $panel, string $locale): Catalog
+    {
+        [$tag, $language] = [self::tag($locale), self::language($locale)];
 
         return $this->find($panel, $tag) ?? $this->find($panel, $language) ?? $this->find($panel, 'en') ?? throw new LogicException('Halogen has no messages in English.');
     }

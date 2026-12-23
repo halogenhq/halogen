@@ -22,15 +22,15 @@ final readonly class LoginThrottle
     public function __construct(private RateLimiter $limiter, private PanelDefinition $panel) {}
 
     /**
-     * Counts an attempt before its password is checked, so that several at once can't all pass.
+     * Counts an attempt before it's checked, so that several at once can't all pass.
      *
+     * @param  string|null  $login  Null for a passkey's, which names none.
      * @return ?int The seconds to wait, over a limit.
      */
-    public function attempt(Request $request, string $login): ?int
+    public function attempt(Request $request, ?string $login): ?int
     {
-        [$own, $network] = $this->keys($request, $login);
         $waits = [];
-        foreach ([$own => self::PER_MINUTE, $network => $this->panel->loginRateLimit] as $key => $limit) {
+        foreach ($this->keys($request, $login) as $key => $limit) {
             if ($this->limiter->hit($key) > $limit) {
                 $waits[] = $this->limiter->availableIn($key);
             }
@@ -40,22 +40,22 @@ final readonly class LoginThrottle
     }
 
     /** Takes back the attempt that logged in, since the network's limit counts failures alone. */
-    public function forgive(Request $request, string $login): void
+    public function forgive(Request $request, ?string $login): void
     {
-        [$own, $network] = $this->keys($request, $login);
-        $this->limiter->clear($own);
-        $this->limiter->decrement($network);
+        $keys = array_keys($this->keys($request, $login));
+        $this->limiter->decrement(array_pop($keys));
+        array_map($this->limiter->clear(...), $keys);
     }
 
-    /** @return array{string, string} */
-    private function keys(Request $request, string $login): array
+    /** @return non-empty-array<string, int> The limit of each, the network's own last. */
+    private function keys(Request $request, ?string $login): array
     {
         $network = AccountThrottle::network($request);
-        $login = AccountThrottle::login($login);
+        $key = fn (string $of): string => "halogen-login:{$this->panel->id}:".hash('sha256', $of);
 
-        return array_map(
-            fn (string $of): string => "halogen-login:{$this->panel->id}:".hash('sha256', $of),
-            ["{$login}|{$network}", $network],
-        );
+        return [
+            ...($login === null ? [] : [$key(AccountThrottle::login($login)."|{$network}") => self::PER_MINUTE]),
+            $key($network) => $this->panel->loginRateLimit,
+        ];
     }
 }

@@ -14,6 +14,7 @@ use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\HasNavigationBadge;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
@@ -46,6 +47,16 @@ final class LessonResource extends Resource implements HasNavigationBadge
         $left = $this->scopedQuery()->where('done', false)->count();
 
         return $left === 0 ? null : new NavigationBadge((string) $left);
+    }
+
+    public function globalSearch(Columns $lesson): GlobalSearch
+    {
+        return GlobalSearch::make([$lesson->title]);
+    }
+
+    public function isRestorable(): bool
+    {
+        return true;
     }
 
     public function form(Columns $lesson): Form

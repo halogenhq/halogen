@@ -16,10 +16,8 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Schema\Status;
 use Halogen\Table\SelectFilter;
-use Halogen\Tenancy\BillingProvider;
 use Halogen\Tenancy\CurrentTenant;
-use Halogen\Tenancy\Tenant;
-use Illuminate\Contracts\Container\Container;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,16 +30,14 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class RequireTenantSubscription
 {
-    public function __construct(private PanelDefinition $panel, private PanelResources $resources, private RelationManagers $managers, private CurrentTenant $current, private Container $container) {}
+    public function __construct(private PanelDefinition $panel, private PanelResources $resources, private RelationManagers $managers, private CurrentTenant $current, private Subscription $subscription) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
         $tenant = $this->current->get();
         abort_if($tenant === null || $this->panel->tenancy->billing === null, Response::HTTP_NOT_FOUND);
-        /** @var BillingProvider<Model&Tenant> $provider */
-        $provider = $this->container->make($this->panel->tenancy->billing);
-        if (! $this->isRequired($request) || $provider->isSubscribed($tenant)) {
+        if (! $this->isRequired($request) || $this->subscription->isActive()) {
             return $next($request);
         }
         $message = Catalog::current()->message('tenancy.billing.unsubscribed', ['tenant' => $tenant->tenantName()]);
@@ -58,13 +54,12 @@ final readonly class RequireTenantSubscription
     private function isRequired(Request $request): bool
     {
         $class = $request->route('resource');
-        $panel = $this->panel->tenancy->requiresSubscription;
         if (! is_string($class)) {
-            return $panel;
+            return $this->panel->tenancy->requiresSubscription;
         }
         $resource = $this->resources->get($class);
 
-        return array_any($this->reached($resource, $request), fn (Resource $reached): bool => $reached->requiresTenantSubscription() ?? $panel);
+        return array_any($this->reached($resource, $request), $this->subscription->requires(...));
     }
 
     /**

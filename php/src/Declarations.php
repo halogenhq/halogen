@@ -15,10 +15,12 @@ use Halogen\Action\BoundActions;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\ClientAction;
 use Halogen\Action\CreateAction;
+use Halogen\Action\DeleteAction;
 use Halogen\Action\DetachAction;
 use Halogen\Action\DetachBulkAction;
 use Halogen\Action\DissociateAction;
 use Halogen\Action\DissociateBulkAction;
+use Halogen\Action\EditAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
@@ -81,6 +83,7 @@ use Halogen\Imports\Importer;
 use Halogen\Imports\Imports;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
+use Halogen\Relations\NestedManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Runs\ActionQueue;
@@ -327,7 +330,12 @@ final class Declarations
         if ($holder !== null) {
             $this->recordSegment($at, $holder, $resource->slug());
         }
-        $places = $page instanceof PanelActionsPage ? ($page->slug() === 'user-menu' ? 'userMenuItems()' : 'tenantMenuItems()') : "{$at}::headerActions()";
+        $places = match (true) {
+            ! $page instanceof PanelActionsPage => "{$at}::headerActions()",
+            $page->slug() === 'user-menu' => 'userMenuItems()',
+            $page->slug() === 'tenant-menu' => 'tenantMenuItems()',
+            default => 'a multi-factor authentication provider',
+        };
         try {
             $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
         } catch (LogicException|TypeError|BindingResolutionException $error) {
@@ -526,7 +534,7 @@ final class Declarations
             }
             $isOfPage = $resource instanceof PageResource;
             // A page keeps the path of an upload in its data, and its item or its text has none that it could serve.
-            $isTaken = ! $resource instanceof ManagedResource && ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
+            $isTaken = ! ($resource instanceof ManagedResource && ! $resource->isNested()) && ! $resource instanceof AccountResource && (! $isOfPage || $field === $item && $field instanceof FileUpload);
             $this->hasUploads = $this->hasUploads || $isTaken;
             if ($isTaken || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
                 continue;
@@ -546,7 +554,7 @@ final class Declarations
     private static function at(Resource $resource): string
     {
         return match (true) {
-            $resource instanceof ManagedResource => $resource->registered->manager::class,
+            $resource instanceof ManagedResource => $resource->registered->declaredClass(),
             $resource->lens() !== null => $resource::class."'s {$resource->lens()->name} lens",
             default => $resource::class,
         };
@@ -1072,6 +1080,14 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function transfers(Resource $resource): void
     {
+        $at = self::at($resource).'::globalSearch()';
+        try {
+            foreach ($resource->resolveGlobalSearch()->columns ?? [] as $column) {
+                $this->named($resource, $at, $column, isSearched: true);
+            }
+        } catch (LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
         foreach (['export' => $resource->resolveExporter(...), 'import' => $resource->resolveImporter(...)] as $transfer => $resolve) {
             $at = self::at($resource)."::{$transfer}()";
             try {
@@ -1242,7 +1258,7 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function manager(Resource $resource, RegisteredManager $registered): void
     {
-        $at = $registered->manager::class;
+        $at = $registered->declaredClass();
         $relationship = $registered->manager->resolveRelationship($registered->owner);
         if ($relationship->model() !== $resource->model()) {
             $this->problems[] = "{$at} names a relation of {$relationship->model()}, but the resource's model is {$resource->model()}.";
@@ -1263,6 +1279,11 @@ final class Declarations
         if ($registered->isPage && in_array($registered->slug(), self::RECORD_SEGMENTS, true)) {
             $this->problems[] = "{$at} has the page [{$registered->slug()}], which the panel has. Rename the relation.";
         }
+        if ($registered->manager instanceof NestedManager && $related::class !== $registered->manager->nested::class) {
+            $this->problems[] = self::at($resource)."::relationManagers() lists {$at}, and the panel's resource of {$related->model()} is ".$related::class.'. List that one.';
+
+            return;
+        }
         $managed = $this->managers->bind($resource, $registered, new ($registered->owner), 'update', related: $related);
         if ($this->each($managed, 'form', fn (): array => $managed->resolveForm()->fields)) {
             $this->form("{$at}::form()", $managed, $managed->resolveForm());
@@ -1274,7 +1295,7 @@ final class Declarations
         $this->joinRow($at, $managed);
         foreach ($managed->resolveForm()->fields as $field) {
             $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
-            if ($settings !== null && ($settings->createsOption || $settings->editsOption)) {
+            if (! $managed->isNested() && $settings !== null && ($settings->createsOption || $settings->editsOption)) {
                 $this->problems[] = "{$at}::form(): [{$field->name()}] opens an option form, which a relation manager's form can't. Drop createOptionForm() and editOptionForm().";
             }
         }
@@ -1341,7 +1362,7 @@ final class Declarations
         $needs = match (true) {
             $action instanceof AttachAction, $action instanceof DetachAction, $action instanceof DetachBulkAction => $resource->join() !== null ? null : 'a join table',
             $action instanceof AssociateAction, $action instanceof DissociateAction, $action instanceof DissociateBulkAction => $resource->foreignKey() !== [] ? null : 'a HasMany or a MorphMany',
-            $action instanceof CreateAction => $relation instanceof HasManyThrough ? 'a relation that a new record can join' : null,
+            $action instanceof CreateAction => $relation instanceof HasManyThrough && $action->write === null && ! $resource->registered->overrides('createRecord') ? 'a createRecord() on the manager or createUsing() on the button, which write what no relation links,' : null,
             default => null,
         };
         if ($needs !== null) {
@@ -1683,6 +1704,10 @@ final class Declarations
                 $names[] = $action->name;
             }
         }
+        $deletes = array_column(array_filter(array_map(fn (BoundAction $action) => $action->definition, array_merge([], ...array_values($bound))), fn (object $one): bool => $one instanceof DeleteAction), 'write');
+        if (array_any($deletes, fn (?Closure $write): bool => $write != $deletes[0])) {
+            $this->problems[] = self::at($resource).': its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().';
+        }
         $save = ['mod+s' => 'saves the form'];
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
         foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
@@ -1763,6 +1788,11 @@ final class Declarations
     private function builtin(Resource $resource, string $at, BuiltinAction $action): void
     {
         $ofTrash = in_array($action->builtin(), ['restore', 'force-delete'], true);
+        $isNestedList = $resource instanceof ManagedResource && $resource->isNested();
+        if ($ofTrash && $isNestedList) {
+            // They show on the deleted records alone, which the manager doesn't list.
+            return;
+        }
         if ($ofTrash && ! $resource->hasTrash()) {
             $this->problems[] = "{$at} ".$this->withoutTrash($resource);
 
@@ -1778,8 +1808,11 @@ final class Declarations
 
             return;
         }
+        if ($action instanceof EditAction && $action->write !== null && ! $resource->isSimple()) {
+            $this->problems[] = "{$at} opens the edit page, whose form saves through the resource. Move saveUsing() to ".self::at($resource).'::saveRecord().';
+        }
         if ($resource instanceof ManagedResource) {
-            $action instanceof ReplicateAction
+            $action instanceof ReplicateAction && ! $isNestedList
                 ? $this->problems[] = "{$at} copies a record through its resource's create. Place it on the related resource's own pages."
                 : $this->link($at, $resource, $action);
         } elseif (in_array($action::class, [CreateAction::class, AttachAction::class, AssociateAction::class, DetachAction::class, DissociateAction::class, DetachBulkAction::class, DissociateBulkAction::class], true)) {

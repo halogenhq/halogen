@@ -14,5 +14,6 @@ final readonly class ExportDownloaded
         public string $panel,
         public string $resource,
         public int|string|null $actor,
+        public string $file,
     ) {}
 }

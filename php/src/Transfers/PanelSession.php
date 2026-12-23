@@ -6,6 +6,7 @@ namespace Halogen\Transfers;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\CurrentPanel;
 use Halogen\Http\NestedResources;
 use Halogen\Http\PanelAccess;
@@ -36,7 +37,7 @@ final readonly class PanelSession
 
     /**
      * Runs a job of the user's once the panel, the tenant, the parent of nested records and the owner of related ones still
-     * admit them.
+     * admit them. No job has the browser that passed the second factor, so one that the panel requires has to be set up.
      *
      * @template TResult
      *
@@ -49,7 +50,7 @@ final readonly class PanelSession
     {
         return $this->asUser($at, function (Authenticatable $user) use ($at, $run): mixed {
             $this->app->make(PanelAccess::class)->inspect($user)->authorize();
-            if ($this->app->make(EmailVerification::class)->holds($user)) {
+            if ($this->app->make(EmailVerification::class)->holds($user) || $this->app->make(SecondFactors::class)->awaitsSetUp($user)) {
                 throw new AuthorizationException;
             }
             if ($at->tenant !== null) {

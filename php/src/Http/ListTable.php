@@ -8,6 +8,7 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\I18n\Translations;
+use Halogen\Resource;
 use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
@@ -72,6 +73,25 @@ final readonly class ListTable
         return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
             ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
             : [$column], $this->searched));
+    }
+
+    /**
+     * The columns that a search from no list looks in, a translated one in the languages of the page.
+     *
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    public static function inLanguages(array $columns, Resource $resource): array
+    {
+        $translations = Translations::current();
+        $shown = $translations->shown();
+        $locales = $shown === null ? [] : $translations->searched($shown);
+        $model = new ($resource->model());
+
+        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $translations->translates($model, $column->name())
+            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
+            : [$column], $columns));
     }
 
     /** @param ModelColumn<Model, mixed> $column */

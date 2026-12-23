@@ -6,9 +6,11 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountDeletion;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\MultiFactor\FactorState;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
+use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Discussions\DiscussionAccess;
@@ -89,7 +91,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion): Response
+    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, FactorState $state): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -109,13 +111,15 @@ final readonly class PageController
         $held = $mounted === null ? null : InputClass::values($mounted);
         $values = $mounted === null ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields)) : $data->shown($fields, $mounted);
         $isProfile = $page::class === $panel->accounts->profile;
+        $user = Auth::user();
+        $factors = $isProfile && $user !== null ? $state->of($user) : null;
         $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...($version === null ? [] : ['version' => $version])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $this->resource->operation())->all(), null) : new Map;
         $header = $this->header();
         $schema = new Schema(
             form: $this->resource->resolveForm()->toSchema($shown),
             slug: $this->resource->path(),
-            title: $page->title(),
+            title: ($page instanceof OfRecord ? $page->heading($mounted) : null) ?? $page->title(),
             headerActions: $header['headerActions'] ?: Absent::Property,
             maxContentWidth: $page->maxContentWidth() ?? Absent::Property,
             subheading: $page->subheading() ?? Absent::Property,
@@ -126,7 +130,7 @@ final readonly class PageController
         unset($header['headerActions']);
         $drawn = $states->iconNodes;
         $above = $this->navigationProps($page->title());
-        $icons = [...IconDrawings::in($schema, $formActions, $header['actionStates'], $above['subNavigation'] ?? [])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
+        $icons = [...IconDrawings::in($schema, $factors, $formActions, $header['actionStates'], $above['subNavigation'] ?? [])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return Inertia::render(PageComponent::PagesShow->value, [
             'page' => $schema,
@@ -134,6 +138,7 @@ final readonly class PageController
             'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null) : $form->labels($fields, $data->stored($fields, $mounted)),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
+            ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
             'headerWidgets' => [],
             'footerWidgets' => [],
@@ -204,14 +209,14 @@ final readonly class PageController
         ]);
     }
 
-    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer, FileSaves $files, EmailVerification $verification): RedirectResponse
+    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer, FileSaves $files, EmailVerification $verification, ActivityRecorder $log): RedirectResponse
     {
         /** @var FormPage<Input> $page */
         $page = $save->page;
         $back = redirect($this->resources->url($save->resource, 'index'));
         [$holder, $record] = [$save->resource->parentResource(), $save->resource->parentRecord()];
         try {
-            $run = function (FormPage $page) use ($request, $save, $data, $form, $files): array {
+            $run = function (FormPage $page) use ($request, $save, $data, $form, $files, $log): array {
                 $version = $request->input('version');
                 $isCompared = is_string($version) && $version !== '';
                 $current = $isCompared && ! $page instanceof OfRecord ? $page->version() : null;
@@ -229,6 +234,10 @@ final readonly class PageController
                 $input = InputClass::make($page->data(), [...$held, ...$values]);
                 $toast = $page->submit($input);
                 $changed = array_filter(InputClass::values($input), fn (mixed $value, string $name): bool => $mounted === null || $value !== ($held[$name] ?? null), ARRAY_FILTER_USE_BOTH);
+                // A record's page writes the record, whose own entry the writer adds.
+                if (! $page instanceof OfRecord) {
+                    $log->savedPage($save->resource, $fields, $held, InputClass::values($input));
+                }
 
                 return [$toast, array_keys($changed), $page->redirectUrl($input)];
             };

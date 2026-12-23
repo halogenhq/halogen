@@ -24,7 +24,9 @@ final class AppServiceProvider extends ServiceProvider
         Gate::define('view-portal', [PortalPolicy::class, 'viewPortal']);
         Gate::define('delete-own-portal-account', [PortalPolicy::class, 'deleteOwnAccount']);
         Gate::define('view-sections', [CategoryPolicy::class, 'viewAny']);
+        Gate::define('requires-multi-factor-authentication', [AdminPolicy::class, 'requiresMultiFactorAuthentication']);
         Gate::define('view-analytics', [AdminPolicy::class, 'viewAnalytics']);
+        Gate::define('view-activity', [AdminPolicy::class, 'viewActivity']);
         Gate::define('view-settings', [AdminPolicy::class, 'viewSettings']);
         Gate::define('update-settings', [AdminPolicy::class, 'updateSettings']);
         Gate::define('create-publication', [AdminPolicy::class, 'managePublications']);
