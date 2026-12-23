@@ -252,11 +252,15 @@ impl EditAction {
 }
 
 impl DeleteAction {
-    /// Deletes the record through `write` in place of the model's delete, for this action alone
+    /// Deletes the record through `write` in place of the model's delete, for this action and not the bulk one
     /// (S-AC-27), as in `actions.add_with::<DeleteAction>(DeleteAction::delete_with(Self::retire))`.
     ///
     /// The write path still authorizes, opens the transaction, runs `before_delete`, then calls
     /// `write` with the record and the user, and runs `after_delete`, `RecordDeleted` and the log.
+    ///
+    /// The `DeleteAction`s of a resource's rows and its record pages' headers share one URL, so the panel boots only
+    /// when each has the same `write`: the same function, or a closure that captures nothing. The Edit page has a
+    /// `DeleteAction` unless the resource declares `edit_header_actions`.
     pub fn delete_with<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
     where
         M: Send + Sync + 'static,

@@ -8,6 +8,7 @@ use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
@@ -63,6 +64,7 @@ it('takes the user from its options, and says where the password stays', functio
 });
 
 it('asks for the column that the panel\'s users log in with', function () {
+    MigratedTables::$paths = [];
     Schema::table('users', fn (Blueprint $table) => $table->string('username')->nullable());
     openPanelTo(fn (): bool => true, 'username');
     $options = ['--name' => 'Ada', '--email' => 'ada@example.com', '--password' => 'secret-password', '--no-interaction' => true];

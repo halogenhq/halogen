@@ -174,6 +174,9 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 		}
 		r.resolved.declared.Table.Columns = clicking(r.resolved.declared.Table.Columns, click.Column, action.Schema.Name)
 	}
+	if r.deletesDiffer() {
+		problems = append(problems, errors.New("its Delete actions share one URL, and their DeleteFunc differs: give each the same function, or the resource a DeleteRecordFunc. A resource that sets no EditHeaderActions has a Delete on its edit page"))
+	}
 	emptyState, emptyProblems := r.emptyStateActions()
 	problems = append(problems, emptyProblems...)
 	r.resolved.declared.Table.EmptyStateActions = emptyState
@@ -194,6 +197,28 @@ func (r *resource) bootActions(probe *bind.Probe, form bind.Form) []error {
 	}
 
 	return problems
+}
+
+// POST {resource}/{record}/actions/delete names no button, so it can't tell two writes apart.
+func (r *resource) deletesDiffer() bool {
+	// The defaults fill a header that no page shows.
+	places := []actionPlace{placeRecord}
+	if !r.editsInModal() && !r.pages.withoutEdit {
+		places = append(places, placeEditHeader)
+	}
+	if !r.managed && !r.pages.withoutView {
+		places = append(places, placeViewHeader)
+	}
+	var deletes []*bind.Action
+	for _, place := range places {
+		for _, action := range bind.Actions(r.resolved.actions.bound[place]) {
+			if action.Builtin == bind.BuiltinDelete {
+				deletes = append(deletes, action)
+			}
+		}
+	}
+
+	return slices.ContainsFunc(deletes, func(action *bind.Action) bool { return action.DeleteWrite != deletes[0].DeleteWrite })
 }
 
 func (r *resource) editsInModal() bool {
