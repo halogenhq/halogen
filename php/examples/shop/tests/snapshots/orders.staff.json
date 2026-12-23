@@ -470,6 +470,7 @@
             }
         ]
     },
+    "formActionsAreSticky": true,
     "infolist": {
         "columns": {
             "default": 1,

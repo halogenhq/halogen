@@ -568,6 +568,11 @@ final class Declarations
             {
                 protected string $model = Post::class;
 
+                public function hasStickyFormActions(): bool
+                {
+                    return false;
+                }
+
                 public function form(Columns $post): Form
                 {
                     return Form::make([TextInput::make($post->title), TextInput::make($post->excerpt)]);
