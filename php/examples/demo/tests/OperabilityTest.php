@@ -100,7 +100,7 @@ it('advises an index that the list lacks, which leaves the panel ready', functio
 it('advises a production application to cache what it boots', function () {
     app()->detectEnvironment(fn (): string => 'production');
 
-    expect((string) json_encode(data_get(doctor(), 'panels.0.findings'), JSON_UNESCAPED_SLASHES))->toContain('php artisan optimize')->toContain('is `sync`');
+    expect((string) json_encode(data_get(doctor(), 'panels.0.findings'), JSON_UNESCAPED_SLASHES))->toContain('php artisan optimize')->toContain('is `sync`')->toContain('sends nothing');
 });
 
 it('is ready once the database has what the panel reads', function () {

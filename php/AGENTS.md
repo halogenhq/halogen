@@ -16,7 +16,8 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Files` | Uploads and stored files: the disk of a field (`FileStorage`), a waiting upload and its token (`Uploads`), what a save stores and deletes (`FileSaves`), a file's type by its content (`FileType`), its names (`FileName`) and who gets its URLs (`RecordFiles`) |
 | `src/Action` | Actions: `Action`, `BulkAction`, `BulkCollectionAction`, `ResourceAction` and `FormAction`, which a host extends, the `Definition` of how one shows, the built-in ones, and what a run answers |
 | `src/RelationManager.php`, `src/RelationGroup.php`, `src/Relations` | A relation manager, which a host extends, the tabs that hold several, and how one reads, links and writes the related records |
-| `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-user` and the generators of a resource, a relation manager, an action, a page, a dashboard, a widget, an export, an import, a cluster and a component, with their stubs. A host's `stubs/halogen` replaces them |
+| `src/Doctor`, `src/PanelChecks.php` | What `halogen:doctor` reports and the readiness route answers with, and every check of a panel, which the boot, `halogen:cache` and the test kit share |
+| `src/Console`, `stubs` | `halogen:install`, `halogen:cache` and `halogen:clear`, which `optimize` runs, `halogen:doctor`, `halogen:prune`, `make:halogen-user` and the generators of a resource, a relation manager, an action, a page, a dashboard, a widget, an export, an import, a cluster and a component, with their stubs. A host's `stubs/halogen` replaces them |
 | `src/I18n` | The messages in each language with a panel's own (`Catalogs`), the names that Halogen derives (`Words`), the validator's messages (`PanelTranslator`) and the zone that a page shows its times in |
 | `src/Widgets` | The widgets that a host extends, their `Context` and `Placement`, the figures of a query (`Stat`, `Trend`, `Partition`), and `WidgetProps`, which sends a page's widgets with their data |
 | `src/Notifications`, `src/NotificationAction.php` | The bell: what a stored notification keeps and the panel's settings. `Http/UserNotifications` reads and marks a user's own |
@@ -60,7 +61,10 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Pin Laravel's floor in `composer.lock`.** Raise it, `composer.json`, and The Forge's and Shop's two together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
 - **Take a release once it's a week old,** unless the older ones have an advisory.
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
-- **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
+- **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request. Take the `Request` as a parameter of the controller's method, and never in a constructor.
+- **Build what the request asks for.** A page's prop is a closure, or stands behind `Reload::asks()` where its value decides whether it's there. A reload of the bell draws no form.
+- **Ask the gate through `Answers`,** which keeps an answer for a request that reads and asks again in a write, a job and a command.
+- **Read a file of the package through `JsonFiles`,** which `halogen:cache` compiles.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
 - **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
 - **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.

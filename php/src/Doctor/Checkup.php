@@ -109,11 +109,14 @@ final readonly class Checkup
             'halogen' => ! $this->files->isCached(),
         ]));
         $queue = config()->string('queue.default');
+        $mailer = config()->string('mail.default');
+        $mails = $panel->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
 
         return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
             "The files of the panel in [public/vendor/halogen-{$panel->renderer->id}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
             'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
             "The default queue [{$queue}] is `sync`, so queued actions, exports, imports and notifications run inside the request." => $isProduction && config("queue.connections.{$queue}.driver") === 'sync',
+            "The default mailer [{$mailer}] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers." => $isProduction && $mails && in_array(config("mail.mailers.{$mailer}.transport"), ['array', 'log'], true),
             'The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost: set `SESSION_DRIVER` to a store on the server, such as `database`.' => $isProduction && config('session.driver') === 'cookie',
         ])));
     }
