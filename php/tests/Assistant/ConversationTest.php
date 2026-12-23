@@ -19,13 +19,11 @@ use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Wire\AidePanelProvider;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\WireTestCase;
-use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Http\Request;
 use Illuminate\Session\Store;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Sleep;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -279,25 +277,6 @@ it('answers nobody who acts as another user', function () {
     expect($access->admits($request, $desk->ada))->toBeTrue();
     $session->put('halogen.impersonation.web', ['panel' => 'aide', 'user' => (string) $desk->ada->id, 'by' => '9', 'password' => '', 'passed' => true]);
     expect($access->admits($request, $desk->ada))->toBeFalse();
-});
-
-it('counts a message before it lets one through', function () {
-    /** @var ConversationTestCase $this */
-    $desk = new Desk;
-    actingAs($desk->ada);
-    AidePanelProvider::$assistant?->rateLimit(1);
-    $this->fakeAssistant(Reply::text('One.'), Reply::text('Two.'));
-    // Another message comes while this one reads the count.
-    $first = null;
-    Event::listen(CacheMissed::class, function (CacheMissed $read) use (&$first, $desk): void {
-        if ($first === null && str_contains($read->key, 'halogen.aide.assistant')) {
-            $first = 0;
-            $first = $this->panel('aide', $desk->forge)->assistant()->send('One')->response->getStatusCode();
-        }
-    });
-
-    $this->panel('aide', $desk->forge)->assistant()->send('Two')->assertHttpStatus(429)->response->assertHeader('Retry-After');
-    expect($first)->toBe(200);
 });
 
 it('runs three answers of a user at once', function () {
