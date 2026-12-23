@@ -87,10 +87,9 @@ test.describe.serial('a screen for the team', () => {
         const latest = page.getByRole('region', { name: 'The latest', exact: true }).getByRole('table');
         await expect(records(latest).first()).toBeVisible();
         const shown = await titlesOf(latest);
-        await expect(
-            page.getByRole('button', { name: vi['actions.more'], exact: true }),
-            'only its owner changes it',
-        ).toHaveCount(0);
+        await page.getByRole('button', { name: vi['actions.more'], exact: true }).click();
+        await expect(page.getByRole('menuitem'), 'only its owner changes it').toHaveText([vi['screens.refresh']]);
+        await page.keyboard.press('Escape');
 
         // His posts list holds his own posts alone, in the same order the table sorts them.
         await page.goto('/admin/forge/posts?filter[published]=1&sort=-published_at');

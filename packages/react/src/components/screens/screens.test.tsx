@@ -260,11 +260,12 @@ describe("a screen's page", () => {
 
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
         render(<ScreenActions saved={{ ...saved, isOwn: false, shared: true, owner: { id: 2, name: 'Grace' } }} />);
-        expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Save a copy' }));
         expect(post).toHaveBeenCalledWith('/admin/screens', { copy: 's1' }, expect.anything());
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Refresh']);
+        expect(screen.queryByRole('menuitemcheckbox')).toBeNull();
     });
 });
 
