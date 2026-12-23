@@ -8,6 +8,8 @@ use App\Models\Category;
 use App\Models\Order;
 use Docs\Tables\Board;
 use Docs\Tables\Calendar;
+use Docs\Tables\Editable;
+use Docs\Tables\EmptyList;
 use Docs\Tables\Reordering;
 use Halogen\Table\Table;
 use Tests\ServesPanel;
@@ -35,6 +37,8 @@ it('lists what the preview of a whole resource shows', function (string $resourc
 })->with([
     [Board\OrderResource::class, 'orders', 'tables/board/1'],
     [Calendar\ProductResource::class, 'products', 'tables/calendar/1'],
+    [Editable\ProductResource::class, 'products', 'tables/editable-cells/1'],
+    [EmptyList\ProductResource::class, 'products', 'tables/layout/empty-state-2'],
     [Reordering\CategoryResource::class, 'categories', 'tables/reordering/1'],
 ]);
 

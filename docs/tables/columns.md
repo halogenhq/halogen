@@ -129,6 +129,8 @@ For example, only admins may see how much a customer has spent. Here is the poli
 
 ::include[../../php/examples/shop/docs/app/Policies/CustomerPolicy.php#tables/column-basics/1]{meta='title="app/Policies/CustomerPolicy.php"'}
 
+::include[../../php/examples/shop/docs/app/Pages/Spending/CustomerResource.php#tables/column-basics/1]{meta='title="app/Admin/CustomerResource.php"'}
+
 Halogen checks the ability on every request. If it fails, Halogen removes the column from the table definition, the records, searches, sorts and filters.
 
 To leave a column out for everyone, use the :rust[`hidden`]:go[`Hidden`]:php[`hidden`] method:

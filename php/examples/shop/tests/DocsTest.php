@@ -103,6 +103,8 @@ $classes = [
     Resources\CustomerResource::class,
     Tables\Board\OrderResource::class,
     Tables\Calendar\ProductResource::class,
+    Tables\Editable\ProductResource::class,
+    Tables\EmptyList\ProductResource::class,
     Tables\Reordering\CategoryResource::class,
     Tables\Reordering\HookedCategoryResource::class,
 ];
