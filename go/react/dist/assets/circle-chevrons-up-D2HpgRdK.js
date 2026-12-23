@@ -1,1 +1,0 @@
-import{r as e}from"./react-CXktnfK-.js";var t={name:`circle-chevrons-up`,size:24,node:[[`path`,{d:`m15 10-3-3-3 3`,key:`1xozng`}],[`path`,{d:`m15 16-3-3-3 3`,key:`18k5mb`}],[`circle`,{cx:`12`,cy:`12`,r:`10`,key:`1mglay`}]]};t.node;var n=e(t);export{t as __iconData,n as default};

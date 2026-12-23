@@ -1,0 +1,1 @@
+import{i as e}from"./react-BpCNb5zB.js";var t={name:`letter-s`,size:24,node:[[`path`,{d:`M17 4h-7a4 4 0 0 0 0 8h4a4 4 0 0 1 0 8H6`,key:`181xvl`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
