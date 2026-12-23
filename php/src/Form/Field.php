@@ -821,6 +821,12 @@ abstract class Field
     }
 
     /** @internal Whether it keeps a value for each language that the panel's records are written in. */
+    /** @internal The field of one language, as a change of that language alone shows. */
+    public function inOneLanguage(): static
+    {
+        return $this;
+    }
+
     public function isTranslatable(): bool
     {
         return false;

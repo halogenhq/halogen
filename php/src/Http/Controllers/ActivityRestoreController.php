@@ -15,6 +15,7 @@ use Halogen\Http\RecordVersion;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\StaleRecord;
+use Halogen\I18n\Translations;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -103,7 +104,8 @@ final readonly class ActivityRestoreController
      */
     private function changes(Model $found, array $values): array
     {
-        $after = (clone $found)->forceFill($this->form->validate($values, $this->resource, $found));
+        $after = clone $found;
+        $after->forceFill(Translations::current()->write($after, $this->resource->resolveForm()->fields, $this->form->validate($values, $this->resource, $found)));
 
         return $this->reader->projection($this->resource, $found)->changes($this->recorder->changes($this->resource, $found, $after));
     }
