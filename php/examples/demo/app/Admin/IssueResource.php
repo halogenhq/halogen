@@ -33,6 +33,7 @@ use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Lang;
 use SortDirection;
 
 use function Halogen\Form\field;
@@ -71,7 +72,7 @@ final class IssueResource extends Resource
 
     public function formLocked(Model $issue): ?string
     {
-        return $issue->status === IssueStatus::Sent ? __("This issue has been sent, so it can't change.") : null;
+        return $issue->status === IssueStatus::Sent ? Lang::string("This issue has been sent, so it can't change.") : null;
     }
 
     public function form(Columns $issue): Form

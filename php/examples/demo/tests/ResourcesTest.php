@@ -83,7 +83,7 @@ it('refuses a post at an address that the title has', function () {
 });
 
 it('refuses a change of an issue that its readers have', function () {
-    actingAs(persona(Role::Editor));
+    actingAs(persona(Role::Editor)->forceFill(['locale' => 'en']));
 
     get('/admin/forge/issues/1/edit')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('resource.form.locked', true)
