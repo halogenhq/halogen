@@ -21,6 +21,7 @@ use App\Models\Product;
 use App\Models\User;
 use Docs\Actions;
 use Docs\BulkActions;
+use Docs\CommandPalette;
 use Docs\Modals;
 use Docs\Policies;
 use Docs\Results;
@@ -142,6 +143,14 @@ it('shows the button and the modal that its preview shows', function (string $ac
     [Modals\TakePhoneOrder::class, 'actions/modals/5'],
     [Modals\MarkAsShipped::class, 'actions/modals/appearance'],
     [Modals\Footer\Restock::class, 'actions/modals/6'],
+]);
+
+it('gives an action its keys', function (string $action, string $keys) {
+    /** @var class-string<HasDefinition<Model, *>> $action */
+    expect(data_get(actionsOf(ActionSampleResource::of($action)), '0.keyBindings'))->toBe($keys);
+})->with([
+    [CommandPalette\MarkAsShipped::class, 's'],
+    [CommandPalette\Several\MarkAsShipped::class, 'shift+s mod+alt+enter'],
 ]);
 
 it('declares what a resource can place', function (string $action) {
