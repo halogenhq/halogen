@@ -32,6 +32,7 @@ use Halogen\Action\ReplicateAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
+use Halogen\Broadcasting\Channels;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
@@ -89,6 +90,7 @@ use Halogen\Transfers\TransferProblems;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -100,6 +102,7 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use Inertia\LiveProp;
 use InvalidArgumentException;
 use LogicException;
 use ReflectionMethod;
@@ -876,6 +879,27 @@ final class Declarations
         if ($table->pagination === Pagination::Cursor) {
             $this->cursor($at, $resource, $table);
         }
+        foreach ($table->liveEvents as [$event, $channel]) {
+            $this->liveEvent("{$at}: liveOnChannel()", $event, $channel);
+        }
+    }
+
+    private function liveEvent(string $at, string $event, string $channel): void
+    {
+        if (! is_a($event, ShouldBroadcast::class, true)) {
+            $this->problems[] = "{$at} follows [{$event}], which isn't an event that broadcasts. Implement ".ShouldBroadcast::class.' on it.';
+
+            return;
+        }
+        try {
+            (new LiveProp(null, $event, $channel))->liveListeners();
+        } catch (LogicException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
+        $problem = Channels::problem($channel, $this->tenants !== null);
+        if ($problem !== null) {
+            $this->problems[] = "{$at}: {$problem}";
+        }
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -1579,6 +1603,11 @@ final class Declarations
                     break;
                 }
                 $placed[$name][$page->name] = $widget->widget;
+            }
+            foreach ($widget->models as $followed) {
+                if (! array_any($this->resources, fn (Resource $resource): bool => $resource->model() === $followed)) {
+                    $this->problems[] = "{$onIt} is live() with {$followed}, whose records no resource of the panel lists.";
+                }
             }
             if ($widget->ability !== null) {
                 $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ! in_array(HeaderPage::Index, $widget->pages, true));

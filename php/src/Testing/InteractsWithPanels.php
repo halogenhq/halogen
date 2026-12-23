@@ -7,7 +7,10 @@ namespace Halogen\Testing;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Action\HasDefinition;
+use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
+use Halogen\Events\NotificationBroadcast;
+use Halogen\Events\RecordsChanged;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\UserNotifications;
@@ -20,8 +23,10 @@ use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Runs\ActionRun;
 use Halogen\Transfers\TransferProblems;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Illuminate\Testing\TestResponse;
@@ -63,6 +68,27 @@ trait InteractsWithPanels
         $place = app($on);
         $name = ActionRun::nameOf(($place instanceof PanelPage ? new PageResource($place) : $place)->path(), WireNames::action($action));
         Bus::assertBatched(fn (PendingBatchFake $batch): bool => $batch->name === $name && ($jobs === null || $batch->jobs->count() === $jobs));
+    }
+
+    /**
+     * Asserts that the panel told the open pages of a write of the record, once `Event::fake([RecordsChanged::class])` keeps
+     * the event. A fake of every event would keep the write's own from the panel too.
+     *
+     * @param  class-string<\Halogen\Resource<*>>  $on
+     */
+    public static function assertRecordBroadcast(string $on, Model $record): void
+    {
+        /** @var \Halogen\Resource<*> $resource */
+        $resource = app($on);
+        $slug = $resource->path();
+        Event::assertDispatched(RecordsChanged::class, fn (RecordsChanged $sent): bool => $sent->resource === $slug && in_array($record->getKey(), $sent->keys, false));
+    }
+
+    /** Asserts that `Event::fake([NotificationBroadcast::class])` kept a toast of the title for the user's open pages. */
+    public static function assertNotificationBroadcast(Model&Authenticatable $user, string $title): void
+    {
+        $channel = Channels::user(app(Panels::class), $user);
+        Event::assertDispatched(NotificationBroadcast::class, fn (NotificationBroadcast $sent): bool => $sent->channel === $channel && ($sent->message['title'] ?? null) === $title);
     }
 
     /** Checks what the panel declares against its models, its policies and the migrated database. */

@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
@@ -87,6 +88,7 @@ final readonly class ResourceController
         private WidgetProps $widgets,
         private RecordEntries $entries,
         private PanelNavigation $navigation,
+        private LivePages $live,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -100,7 +102,7 @@ final readonly class ResourceController
         $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
-        return Inertia::render(PageComponent::ResourcesIndex->value, [
+        return Inertia::render(PageComponent::ResourcesIndex->value, $this->live->ofList($this->resource, [
             'resource' => $this->resource(null, $table),
             ...$this->navigation->clusterProps($this->resource),
             ...$this->headerProps(Page::Index, null, array_values($pageActions)),
@@ -121,7 +123,7 @@ final readonly class ResourceController
                 : null,
             'savedViews' => null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
-        ]);
+        ]));
     }
 
     public function create(): InertiaResponse
@@ -195,8 +197,11 @@ final readonly class ResourceController
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
 
+        $props = $this->recordProps($request, $found, Page::Edit);
+
         return Inertia::render(PageComponent::ResourcesEdit->value, [
-            ...$this->recordProps($request, $found, Page::Edit),
+            ...$props,
+            ...$this->live->ofRecord($this->resource, $found, $props['record']),
             'canView' => $this->access->allows($this->resource, 'view', $found),
             'formActions' => $this->resource->formLocked($found) === null ? $this->formActions($found) : new Map,
         ]);

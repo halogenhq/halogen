@@ -50,6 +50,13 @@ final class Placement
     /**
      * @internal
      *
+     * @var list<class-string<Model>>
+     */
+    public private(set) array $models = [];
+
+    /**
+     * @internal
+     *
      * @var array{int, int}|null
      */
     public private(set) ?array $cache = null;
@@ -122,6 +129,21 @@ final class Placement
     public function poll(int $seconds): self
     {
         $this->pollingSeconds = $seconds > 0 ? $seconds : throw new InvalidArgumentException("{$this->widget} polls every {$seconds} seconds. Give `poll()` one or more.");
+
+        return $this;
+    }
+
+    /**
+     * Reads the data again as the panel, or an event that the model's list follows, changes records of the model, on a panel
+     * with `broadcasting()`. It then needs no `poll()`, which stays for a panel that no Reverb server reaches.
+     *
+     * @param  class-string<Model>  $model  Of one of the panel's resources. A table widget follows its own without it.
+     * @param  class-string<Model>  ...$others
+     * @return $this
+     */
+    public function live(string $model, string ...$others): self
+    {
+        $this->models = array_values(array_unique([$model, ...$others]));
 
         return $this;
     }

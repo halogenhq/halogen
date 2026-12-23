@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Action\BoundAction;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Cluster;
 use Halogen\HasNavigationBadge;
 use Halogen\I18n\Words;
@@ -47,6 +48,7 @@ final readonly class PanelNavigation
         private ResourceAccess $access,
         private ResourceActions $actions,
         private ActionSchema $actionSchema,
+        private LivePages $live,
     ) {}
 
     /** @return list<Group> */
@@ -109,6 +111,7 @@ final readonly class PanelNavigation
         }
         $entries = $this->inCluster($cluster);
         $active = $this->resources->url($resource, 'index');
+        $followed = array_filter($this->resources->all(), fn (Resource $member): bool => $member->cluster() === $cluster && LivePages::isCounted($member));
         $isBadged = array_any($entries, fn (NavigationEntry $entry): bool => $entry->badge !== null);
 
         return [
@@ -118,7 +121,7 @@ final readonly class PanelNavigation
                 $entry->icon ?? Absent::Property,
                 $entry->url === $active ?: Absent::Property,
             ), $entries),
-            ...($isBadged ? ['subNavigationBadges' => Inertia::defer(fn (): Map => new Map(NavigationEntry::badges($entries)))] : []),
+            ...($isBadged ? ['subNavigationBadges' => LivePages::live(Inertia::defer(fn (): Map => new Map(NavigationEntry::badges($entries))), $this->live->ofResources($followed))] : []),
         ];
     }
 

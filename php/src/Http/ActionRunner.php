@@ -14,6 +14,7 @@ use Halogen\Action\Fail;
 use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\Skip;
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
 use Halogen\PanelDefinition;
@@ -54,6 +55,7 @@ final readonly class ActionRunner
         private RecordValues $values,
         private TenantOwnership $tenant,
         private RelationLinks $links,
+        private WriteAnnouncer $announcer,
     ) {}
 
     /**
@@ -121,6 +123,14 @@ final readonly class ActionRunner
         $outcome = $chunk->outcome ?? BulkOutcome::of($action);
         $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid());
         $connection = (new ($resource->model()))->getConnection();
+
+        return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
+    }
+
+    /** @param list<string> $keys */
+    private function select(Connection $connection, BulkRun $run, array $keys, BulkOutcome $outcome, ?QueuedChunk $chunk): BulkOutcome|ActionResult
+    {
+        $action = $run->action;
         if ($action->handler instanceof BulkCollectionAction) {
             return $this->together($connection, $action->handler, $run, $keys, $outcome) ?? $outcome;
         }

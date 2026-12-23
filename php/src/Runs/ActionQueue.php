@@ -9,6 +9,7 @@ use Halogen\Action\ActionKind;
 use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BulkCollectionAction;
+use Halogen\Broadcasting\RunProgress;
 use Halogen\Http\ActionForm;
 use Halogen\Http\ActionRunner;
 use Halogen\Http\BulkOutcome;
@@ -102,6 +103,7 @@ final readonly class ActionQueue
         ), $chunks, array_keys($chunks));
         try {
             $batch = Bus::batch($jobs)->name($run->name())->allowFailures()
+                ->progress(static fn () => app(RunProgress::class)->tell($run->origin, $run->id))
                 ->finally(static function (Batch $batch) use ($run): void {
                     FinishAction::dispatch($run, $batch->cancelled());
                 });

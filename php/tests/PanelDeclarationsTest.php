@@ -24,6 +24,8 @@ use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\StockDashboard;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Radio\ParcelResource;
+use Halogen\Tests\Fixtures\Radio\RadioDashboard;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
@@ -199,4 +201,11 @@ it('lists what queued actions lack around them', function () {
         ->and(implode(panelProblems($panel()->databaseNotifications())))->not->toContain('recount');
     config(['queue.connections.database.retry_after' => 60]);
     expect(implode(panelProblems($panel()->databaseNotifications())))->toContain("[recount] may run for 60 seconds, and the queue [database] takes its job for lost after 60: raise the connection's `retry_after`.");
+});
+
+it('lists what keeps a list or a widget from following a change', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+
+    expect(panelProblems($panel->pages([RadioDashboard::class])))->toContain('Halogen\Tests\Fixtures\Radio\RadioDashboard::widgets(): ParcelFigures is live() with '.Order::class.', whose records no resource of the panel lists.')
+        ->and(panelProblems($panel->resources([ParcelResource::class])))->toContain(ParcelResource::class.'::table(): liveOnChannel(): [parcels.{tenant}] holds `{tenant}`, and the panel has none. Drop it.');
 });

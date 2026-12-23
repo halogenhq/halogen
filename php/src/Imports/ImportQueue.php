@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Imports;
 
+use Halogen\Broadcasting\RunProgress;
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\Http\Catalog;
@@ -106,6 +108,7 @@ final readonly class ImportQueue
     {
         $batch = Bus::batch(array_map(fn (int $at): WriteImportChunk => new WriteImportChunk($run, $at), range(0, $run->chunks() - 1)))
             ->name(StoredName::of("halogen.import.{$run->slug}"))
+            ->progress(static fn () => app(RunProgress::class)->tell($run->origin, $run->id))
             // Once no job of it writes any more, so that another try never meets one.
             ->finally(static function (Batch $batch) use ($run): void {
                 match (true) {
@@ -113,6 +116,7 @@ final readonly class ImportQueue
                     $batch->cancelled() => app(self::class)->cancel($run),
                     default => FinishImport::dispatch($run),
                 };
+                app(RunProgress::class)->tell($run->origin, $run->id);
             })
             ->dispatch();
         [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id]);
@@ -121,7 +125,7 @@ final readonly class ImportQueue
 
     public function write(ImportRun $run, int $at): void
     {
-        $this->resume($run, function (Resource $resource, Importer $importer) use ($run, $at): void {
+        $this->resume($run, fn (Resource $resource, Importer $importer) => $this->app->make(WriteAnnouncer::class)->gather(function () use ($resource, $importer, $run, $at): void {
             /** @var list<list<string>> $rows */
             $rows = json_decode((string) stream_get_contents($this->files($run)->read($run->chunk($at))), true, flags: JSON_THROW_ON_ERROR);
             $first = $at * $run->chunkSize;
@@ -136,7 +140,7 @@ final readonly class ImportQueue
                     $this->receipts->keep($run, $line, $error);
                 }
             }
-        });
+        }));
     }
 
     public function finish(ImportRun $run): void

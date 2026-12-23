@@ -6,12 +6,15 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Broadcasting\LivePages;
+use Halogen\Broadcasting\ReverbServer;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Runs\UserRuns;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Auth;
+use Halogen\Schema\BroadcastEvent;
 use Halogen\Schema\CreatableResource;
 use Halogen\Schema\Density;
 use Halogen\Schema\Map;
@@ -58,6 +61,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private EmailVerification $verification,
         private UserNotifications $notifications,
         private UserRuns $runs,
+        private LivePages $live,
     ) {}
 
     public function auth(): Auth
@@ -91,6 +95,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
+            broadcasting: $isMember && $this->live->isConnected() ? ReverbServer::of($this->panel)?->toSchema("{$this->path()}/broadcasting/auth") ?? Absent::Property : Absent::Property,
             loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
@@ -111,19 +116,23 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     }
 
     /**
-     * The bell's and the queued runs', for a user whom the page knows by then.
+     * The sidebar's badges, the bell's and the queued runs', for a user whom the page knows by then.
      *
      * @return array<string, mixed>
      */
     public function toInertiaProperties(RenderContext $context): array
     {
         $user = Guard::user();
+        $isMember = $user !== null && $this->isMember($user);
 
-        return $user !== null && $this->panel->notifications->isStored && $this->isMember($user) ? [
-            'unreadDatabaseNotificationsCount' => fn (): ?int => $this->notifications->unread($user),
-            'databaseNotifications' => $this->notifications->page($user, $context->request),
-            'queuedRuns' => $this->runs->shown(...),
-        ] : [];
+        return [
+            'navigationBadges' => LivePages::live(Inertia::optional($this->navigationBadges(...)), $isMember ? $this->live->ofNavigation() : []),
+            ...($isMember && $this->panel->notifications->isStored ? [
+                'unreadDatabaseNotificationsCount' => LivePages::live(fn (): ?int => $this->notifications->unread($user), $this->live->ofUser($user, BroadcastEvent::HalogenNotification), null),
+                'databaseNotifications' => $this->notifications->page($user, $context->request),
+                'queuedRuns' => LivePages::live($this->runs->shown(...), $this->live->ofUser($user, BroadcastEvent::HalogenQueuedRun), null),
+            ] : []),
+        ];
     }
 
     /**
@@ -165,7 +174,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
      *
      * @return Map<NavigationBadge>
      */
-    public function navigationBadges(): Map
+    private function navigationBadges(): Map
     {
         $user = Guard::user();
 
@@ -197,7 +206,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         return $creatable;
     }
 
-    private function user(Authenticatable $user): PanelUser
+    public function user(Authenticatable $user): PanelUser
     {
         $id = RecordKey::of($user->getAuthIdentifier());
         $attribute = fn (string $name): ?string => $user instanceof Model && is_string($value = $user->getAttribute($name)) ? $value : null;

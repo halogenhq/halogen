@@ -28,12 +28,14 @@
         "pestphp/pest": "^5.4",
         "pestphp/pest-plugin-laravel": "^5.0",
         "phpstan/extension-installer": "^1.4.4",
-        "phpstan/phpstan": "2.4.0"
+        "phpstan/phpstan": "2.4.0",
+        "pusher/pusher-php-server": "^7.3"
     },
     "suggest": {
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16).",
-        "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6)."
+        "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6).",
+        "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2)."
     },
     "autoload": {
         "psr-4": {

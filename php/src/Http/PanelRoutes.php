@@ -9,6 +9,7 @@ use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\ActionController;
+use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
@@ -158,6 +159,10 @@ final readonly class PanelRoutes
             return;
         }
         $router->get('/', HomeController::class)->name('home');
+        if ($panel->isBroadcasting) {
+            // It answers for the user's own channel, and refuses a tenant's.
+            $router->post('broadcasting/auth', BroadcastingController::class)->name('user.broadcasting.auth');
+        }
         $router->prefix('{tenant}')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->pages($router, $panel));
     }
 
@@ -178,6 +183,9 @@ final readonly class PanelRoutes
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
             $slug = Cluster::of($cluster)->slug();
             $router->get($slug, ClusterController::class)->name($slug)->defaults('cluster', $cluster);
+        }
+        if ($panel->isBroadcasting) {
+            $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');
         }
         if ($panel->notifications->isStored) {
             $router->patch('database-notifications', [DatabaseNotificationController::class, 'readAll'])->name('database-notifications.read-all');
