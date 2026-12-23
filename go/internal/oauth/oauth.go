@@ -447,12 +447,6 @@ func (s *Server) IssueFor(ctx context.Context, user string, client *Client, gran
 		if err := s.store.saveConsent(ctx, user, client.ID, resource, grant, &issuer); err != nil {
 			return nil, err
 		}
-		// As when the user limits the client further themselves.
-		if earlier != nil && !earlier.Scopes.V.IsWithin(grant) {
-			if err := s.store.revokeTokens(ctx, user, client.ID); err != nil {
-				return nil, err
-			}
-		}
 	} else {
 		// The tenants that the user limited the client to hold, whoever grants it access.
 		grant = WhereAllowed(grant, earlier.Scopes.V)
