@@ -253,6 +253,16 @@ describe('PromotedFilters', () => {
         await waitFor(() => expect(document.activeElement).toBe(button));
     });
 
+    // User report: the select's hidden input after the button took the group's rounded end from it.
+    it("rounds the end of the filter's last button, not of the hidden input after it", () => {
+        promote({});
+        const button = screen.getByRole('combobox', { name: 'Stage' });
+        const group = button.parentElement!;
+        expect(group.lastElementChild).not.toBe(button);
+        expect(group.querySelector(':scope > button:last-of-type')).toBe(button);
+        expect(group.classList).toContain('[&>button:last-of-type]:rounded-e-lg!');
+    });
+
     it('says what it keeps, and gives the focus back to its button as it is cleared', () => {
         const onApply = promote({ stage: 'draft', mine: '1' });
         fireEvent.click(screen.getByRole('button', { name: 'Remove Stage: Draft' }));

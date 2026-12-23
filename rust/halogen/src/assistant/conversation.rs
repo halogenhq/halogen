@@ -3,6 +3,7 @@
 // the user and the place, so another user's conversation is a `404`, as is the assistant while an admin acts as
 // someone else, for a user that it isn't open to, and without a provider.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,7 +21,7 @@ use super::run::Run;
 use super::steps::{self, Steps};
 use super::store::{ConversationCursor, ConversationRow, Conversations, MessageRow, NewConversation, NewMessage};
 use super::transcript::Transcript;
-use super::{Assistant, stream};
+use super::{Assistant, stream, undone};
 use crate::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::{
@@ -249,7 +250,19 @@ impl<U: PanelUser> Assisted<U> {
     pub(crate) async fn show(&self, id: &str) -> laravel::Result<ConversationMessages> {
         let row = self.conversation(id).await?;
         let rows = self.store.messages(&row.id, SHOWN).await?;
-        let messages = rows.iter().map(|message| shown(&row.id, message)).collect();
+        let now = laravel::now().timestamp();
+        let mut undone = BTreeMap::new();
+        let mut messages = Vec::new();
+        for message in &rows {
+            let steps = Steps::read(&message.steps);
+            let mut drawn = shown(&row.id, message, steps.labels);
+            if message.role == "user" {
+                undone = steps.undone;
+            } else {
+                undone::settle(&mut drawn.parts, &undone, now);
+            }
+            messages.push(drawn);
+        }
         Ok(ConversationMessages {
             conversation: self.summary(row).await?,
             messages,
@@ -355,6 +368,11 @@ impl<U: PanelUser> Assisted<U> {
             return Ok(over);
         }
         let labels = self.labels(&write.context).await?;
+        let undone = match &row {
+            Some(row) => undone::note(&self.store.messages(&row.id, WINDOW).await?),
+            None => None,
+        };
+        let (note, told) = undone.unzip();
         let asked = NewMessage {
             id: laravel::str::ulid().to_string(),
             position: 0,
@@ -365,9 +383,10 @@ impl<U: PanelUser> Assisted<U> {
                 state: Some(TextState::Done),
             })]),
             steps: Steps {
-                messages: vec![Message::user(self.prompt(&text, &write.context))],
+                messages: vec![Message::user(self.prompt(&text, &write.context, note.as_deref()))],
                 shared: write.context.clone(),
                 labels,
+                told: told.unwrap_or_default(),
                 ..Steps::default()
             }
             .value(),
@@ -543,6 +562,7 @@ impl<U: PanelUser> Assisted<U> {
             max_steps: assistant.max_steps,
             budget: assistant.daily_token_budget,
             conversation,
+            question: before.last().map(|asked| asked.id.clone()),
             row: answer,
             history,
             shared,
@@ -634,8 +654,8 @@ impl<U: PanelUser> Assisted<U> {
     }
 
     // The user's words for the provider, with what goes with them: the date, the locale and what they share, which
-    // the model reads through a tool rather than here.
-    fn prompt(&self, text: &str, context: &[SharedContext]) -> String {
+    // the model reads through a tool rather than here, and what they undid.
+    fn prompt(&self, text: &str, context: &[SharedContext], undone: Option<&str>) -> String {
         let today = laravel::time::today();
         let locale = crate::i18n::locale();
         let mut about = format!("Today is {today} (UTC). The user's locale is {locale}.");
@@ -645,6 +665,10 @@ impl<U: PanelUser> Assisted<U> {
                 " The user shares {}: call {SHARED_CONTEXT} to read it.",
                 shared.join("; ")
             ));
+        }
+        if let Some(undone) = undone {
+            about.push(' ');
+            about.push_str(undone);
         }
         format!("{text}\n\n<context>\n{about}\n</context>")
     }
@@ -718,10 +742,9 @@ fn describe(shared: &SharedContext) -> String {
 }
 
 // A message as the browser draws it.
-fn shown(conversation: &str, row: &MessageRow) -> ConversationMessage {
+fn shown(conversation: &str, row: &MessageRow, labels: Vec<SharedContextLabel>) -> ConversationMessage {
     let is_user = row.role == "user";
     let state = MessageState::of(row);
-    let steps = Steps::read(&row.steps);
     ConversationMessage {
         id: row.id.clone(),
         role: if is_user {
@@ -731,7 +754,7 @@ fn shown(conversation: &str, row: &MessageRow) -> ConversationMessage {
         },
         metadata: ConversationMessageMetadata {
             status: (!is_user).then(|| state.status()),
-            ..metadata(conversation, &row.created_at, steps.labels, state)
+            ..metadata(conversation, &row.created_at, labels, state)
         },
         parts: serde_json::from_value(row.parts.clone()).unwrap_or_default(),
     }

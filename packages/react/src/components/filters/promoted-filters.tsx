@@ -34,7 +34,12 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
         }
         const label = value === undefined ? filter.label : indicatorOf(filter, value, labels[filter.name] ?? {}, t);
         return (
-            <ButtonGroup key={filter.name} aria-label={filter.label} className="min-w-0">
+            // The hidden input that the filter's select puts after its button would keep the group's rounded end.
+            <ButtonGroup
+                key={filter.name}
+                aria-label={filter.label}
+                className="min-w-0 [&>button:last-of-type]:rounded-e-lg!"
+            >
                 <QuickFilter
                     filter={filter}
                     value={value}

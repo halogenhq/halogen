@@ -56,6 +56,7 @@
                     "calls": [
                         {
                             "tool": "run-action",
+                            "when": "{0/count}",
                             "input": {
                                 "resource": "posts",
                                 "action": "publish-selected",
@@ -67,7 +68,8 @@
                                 }
                             }
                         }
-                    ]
+                    ],
+                    "none": "There is nothing ready to publish."
                 },
                 {
                     "say": "Published the :count posts that were ready.",
@@ -96,6 +98,7 @@
                     "calls": [
                         {
                             "tool": "run-action",
+                            "when": "{0/count}",
                             "input": {
                                 "resource": "comments",
                                 "action": "approve-selected",
@@ -105,7 +108,8 @@
                                 }
                             }
                         }
-                    ]
+                    ],
+                    "none": "No comment is pending."
                 },
                 {
                     "say": "The pending comments are approved."
@@ -203,7 +207,19 @@
                 {
                     "calls": [
                         {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "spam"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "calls": [
+                        {
                             "tool": "run-action",
+                            "when": "{0/count}",
                             "input": {
                                 "resource": "comments",
                                 "action": "delete",
@@ -213,7 +229,8 @@
                                 }
                             }
                         }
-                    ]
+                    ],
+                    "none": "There is no spam to delete."
                 },
                 {
                     "say": "The spam comments are deleted."
@@ -228,7 +245,26 @@
                 {
                     "calls": [
                         {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "pending"
+                            }
+                        },
+                        {
+                            "tool": "list-records",
+                            "input": {
+                                "resource": "comments",
+                                "read": "spam"
+                            }
+                        }
+                    ]
+                },
+                {
+                    "calls": [
+                        {
                             "tool": "run-action",
+                            "when": "{0/count}",
                             "input": {
                                 "resource": "comments",
                                 "action": "approve-selected",
@@ -237,16 +273,18 @@
                         },
                         {
                             "tool": "run-action",
+                            "when": "{1/count}",
                             "input": {
                                 "resource": "comments",
                                 "action": "delete",
                                 "selection": { "all": true, "read": "spam" }
                             }
                         }
-                    ]
+                    ],
+                    "none": "The queue is clear already."
                 },
                 {
-                    "say": "The queue is clear: the pending comments are approved, and the spam is in the trash."
+                    "say": "The queue is clear of pending comments and spam."
                 }
             ]
         }
@@ -257,6 +295,7 @@
         "default": "I couldn't do that.",
         "forbidden": "I couldn't do that: you may not.",
         "not_found": "I couldn't do that: the record is gone, or you may not read it.",
+        "empty": "Nothing ran, since no record matches.",
         "stale": "I couldn't do that: the record changed meanwhile. Ask again.",
         "invalid": "I couldn't do that: what it takes isn't valid.",
         "rate_limited": "I couldn't do that now: too many tries. Ask again in a moment."

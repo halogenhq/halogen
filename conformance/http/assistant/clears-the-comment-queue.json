@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The moderator clears the comment queue, a step of two writes that wait in one card: an answer to one of them alone is refused, since the step goes on once each is answered, and both answers in one request approve the pending comments, with the run's Undo, and put the spam in the trash, from which only an editor takes it back.",
+    "description": "The moderator clears the comment queue, whose two lists lead to a step of two writes that wait in one card: an answer to one of them alone is refused, since the step goes on once each is answered, and both answers in one request approve the pending comments, with the run's Undo, and put the spam in the trash, from which only an editor takes it back.",
     "persona": "moderator",
     "steps": [
         {
@@ -35,6 +35,50 @@
                     {
                         "type": "tool-input-available",
                         "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "spam"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-1",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-2",
                         "toolName": "run-action",
                         "input": {
                             "resource": "comments",
@@ -49,7 +93,7 @@
                     },
                     {
                         "type": "tool-input-available",
-                        "toolCallId": "call-1-1",
+                        "toolCallId": "call-1-3",
                         "toolName": "run-action",
                         "input": {
                             "resource": "comments",
@@ -64,7 +108,7 @@
                     },
                     {
                         "type": "tool-approval-request",
-                        "toolCallId": "call-1-0",
+                        "toolCallId": "call-1-2",
                         "approvalId": {
                             "$capture": "approve"
                         },
@@ -79,7 +123,7 @@
                     },
                     {
                         "type": "tool-approval-request",
-                        "toolCallId": "call-1-1",
+                        "toolCallId": "call-1-3",
                         "approvalId": {
                             "$capture": "delete"
                         },
@@ -165,6 +209,50 @@
                     {
                         "type": "tool-input-available",
                         "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "spam"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-1",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-2",
                         "toolName": "run-action",
                         "input": {
                             "resource": "comments",
@@ -179,7 +267,7 @@
                     },
                     {
                         "type": "tool-input-available",
-                        "toolCallId": "call-1-1",
+                        "toolCallId": "call-1-3",
                         "toolName": "run-action",
                         "input": {
                             "resource": "comments",
@@ -194,7 +282,7 @@
                     },
                     {
                         "type": "tool-approval-request",
-                        "toolCallId": "call-1-0",
+                        "toolCallId": "call-1-2",
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Duyệt",
@@ -207,7 +295,7 @@
                     },
                     {
                         "type": "tool-approval-request",
-                        "toolCallId": "call-1-1",
+                        "toolCallId": "call-1-3",
                         "approvalId": "$any",
                         "approvalDescriptor": {
                             "label": "Xóa",
@@ -228,7 +316,7 @@
                     },
                     {
                         "type": "tool-output-available",
-                        "toolCallId": "call-1-0",
+                        "toolCallId": "call-1-2",
                         "output": {
                             "summary": "Đã chạy Duyệt",
                             "records": "$any",
@@ -244,6 +332,10 @@
                                         "close": true
                                     }
                                 ]
+                            },
+                            "undo": {
+                                "action": "undo",
+                                "expiresAt": "$any"
                             }
                         }
                     },
@@ -254,7 +346,7 @@
                     },
                     {
                         "type": "tool-output-available",
-                        "toolCallId": "call-1-1",
+                        "toolCallId": "call-1-3",
                         "output": {
                             "summary": "Đã chạy Xóa",
                             "$etc": true
@@ -270,12 +362,12 @@
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": "Hàng đợi đã sạch: các bình luận đang chờ đã"
+                        "delta": "Hàng đợi không còn bình luận"
                     },
                     {
                         "type": "text-delta",
                         "id": "text-1",
-                        "delta": " được duyệt, còn thư rác đã vào thùng rác."
+                        "delta": " chờ duyệt hay thư rác nào."
                     },
                     {
                         "type": "text-end",

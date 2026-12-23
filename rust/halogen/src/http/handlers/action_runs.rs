@@ -90,6 +90,7 @@ async fn run<U: PanelUser, I: PanelId>(
                 Ok(inertia::location(link)?.into_response())
             }
             None => {
+                undo::reversed(panel, user, (&slug, &key, &action), request.uri().query()).await;
                 // The run's own undo may put back more than the record's values.
                 let result = if let Some(name) = result.take_undo() {
                     let page = (&*format!("/{slug}"), &*key);

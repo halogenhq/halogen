@@ -190,12 +190,18 @@ test('a moderator approves the pending comments through the assistant, then undo
     await page.goto(pending);
     await expect(page.getByText(fill(vi['table.no_results.heading'], { label: 'bình luận' }))).toBeVisible();
     const reopened = await openAssistant(page, vi);
-    const undo = answers(reopened, vi).last().getByRole('button', { name: vi['actions.undo.label'], exact: true });
+    const answer = answers(reopened, vi).last();
+    const undo = answer.getByRole('button', { name: vi['actions.undo.label'], exact: true });
     await undo.click();
     await toast(page, vi['actions.undo.undone'], vi['notifications.heading']).waitFor();
     await expect(undo, 'the step offers its undo once').toHaveCount(0);
+    const undone = vi['assistant.undone.all'].replace(':step', '');
+    await expect(answer, 'the step says that it was undone').toContainText(undone);
     await page.goto(pending);
     await expect(rows(), 'the comments are pending again').toHaveCount(2);
+    const reloaded = answers(await openAssistant(page, vi), vi).last();
+    await expect(reloaded, 'the step still says so after a reload').toContainText(undone);
+    await expect(reloaded.getByRole('button', { name: vi['actions.undo.label'], exact: true })).toHaveCount(0);
 });
 
 test("an editor shares a draft's form and accepts the suggested excerpt, keeping the title that he typed", async ({

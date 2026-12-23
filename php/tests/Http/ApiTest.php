@@ -535,6 +535,8 @@ it("writes through the resource's own writes", function () {
 /** @param array<string, mixed> $body */
 function refusedAction(string $token, string $action, array $body): mixed
 {
+    travel(61)->seconds();
+
     return WireTestCase::wire($token, 'POST', "/wire/forge/api/articles/actions/{$action}", $body)->assertUnprocessable()->json('errors.0.detail');
 }
 
@@ -544,9 +546,10 @@ it('tells no record from no selection', function () {
     $empty = 'No record is selected, so nothing ran.';
 
     foreach ([['keys' => []], (object) [], ['all' => true, 'search' => 'nowhere']] as $none) {
-        expect(refusedAction($token, 'move-selected', ['selection' => $none, 'input' => ['number' => $desk->issue->id]]))->toBe($empty);
+        WireTestCase::wire($token, 'POST', '/wire/forge/api/articles/actions/move-selected', ['selection' => $none, 'input' => ['number' => $desk->issue->id]])->assertOk()->assertExactJson(['data' => null, 'records' => []]);
     }
     expect(refusedAction($token, 'move', ['selection' => ['keys' => []]]))->toBe($empty)
         ->and(refusedAction($token, 'move-selected', []))->toBe('This action runs on records, and the call names none.')
-        ->and(refusedAction($token, 'move', []))->toBe('This action runs on one record: name its key alone.');
+        ->and(refusedAction($token, 'move', []))->toBe('This action runs on one record: name its key alone.')
+        ->and(refusedAction($token, 'move-selected', ['selection' => ['keys' => []], 'other' => 1]))->toBe("`other` isn't a field that this takes.");
 });

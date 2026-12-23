@@ -23,6 +23,7 @@
         { "case": "assistant/rename-and-delete", "phase": "T78.51" },
         { "case": "assistant/run-and-stop", "phase": "T78.51" },
         { "case": "assistant/shows-the-quarter", "phase": "T78.51" },
+        { "case": "assistant/undoes-an-approved-run", "phase": "T78.51" },
         { "case": "lists/lens", "phase": "T78.45" },
         { "case": "lists/media", "phase": "T78.39" },
         { "case": "lists/progress", "phase": "T78.42" },

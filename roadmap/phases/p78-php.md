@@ -868,6 +868,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left:** No page sends an ability's name yet, so the conversion of camel case waits for the first that does.
 
 **T78.49 notes**
+- **A run on no record** answers a tool's client `empty`, in the user's language. The API answers a bulk action's with `200` and no records. A call that couldn't run asks for no wider token: a resource beyond its token is unknown to it.
 - **`mcp()`** serves P55's tools at `{panel}/{tenant}/mcp`, on `laravel/mcp` 1.x over Streamable HTTP. The panel's own URL runs no call when the panel has tenants, and gives the OAuth metadata.
 - **`laravel/mcp` serves the protocol:** the transport, the versions, the headers and the errors. Halogen adds its methods through the server's `addMethod`: `tools/list` by the token's grant, `tools/call` with the user's confirmation, and `tasks/get` and `tasks/cancel` over a queued run. The origins and the limits are middleware. `mcp/sdk` wasn't needed.
 - **AI clients read by default** (D49), and `AiAccess::none()` closes a resource. Writes and actions open one by one, and the API opens nothing by itself.

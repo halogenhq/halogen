@@ -568,6 +568,50 @@ export interface ToolSummary {
      * The line, such as `Read 12 posts`.
      */
     summary: string;
+    /**
+     * Which of the toast's actions undoes the run, and until when. A stored message has neither once the run was undone or the time passed.
+     */
+    undo?: ToolUndo;
+    /**
+     * What the user's undo of the run did, in a stored message. A stream leaves it out.
+     */
+    undone?: UndoneRun;
+}
+/**
+ * The undo that a run offers.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "ToolUndo".
+ */
+export interface ToolUndo {
+    /**
+     * The name of the action among the toast's.
+     */
+    action: string;
+    /**
+     * When the undo ends, in RFC 3339. A client stops offering it then.
+     */
+    expiresAt: string;
+}
+/**
+ * What an undo did with the records of a run.
+ *
+ * This interface was referenced by `HalogenContractV1Assistant`'s JSON-Schema
+ * via the `definition` "UndoneRun".
+ */
+export interface UndoneRun {
+    /**
+     * The records that changed since the run, which keep their values.
+     */
+    kept: number;
+    /**
+     * The records that are gone, or that the user may no longer change.
+     */
+    refused: number;
+    /**
+     * The records that it put back.
+     */
+    restored: number;
 }
 /**
  * The screen that the assistant composed.
@@ -1424,7 +1468,7 @@ export interface ValidationErrors {
     [k: string]: string;
 }
 /**
- * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option and recovery codes.
+ * What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option, recovery codes and an undone call of the assistant.
  */
 export interface HalogenContractV1Flash {
     [k: string]: unknown;
@@ -1482,6 +1526,27 @@ export interface Flash {
      * toast of the resource's `after_create` hook beside it.
      */
     toasts?: Notification[];
+    /**
+     * The assistant's call whose run the request undid, which the open conversation marks.
+     */
+    undone?: UndoneCall;
+}
+/**
+ * A call of the assistant whose run the user undid.
+ *
+ * This interface was referenced by `HalogenContractV1Flash`'s JSON-Schema
+ * via the `definition` "UndoneCall".
+ */
+export interface UndoneCall {
+    /**
+     * The conversation that the call belongs to.
+     */
+    conversationId: string;
+    /**
+     * The call, as its message names it.
+     */
+    toolCallId: string;
+    undone: UndoneRun;
 }
 /**
  * A lucide icon, by its kebab-case name, or a custom one, as `custom:<name>` with a kebab-case name: one that an icon set draws, whose name starts with the set's ID, or one that the host's asset module registers.

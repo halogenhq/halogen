@@ -80,6 +80,7 @@ final class Reach
      * The resource of a call, whose policy each operation asks. One under a parent needs the parent's key, since without it
      * the call would read every parent's.
      *
+     * @throws InsufficientScope
      * @throws ToolError
      */
     public function target(Arguments $asked, ProgramOperation $operation): Exposed

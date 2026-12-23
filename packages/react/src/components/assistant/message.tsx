@@ -1,19 +1,21 @@
 import {
-    UNDO_ACTION,
     type ApprovalsWrite,
     type ConversationMessage,
     type ConversationPart,
     type ToolApproval,
     type ToolMessagePart,
+    type ToolSummary,
 } from '@halogenhq/core';
-import { argumentRows, toolCall } from '@halogenhq/core/assistant';
+import { argumentRows, stepLine, toolCall, undoTimeLeft } from '@halogenhq/core/assistant';
 import { renderAnswer } from '@halogenhq/core/markdown';
 import { Link } from '@inertiajs/react';
+import { announce } from '@ui-sdk/core';
 import {
     CheckIcon,
     ChevronRightIcon,
     CircleSlashIcon,
     LoaderCircleIcon,
+    Undo2Icon,
     UserRoundCheckIcon,
     UserRoundXIcon,
     XIcon,
@@ -216,6 +218,18 @@ const ICONS = {
     'output-denied': CircleSlashIcon,
 };
 
+// Whether a step's Undo is still open, until its time passes on an open page too.
+function useUndoIsOpen(summary: ToolSummary | undefined): boolean {
+    const undo = summary?.undone ? undefined : summary?.undo;
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        if (!undo) return;
+        const timer = setTimeout(() => setNow(Date.now()), undoTimeLeft(undo, Date.now()));
+        return () => clearTimeout(timer);
+    }, [undo]);
+    return !!undo && undoTimeLeft(undo, now) > 0;
+}
+
 // One line on what a call did, with the Undo of an action that offers one, which opens to the records that it read or
 // wrote, its arguments as rows, then as JSON, and what the AI provider received.
 function Step({
@@ -230,18 +244,28 @@ function Step({
     const t = useTranslator();
     const { path } = usePanel();
     const [sent, setSent] = useState<string | null>(null);
-    const [undone, setUndone] = useState(false);
+    // Undo leaves with its press, and comes back when the server failed and kept it.
+    const [pressed, setPressed] = useState(false);
     const trigger = useRef<HTMLButtonElement>(null);
-    const Icon = ICONS[part.state];
     const output = part.output;
     const summary = output && 'summary' in output ? output : undefined;
-    const actions = summary?.notification?.actions ?? [];
+    const undone = summary?.undone;
+    const Icon = undone && undone.restored > 0 ? Undo2Icon : ICONS[part.state];
+    const undo = summary?.undo?.action;
+    const isOpen = useUndoIsOpen(summary) && !pressed;
+    const actions = summary?.notification?.actions?.filter((action) => action.name !== undo || isOpen) ?? [];
     // A done step says what it did, as "Read 8 posts", and a screen's own title heads its card below.
-    const line =
+    const did =
         (output && 'summary' in output && output.summary) ||
         (output && 'screen' in output && t('assistant.did.showed')) ||
         part.title ||
         part.toolName;
+    const line = stepLine(t, did, undone);
+    const shown = useRef(undone);
+    useEffect(() => {
+        if (undone && !shown.current) announce(line);
+        shown.current = undone;
+    }, [undone, line]);
     const working = part.state === 'input-available' || part.state === 'approval-responded';
     const rows = argumentRows(part.input);
     const error = useId();
@@ -270,21 +294,21 @@ function Step({
                     {part.errorText}
                 </span>
             )}
-            {actions.length > 0 && !undone && (
+            {actions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-3 ps-6">
                     <NotificationActions
                         actions={actions}
                         panelPath={path}
                         onAction={(action, _event, run) => {
-                            // Undo leaves with its press, so its step takes the focus.
-                            if (action.name === UNDO_ACTION) {
+                            // Its step takes the focus that Undo had.
+                            if (action.name === undo) {
                                 trigger.current?.focus();
-                                setUndone(true);
+                                setPressed(true);
                             }
                             run?.();
                         }}
                         onFailure={(action) => {
-                            if (action.name === UNDO_ACTION) setUndone(false);
+                            if (action.name === undo) setPressed(false);
                         }}
                     />
                 </div>

@@ -145,6 +145,8 @@ An update must include the `version` the app read. If someone changed the record
 - For an action on the whole resource, leave out both.
 - For an action of the panel or a page, leave out `resource` too.
 
+An empty `keys` isn't the same as leaving it out. If the call names no record, or its `selection` matches none, nothing runs and the app gets the error `empty`.
+
 To attach, associate, detach or dissociate records, send the `relationship`, the owner's key in `record` and the IDs of the related records in `keys`. If a link holds values of its own, send them in `input` when you attach. This needs the `write` scope.
 
 An action that [checks the version](../resources/editing-records.md) also needs `version`, or `versions` with one for each key. For such an action, name each record in `keys`, because a `selection` with `all` is refused.
@@ -211,6 +213,7 @@ An error comes back as the result of a tool, with one of these codes:
 | `forbidden` | The user's policy refuses it. |
 | `refused` | The record can't be changed or deleted right now. The message says why, such as other records that still use it. |
 | `subscription_required` | The tenant needs a [subscription](../users/tenant-domains-and-billing.md#billing). |
+| `empty` | Nothing ran, because no record was selected. Tell the user, or select other records. |
 | `stale` | Read the record again and compare. |
 | `expired_cursor` | Start the list again. |
 | `rate_limited` | Wait for `retryAfter` seconds. |

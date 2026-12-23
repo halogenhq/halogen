@@ -180,6 +180,8 @@ Send the records in `selection` and the values of the modal in `input`. This bod
 
 For a bulk action, list several keys. To run it on every match, send `"all": true`, and narrow it with `search`, `filters`, `read` and `except`. For an action on the whole resource, leave out `selection`.
 
+If nothing matches the selection, the answer is still `200`, with an empty list of records. Nothing runs.
+
 An action that checks versions needs `If-Match` too, with one version for each key or `*`. For such an action, list the keys, because `"all": true` is refused. Any other bulk action may take as many records as the table's [own limit](../actions/bulk-actions.md#limiting-the-selection), or up to 100,000 if it runs in the background.
 
 The answer has the action's result in `data` and what happened to each record in `records`: `succeeded`, `rejected`, `failed` or `notAttempted`. Check them even when the status is `200`.

@@ -1639,6 +1639,21 @@ describe('the selection bar', () => {
         expect(document.activeElement).toBe(checkbox);
     });
 
+    it('clears with Escape from a card of a board', async () => {
+        renderTable(
+            undefined,
+            { board: { column: 'status' } },
+            { query: { ...query, layout: 'board' }, boardColumns: [{ value: 'draft', label: 'Draft', total: 2 }] },
+        );
+        await screen.findByText('Draft');
+        expect(screen.getByRole('heading', { name: /Draft/, level: 2 })).toBeTruthy();
+        const checkbox = screen.getByRole('checkbox', { name: t('table.selection.select_page') });
+        fireEvent.click(checkbox);
+        await screen.findByRole('region', { name: 'Selected posts' });
+        fireEvent.keyDown(checkbox, { key: 'Escape' });
+        expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+    });
+
     // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.
     it('offers the built-in restore and delete for good only while a record of the page allows them', async () => {
         const trash = {

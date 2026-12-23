@@ -157,18 +157,21 @@ final readonly class ProgramActions
 
     private function checkTarget(Exposed $at, BoundAction $action, Selection $selected): void
     {
-        if ($selected->isEmpty()) {
-            throw NothingToRunOn::because(NothingToRunOn::EMPTY);
-        }
-        $problem = match ($action->kind) {
-            ActionKind::Bulk => $selected->isSent ? null : 'This action runs on records, and the call names none.',
-            ActionKind::Record => $selected->matching === null && count($selected->keys) === 1 ? null : 'This action runs on one record: name its key alone.',
-            default => $selected->isSent ? 'This action runs on no record: name none.' : null,
+        $isEmpty = $selected->isEmpty() && in_array($action->kind, [ActionKind::Bulk, ActionKind::Record], true);
+        $fits = match ($action->kind) {
+            ActionKind::Bulk => $selected->isSent,
+            ActionKind::Record => $selected->matching === null && count($selected->keys) === 1,
+            default => ! $selected->isSent,
         };
-        if ($problem !== null) {
-            // What an action runs on is nothing to a user who can't run it.
-            throw $this->access->mayRunAction($at->resource, $action) ? NothingToRunOn::because($problem) : new AuthorizationException;
+        if ($isEmpty || ! $fits) {
+            $this->refuse($at, $action, $isEmpty ? NothingToRunOn::nothingSelected($action->kind) : NothingToRunOn::misdirected($action->kind));
         }
+    }
+
+    /** What an action runs on is nothing to a user who can't run it. */
+    private function refuse(Exposed $at, BoundAction $action, NothingToRunOn $problem): never
+    {
+        throw $this->access->mayRunAction($at->resource, $action) ? $problem : new AuthorizationException;
     }
 
     /**
@@ -243,7 +246,7 @@ final readonly class ProgramActions
             }, []);
         }
         if ($keys === []) {
-            throw NothingToRunOn::because(NothingToRunOn::EMPTY);
+            $this->refuse($at, $action, NothingToRunOn::nothingSelected($action->kind));
         }
         if (count($keys) > $most) {
             throw ValidationException::withMessages(['selection' => "The selection holds more than {$most} records."]);

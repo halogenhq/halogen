@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The editor asks The Forge's scripted assistant to publish the ready posts: it lists the eight that wait, proposes one Publish over them with the version of each that it read, and publishes nothing until she approves; then each is published, and the script's words count them.",
+    "description": "The editor asks The Forge's scripted assistant to publish the ready posts: it lists the eight that wait, proposes one Publish over them with the version of each that it read, and publishes nothing until she approves; then each is published, and the script's words count them. Asked again, it lists none, proposes nothing and says that there is nothing ready.",
     "persona": "editor",
     "steps": [
         {
@@ -181,6 +181,90 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": { "records": { "data": [], "total": 0, "$etc": true }, "$etc": true }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/messages",
+                "json": {
+                    "text": "Publish the ready ones"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": "$any"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-3-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "posts",
+                            "filters": {
+                                "stage": [
+                                    "ready"
+                                ],
+                                "published": false
+                            },
+                            "per_page": 50
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bài viết"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-3-0",
+                        "output": {
+                            "summary": "Đã đọc 0 bài viết"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "Không có bài viết nào"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " sẵn sàng để xuất bản."
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
             }
         }
     ]

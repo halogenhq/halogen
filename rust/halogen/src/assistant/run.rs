@@ -19,6 +19,7 @@ use super::providers;
 use super::steps::{Frozen, Steps};
 use super::store::{Conversations, MessageRow};
 use super::transcript::{self, Transcript};
+use super::undone::UndoOrigin;
 use crate::PanelUser;
 use crate::ai::Grant;
 use crate::events::Origin;
@@ -59,6 +60,8 @@ pub(crate) struct Run<U> {
     pub(crate) max_steps: u32,
     pub(crate) budget: Option<u64>,
     pub(crate) conversation: String,
+    /// The user's message that the answer answers.
+    pub(crate) question: Option<String>,
     pub(crate) row: MessageRow,
     /// The conversation before the answer, as a step sends it.
     pub(crate) history: Vec<Message>,
@@ -642,7 +645,18 @@ impl<U: PanelUser> Working<U> {
             } else {
                 let beat = self.beat();
                 let calls = self.calls();
-                beating(HEARTBEAT, || beat.touch(), pinned(|| calls.call(&call, true))).await
+                let calling = pinned(|| calls.call(&call, true));
+                match &self.run.question {
+                    Some(question) => {
+                        let origin = UndoOrigin {
+                            conversation: self.run.conversation.clone(),
+                            question: question.clone(),
+                            call: call.id.clone(),
+                        };
+                        beating(HEARTBEAT, || beat.touch(), origin.during(calling)).await
+                    }
+                    None => beating(HEARTBEAT, || beat.touch(), calling).await,
+                }
             };
             match outcome {
                 Called::Ran { result, output } => {

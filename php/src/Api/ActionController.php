@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Api;
 
+use Halogen\Action\ActionKind;
 use Halogen\Ai\ProgramEntry;
 use Halogen\Ai\Server;
+use Halogen\Records\NothingToRunOn;
 use Halogen\Records\ProgramActions;
 use Halogen\Records\Selection;
 use Halogen\Schema\AcceptedRun;
+use Halogen\Schema\ActionRunResult;
 use Halogen\Schema\PanelActionResult;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,13 +26,20 @@ final readonly class ActionController
     {
         return $call->write(function () use ($request, $call, $action): JsonResponse {
             $body = ApiCall::body($request);
-            $ran = $this->actions->ready($call->at, $action, function () use ($body): Selection {
-                return Selection::of($body['selection'] ?? null);
-            }, function () use ($body): array {
+            $input = function () use ($body): array {
                 ApiCall::refuseOthers($body, ['selection', 'input']);
 
                 return ApiCall::object($body, 'input');
-            }, EntityTag::versions($request))->run();
+            };
+            try {
+                $ran = $this->actions->ready($call->at, $action, fn (): Selection => Selection::of($body['selection'] ?? null), $input, EntityTag::versions($request))->run();
+            } catch (NothingToRunOn $nothing) {
+                if (! $nothing->isEmpty || $nothing->kind !== ActionKind::Bulk) {
+                    throw $nothing;
+                }
+                $input();
+                $ran = new ActionRunResult(null, []);
+            }
             if (! is_string($ran)) {
                 return new JsonResponse($ran, headers: ['Cache-Control' => 'no-store']);
             }

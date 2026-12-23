@@ -408,11 +408,11 @@ it("deletes through the button's own write", function () {
 });
 
 /** @param array<string, mixed> $arguments */
-function refusedRun(string $token, array $arguments): mixed
+function refusedRun(string $token, array $arguments, string $error = 'invalid'): mixed
 {
     travel(61)->seconds();
 
-    return tool($token, 'run-action', $arguments + ['resource' => 'articles'], client: FORMS)->assertOk()->assertJsonPath('result.structuredContent.error', 'invalid')->json('result.structuredContent.message');
+    return tool($token, 'run-action', $arguments + ['resource' => 'articles'], client: FORMS)->assertOk()->assertJsonPath('result.structuredContent.error', $error)->json('result.structuredContent.message');
 }
 
 it('tells no record from no selection, and what an action runs on to who may run it', function () {
@@ -421,12 +421,17 @@ it('tells no record from no selection, and what an action runs on to who may run
     $empty = 'No record is selected, so nothing ran.';
 
     foreach ([['keys' => []], ['selection' => (object) []], ['selection' => ['keys' => []]], ['selection' => ['all' => true, 'search' => 'nowhere']]] as $none) {
-        expect(refusedRun($token, ['action' => 'feature-selected', ...$none]))->toBe($empty);
+        expect(refusedRun($token, ['action' => 'feature-selected', ...$none], 'empty'))->toBe($empty);
     }
-    expect(refusedRun($token, ['action' => 'move', 'keys' => []]))->toBe($empty)
-        ->and(refusedRun($token, ['action' => 'feature-selected']))->toBe('This action runs on records, and the call names none.')
-        ->and(refusedRun($token, ['action' => 'move', 'keys' => [$desk->article->id, 99]]))->toBe('This action runs on one record: name its key alone.')
-        ->and(refusedRun($token, ['resource' => 'series', 'record' => '1', 'relationship' => 'tags', 'action' => 'attach', 'keys' => []]))->toBe($empty);
+    expect(refusedRun($token, ['action' => 'move', 'keys' => []], 'empty'))->toBe($empty)
+        ->and(refusedRun($token, ['action' => 'feature-selected']))->toBe("The arguments aren't valid: `feature-selected` runs on a selection of records: send their keys in `keys`, or a `selection`.")
+        ->and(refusedRun($token, ['action' => 'move', 'keys' => [$desk->article->id, 99]]))->toBe("The arguments aren't valid: `move` runs on one record at a time: send its key in `keys`.")
+        ->and(refusedRun($token, ['resource' => 'series', 'record' => '1', 'relationship' => 'tags', 'action' => 'attach', 'keys' => []], 'empty'))->toBe($empty);
+
+    $reader = WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read));
+    refusedRun($reader, ['action' => 'feature-selected', 'keys' => []], 'not_found');
+    refusedRun($reader, ['action' => 'nowhere', 'keys' => [$desk->article->id]], 'not_found');
+    tool($reader, 'run-action', ['resource' => 'articles', 'action' => 'feature-selected', 'keys' => [$desk->article->id]], client: FORMS)->assertForbidden();
 
     config(['wire.feature' => 'nobody']);
     travel(61)->seconds();

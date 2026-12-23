@@ -229,7 +229,7 @@ type ranAction struct {
 	label    string
 	records  int
 	// toast is what the panel's own run would have told, with its Undo, for a caller that offers it.
-	toast *schema.Notification
+	toast *offeredToast
 }
 
 // The run's data is null without any.
@@ -533,7 +533,7 @@ func (e exposed) readyOnRecords(r *web.Request, pg *resourcePages, action *bind.
 		if err != nil {
 			return ranAction{}, under("input", err)
 		}
-		var toast *schema.Notification
+		var toast *offeredToast
 		if run.offersUndo {
 			if toast, err = keptToast(running, func(r *web.Request) error { return pg.bulkToast(r, action, outcomes) }); err != nil {
 				return ranAction{}, err

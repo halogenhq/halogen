@@ -59,7 +59,11 @@ final readonly class RunTool
         } catch (StaleVersion) {
             throw new ToolError('stale', 'Someone saved the record after the version that you sent, so nothing ran. Read it again, then run the action with its current version if it should still run.');
         } catch (NothingToRunOn $nothing) {
-            throw new ToolError('invalid', $nothing->getMessage());
+            throw $nothing->isEmpty ? new ToolError('empty', $nothing->getMessage()) : ToolError::invalidArguments("`{$asked->required('action')}` ".match ($nothing->kind) {
+                ActionKind::Bulk => 'runs on a selection of records: send their keys in `keys`, or a `selection`.',
+                ActionKind::Record => 'runs on one record at a time: send its key in `keys`.',
+                default => 'runs on no record: send it without `keys` or `selection`.',
+            });
         } catch (ValidationException $invalid) {
             throw ToolError::ofInput($invalid, 'input');
         }
@@ -71,8 +75,13 @@ final readonly class RunTool
         if ($asked->has('selection') && $asked->has('keys')) {
             throw ToolError::invalidArguments('Send the records in `keys` or in `selection`, not both.');
         }
-        $at = $this->reach->target($asked, ProgramOperation::Run);
-        [$slug, $name] = [$at->resource->slug(), $asked->required('action')];
+        [$slug, $name] = [$asked->required('resource'), $asked->required('action')];
+        try {
+            $at = $this->reach->target($asked, ProgramOperation::Run);
+        } catch (InsufficientScope $lacking) {
+            // A wider token changes nothing for a call that wouldn't run.
+            throw $this->mayRun($asked, $slug, $name) ? $lacking : ToolError::unknownResource($slug);
+        }
         $action = $this->actions->opened($at)[$name] ?? throw new ToolError('not_found', "No action `{$name}` of `{$slug}` is open to you: describe-resources lists those that are.");
         $isApproved = ! $this->reach->confirms($at->resource, $action) || $approved();
         $ready = $this->actions->ready(
@@ -96,6 +105,14 @@ final readonly class RunTool
                 ? new Proposal($this->questions->run($label), $this->pages->ofRun($at, $ready), [])
                 : new Proposal($this->questions->record($label, $title), $this->pages->ofRecord($at, $name, $record, $ready->versions[$ready->keys[0]] ?? null), $ready->keys),
         });
+    }
+
+    private function mayRun(Arguments $asked, string $slug, string $name): bool
+    {
+        $action = $this->actions->opened($this->reach->resources()[$slug])[$name] ?? null;
+        $namesRecords = $asked->has('selection') || $asked->keys() !== [];
+
+        return $action !== null && $namesRecords === in_array($action->kind, [ActionKind::Bulk, ActionKind::Record], true);
     }
 
     /** @param Closure(): bool $approved */
@@ -131,7 +148,7 @@ final readonly class RunTool
         }
         $keys = $asked->keys();
         if ($keys === []) {
-            throw $asked->has('keys') ? NothingToRunOn::because(NothingToRunOn::EMPTY) : ToolError::invalidArguments('Name the related records in `keys`.');
+            throw $asked->has('keys') ? NothingToRunOn::nothingSelected(null) : ToolError::invalidArguments('Name the related records in `keys`.');
         }
         $at = $this->reach->target($asked, ProgramOperation::Relate);
         [$slug, $relation, $name] = [$at->resource->slug(), $asked->required('relationship'), $asked->required('action')];

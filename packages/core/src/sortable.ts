@@ -11,6 +11,7 @@ import {
     type ReorderMessage,
     type ReorderOrientation,
 } from '@ui-sdk/core';
+import { stopDragRelease } from './drag-release';
 import type { MessageKey, Translator } from './i18n';
 
 export type SortableOptions = {
@@ -80,7 +81,14 @@ export const sortable = definePrimitive({
                 keydown: (event, { api, key }) => {
                     if (api.reorder.keydown(event as KeyboardEvent, key)) event.stopPropagation();
                 },
-                pointerdown: (event, { api, key }) => api.reorder.pointerdown(event as PointerEvent, key),
+                pointerdown: (event, { api, key, store }) => {
+                    stopDragRelease(
+                        event as PointerEvent,
+                        store,
+                        ({ moving }) => !!moving?.pointer && moving.keys.length > 0,
+                    );
+                    api.reorder.pointerdown(event as PointerEvent, key);
+                },
             },
         }),
     }),
