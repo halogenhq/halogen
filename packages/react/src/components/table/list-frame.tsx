@@ -24,7 +24,7 @@ type Props = {
     savedViews: SavedViews | null | undefined;
     url: string;
     onLayout: (layout: TableLayout) => void;
-    // The saved views' menu, at the start of the tabs' row.
+    // The saved views' menu, at the end of the tabs' row.
     viewsMenu?: ReactNode;
     // The query's tab, or the table's default, or its first, and from a click on another, that one.
     tab: string | undefined;
@@ -85,7 +85,7 @@ export function ListFrame({
             )}
             {(heading || resource.table.description) && (
                 <div className="flex flex-col gap-1">
-                    {heading && <Heading className="font-medium">{heading}</Heading>}
+                    {heading && <Heading className="text-base font-medium">{heading}</Heading>}
                     {resource.table.description && (
                         <p className="text-sm text-muted-foreground">{resource.table.description}</p>
                     )}
@@ -96,14 +96,13 @@ export function ListFrame({
                 // The tabs' list loads beside the panel, never
                 // around it, so that the list stays mounted as it does.
                 <Tabs value={tab} onValueChange={(name) => name !== null && onTab(name)} className="gap-4">
-                    <div className="flex min-w-0 items-center gap-3">
-                        {viewsMenu}
+                    <div className="flex min-w-0 items-center justify-between gap-2">
                         <div className="min-w-0 flex-1">
                             <Suspense
                                 fallback={
                                     <Skeleton
                                         aria-hidden="true"
-                                        className="h-9 w-64 max-w-full pointer-coarse:h-13.25"
+                                        className="h-8 w-64 max-w-full pointer-coarse:h-12.75"
                                     />
                                 }
                             >
@@ -115,6 +114,7 @@ export function ListFrame({
                                 />
                             </Suspense>
                         </div>
+                        {viewsMenu}
                     </div>
                     {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
                     <TabsContent value={tab} className="flex flex-col">
