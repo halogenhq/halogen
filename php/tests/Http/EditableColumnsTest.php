@@ -6,6 +6,8 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Events\RecordUpdated;
+use Halogen\Table\Board;
+use Halogen\Table\Calendar;
 use Halogen\Table\CheckboxColumn;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
@@ -15,6 +17,8 @@ use Halogen\Table\ToggleColumn;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,6 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\from;
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\json;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 
@@ -165,3 +170,24 @@ it('reads what the list asks for beside its page while a save holds the session,
     postJson('/workshop/repairs/saved-views', ['name' => 'Mine'])->assertStatus(423);
     expect($repair->refresh()->minutes)->toBe(5);
 });
+
+it('writes a cell, a card, a day and an order on rows that another save waits for', function (string $method, string $path, array $sent, int $locked) {
+    repairs(fn (Columns $repair): Table => Table::make([TextInputColumn::make($repair->minutes)])->board(Board::enum($repair->stage))->calendar(Calendar::make($repair->due_at))
+        ->defaultSort($repair->position)->withoutPagination()->reorderable($repair->position));
+    repair(['position' => 1]);
+    repair(['position' => 2]);
+    $held = [];
+    DB::listen(function (QueryExecuted $query) use (&$held): void {
+        if (str_ends_with($query->sql, 'for update')) {
+            $held[] = $query->bindings;
+        }
+    });
+
+    json($method, "/workshop/repairs/{$path}", $sent)->assertRedirect();
+    expect($held)->toHaveCount(1)->and($held[0] ?? [])->toHaveCount($locked);
+})->with([
+    'a cell' => ['PATCH', '1/columns/minutes', ['value' => 9], 1],
+    'a card' => ['PATCH', '1/columns/stage', ['value' => 'done'], 1],
+    'a day' => ['PATCH', '1/columns/due_at', ['value' => '2026-12-24T10:00:00Z'], 1],
+    'an order' => ['POST', 'reorderings', ['keys' => ['2', '1']], 2],
+])->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite locks the database, not a row.');
