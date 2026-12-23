@@ -123,6 +123,12 @@ class PostResource extends Resource
         };
     }
 
+    /** A closed tab never costs a writer the post that they are drafting. */
+    public function autosave(): int
+    {
+        return 5;
+    }
+
     public function recordTitle(Columns $post): Column
     {
         return $post->title;

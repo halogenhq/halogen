@@ -103,6 +103,7 @@ final readonly class ResourceSchema
         $model = new ($resource->model());
         $infolist = $viewed->infolist ?? Absent::Property;
         $drawn = $viewed?->states->iconNodes;
+        $autosave = $resource->autosave();
         $icons = [...IconDrawings::in($form, $table, $infolist)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return new Schema(
@@ -113,7 +114,9 @@ final readonly class ResourceSchema
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->path(),
             table: $table,
+            autosave: $autosave === null ? Absent::Property : $autosave * 1000,
             breadcrumbs: $breadcrumbs ?: Absent::Property,
+            formActionsAreSticky: $resource->hasStickyFormActions() ?: Absent::Property,
             iconNodes: $icons === [] ? Absent::Property : new Map($icons),
             infolist: $infolist,
             lens: $resource->lens()->name ?? Absent::Property,

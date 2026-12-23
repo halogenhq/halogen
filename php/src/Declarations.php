@@ -215,6 +215,9 @@ final class Declarations
             $this->tenant($resource);
             $this->nesting($resource);
             $this->version($resource);
+            if (($resource->autosave() ?? 1) < 1) {
+                $this->problems[] = $resource::class.'::autosave() needs a second at least.';
+            }
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
                 $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: true);
             }

@@ -670,6 +670,15 @@ final class Panel
         return $this;
     }
 
+    /** Lets the user leave a form with changes that they didn't save, without a question. */
+    public function withoutUnsavedChangesAlerts(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->shell['withoutUnsavedChangesAlerts'] = true;
+
+        return $this;
+    }
+
     public function withoutBreadcrumbs(): self
     {
         $this->plugins->sets(__FUNCTION__);

@@ -259,7 +259,10 @@ final readonly class ResourceController
 
             return $this->back($this->url('edit', $found));
         }
-        $this->saved->toast($this->resource, 'resources.notifications.saved', $saved);
+        // The bar of the form tells of an automatic save.
+        if (! $request->query->getBoolean('_autosave')) {
+            $this->saved->toast($this->resource, 'resources.notifications.saved', $saved);
+        }
         if ($this->resource->isSimple()) {
             return $this->back($this->url('index'));
         }

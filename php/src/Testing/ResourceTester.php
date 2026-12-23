@@ -101,6 +101,16 @@ final class ResourceTester
     }
 
     /**
+     * Saves as the edit page of a resource with `autosave()` does by itself.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function autosave(Model|int|string $record, array $values): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->path(WireNames::key($record)).'?_autosave=1', $values, $this->form($record));
+    }
+
+    /**
      * Validates as the form does while the user types, and writes nothing.
      *
      * @param  array<string, mixed>  $values
