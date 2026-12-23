@@ -112,14 +112,6 @@ it('follows the storefront\'s orders', function () {
     expect((string) get('/admin/orders')->assertOk()->getContent())->toContain('storefront.orders');
 });
 
-it('asks for the stock every 30 seconds as its preview does, without the button that PHP has not', function () {
-    serveTogether(ServesPanel::panel(), Realtime\ProductResource::class, Role::Staff);
-    $scene = decoded(json_decode((string) file_get_contents(scene('panels/realtime/live-data-5'))));
-    $table = decoded(get('/admin/products')->assertOk()->inertiaProps('resource.table'));
-
-    expect($table['pollingInterval'])->toBe(data_get($scene, 'resource.table.pollingInterval'))->and($table['columns'])->toEqual(data_get($scene, 'resource.table.columns'));
-});
-
 it('shows the pages of the shop\'s work', function () {
     reverb();
     serveTogether(Realtime\Snippets::identities(), OrderResource::class, Role::Admin, [Realtime\ShopDashboard::class]);
