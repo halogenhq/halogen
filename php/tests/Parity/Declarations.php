@@ -436,7 +436,6 @@ final class Declarations
         $post = new Columns(Post::class);
 
         return [
-            ...Layouts::partialForms(),
             'codes' => [
                 0 => Form::make([
                     Select::country($post->category)->nullable()->label('Country')->only('SG', 'TH', 'VN')->preferred('VN'),
@@ -603,6 +602,25 @@ final class Declarations
                 ])->recordActions([])->toolbarActions([])),
             ],
         ];
+    }
+
+    /** @return \Halogen\Resource<HttpLogEntry> */
+    public static function named(): Resource
+    {
+        return new /** @extends \Halogen\Resource<HttpLogEntry> */ class extends Resource
+        {
+            protected string $model = HttpLogEntry::class;
+
+            public function form(Columns $entry): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $entry): Table
+            {
+                return Table::make([TextColumn::make($entry->path)])->recordActions([])->toolbarActions([]);
+            }
+        };
     }
 
     /**

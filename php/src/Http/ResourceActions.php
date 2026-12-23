@@ -12,6 +12,7 @@ use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\SaveSectionAction;
+use Halogen\Action\UrlAction;
 use Halogen\Form\Layout;
 use Halogen\Form\ShownForm;
 use Halogen\Resource;
@@ -66,6 +67,24 @@ final readonly class ResourceActions
         $layouts = array_filter($resource->resolveForm()->layouts(), fn (Layout $layout): bool => $layout->isSeen($form) && ! in_array($operation, $layout->shown->hiddenOn, true));
 
         return $this->inLayout($resource, array_merge([], ...array_map(fn (Layout $layout): array => $layout->actions(), array_values($layouts))));
+    }
+
+    /**
+     * The action as the rows or the View page's header place it, which an infolist shows too. Null where neither does.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Item|class-string<HasDefinition<*, *>>  $item
+     */
+    public function placed(Resource $resource, Item|string $item): ?BoundAction
+    {
+        $named = BoundActions::of([$item], $resource->model(), $this->container)->all()[0] ?? null;
+        if ($named === null || $named->definition instanceof UrlAction) {
+            return $named;
+        }
+        $placed = [...$this->ofRows($resource)->all(), ...($resource->isSimple() ? [] : $this->ofHeader($resource, Page::View)->all())];
+
+        return array_find($placed, fn (BoundAction $action): bool => $action->isOnRecords()
+            && ($action->handler === null ? $action->name === $named->name : $named->handler !== null && $action->handler::class === $named->handler::class));
     }
 
     /** @param \Halogen\Resource<*> $resource */

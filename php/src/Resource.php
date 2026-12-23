@@ -15,6 +15,7 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\I18n\Words;
 use Halogen\Navigation\SubNavigationPage;
@@ -39,6 +40,16 @@ abstract class Resource
 
     /** @param Columns<TModel> $columns */
     abstract public function table(Columns $columns): Table;
+
+    /**
+     * What the View page shows of a record, in place of its form.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function infolist(Columns $columns): ?Infolist
+    {
+        return null;
+    }
 
     /** The resource's place in the panel's URLs. */
     public function slug(): string
@@ -254,6 +265,11 @@ abstract class Resource
     final public function resolveTable(): Table
     {
         return $this->table(new Columns($this->model));
+    }
+
+    final public function resolveInfolist(): ?Infolist
+    {
+        return $this->infolist(new Columns($this->model));
     }
 
     /**

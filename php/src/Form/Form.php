@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Eloquent\Column;
 use Halogen\Entries\Entry;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Component;
@@ -40,6 +41,14 @@ final class Form
             fn (Field|FormComponent $component): array => $component instanceof Field ? [$component] : $component->fields(),
             $components,
         ));
+        // An entry of a field's column shows the value to those who see the field.
+        foreach (Entry::within($components) as $entry) {
+            foreach ($this->fields as $field) {
+                if ($entry->column instanceof Column && $field->name() === $entry->name()) {
+                    array_map($entry->shown->for(...), $field->abilitiesToSee());
+                }
+            }
+        }
     }
 
     /** @param list<Field|FormComponent> $components */

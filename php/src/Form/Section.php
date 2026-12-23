@@ -151,6 +151,11 @@ final class Section extends Layout
         return [...$this->headerActions, ...$this->footerActions];
     }
 
+    public function recordActions(): array
+    {
+        return $this->headerActions;
+    }
+
     public function misuses(): array
     {
         return array_any($this->headerActions, fn (Item|string $action): bool => $action instanceof SaveSectionAction)

@@ -19,6 +19,7 @@ use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\LiveForm;
+use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
@@ -60,6 +61,7 @@ final readonly class ActionController
         private ActionForm $form,
         private RecordForm $records,
         private RecordValues $values,
+        private RecordEntries $entries,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -126,7 +128,10 @@ final readonly class ActionController
 
         $footers = $bound->footers === [] ? null : $states->of($this->resource, $bound->footers, $found);
 
+        $content = $bound->content();
+
         return response()->json(new ActionModal(
+            content: $content === null ? Absent::Property : $this->entries->content($this->resource, $content, $found),
             description: $own?->modalDescriptionOf === null ? Absent::Property : ($own->modalDescriptionOf)($found),
             fill: $values === [] ? Absent::Property : new Map($this->values->encode($fields, $values)),
             footerActions: $footers ?? Absent::Property,

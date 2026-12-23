@@ -35,7 +35,7 @@ final class TextEntry extends Entry
     private bool $isUnwrapped = false;
 
     /**
-     * Shows a boolean as Yes or No. Call `list()` or `bulleted()` on a column of a list.
+     * Shows a boolean as Yes or No, and the values of a list in a row unless `list()` or `bulleted()` sets each on a line of its own.
      *
      * @param  ModelColumn<*, string|int|float|bool|BackedEnum|DateTimeInterface|array<mixed>|Collection<array-key, mixed>>  $column
      */
@@ -126,7 +126,7 @@ final class TextEntry extends Entry
             $this->column instanceof Aggregate => [ValueKind::Number],
             ($this->isList || $this->isBulleted) && $this->column instanceof ModelColumn => [ValueKind::Json],
             $this->separator !== null => [ValueKind::Text],
-            default => [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date],
+            default => ValueKind::cases(),
         };
     }
 

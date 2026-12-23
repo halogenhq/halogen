@@ -44,13 +44,14 @@ final readonly class ResourceSchema
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
+     * @param  ViewedRecord|null  $viewed  What the resource's infolist shows of a record, with the drawings of its values' icons.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar));
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar), $viewed);
     }
 
     /**
@@ -64,9 +65,12 @@ final readonly class ResourceSchema
     }
 
     /** @param Resource<*> $resource */
-    private function schema(Resource $resource, Form $form, Table $table): Schema
+    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null): Schema
     {
         $model = new ($resource->model());
+        $infolist = $viewed->infolist ?? Absent::Property;
+        $drawn = $viewed?->states->iconNodes;
+        $icons = [...IconDrawings::in($form, $table, $infolist)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return new Schema(
             form: $form,
@@ -76,7 +80,8 @@ final readonly class ResourceSchema
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
             table: $table,
-            iconNodes: IconDrawings::in($form, $table) ?? Absent::Property,
+            iconNodes: $icons === [] ? Absent::Property : new Map($icons),
+            infolist: $infolist,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }

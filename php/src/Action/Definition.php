@@ -7,6 +7,7 @@ namespace Halogen\Action;
 use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Field;
 use Halogen\Form\FormComponent;
 use Halogen\Notification;
@@ -88,6 +89,9 @@ final class Definition extends Modal
     /** @var (Closure(TModel): string)|null */
     public private(set) ?Closure $modalDescriptionOf = null;
 
+    /** @var (Closure(Columns<TModel>): Infolist)|null */
+    public private(set) ?Closure $content = null;
+
     /** @var (Closure(TModel): TInput)|null */
     public private(set) ?Closure $fill = null;
 
@@ -112,7 +116,7 @@ final class Definition extends Modal
     public function isOfForm(): bool
     {
         return $this->input === null && ! $this->isVersioned && ! $this->isDownload && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
-            && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf], fn (?Closure $asked): bool => $asked === null);
+            && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
     /** Replaces the wire ID that the class's name gives, as in `publish-now`. */
@@ -315,6 +319,18 @@ final class Definition extends Modal
     public function countBadgeUsing(Closure $badge): static
     {
         $this->badgeOf = $badge;
+
+        return $this;
+    }
+
+    /**
+     * Shows entries of the record's own columns above the modal's fields.
+     *
+     * @param  Closure(Columns<TModel>): Infolist  $content
+     */
+    public function content(Closure $content): static
+    {
+        $this->content = $content;
 
         return $this;
     }

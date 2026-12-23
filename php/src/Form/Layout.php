@@ -81,6 +81,18 @@ abstract class Layout implements FormComponent
     }
 
     /**
+     * Those that it shows in an infolist too, where they run on the record.
+     *
+     * @internal
+     *
+     * @return list<Item|class-string<FormAction<*>|Action<*, *>>>
+     */
+    public function recordActions(): array
+    {
+        return [];
+    }
+
+    /**
      * @internal
      *
      * @param  list<Component>  $children  Those that the user sees.

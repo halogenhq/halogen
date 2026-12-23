@@ -8,15 +8,23 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\FormAction;
+use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
+use Halogen\Action\Item;
 use Halogen\Action\NoInput;
 use Halogen\Action\Page;
+use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Entries\Entry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Condition;
 use Halogen\Form\Field;
@@ -25,6 +33,7 @@ use Halogen\Form\Layout;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
+use Halogen\Form\Shown;
 use Halogen\Http\ResourceActions;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Schema\Expr;
@@ -47,7 +56,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use LogicException;
 use ReflectionMethod;
 use TypeError;
@@ -113,6 +122,7 @@ final class Declarations
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
                 $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: ! $resource->isSimple());
             }
+            $this->infolist($resource);
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
             $this->subNavigation($resource);
@@ -249,10 +259,177 @@ final class Declarations
                 $abilities[] = $ability;
             }
         }
+        $this->formEntries($at, $resource, $form, $isModal);
         $this->formActions($at, $resource, $form, $isPage);
         $cycle = self::cycle(array_filter($form->fields, $this->isNamed(...)));
         if ($cycle !== []) {
             $this->problems[] = "{$at}: the conditions that hide or disable [".implode('] and [', $cycle).'] read these fields themselves, so the form never settles which of them it submits.';
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function infolist(Resource $resource): void
+    {
+        $at = $resource::class.'::infolist()';
+        try {
+            $infolist = $resource->resolveInfolist();
+            if ($infolist === null) {
+                return;
+            }
+            $this->entries($at, $resource, $infolist);
+            foreach ($infolist->entries as $entry) {
+                if ($entry->suffixAction !== null) {
+                    $this->shownAction("{$at}: the {$entry->name()} entry", $resource, $entry->suffixAction);
+                }
+            }
+            foreach ($infolist->layouts() as $layout) {
+                array_map(fn (Item|string $action) => $this->shownAction("{$at}: ".class_basename($layout), $resource, $action), $layout->recordActions());
+            }
+        } catch (LogicException|TypeError|BindingResolutionException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  Item|class-string<HasDefinition<*, *>>  $action
+     */
+    private function shownAction(string $at, Resource $resource, Item|string $action): void
+    {
+        if ($action instanceof SaveSectionAction || is_string($action) && is_a($action, FormAction::class, true)) {
+            $this->problems[] = "{$at} shows an action that runs on a form. Name one of the record's.";
+
+            return;
+        }
+        $bound = $this->actions->placed($resource, $action);
+        if ($bound === null) {
+            $this->problems[] = "{$at} shows ".(is_string($action) ? $action : $action::class).', which runs only where the table\'s recordActions() or viewHeaderActions() place it: add it to one of them.';
+        } elseif ($bound->definition instanceof UrlAction) {
+            $this->action($resource, "{$at}: [{$bound->name}]", $bound, isPlaced: true);
+        }
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  bool  $isModal  Whether an action's modal shows it, which reads the record alone.
+     */
+    private function entries(string $at, Resource $resource, Infolist $infolist, bool $isModal = false): void
+    {
+        if ($infolist->hasFields()) {
+            $this->problems[] = "{$at} holds a field, which only a form fills in. Show the value with an entry.";
+        }
+        foreach ($infolist->layouts() as $layout) {
+            $name = class_basename($layout);
+            if (count($layout->actions()) !== count($layout->recordActions())) {
+                $this->problems[] = "{$at}: {$name} has actions that an infolist shows nowhere. A section's headerActions() alone show there.";
+            }
+            if ($isModal && $layout->recordActions() !== []) {
+                $this->problems[] = "{$at}: {$name} has actions, and a modal's content shows none.";
+            }
+            $this->shownFor("{$at}: {$name}", $resource, $layout->shown->abilities, $isModal);
+        }
+        $sources = [];
+        foreach ($infolist->entries as $entry) {
+            $this->entry("{$at}: ".class_basename($entry), $resource, $entry, $isModal);
+            $sources[$entry->name()][] = $entry->column;
+        }
+        foreach ($sources as $name => $columns) {
+            if (array_any($columns, fn (mixed $column): bool => $column != $columns[0] || $column instanceof Computed && count($columns) > 1)) {
+                $this->problems[] = "{$at}: two entries give [{$name}] values of their own. Name one of them otherwise.";
+            }
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function entry(string $at, Resource $resource, Entry $entry, bool $isModal): void
+    {
+        $at .= " [{$entry->name()}]";
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $entry->problems()));
+        $this->shownFor($at, $resource, $entry->shown->abilities, $isModal);
+        $source = $entry->column;
+        if ($isModal && ($entry->shown->lazy !== null || $entry->suffixAction !== null || $source instanceof Aggregate || $source instanceof RelatedColumn || $source instanceof Relation)) {
+            $this->problems[] = "{$at} shows in a modal, which reads the record's own columns at once: leave out relations, aggregates, actions and lazy() sections.";
+
+            return;
+        }
+        if (! $source instanceof Computed && $source->model() !== $resource->model()) {
+            $this->problems[] = "{$at} names a column of {$source->model()}, but the resource's model is {$resource->model()}.";
+
+            return;
+        }
+        match (true) {
+            $source instanceof Computed => null,
+            $source instanceof Aggregate => $this->aggregate($at, $entry, $source),
+            $source instanceof Relation => null,
+            $source instanceof ModelColumn => $this->column($at, $source->holder(), $source->name(), $entry->accepts()),
+            default => ($holder = $this->related($at, $source)) === null ? null : $this->column($at, $holder, $source->name(), $entry->accepts()),
+        };
+        if ($entry instanceof RepeatableEntry && $entry->item !== null) {
+            $this->items($at, $entry, $entry->item);
+        }
+    }
+
+    /** @param class-string<Model|Input> $item */
+    private function items(string $at, RepeatableEntry $entry, string $item): void
+    {
+        $source = $entry->column;
+        $related = $source instanceof Relation ? (new ($source->model()))->{$source->name()}() : null;
+        if ($related instanceof MorphTo || $related instanceof EloquentRelation && $related->getRelated()::class !== $item) {
+            $this->problems[] = "{$at} repeats the records of {$entry->name()}(), and its schema() shows {$item}.";
+        } elseif ($related === null && ! is_a($item, Input::class, true)) {
+            $this->problems[] = "{$at} repeats the items of a list, and its schema() shows {$item}, which isn't an Input.";
+        }
+        foreach ($entry->entries() as $child) {
+            $column = $child->column;
+            if (! $column instanceof ModelColumn) {
+                continue;
+            }
+            $place = "{$at}: ".class_basename($child)." [{$child->name()}]";
+            if ($column->model() !== $item) {
+                $this->problems[] = "{$place} names a column of {$column->model()}, and the items are {$item}.";
+            } elseif (is_a($item, Model::class, true)) {
+                $this->column($place, new $item, $column->name(), $child->accepts());
+            } else {
+                $cast = $column->cast();
+                $kind = $cast === null ? null : ValueKind::ofCast($cast);
+                if ($kind !== null && ! in_array($kind, $child->accepts(), true)) {
+                    $this->problems[] = "{$place} takes ".implode(' or ', array_column($child->accepts(), 'value')).", and the item holds {$kind->value}.";
+                }
+            }
+        }
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<string>  $abilities
+     */
+    private function shownFor(string $at, Resource $resource, array $abilities, bool $isModal): void
+    {
+        foreach (array_unique($abilities) as $ability) {
+            $isModal ? $this->ability($at, $resource->model(), $ability, takesRecord: false) : $this->itemAbility($at, $resource, $ability);
+        }
+    }
+
+    /**
+     * The entries among a form's fields, which show the record's own columns.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function formEntries(string $at, Resource $resource, Form $form, bool $isModal): void
+    {
+        $shown = array_merge(array_map(fn (Entry $entry): Shown => $entry->shown, $form->entries()), array_map(fn (Layout $layout): Shown => $layout->shown, $form->layouts()));
+        if (array_any($shown, fn (Shown $one): bool => $one->conditions !== [] || $one->lazy !== null)) {
+            $this->problems[] = "{$at} has visibleUsing() or lazy(), which read the record of an infolist. A form takes visibleWhen().";
+        }
+        foreach ($form->entries() as $entry) {
+            $name = class_basename($entry)." [{$entry->name()}]";
+            if ($isModal) {
+                $this->problems[] = "{$at}: {$name} shows the record among an action's fields: move it to the modal's content().";
+            } elseif ($entry->suffixAction !== null || $entry->column instanceof RelatedColumn || $entry->column instanceof Relation || $entry->column instanceof Aggregate) {
+                $this->problems[] = "{$at}: {$name} shows a relation, an aggregate or an action, which an infolist's entry alone does.";
+            } else {
+                $this->entry("{$at}: ".class_basename($entry), $resource, $entry, isModal: false);
+            }
         }
     }
 
@@ -520,7 +697,7 @@ final class Declarations
         return true;
     }
 
-    private function aggregate(string $at, Field|Column|Filter $item, Aggregate $aggregate): bool
+    private function aggregate(string $at, Field|Column|Filter|Entry $item, Aggregate $aggregate): bool
     {
         $type = $aggregate->relationType();
         if (is_a((string) $type, MorphTo::class, true)) {
@@ -599,7 +776,7 @@ final class Declarations
             return null;
         }
         $related = $model->{$relation}();
-        assert($related instanceof Relation);
+        assert($related instanceof EloquentRelation);
         $holder = $related->getRelated();
         if (($item instanceof Field || $item instanceof Filter) && $this->resourceOf($holder::class) === null) {
             $this->problems[] = $this->unlisted($at, $holder::class);
@@ -687,6 +864,10 @@ final class Declarations
         if ($action->definition instanceof UrlAction && $action->definition->ability !== null) {
             $of = $action->definition->abilityModel;
             $this->ability($at, $of ?? $resource->model(), $action->definition->ability, takesRecord: $of === null && $action->isOnRecords());
+        }
+        $content = $action->content();
+        if ($content !== null) {
+            $this->entries("{$at}: content()", $resource, $content, isModal: true);
         }
         if ($action->form !== null) {
             $this->form($at, $resource, $action->form, isModal: true);

@@ -78,6 +78,12 @@ final readonly class ActionSchema
         ));
     }
 
+    /** @param \Halogen\Resource<*> $resource */
+    public function one(Resource $resource, BoundAction $action): Action
+    {
+        return $this->action($resource, $action);
+    }
+
     /**
      * The fields of an action's modal that the user sees, which are the only ones that a run reads. One that they may not
      * change is read-only.
@@ -139,7 +145,7 @@ final readonly class ActionSchema
             default => [Icon::Eye, false, false],
         };
         $components = $bound->form?->draw($this->access->form($resource, $this->fields($resource, $bound), null)) ?? [];
-        $isFilled = $bound->fields !== [] || $bound->footers !== [];
+        $isFilled = $bound->fields !== [] || $own?->content !== null || $bound->footers !== [];
 
         return new Action(
             $bound->label(),
@@ -155,6 +161,7 @@ final readonly class ActionSchema
             inModal: $shown instanceof ViewAction && $shown->isInModal ? true : Absent::Property,
             keyBindings: $own === null || $own->keyBindings === [] ? Absent::Property : KeyBinding::written($own->keyBindings),
             labeledFrom: $shown->labeledFrom ?? Absent::Property,
+            modalContent: $bound->content()?->toSchema($this->access->form($resource, [], null)) ?? Absent::Property,
             modalDescription: $modal->modalDescription ?? Absent::Property,
             modalHeading: $modal->modalHeading ?? Absent::Property,
             modalIcon: $modal->modalIcon ?? Absent::Property,
@@ -168,7 +175,7 @@ final readonly class ActionSchema
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
             outlined: $shown->isOutlined ?: Absent::Property,
-            recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null ? true : Absent::Property,
+            recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
             resourceAction: in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,

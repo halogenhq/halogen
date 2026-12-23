@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
 use Halogen\Action\UrlAction;
+use Halogen\Entries\ShownInfolist;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
 use Halogen\Resource;
+use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
@@ -69,6 +72,15 @@ final readonly class ResourceAccess
     public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null): ShownForm
     {
         return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  Closure(list<Item|class-string<Action<*, *>>>): list<EntryAction>  $actions
+     */
+    public function infolist(Resource $resource, Model $record, Closure $actions): ShownInfolist
+    {
+        return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
     }
 
     /**

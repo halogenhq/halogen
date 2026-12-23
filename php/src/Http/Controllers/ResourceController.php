@@ -14,6 +14,7 @@ use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
+use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
 use Halogen\Http\RecordQuery;
@@ -30,12 +31,15 @@ use Halogen\Http\SubNavigation;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordView;
+use Halogen\Schema\Resource as Schema;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
@@ -48,6 +52,7 @@ use Inertia\Inertia;
 use Inertia\OnceProp;
 use Inertia\OptionalProp;
 use Inertia\Response as InertiaResponse;
+use Inertia\Support\Header;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -72,6 +77,7 @@ final readonly class ResourceController
         private SavedRecord $saved,
         private FormChoices $choices,
         private SubNavigation $subNavigation,
+        private RecordEntries $entries,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -133,13 +139,13 @@ final readonly class ResourceController
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
     }
 
-    public function show(string $record): InertiaResponse
+    public function show(Request $request, string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
 
         return Inertia::render(PageComponent::ResourcesView->value, [
-            ...$this->recordProps($found, Page::View),
+            ...$this->viewProps($request, $found),
             'canView' => true,
         ]);
     }
@@ -149,11 +155,24 @@ final readonly class ResourceController
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
+        $infolist = $this->resource->resolveInfolist();
+        if ($infolist !== null) {
+            $viewed = $this->entries->infolist($this->resource, $infolist, $found);
+            $lazy = array_map(fn (string $section): EntryStates => $this->entries->section($this->resource, $infolist, $found, $section), array_combine($viewed->lazy, $viewed->lazy));
+
+            return response()->json(new RecordView(
+                entryUrls: $viewed->states->urls,
+                record: $this->values->viewed($this->resource, $found, $viewed->states),
+                resource: $this->schema->of($this->resource, $this->access->form($this->resource, [], $found), $this->tables->of($this->resource), viewed: $viewed),
+                lazyEntries: $lazy === [] ? Absent::Property : new Map($lazy),
+            ))->header('Cache-Control', 'no-store');
+        }
         $fields = $this->form->fields($this->resource, $found);
+        $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $found, Operation::View);
 
         return response()->json(new RecordView(
-            entryUrls: new Map,
-            record: $this->values->form($this->resource, $found, $fields),
+            entryUrls: $states->urls,
+            record: $this->values->form($this->resource, $found, $fields, $states->values->entries),
             resource: $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, $found), $this->tables->of($this->resource)),
             optionLabels: $this->form->optionLabels($fields, $found),
         ))->header('Cache-Control', 'no-store');
@@ -215,7 +234,7 @@ final readonly class ResourceController
             downloadUrls: new Map,
             fileUrls: new Map,
             optionLabels: $this->form->optionLabels($fields, $record),
-            record: $this->values->form($this->resource, $record, $fields),
+            record: $this->values->form($this->resource, $record, $fields, $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, Operation::Edit)->values->entries),
         );
     }
 
@@ -229,8 +248,11 @@ final readonly class ResourceController
      */
     private function resource(?Model $record, ListTable $table): OnceProp
     {
-        $schema = $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant());
+        return $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant()));
+    }
 
+    private function once(Schema $schema): OnceProp
+    {
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
     }
 
@@ -238,7 +260,7 @@ final readonly class ResourceController
      * @param  list<BoundAction>  $others  What shows elsewhere on the page and runs on no record.
      * @return array<string, mixed>
      */
-    private function headerProps(Page $page, ?Model $record, array $others = []): array
+    private function headerProps(Page $page, ?Model $record, array $others = [], ?EntryStates $entries = null): array
     {
         $header = $this->actions->ofHeader($this->resource, $page);
         $actions = [...$header->all(), ...$others];
@@ -246,12 +268,13 @@ final readonly class ResourceController
         $badges = $this->states->badges($actions, $states);
 
         $schema = $this->actionSchema->of($this->resource, $header);
-        $icons = IconDrawings::in($schema, $states);
+        $drawn = $entries->iconNodes ?? Absent::Property;
+        $icons = [...IconDrawings::in($schema, $states)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return [
             'actionStates' => $states,
             'headerActions' => $schema,
-            ...($icons === null ? [] : ['iconNodes' => $icons]),
+            ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
             ...($badges === null ? [] : ['actionBadges' => Inertia::defer($badges)]),
         ];
     }
@@ -260,19 +283,46 @@ final readonly class ResourceController
     private function recordProps(Model $record, Page $page): array
     {
         $fields = $this->form->fields($this->resource, $record);
+        $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $record, $page === Page::Edit ? Operation::Edit : Operation::View);
 
         return [
             'resource' => $this->resource($record, $this->tables->of($this->resource)),
-            'record' => fn () => $this->values->form($this->resource, $record, $fields),
+            'record' => fn () => $this->values->form($this->resource, $record, $fields, $states->values->entries),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
-            ...$this->headerProps($page, $record),
+            ...$this->headerProps($page, $record, entries: $states),
             'subNavigation' => $this->subNavigation->of($this->resource, $record, $page),
             'headerWidgets' => [],
             'footerWidgets' => [],
             'relationManagers' => [],
             'downloadUrls' => new Map,
-            'entryUrls' => new Map,
+            'entryUrls' => $states->urls,
             'fileUrls' => new Map,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function viewProps(Request $request, Model $record): array
+    {
+        $infolist = $this->resource->resolveInfolist();
+        if ($infolist === null) {
+            return $this->recordProps($record, Page::View);
+        }
+        $viewed = $this->entries->infolist($this->resource, $infolist, $record);
+
+        return [
+            ...$this->headerProps(Page::View, $record),
+            'resource' => $this->once($this->schema->of($this->resource, $this->access->form($this->resource, [], $record), $this->tables->of($this->resource), viewed: $viewed)),
+            'record' => $this->values->viewed($this->resource, $record, $viewed->states),
+            'entryUrls' => $viewed->states->urls,
+            // Without a section to load, the page would hold an empty list where the contract has an object.
+            ...(str_contains((string) $request->header(Header::PARTIAL_ONLY), 'lazyEntries') ? ['lazyEntries' => array_map(
+                fn (string $section): OptionalProp => Inertia::optional(fn (): EntryStates => $this->entries->section($this->resource, $infolist, $record, $section)),
+                array_combine($viewed->lazy, $viewed->lazy),
+            )] : []),
+            'subNavigation' => $this->subNavigation->of($this->resource, $record, Page::View),
+            'headerWidgets' => [],
+            'footerWidgets' => [],
+            'relationManagers' => [],
         ];
     }
 

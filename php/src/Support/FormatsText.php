@@ -264,7 +264,6 @@ trait FormatsText
     /** Shows the first values of a list, and how many more there are. */
     public function limitList(int $values): static
     {
-        $this->isList = true;
         $this->listLimit = $values;
 
         return $this;
