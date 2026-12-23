@@ -53,7 +53,6 @@ it('lists what keeps a page from its place, its form or its handlers', function 
         'Faulty\ReleasePage::form(): FileEntry [cover] shows files of a private disk, whose links go to those who may view the record that holds them. A page has none.',
         'Faulty\ReleasePage::form(): TextInput [version] asks for the ability [see-version], which no gate has.',
         "Faulty\ReleasePage::form(): a page's form keeps [version] for what version() answers. Name the field otherwise.",
-        'Faulty\ReleasePage::form(): FileUpload [cover] uploads a file, which a page has no record to keep for. Upload it on a resource\'s form, or in the modal of one of its actions.',
         "Faulty\NotesPage::form(): only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'Faulty\NotesPage::form(): [notes] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.',
         'Faulty\BoardPage::component() names [Halogen/Dashboard]. Give the name that the host registers its component under, outside `Halogen/`.',

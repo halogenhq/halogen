@@ -289,6 +289,7 @@ final readonly class RecordForm
     private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null): array
     {
         $isNew = $record === null && $stored === null;
+        $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
         $operation = $isNew ? Operation::Create : Operation::Edit;
         // The server alone writes the names of a file field's uploads.
         $names = array_map(fn (Field $field): ?string => $field instanceof FileUpload ? $field->names?->name() : null, [...$resource->resolveForm()->fields, ...$seen]);
@@ -332,7 +333,7 @@ final readonly class RecordForm
                 $isRequired ? 'required' : 'nullable',
                 ...$field->rules(),
                 ...$this->choiceRules($field, $record, $submitted),
-                ...($field instanceof FileUpload ? [$this->fileRule($resource, $field, $record, $action)] : []),
+                ...($field instanceof FileUpload ? [$this->fileRule($resource, $field, $holder, $action)] : []),
                 ...$field->rulesBeside($submitted),
                 ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($resource, $name, $lookup, $record), array_values($field->lookups)),
             ];

@@ -21,6 +21,6 @@ final class LogoutController
         // The browser's history keeps the pages of the user before.
         Inertia::clearHistory();
 
-        return redirect($panel->url('login'));
+        return redirect($panel->loginUrl());
     }
 }

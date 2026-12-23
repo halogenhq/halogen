@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Accounts\AccountThrottle;
 use Halogen\PanelDefinition;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
  * Counts the failed logins of one login on a network, and of a network whatever the login, so that it can't try one
@@ -51,10 +50,8 @@ final readonly class LoginThrottle
     /** @return array{string, string} */
     private function keys(Request $request, string $login): array
     {
-        // An IPv6 network is a /64, which one customer has whole.
-        $network = IpUtils::anonymize($request->ip() ?? '::', v4Bytes: 0);
-        // A database's collation takes `É` for `e`.
-        $login = Str::lower(Str::transliterate(trim($login)));
+        $network = AccountThrottle::network($request);
+        $login = AccountThrottle::login($login);
 
         return array_map(
             fn (string $of): string => "halogen-login:{$this->panel->id}:".hash('sha256', $of),

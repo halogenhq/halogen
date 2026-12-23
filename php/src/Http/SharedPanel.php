@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Accounts\EmailVerification;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -50,6 +51,7 @@ final readonly class SharedPanel
         private AssetModules $modules,
         private CurrentTenant $tenant,
         private Membership $membership,
+        private EmailVerification $verification,
     ) {}
 
     public function auth(): Auth
@@ -82,7 +84,7 @@ final readonly class SharedPanel
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
-            loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
+            loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
         );
@@ -147,7 +149,7 @@ final readonly class SharedPanel
 
     private function isMember(?Authenticatable $user): bool
     {
-        return $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+        return $this->access->admits($user) && ! $this->verification->holds($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     private static function kept(string $name, Closure $of): OnceProp

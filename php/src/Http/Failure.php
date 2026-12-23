@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Accounts\PasswordConfirmation;
+use Halogen\Accounts\PasswordConfirmationRequired;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
@@ -31,7 +33,7 @@ final readonly class Failure
     // Any other refusal says something of the record that the page shows, which stays open under its toast.
     private const array KEPT = [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND, Response::HTTP_LOCKED, Response::HTTP_TOO_MANY_REQUESTS];
 
-    public function __construct(private PanelDefinition $panel) {}
+    public function __construct(private PanelDefinition $panel, private PasswordConfirmation $confirmation) {}
 
     /** Answers a refusal of the request with its own status and page, where a save goes back to keep what the user typed. */
     public static function keepsStatus(Request $request): void
@@ -61,6 +63,11 @@ final readonly class Failure
         }
         if (! $exception instanceof Throwable || $status < 400) {
             return $response;
+        }
+        if ($exception instanceof PasswordConfirmationRequired) {
+            $this->confirmation->keep($request, $exception->returnTo);
+
+            return $request->expectsJson() ? $response : redirect($this->confirmation->url(), Response::HTTP_SEE_OTHER);
         }
         $isDenied = $exception instanceof AuthorizationException || $status === Response::HTTP_FORBIDDEN;
         if ($isDenied && ! $response->headers->has('X-CSRF-Error')) {

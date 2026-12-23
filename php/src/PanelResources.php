@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Accounts\AccountProblems;
+use Halogen\Accounts\AccountResource;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\UserMenuPage;
@@ -26,7 +28,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout', 'uploads', 'user-menu'];
+    private const array RESERVED = ['confirm-password', 'forgot-password', 'lang', 'login', 'logout', 'password', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -45,7 +47,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
         }
     }
 
@@ -60,7 +62,7 @@ final class PanelResources
             $resource = $container->make($class);
             $resources[$class] = $resource;
         }
-        foreach ($panel->pages as $class) {
+        foreach (array_filter([...$panel->pages, $panel->accounts->profile]) as $class) {
             /** @var PanelPage $page */
             $page = $container->make($class);
             $resources[$class] = new PageResource($page);

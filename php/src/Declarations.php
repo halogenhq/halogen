@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Accounts\AccountResource;
+use Halogen\Accounts\Registration;
 use Halogen\Action\ActionKind;
 use Halogen\Action\AssociateAction;
 use Halogen\Action\AttachAction;
@@ -51,6 +53,7 @@ use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
 use Halogen\Form\Shown;
 use Halogen\Http\AssetModules;
+use Halogen\Http\FieldOptions;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
@@ -150,7 +153,8 @@ final class Declarations
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
-        $resources = array_diff_key($resources, $pages);
+        $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
+        $resources = array_diff_key($resources, $pages, $accounts);
         [$this->problems, $this->resources, $this->tenants, $this->drawn, $this->hasUploads] = [$problems, $resources, $tenants, [], false];
         foreach ($resources as $resource) {
             $this->policy($resource);
@@ -167,6 +171,7 @@ final class Declarations
             $this->managers($resource);
         }
         array_map($this->page(...), $pages);
+        array_map($this->accountPage(...), $accounts);
         if ($filesDisk !== null) {
             $this->filesDisk($filesDisk);
         }
@@ -224,6 +229,36 @@ final class Declarations
         }
     }
 
+    private function accountPage(AccountResource $resource): void
+    {
+        $at = $resource->page::class.'::form()';
+        /** @var class-string<Input> $data */
+        $data = $resource->page->data();
+        try {
+            $form = $resource->resolveForm();
+        } catch (TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $this->form($at, $resource, $form, isModal: true);
+        foreach ($form->fields as $field) {
+            $name = "{$at}: ".class_basename($field)." [{$field->name()}]";
+            $this->input($resource, $name, $data, $form->fields, $field);
+            if ($field->column instanceof RelatedColumn || $field->afterStateUpdated !== null || FieldOptions::offers($field)) {
+                $this->problems[] = "{$name} asks the panel for more while a guest fills it in, which this page doesn't answer: give it its choices and keep it from running anything.";
+            }
+        }
+        $names = array_map(fn (Field $field): string => $field->name(), $form->fields);
+        if ($resource->page instanceof Registration) {
+            $taken = array_intersect(['password', 'password_confirmation'], $names);
+            if ($taken !== []) {
+                $this->problems[] = "{$at} has [".implode('] and [', $taken).'], which the panel asks for itself below the form.';
+            }
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields)));
+    }
+
     private function customPage(CustomPage $page): void
     {
         $at = $page::class;
@@ -264,6 +299,9 @@ final class Declarations
             $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $data, $form->fields, $field);
             if (! $isSaved && $field->afterStateUpdated !== null) {
                 $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.";
+            }
+            if (! $isSaved && $field instanceof FileUpload) {
+                $this->problems[] = "{$at}: [{$field->name()}] uploads a file, and the page saves nothing. Extend FormPage.";
             }
             if ($isSaved && $field->name() === 'version') {
                 $this->problems[] = "{$at}: a page's form keeps [version] for what version() answers. Name the field otherwise.";
@@ -311,8 +349,8 @@ final class Declarations
         if (! $item instanceof FileUpload) {
             return;
         }
-        if ($resource instanceof PageResource) {
-            $this->problems[] = "{$at} uploads a file, which a page has no record to keep for. Upload it on a resource's form, or in the modal of one of its actions.";
+        if ($resource instanceof AccountResource) {
+            $this->problems[] = "{$at} uploads a file, which only a user who logged in can.";
 
             return;
         }

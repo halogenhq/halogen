@@ -232,6 +232,7 @@ final readonly class ActionSchema
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
             outlined: $shown->isOutlined ?: Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
+            requiresPasswordConfirmation: $own?->isPasswordConfirmed ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
             resourceAction: ! $shown instanceof BuiltinAction && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,

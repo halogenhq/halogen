@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
 use Halogen\Console\ComponentMakeCommand;
@@ -15,6 +16,7 @@ use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
+use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
@@ -25,6 +27,11 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class HalogenServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->bind(Listener::class, SendEmailVerificationNotification::class);
+    }
+
     public function boot(): void
     {
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');
