@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Acme\Announcements\Announcement;
+use Acme\Announcements\CheckUser;
 use App\Admin\Dashboards\ShopDashboard;
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
@@ -28,10 +30,12 @@ use Halogen\PanelProvider;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
+use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 
 // The samples of docs/plugins, beside those that tests/Samples shows.
@@ -139,6 +143,12 @@ it('counts what sold out on the dashboard, unless it leaves the widget out', fun
 
     ServesPanel::serve(ServesPanel::panel()->pages([Widgets\ShopDashboard::class])->plugins([Widgets\StockAlerts::make()]));
     expect(array_column(decoded(get('/admin')->assertOk()->inertiaProps('dashboard.widgets')), 'name'))->toBe(['shop-overview', 'revenue-per-week', 'orders-by-status']);
+});
+
+it('publishes as the user of the directory\'s check', function () {
+    actingAs(new CheckUser);
+
+    expect(Gate::allows('create', Announcement::class))->toBeTrue();
 });
 
 it('answers a guest at the public route', function () {
