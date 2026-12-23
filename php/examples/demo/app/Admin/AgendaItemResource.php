@@ -5,21 +5,39 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Models\AgendaItem;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
+use Halogen\HasNavigationBadge;
 use Halogen\Resource;
+use Halogen\Schema\Color;
+use Halogen\Schema\Icon;
+use Halogen\Schema\NavigationBadge;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
-/** @extends \Halogen\Resource<AgendaItem> */
-final class AgendaItemResource extends Resource
+/**
+ * The slots of a meetup's programme, which its Agenda page lists under it. The meetup's form writes the same slots in order.
+ *
+ * @extends \Halogen\Resource<AgendaItem>
+ */
+final class AgendaItemResource extends Resource implements HasNavigationBadge
 {
     protected string $model = AgendaItem::class;
+
+    public function parentRelationship(Columns $item): Relation
+    {
+        return $item->meetup;
+    }
 
     public function recordTitle(Columns $item): Column
     {
@@ -31,10 +49,22 @@ final class AgendaItemResource extends Resource
         return false;
     }
 
-    /** A slot opens from its meetup. */
-    public function hasNavigation(): bool
+    public function navigationLabel(): string
     {
-        return false;
+        return __('Agenda');
+    }
+
+    public function navigationIcon(): Icon
+    {
+        return Icon::ListOrdered;
+    }
+
+    /** The slots that no speaker has agreed to yet, which the editors chase before the programme goes to print. */
+    public function navigationBadge(): ?NavigationBadge
+    {
+        $unconfirmed = $this->scopedQuery()->where('confirmed', false)->count();
+
+        return $unconfirmed === 0 ? null : new NavigationBadge((string) $unconfirmed, color: Color::Warning);
     }
 
     public function form(Columns $item): Form
@@ -50,11 +80,15 @@ final class AgendaItemResource extends Resource
     public function table(Columns $item): Table
     {
         return Table::make([
+            TextColumn::make($item->position)->label('#'),
             TextColumn::make($item->title)->searchable(),
-            TextColumn::relationship($item->meetup->title)->label(__('Meetup')),
-            TextColumn::make($item->starts_at)->sortable(),
-            TextColumn::make($item->minutes),
+            TextColumn::make($item->starts_at)->time(),
+            TextColumn::make($item->minutes)->numeric(0),
             IconColumn::boolean($item->confirmed),
-        ]);
+        ])
+            ->defaultSort($item->position)
+            ->recordActions([ViewAction::make(), EditAction::make(), DeleteAction::make()])
+            // The editors clear the slots that fell through in one go, and the policy keeps each confirmed one.
+            ->toolbarActions([DeleteBulkAction::make()]);
     }
 }

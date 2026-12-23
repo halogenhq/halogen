@@ -310,7 +310,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::resource(AgendaItemResource::class)];
     }
 
     public function relationManagers(): array

@@ -200,4 +200,4 @@ it('finds a colleague to mention by name and by email', function () {
 it('opens the pages of each editor', function (string $page) {
     actAs(Role::Admin);
     get("/admin/forge/{$page}")->assertOk();
-})->with(['agenda-items', 'agenda-items/22/edit', 'issues/create', 'meetups/create', 'posts/create', 'comments/1/edit']);
+})->with(['meetups/7/agenda-items', 'meetups/7/agenda-items/22/edit', 'issues/create', 'meetups/create', 'posts/create', 'comments/1/edit']);
