@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\AgendaItemResource;
+use App\Admin\ArchivedPostResource;
 use App\Admin\CategoryResource;
 use App\Admin\CommentResource;
 use App\Admin\Desk;
@@ -48,6 +49,7 @@ final class AdminPanelProvider extends PanelProvider
             ->translations('vi', resource_path('messages/vi.json'))
             ->resources([
                 PostResource::class,
+                ArchivedPostResource::class,
                 CommentResource::class,
                 CategoryResource::class,
                 TagResource::class,

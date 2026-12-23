@@ -362,7 +362,7 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
     $groups = $page->inertiaProps('panel.navigation');
 
     expect(array_map(fn (array $group): array => [$group['label'], ...array_column($group['items'], 'label')], $groups))->toBe([
-        ['Newsroom', 'Posts', 'New post', 'Comments'],
+        ['Newsroom', 'Posts', 'Archived posts', 'New post', 'Comments'],
         ['Events', 'Meetups', 'Venues'],
         ['Audience', 'Subscribers', 'Issues'],
         ['Administration', 'Staff', 'Website', 'Analytics'],

@@ -65,6 +65,16 @@ final class User extends Authenticatable implements HasDefaultTenant, HasTenants
     }
 
     /**
+     * Those of their posts that readers got this quarter.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function postsThisQuarter(): HasMany
+    {
+        return $this->posts()->where('published', true)->whereBetween('published_at', [now()->startOfQuarter(), now()]);
+    }
+
+    /**
      * The posts that they review.
      *
      * @return HasMany<Post, $this>

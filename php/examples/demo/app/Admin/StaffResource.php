@@ -28,7 +28,9 @@ use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Lens;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -170,6 +172,23 @@ final class StaffResource extends Resource
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
         ]);
+    }
+
+    /** The editors thank the quarter's busiest writers at the newsroom's meeting. */
+    public function lenses(Columns $user): array
+    {
+        return [
+            Lens::make('top-writers')
+                ->label(__('Top writers'))
+                ->icon(Icon::Trophy)
+                ->table(fn (): Table => Table::make([
+                    ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
+                    TextColumn::make($user->name)->searchable(),
+                    TextColumn::make($user->role)->badge()->labels(Role::options()),
+                    TextColumn::count($user->postsThisQuarter)->label(__('Posts this quarter'))->numeric(0),
+                ])->defaultSortBy([Sort::count($user->postsThisQuarter)])->emptyStateHeading(__('No posts this quarter yet')))
+                ->queryUsing(fn (Builder $query) => $query->has('postsThisQuarter')),
+        ];
     }
 
     public function recordSubNavigation(): array

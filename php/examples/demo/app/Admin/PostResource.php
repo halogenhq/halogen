@@ -92,7 +92,7 @@ use Illuminate\Support\Facades\URL;
 use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Post> */
-final class PostResource extends Resource
+class PostResource extends Resource
 {
     use RefusesTakenSlug;
 
