@@ -175,7 +175,6 @@ export function unreachable(component: never): never {
     throw new Error(`Unhandled built-in component ${JSON.stringify(component)}`);
 }
 
-// A tab and a step have no place of their own in their parent's grid.
 // How many of an infolist's columns an entry without a `columnSpan` spans: a short fact one, so that facts pair up, and
 // what may be long all of them.
 export function entrySpan(component: EntryComponent): 1 | 'full' {
@@ -197,6 +196,7 @@ export function entrySpan(component: EntryComponent): 1 | 'full' {
     }
 }
 
+// A tab and a step have no place of their own in their parent's grid.
 export function placement(component: BuiltinComponent) {
     return component.component === 'Tab' || component.component === 'Step' ? {} : component;
 }

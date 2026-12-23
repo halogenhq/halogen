@@ -17,8 +17,8 @@ import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // A date picker's calendar: its month and year, each a choice of its own, with Previous and Next around them, worded in
-// the panel's language, and the registry's days, each a small control that grows to the coarse pointer's hit size. It sits in a date picker's
-// popup, whose root holds the calendar's state.
+// the panel's language, and the registry's days, each a small control that grows to the coarse pointer's hit size. It
+// sits in a date picker's popup, whose root holds the calendar's state.
 export function CalendarMonths({ className }: { className?: string }) {
     const t = useTranslator();
     const arrow = cn(

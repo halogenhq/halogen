@@ -34,9 +34,9 @@ export function preloadToasts(): void {
 
 // Shows a toast in the panel's `Toaster`: its icon in its color, its body, as text or as the HTML that the server
 // rendered from Markdown and sanitized, its actions, for its duration, tinted in its color, with the renderer's own
-// `button` beside them. A persistent toast stays until the user closes it, as a danger one without a duration does. Picking a link or the button closes it, and
-// so does a run of a record action that says so (`close`). A toast that offers to undo a run forgets the undo on the
-// server once it closes without the user picking Undo.
+// `button` beside them. A persistent toast stays until the user closes it, as a danger one without a duration does.
+// Picking a link or the button closes it, and so does a run of a record action that says so (`close`). A toast that
+// offers to undo a run forgets the undo on the server once it closes without the user picking Undo.
 //
 // A host's component shows its own toasts with it, such as `toast({ status: 'success', title: 'Rescheduled' })`. One
 // with the `id` of a toast that still shows takes its place, and so does a danger one that repeats its words.
