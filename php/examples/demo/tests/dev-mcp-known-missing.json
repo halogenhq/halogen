@@ -1,0 +1,200 @@
+{
+    "description": "What the development server of The Forge in PHP answers of conformance/dev-mcp/cases.json until a task of roadmap/phases/p78-php.md gives the rest. `case` is how the case's description starts. `replace` holds what takes the place of the case's values, by JSON pointer, where `$absent` is a part that the answer lacks. Without it, the whole case fails. A case that answers what every language does fails the suite until its entry goes.",
+    "missing": [
+        {
+            "case": "The staff's panel lists its resources",
+            "phase": "T78.48 and T78.50",
+            "replace": {
+                "/answer/panels/$contains/0/resources/$contains/0/aiAccess": "$absent",
+                "/answer/panels/$contains/0/resources/$contains/0/apiAccess": "$absent"
+            }
+        },
+        {
+            "case": "A post's declaration shows",
+            "phase": "T78.30 for the columns, and T78.50",
+            "replace": {
+                "/answer/schema/table/columns": [
+                    {
+                        "name": "id",
+                        "$etc": true
+                    },
+                    {
+                        "name": "title",
+                        "$etc": true
+                    },
+                    {
+                        "name": "slug",
+                        "$etc": true
+                    },
+                    {
+                        "name": "stage",
+                        "$etc": true
+                    },
+                    {
+                        "name": "user__name",
+                        "$etc": true
+                    },
+                    {
+                        "name": "published",
+                        "$etc": true
+                    },
+                    {
+                        "name": "published_at",
+                        "$etc": true
+                    },
+                    {
+                        "name": "expires_on",
+                        "$etc": true
+                    },
+                    {
+                        "name": "submitted_at",
+                        "$etc": true
+                    },
+                    {
+                        "name": "fee",
+                        "$etc": true
+                    },
+                    {
+                        "name": "comments_count",
+                        "$etc": true
+                    },
+                    {
+                        "name": "cover",
+                        "$etc": true
+                    },
+                    {
+                        "name": "created_at",
+                        "$etc": true
+                    }
+                ],
+                "/answer/abilities/$contains/6": {
+                    "component": "column",
+                    "name": "fee",
+                    "decides": "visible",
+                    "method": "PostPolicy::view_fee"
+                },
+                "/answer/jsonSchemas": "$absent"
+            }
+        },
+        {
+            "case": "An editor's list has no column",
+            "phase": "T78.30",
+            "replace": {
+                "/answer/schema/table/columns": [
+                    {
+                        "name": "id",
+                        "$etc": true
+                    },
+                    {
+                        "name": "title",
+                        "$etc": true
+                    },
+                    {
+                        "name": "slug",
+                        "$etc": true
+                    },
+                    {
+                        "name": "stage",
+                        "$etc": true
+                    },
+                    {
+                        "name": "user__name",
+                        "$etc": true
+                    },
+                    {
+                        "name": "published",
+                        "$etc": true
+                    },
+                    {
+                        "name": "published_at",
+                        "$etc": true
+                    },
+                    {
+                        "name": "expires_on",
+                        "$etc": true
+                    },
+                    {
+                        "name": "submitted_at",
+                        "$etc": true
+                    },
+                    {
+                        "name": "comments_count",
+                        "$etc": true
+                    },
+                    {
+                        "name": "cover",
+                        "$etc": true
+                    },
+                    {
+                        "name": "created_at",
+                        "$etc": true
+                    }
+                ]
+            }
+        },
+        {
+            "case": "An admin's list has it",
+            "phase": "T78.30",
+            "replace": {
+                "/answer/schema/table/columns": [
+                    {
+                        "name": "id",
+                        "$etc": true
+                    },
+                    {
+                        "name": "title",
+                        "$etc": true
+                    },
+                    {
+                        "name": "slug",
+                        "$etc": true
+                    },
+                    {
+                        "name": "stage",
+                        "$etc": true
+                    },
+                    {
+                        "name": "user__name",
+                        "$etc": true
+                    },
+                    {
+                        "name": "published",
+                        "$etc": true
+                    },
+                    {
+                        "name": "published_at",
+                        "$etc": true
+                    },
+                    {
+                        "name": "expires_on",
+                        "$etc": true
+                    },
+                    {
+                        "name": "submitted_at",
+                        "$etc": true
+                    },
+                    {
+                        "name": "fee",
+                        "$etc": true
+                    },
+                    {
+                        "name": "comments_count",
+                        "$etc": true
+                    },
+                    {
+                        "name": "cover",
+                        "$etc": true
+                    },
+                    {
+                        "name": "created_at",
+                        "$etc": true
+                    }
+                ]
+            }
+        },
+        {
+            "case": "The doctor finds nothing wrong",
+            "phase": "T78.27"
+        }
+    ]
+}
