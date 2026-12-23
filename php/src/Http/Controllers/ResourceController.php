@@ -12,6 +12,7 @@ use Halogen\Action\BoundActions;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
 use Halogen\ActivityLog\ActivityReader;
+use Halogen\Ai\AccountAccess;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\Discussions\DiscussionProp;
@@ -25,6 +26,7 @@ use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\ListViews;
+use Halogen\Http\MemberRecord;
 use Halogen\Http\OptionalMerge;
 use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
@@ -46,10 +48,12 @@ use Halogen\Http\StaleRecord;
 use Halogen\Http\SubNavigation;
 use Halogen\Http\ViewedRecord;
 use Halogen\Icons\IconDrawings;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagerTables;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
+use Halogen\Schema\AiAccessState;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
@@ -72,6 +76,8 @@ use Halogen\Table\Tab;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -231,7 +237,7 @@ final readonly class ResourceController
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->createdUrl($this->resource, $record));
     }
 
-    public function show(Request $request, string $record): InertiaResponse
+    public function show(Request $request, string $record, PanelDefinition $panel, Container $container): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
@@ -240,6 +246,10 @@ final readonly class ResourceController
             ...$this->viewProps($request, $found),
             ...(Reload::asks($request, PageComponent::ResourcesView, 'hasActivity', 'activity', 'activityUrl') ? $this->activity->props($request, $this->resource, $found) : []),
             'canView' => true,
+            // Null for a viewer who may not end the user's access.
+            ...($found instanceof Authenticatable && $panel->programs->keepAccess() && MemberRecord::isOf($this->resource, $panel) ? ['aiAccess' => fn (): ?AiAccessState => $this->access->allows($this->resource, MemberRecord::ABILITY, $found)
+                ? $container->make(AccountAccess::class)->ofRecord($found, url($this->url('show', $found)))
+                : null] : []),
         ]);
     }
 

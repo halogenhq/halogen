@@ -67,6 +67,25 @@ final readonly class ActionQueue
      */
     public function start(Resource $resource, BoundAction $action, array $keys, #[SensitiveParameter] array $sent, array $versions = []): void
     {
+        $catalog = Catalog::current();
+        $label = ['label' => $action->label()];
+        ($this->dispatch($resource, $action, $keys, $sent, $versions) === null
+            ? Notification::make($catalog->message('actions.queued.overlapping', $label))->status(Status::Warning)
+            : Notification::make($catalog->message('actions.queued.started', $label))->body($catalog->message('actions.queued.started_body')))->send();
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $keys
+     * @param  array<mixed>  $sent
+     * @param  array<string>  $versions
+     * @param  bool  $isOfProgram  Whether a program asks for the run's status later.
+     * @return ActionRun|null Null where the action runs already, and runs once at a time.
+     *
+     * @throws ValidationException
+     */
+    public function dispatch(Resource $resource, BoundAction $action, array $keys, #[SensitiveParameter] array $sent, array $versions = [], bool $isOfProgram = false): ?ActionRun
+    {
         $form = $this->app->make(ActionForm::class);
         // The job reads it again, without the current password, which only the user can give.
         $form->input($resource, $action, $sent);
@@ -88,9 +107,12 @@ final readonly class ActionQueue
             $own->isExclusive ?? false,
         );
         if ($run->isExclusive && ! Cache::lock($run->lock(), ActionRun::LIFETIME, $run->id)->get()) {
-            Notification::make(Catalog::current()->message('actions.queued.overlapping', ['label' => $run->label]))->status(Status::Warning)->send();
-
-            return;
+            return null;
+        }
+        $programs = $this->app->make(ProgramRuns::class);
+        if ($isOfProgram) {
+            // Before the queue has it: the `sync` connection runs it at once.
+            $programs->keep($run, $resource->slug(), $action->name, $keys);
         }
         $chunks = $keys === [] ? [[]] : array_chunk($keys, $run->chunkSize);
         $jobs = array_map(fn (array $part, int $chunk): RunAction => new RunAction(
@@ -113,8 +135,10 @@ final readonly class ActionQueue
 
             throw $failure;
         }
+        $programs->follow($run, $dispatched->id);
         $this->app->make(UserRuns::class)->follow($run->id, $dispatched->id, $run->label, $run->records);
-        Notification::make(Catalog::current()->message('actions.queued.started', ['label' => $run->label]))->body(Catalog::current()->message('actions.queued.started_body'))->send();
+
+        return $run;
     }
 
     /**
@@ -135,7 +159,7 @@ final readonly class ActionQueue
                 }
                 $run->kind === ActionKind::Bulk
                     ? $this->onSelection($run, $resource, $keys, $versions, $input, $kept)
-                    : $kept->finish(null, $this->once($run, $resource, $keys[0] ?? null, $versions, $input));
+                    : $this->once($run, $resource, $keys[0] ?? null, $versions, $input, $kept);
             });
         } catch (Throwable $failure) {
             $isRefusal = array_any([AuthorizationException::class, ValidationException::class, ModelNotFoundException::class, HttpExceptionInterface::class], fn (string $class): bool => $failure instanceof $class);
@@ -151,7 +175,9 @@ final readonly class ActionQueue
         $this->release($run);
         try {
             $this->session->asUser($run->origin, function (Authenticatable $user) use ($run, $isCancelled): void {
-                Notifications::sendNow($user, new StoredNotification($this->outcome($run, $isCancelled)));
+                $gathered = $this->gathered($run, $isCancelled);
+                $this->app->make(ProgramRuns::class)->finish($run, $gathered, $isCancelled);
+                Notifications::sendNow($user, new StoredNotification($this->outcome($run, $gathered, $isCancelled)));
             });
         } catch (AuthorizationException) {
             // The user is gone.
@@ -183,39 +209,48 @@ final readonly class ActionQueue
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string>  $versions
      * @param  array<mixed>  $input
-     * @return array<string, mixed>|null
      */
-    private function once(ActionRun $run, Resource $resource, ?string $key, array $versions, #[SensitiveParameter] array $input): ?array
+    private function once(ActionRun $run, Resource $resource, ?string $key, array $versions, #[SensitiveParameter] array $input, ChunkOutcome $kept): void
     {
         $actions = $this->app->make(ResourceActions::class);
         $runner = $this->app->make(ActionRunner::class);
         $form = $this->app->make(ActionForm::class);
+        $outcome = new BulkOutcome($run->label);
         try {
             if ($key === null) {
                 $action = $actions->onResource($resource, $run->action);
                 $this->app->make(ResourceAccess::class)->authorizeAction($resource, $action, null);
+                $kept->finish($outcome, $runner->onResource($resource, $action, $form->withoutPassword($resource, $action, $input))?->notification?->toArray());
 
-                return $runner->onResource($resource, $action, $form->withoutPassword($resource, $action, $input))?->notification?->toArray();
+                return;
             }
             $action = $actions->onRecord($resource, $run->action);
             $record = RecordQuery::ofRoute($resource, $key)->firstOrFail();
             // What a refused input says of the record is for whoever may run the action.
             $this->app->make(ResourceAccess::class)->authorizeAction($resource, $action, $record);
-
-            return $runner->onRecord($resource, $action, $record, $form->withoutPassword($resource, $action, $input), $versions[$key] ?? null)?->notification?->toArray();
+            $result = $runner->onRecord($resource, $action, $record, $form->withoutPassword($resource, $action, $input), $versions[$key] ?? null);
+            $outcome->succeed($key, null);
+            $kept->finish($outcome, $result?->notification?->toArray());
         } catch (Throwable $failure) {
             $reason = $failure instanceof ModelNotFoundException ? Catalog::current()->message('resources.missing') : ActionRunner::reason($failure);
 
-            return $reason === null ? throw $failure : Notification::make($reason === '' ? Catalog::current()->message($failure instanceof HttpExceptionInterface && $failure->getStatusCode() === 404 ? 'errors.not_found' : 'errors.forbidden') : $reason)->status(Status::Danger)->toArray();
+            if ($reason === null) {
+                throw $failure;
+            }
+            if ($reason === '') {
+                $reason = Catalog::current()->message($failure instanceof HttpExceptionInterface && $failure->getStatusCode() === 404 ? 'errors.not_found' : 'errors.forbidden');
+            }
+            if ($key !== null) {
+                $outcome->leave(Outcome::Rejected, $key, reason: $reason);
+            }
+            $kept->finish($outcome, Notification::make($reason)->status(Status::Danger)->toArray());
         }
     }
 
     /** @return array<string, mixed> What the bell says of the run, in the words of the request that started it. */
-    private function outcome(ActionRun $run, bool $isCancelled): array
+    private function outcome(ActionRun $run, BulkOutcome $gathered, bool $isCancelled): array
     {
         $catalog = Catalog::current();
-        $notRun = $catalog->message($isCancelled ? 'actions.queued.cancelled' : 'actions.queued.not_run');
-        $outOfTime = $catalog->message('actions.queued.out_of_time');
         if ($run->kind !== ActionKind::Bulk) {
             $kept = ChunkOutcome::of($run, 0)->read();
             if ($kept !== null && $kept['isOver'] && ! $kept['hasFailed']) {
@@ -224,17 +259,32 @@ final readonly class ActionQueue
             $toast = Notification::make($catalog->message('actions.queued.not_finished', ['label' => $run->label]))->status(Status::Danger);
 
             return (match (true) {
-                $kept === null => $toast->body($notRun),
+                $kept === null => $toast->body(self::notRun($isCancelled)),
                 $kept['hasFailed'] => $toast,
-                default => $toast->body($outOfTime),
+                default => $toast->body($catalog->message('actions.queued.out_of_time')),
             })->toArray();
         }
+        for ($chunk = 0; $chunk < $run->chunks(); $chunk++) {
+            $toast = ChunkOutcome::of($run, $chunk)->read()['toast'] ?? null;
+            if ($toast !== null) {
+                return $toast;
+            }
+        }
+
+        return $gathered->toast()->toArray();
+    }
+
+    private static function notRun(bool $isCancelled): string
+    {
+        return Catalog::current()->message($isCancelled ? 'actions.queued.cancelled' : 'actions.queued.not_run');
+    }
+
+    /** What the run did with each record. One that no job told of has no key. */
+    private function gathered(ActionRun $run, bool $isCancelled): BulkOutcome
+    {
         $outcome = new BulkOutcome($run->label, $run->successTitle, $run->failureTitle);
         for ($chunk = 0; $chunk < $run->chunks(); $chunk++) {
             $kept = ChunkOutcome::of($run, $chunk)->read();
-            if (isset($kept['toast'])) {
-                return $kept['toast'];
-            }
             if ($kept !== null && $kept['outcomes'] !== null) {
                 $outcome->add($kept['outcomes']);
             }
@@ -242,21 +292,22 @@ final readonly class ActionQueue
             $left = $run->recordsOf($chunk) - count($ran['succeeded']) - count($ran['left']);
             // Those that ran as the worker stopped: one record, or all of them where one transaction held them.
             $stopped = match (true) {
+                $run->kind !== ActionKind::Bulk && ($kept['hasFailed'] ?? false) => $left,
                 $kept === null, $kept['hasFailed'] => 0,
                 $kept['isTogether'] => $left,
                 default => $kept['running'] === null ? 0 : 1,
             };
             $reason = match (true) {
-                $kept === null => $notRun,
+                $kept === null => self::notRun($isCancelled),
                 $kept['hasFailed'] => null,
-                default => $outOfTime,
+                default => Catalog::current()->message('actions.queued.out_of_time'),
             };
             for ($record = 0; $record < $left; $record++) {
                 $outcome->leave($record < $stopped ? Outcome::Failed : Outcome::NotAttempted, '', reason: $reason);
             }
         }
 
-        return $outcome->toast()->toArray();
+        return $outcome;
     }
 
     private function release(ActionRun $run): void

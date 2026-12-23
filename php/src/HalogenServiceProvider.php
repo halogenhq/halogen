@@ -8,6 +8,8 @@ use Halogen\Accounts\AccountThrottle;
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
 use Halogen\ActivityLog\LogSecurityEvents;
+use Halogen\Ai\OAuth\OAuthLimits;
+use Halogen\Api\ApiLimits;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\CacheCommand;
@@ -21,6 +23,7 @@ use Halogen\Console\IconSetMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\McpCommand;
+use Halogen\Console\OpenApiCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PluginMakeCommand;
 use Halogen\Console\PruneCommand;
@@ -66,6 +69,12 @@ final class HalogenServiceProvider extends ServiceProvider
         $this->loadViewsFrom(dirname(__DIR__).'/resources/views', 'halogen');
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
+        RateLimiter::for(ApiLimits::OF_NETWORK, ApiLimits::ofNetwork(...));
+        RateLimiter::for(ApiLimits::OF_METADATA, ApiLimits::ofMetadata(...));
+        RateLimiter::for(ApiLimits::OF_USER, ApiLimits::ofUser(...));
+        RateLimiter::for(ApiLimits::OF_SEARCH, ApiLimits::ofSearch(...));
+        RateLimiter::for(OAuthLimits::OF_TOKENS, OAuthLimits::ofTokens(...));
+        RateLimiter::for(OAuthLimits::OF_REGISTRATIONS, OAuthLimits::ofRegistrations(...));
         RateLimiter::for(CspReportController::LIMITER, CspReportController::limit(...));
         Event::listen(Login::class, RecentLogin::class);
         Event::listen(ContextHydrated::class, [CarriedPanel::class, 'handle']);
@@ -77,9 +86,10 @@ final class HalogenServiceProvider extends ServiceProvider
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, CacheCommand::class, ClearCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, DoctorCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, OpenApiCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->optimizes('halogen:cache', 'halogen:clear', 'halogen');
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
+            $this->publishesMigrations([dirname(__DIR__).'/database/ai' => $this->app->databasePath('migrations')], 'halogen-ai-migrations');
             foreach (['halogen-migrations' => '2026_12_23_000000_create_halogen_import_rows_table', 'halogen-activity-log-migrations' => '2026_12_23_000000_create_halogen_activity_log_table', 'halogen-discussions-migrations' => '2026_12_23_000000_create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => '2026_12_23_000000_create_halogen_collaboration_drafts_table', 'halogen-saved-views-migrations' => '2026_01_01_000000_create_saved_views_table'] as $tag => $migration) {
                 $file = "migrations/{$migration}.php";
                 $this->publishesMigrations([dirname(__DIR__)."/database/{$file}" => $this->app->databasePath($file)], $tag);

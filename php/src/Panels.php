@@ -54,6 +54,6 @@ final class Panels
 
     public function renderer(string $id): ?RendererBundle
     {
-        return array_find($this->panels, fn (PanelDefinition $panel): bool => $panel->renderer->id === $id)?->renderer;
+        return array_find($this->panels, fn (PanelDefinition $panel): bool => $panel->renderer?->id === $id)?->renderer;
     }
 }

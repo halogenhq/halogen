@@ -8,6 +8,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Conditions;
+use Halogen\Events\Origin;
 use Halogen\Form\Field;
 use Halogen\Form\Layout;
 use Halogen\Http\Catalog;
@@ -26,6 +27,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityChange;
 use Halogen\Schema\ActivityEntry;
 use Halogen\Schema\ActivityKind;
+use Halogen\Schema\ActivityOrigin;
 use Halogen\Schema\ActivityPage;
 use Halogen\Schema\ActivityRestoredFrom;
 use Halogen\Support\Name;
@@ -161,6 +163,8 @@ final readonly class ActivityReader
         $isSecurity = $event?->kind() === ActivityKind::Security;
         $actor = $users[$entry->user_id ?? ''] ?? null;
 
+        $origin = Origin::from($entry->origin);
+
         return new ActivityEntry(
             changes: $isSecurity ? self::details($entry) : $changes,
             createdAt: $entry->created_at->toIso8601ZuluString(),
@@ -170,6 +174,7 @@ final readonly class ActivityReader
             label: $event === null ? $this->ran($entry->event, $projection->actions[$entry->event] ?? null) : Catalog::current()->message("activity.event.{$event->value}"),
             actor: $actor === null ? Absent::Property : $this->shared->user($actor),
             batchSize: $event === null && $entry->batch !== null ? $sizes[$entry->batch] ?? 1 : Absent::Property,
+            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client),
             recordKey: $entry->record_key ?? Absent::Property,
             recordUrl: $recordUrl ?? Absent::Property,
             resource: $entry->resource ?? Absent::Property,

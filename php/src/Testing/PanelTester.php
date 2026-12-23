@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use PHPUnit\Framework\Assert;
+use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Sends the requests of the panel's pages as the browser does, as the user whom `actingAs()` names. */
@@ -46,6 +47,12 @@ final readonly class PanelTester
         $found = PanelResources::build($this->panel, app())[$resource] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource {$resource}.");
 
         return new ResourceTester($this, $found);
+    }
+
+    /** An AI client that connects to the panel's MCP server with the token, which `AccessTokens::create()` makes. */
+    public function mcp(#[SensitiveParameter] string $token): McpTester
+    {
+        return new McpTester($this->send, $this->url('mcp'), $token);
     }
 
     /** A page by its path under the panel, and under the tenant where it has one. */

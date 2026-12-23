@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
+use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
@@ -13,6 +14,7 @@ use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
+use App\Admin\DeliveryResource;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
 use App\Admin\IssueTranslations;
@@ -34,10 +36,13 @@ use Halogen\Accounts\EmailAuthentication;
 use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\SocialProvider;
 use Halogen\ActivityLog\ActivityLog;
+use Halogen\Ai\OAuthServer;
+use Halogen\Api\Api;
 use Halogen\AssetModule;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
+use Halogen\Mcp\Mcp;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
@@ -115,6 +120,7 @@ final class AdminPanelProvider extends PanelProvider
                 VenueResource::class,
                 SubscriberResource::class,
                 IssueResource::class,
+                DeliveryResource::class,
                 StaffResource::class,
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
@@ -122,6 +128,11 @@ final class AdminPanelProvider extends PanelProvider
             ->errorNotification(413, 'Too large to save', 'Images must be under 16 MB: export a smaller one and try again.')
             // Browsers keep no copy of a logged-in user's pages.
             ->authMiddleware(['cache.headers:private;no_store'])
+            ->accessTokens()
+            // A script on a colleague's machine has no metadata document.
+            ->oauth(OAuthServer::make()->dynamicClientRegistration())
+            ->api(Api::make())
+            ->mcp(Mcp::make()->action(PurgeCache::class))
             ->databaseNotifications()
             ->savedViews()
             // A writer's abandoned drafts keep their photos for a day.

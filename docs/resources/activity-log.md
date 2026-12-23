@@ -43,24 +43,8 @@ If someone takes over an account, they often change its password or add a passke
 | Undid an email address change | Someone opens the link that the old address got. | |
 | Started acting as another user, Stopped acting as another user | An admin [acts as a colleague](../users/impersonation.md). The entry is the admin's. | The colleague's ID |
 | An account was deleted | A user deletes their own account. | The account's ID |
-
-:::rust
-The log also covers what a user lets a script or an AI client do:
-
-| Entry | Written when | Also holds |
-|---|---|---|
 | Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. | The token's name, and its scopes or whose it was |
 | Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. | The client's name and ID, and its scopes or whose it was |
-:::
-
-:::go
-The log also covers what a user lets a script or an AI client do:
-
-| Entry | Written when | Also holds |
-|---|---|---|
-| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. | The token's name, and its scopes or whose it was |
-| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. | The client's name and ID, and its scopes or whose it was |
-:::
 
 No entry holds a password, a code, a token or another secret.
 
@@ -292,7 +276,7 @@ An entry has more than the change itself, which helps if you read the table your
 |---|---|
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
 | Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
-| :rust[Origin]:go[Origin]:php[Restored from] | :rust[Whether the change came from the panel, the API, the assistant or an MCP client.]:go[Whether the change came from the panel, the API, the assistant or an MCP client.]:php[The entry whose values a restore put back.] |
+| Origin | :rust[Whether the change came from the panel, the API, the assistant or an MCP client.]:go[Whether the change came from the panel, the API, the assistant or an MCP client.]:php[Whether the change came from the panel, the API or an MCP client.] |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
 | Changes | Each field with its value before and after. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |

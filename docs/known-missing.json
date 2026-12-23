@@ -1,17 +1,10 @@
 {
   "description": "What a language's docs leave out until its implementation has it. An entry names the language, the page by its slug and the roadmap task that writes it. With `section`, one heading of the page waits, named by its anchor. Remove each entry when its text lands. A language without a release has no upgrade guides, which this list leaves out.",
   "missing": [
-    { "language": "php", "page": "actions/modals", "section": "marking-an-action-as-destructive", "task": "T78.52" },
     { "language": "php", "page": "actions/results-and-undo", "section": "reporting-changes-outside-the-record", "task": "T78.45" },
-    { "language": "php", "page": "actions/results-and-undo", "section": "returning-data", "task": "T78.52" },
-    { "language": "php", "page": "ai-and-api/access-tokens", "task": "T78.52" },
     { "language": "php", "page": "ai-and-api/assistant", "task": "T78.52" },
     { "language": "php", "page": "ai-and-api/assistant-screens", "task": "T78.52" },
-    { "language": "php", "page": "ai-and-api/http-api", "task": "T78.52" },
-    { "language": "php", "page": "ai-and-api/index", "task": "T78.52" },
-    { "language": "php", "page": "ai-and-api/mcp-server", "task": "T78.52" },
-    { "language": "php", "page": "ai-and-api/oauth", "task": "T78.52" },
-    { "language": "php", "page": "ai-and-api/resource-access", "task": "T78.52" },
+    { "language": "php", "page": "ai-and-api/index", "section": "introduction", "task": "T78.52" },
     { "language": "php", "page": "customization/custom-components", "section": "storing-a-value-in-another-table", "task": "T78.42" },
     { "language": "php", "page": "customization/custom-components", "section": "values-in-another-table", "task": "T78.42" },
     { "language": "php", "page": "customization/custom-elements", "task": "T78.44" },
@@ -21,7 +14,6 @@
     { "language": "php", "page": "getting-started/index", "task": "T78.44" },
     { "language": "php", "page": "infolists/text-entry", "section": "loading-a-value-from-another-service", "task": "T78.32" },
     { "language": "php", "page": "panels/custom-pages", "section": "leading-to-another-page-after-a-save", "task": "T78.32" },
-    { "language": "php", "page": "panels/index", "section": "serving-a-panel-without-pages", "task": "T78.52" },
     { "language": "php", "page": "panels/languages", "section": "finding-what-is-missing", "task": "T78.28" },
     { "language": "php", "page": "plugins/build-a-plugin", "task": "T78.47" },
     { "language": "php", "page": "plugins/publish-a-plugin", "section": "checking-new-releases-of-halogen", "task": "T78.47" },
@@ -29,7 +21,6 @@
     { "language": "php", "page": "production/performance", "section": "searching-through-an-index", "task": "T78.32" },
     { "language": "php", "page": "production/performance", "section": "showing-the-page-before-its-records", "task": "T78.32" },
     { "language": "php", "page": "production/performance", "section": "server-rendering", "task": "T78.44" },
-    { "language": "php", "page": "production/security", "section": "limiting-access-tokens", "task": "T78.52" },
     { "language": "php", "page": "production/security", "section": "limiting-the-assistant", "task": "T78.52" },
     { "language": "php", "page": "prologue/contributing", "task": "T78.44" },
     { "language": "php", "page": "prologue/project-status", "task": "T78.44" },
@@ -41,8 +32,6 @@
     { "language": "php", "page": "reference/configuration", "section": "ai-apps-for-a-whole-company", "task": "T78.52" },
     { "language": "php", "page": "reference/databases", "section": "searching-with-an-index", "task": "T78.32" },
     { "language": "php", "page": "reference/error-messages", "task": "T78.44" },
-    { "language": "php", "page": "reference/events", "section": "reading-the-origin", "task": "T78.52" },
-    { "language": "php", "page": "reference/events", "section": "token-and-ai-app-events", "task": "T78.52" },
     { "language": "php", "page": "reference/filament-map", "task": "T78.44" },
     { "language": "php", "page": "reference/glossary", "task": "T78.44" },
     { "language": "php", "page": "reference/method-names", "task": "T78.44" },
@@ -95,8 +84,6 @@
     { "language": "php", "page": "tables/text-column", "section": "showing-formatted-text", "task": "T78.32" },
     { "language": "php", "page": "tables/text-column", "section": "sorting-codes", "task": "T78.32" },
     { "language": "php", "page": "testing/plugins-and-apis", "section": "assistant", "task": "T78.52" },
-    { "language": "php", "page": "testing/plugins-and-apis", "section": "http-api", "task": "T78.52" },
-    { "language": "php", "page": "testing/plugins-and-apis", "section": "mcp", "task": "T78.52" },
     { "language": "php", "page": "testing/plugins-and-apis", "section": "replacing-a-service", "task": "T78.47" },
     { "language": "php", "page": "testing/plugins-and-apis", "section": "testing-records-of-your-own", "task": "T78.40" },
     { "language": "php", "page": "testing/resources", "section": "testing-an-editable-column", "task": "T78.32" },
@@ -108,7 +95,6 @@
     { "language": "php", "page": "users/authorization", "section": "guest-access", "task": "T78.32" },
     { "language": "php", "page": "users/authorization", "section": "list-the-abilities-that-the-panel-checks", "task": "T78.42" },
     { "language": "php", "page": "users/policies", "section": "letting-guests-read", "task": "T78.32" },
-    { "language": "php", "page": "users/policies", "section": "revoking-a-colleagues-ai-access", "task": "T78.52" },
-    { "language": "php", "page": "users/tenancy", "section": "from-another-service", "task": "T78.39" }
+    { "language": "php", "page": "users/tenancy", "section": "from-another-service", "task": "T78.40" }
   ]
 }

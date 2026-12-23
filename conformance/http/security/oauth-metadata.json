@@ -7,6 +7,10 @@
             "response": {
                 "status": 200,
                 "headers": { "cache-control": "public, max-age=3600", "set-cookie": null },
+                "php": {
+                    "replace": { "/headers/cache-control": "max-age=3600, public" },
+                    "note": "Symfony writes the directives in alphabetical order."
+                },
                 "json": {
                     "resource": "http://localhost/admin/mcp",
                     "authorization_servers": ["http://localhost/admin"],
@@ -21,6 +25,10 @@
             "response": {
                 "status": 200,
                 "headers": { "cache-control": "public, max-age=3600", "set-cookie": null },
+                "php": {
+                    "replace": { "/headers/cache-control": "max-age=3600, public" },
+                    "note": "Symfony writes the directives in alphabetical order."
+                },
                 "json": {
                     "resource": "http://localhost/admin/forge/mcp",
                     "authorization_servers": ["http://localhost/admin"],
@@ -33,6 +41,10 @@
             "response": {
                 "status": 200,
                 "headers": { "cache-control": "public, max-age=3600", "set-cookie": null },
+                "php": {
+                    "replace": { "/headers/cache-control": "max-age=3600, public" },
+                    "note": "Symfony writes the directives in alphabetical order."
+                },
                 "json": {
                     "issuer": "http://localhost/admin",
                     "authorization_endpoint": "http://localhost/admin/oauth/authorize",
@@ -56,6 +68,10 @@
             "response": {
                 "status": 200,
                 "headers": { "cache-control": "public, max-age=3600", "set-cookie": null },
+                "php": {
+                    "replace": { "/headers/cache-control": "max-age=3600, public" },
+                    "note": "Symfony writes the directives in alphabetical order."
+                },
                 "json": { "resource": "http://localhost/write/forge/mcp", "authorization_servers": [], "$etc": true }
             }
         },

@@ -1,6 +1,6 @@
 {
     "description": "The HTTP cases that Shop in PHP doesn't pass yet, each with the task of roadmap/phases/p78-php.md that gives what it asks for. A case that passes fails the suite until it leaves this list.",
     "missing": [
-        { "case": "samples/related-value", "phase": "T78.49" }
+        { "case": "samples/related-value", "phase": "T78.42" }
     ]
 }

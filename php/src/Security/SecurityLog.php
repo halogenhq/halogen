@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Security;
 
+use Halogen\Events\AccessTokenCreated;
+use Halogen\Events\AccessTokenRevoked;
 use Halogen\Events\AccountDeleted;
+use Halogen\Events\AiClientAuthorized;
+use Halogen\Events\AiClientRevoked;
+use Halogen\Events\AiGrantRefused;
+use Halogen\Events\AiScopeElevated;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Events\EmailChanged;
 use Halogen\Events\EmailChangeRequested;
@@ -46,6 +52,7 @@ final readonly class SecurityLog
     /** @var list<class-string> */
     public const array EVENTS = [
         Failed::class, Lockout::class, Login::class, Logout::class, PasswordReset::class, PasswordResetLinkSent::class,
+        AccessTokenCreated::class, AccessTokenRevoked::class, AiClientAuthorized::class, AiClientRevoked::class, AiGrantRefused::class, AiScopeElevated::class,
         AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
         ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
         PasswordChanged::class, PasswordConfirmationFailed::class, PasswordConfirmed::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class, SecondFactorFailed::class,
@@ -71,6 +78,12 @@ final readonly class SecurityLog
             $event instanceof EmailChangeReverted => $this->log->warning('Panel email change reverted', get_object_vars($event)),
             $event instanceof ImpersonationStarted => $this->log->warning('Panel impersonation started', get_object_vars($event)),
             $event instanceof ImpersonationStopped => $this->log->info('Panel impersonation stopped', get_object_vars($event)),
+            $event instanceof AccessTokenCreated => $this->log->info('Panel access token created', get_object_vars($event)),
+            $event instanceof AccessTokenRevoked => $this->log->info('Panel access token revoked', get_object_vars($event)),
+            $event instanceof AiClientAuthorized => $this->log->info('Panel AI client authorized', get_object_vars($event)),
+            $event instanceof AiClientRevoked => $this->log->info('Panel AI client revoked', get_object_vars($event)),
+            $event instanceof AiScopeElevated => $this->log->info('Panel AI scope elevated', get_object_vars($event)),
+            $event instanceof AiGrantRefused => $this->log->warning('Panel AI grant refused', get_object_vars($event)),
             $event instanceof AccountDeleted => $this->log->info('Panel account deleted', get_object_vars($event)),
             $this->app->bound(PanelDefinition::class) => $this->account($event, $this->app->make(PanelDefinition::class), $this->app->make(Request::class)),
             default => null,

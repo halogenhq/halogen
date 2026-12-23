@@ -7,6 +7,8 @@ namespace Halogen;
 use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\ActivityLog\ActivityLogSettings;
+use Halogen\Ai\ProgramSettings;
+use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\Look;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
@@ -38,13 +40,14 @@ final readonly class PanelDefinition
 {
     /**
      * @param  string  $path  Without slashes around it, and empty at the root.
-     * @param  class-string<Renderer>  $rendererClass
+     * @param  class-string<Renderer>|null  $rendererClass
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
      * @param  list<class-string<PanelPage>>  $pages
      * @param  list<AssetModule>  $assetModules
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
+     * @param  RendererBundle|null  $renderer  Null for a panel that only programs use.
      * @param  string  $filesDisk  Where an upload waits for its save.
      * @param  int  $exportsRetention  In days.
      * @param  (Closure(Request): ?string)|null  $localeUsing
@@ -57,8 +60,8 @@ final readonly class PanelDefinition
         public string $id,
         public string $path,
         public ?string $brandName,
-        public RendererBundle $renderer,
-        public string $rendererClass,
+        public ?RendererBundle $renderer,
+        public ?string $rendererClass,
         public string $guard,
         public string $access,
         public int $loginRateLimit,
@@ -90,6 +93,7 @@ final readonly class PanelDefinition
         public Serving $serving,
         public TenantSettings $tenancy,
         public LanguageSettings $languages,
+        public ProgramSettings $programs,
         public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,
@@ -119,6 +123,11 @@ final readonly class PanelDefinition
         }
 
         return $packages;
+    }
+
+    public function brand(): string
+    {
+        return $this->brandName ?? config()->string('app.name');
     }
 
     /** The host that the panel's own pages answer on, where not every host does. */
@@ -166,6 +175,28 @@ final readonly class PanelDefinition
         $home = route("halogen.{$this->id}.dashboard", ['tenant' => $this->tenancy->keyOf($tenant)], $isAbsolute || $this->tenancy->domain !== null);
 
         return $path === '' ? $home : rtrim($home, '/').'/'.ltrim($path, '/');
+    }
+
+    /** As the panel's clients know it, whichever host the request names. */
+    public function serverUrl(string $path = ''): string
+    {
+        return ServerAddress::url("{$this->path}/{$path}", $this->serving->domain);
+    }
+
+    /** As the clients of a tenant know it. */
+    public function tenantServerUrl(Model $tenant, string $path): string
+    {
+        $key = $this->tenancy->keyOf($tenant);
+
+        return $this->tenancy->domain === null
+            ? $this->serverUrl(ltrim($this->tenancy->path(rawurlencode($key)), '/')."/{$path}")
+            : ServerAddress::url("{$this->path}/{$path}", str_replace('{tenant}', $key, $this->tenancy->domain));
+    }
+
+    /** The host that the tenants' pages answer on, with `{tenant}` where each has its own. */
+    public function tenantHost(): ?string
+    {
+        return $this->tenancy->domain ?? $this->serving->domain;
     }
 
     /** @return class-string|null Null where the guard's provider names none. */

@@ -391,11 +391,13 @@ To run something :rust[once ]:go[once ]when your application starts, use the :ru
 
 ## Serving a panel without pages
 
-If only scripts and AI clients use the panel, you may turn off its pages using :rust[`without_ui`]:go[`WithoutUI`]. Turn on its [HTTP API](../ai-and-api/http-api.md), its [MCP server](../ai-and-api/mcp-server.md) or both:
+If only scripts and AI clients use the panel, you may turn off its pages using :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`]. Turn on its [HTTP API](../ai-and-api/http-api.md), its [MCP server](../ai-and-api/mcp-server.md) or both:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/7]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/integrations.go#integrations/http-api/7]{meta='title="admin/integrations.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/IntegrationsPanelProvider.php#integrations/http-api/7]{meta='title="app/Providers/IntegrationsPanelProvider.php"'}
 
 Such a panel can't have a renderer, pages, widgets or navigation. The application doesn't start if you add any.
 

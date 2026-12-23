@@ -93,7 +93,8 @@ it('orders the records through the save of the resource, as one batch of the log
         ->toBe([[2, 1, 'edited'], [1, 1, 'edited'], [3, 0, 'draft']])
         ->and(data_get(app(CourseResource::class), 'saves'))->toBe(2)
         ->and(array_column(writes(), 0))->toBe(['reorder', 'reorder'])
-        ->and(ActivityLogEntry::query()->distinct()->count('batch'))->toBe(1);
+        ->and(ActivityLogEntry::query()->distinct()->count('batch'))->toBe(1)
+        ->and(ActivityLogEntry::query()->whereNotNull('origin')->count())->toBe(0);
     Event::assertDispatchedTimes(RecordUpdated::class, 2);
 })->with('saves of the host');
 

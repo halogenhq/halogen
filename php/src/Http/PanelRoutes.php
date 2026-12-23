@@ -6,14 +6,21 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
+use Halogen\Ai\OAuth\ConsentController;
+use Halogen\Ai\OAuth\OAuthRoutes;
+use Halogen\Ai\OAuth\RefuseImpersonator;
+use Halogen\Api\ApiRoutes;
+use Halogen\Api\Middleware\RefuseOtherHosts;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Discussions\DiscussionAccess;
 use Halogen\FormPage;
+use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\ActivityController;
 use Halogen\Http\Controllers\ActivityRestoreController;
+use Halogen\Http\Controllers\AiClientController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
@@ -88,6 +95,7 @@ use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
 use Halogen\Http\Middleware\UseLocale;
 use Halogen\Http\Pages\OfRecord;
+use Halogen\Mcp\McpRoutes;
 use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
@@ -134,7 +142,7 @@ final readonly class PanelRoutes
 
     private const string PASSKEY_ENDPOINTS = 'halogen.passkey-endpoints';
 
-    public function __construct(private Router $router, private Container $container, private RelationManagers $managers) {}
+    public function __construct(private Router $router, private Container $container, private RelationManagers $managers, private ApiRoutes $api, private OAuthRoutes $oauth, private McpRoutes $mcp) {}
 
     public function group(PanelDefinition $panel): void
     {
@@ -143,6 +151,24 @@ final readonly class PanelRoutes
 
     public function register(PanelDefinition $panel): void
     {
+        // Where a tenant has its own host, that one answers the panel's files too.
+        $host = $panel->tenancy->domain === null ? $panel->serving->domain : null;
+        if ($panel->programs->api !== null) {
+            $this->on($panel->tenantHost(), fn () => $this->api->register($panel));
+        }
+        if ($panel->programs->mcp !== null) {
+            $this->mcp->register($panel);
+        }
+        if ($panel->programs->oauth !== null) {
+            $this->on($panel->host(), fn () => $this->oauth->register($panel));
+        }
+        if ($panel->hasReadinessRoute) {
+            $this->on($host, fn (Router $router) => $router->get("{$panel->path}/ready", ReadinessController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.ready")
+                ->middleware(ThrottleRequests::using('halogen.ready')));
+        }
+        if ($panel->renderer === null) {
+            return;
+        }
         // Outside the session, which neither the bundle nor the messages read.
         $this->router->get("vendor/halogen-{$panel->renderer->id}/{file}", BundleController::class)
             ->where('file', '.*')
@@ -153,8 +179,7 @@ final readonly class PanelRoutes
         if ($panel->look->theme !== null) {
             $this->router->get($panel->look->theme, ThemeController::class)->defaults('panel', $panel->id);
         }
-        // Each tenant's own host answers these too.
-        $this->on($panel->tenancy->domain === null ? $panel->serving->domain : null, function (Router $router) use ($panel): void {
+        $this->on($host, function (Router $router) use ($panel): void {
             $router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
             if ($panel->contentSecurityPolicy->reportsToPanel()) {
                 $router->post("{$panel->path}/csp-reports", CspReportController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.csp-reports")
@@ -163,10 +188,6 @@ final readonly class PanelRoutes
             if ($panel->look->hasManifest) {
                 // A browser asks for it without the user's cookies.
                 $router->get("{$panel->path}/manifest.webmanifest", ManifestController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.manifest");
-            }
-            if ($panel->hasReadinessRoute) {
-                $router->get("{$panel->path}/ready", ReadinessController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.ready")
-                    ->middleware(ThrottleRequests::using('halogen.ready'));
             }
             // Its URL is the permission, which the browser's viewers send without the page's headers.
             $router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
@@ -333,6 +354,12 @@ final readonly class PanelRoutes
 
     private function inside(Router $router, PanelDefinition $panel): void
     {
+        if ($panel->programs->oauth !== null) {
+            $router->middleware([RefuseOtherHosts::class, RefuseImpersonator::class])->group(function (Router $router): void {
+                $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
+                $router->post('oauth/authorize', [ConsentController::class, 'store'])->name('oauth.authorize.store');
+            });
+        }
         if ($panel->accounts->verifiesEmailChanges) {
             $router->get('email-change/verify', [EmailChangeController::class, 'verify'])->name('email-change.verify');
         }
@@ -379,6 +406,13 @@ final readonly class PanelRoutes
         if ($panel->accounts->profile !== null) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update')->withoutMiddleware(RequireTenantSubscription::class);
         }
+        if ($panel->programs->hasTokens) {
+            $router->post('access-tokens', [AccessTokenController::class, 'store'])->name('access-tokens.store')->withoutMiddleware(RequireTenantSubscription::class);
+            $router->delete('access-tokens/{token}', [AccessTokenController::class, 'destroy'])->name('access-tokens.destroy')->withoutMiddleware(RequireTenantSubscription::class);
+        }
+        if ($panel->programs->oauth !== null) {
+            $router->delete('ai-clients/{client}', [AiClientController::class, 'destroy'])->name('ai-clients.destroy')->withoutMiddleware(RequireTenantSubscription::class);
+        }
         $this->uploads($router, $panel, 'uploads');
         $resources = PanelResources::build($panel, $this->container);
         if (! array_any($resources, fn (Resource $resource): bool => $resource->path() === '')) {
@@ -391,6 +425,7 @@ final readonly class PanelRoutes
                 continue;
             }
             match (true) {
+                ! $resource->hasPages() => null,
                 $class === $panel->tenancy->registration => null,
                 in_array($class, $open, true) && $resource instanceof PageResource => $router->withoutMiddleware(RequireTenantSubscription::class)->group(fn (Router $router) => $this->page($router, $class, $resource, $panel)),
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
@@ -441,6 +476,12 @@ final readonly class PanelRoutes
         $parent = $resource->parentResource();
         if ($parent === null) {
             $this->records($router, $class, $resource, $resource->path(), $panel);
+            if (MemberRecord::isOf($resource, $panel)) {
+                self::name([
+                    ...($panel->programs->hasTokens ? ['access-tokens.destroy' => $router->delete("{$resource->path()}/{record}/access-tokens/{token}", [AccessTokenController::class, 'destroyOf'])] : []),
+                    ...($panel->programs->oauth === null ? [] : ['ai-clients.destroy' => $router->delete("{$resource->path()}/{record}/ai-clients/{client}", [AiClientController::class, 'destroyOf'])]),
+                ], $class, $resource);
+            }
 
             return;
         }

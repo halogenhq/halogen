@@ -138,6 +138,7 @@ The command also reports these:
 - The mailer is `log` or `array`, so nobody gets the panel's emails, such as a link to reset a password.
 - The scripts in `public/vendor` belong to another release. Run `php artisan vendor:publish --tag=halogen-assets --force`.
 - The panel keeps its [private files](queues-and-files.md#files) on a public disk.
+- The panel serves [AI apps](../ai-and-api/mcp-server.md) or [OAuth](../ai-and-api/oauth.md), and `APP_URL` has no `https`. Apps connect at that address alone.
 :::
 
 :::rust
@@ -146,7 +147,7 @@ In Rust, the command also reports a panel that uses `any_user`, since every user
 
 ### Tables of a feature
 
-Some features need tables of their own, such as [notifications](../panels/notifications.md), :rust[[saved views](../tables/tabs-and-saved-views.md#saved-views), the [activity log](../resources/activity-log.md)]:go[[saved views](../tables/tabs-and-saved-views.md#saved-views), the [activity log](../resources/activity-log.md)]:php[[editing together](../panels/collaboration.md)] or [imports](queues-and-files.md#preparing-for-imports). If you turned one on without its migration, the command names the missing table.
+Some features need tables of their own, such as [notifications](../panels/notifications.md), :rust[[saved views](../tables/tabs-and-saved-views.md#saved-views), the [activity log](../resources/activity-log.md)]:go[[saved views](../tables/tabs-and-saved-views.md#saved-views), the [activity log](../resources/activity-log.md)]:php[[editing together](../panels/collaboration.md), [access tokens](../ai-and-api/access-tokens.md), [OAuth](../ai-and-api/oauth.md)] or [imports](queues-and-files.md#preparing-for-imports). If you turned one on without its migration, the command names the missing table.
 
 :rust[It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.]:go[It also counts access tokens that belong to no panel. The [upgrade guide](../prologue/upgrade/0-5.md#token-panel) explains how to give them one.]
 

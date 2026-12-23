@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -15,7 +16,8 @@ use WeakMap;
 
 /**
  * What the gate and the billing provider answer. A page asks the same of a record for its row, its actions and its form, so
- * a request that only reads asks once. A write and a job ask each time, since what they change may change the answer.
+ * a request that only reads asks once, for each user and each tenant. A write and a job ask each time, since what they change
+ * may change the answer.
  *
  * @internal
  */
@@ -28,9 +30,10 @@ final class Answers
     /** @var WeakMap<Model, array<string, Response>> */
     private WeakMap $ofRecords;
 
-    private ?bool $isSubscribed = null;
+    /** @var array<string, bool> By tenant. */
+    private array $areSubscribed = [];
 
-    public function __construct(private readonly Gate $gate)
+    public function __construct(private readonly Gate $gate, private readonly CurrentTenant $tenant)
     {
         $this->ofRecords = new WeakMap;
     }
@@ -39,7 +42,7 @@ final class Answers
     {
         $this->kept = $isRead ? [] : null;
         $this->ofRecords = new WeakMap;
-        $this->isSubscribed = null;
+        $this->areSubscribed = [];
     }
 
     /**
@@ -49,7 +52,7 @@ final class Answers
      */
     public function isSubscribed(Closure $ask): bool
     {
-        return $this->kept === null ? $ask() : $this->isSubscribed ??= $ask();
+        return $this->kept === null ? $ask() : $this->areSubscribed[(string) json_encode($this->tenantKey(), JSON_THROW_ON_ERROR)] ??= $ask();
     }
 
     /** @param Model|class-string|array{} $subject */
@@ -60,8 +63,7 @@ final class Answers
             return $ask();
         }
         $asked = $user ?? Auth::user();
-        $id = $asked?->getAuthIdentifier();
-        $key = $ability.' '.($asked === null ? '' : $asked::class).' '.(is_scalar($id) ? $id : '');
+        $key = (string) json_encode([$ability, $asked === null ? null : [$asked::class, $asked->getAuthIdentifier()], $this->tenantKey()], JSON_THROW_ON_ERROR);
         if (! $subject instanceof Model) {
             return $this->kept["{$key} ".(is_string($subject) ? $subject : '')] ??= $ask();
         }
@@ -70,5 +72,13 @@ final class Answers
         $this->ofRecords[$subject] = $answers;
 
         return $answers[$key];
+    }
+
+    /** @return array{class-string, mixed}|null */
+    private function tenantKey(): ?array
+    {
+        $tenant = $this->tenant->get();
+
+        return $tenant === null ? null : [$tenant::class, $tenant->getKey()];
     }
 }

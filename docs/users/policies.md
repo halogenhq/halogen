@@ -121,7 +121,9 @@ If your users connect AI tools to the panel, an admin may see and revoke their [
 
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/team.go#users-and-access/policies/revoke-ai-access]{meta='title="admin/team.go"'}
 
-Both are on the user's View page. Without :rust[`revoke_ai_access`]:go[`RevokeAIAccess`], nobody sees those of another user.
+::include[../../php/examples/shop/docs/app/Policies/RevokesAiAccess.php#users-and-access/policies/revoke-ai-access]{meta='title="app/Policies/UserPolicy.php"'}
+
+Both are on the user's View page. Without :rust[`revoke_ai_access`]:go[`RevokeAIAccess`]:php[`revokeAiAccess`], nobody sees those of another user.
 
 ### Letting guests read
 
@@ -274,5 +276,5 @@ These depend on what the resource offers:
 | Sharing views | `share_views` | `ShareViews` |  | Nobody. |
 | Writing | `discuss` | `Discuss` | `discuss` | Users who may read may write. |
 | Moderating | `moderate_discussion` | `ModerateDiscussion` | `moderateDiscussion` | Nobody. |
-| AI access | `revoke_ai_access` | `RevokeAIAccess` |  | Nobody. |
+| AI access | `revoke_ai_access` | `RevokeAIAccess` | `revokeAiAccess` | Nobody. |
 | Guests | `view_any`, `view` | `GuestViewAny`, `GuestView` |  | Guests see nothing. |

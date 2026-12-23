@@ -7,15 +7,18 @@ namespace Halogen;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
+use Halogen\Ai\ProgramProblems;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
+use Halogen\Http\ResourceActions;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\TranslationProblems;
 use Halogen\Navigation\NavigationProblems;
+use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\TenancyProblems;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Container\Container;
@@ -35,6 +38,8 @@ final readonly class PanelChecks
         private TransferProblems $transfers,
         private UserNotifications $notifications,
         private ActivityProblems $activity,
+        private RelationManagers $managers,
+        private ResourceActions $actions,
     ) {}
 
     /**
@@ -50,6 +55,7 @@ final readonly class PanelChecks
         $checked = [...$resources, ...AccountResource::of($panel, $this->container)];
         $problems = [
             ...AccountProblems::of($panel),
+            ...ProgramProblems::of($panel, $resources, $this->managers, $this->actions),
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
@@ -78,6 +84,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
+        return [...CollaborationProblems::migrated($panel), ...ProgramProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
     }
 }

@@ -204,13 +204,23 @@ final readonly class RecordValues
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = $resource->recordTitleUsing($record) ?? match (true) {
-            $name === null => null,
+        $title = self::titleUsing($resource, $record) ?? match (true) {
+            $name === null || in_array($name, $resource->withheld(), true) => null,
             Translations::current()->translates($record, $name) => Translations::current()->text($record, $name)?->value,
             default => $this->attributes($record, [$name])[$name] ?? null,
         };
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
+    }
+
+    /**
+     * A closure may read a column that the resource withholds.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function titleUsing(Resource $resource, Model $record): ?string
+    {
+        return $resource->withheld() === [] ? $resource->recordTitleUsing($record) : null;
     }
 
     /**
@@ -226,7 +236,7 @@ final readonly class RecordValues
         $name = (string) $resource->resolveRecordTitle()?->name();
         // The form of a translated title holds one for each language.
         $isShown = array_key_exists($name, $attributes) && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
-        $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
+        $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
         return new ResourceRecord(

@@ -6,7 +6,6 @@ namespace Halogen\Console;
 
 use Halogen\HookComponent;
 use Halogen\Panel;
-use Halogen\PanelDefinition;
 use Halogen\RendererBundle;
 use Halogen\Schema\RenderHook;
 use Illuminate\Console\Command;
@@ -70,7 +69,7 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
         return self::FAILURE;
     }
 
-    private function makeInApplication(string $name, PanelDefinition $panel): bool
+    private function makeInApplication(string $name, DrawnPanel $panel): bool
     {
         $namespace = $this->inPanel(rtrim($this->laravel->getNamespace(), '\\'), 'Plugins');
         $kebab = Str::kebab($name);
@@ -99,7 +98,7 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
         return true;
     }
 
-    private function makePackage(string $class, PanelDefinition $panel): bool
+    private function makePackage(string $class, DrawnPanel $panel): bool
     {
         $name = $this->packageName($class);
         $repository = $name === null ? null : $this->repositoryUrl($name);

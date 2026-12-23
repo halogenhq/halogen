@@ -12,8 +12,12 @@ use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
+use Halogen\Api\ApiAccess;
+use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
@@ -27,11 +31,13 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Schema\Width;
 use Halogen\Support\Name;
+use Halogen\Table\Computed;
 use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
+use Halogen\Widgets\RelatedTrend;
 use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +66,9 @@ abstract class Resource
     private ?Model $parentRecord = null;
 
     private ?Lens $lens = null;
+
+    /** @var list<string> */
+    private array $withheld = [];
 
     /** @param Columns<TModel> $columns */
     abstract public function form(Columns $columns): Form;
@@ -444,7 +453,7 @@ abstract class Resource
      */
     final public function isPlaced(): bool
     {
-        return $this->parentResource === null || $this->parentRecord !== null;
+        return $this->hasPages() && ($this->parentResource === null || $this->parentRecord !== null);
     }
 
     /**
@@ -539,6 +548,93 @@ abstract class Resource
         }
 
         return $this->parentResource === null ? $this->clusteredPath() : "{$this->parentResource->path()}/{$this->slug()}";
+    }
+
+    /**
+     * What the resource opens to AI clients, through the panel's MCP server. They read it unless it says otherwise, and
+     * `AiAccess::none()` closes it. A call runs as the user of its token, under the policy, the tenant and the form's rules.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function ai(Columns $columns): AiAccess
+    {
+        return AiAccess::read();
+    }
+
+    /** @internal */
+    final public function resolveAi(): AiAccess
+    {
+        return $this->ai(new Columns($this->model));
+    }
+
+    /**
+     * What the resource opens in the panel's HTTP API, which is nothing unless it says so. A call runs as the user of its
+     * token, under the policy, the tenant and the form's rules.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function api(Columns $columns): ApiAccess
+    {
+        return ApiAccess::none();
+    }
+
+    /** @internal */
+    final public function resolveApi(): ApiAccess
+    {
+        return $this->api(new Columns($this->model));
+    }
+
+    /** @internal */
+    public function hasPages(): bool
+    {
+        return true;
+    }
+
+    /**
+     * The resource without some of its columns, which a program may not have whoever its user is.
+     *
+     * @internal
+     *
+     * @param  list<string>  $names
+     */
+    final public function withholding(array $names): static
+    {
+        $kept = clone $this;
+        $kept->withheld = $names;
+
+        return $kept;
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string>
+     */
+    final public function withheld(): array
+    {
+        return $this->withheld;
+    }
+
+    /**
+     * Whether it withholds what the source reads. Without a foreign key, what its relation leads to goes too.
+     *
+     * @internal
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend  $source
+     */
+    final public function withholds(string $name, Column|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $source): bool
+    {
+        if ($this->withheld === []) {
+            return false;
+        }
+        $relation = match (true) {
+            $source instanceof RelatedColumn => $source->relation(),
+            $source instanceof Relation => $source->name(),
+            default => null,
+        };
+        $link = $relation === null || ! method_exists($this->model, $relation) ? null : (new $this->model)->{$relation}();
+
+        return array_intersect([$name, ...($link instanceof BelongsTo ? [$link->getForeignKeyName()] : [])], $this->withheld) !== [];
     }
 
     /** @return class-string<TModel> */

@@ -11,6 +11,7 @@ use App\Write\ProfilePage;
 use App\Write\SignUp;
 use Halogen\Colors;
 use Halogen\I18n\ChosenLocale;
+use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -53,6 +54,8 @@ final class WritePanelProvider extends PanelProvider
             ->translations('en', resource_path('messages/en.json'))
             ->translations('vi', resource_path('messages/vi.json'))
             ->resources([DraftResource::class])
+            ->accessTokens()
+            ->mcp(Mcp::make())
             ->theme('/build/halogen/theme.css')
             ->themePreset(ForgeTheme::make());
     }

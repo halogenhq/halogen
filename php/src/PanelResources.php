@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Action\Input;
+use Halogen\Ai\Server;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
@@ -30,7 +31,7 @@ use LogicException;
 final class PanelResources
 {
     /** The panel's own pages. */
-    public const array RESERVED = ['auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'locale', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'tenant-menu', 'uploads', 'user-menu', 'verify-email'];
+    public const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'locale', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'tenant-menu', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -236,6 +237,33 @@ final class PanelResources
     public function menus(): array
     {
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->isPanelsOwn());
+    }
+
+    /**
+     * The resources that open something to the programs of one of the servers.
+     *
+     * @return array<class-string, \Halogen\Resource<Model>>
+     */
+    public function programs(Server ...$servers): array
+    {
+        return array_filter($this->all(), fn (Resource $resource): bool => array_any($servers, fn (Server $server): bool => $server->access($resource)->isOpen()));
+    }
+
+    /** @return array<PageResource> The pages, and the user menu as the page of its actions. */
+    public function withMenu(): array
+    {
+        return self::pagesOf($this->resources);
+    }
+
+    /**
+     * Those of the panel itself. What a second factor's provider sets up shows on a page and is none.
+     *
+     * @param  array<Resource<*>>  $resources  By class.
+     * @return array<PageResource>
+     */
+    public static function pagesOf(array $resources): array
+    {
+        return array_filter($resources, fn (Resource $resource, int|string $class): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! is_a((string) $class, MultiFactorAuthenticationProvider::class, true), ARRAY_FILTER_USE_BOTH);
     }
 
     /** @return array<class-string, PageResource> Those of a resource's records. */

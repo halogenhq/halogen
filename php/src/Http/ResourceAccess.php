@@ -42,6 +42,7 @@ use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
 use Halogen\Table\Table;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
@@ -49,6 +50,7 @@ use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -68,7 +70,7 @@ final readonly class ResourceAccess
         $open = $gate->forUser(null);
         $open->before(fn (?Authenticatable $user): bool => true);
 
-        return new self($open, new Answers($open), null, isOpen: true);
+        return new self($open, new Answers($open, app(CurrentTenant::class)), null, isOpen: true);
     }
 
     /** @param Resource<*> $resource */
@@ -178,7 +180,7 @@ final readonly class ResourceAccess
      */
     public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
     {
-        return array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
+        return ! $resource->withholds($item->name(), $item->column) && array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
 
     /**
@@ -491,6 +493,22 @@ final readonly class ResourceAccess
     {
         abort_if(! $action->isVisible($record) || $action->isDisabled($record), 403);
         $this->answers($resource, $action, $record)->authorize();
+    }
+
+    /**
+     * Whether the user runs the action, or perhaps on a record that the policy decides on.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function mayRunAction(Resource $resource, BoundAction $action): bool
+    {
+        if ($action->handler === null) {
+            $ability = $action->isBuiltin('edit') ? 'update' : Str::camel($action->name);
+
+            return ! $this->hasMethod($resource->model(), $ability) || $this->takesRecord($resource, $ability) || $this->allows($resource, $ability);
+        }
+
+        return $this->takesRecord($resource, $action->handler->ability() ?? '') || $this->answers($resource, $action, null)->allowed();
     }
 
     /**

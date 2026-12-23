@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\Imports\Importer;
 use Halogen\Schema\Icon;
@@ -47,6 +48,11 @@ final class ArchivedPostResource extends PostResource
     public function query(Builder $query): Builder
     {
         return parent::query($query)->where('published', true)->where('published_at', '<', now()->subDays(90));
+    }
+
+    public function ai(Columns $post): AiAccess
+    {
+        return AiAccess::read()->withoutFields([$post->fee]);
     }
 
     /** No tab matches a post this old, and the partners' feed adds new posts. */

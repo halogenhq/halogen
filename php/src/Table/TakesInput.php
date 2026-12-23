@@ -35,6 +35,16 @@ trait TakesInput
     abstract private function input(array $value): ?Input;
 
     /**
+     * @internal
+     *
+     * @return class-string<TInput>
+     */
+    public function inputClass(): string
+    {
+        return $this->input;
+    }
+
+    /**
      * Keeps the records that match the conditions which the closure adds for the input.
      *
      * @template TModel of Model

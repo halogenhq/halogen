@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Halogen\Declarations;
+use Halogen\Events\AccessTokenCreated;
+use Halogen\Events\AccessTokenRevoked;
+use Halogen\Events\AiGrantRefused;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\SecondFactorChanged;
@@ -272,6 +275,19 @@ it('logs who came and who was refused, and never a password', function () {
     $log->shouldHaveReceived('warning')->once()->with('Panel login failed', ['panel' => 'archive', 'login' => 'ada@example.com', 'ip' => '127.0.0.1']);
     $log->shouldHaveReceived('info')->with('Panel login', ['panel' => 'archive', 'actor' => $ada->getKey(), 'ip' => '127.0.0.1']);
     $log->shouldHaveReceived('info')->with('Panel logout', ['panel' => 'archive', 'actor' => $ada->getKey()]);
+});
+
+it('logs what gave a program access and what took it away, by the ID of its token', function () {
+    $log = Log::spy();
+    $created = new AccessTokenCreated('archive', '1', '7', 'Warehouse', ['read'], null, now(), '127.0.0.1');
+
+    event($created);
+    event(new AccessTokenRevoked('archive', '2', '1', '7', 'Warehouse', '127.0.0.1'));
+    event(new AiGrantRefused('archive', 'https://login.example.com', 'app', 'expired', '192.0.2.1'));
+
+    $log->shouldHaveReceived('info')->with('Panel access token created', get_object_vars($created));
+    $log->shouldHaveReceived('info')->with('Panel access token revoked', ['panel' => 'archive', 'actor' => '2', 'user' => '1', 'token' => '7', 'name' => 'Warehouse', 'ip' => '127.0.0.1']);
+    $log->shouldHaveReceived('warning')->with('Panel AI grant refused', ['panel' => 'archive', 'issuer' => 'https://login.example.com', 'client' => 'app', 'reason' => 'expired', 'ip' => '192.0.2.1']);
 });
 
 it('logs a second factor that failed or was turned off, and an import that stopped, as a warning', function () {
