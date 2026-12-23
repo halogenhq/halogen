@@ -21,6 +21,7 @@ class Article extends Model
             'words' => 'integer',
             'tags' => 'array',
             'notes' => 'encrypted',
+            'desk' => Role::class,
             'published_at' => 'datetime',
             'embargo_on' => 'date',
         ];
