@@ -7,6 +7,7 @@ use App\Models\Post;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\Status;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\Finder\Finder;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -116,4 +117,17 @@ it("leaves the broken links to the editors' eyes", function () {
     actingAs(persona(Role::Viewer));
     get('/admin/forge/redirects/broken-links')->assertForbidden();
     expect(hookedOn('/admin/forge/website/check-link'))->not->toContain('BrokenLinksNotice');
+});
+
+it('ships the stylesheet and the script that every implementation of the plugin ships', function () {
+    $files = function (string $directory): array {
+        $contents = [];
+        foreach (Finder::create()->files()->in($directory)->sortByName() as $file) {
+            $contents[$file->getRelativePathname()] = $file->getContents();
+        }
+
+        return $contents;
+    };
+
+    expect($files(base_path('plugins/redirects/dist')))->not->toBeEmpty()->toBe($files(base_path('../../../rust/examples/demo/plugins/redirects/dist')));
 });
