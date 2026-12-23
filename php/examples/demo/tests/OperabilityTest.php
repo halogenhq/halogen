@@ -7,6 +7,8 @@ use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use Composer\InstalledVersions;
+use Halogen\I18n\Catalogs;
+use Halogen\PanelResources;
 use Halogen\Redirects\Redirects;
 use Halogen\Testing\HalogenPage;
 use Illuminate\Auth\Access\Events\GateEvaluated;
@@ -111,6 +113,10 @@ it('is ready once the database has what the panel reads', function () {
     expect(Artisan::call('halogen:doctor'))->toBe(0)->and(Artisan::output())->toContain('has no column [name]')
         ->and(Artisan::call('halogen:doctor', ['--strict' => true]))->toBe(1);
 })->skip(fn (): bool => ! in_array(DB::getDriverName(), ['sqlite', 'pgsql'], true), 'The database commits as it alters a table.');
+
+it('boots without a form, whose words would be those of the boot', function () {
+    expect(app()->resolved(Catalogs::class))->toBeFalse()->and(app()->resolved(PanelResources::class))->toBeFalse();
+});
 
 it('serves two users from one worker, each what is theirs', function () {
     $worker = new OctaneWorker(app());

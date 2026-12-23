@@ -8,8 +8,6 @@ use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Discussions\DiscussionAccess;
-use Halogen\Form\Field;
-use Halogen\Form\RichEditor;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BroadcastingController;
@@ -320,7 +318,8 @@ final readonly class PanelRoutes
         if (DiscussionAccess::has($panel, $resource)) {
             $routes += self::discussion($router, "{$slug}/{record}");
         }
-        if ($panel->collaborationDrafts !== null && array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof RichEditor && $field->isShared())) {
+        // A form is built when a route reaches it, and never here: the boot of a worker would keep what it reads for the first request.
+        if ($panel->collaborationDrafts !== null) {
             $routes['collaboration'] = $router->get("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'show']);
             $routes['collaboration.store'] = $router->post("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'store']);
         }

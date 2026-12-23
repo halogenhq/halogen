@@ -62,7 +62,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Take a release once it's a week old,** unless the older ones have an advisory.
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request. Take the `Request` as a parameter of the controller's method, and never in a constructor.
-- **Build what the request asks for.** A page's prop is a closure, or stands behind `Reload::asks()` where its value decides whether it's there. A reload of the bell draws no form.
+- **Build what the request asks for.** A page's prop is a closure, or stands behind `Reload::asks()` where its value decides whether it's there. A reload of the bell draws no form. The boot and `PanelRoutes` build none either.
 - **Ask the gate through `Answers`,** which keeps an answer for a request that reads and asks again in a write, a job and a command.
 - **Read a file of the package through `JsonFiles`,** which `halogen:cache` compiles.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
