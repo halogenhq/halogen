@@ -517,6 +517,7 @@
     "values.true": "Yes",
     "values.false": "No",
     "values.empty": "Empty",
+    "values.no_image": "No image",
     "values.progress": ":value of :max",
     "values.sparkline": "Lowest :min, highest :max, last :last",
 

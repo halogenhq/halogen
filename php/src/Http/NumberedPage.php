@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Eloquent\Sql;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -91,7 +92,7 @@ final readonly class NumberedPage
     }
 
     /**
-     * Turns the order around, unless the host wrote a part of it as SQL.
+     * Turns the order around, unless a part of it is SQL with a direction of its own.
      *
      * @param  Builder<Model>  $query
      */
@@ -100,7 +101,8 @@ final readonly class NumberedPage
         $base = $query->getQuery();
         $orders = [];
         foreach ($base->orders ?? [] as $order) {
-            if (! is_array($order) || ! in_array($order['direction'] ?? null, ['asc', 'desc'], true)) {
+            $column = is_array($order) ? $order['column'] ?? null : null;
+            if (! is_array($order) || ! in_array($order['direction'] ?? null, ['asc', 'desc'], true) || $column instanceof Sql && $column->hasDirection) {
                 return false;
             }
             $orders[] = [...$order, 'direction' => $order['direction'] === 'asc' ? 'desc' : 'asc'];

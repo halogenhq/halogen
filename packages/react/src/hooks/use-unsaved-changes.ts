@@ -1,4 +1,4 @@
-import { holdUnsavedForm } from '@halogenhq/core';
+import { holdUnsavedForm, isVisitingConfirmation } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
 import { mayLeave } from '@/lib/leaving';
@@ -21,7 +21,8 @@ export function useUnsavedChanges(isDirty: boolean) {
         window.addEventListener('beforeunload', unload);
         const stop = router.on('before', ({ detail: { visit } }) => {
             const leaves =
-                visit.method === 'get' && !visit.prefetch && visit.only.length === 0 && visit.except.length === 0;
+                isVisitingConfirmation() ||
+                (visit.method === 'get' && !visit.prefetch && visit.only.length === 0 && visit.except.length === 0);
             if (leaves && !mayLeave(visit, locale)) return false;
         });
 

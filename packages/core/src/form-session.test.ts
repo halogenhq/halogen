@@ -13,6 +13,7 @@ import type { Component, FormAction } from './contract.gen';
 import { createFormSession, type FormSessionOptions } from './form-session';
 import { translator } from './i18n';
 import { endSession } from './session-ended';
+import { isVisitingConfirmation } from './writes';
 
 const inFlight = vi.hoisted(() => ({ writing: false, visiting: false, listeners: new Set<() => void>() }));
 
@@ -962,6 +963,28 @@ describe("a session's actions", () => {
         });
         expect(form().values.status).toBe('published');
         expect(notify).toHaveBeenCalledWith({ status: 'success', title: 'Done' });
+        expect(form().runningAction).toBeNull();
+    });
+
+    it('visits the confirm page for an action that asks who runs it, with what the action sent', async () => {
+        const leaving: boolean[] = [];
+        vi.mocked(router.post).mockImplementation((url, data) => {
+            leaving.push(isVisitingConfirmation());
+            visits.push({ method: 'post', url: String(url), data: data as Visit['data'], options: {} });
+        });
+        const { session, form } = open({
+            components: fields,
+            actions: { url: '/admin/posts/form-actions', action: 'create', states: { publish: {} } },
+        });
+        session.setValue('title', 'Hello');
+        session.runAction({ name: 'publish' } as FormAction);
+        await asked[0].refuse(423, "Confirm it's you.");
+        expect(visits).toEqual([
+            { method: 'post', url: '/admin/posts/form-actions/publish', data: asked[0].config.data, options: {} },
+        ]);
+        expect(leaving).toEqual([true]);
+        expect(isVisitingConfirmation()).toBe(false);
+        expect(notify).not.toHaveBeenCalled();
         expect(form().runningAction).toBeNull();
     });
 

@@ -23,6 +23,7 @@ use Halogen\PanelDefinition;
 use Halogen\Schema\AppAuthenticationSecret;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\JsonResponse;
@@ -104,7 +105,7 @@ final readonly class MultiFactorAuthenticationController
         $settings = $this->panel->accounts->multiFactor?->app;
         abort_unless($settings?->isRecoverable && $settings->regeneratesRecoveryCodes && $app->isEnabled($this->user()), 403);
         Inertia::flash('recoveryCodes', $app->regenerateRecoveryCodes($this->user()));
-        event(new RecoveryCodesRegenerated($this->panel->id, Auth::id(), $request->ip()));
+        Dispatch::event(new RecoveryCodesRegenerated($this->panel->id, Auth::id(), $request->ip()));
 
         return $this->told('auth.multi_factor.recovery_codes.regenerated');
     }
@@ -192,7 +193,7 @@ final readonly class MultiFactorAuthenticationController
             // Who just turned it on has it at hand.
             $this->session->pass($request, $this->user());
         }
-        event(new SecondFactorChanged($this->panel->id, Auth::id(), $factor, $isEnabled, $request->ip()));
+        Dispatch::event(new SecondFactorChanged($this->panel->id, Auth::id(), $factor, $isEnabled, $request->ip()));
 
         return $this->told($message);
     }

@@ -8,6 +8,7 @@ use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -114,4 +115,15 @@ it('stops a run that takes the request too long', function () {
     Date::setTestNow(now());
     runOn('publish-selected', ['keys' => keysOf(...$posts), 'input' => []]);
     expect(toasted())->toBe(['status' => 'warning', 'title' => 'Publish selected: done for 2, skipped 1.', 'body' => '1 not attempted: out of time.'])->and(published())->toBe(['One', 'Two']);
+});
+
+it('counts a record as done where the application fails to hear of it', function () {
+    Exceptions::fake();
+    Event::listen(BulkActionRan::class, fn () => throw new RuntimeException('The mailer is down.'));
+    actingAs(user('admin'));
+
+    runOn('publish-selected', ['keys' => keysOf(article(['title' => 'One']), article(['title' => 'Two'])), 'input' => []]);
+
+    expect(toasted()['status'])->toBe('success')->and(published())->toBe(['One', 'Two']);
+    Exceptions::assertReportedCount(2);
 });

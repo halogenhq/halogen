@@ -261,7 +261,7 @@ final readonly class RelatedRecords
      */
     private function sorted(OfferedRecords $offered, Builder $query): Builder
     {
-        Dialect::orderBy($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($offered->title)), SortDirection::Ascending);
+        Dialect::orderBy($query, $offered->title, SortDirection::Ascending);
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName());
     }

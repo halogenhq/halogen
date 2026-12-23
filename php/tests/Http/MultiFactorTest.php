@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
@@ -654,13 +655,14 @@ it('logs who came in and who left, with the address that they came from', functi
     post('/vault/logout');
     post('/vault/login', ['email' => 'ada@example.com', 'password' => 'wrong']);
 
-    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toBe([
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toEqual([
         ['logged_in', (string) $keeper->id, [['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]],
         ['logged_out', (string) $keeper->id, []],
     ]);
 });
 
 it('logs what a user changes of their own way in, and none of its secrets', function () {
+    $log = Log::spy();
     $ada = Keeper::join();
     actingAs($ada);
     post('/vault/confirm-password', ['password' => 'secret-password']);
@@ -678,4 +680,24 @@ it('logs what a user changes of their own way in, and none of its secrets', func
         ['password_changed', (string) $ada->id, [$ip]],
         ['second_factor_disabled', (string) $ada->id, [$app, $ip]],
     ]);
+    $log->shouldHaveReceived('info')->with('Panel recovery codes regenerated', ['panel' => 'vault', 'actor' => $ada->id, 'ip' => '127.0.0.1']);
+});
+
+it('holds the session for a factor that may ask who it is first, and comes back to the page after it', function () {
+    actingAs(Keeper::join());
+    getJson('/vault/multi-factor-authentication/app/create', ['Referer' => 'http://localhost/vault/profile'])->assertStatus(423)->assertHeaderMissing('Retry-After');
+    expect(session('halogen.password_confirmation_return'))->toBe('http://localhost/vault/profile');
+    post('/vault/confirm-password', ['password' => 'secret-password'])->assertRedirect('/vault/profile');
+
+    holdSession();
+    getJson('/vault/multi-factor-authentication/app/create')->assertStatus(423)->assertHeader('Retry-After', '1');
+    getJson('/vault/multi-factor-authentication/passkeys/create')->assertStatus(423)->assertHeader('Retry-After', '1');
+    get('/vault/multi-factor-authentication/challenge')->assertStatus(423)->assertHeader('Retry-After', '1');
+});
+
+it('starts a passkey login beside another request of the session, and holds the session to finish it', function () {
+    holdSession();
+
+    getJson('/vault/login/passkey')->assertOk();
+    post('/vault/login/passkey', ['credential' => '{}'])->assertStatus(423)->assertHeader('Retry-After', '1');
 });
