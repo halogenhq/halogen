@@ -172,7 +172,7 @@ final readonly class ResourceController
             'can' => $ofRows($list->can(...)),
             'recordActions' => $ofRows($list->actions(...)),
             'recordIconNodes' => $ofRows($list->iconNodes(...)),
-            ...($table->declared->recordUrl === null ? [] : ['recordUrls' => $ofRows($list->urls(...))]),
+            ...($table->declared->recordUrl === null && $this->resource->hasEditPage() ? [] : ['recordUrls' => $ofRows($list->urls(...))]),
             'bulkActions' => $ofRows($list->bulkActions(...)),
             'recordVersions' => $ofRows($list->versions(...)),
             'pageSummaries' => $table->declared->isClientSide ? null : $read($list->pageSummaries(...)),
@@ -239,6 +239,7 @@ final readonly class ResourceController
 
     public function show(Request $request, string $record, PanelDefinition $panel, Container $container): InertiaResponse
     {
+        abort_unless($this->resource->hasViewPage(), 404);
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
 
@@ -256,6 +257,7 @@ final readonly class ResourceController
     /** What a View page shows, for a modal over the list. */
     public function recordView(string $record): JsonResponse
     {
+        abort_unless($this->resource->hasViewPage(), 404);
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
         $infolist = $this->resource->resolveInfolist();
@@ -285,6 +287,7 @@ final readonly class ResourceController
 
     public function edit(Request $request, string $record): InertiaResponse
     {
+        abort_unless($this->resource->hasEditPage(), 404);
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
 
@@ -293,7 +296,7 @@ final readonly class ResourceController
         return Inertia::render(PageComponent::ResourcesEdit->value, [
             ...$props,
             ...(isset($props['record']) ? $this->live->ofRecord($this->resource, $found, $props['record']) : []),
-            'canView' => $this->access->allows($this->resource, 'view', $found),
+            'canView' => $this->access->opens($this->resource, Page::View, $found),
             'formActions' => fn (): Map => $this->form->isLocked($this->resource, $found) ? new Map : $this->formActions($found),
         ]);
     }
@@ -343,6 +346,7 @@ final readonly class ResourceController
 
     private function editModal(string $key): RecordModal
     {
+        abort_unless($this->resource->hasEditPage(), 404);
         $record = $this->find($key);
         $this->access->authorize($this->resource, 'update', $record);
         $fields = $this->form->fields($this->resource, $record);
@@ -498,7 +502,7 @@ final readonly class ResourceController
     {
         $list = self::list($request);
 
-        return $list !== null && $this->resource->hasRecordNavigation()
+        return $list !== null && $this->resource->hasRecordNavigation() && $this->resource->recordStore() === null
             ? ['recordNavigation' => Inertia::optional(fn (): ?RecordNavigation => $this->neighbours->of($this->resource, $record, $list, $page === Page::Edit ? 'update' : 'view'))]
             : [];
     }

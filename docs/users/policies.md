@@ -25,9 +25,9 @@ This page goes through every ability that Halogen knows. If you haven't written 
 
 ### Listing, creating, editing and deleting
 
-- :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] opens the list. It also decides whether the resource appears in the sidebar:rust[, in the search, and in the selects of other forms.]:go[, in the search, and in the selects of other forms.]:php[ and in the selects of other forms.] A bulk action needs it too.
+- :rust[`view_any`]:go[`ViewAny`]:php[`viewAny`] opens the list. It also decides whether the resource appears in the sidebar, in the search, and in the selects of other forms. A bulk action needs it too.
 - :rust[`create`]:go[`Create`]:php[`create`] adds a record, also from the form of a select.
-- :rust[`update`]:go[`Update`]:php[`update`]:rust[ changes a record, also from an editable column of the table.]:go[ changes a record, also from an editable column of the table.]:php[ changes a record.]
+- :rust[`update`]:go[`Update`]:php[`update`] changes a record, also from an editable column of the table.
 - :rust[`delete`]:go[`Delete`]:php[`delete`] deletes a record. When a user deletes several, Halogen asks about each one.
 
 If you forget one of them, :rust[your application doesn't compile]:go[the panel fails to boot]:php[the panel's test fails, and Laravel refuses the operation]. This way, no operation stays open by accident.
@@ -40,9 +40,13 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 A resource that [reads from another service](../resources/custom-data-sources.md) only needs `ViewAny`, and the ones for what its store can do. In a panel for guests, `GuestViewAny` may take the place of `ViewAny`.
 :::
 
+:::php
+A resource that [reads from another service](../resources/custom-data-sources.md) only needs `viewAny`, `view` and the ones for what its store can change.
+:::
+
 ### Reading a record, its history and the trash
 
-:rust[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:go[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:php[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product:]
+The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/records]{meta='title="src/models/product.rs"'}
 
@@ -50,24 +54,10 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 
 ::include[../../php/examples/shop/docs/app/Policies/ViewsProduct.php#users-and-access/policies/records]{meta='title="app/Policies/ProductPolicy.php"'}
 
-:::rust
-- `view` opens a record to read it. Without it, the users who may edit a record may also read it.
-- `replicate` limits which records may be [copied](../actions/built-in-actions.md#copying-a-record). A copy always needs `view` and `create` too. Without it, those two decide.
-- `view_activity` shows the record's [history](../resources/activity-log.md). Without it, everyone who may read the record sees it.
-- `restore` and `force_delete` take a record out of the trash, or remove it for good. You need both if your model uses [soft deletes](../resources/deleting-records.md).
-:::
-
-:::go
-- `View` opens a record to read it. Without it, the users who may edit a record may also read it.
-- `Replicate` limits which records may be [copied](../actions/built-in-actions.md#copying-a-record). A copy always needs `View` and `Create` too. Without it, those two decide.
-- `ViewActivity` shows the record's [history](../resources/activity-log.md). Without it, everyone who may read the record sees it.
-- `Restore` and `ForceDelete` take a record out of the trash, or remove it for good. You need both if your model uses [soft deletes](../resources/deleting-records.md).
-:::
-
-:::php
-- `view` opens a record to read it. Without it, the users who may edit a record may also read it.
-- `restore` and `forceDelete` take a record out of the trash, or remove it for good. You need them if your resource offers the actions that [restore records](../resources/deleting-records.md) or delete them for good.
-:::
+- :rust[`view`]:go[`View`]:php[`view`] opens a record to read it. Without it, the users who may edit a record may also read it.
+- :rust[`replicate`]:go[`Replicate`]:php[`replicate`] limits which records may be [copied](../actions/built-in-actions.md#copying-a-record). A copy always needs :rust[`view`]:go[`View`]:php[`view`] and :rust[`create`]:go[`Create`]:php[`create`] too. Without it, those two decide.
+- :rust[`view_activity`]:go[`ViewActivity`]:php[`viewActivity`] shows the record's [history](../resources/activity-log.md). Without it, everyone who may read the record sees it.
+- :rust[`restore`]:go[`Restore`]:php[`restore`] and :rust[`force_delete`]:go[`ForceDelete`]:php[`forceDelete`] take a record out of the trash, or remove it for good. :rust[You need both if your model uses [soft deletes](../resources/deleting-records.md).]:go[You need both if your model uses [soft deletes](../resources/deleting-records.md).]:php[You need them if your resource offers the actions that [restore records](../resources/deleting-records.md) or delete them for good.]
 
 ### Working with the whole list
 
@@ -79,24 +69,10 @@ These abilities are about the list, so they don't receive a record:
 
 ::include[../../php/examples/shop/docs/app/Policies/CategoryPolicy.php#users-and-access/policies/lists]{meta='title="app/Policies/CategoryPolicy.php"'}
 
-:::rust
-- `reorder` lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
-- `export` downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
-- `import` adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
-- `share_views` shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
-:::
-
-:::go
-- `Reorder` lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
-- `Export` downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
-- `Import` adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
-- `ShareViews` shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
-:::
-
-:::php
-- `export` downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
-- `import` adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
-:::
+- :rust[`reorder`]:go[`Reorder`]:php[`reorder`] lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
+- :rust[`export`]:go[`Export`]:php[`export`] downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
+- :rust[`import`]:go[`Import`]:php[`import`] adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
+- :rust[`share_views`]:go[`ShareViews`]:php[`shareViews`] shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
 
 Importing also asks :rust[`create`]:go[`Create`]:php[`create`] or :rust[`update`]:go[`Update`]:php[`update`] for each row of the file.
 
@@ -157,6 +133,7 @@ A page of your own asks two questions: who may open it, and who may save its for
 | [Page with a form](../panels/custom-pages.md#access) | `ability` | `submitAbility` |
 | [Page of a record](../resources/record-pages.md) | `ability`, after the resource's own check | `submitAbility` |
 | [Page with your own component](../panels/custom-pages.md) | `ability` | A check in each handler |
+| [Dashboard](../widgets/dashboards.md) | `ability` | |
 :::
 
 To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users]:php[its `ability`. The policy of the model in `abilityModel` answers it, or a gate if the page names no model. Users] who are refused don't see the page in the sidebar.
@@ -171,6 +148,10 @@ A page with a discussion names its moderators with `moderate_discussion`.
 
 :::go
 A page with a discussion names its moderators with `ModerateDiscussionFor`.
+:::
+
+:::php
+A page with a discussion names the ability of its moderators in `moderateDiscussionAbility`.
 :::
 
 ## Access to actions
@@ -225,7 +206,7 @@ The `check` method of a resource asks for one record. Use `check_create` to ask 
 
 ## Access to other parts of the panel
 
-:rust[Many parts have a `visible_for` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]:go[Many parts have a `VisibleFor` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]:php[Fields and [columns](../tables/columns.md) have a `visibleFor` method that takes an ability. A user who is refused doesn't see the field, and its value isn't sent to the browser.]
+:rust[Many parts have a `visible_for` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]:go[Many parts have a `VisibleFor` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]:php[Many parts have a `visibleFor` method that takes an ability. A user who is refused doesn't see the part, and its data isn't sent to the browser:]
 
 :::rust
 - [Fields](authorization.md#field-authorization), [columns](../tables/columns.md) and [entries](../infolists/entries.md)
@@ -248,6 +229,12 @@ Two features of the panel have a method of their own. `ShareScreensFor` chooses 
 :::
 
 :::php
+- [Fields](authorization.md#field-authorization), [columns](../tables/columns.md) and [entries](../infolists/entries.md)
+- [Links in actions](../actions/index.md) and in the [navigation](../panels/navigation.md)
+- [Widgets](../widgets/index.md)
+
+The panel's `activityLogPageFor` method names the ability that opens the [activity log](../resources/activity-log.md).
+
 You may name any method of the policy, as the [authorization page](authorization.md#field-authorization) shows.
 :::
 
@@ -267,13 +254,13 @@ These depend on what the resource offers:
 | Option | Rust | Go | PHP | Without it |
 |---|---|---|---|---|
 | Trash | `restore`, `force_delete` | `Restore`, `ForceDelete` | `restore`, `forceDelete` | Needed with soft deletes. |
-| Order | `reorder` | `Reorder` |  | Needed for a reorderable table. |
+| Order | `reorder` | `Reorder` | `reorder` | Needed for a reorderable table. |
 | View | `view` | `View` | `view` | Users who may edit may read. |
 | Copy | `replicate` | `Replicate` | `replicate` | Users who may read a record and create one may copy it. They always need both. |
-| History | `view_activity` | `ViewActivity` |  | Users who may read may see it. |
+| History | `view_activity` | `ViewActivity` | `viewActivity` | Users who may read may see it. |
 | Export | `export` | `Export` | `export` | Users who may list may export. They always need the list. |
 | Import | `import` | `Import` | `import` | Users who may create may import. If it only updates, users who may list may. |
-| Sharing views | `share_views` | `ShareViews` |  | Nobody. |
+| Sharing views | `share_views` | `ShareViews` | `shareViews` | Nobody. |
 | Writing | `discuss` | `Discuss` | `discuss` | Users who may read may write. |
 | Moderating | `moderate_discussion` | `ModerateDiscussion` | `moderateDiscussion` | Nobody. |
 | AI access | `revoke_ai_access` | `RevokeAIAccess` | `revokeAiAccess` | Nobody. |

@@ -99,7 +99,7 @@ final readonly class TenantOwnership
     /** @param Resource<*> $resource */
     public function keepsToTenant(Resource $resource): bool
     {
-        if (! $resource->isScopedToTenant()) {
+        if (! $resource->isScopedToTenant() || $resource->recordStore() !== null) {
             return false;
         }
         $panel = $this->container->bound(PanelDefinition::class) ? $this->container->make(PanelDefinition::class) : null;

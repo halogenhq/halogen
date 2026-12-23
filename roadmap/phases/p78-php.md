@@ -285,8 +285,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.36 | **PH8's pages.** See the notes below. | `docs/**`'s PHP text | done |
 | T78.37 | **Accounts (P51),** with Socialite. See the notes below. | `php/src/Accounts/**` | done |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
-| T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** All but the record stores. See the notes below. | `php/src/{Tenancy,I18n}/**` | part |
-| T78.40 | **PH9's pages.** All but record stores. | `docs/**`'s PHP text | part |
+| T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** See the notes below. | `php/src/{Stores,Tenancy,I18n}/**` | done |
+| T78.40 | **PH9's pages.** Two sections wait in `docs/known-missing.json`. | `docs/**`'s PHP text | part |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | in part, see the notes |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
@@ -848,8 +848,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Languages:** `locales`, `localeUsing` and `onLocaleChanged`. The route takes an offered language from the body alone.
 - **Translated fields** go through a `TranslationDriver`. A repeater, a related item, `unique()` and `exists()` refuse them. A list that pages by cursor refuses to sort by them, since a language may have no value. The Forge reads spatie/laravel-translatable through one, and Shop a JSON column.
 - **Amounts:** `locale()` on a column and an entry, and the panel's formatting locale.
-- **Left: record stores.** The reads and the writes of a resource are typed on Eloquent, so a store needs its own path through `ListRecords`, `RecordWriter`, `ActionRunner` and `Declarations`. `lists/media`, `resources/custom-data-sources` and `users/tenancy#from-another-service` wait for it.
-- **Left:** Retry in the bell of an import works on the tenant's own domain alone, since its link is relative.
+- **Record stores:** `RecordStore` with an interface for each thing that a store may do: `FindsRecords`, `CreatesRecords`, `UpdatesRecords`, `DeletesRecords`, `VersionsRecords` and `ChecksExistence`. `TableSource` is a store that a page's table lists.
+- **A record of a store** is an instance of a model without a table, so `Columns`, casts, hooks and policies work as they are. Rust and Go have a row type.
+- **A resource names its store in `$recordStore`.** `scopedQuery()` then answers from the store, and a query that it can't answer throws. The panel refuses at boot what needs a table.
+- **`hasEditPage()` and `hasViewPage()`** leave out those pages, for a resource of a model too.
+- **A file that a save uploads** stays once the store has written, even if a later hook fails, since no transaction takes the write back.
+- **A confirmation and Retry on a tenant's own domain** stay on the host of the page that asks.
 
 **T78.42 notes**
 - **Done, on records:** `ProgressEntry`, `SparklineEntry`, `ProgressColumn` and `SparklineColumn`, and `peek()` and `peekUsing()` on an entry and a column. `known-missing.json` of the builders' parity is empty for PHP.
@@ -941,7 +945,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A withheld field** closes its search, filters, tabs, sorts and relations, its foreign key's included. The host's own closures can still read it.
 - **An operation that a resource leaves closed** answers `404`, and a method that the path never has `405`.
 - **The writes** are the resource's own: `createRecord()`, `saveRecord()`, `deleteRecord()` and a `deleteUsing()`.
-- **Left:** The media case waits for the media resource (T78.39).
 - **The gate's answers are kept for a user in a tenant,** for a request that only reads. The profile's token offer goes through the user's tenants in one request, and each MCP call asks again.
 - **Only the application turns programs on.** A plugin that sets `api()`, `mcp()`, `oauth()`, `accessTokens()`, `maxTokenLifetime()` or `withoutUi()` fails the check, as one that sets the way in does. Its resources open what their own `api()` and `ai()` say, once the application serves programs.
 - **`halogen:doctor` and the readiness route** ask for the tables of the tokens and of OAuth. In production the doctor also asks for an `APP_URL` with `https` where apps connect. A panel without pages has its readiness route and its place in `halogen:cache` too.

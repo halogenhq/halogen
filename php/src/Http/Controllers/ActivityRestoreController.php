@@ -112,6 +112,6 @@ final readonly class ActivityRestoreController
     {
         Notification::make(Catalog::current()->message("activity.restore.{$message}", ['label' => $this->resource->modelLabel()]))->status($status)->send();
 
-        return redirect()->back(fallback: $this->resources->url($this->resource, 'show', $found));
+        return redirect()->back(fallback: $this->resources->url($this->resource, $this->resource->hasViewPage() ? 'show' : 'index', $this->resource->hasViewPage() ? $found : null));
     }
 }

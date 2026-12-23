@@ -14,12 +14,18 @@ final class MediaSeeder extends Seeder
 {
     private const array DISKS = ['avatars' => 'public', 'covers' => 'local', 'slides' => 'public', 'venues' => 'public'];
 
+    /** The photos of a write-up of the Hanoi meetup that never ran, which wait in the Media library for an editor. */
+    private const array ARTICLE_IMAGES = ['hanoi-meetup-room.jpg' => 'venues/hanoi-1.jpg', 'hanoi-meetup-crowd.jpg' => 'venues/hanoi-2.jpg'];
+
     public function run(): void
     {
         foreach (self::DISKS as $directory => $disk) {
             foreach (Finder::create()->files()->in(__DIR__."/media/{$directory}") as $file) {
                 Storage::disk($disk)->putFileAs($directory, new File($file->getPathname()), $file->getFilename());
             }
+        }
+        foreach (self::ARTICLE_IMAGES as $name => $photo) {
+            Storage::disk('local')->putFileAs('posts', new File(__DIR__."/media/{$photo}"), $name);
         }
     }
 }

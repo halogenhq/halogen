@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Action\Page;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Entries\TextEntry;
 use Halogen\PanelResources;
@@ -38,7 +39,7 @@ final readonly class RecordPeeks
      */
     public function of(Resource $resource, Model $record, array $entries): ?string
     {
-        if ($resource->resolveInfolist() === null || $resource->parentResource() !== null || ! $this->access->allows($resource, 'view', $record) || ! $this->subscription->opens($resource)) {
+        if ($resource->resolveInfolist() === null || $resource->parentResource() !== null || ! $this->access->opens($resource, Page::View, $record) || ! $this->subscription->opens($resource)) {
             return null;
         }
         $query = implode('&', array_map(fn (string $entry): string => 'entries%5B%5D='.rawurlencode($entry), $entries));

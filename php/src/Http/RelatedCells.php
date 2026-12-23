@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Action\Page;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
@@ -110,8 +111,8 @@ final readonly class RelatedCells
     {
         return match (true) {
             $this->panel->renderer === null || ! $resource->hasPages() || ! $this->access->reachesParent($resource, $record) => null,
-            ! $resource->isSimple() && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
-            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
+            ! $resource->isSimple() && $this->access->opens($resource, Page::View, $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
+            $this->access->opens($resource, Page::Edit, $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
             default => null,
         };
     }
