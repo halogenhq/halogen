@@ -1,4 +1,4 @@
-import { type Filter, type FilterValue } from '@halogenhq/core';
+import { type Filter, type FilterForm, type FilterValue } from '@halogenhq/core';
 import { chosenSummary, placeholder, toList, type FilterOf, type FilterOption } from '@halogenhq/core/filters';
 import { SelectTrigger as BareTrigger } from '@ui-sdk/react/select';
 import { CheckIcon } from 'lucide-react';
@@ -13,6 +13,9 @@ export type FilterProps<F extends Filter = Filter> = {
     // `undefined` when the table isn't filtered by it.
     value: FilterValue | undefined;
     onChange: (value: FilterValue | undefined) => void;
+    // What the list filters by, and what the filter's form holds of it.
+    applied?: FilterValue;
+    form?: FilterForm;
     // By value, with those of the related records that the filter has chosen.
     labels: Record<string, string>;
     // A relationship filter searches its options under the resource's URL.

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Form\ChoosesRecords;
+use Halogen\Form\Field;
+use Halogen\Form\FormTree;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
@@ -13,7 +15,9 @@ use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
 use Halogen\Table\SelectFilter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
@@ -70,5 +74,19 @@ final readonly class OptionsController
         $this->related->authorized($offered);
 
         return response()->json($keys === null ? $this->related->options($offered, $search) : $this->related->chosen($offered, $keys));
+    }
+
+    /** The options of a field of a filter's form. */
+    public function filterField(Request $request, ListTables $tables, FieldOptions $options, string $filter, string $field): JsonResponse
+    {
+        $this->access->authorize($this->resource, 'viewAny');
+        $found = array_find($tables->of($this->resource)->filters, fn (Filter $one): bool => $one->name === $filter);
+        abort_unless($found instanceof FormFilter && FormTree::chain($found->form()->fields, $field) !== [], 404);
+        $chain = FormTree::chain($found->shownFields(), $field);
+        if ($chain === [] || array_any($chain, fn (Field $one): bool => ! $one->writesOn(Operation::Create))) {
+            throw new AuthorizationException;
+        }
+
+        return $options->answer($request, $chain[count($chain) - 1]);
     }
 }

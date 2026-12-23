@@ -118,6 +118,12 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 			return pg.recordVersions(r, read.listing.Rows, hasEditableCells(table))
 		})
 	}
+	if hasFilterForms(seen.list) {
+		page.FilterForms = loadedAfterPage(lazyLoaded, func(context.Context) (map[string]schema.FilterForm, error) {
+			read, err := rows()
+			return read.listing.FilterForms, err
+		})
+	}
 	page.FilterIndicators = loadedAfterPage(lazyLoaded, func(context.Context) (map[string][]schema.FilterIndicator, error) {
 		read, err := rows()
 		return read.listing.FilterIndicators, err

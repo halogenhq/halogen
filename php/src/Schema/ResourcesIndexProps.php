@@ -19,6 +19,7 @@ final readonly class ResourcesIndexProps extends WireObject
      * @param  list<BoardColumnRecords>|null|Absent  $boardColumns
      * @param  Map<list<string>>|null|Absent  $bulkActions
      * @param  Map<list<RecordAbility>>|Absent  $can
+     * @param  Map<FilterForm>|Absent  $filterForms
      * @param  Map<list<FilterIndicator>>|Absent  $filterIndicators
      * @param  list<Filter>|null|Absent  $filters
      * @param  list<Widget>  $footerWidgets
@@ -49,6 +50,7 @@ final readonly class ResourcesIndexProps extends WireObject
         public array|Absent|null $boardColumns = Absent::Property,
         public Map|Absent|null $bulkActions = Absent::Property,
         public Map|Absent $can = Absent::Property,
+        public Map|Absent $filterForms = Absent::Property,
         public Map|Absent $filterIndicators = Absent::Property,
         public array|Absent|null $filters = Absent::Property,
         public array|Absent|null $groups = Absent::Property,
