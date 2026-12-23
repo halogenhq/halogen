@@ -6,11 +6,15 @@ namespace Halogen;
 
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @template TModel of Model
@@ -56,6 +60,24 @@ abstract class Resource
     public function recordTitle(Columns $columns): ?Column
     {
         return null;
+    }
+
+    /**
+     * What holds each record's tenant, in a panel with tenants: a BelongsTo relation to the tenant, or to a record that a
+     * tenant owns, or a BelongsToMany relation to the tenants. The panel writes it, so the form has no field of it.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return Relation<BelongsTo<*, *>|BelongsToMany<*, *, *, *>>|null
+     */
+    public function tenantOwnershipRelationship(Columns $columns): ?Relation
+    {
+        return null;
+    }
+
+    /** False shares the records between the tenants of a panel. */
+    public function isScopedToTenant(): bool
+    {
+        return true;
     }
 
     /**
@@ -133,7 +155,7 @@ abstract class Resource
     }
 
     /**
-     * What `query()` leaves the user, for a query of your own.
+     * What `query()` leaves the user of the request's tenant's records, for a query of your own.
      *
      * @return Builder<TModel>
      */
@@ -144,7 +166,8 @@ abstract class Resource
         /** @var Builder<TModel> $query */
         $query = $this->query($model->newQuery());
 
-        return Eloquent\Conditions::grouped($query);
+        // The tenant's condition comes last, past what `query()` can loosen.
+        return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
     }
 
     final public function resolveForm(): Form
@@ -161,6 +184,12 @@ abstract class Resource
     final public function resolveRecordTitle(): ?Column
     {
         return $this->recordTitle(new Columns($this->model));
+    }
+
+    /** @return Relation<BelongsTo<*, *>|BelongsToMany<*, *, *, *>>|null */
+    final public function resolveTenantOwnershipRelationship(): ?Relation
+    {
+        return $this->tenantOwnershipRelationship(new Columns($this->model));
     }
 
     private function name(): Name

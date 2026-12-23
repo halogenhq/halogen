@@ -21,9 +21,9 @@ use function Pest\Laravel\withUnencryptedCookies;
 
 uses(PanelTestCase::class);
 
-function version(): string
+function version(string $panel = 'admin'): string
 {
-    return (new Bundle(app(Panels::class)->get('admin')))->version();
+    return (new Bundle(app(Panels::class)->get($panel)))->version();
 }
 
 /** @param TestResponse<Response> $response */

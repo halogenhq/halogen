@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -23,11 +25,15 @@ final class PanelResources
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
-    public function __construct(private readonly PanelDefinition $panel, Container $container, Declarations $declarations)
-    {
+    public function __construct(
+        private readonly PanelDefinition $panel,
+        private readonly CurrentTenant $tenant,
+        Container $container,
+        Declarations $declarations,
+    ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $declarations->check($this->resources);
+            $declarations->check($this->resources, $panel->tenant);
         }
     }
 
@@ -74,9 +80,32 @@ final class PanelResources
         return array_find($this->resources, fn (Resource $resource): bool => $resource->model() === $model);
     }
 
+    /**
+     * The records of a related model that the user reaches, which its own resource says.
+     *
+     * @return Builder<Model>
+     */
+    public function recordsOf(Model $related): Builder
+    {
+        $resource = $this->ofModel($related::class);
+
+        return match (true) {
+            $resource !== null => $resource->scopedQuery(),
+            $this->panel->tenant === null => $related->newQuery(),
+            // Nothing says which tenant owns each.
+            default => $related->newQuery()->whereRaw('1 = 0'),
+        };
+    }
+
     /** @param \Halogen\Resource<Model> $resource */
     public function url(Resource $resource, string $verb, ?Model $record = null): string
     {
-        return route("halogen.{$this->panel->id}.{$resource->slug()}.{$verb}", $record === null ? [] : ['record' => $record->getRouteKey()], absolute: false);
+        $tenant = $this->tenant->get();
+
+        return route(
+            "halogen.{$this->panel->id}.{$resource->slug()}.{$verb}",
+            [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...($record === null ? [] : ['record' => $record->getRouteKey()])],
+            absolute: false,
+        );
     }
 }

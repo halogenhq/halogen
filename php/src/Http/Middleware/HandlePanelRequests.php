@@ -44,6 +44,12 @@ final class HandlePanelRequests extends Middleware
     /** @return array<string, mixed> */
     public function share(Request $request): array
     {
-        return [...parent::share($request), 'auth' => $this->shared->auth(...), 'panel' => fn () => $this->shared->panel($request)];
+        return [
+            ...parent::share($request),
+            'auth' => $this->shared->auth(...),
+            'panel' => fn () => $this->shared->panel($request),
+            // The tenant menu asks for them as it opens.
+            ...($request->route('tenant') === null ? [] : ['tenants' => Inertia::optional(fn () => $this->shared->tenants($request))]),
+        ];
     }
 }

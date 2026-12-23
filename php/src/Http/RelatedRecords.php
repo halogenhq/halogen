@@ -7,7 +7,6 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Form\Select;
 use Halogen\PanelResources;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Translation\PotentiallyTranslatedString;
 
@@ -46,10 +45,7 @@ final readonly class RelatedRecords
     private function reaches(Select $select, int|string $key): bool
     {
         $relation = $select->belongsTo();
-        $related = $relation->getRelated();
-        /** @var Builder<Model> $query */
-        $query = $this->resources->ofModel($related::class)?->scopedQuery() ?? $related->newQuery();
 
-        return RecordQuery::whereKeyIs($query, $relation->getOwnerKeyName(), $key)->exists();
+        return RecordQuery::whereKeyIs($this->resources->recordsOf($relation->getRelated()), $relation->getOwnerKeyName(), $key)->exists();
     }
 }
