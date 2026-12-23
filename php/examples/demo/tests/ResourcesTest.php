@@ -333,11 +333,11 @@ it("shows a post's pages as tabs, and its header without them", function () {
     get("/admin/forge/posts/{$post->id}/edit")->assertInertia($tabs('edit'));
 });
 
-it('puts the stage and the own posts beside the search of the posts', function () {
+it('puts the post beside the search of the comments', function () {
     actingAs(persona(Role::Editor));
 
-    get('/admin/forge/posts')->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('resource.table.filters', fn (Collection $filters) => $filters->where('promoted', true)->pluck('name')->all() === ['stage', 'mine']));
+    get('/admin/forge/comments')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('resource.table.filters', fn (Collection $filters) => $filters->where('promoted', true)->pluck('name')->all() === ['post']));
 });
 
 it('shows each reader the facts of a post that they may see', function (Role $role, array $shown) {

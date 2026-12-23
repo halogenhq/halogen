@@ -116,7 +116,7 @@ func Comments() *Resource[models.Comment] {
 				// room to the comment.
 				table.NewTextColumn(&c.CreatedAt).Label("Received").Since().DateTimeTooltip().Sortable().VisibleFrom(schema.ContainerSize5XL).CardMeta(),
 			).RecordActionsPosition(schema.RecordActionsPositionBeforeColumns).Filters(
-				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable(),
+				table.NewRelationshipSelectFilter(&c.Post, "title").Label("Post").Searchable().Promoted(),
 				table.NewDateFilter(&c.CreatedAt).Label("Received").Time(),
 				table.NewTrashedFilter().Label("Deleted comments"),
 			).Tabs(

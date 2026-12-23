@@ -162,7 +162,8 @@ impl halogen::ResourceHooks for CommentResource {
             .filters((
                 SelectFilter::relationship(Comment::post, Post::title)
                     .label("Post")
-                    .searchable(),
+                    .searchable()
+                    .promoted(),
                 // The moderators narrow a burst of spam to the minutes it arrived in.
                 DateFilter::new(Comment::created_at).label("Received").time(),
                 // The trash, where an editor finds a comment that a moderator deleted by mistake.

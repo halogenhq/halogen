@@ -167,7 +167,7 @@ final class CommentResource extends Resource implements HasNavigationBadge
             // The groups name the day already, so a narrow list leaves the room to the comment.
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->dateTooltip()->sortable()->visibleFrom(ContainerSize::FiveXl)->cardMeta(),
         ])->filters([
-            SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
+            SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable()->promoted(),
             DateFilter::make($comment->created_at)->label(__('Received'))->time(),
             // Where an editor finds a comment that a moderator deleted by mistake.
             TrashedFilter::make()->label(__('Deleted comments')),

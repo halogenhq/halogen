@@ -225,13 +225,13 @@
                                     "$etc": true
                                 },
                                 {
-                                    "name": "published",
-                                    "component": "IconColumn",
+                                    "name": "published_at",
+                                    "component": "TextColumn",
                                     "$etc": true
                                 },
                                 {
-                                    "name": "published_at",
-                                    "component": "TextColumn",
+                                    "name": "published",
+                                    "component": "IconColumn",
                                     "$etc": true
                                 },
                                 {
@@ -295,7 +295,6 @@
                                 {
                                     "name": "stage",
                                     "component": "SelectFilter",
-                                    "promoted": true,
                                     "$etc": true
                                 },
                                 {
@@ -319,7 +318,6 @@
                                 {
                                     "name": "mine",
                                     "component": "QueryFilter",
-                                    "promoted": true,
                                     "$etc": true
                                 },
                                 {

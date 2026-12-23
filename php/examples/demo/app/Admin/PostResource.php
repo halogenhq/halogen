@@ -428,14 +428,14 @@ class PostResource extends Resource
     {
         return Table::make([
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
-            TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
+            TextColumn::make($post->title)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
             TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable()->cardBadge(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable()->cardMeta(),
             SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()->visibleFor('filePosts'),
+            TextColumn::make($post->published_at)->dateTime()->dateTooltip(DateFormat::Since)->sortable()->cardMeta(),
             ColumnGroup::make(__('Publishing'), [
-                IconColumn::boolean($post->published)->alignment(Alignment::Center),
-                TextColumn::make($post->published_at)->dateTime()->dateTooltip(DateFormat::Since)->sortable()->cardMeta(),
+                IconColumn::boolean($post->published)->alignment(Alignment::Center)->toggleableHiddenByDefault(),
                 TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
                 ToggleColumn::make($post->featured)->onIcon(Icon::Pin)->offIcon(Icon::PinOff)->visibleFor('feature')->toggleableHiddenByDefault(),
             ]),
@@ -454,7 +454,7 @@ class PostResource extends Resource
                 ->placeholder(__('With or without a cover'))
                 ->trueLabel(__('With a cover'))
                 ->falseLabel(__('Without a cover')),
-            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage'))->promoted(),
+            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
             // Only a writer signs a post, and the desk plans the freelancers' apart.
             SelectFilter::relationship($post->user->name)
                 ->label(__('Author'))
@@ -465,7 +465,7 @@ class PostResource extends Resource
                 ->preload()
                 ->emptyOption()
                 ->emptyOptionLabel(__('Uncategorized')),
-            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
+            QueryFilter::make('mine')->label(__('My posts'))->toggle()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
             DateFilter::make($post->submitted_at)->label(__('Submitted for review')),
             TernaryFilter::query('has_comments')
                 ->label(__('Has comments'))
@@ -485,17 +485,15 @@ class PostResource extends Resource
                     ...($asked->max === null ? [] : [Indicator::make(__('Reads in :minutes min or less', ['minutes' => $asked->max]))->removing($minutes->max)]),
                 ]),
         ])->tabs([
-            Tab::make('all')->label(__('All'))->icon(Icon::List),
+            Tab::make('all')->label(__('All')),
             Tab::make('needs_review')
                 ->label(__('No reviewer'))
-                ->icon(Icon::ScanEye)
                 ->filter($post->stage, Stage::InReview)
                 ->filter($post->reviewer_id, null)
                 ->badgeCount()
                 ->badgeColor(Color::Warning),
             Tab::make('scheduled')
                 ->label(__('Scheduled'))
-                ->icon(Icon::Clock)
                 ->queryUsing(fn (Builder $query) => $query->where('published_at', '>', now()))
                 ->badgeCount(),
         ])
@@ -573,7 +571,7 @@ class PostResource extends Resource
         ];
     }
 
-    public function headerWidgets(): array
+    public function footerWidgets(): array
     {
         return [PostsPerWeek::make()->on(Page::Index)];
     }
