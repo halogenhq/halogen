@@ -7,6 +7,8 @@ namespace Halogen;
 use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\Appearance\Look;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
@@ -40,6 +42,8 @@ final readonly class PanelDefinition
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
+     * @param  int|null  $collaborationDrafts  How long one stays that nobody edits, in days. Null keeps none.
+     * @param  list<DiscussionReason>  $discussionMail
      */
     public function __construct(
         public string $id,
@@ -71,6 +75,9 @@ final readonly class PanelDefinition
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,
+        public ?int $collaborationDrafts,
+        public ?DiscussionSettings $discussions,
+        public array $discussionMail,
     ) {}
 
     /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */
