@@ -122,6 +122,11 @@ trait TakesOptions
         return $this->optionProblems();
     }
 
+    protected function needsChoice(): bool
+    {
+        return ! $this->isNullable && ! $this->isMultiple() && ! in_array('', $this->values(), true);
+    }
+
     protected function isMultiple(): bool
     {
         return false;
@@ -140,7 +145,9 @@ trait TakesOptions
             return array_map(self::text(...), is_array($values) ? array_values($values) : [$values]);
         }
 
-        return is_bool($value) ? $value : self::text(is_array($value) ? $value[0] ?? null : $value);
+        $one = is_array($value) ? $value[0] ?? null : $value;
+
+        return is_bool($one) ? $one : self::text($one);
     }
 
     /** @param Column<Model, mixed> $column */

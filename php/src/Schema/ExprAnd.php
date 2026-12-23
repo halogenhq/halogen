@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
-final readonly class ExprAnd extends WireObject implements Expr
+final readonly class ExprAnd extends Expression
 {
     protected const array TAGS = ['op' => 'and'];
 

@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Form;
+
+use Halogen\Schema\Absent;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\FieldSlot;
+use Halogen\Schema\FieldSlotCharacterCount;
+use Halogen\Schema\FieldSlotText;
+use Halogen\Schema\Icon;
+
+/** What a field shows after its label or under its input. */
+final class Slot
+{
+    private Icon|CustomIcon|null $icon = null;
+
+    private Color|CustomColor|null $color = null;
+
+    private function __construct(private readonly ?string $text) {}
+
+    public static function text(string $text): self
+    {
+        return new self($text);
+    }
+
+    /** How many characters the value has, out of its `maxLength()`, as the user types. It goes under an input. */
+    public static function characterCount(): self
+    {
+        return new self(null);
+    }
+
+    public function icon(Icon|CustomIcon $icon): self
+    {
+        $this->icon = $icon;
+
+        return $this;
+    }
+
+    public function color(Color|CustomColor $color): self
+    {
+        $this->color = $color;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function countsCharacters(): bool
+    {
+        return $this->text === null;
+    }
+
+    /** @internal */
+    public function toSchema(): FieldSlot
+    {
+        return $this->text === null
+            ? new FieldSlotCharacterCount
+            : new FieldSlotText(color: $this->color ?? Absent::Property, icon: $this->icon ?? Absent::Property, text: $this->text);
+    }
+}

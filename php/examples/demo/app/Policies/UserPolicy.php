@@ -46,4 +46,9 @@ final class UserPolicy
             default => Response::deny(__('Only admins delete staff.')),
         };
     }
+
+    public function assignRole(User $user): bool
+    {
+        return $user->isAdmin();
+    }
 }

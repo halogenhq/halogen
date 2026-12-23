@@ -8,6 +8,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\Http\RecordForm;
 use Halogen\InvalidDeclarations;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Admin\PostResource;
@@ -23,7 +24,9 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseCount;
@@ -334,4 +337,34 @@ it('leaves a panel without tenants as it is', function () {
 
 it('boots with resources that do', function () {
     NewsroomTestCase::assertPanelBoots('newsroom');
+});
+
+it("asks another model's records of the tenant alone", function () {
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    Venue::query()->create(['name' => 'Ours'])->publications()->attach($forge->id);
+    Venue::query()->create(['name' => 'Theirs'])->publications()->attach($anvil->id);
+    actingAs(editor($forge, $anvil));
+    get('/newsroom/forge/venues')->assertOk();
+    $refuses = function (string $rule, string $value): bool {
+        $tags = new class($rule) extends TagResource
+        {
+            public function __construct(private string $rule) {}
+
+            public function form(Columns $tag): Form
+            {
+                $venue = (new Columns(Venue::class))->name;
+
+                return Form::make([$this->rule === 'uniqueIn' ? TextInput::make($tag->name)->uniqueIn($venue) : TextInput::make($tag->name)->existsIn($venue)]);
+            }
+        };
+        try {
+            app(RecordForm::class)->validate(Request::create('/', 'POST', ['name' => $value]), $tags, null);
+        } catch (ValidationException) {
+            return true;
+        }
+
+        return false;
+    };
+
+    expect([$refuses('uniqueIn', 'Ours'), $refuses('uniqueIn', 'Theirs'), $refuses('existsIn', 'Ours'), $refuses('existsIn', 'Theirs')])->toBe([true, false, false, true]);
 });

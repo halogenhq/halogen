@@ -76,6 +76,7 @@ final class Textarea extends Field
             autosize: $this->hasAutosize ? true : Absent::Property,
             cols: $this->cols ?? Absent::Property,
             maxLength: $this->maxLength ?? Absent::Property,
+            minLength: $this->minLength ?? Absent::Property,
             nullable: $this->isNullable ? true : Absent::Property,
             rows: $this->rows ?? Absent::Property,
             withoutGrammarly: $this->allowsGrammarly ? Absent::Property : true,
@@ -84,11 +85,21 @@ final class Textarea extends Field
 
     public function rules(): array
     {
-        return ['string', ...($this->maxLength === null ? [] : ["max:{$this->maxLength}"])];
+        return ['string', ...$this->lengthRules(isNumber: false)];
     }
 
     public function blank(): ?string
     {
         return $this->isNullable ? null : '';
+    }
+
+    public function problems(): array
+    {
+        return $this->patternProblems();
+    }
+
+    protected function isScalar(mixed $value): bool
+    {
+        return is_string($value);
     }
 }

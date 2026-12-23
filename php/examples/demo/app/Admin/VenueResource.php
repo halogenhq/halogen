@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Enums\Amenity;
 use App\Models\Venue;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Form\KeyValue;
+use Halogen\Form\PhoneInput;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Form\ToggleButtons;
 use Halogen\Resource;
+use Halogen\Schema\Autocapitalize;
+use Halogen\Schema\Autocomplete;
 use Halogen\Schema\Icon;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -18,6 +25,9 @@ use Halogen\Table\TextColumn;
 final class VenueResource extends Resource
 {
     protected string $model = Venue::class;
+
+    // Where the magazine runs its meetups.
+    private const array COUNTRIES = ['VN', 'SG', 'TH'];
 
     public function recordTitle(Columns $venue): Column
     {
@@ -35,11 +45,26 @@ final class VenueResource extends Resource
             TextInput::make($venue->name)->required()->maxLength(255),
             TextInput::make($venue->capacity)->required()->minValue(1)->suffix(__('seats')),
             TextInput::make($venue->address)->label(__('Street'))->required()->maxLength(255)->columnSpanFull(),
-            TextInput::make($venue->postal_code)->nullable()->maxLength(6),
-            TextInput::make($venue->city)->required()->maxLength(100),
-            TextInput::make($venue->country_code)->label(__('Country'))->required()->maxLength(2),
-            TextInput::make($venue->phone)->tel()->nullable(),
+            TextInput::make($venue->postal_code)->integer()->minLength(5)->maxLength(6)->nullable()->autocomplete(Autocomplete::PostalCode),
+            TextInput::make($venue->city)
+                ->required()
+                ->maxLength(100)
+                ->datalist('Hà Nội', 'Hồ Chí Minh City', 'Đà Nẵng', 'Singapore', 'Bangkok')
+                ->autocapitalize(Autocapitalize::Words)
+                ->autocomplete(Autocomplete::AddressLevel2),
+            Select::country($venue->country_code)->label(__('Country'))->only(...self::COUNTRIES)->required(),
+            PhoneInput::make($venue->phone)->defaultCountry('VN')->only(...self::COUNTRIES)->nullable()->autocomplete(Autocomplete::Off),
             TextInput::make($venue->website)->url()->nullable()->prefixIcon(Icon::Globe)->maxLength(255),
+            ToggleButtons::enum($venue->amenities)->multiple()->tooltips(Amenity::options())->hiddenButtonLabels()->columnSpanFull(),
+            KeyValue::make($venue->details)
+                ->visibleFor('viewDetails')
+                ->keyLabel(__('Detail'))
+                ->valueLabel(__('Value'))
+                ->keyPlaceholder(__('Door code'))
+                ->valuePlaceholder('2468#')
+                ->helperText(__('What organisers need on the night, in the order that they need it: the door code, the Wi-Fi, a contact.'))
+                ->reorderable()
+                ->columnSpanFull(),
         ]);
     }
 

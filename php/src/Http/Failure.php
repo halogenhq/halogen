@@ -45,7 +45,7 @@ final readonly class Failure
             return $response;
         }
         if ($request->hasHeader(Header::INERTIA) && ! $request->isMethodSafe()) {
-            return $this->toast($status, $exception);
+            return $this->toast($status, $exception, $response->headers->get('Retry-After'));
         }
 
         $page = Inertia::render(PageComponent::Error->value, ['error' => new PageError($this->message($status, $exception), $status)])
@@ -60,14 +60,20 @@ final readonly class Failure
         return $page;
     }
 
-    private function toast(int $status, Throwable $exception): Response
+    private function toast(int $status, Throwable $exception, ?string $retryAfter): Response
     {
+        $catalog = Catalog::current();
         $title = match (true) {
-            $status === Response::HTTP_NOT_FOUND => Catalog::current()->message('resources.missing'),
-            $status >= 500 => Catalog::current()->message('resources.failed'),
+            $status === Response::HTTP_NOT_FOUND => $catalog->message('resources.missing'),
+            $status === Response::HTTP_TOO_MANY_REQUESTS => $catalog->message('actions.throttled.title'),
+            $status >= 500 => $catalog->message('resources.failed'),
             default => $this->message($status, $exception),
         };
-        Notification::make($title)->status(Status::Danger)->send();
+        $toast = Notification::make($title)->status(Status::Danger);
+        if ($status === Response::HTTP_TOO_MANY_REQUESTS && $retryAfter !== null) {
+            $toast->body($catalog->message('actions.throttled.body', ['seconds' => $retryAfter]));
+        }
+        $toast->send();
 
         return redirect()->back(fallback: $this->panel->url());
     }

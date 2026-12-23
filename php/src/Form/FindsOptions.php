@@ -148,16 +148,14 @@ trait FindsOptions
     }
 
     /**
-     * @param  array<string, mixed>  $sent
-     * @param  array<string, mixed>  $stored
      * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
      */
-    private function found(array $sent, array $stored): Closure
+    private function found(SubmittedForm $form): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($sent, $stored): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($form): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
             $values = is_array($value) === $this->isMultiple() ? self::texts($value) : null;
-            [$names, $current] = [$this->parentsOfOptions(), $sent + $stored];
+            [$names, $current, $stored] = [$this->parentsOfOptions(), $form->current(), $form->stored];
             $parents = array_map(fn (string $name): string => self::parentText($current[$name] ?? null), $names);
             $before = array_map(fn (string $name): string => self::parentText($stored[$name] ?? null), $names);
             // The options may have changed since the record took its value.

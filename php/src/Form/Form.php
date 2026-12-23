@@ -46,17 +46,26 @@ final class Form
      */
     public function toSchema(array $fields, ?Closure $grant = null): Schema
     {
-        $names = array_map(fn (Field $field): string => $field->name(), $fields);
-        $seen = array_filter($this->components, fn (Field|FormComponent $component): bool => in_array(self::fieldsOf($component)[0]->name(), $names, true));
-        foreach ($seen as $component) {
-            if ($grant !== null && $component instanceof OpensRecords) {
-                $component->grant($grant);
+        if ($grant !== null) {
+            foreach ($fields as $field) {
+                if ($field instanceof OpensRecords) {
+                    $field->grant($grant);
+                }
+            }
+        }
+        $seen = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
+        $components = [];
+        foreach ($this->components as $component) {
+            // What the policy leaves the user is set on the fields that they see.
+            $shown = array_values(array_intersect_key($seen, array_flip(array_map(fn (Field $field): string => $field->name(), self::fieldsOf($component)))));
+            if ($shown !== []) {
+                $components[] = $component instanceof FormComponent ? $component->toSchema($shown) : $shown[0]->toSchema();
             }
         }
 
         return new Schema(
             columns: $this->columns ?? new Map($fields === [] ? [] : ['default' => 1, 'md' => 2]),
-            components: array_map(fn (Field|FormComponent $component) => $component->toSchema(), array_values($seen)),
+            components: $components,
         );
     }
 

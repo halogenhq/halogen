@@ -55,7 +55,7 @@ final class Condition
         };
     }
 
-    private static function equals(mixed $a, mixed $b): bool
+    public static function equals(mixed $a, mixed $b): bool
     {
         [$a, $b] = [$a instanceof stdClass ? (array) $a : $a, $b instanceof stdClass ? (array) $b : $b];
         if (is_array($a) && is_array($b)) {
@@ -93,15 +93,18 @@ final class Condition
         return is_array($value) && array_is_list($value) ? count($value) : 0;
     }
 
-    /** `null` for two values that have no order. */
     private static function compare(FormValues $values, string $field, Operand $than): ?int
     {
-        $value = $values->get($field);
-        $other = match (true) {
+        return self::order($values->get($field), match (true) {
             $than instanceof OperandField => $values->get($than->field),
             $than instanceof OperandValue => $than->value,
             default => throw new InvalidArgumentException($than::class.' is no operand of the contract.'),
-        };
+        });
+    }
+
+    /** `null` for two values that have no order. */
+    public static function order(mixed $value, mixed $other): ?int
+    {
         [$a, $b] = [self::number($value), self::number($other)];
         if ($a !== null && $b !== null) {
             return $a <=> $b;
