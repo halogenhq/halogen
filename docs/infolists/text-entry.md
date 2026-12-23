@@ -136,11 +136,13 @@ By default, Halogen uses the currency's own decimal places. You may change them 
 
 ### Choosing a locale
 
-By default, a number follows the [language of the viewer](../panels/languages.md). You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`] to fix its format. Here, the total is in euros and uses German punctuation:
+By default, a number follows the [language of the viewer](../panels/languages.md). You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`] to fix its format. Here, the total is in euros and uses German punctuation:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs" preview="A total of 378,00 € in the German format."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/26]{meta='title="app/Admin/OrderResource.php"'}
 
 A currency or a locale only changes how the number looks. Halogen doesn't convert the amount.
 
@@ -587,7 +589,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
-| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money` | Set decimal places, a currency or a language tag. |
+| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money`, `locale` | Set decimal places, a currency or a language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, a time, both or the age. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show another format on hover and focus. |

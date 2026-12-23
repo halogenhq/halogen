@@ -46,7 +46,9 @@ final class WritePanelProvider extends PanelProvider
             ->onLocaleChanged(function (User $user, string $locale): void {
                 $user->forceFill(['portal_locale' => $locale])->save();
             })
+            ->topNavigation()
             // Browsers revalidate the portal's pages, and keep no copy of a writer's.
+            ->middleware(['cache.headers:private;no_cache'])
             ->authMiddleware(['cache.headers:private;no_store'])
             ->timezone('Asia/Ho_Chi_Minh')
             ->translations('en', resource_path('messages/en.json'))

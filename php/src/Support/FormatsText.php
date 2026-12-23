@@ -9,6 +9,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\I18n\FormattingLocale;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CodeKind;
@@ -136,7 +137,7 @@ trait FormatsText
     /** An amount in the currency of an ISO 4217 code. */
     public function money(string $currency): static
     {
-        $this->numeric = new NumberFormat(currency: $currency, decimalPlaces: $this->numeric->decimalPlaces ?? Absent::Property);
+        $this->numeric = new NumberFormat(currency: $currency, decimalPlaces: $this->numeric->decimalPlaces ?? Absent::Property, locale: $this->numeric->locale ?? Absent::Property);
 
         return $this;
     }
@@ -144,7 +145,18 @@ trait FormatsText
     /** A number in the page's locale. */
     public function numeric(?int $decimalPlaces = null): static
     {
-        $this->numeric = new NumberFormat(currency: $this->numeric->currency ?? Absent::Property, decimalPlaces: $decimalPlaces ?? Absent::Property);
+        $this->numeric = new NumberFormat(currency: $this->numeric->currency ?? Absent::Property, decimalPlaces: $decimalPlaces ?? Absent::Property, locale: $this->numeric->locale ?? Absent::Property);
+
+        return $this;
+    }
+
+    /** How the number or the amount is written, such as `de-DE`, whatever language the page is in. */
+    public function locale(string $locale): static
+    {
+        if (! FormattingLocale::isTag($locale)) {
+            throw new InvalidArgumentException("locale(): [{$locale}] isn't a language tag, such as de-DE.");
+        }
+        $this->numeric = new NumberFormat(currency: $this->numeric->currency ?? Absent::Property, decimalPlaces: $this->numeric->decimalPlaces ?? Absent::Property, locale: $locale);
 
         return $this;
     }

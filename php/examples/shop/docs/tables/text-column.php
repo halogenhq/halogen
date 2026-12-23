@@ -251,4 +251,10 @@ return [
         TextColumn::make($product->summary)->translatable(),
         // #endregion tables/text-column/translated
     ]),
+    'tables/text-column/text-formatting-16' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/text-column/text-formatting-16
+        TextColumn::make($order->total)->money('EUR')->locale('de-DE'),
+        // #endregion tables/text-column/text-formatting-16
+    ]),
 ];

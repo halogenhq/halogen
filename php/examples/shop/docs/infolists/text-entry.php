@@ -276,4 +276,9 @@ return [
         TextEntry::make($product->summary)->translatable(),
         // #endregion infolists/text-entry/translated
     ]),
+    'infolists/text-entry/26' => Infolist::make([
+        // #region infolists/text-entry/26
+        TextEntry::make($order->total)->money('EUR')->locale('de-DE'),
+        // #endregion infolists/text-entry/26
+    ]),
 ];

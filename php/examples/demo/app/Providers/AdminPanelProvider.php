@@ -102,6 +102,11 @@ final class AdminPanelProvider extends PanelProvider
                 StaffResource::class,
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
+            // Writers attach photos straight from their cameras, which a save over the server's 16 MB refuses.
+            ->errorNotification(413, 'Too large to save', 'Images must be under 16 MB: export a smaller one and try again.')
+            // Browsers revalidate the panel's pages, and keep no copy of a logged-in user's.
+            ->middleware(['cache.headers:private;no_cache'])
+            ->authMiddleware(['cache.headers:private;no_store'])
             ->databaseNotifications()
             ->broadcasting()
             ->discussions('name', 'email')
