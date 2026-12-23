@@ -7,6 +7,7 @@ namespace App\Providers;
 // #region panels/index/1
 use App\Admin\CategoryResource;
 use App\Admin\CustomerResource;
+use App\Admin\Dashboards\ShopDashboard;
 use App\Admin\OrderItemResource;
 use App\Admin\OrderResource;
 use App\Admin\ProductResource;
@@ -30,7 +31,8 @@ final class AdminPanelProvider extends PanelProvider
                 CategoryResource::class,
                 OrderItemResource::class,
                 TagResource::class,
-            ]);
+            ])
+            ->pages([ShopDashboard::class]);
     }
 }
 // #endregion panels/index/1

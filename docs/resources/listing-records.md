@@ -71,13 +71,15 @@ For example, a resource that [keeps deleted records](deleting-records.md) can of
 
 ## Showing a summary
 
-By default, there are no widgets around the table. Use :rust[`header_widgets`]:go[`HeaderWidgets`] to show a chart above the list and :rust[`footer_widgets`]:go[`FooterWidgets`] for one below it.
+By default, there are no widgets around the table. Use :rust[`header_widgets`]:go[`HeaderWidgets`]:php[`headerWidgets`] to show a chart above the list and :rust[`footer_widgets`]:go[`FooterWidgets`]:php[`footerWidgets`] for one below it.
 
-Here the team can compare orders by status and revenue by week. Restrict each [widget](../widgets/dashboards.md) to the list using :rust[`on`]:go[`On`]:
+Here the team can compare orders by status and revenue by week. Restrict each [widget](../widgets/dashboards.md) to the list using :rust[`on`]:go[`On`]:php[`on`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/pages/widgets/orders.go#resources/pages/2]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Summary/OrderResource.php#resources/pages/2]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Explaining an empty list
 
