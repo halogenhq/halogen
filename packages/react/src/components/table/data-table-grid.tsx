@@ -71,8 +71,9 @@ const SortableInstructions = lazyExport(() => import('@/components/fields/sortab
 
 export const SKELETON_ROWS = 5;
 
-// A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
-const SELECT_CELL = 'w-8 min-w-8';
+// A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it: `SELECT_WIDTH` in
+// every density, where the pinned column after it starts.
+const SELECT_CELL = 'w-[2rem] min-w-[2rem]';
 
 // `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
 // or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the

@@ -86,14 +86,16 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
 
     return (
         <div ref={root} className="@container">
-            <div className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
-                <span className="hidden min-w-0 truncate @xl:block">
+            <div className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap">
+                <span className="hidden min-w-0 truncate text-muted-foreground @xl:block">
                     {paginationSummary(records, resource, t, capped)}
                 </span>
                 <div className="ms-auto flex items-center gap-2">
                     {!table.withoutPagination && items.length > 1 && !fitsOnePage && (
                         <div className="hidden items-center gap-2 @lg:flex">
-                            <span className="hidden @3xl:inline">{t('table.pagination.per_page')}</span>
+                            <span className="hidden text-muted-foreground @3xl:inline">
+                                {t('table.pagination.per_page')}
+                            </span>
                             <Select
                                 items={items}
                                 value={String(records.per_page)}
@@ -149,7 +151,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     </Button>
                                 </PaginationItem>
                                 {pages && (
-                                    <PaginationItem className="px-1 @5xl:hidden @max-xs:px-0">
+                                    <PaginationItem className="px-1 text-muted-foreground @5xl:hidden @max-xs:px-0">
                                         {t('table.pagination.page', {
                                             page: pages.current_page,
                                             pages: Math.max(pages.last_page, 1),
@@ -158,7 +160,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                 )}
                                 {pages && <PageLinks records={pages} onChange={turn} />}
                                 {numbered && !pages && (
-                                    <PaginationItem className="px-1">
+                                    <PaginationItem className="px-1 text-muted-foreground">
                                         {t('table.pagination.current_page', { page: numbered.current_page })}
                                     </PaginationItem>
                                 )}
