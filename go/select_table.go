@@ -76,7 +76,10 @@ func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, r
 	}
 	declared.Form, declared.Infolist = schema.Form{Columns: grid.Columns(1)}, nil
 	declared.Table = onlyChoosing(declared.Table)
-	query := related.tableQuery(r)
+	query, err := related.tableQuery(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	query.Group, query.Layout, query.Limits, query.Calendar, query.Date = nil, "", nil, "", ""
 	delete(query.Filters, related.trash.filter)
 	listing, err := related.index(r, base, query, 0)

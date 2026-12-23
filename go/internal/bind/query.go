@@ -17,6 +17,8 @@ const (
 	maxFilterDepth = 16
 )
 
+var calendarViews = []schema.CalendarView{schema.CalendarViewMonth, schema.CalendarViewWeek, schema.CalendarViewDay, schema.CalendarViewAgenda}
+
 // ParseQuery returns the list's query that rawQuery, a query string without
 // its ?, asks of table, as contract/v1/query.schema.json reads it: search,
 // which the table's searchable columns take; search_columns[name], the
@@ -56,7 +58,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		}
 		switch key {
 		case "search":
-			if len(table.Searchable)+len(table.SearchRelated) > 0 || table.SearchQuery != nil {
+			if table.IsSearchable() {
 				query.Search = &value
 			}
 		case "sort":
@@ -79,7 +81,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		case "tab":
 			tab = value
 		case "layout":
-			if layout := schema.ListLayout(value); layout == schema.ListLayoutBoard && table.Board != nil || layout == schema.ListLayoutCalendar && table.Calendar != nil {
+			if layout := schema.ListLayout(value); table.offers(layout) {
 				query.Layout = layout
 			}
 		case "calendar":
@@ -159,7 +161,7 @@ func ParseQuery(rawQuery string, table *Table) schema.TableQuery {
 		query.Limits = limits
 	case query.Layout == schema.ListLayoutCalendar:
 		query.Calendar = table.Calendar.View
-		if slices.Contains([]schema.CalendarView{schema.CalendarViewMonth, schema.CalendarViewWeek, schema.CalendarViewDay, schema.CalendarViewAgenda}, calendar) {
+		if slices.Contains(calendarViews, calendar) {
 			query.Calendar = calendar
 		}
 		if parsed, err := date.Parse(day); err == nil {
@@ -235,27 +237,29 @@ func (t *Table) OpenTab(name string) (Tab, bool) {
 	return t.Tabs[0], true
 }
 
-// filter[status][]=a or filter[status][0]=a adds to a list, and a key that doesn't close or goes too deep is ignored.
-func readFilterKey(filters map[string]schema.FilterValue, brackets, value string) {
+// filter[status][]=a or filter[status][0]=a adds to a list, and a key that doesn't close or goes too deep is ignored. It tells whether filters took the value.
+func readFilterKey(filters map[string]schema.FilterValue, brackets, value string) bool {
 	var keys []string
 	rest := brackets
 	for strings.HasPrefix(rest, "[") {
 		key, after, ok := strings.Cut(rest[1:], "]")
 		if !ok {
-			return
+			return false
 		}
 		keys = append(keys, key)
 		rest = after
 	}
 	if len(keys) == 0 || rest != "" || keys[0] == "" || len(keys)-1 > maxFilterDepth {
-		return
+		return false
 	}
 	name, path := keys[0], keys[1:]
 	current := filters[name]
 	if count(current) >= maxFilterValues {
-		return
+		return false
 	}
 	filters[name] = put(current, path, value)
+
+	return true
 }
 
 func put(slot schema.FilterValue, path []string, value string) schema.FilterValue {

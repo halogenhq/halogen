@@ -928,11 +928,15 @@ func (pg *resourcePages) selected(r *web.Request, run bulkRun, queued bool) ([]s
 	if queued {
 		most = maxQueuedRecords
 	}
+	refuse := func(message string, replace map[string]string) ([]string, error) {
+		NewNotification(pg.panel.trans(r, message, replace)).Status(schema.StatusDanger).send(r)
+		return nil, nil
+	}
 	keys := []string{}
-	seen := map[string]bool{}
+	named := map[string]bool{}
 	for _, key := range run.Keys {
-		if !seen[key] {
-			seen[key] = true
+		if !named[key] {
+			named[key] = true
 			keys = append(keys, key)
 		}
 	}
@@ -942,17 +946,25 @@ func (pg *resourcePages) selected(r *web.Request, run bulkRun, queued bool) ([]s
 		if pg.resource.isStored() {
 			return nil, web.Errorf(http.StatusNotFound, "Not Found")
 		}
-		var err error
-		keys, fits, err = pg.resource.matchingKeys(r, pg.resource.tableQuery(r), run.Except, most)
+		seen, err := pg.resource.tableFor(r)
+		if err != nil {
+			return nil, err
+		}
+		unread, err := seen.list.Unread(r, r.URL.RawQuery)
+		if err != nil {
+			return nil, err
+		}
+		// What the list leaves out would widen the run to records that the user didn't select.
+		if len(unread) > 0 {
+			return refuse("bulk_actions.stale_list", nil)
+		}
+		keys, fits, err = pg.resource.matchingKeys(r, listQuery(r, seen.list), run.Except, most)
 		if err != nil {
 			return nil, err
 		}
 	}
 	if !fits {
-		NewNotification(pg.panel.trans(r, "bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})).
-			Status(schema.StatusDanger).
-			send(r)
-		return nil, nil
+		return refuse("bulk_actions.too_many", map[string]string{"max": strconv.Itoa(most)})
 	}
 
 	return keys, nil
