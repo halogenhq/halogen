@@ -220,7 +220,7 @@ Run :rust[`laravel migrate`]:go[`laravel migrate`]:php[`php artisan migrate`], t
 
 ::include[../../php/examples/shop/docs/app/Notifications/Snippets.php#panels/notifications/database-3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-Halogen uses the bell too. :rust[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:go[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:php[It tells users when an [import](../resources/importing.md) or a [queued export](../resources/exporting.md) is done.] A panel with one of these features needs the bell, and the application doesn't start without it.
+Halogen uses the bell too. :rust[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:go[It tells users when an import, a [queued export](../resources/exporting.md), an Excel export or a queued action is done, and when a colleague [mentions them](collaboration.md#discussions).]:php[It tells users when an [import](../resources/importing.md) or a [queued export](../resources/exporting.md) is done.] A panel with one of these features needs the bell, and doesn't start without it.
 
 :::go
 A store holds the messages of one type of user. If a panel with another type shares the store, that panel has no bell and stores no messages.
