@@ -60,7 +60,7 @@ These methods decide what your team finds in the panel:
 |---|---|---|---|---|
 | [Resources](../resources/index.md#registering-the-resource) | `resource` | `Resources` | `resources` | Add the lists of your records. |
 | [Second copy](../resources/labels-and-urls.md#registering-the-same-resource-twice) | `configured_resource` | `Resources` | `resources` | Add a resource again with other settings. |
-| [All resources](../resources/listing-records.md#extend-several-lists) | `resources_with` | `ResourcesFunc` |  | Add a column or an action to every list. |
+| [All resources](../resources/listing-records.md#extend-several-lists) | `resources_with` | `ResourcesFunc` | `resourcesUsing` | Add a column or an action to every list. |
 | [Pages](../panels/index.md#adding-pages-to-a-panel) | `page` | `Pages` | `pages` | Add a page made of Halogen's components. |
 | [Custom pages](../panels/custom-pages.md#custom-pages) | `custom_page` | `CustomPages` | `pages` | Add a page that your own component draws. |
 | [Shared pages](../panels/index.md#sharing-a-page-between-panels) | `page_with`, `custom_page_with` | `Pages`, `CustomPages` | `pages` | Add a page with settings for this panel. |
@@ -161,7 +161,7 @@ These methods cover a user's own account and what they may do:
 | [Your own factor](../users/multi-factor-authentication.md#adding-the-factor-to-your-panel) | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | `multiFactorAuthentication` | Add another kind of second factor. |
 | [Impersonation](../users/impersonation.md) | `impersonation` | `Impersonation` | `impersonation` | Let an admin act as a colleague. |
 | [Guests](../users/authorization.md#guest-access) | `guest_access` | `GuestAccess` |  | Open pages to people who haven't logged in. |
-| [Before the policies](../users/authorization.md#answering-before-the-policies) | `authorize_with` | `AuthorizeFunc` | Laravel's `Gate::before` | Answer a permission check yourself. |
+| [Before the policies](../users/authorization.md#answering-before-the-policies) | `authorize_with` | `AuthorizeFunc` | `authorizeUsing` | Answer a permission check yourself. |
 
 ## Security
 
@@ -373,6 +373,10 @@ To list what the panel checks and ask about one user, use `abilities` and `allow
 
 :::go
 To list what the panel checks and ask about one user, use `Abilities` and `Allows`. [Listing the names](../users/authorization.md#listing-the-names) shows both in use.
+:::
+
+:::php
+To list what the panel checks and ask about one user, use the `PanelAbilities` class. [Listing the names](../users/authorization.md#listing-the-names) shows it in use.
 :::
 
 :::rust
