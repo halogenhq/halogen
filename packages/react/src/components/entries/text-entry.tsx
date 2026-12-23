@@ -123,7 +123,9 @@ export function TextEntryContent({
     if (dateTooltip && !component.tooltip) {
         values = (
             <Tooltip>
-                <TooltipTrigger className="relative min-w-0 hit-area cursor-default text-start">{values}</TooltipTrigger>
+                <TooltipTrigger className="relative min-w-0 hit-area cursor-default text-start">
+                    {values}
+                </TooltipTrigger>
                 <TooltipContent>{dateTooltip}</TooltipContent>
             </Tooltip>
         );

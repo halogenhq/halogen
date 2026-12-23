@@ -13,7 +13,7 @@ it('marks itself as the section links that the sticky offset adds (UX-006, UX-01
     expect(nav.className.split(' ')).toEqual(expect.arrayContaining(['-mx-1', 'px-1']));
     expect(nav.querySelector('ul')!.className).not.toMatch(/\bpx-/);
     for (const link of within(nav).getAllByRole('link')) {
-        expect(link.className).toContain('focus-visible:ring-3');
+        expect(link.className).toContain('focus-visible:ring-ring');
         expect(link.className).not.toContain('focus-visible:outline-2');
     }
 });

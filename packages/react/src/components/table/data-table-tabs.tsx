@@ -46,7 +46,9 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
                         {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
                         {tab.label}
                         {tab.badgeCount && count !== undefined && (
-                            <StatusBadge solid color={color}>{badge(count)}</StatusBadge>
+                            <StatusBadge solid color={color}>
+                                {badge(count)}
+                            </StatusBadge>
                         )}
                     </TabsTrigger>
                 );
