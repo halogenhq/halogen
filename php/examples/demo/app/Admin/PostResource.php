@@ -13,6 +13,7 @@ use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
 use App\Admin\Blocks\MeetupCard;
+use App\Admin\Pages\SeoPreviewPage;
 use App\Admin\RelationManagers\PostComments;
 use App\Admin\RelationManagers\PostIssues;
 use App\Admin\RelationManagers\PostTags;
@@ -173,7 +174,6 @@ final class PostResource extends Resource
                         ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
                         ->editableFor('assignReviewer')
                         ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
-                    $this->content($post),
                     Textarea::make($post->excerpt)
                         ->rows(3)
                         ->autosize()
@@ -182,6 +182,7 @@ final class PostResource extends Resource
                         ->requiredIf($post->stage, Stage::Ready)
                         ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
                         ->belowContent(Slot::characterCount()),
+                    $this->content($post),
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
                     // cover slot is 16:9 and 640 pixels wide.
                     FileUpload::make($post->cover)
@@ -198,13 +199,13 @@ final class PostResource extends Resource
                         ->accepted()
                         ->visibleWhen(field($post->cover)->filled()),
                     TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
-                    TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
-                    TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
                     TextInput::make($post->fee)
                         ->money('VND')
                         ->minValue(0)
                         ->helperText(__('What the magazine pays a freelance writer.'))
                         ->visibleFor('viewFee'),
+                    TextEntry::make($post->created_at)->label(__('Created'))->dateTime()->hiddenOn(Operation::Create),
+                    TextEntry::computed('word_count', self::words(...))->label(__('Words'))->hiddenOn(Operation::Create),
                 ]),
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->headerActions([PublishNow::class])->schema([
@@ -285,16 +286,6 @@ final class PostResource extends Resource
     {
         return Infolist::make([
             TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
-            // The article as readers get it, whose photos stay on the private disk.
-            TextEntry::make($post->content)
-                ->html()
-                ->customBlocks(MeetupCard::class)
-                ->fileAttachmentsDisk('local')
-                ->label(__('Article'))
-                ->placeholder(__('Not written yet'))
-                ->columnSpanFull(),
-            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
-            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
             // The post's short facts read across the page.
             Grid::make()->columns(3)->columnSpanFull()->schema([
                 TextEntry::relationship($post->user->name)->label(__('Author'))->suffixAction(ChangeAuthor::class),
@@ -310,6 +301,16 @@ final class PostResource extends Resource
                 IconEntry::make($post->visibility)->icons(Visibility::icons())->colors(Visibility::colors())->labels(Visibility::options()),
             ]),
             TextEntry::make($post->excerpt)->lineClamp(3)->placeholder(__('No excerpt yet'))->columnSpanFull(),
+            // The article as readers get it, whose photos stay on the private disk.
+            TextEntry::make($post->content)
+                ->html()
+                ->customBlocks(MeetupCard::class)
+                ->fileAttachmentsDisk('local')
+                ->label(__('Article'))
+                ->placeholder(__('Not written yet'))
+                ->columnSpanFull(),
+            // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
+            ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
             Grid::make()->columns(3)->columnSpanFull()->schema([
                 TextEntry::make($post->seo_title)->label(__('SEO title'))->limit(60)->placeholder(__('The title')),
                 TextEntry::make($post->slug)->fontFamily(FontFamily::Mono)->copyable(),
@@ -428,7 +429,7 @@ final class PostResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class)];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::relation(PostComments::class), SubNavigationPage::relation(PostTags::class), SubNavigationPage::page(SeoPreviewPage::class)];
     }
 
     public function relationManagers(): array

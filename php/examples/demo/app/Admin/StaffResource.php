@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Pages\ContactDetailsPage;
 use App\Admin\RelationManagers\StaffBeats;
 use App\Admin\RelationManagers\StaffPosts;
 use App\Admin\RelationManagers\StaffReviews;
@@ -173,7 +174,7 @@ final class StaffResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::page(ContactDetailsPage::class)];
     }
 
     public function relationManagers(): array

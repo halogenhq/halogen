@@ -61,6 +61,6 @@ final class Publish extends Action
             'lock_version' => $record->lock_version + 1,
         ])->save();
 
-        return ActionResult::notify(Notification::make(__('Published.'))->body($record->title)->status(Status::Success));
+        return ActionResult::notify(Notification::make(__('Published.'))->body($record->title)->status(Status::Success)->persistent());
     }
 }
