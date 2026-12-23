@@ -21,6 +21,7 @@ use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\ShownInfolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Files\RecordFiles;
 use Halogen\Form\ShownForm;
 use Halogen\Icons\IconDrawings;
@@ -156,6 +157,9 @@ final readonly class RecordEntries
                 $source instanceof Computed => $this->values->computed(($source->state)($of())),
                 default => ! $source instanceof Relation && ($holder = $of()) instanceof Model ? $this->values->of($holder, $source) : null,
             };
+            if ($entry instanceof TextEntry && $entry->rendersHtml()) {
+                $value = $this->files->text($resource, $source instanceof Column ? $record : null, $entry, $value);
+            }
             $values[$entry->name()] = $value;
             if ($entry instanceof IconEntry && $entry->namesIcon()) {
                 $icons[] = array_map(fn (mixed $name): ?Icon => is_string($name) ? Icon::tryFrom($name) : null, is_array($value) ? $value : [$value]);

@@ -642,7 +642,15 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 	if selected.search != nil {
 		asked.Set("search", *selected.search)
 	}
+	var invalid validation.Errors
+	refuse := func(name string) {
+		invalid.Add(name, "The list can't read this, and the selection would hold more records without it.")
+	}
 	for name, value := range selected.filters {
+		if !holdsFilter(value) {
+			refuse("filters." + name)
+			continue
+		}
 		filterParams(asked, "filter["+name+"]", value)
 	}
 	seen, err := list.resource.tableFor(r)
@@ -653,6 +661,16 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 	if err != nil {
 		return nil, under("selection", err)
 	}
+	unread, err := seen.list.Unread(r, asked.Encode())
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range unread {
+		refuse(name)
+	}
+	if len(invalid) > 0 {
+		return nil, under("selection", &web.InputError{Fields: invalid})
+	}
 	keys, fits, err := list.resource.matchingKeys(r, query, selected.except, most)
 	if err != nil {
 		return nil, err
@@ -662,6 +680,35 @@ func (e exposed) selectedKeys(r *web.Request, action *bind.Action, selected prog
 	}
 
 	return keys, nil
+}
+
+// A query string holds neither a blank value nor an empty list or object, which would leave the filter out.
+func holdsFilter(value jsontext.Value) bool {
+	switch value.Kind() {
+	case '"':
+		return !isBlankText(value)
+	case '[':
+		var items []jsontext.Value
+		return json.Unmarshal(value, &items) == nil && len(items) > 0 && !slices.ContainsFunc(items, func(item jsontext.Value) bool {
+			return !slices.Contains([]jsontext.Kind{'"', '0', 't', 'f'}, item.Kind()) || !holdsFilter(item)
+		})
+	case '{':
+		var fields map[string]jsontext.Value
+		if json.Unmarshal(value, &fields) != nil {
+			return false
+		}
+		// A blank field sets nothing.
+		maps.DeleteFunc(fields, func(_ string, field jsontext.Value) bool { return field.Kind() == 'n' || isBlankText(field) })
+		return len(fields) > 0 && !slices.ContainsFunc(slices.Collect(maps.Values(fields)), func(field jsontext.Value) bool { return !holdsFilter(field) })
+	}
+
+	return true
+}
+
+func isBlankText(value jsontext.Value) bool {
+	var text string
+
+	return value.Kind() == '"' && json.Unmarshal(value, &text) == nil && strings.TrimSpace(text) == ""
 }
 
 // A filter's JSON is its query string's: a list as key[], and an object as key[field].

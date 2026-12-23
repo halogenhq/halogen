@@ -593,6 +593,63 @@ fn a_column_shows_only_to_the_users_its_ability_allows() {
     assert!(!table.is_withheld("rating") && table.is_withheld("body"));
 }
 
+async fn unread(table: &TableSpec, query: &str) -> Vec<String> {
+    table.unread(&TableQuery::parse(query)).await.unwrap()
+}
+
+#[tokio::test]
+async fn a_run_on_every_match_names_what_the_table_doesnt_read() {
+    let table = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::TITLE).searchable_individually(),
+            TextColumn::new(Post::RATING),
+        ))
+        .filters((
+            TernaryFilter::new(Post::PUBLISHED),
+            SelectFilter::new(Post::RATING)
+                .options([("1", "Poor"), ("5", "Great")])
+                .multiple(),
+            DateFilter::new(Post::PUBLISHED_AT),
+            QueryFilter::new("mine").query_with(|query: Vec<String>, _: &String| query),
+        ))
+        .tabs([Tab::new("all"), Tab::new("published").filter(Post::PUBLISHED, true)])
+        .spec;
+    for read in [
+        "",
+        "filter[]=",
+        "sort=-unknown&group=unknown&page=9",
+        "tab=published&search_columns[title]=ann&filter[published]=0&filter[mine]=1",
+        "filter[rating][]=1&filter[rating][]=5&filter[published_at]=2026-01-01..",
+    ] {
+        assert!(unread(&table, read).await.is_empty(), "{read}");
+    }
+    for (query, name) in [
+        ("tab=archive", "tab"),
+        ("search_columns[rating]=5", "search_columns.rating"),
+        ("search_columns[unknown]=5", "search_columns.unknown"),
+        ("layout=board", "layout"),
+        ("layout=calendar", "layout"),
+        ("filter[unknown]=1", "filters.unknown"),
+        ("filter[published]=maybe", "filters.published"),
+        ("filter[rating][]=1&filter[rating][]=9", "filters.rating"),
+        ("filter[published_at]=yesterday", "filters.published_at"),
+        ("filter[published_at]=..", "filters.published_at"),
+        ("filter[mine]=x", "filters.mine"),
+    ] {
+        assert_eq!(unread(&table, query).await, [name], "{query}");
+    }
+    let unsearchable = Table::<Post>::new().columns((TextColumn::new(Post::TITLE),)).spec;
+    assert_eq!(unread(&unsearchable, "search=ann&tab=all").await, ["search", "tab"]);
+}
+
+#[tokio::test]
+async fn a_withheld_filter_reads_as_an_unknown_one() {
+    let table = |is_admin| ready(rated().spec.for_user(Some(&Viewer { is_admin }))).unwrap();
+    assert!(unread(&table(true), "filter[rated]=1").await.is_empty());
+    assert_eq!(unread(&table(false), "filter[rated]=1").await, ["filters.rated"]);
+    assert_eq!(unread(&table(false), "filter[rated]=maybe").await, ["filters.rated"]);
+}
+
 #[test]
 fn a_lens_withholds_what_its_resources_table_withholds_unless_it_has_the_column() {
     let mut lens = TableSpec::from(

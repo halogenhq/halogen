@@ -156,11 +156,10 @@ trait FindsOptions
         return function (string $attribute, mixed $value, Closure $fail) use ($form): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
             $values = is_array($value) === $this->isMultiple() ? self::texts($value) : null;
-            [$names, $current, $stored] = [$this->parentsOfOptions(), $form->current(), $form->stored];
-            $parents = array_map(fn (string $name): string => self::parentText($current[$name] ?? null), $names);
-            $before = array_map(fn (string $name): string => self::parentText($stored[$name] ?? null), $names);
+            $parentsOf = fn (array $held): array => array_map(fn (string $name): string => self::parentText($held[$name] ?? null), $this->parentsOfOptions());
+            $parents = $parentsOf($form->current());
             // The options may have changed since the record took its value.
-            if ($values !== null && $stored !== [] && $parents === $before && $values === self::texts($stored[$attribute] ?? null)) {
+            if ($values !== null && array_any($form->kept, fn (array $held): bool => $parents === $parentsOf($held) && $values === self::texts($held[$this->name()] ?? null))) {
                 return;
             }
             $options = $values === null ? [] : ($this->optionsUsing === null ? $this->labelled($values) : $this->find('', $parents));

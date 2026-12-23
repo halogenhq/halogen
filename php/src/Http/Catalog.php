@@ -60,11 +60,12 @@ final class Catalog
         return strtr($message, array_combine($names, array_map(strval(...), $replace)));
     }
 
-    public function choice(string $key, int $count): string
+    /** @param array<string, string|int> $replace */
+    public function choice(string $key, int $count, array $replace = []): string
     {
         $form = $this->form($count);
 
-        return $this->message($key.'.'.(isset($this->messages["{$key}.{$form}"]) ? $form : 'other'), ['count' => $count]);
+        return $this->message($key.'.'.(isset($this->messages["{$key}.{$form}"]) ? $form : 'other'), ['count' => $count, ...$replace]);
     }
 
     /** The plural form that the language gives the count. Without the intl extension, English's. */

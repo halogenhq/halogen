@@ -19,6 +19,7 @@ use App\Admin\StaffResource;
 use App\Admin\VenueResource;
 use App\Enums\IssueStatus;
 use App\Enums\Role;
+use App\Models\AgendaItem;
 use App\Models\Beat;
 use App\Models\Category;
 use App\Models\Comment;
@@ -37,12 +38,51 @@ use Halogen\Eloquent\Columns;
 use Halogen\Schema\Status;
 use Halogen\Testing\PanelTester;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
+
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\patch;
 
 function forge(TestCase $test): PanelTester
 {
     return $test->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail());
 }
+
+it("lists a meetup's agenda in its order on the View page alone, each slot read-only", function () {
+    actAs(Role::Editor);
+    $meetup = Meetup::query()->has('agendaItems')->oldest('id')->firstOrFail();
+    $other = AgendaItem::query()->whereNot('meetup_id', $meetup->id)->firstOrFail();
+    $slots = $meetup->agendaItems()->orderBy('position')->get();
+    $slot = $slots->firstOrFail()->id;
+    $url = "/admin/forge/meetups/{$meetup->id}";
+
+    $shown = get("{$url}?relation=agenda_items")->assertOk()->inertiaProps('relationManager:agenda_items');
+    $edited = get("{$url}/edit?relation=agenda_items")->assertOk()->inertiaProps('relationManagers');
+
+    expect(data_get($shown, 'records.data.*.id'))->toBe($slots->modelKeys())->and(data_get($edited, '*.name'))->toBe(['issues']);
+    getJson("{$url}/relations/agenda_items/{$slot}?operation=view")->assertOk()->assertJsonPath('record.id', $slot);
+    getJson("{$url}/relations/agenda_items/{$other->id}?operation=view")->assertNotFound();
+});
+
+it("changes a staff member's beat with its section, and no colleague's", function () {
+    actAs(Role::Admin);
+    $sections = Category::query()->whereBelongsTo(Publication::query()->where('slug', 'forge')->firstOrFail());
+    $beat = Beat::query()->whereIn('category_id', $sections->select('id'))->oldest('user_id')->oldest('category_id')->firstOrFail();
+    $section = Category::query()->findOrFail($beat->category_id);
+    $colleague = User::query()->whereKeyNot($beat->user_id)->firstOrFail();
+    Beat::query()->where('category_id', $section->id)->whereNot('user_id', $beat->user_id)->delete();
+    DB::table('category_user')->insert(['category_id' => $section->id, 'user_id' => $colleague->id, 'lead_editor' => false]);
+    $url = "/admin/forge/staff/{$beat->user_id}/relations/categories/{$section->slug}";
+    $saved = fn (int $user): mixed => DB::table('category_user')->where('category_id', $section->id)->where('user_id', $user)->value('since');
+
+    getJson($url)->assertOk()->assertJsonPath('record.join_row.lead_editor', $beat->lead_editor);
+    patch($url, ['name' => $section->name, 'slug' => $section->slug, 'join_row' => ['lead_editor' => true, 'since' => 'soon']])->assertSessionHasErrors('join_row.since');
+    patch($url, ['name' => $section->name, 'slug' => $section->slug, 'join_row' => ['lead_editor' => true, 'since' => '2026-01-05', 'user_id' => $colleague->id]])->assertSessionHasNoErrors();
+
+    expect((string) json_encode($saved($beat->user_id)))->toContain('2026-01-05')->and($saved($colleague->id))->toBeNull();
+});
 
 it("files a writer's posts under their staff record, each with an address of its own", function () {
     /** @var TestCase $this */

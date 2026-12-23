@@ -186,6 +186,20 @@ final class Layouts
                     TextInput::make($post->title),
                 ]),
             ],
+            'related-records' => [
+                Form::make([
+                    TextInput::make($post->title),
+                    Group::belongsTo($post->author, fn (Columns $author): array => [
+                        TextInput::make($author->name)->required(),
+                        TextInput::make($author->email)->email(),
+                        TextInput::make($author->phone)->nullable()->tel(),
+                    ])->columns(2),
+                ]),
+                Form::make([
+                    TextInput::make($post->title)->required(),
+                    Fieldset::hasOne($post->talk, fn (Columns $talk): array => [TextInput::make($talk->speaker)->required()])->label('Opening talk'),
+                ]),
+            ],
         ];
     }
 }

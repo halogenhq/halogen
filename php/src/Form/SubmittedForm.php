@@ -20,8 +20,9 @@ final readonly class SubmittedForm
      * @param  array<string, mixed>  $sent
      * @param  array<string, mixed>  $stored  What the record holds of the fields that the user sees.
      * @param  array<string, string>  $labels  What a message calls each field that the form submits.
+     * @param  list<array<string, mixed>>  $kept  The stored values whose choices the form may keep.
      */
-    public function __construct(private array $sent, public array $stored, private array $labels)
+    public function __construct(private array $sent, private array $stored, private array $labels, public array $kept = [])
     {
         $this->values = new FormValues($sent + array_intersect_key($stored, $labels));
     }

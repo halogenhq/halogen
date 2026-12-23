@@ -37,6 +37,7 @@ enum RuleKind: string
     case MultipleOf = 'multiple_of';
     case OneOf = 'in';
     case NotOneOf = 'not_in';
+    case Distinct = 'distinct';
     case Confirmed = 'confirmed';
     case Same = 'same';
     case Different = 'different';

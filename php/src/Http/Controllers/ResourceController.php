@@ -23,6 +23,7 @@ use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
@@ -87,6 +88,7 @@ final readonly class ResourceController
         private WidgetProps $widgets,
         private RecordEntries $entries,
         private PanelNavigation $navigation,
+        private RelatedItems $items,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -127,6 +129,7 @@ final readonly class ResourceController
     public function create(): InertiaResponse
     {
         $this->access->authorize($this->resource, 'create');
+        $this->items->authorizeNew($this->resource);
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
             'resource' => $this->resource(null, $this->tables->of($this->resource)),

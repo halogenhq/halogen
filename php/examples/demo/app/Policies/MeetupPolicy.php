@@ -25,6 +25,12 @@ final class MeetupPolicy
         return $this->organises($user);
     }
 
+    /** Next month's meetup follows one that went ahead. */
+    public function replicate(User $user, Meetup $meetup): bool
+    {
+        return $meetup->cancelled_at === null;
+    }
+
     public function delete(User $user, Meetup $meetup): Response
     {
         $refused = $this->organises($user);

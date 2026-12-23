@@ -59,7 +59,11 @@ func (pg *resourcePages) index(r *web.Request) *web.Response {
 	if view != nil {
 		return view
 	}
-	query := pg.panel.accounts.GuestQuery(r, resource.tableQuery(r), table)
+	query, err := resource.tableQuery(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query = pg.panel.accounts.GuestQuery(r, query, table)
 	lazyLoaded := optional.Value(table.LazyLoaded)
 	rows := sync.OnceValues(func() (indexRows, error) { return pg.rows(r, query) })
 	// The list's states hold its toolbar's too, which run on no record.

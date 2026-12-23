@@ -1,0 +1,52 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('festivals', function (Blueprint $table) {
+            $table->id();
+            $table->string('title');
+            $table->text('programme')->nullable();
+            $table->text('notes')->nullable();
+            $table->json('speakers')->default('[]');
+            $table->json('sections')->default('[]');
+            $table->json('contracts')->default('[]');
+            $table->timestamps();
+        });
+        Schema::create('slots', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('festival_id')->constrained();
+            $table->string('title');
+            $table->integer('minutes')->default(30);
+            $table->string('room')->nullable();
+            $table->string('poster')->nullable();
+            $table->boolean('confirmed')->default(false);
+            $table->boolean('secret')->default(false);
+            $table->integer('position')->default(0);
+            $table->timestamps();
+        });
+        Schema::create('cues', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('slot_id')->constrained();
+            $table->string('name');
+            $table->timestamps();
+        });
+        Schema::create('bands', function (Blueprint $table) {
+            $table->id();
+            $table->string('name');
+            $table->boolean('secret')->default(false);
+            $table->timestamps();
+        });
+        Schema::create('band_festival', function (Blueprint $table) {
+            $table->foreignId('festival_id')->constrained();
+            $table->foreignId('band_id')->constrained();
+            $table->integer('fee')->default(0);
+            $table->string('stage')->default('Main');
+        });
+    }
+};

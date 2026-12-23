@@ -20,4 +20,12 @@ trait TakesLayoutColumns
 
         return $this;
     }
+
+    /** @internal Those of another form, or as many as a form has unless set. */
+    public function columnsOf(Form $form): static
+    {
+        $this->columns = $form->resolvedColumns() ?? Responsive::columns(2);
+
+        return $this;
+    }
 }
