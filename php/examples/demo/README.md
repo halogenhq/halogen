@@ -44,6 +44,7 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 | `database/migrations`, `database/seeders` | The tables, a seeder for each desk, and the files that the records name, in `media` |
 | `config` | The partners' feed, whose address is `PARTNER_FEED_URL`, the GitHub login's `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, whose callback is `/admin/auth/github/callback`, and the posts whose links the Redirects plugin keeps |
 | `tests` | The application's tests |
+| `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
 
 ## Running the tests
 
@@ -61,3 +62,16 @@ The tests start each time from the seed, on SQLite in memory.
 - `ListsTest`, `RecordPagesTest` and `SubscribersTest` cover Top writers and the archive, a colleague's contact details, and the readers' double opt-in.
 - `RealtimeTest` reads what each page follows, and what a write, a send and a published post broadcast.
 - `ResourcesTest` holds the magazine's own rules, and `UploadsTest` those of its files. The seed's files are on fake disks, which every test shares.
+- `OperabilityTest` runs `halogen:doctor` on the magazine, asks its readiness route, and checks what a reload of a page's shared props reads.
+
+With `FORGE_OCTANE=1`, `ConformanceTest` answers the cases in one worker of Octane's, so that what a request leaves behind reaches the next. The full round runs it.
+
+## Running the benchmark
+
+The benchmark has the cases and the rows of [the Rust Forge's](../../../rust/examples/demo/README.md#running-the-benchmark), but for the query plans, the summaries and the search in the posts. It times each case under PHP-FPM and under Octane, with one worker each and Laravel's caches on, and reports its latency, CPU time, queries, policy calls and response size. It empties the database, whose name must contain `bench`.
+
+```sh
+DB_CONNECTION=pgsql DB_DATABASE=halogen_bench BENCH_ROWS=10000 bench/run.sh
+```
+
+It takes `php-fpm` and [`frankenphp`](https://frankenphp.dev) from `PATH`. Stop the tests first, since it caches the application's configuration in `bootstrap/cache` until it ends.

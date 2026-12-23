@@ -78,6 +78,10 @@ abstract class TestCase extends BaseTestCase
             return array_filter($case, is_string(...));
         }
 
-        return is_string($case) && in_array($case, ForgeCases::read()->names(), true) ? ForgeCases::read()->env($case) : [];
+        return [
+            // Octane empties the array between two requests.
+            ...(getenv('FORGE_OCTANE') === '1' ? ['CACHE_STORE' => 'database'] : []),
+            ...(is_string($case) && in_array($case, ForgeCases::read()->names(), true) ? ForgeCases::read()->env($case) : []),
+        ];
     }
 }

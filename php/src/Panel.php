@@ -144,6 +144,8 @@ final class Panel
 
     private bool $isBroadcasting = false;
 
+    private bool $hasReadinessRoute = false;
+
     private RedirectPage $createPageRedirect = RedirectPage::Edit;
 
     private RedirectPage $editPageRedirect = RedirectPage::Edit;
@@ -788,6 +790,15 @@ final class Panel
         return $this;
     }
 
+    /** Lets the user leave a form with changes that they didn't save, without a question. */
+    public function withoutUnsavedChangesAlerts(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->shell['withoutUnsavedChangesAlerts'] = true;
+
+        return $this;
+    }
+
     public function withoutBreadcrumbs(): self
     {
         $this->plugins->sets(__FUNCTION__);
@@ -1111,6 +1122,18 @@ final class Panel
     }
 
     /**
+     * Answers `GET {path}/ready` with a 204 once the database has the tables and the columns that the panel reads and its
+     * disk takes a file, and with a 503 before. A load balancer asks it, without a session and six times a minute at most,
+     * and `halogen:doctor` tells what is wrong.
+     */
+    public function readinessRoute(): self
+    {
+        $this->hasReadinessRoute = true;
+
+        return $this;
+    }
+
+    /**
      * Keeps the documents of the forms' `collaborative()` editors in the table of `php artisan halogen:install --collaboration`,
      * as drafts that reach a record only when somebody saves it.
      */
@@ -1327,12 +1350,14 @@ final class Panel
             throw new InvalidDeclarations($problems);
         }
 
+        $renderer = $this->renderer ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`.");
+
         return new PanelDefinition(
             id: $this->id,
             path: $this->path,
             brandName: $this->brandName,
-            renderer: $this->renderer?->bundle()
-                ?? throw new LogicException("The [{$this->id}] panel has no renderer: choose one with `renderer()`."),
+            renderer: $renderer->bundle(),
+            rendererClass: $renderer::class,
             guard: $this->guard ?? config()->string('auth.defaults.guard'),
             access: $this->access
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
@@ -1362,6 +1387,7 @@ final class Panel
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
+            hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,

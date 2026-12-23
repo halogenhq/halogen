@@ -1,9 +1,10 @@
 name: bench
 
-# The panel's benchmark on PostgreSQL, weekly and by hand (D73): the Rust Forge's (rust/examples/demo/benches/panel)
-# and the Go Forge's (go/examples/demo/bench), with the same cases on the same rows, as a report. The job's summary
-# has each case's numbers, the plans of its slowest queries, the cases that plan without an index they count on, and
-# where a case costs more than in the previous report of its language. A run fails only when a case's request fails.
+# The panel's benchmark on PostgreSQL, weekly and by hand (D73): the Rust Forge's (rust/examples/demo/benches/panel),
+# the Go Forge's (go/examples/demo/bench) and the PHP Forge's under PHP-FPM and Octane (php/examples/demo/bench), with
+# the same cases on the same rows, as a report. The job's summary has each case's numbers and where a case costs more
+# than in the previous report of its language, and in Rust and Go the plans of its slowest queries and the cases that
+# plan without an index they count on. A run fails only when a case's request fails.
 #
 # The build suite, by hand, measures the Rust Forge's build cost with rust/examples/demo/benches/build-cost/measure.sh:
 # the run's commit, and the base's before it on the same runner, such as main's before a change to the macros or the
@@ -70,6 +71,18 @@ jobs:
       packages: read
       actions: read
     uses: ./.github/workflows/go.yml
+    with:
+      round: bench
+      rows: ${{ inputs.rows || '10000' }}
+      compare: ${{ github.event_name == 'schedule' || inputs.compare }}
+
+  php:
+    needs: copies
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    uses: ./.github/workflows/php.yml
     with:
       round: bench
       rows: ${{ inputs.rows || '10000' }}

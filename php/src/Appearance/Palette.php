@@ -121,7 +121,7 @@ final readonly class Palette
      * @param  Rgb  $background
      * @return Rgb
      */
-    private static function over(array $color, array $background, float $opacity): array
+    public static function over(array $color, array $background, float $opacity): array
     {
         $mix = fn (int $at): int => (int) round($color[$at] * $opacity + $background[$at] * (1 - $opacity));
 

@@ -1,0 +1,46 @@
+# {{ package }}
+
+The {{ title }} {{ kind }} of [Halogen](https://github.com/halogenhq/halogen) panels.
+
+## Installation
+
+Install the package in your application:
+
+```shell
+composer require {{ package }}
+```
+
+Then add the {{ kind }} to the panel, in its provider:
+
+```php
+use {{ namespace }}\{{ class }};
+
+return Panel::make('admin')
+    ->{{ adds }};
+```
+
+{{ readme_part }}
+
+## Compatibility
+
+| {{ package }} | halogen/halogen |
+|---|---|
+| 0.1.0 | {{ halogen }} |
+
+## Development
+
+The repository's root holds `composer.json`, which installs into `php/vendor`:
+
+```shell
+composer install
+cd php
+vendor/bin/pint
+vendor/bin/phpstan analyse
+vendor/bin/phpunit{{ readme_engines }}
+```{{ readme_checkout }}
+
+Packagist reads each version from the {{ kind }}'s tag `vX.Y.Z`, as soon as the tag is on GitHub. Submit the repository [to Packagist](https://packagist.org/packages/submit) once, before the first tag.
+
+## License
+
+Licensed under the [MIT license](../LICENSE).

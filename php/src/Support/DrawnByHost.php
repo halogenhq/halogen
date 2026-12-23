@@ -12,4 +12,7 @@ namespace Halogen\Support;
 interface DrawnByHost
 {
     public string $component { get; }
+
+    /** @var array<string, mixed> The same for every record. */
+    public array $props { get; }
 }

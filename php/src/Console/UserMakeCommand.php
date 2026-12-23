@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use BackedEnum;
+use Halogen\Http\Answers;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Support\Name;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -38,7 +38,7 @@ final class UserMakeCommand extends Command
 
     protected $description = 'Create a user who logs in to a panel';
 
-    public function handle(Panels $panels, Gate $gate, Factory $validator): int
+    public function handle(Panels $panels, Answers $answers, Factory $validator): int
     {
         $id = $this->textOption('panel');
         $panels = $id !== null ? [$panels->get($id)] : $panels->all();
@@ -59,12 +59,12 @@ final class UserMakeCommand extends Command
             return self::FAILURE;
         }
         try {
-            $user->getConnection()->transaction(function () use ($user, $values, $panels, $gate): void {
+            $user->getConnection()->transaction(function () use ($user, $values, $panels, $answers): void {
                 $user->forceFill($values)->saveOrFail();
                 // The ability may read a default that only the database knows.
                 $user->refresh();
                 $isIn = $user instanceof Authenticatable
-                    && array_any($panels, fn (PanelDefinition $panel): bool => (new PanelAccess($panel, $gate))->admits($user));
+                    && array_any($panels, fn (PanelDefinition $panel): bool => (new PanelAccess($panel, $answers))->admits($user));
                 if (! $isIn && ! $this->option('force')) {
                     throw new UserRefused;
                 }

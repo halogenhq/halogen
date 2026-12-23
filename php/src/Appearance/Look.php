@@ -141,7 +141,7 @@ final class Look
             $problems[] = "theme(): [{$this->theme}] isn't in the public directory. Build it first.";
         }
         foreach ($this->presets as $theme) {
-            array_push($problems, ...array_map(fn (string $problem): string => "themePreset(): [{$theme->id}]: {$problem}", ThemeFiles::problems($theme)));
+            array_push($problems, ...array_map(fn (string $problem): string => "themePreset(): [{$theme->id}]: {$problem}", ThemeFiles::of($theme)->problems));
         }
         foreach ($this->iconSets as $set) {
             array_push($problems, ...array_map(fn (string $rule): string => "iconSet(): [{$set->id}]: ".IconSet::RULES[$rule], $set->problems()));

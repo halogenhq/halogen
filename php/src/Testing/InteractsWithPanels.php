@@ -4,37 +4,34 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
-use Halogen\Accounts\AccountProblems;
-use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactor\AppFactor;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Action\HasDefinition;
 use Halogen\ActivityLog\ActivityLogEntry;
-use Halogen\ActivityLog\ActivityProblems;
+use Halogen\Appearance\Stylesheet;
+use Halogen\Appearance\ThemeCheck;
+use Halogen\AssetModule;
 use Halogen\Broadcasting\Channels;
-use Halogen\Collaboration\CollaborationProblems;
 use Halogen\Declarations;
 use Halogen\Discussions\DeliverMessage;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionUsers;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
-use Halogen\GlobalSearch\PaletteProblems;
-use Halogen\Http\AssetModules;
-use Halogen\Http\PanelStylesheets;
-use Halogen\Http\RenderHooks;
-use Halogen\Http\UserNotifications;
-use Halogen\I18n\Catalogs;
+use Halogen\HookComponent;
+use Halogen\Icons\IconSet;
 use Halogen\InvalidDeclarations;
-use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
+use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Renderer;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
-use Halogen\Transfers\TransferProblems;
+use Halogen\Schema\IconAlias;
+use Halogen\Theme;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -42,6 +39,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Illuminate\Testing\TestResponse;
 use LogicException;
@@ -168,31 +166,77 @@ trait InteractsWithPanels
     /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
-        $problems = '';
+        self::booted($panel);
+    }
+
+    /**
+     * Checks a plugin on a panel that adds it: the panel boots, and what `props()` gives each component of the plugin's modules
+     * is what the component's `<name>.schema.json` describes.
+     *
+     * @param  string  $plugin  Its ID.
+     * @param  string|null  $schemas  The directory of those files, such as the package's `resources/js/halogen`. A plugin that shows no component of its own needs none.
+     */
+    public static function assertPluginConforms(string $plugin, ?string $schemas = null, string $panel = 'admin'): void
+    {
+        $definition = app(Panels::class)->get($panel);
+        Assert::assertArrayHasKey($plugin, $definition->plugins->all, "The [{$panel}] panel has no plugin [{$plugin}]: add it with plugins().");
+        $modules = array_filter($definition->assetModules, fn (AssetModule $module): bool => $module->plugin === $plugin);
+        $components = array_merge([], ...array_map(fn (AssetModule $module): array => $module->components, array_values($modules)));
+        $problems = [];
+        // A place of the layout shows them as they are, unless `propsUsing()` works them out for a page.
+        $hooks = array_filter($definition->extensions->hooks, fn (HookComponent $hook): bool => $hook->propsUsing === null);
+        $placed = array_map(fn (HookComponent $hook): array => ['at' => "renderHooks() at [{$hook->hook->value}]", 'component' => $hook->component, 'props' => $hook->props], array_values($hooks));
+        foreach ([...self::booted($panel)->shownProps(), ...$placed] as ['at' => $at, 'component' => $component, 'props' => $props]) {
+            if (! in_array($component, $components, true)) {
+                continue;
+            }
+            $file = $schemas.'/'.Str::kebab($component).'.schema.json';
+            $problems[] = $schemas !== null && is_file($file)
+                ? ContractValidator::describes($file, json_decode(json_encode((object) $props, JSON_THROW_ON_ERROR)), "the props of [{$component}] in {$at}")
+                : ["{$at} shows the component [{$component}], and ".($schemas === null ? 'the assertion was given no directory of schemas, with the ' : "[{$schemas}] has no ").basename($file).' that describes its props.'];
+        }
+        self::assertNothing("The plugin [{$plugin}] doesn't conform:", array_merge([], ...$problems));
+    }
+
+    /**
+     * Checks a theme as its package ships it: it loads its own files alone, sets the tokens and styles the hooks of the version
+     * of the theme contract that it follows, and keeps the contrast rules over the renderer's stylesheet in light and dark mode
+     * and in every density.
+     *
+     * @param  class-string<Renderer>  $renderer
+     */
+    public static function assertThemeConforms(Theme $theme, string $renderer): void
+    {
+        $base = (string) file_get_contents((new $renderer)->bundle()->directory.'/app.css');
+        self::assertNothing("The theme [{$theme->id}] doesn't conform:", ThemeCheck::problems($theme, [Stylesheet::parse($base)]));
+    }
+
+    /** Checks an icon set as its package ships it: it keeps the rules that a panel boots on, and draws every place where a panel shows an icon of its own. */
+    public static function assertIconSetConforms(IconSet $icons): void
+    {
+        self::assertNothing("The icon set [{$icons->id}] doesn't conform:", [
+            ...array_map(fn (string $rule): string => IconSet::RULES[$rule], $icons->problems()),
+            ...array_map(fn (IconAlias $place): string => "it gives IconAlias::{$place->name} no icon that it draws, so the place keeps the renderer's own.", $icons->uncovered()),
+        ]);
+    }
+
+    /** @param list<string> $problems */
+    private static function assertNothing(string $title, array $problems): void
+    {
+        Assert::assertSame([], $problems, implode("\n- ", [$title, ...$problems]));
+    }
+
+    private static function booted(string $panel): Declarations
+    {
+        [$declarations, $problems] = [null, ''];
         try {
             $definition = app(Panels::class)->get($panel);
-            $resources = PanelResources::build($definition, app());
-            $modules = new AssetModules($definition);
-            app(Declarations::class)->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
-                ...AccountProblems::of($definition),
-                ...PaletteProblems::of($definition, app()),
-                ...app(Catalogs::class)->problems($definition),
-                ...NavigationProblems::of($definition, $resources),
-                ...CollaborationProblems::of($definition, $resources),
-                ...CollaborationProblems::migrated($definition),
-                ...$modules->problems(),
-                ...$definition->look->fileProblems(),
-                ...(new PanelStylesheets($definition))->problems(),
-                ...RenderHooks::problems($definition, $modules),
-                ...app(UserNotifications::class)->problems($definition),
-                ...app(TransferProblems::class)->declared($definition, $resources),
-                ...app(TransferProblems::class)->migrated($definition, $resources),
-                ...app(ActivityProblems::class)->declared($definition, $resources),
-                ...app(ActivityProblems::class)->migrated($definition),
-            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->allowsPublicFilesDisk, $definition->look->colors()->registered(), $definition->accounts->impersonates ? $definition->userModel() : null);
+            $declarations = app(PanelChecks::class)->run($definition, PanelResources::build($definition, app()), withSchema: true);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }
-        Assert::assertSame('', $problems, $problems);
+        Assert::assertNotNull($declarations, $problems);
+
+        return $declarations;
     }
 }

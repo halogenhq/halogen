@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Closure;
 use Composer\InstalledVersions;
 use Halogen\Renderer;
 use Halogen\Support\Name;
@@ -20,6 +21,7 @@ final class InstallCommand extends Command
 
     protected $signature = 'halogen:install
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
+    {--agents : Also writes the skill that tells a coding agent how a panel is written, and prints its server\'s command}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
     {--activity-log : Keeps who changed which record}
     {--saved-views : Keeps the views that each user saves of a list}
@@ -37,13 +39,19 @@ final class InstallCommand extends Command
 
             return self::FAILURE;
         }
+        $name = Str::studly($id);
+        if ($this->option('agents')) {
+            $this->agents($files);
+            if ($files->exists($this->laravel->path("Providers/{$name}PanelProvider.php"))) {
+                return self::SUCCESS;
+            }
+        }
         $renderer = $this->renderer();
         if ($renderer === null) {
             return self::FAILURE;
         }
         $user = $this->user();
         $hasNotifications = $this->option('notifications') || $this->option('discussions');
-        $name = Str::studly($id);
         $provider = "{$this->laravel->getNamespace()}Providers\\{$name}PanelProvider";
 
         $this->write($files, $this->laravel->path("Providers/{$name}PanelProvider.php"), 'panel-provider', [
@@ -138,6 +146,12 @@ final class InstallCommand extends Command
     /** @param array<string, string> $replace */
     private function write(Filesystem $files, string $path, string $stub, array $replace = []): void
     {
+        $this->create($files, $path, fn (): string => $this->sortImports(strtr($files->get($this->stubPath($stub)), $replace)));
+    }
+
+    /** @param Closure(): string $contents */
+    private function create(Filesystem $files, string $path, Closure $contents): void
+    {
         $shown = Str::after($path, $this->laravel->basePath().DIRECTORY_SEPARATOR);
         if ($files->exists($path)) {
             $this->components->warn("[{$shown}] exists, and stays as it is.");
@@ -145,8 +159,19 @@ final class InstallCommand extends Command
             return;
         }
         $files->ensureDirectoryExists(dirname($path));
-        $files->put($path, $this->sortImports(strtr($files->get($this->stubPath($stub)), $replace)));
+        $files->put($path, $contents());
         $this->components->info("[{$shown}] created.");
+    }
+
+    // The skill that Boost installs, for an application without it.
+    private function agents(Filesystem $files): void
+    {
+        $skill = 'skills/halogen-development/SKILL.md';
+        $this->create($files, $this->laravel->basePath(".agents/{$skill}"), fn (): string => $files->get(dirname(__DIR__, 2)."/resources/boost/{$skill}"));
+        $this->components->bulletList([
+            ...(InstalledVersions::isInstalled('laravel/mcp') ? [] : ['Install what the development server runs on with [composer require --dev laravel/mcp].']),
+            'Register the server [halogen] with your coding agent, to start from the application\'s root: [php artisan halogen:mcp].',
+        ]);
     }
 
     // PHPStan reads the type of `$post->published` from the model's casts only with this setting.

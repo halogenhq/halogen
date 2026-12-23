@@ -39,6 +39,7 @@ return new class extends Migration
             $table->index(['publication_id', 'id']);
             $table->index(['publication_id', 'created_at']);
             $table->index(['publication_id', 'title']);
+            $table->index(['publication_id', 'stage', 'published_at', 'id']);
             $table->index(['publication_id', 'published_at']);
             $table->index(['publication_id', 'submitted_at']);
             $table->index(['publication_id', 'updated_at']);

@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 trait WritesComponents
 {
-    use NamesPanel, ReadsText, ResolvesStubs;
+    use NamesPanel, ReadsText, ResolvesStubs, WritesFiles;
 
     private ?RendererBundle $renderer = null;
 
@@ -31,17 +31,6 @@ trait WritesComponents
         }
 
         return $this->renderer !== null;
-    }
-
-    /** @param list<string> $paths Under the application's directory. */
-    private function refusesExisting(array $paths): bool
-    {
-        $existing = $this->option('force') ? null : array_find($paths, fn (string $path): bool => $this->files->exists($this->laravel->basePath($path)));
-        if ($existing !== null) {
-            $this->components->error("[{$existing}] already exists.");
-        }
-
-        return $existing !== null;
     }
 
     /** @return array{string, string} The component's file, and the schema of its props. */
@@ -110,14 +99,7 @@ trait WritesComponents
 
     private function writeBuild(RendererBundle $renderer, string $entry): void
     {
-        $config = strtr($this->files->get($this->rendererStub($renderer, 'extensions.vite.config')), [
-            '{{ external }}' => implode(', ', array_map(fn (string $specifier): string => "'{$specifier}'", array_keys($renderer->shared()))),
-            '{{ entry }}' => $entry,
-            '{{ out_dir }}' => 'public/build/halogen-extensions',
-            '{{ file_name }}' => 'extensions.js',
-            '{{ build_script }}' => 'build:halogen',
-            '{{ watch_script }}' => 'watch:halogen',
-        ]);
+        $config = $this->viteConfig($renderer, $entry, 'public/build/halogen-extensions', 'extensions.js', 'build:halogen', 'watch:halogen');
         if (! $this->files->exists($this->laravel->basePath('vite.halogen.config.ts'))) {
             $this->put('vite.halogen.config.ts', $config);
         }
@@ -130,21 +112,5 @@ trait WritesComponents
         }
         $packages = implode(' ', array_unique([$renderer->package, ...ModuleSource::packages($config)]));
         $this->components->bulletList(["Install what the build needs with [npm install --save-dev {$packages}], and build the module with [npm run build:halogen]."]);
-    }
-
-    private function rendererStub(RendererBundle $renderer, string $name): string
-    {
-        $published = $this->laravel->basePath("stubs/halogen/{$name}.stub");
-
-        return $this->files->exists($published) ? $published : "{$renderer->stubs}/{$name}.stub";
-    }
-
-    private function put(string $path, string $contents): void
-    {
-        $full = $this->laravel->basePath($path);
-        $verb = $this->files->exists($full) ? 'updated' : 'created';
-        $this->files->ensureDirectoryExists(dirname($full));
-        $this->files->put($full, $contents);
-        $this->components->info("[{$path}] {$verb}.");
     }
 }

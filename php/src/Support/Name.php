@@ -12,10 +12,12 @@ use Doctrine\Inflector\InflectorFactory;
  *
  * @internal
  */
-final readonly class Name
+final class Name
 {
+    private static ?Inflector $inflector = null;
+
     /** @var list<string> */
-    private array $words;
+    private readonly array $words;
 
     public function __construct(string $name)
     {
@@ -76,6 +78,6 @@ final readonly class Name
     // English, whatever language a host gives `Pluralizer::useLanguage()`, since a slug is part of a URL.
     private static function inflector(): Inflector
     {
-        return InflectorFactory::create()->build();
+        return self::$inflector ??= InflectorFactory::create()->build();
     }
 }

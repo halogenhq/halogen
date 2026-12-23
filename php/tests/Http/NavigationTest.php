@@ -60,6 +60,7 @@ it('groups, sorts and nests what the user may open', function () {
         ->and($page->inertiaProps('panel.navigation.3.items.0.openUrlInNewTab'))->toBeTrue()
         ->and($page->inertiaProps('panel.sidebar'))->toBe(['collapsible' => 'offcanvas', 'width' => '18rem'])
         ->and($page->inertiaProps('panel.subNavigationPosition'))->toBe('top')
+        ->and($page->inertiaProps('panel.withoutUnsavedChangesAlerts'))->toBeTrue()
         ->and($page->inertiaProps('panel.hasNavigationBadges'))->toBeTrue();
 
     Session::flush();

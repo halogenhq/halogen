@@ -1,0 +1,38 @@
+{
+    "name": "{{ package }}",
+    "description": "The {{ title }} {{ kind }} of Halogen panels.",
+    "license": "MIT",
+    "type": "library",
+    "keywords": ["laravel", "halogen", "halogen-{{ keyword }}"],
+    "support": {
+        "source": "{{ repository }}"
+    },{{ repositories }}
+    "require": {
+        "php": "^8.4",
+        "halogen/halogen": "{{ halogen }}"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.16",
+        "laravel/pint": "^1.33",
+        "opis/json-schema": "^2.6.3",
+        "orchestra/testbench": "^11.4",
+        "phpstan/extension-installer": "^1.4.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "{{ json_namespace }}\\": "php/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "{{ json_namespace }}\\Tests\\": "php/tests/"
+        }
+    },{{ extra }}
+    "config": {
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true,
+        "vendor-dir": "php/vendor"
+    }
+}

@@ -128,7 +128,7 @@ it('builds the page that the preview shows', function (string $class, string $id
 
     expect($schema['form'])->toEqual($scene['form'] ?? $scene['resource']['form'] ?? null);
     if (isset($scene['resource'])) {
-        expect($schema)->toMatchArray(array_diff_key($scene['resource'], array_flip(['table', 'formActionsAreSticky'])))
+        expect($schema)->toMatchArray(array_diff_key($scene['resource'], ['table' => null]))
             ->and(data_get($schema, 'table.columns'))->toEqual($scene['resource']['table']['columns']);
     }
 })->with([

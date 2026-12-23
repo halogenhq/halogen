@@ -340,7 +340,7 @@ Edit the source. CI commits these files so a backend can serve a panel without N
 | `node_modules/lucide-static/icon-nodes.json` | `rust/halogen/resources/icon-nodes.json`, `go/internal/icons/icon-nodes.json` |
 | `rust/examples/demo/resources/lang` | `go/examples/demo/resources/lang` |
 | The demo's theme and asset module | `rust/examples/demo/public/build` |
-| `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json` |
+| `docs`, which `scripts/docs.mjs` writes as Markdown with their samples | `rust/halogen/resources/dev-mcp/docs.json`, `go/internal/devmcp/resources/docs.json`, `php/resources/dev-mcp/docs.json` |
 
 Core's `lang/en.json` and `lang/vi.json` hold Halogen's messages, and CI copies both into each backend. The Forge's own column names and reworded messages are in `rust/examples/demo/resources/lang/overrides`, which CI copies to Go with the rest of that directory. Keep application labels out of core's keys.
 

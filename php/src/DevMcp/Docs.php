@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\DevMcp;
+
+use Illuminate\Container\Attributes\Singleton;
+
+/**
+ * The docs of this version, searched and read as `conformance/dev-mcp/search.json` says.
+ *
+ * @internal
+ *
+ * @phpstan-type Section array{depth: int, heading: string, markdown: string}
+ * @phpstan-type Page array{page: string, title: string, sections: list<Section>}
+ * @phpstan-type Entry array{page: Page, section: Section, places: array<string, int>}
+ */
+#[Singleton]
+final class Docs
+{
+    private const int MATCHES = 10;
+
+    private const int MATCHES_OF_A_PAGE = 3;
+
+    private const int EXCERPT = 300;
+
+    private const int LEAD = 60;
+
+    /** @var list<Entry> Each section, with what every word that it holds counts there. */
+    private array $entries {
+        get => $this->entries ??= $this->index();
+    }
+
+    /** @var list<Page> */
+    private array $pages {
+        get => $this->pages ??= $this->load();
+    }
+
+    /** @param string|null $path The docs' copy, for a test of another. */
+    public function __construct(private readonly ?string $path = null) {}
+
+    /** @return list<array{page: string, title: string, heading: string, excerpt: string}> */
+    public function search(string $query, ?string $page): array
+    {
+        $sought = array_values(array_unique(array_column(self::words($query), 0)));
+        if ($sought === []) {
+            throw new Refusal('`query` holds no word to look for.');
+        }
+        $rarity = [];
+        foreach ($sought as $word) {
+            $holding = count(array_filter($this->entries, fn (array $entry): bool => isset($entry['places'][$word])));
+            $rarity[$word] = $holding === 0 ? 0 : strlen(decbin(intdiv(count($this->entries), $holding)));
+        }
+        $scores = [];
+        foreach ($this->entries as $at => $entry) {
+            $held = array_intersect_key($entry['places'], $rarity);
+            if ($held !== [] && ($page === null || $entry['page']['page'] === $page || str_starts_with($entry['page']['page'], "{$page}/"))) {
+                $scores[$at] = count($held) * array_sum(array_map(fn (int|string $word, int $place): int => $rarity[$word] * $place, array_keys($held), $held));
+            }
+        }
+        arsort($scores);
+        $matches = $ofPage = [];
+        foreach (array_keys($scores) as $at) {
+            ['page' => $found, 'section' => $section] = $this->entries[$at];
+            $ofPage[$found['page']] = ($ofPage[$found['page']] ?? 0) + 1;
+            if ($ofPage[$found['page']] > self::MATCHES_OF_A_PAGE) {
+                continue;
+            }
+            $matches[] = ['page' => $found['page'], 'title' => $found['title'], 'heading' => $section['heading'], 'excerpt' => self::excerpt($section['markdown'], $sought)];
+            if (count($matches) === self::MATCHES) {
+                break;
+            }
+        }
+
+        return $matches;
+    }
+
+    /** @return array{page: string, title: string, markdown: string} */
+    public function read(string $path, ?string $heading): array
+    {
+        $page = array_find($this->pages, fn (array $page): bool => $page['page'] === $path)
+            ?? throw new Refusal("The docs have no page `{$path}`. Find one with `search-docs`.");
+        $sections = $heading === null ? $page['sections'] : self::under($page, $heading);
+        $blocks = array_merge(...array_map(fn (array $section): array => [str_repeat('#', $section['depth'])." {$section['heading']}", $section['markdown']], $sections));
+
+        return ['page' => $page['page'], 'title' => $page['title'], 'markdown' => implode("\n\n", array_filter($blocks, fn (string $block): bool => $block !== ''))];
+    }
+
+    /**
+     * @param  Page  $page
+     * @return list<Section>
+     */
+    private static function under(array $page, string $heading): array
+    {
+        $start = array_find_key($page['sections'], fn (array $section): bool => mb_strtolower($section['heading']) === mb_strtolower($heading))
+            ?? throw new Refusal("`{$page['page']}` has no section `{$heading}`. Its sections: ".implode('; ', array_column($page['sections'], 'heading')).'.');
+        $rest = array_slice($page['sections'], $start + 1);
+        $end = array_find_key($rest, fn (array $section): bool => $section['depth'] <= $page['sections'][$start]['depth']) ?? count($rest);
+
+        return array_slice($page['sections'], $start, $end + 1);
+    }
+
+    /** @return list<Page> */
+    private function load(): array
+    {
+        $path = $this->path ?? dirname(__DIR__, 2).'/resources/dev-mcp/docs.json';
+        if (! is_file($path)) {
+            throw new Refusal('This build of Halogen holds no docs. Read them at https://halogenhq.dev.');
+        }
+        /** @var array{pages: list<Page>} $docs */
+        $docs = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+
+        return $docs['pages'];
+    }
+
+    /** @return list<Entry> */
+    private function index(): array
+    {
+        $entries = [];
+        foreach ($this->pages as $page) {
+            $ofPage = array_fill_keys(array_column(self::words("{$page['page']} {$page['title']}"), 0), 6);
+            foreach ($page['sections'] as $section) {
+                $places = $ofPage;
+                foreach (array_unique(array_column(self::words($section['heading']), 0)) as $word) {
+                    $places[$word] = ($places[$word] ?? 0) + 4;
+                }
+                foreach (array_count_values(array_column(self::words($section['markdown']), 0)) as $word => $count) {
+                    $places[$word] = ($places[$word] ?? 0) + min($count, 3);
+                }
+                $entries[] = ['page' => $page, 'section' => $section, 'places' => $places];
+            }
+        }
+
+        return $entries;
+    }
+
+    /** @return list<array{string, int}> Each word with the byte that it starts at. */
+    private static function words(string $text): array
+    {
+        preg_match_all('/[A-Za-z0-9](?:[a-z0-9]|(?<=[A-Z])[A-Z])*/', $text, $found, PREG_OFFSET_CAPTURE);
+
+        return array_map(function (array $match): array {
+            $word = strtolower($match[0]);
+
+            return [strlen($word) > 3 && str_ends_with($word, 's') && ! str_ends_with($word, 'ss') ? substr($word, 0, -1) : $word, $match[1]];
+        }, $found[0]);
+    }
+
+    /** @param list<string> $sought */
+    private static function excerpt(string $markdown, array $sought): string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', $markdown));
+        $length = mb_strlen($text);
+        if ($length <= self::EXCERPT) {
+            return $text;
+        }
+        $first = array_find(self::words($text), fn (array $word): bool => in_array($word[0], $sought, true));
+        $start = max(0, mb_strlen(substr($text, 0, $first[1] ?? 0)) - self::LEAD);
+        if ($start > 0) {
+            $space = mb_strpos($text, ' ', $start - 1);
+            $start = $space === false ? 0 : $space + 1;
+        }
+        $end = $start + self::EXCERPT;
+        if ($end >= $length) {
+            return ($start > 0 ? '…' : '').mb_substr($text, $start);
+        }
+        $space = mb_strrpos(mb_substr($text, $start, self::EXCERPT + 1), ' ');
+
+        return ($start > 0 ? '…' : '').mb_substr($text, $start, $space === false ? self::EXCERPT : $space).'…';
+    }
+}
