@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use App\Enums\Audience;
+use App\Enums\Level;
+use App\Enums\MeetupKind;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+#[Hidden(['stream_key'])]
+final class Meetup extends Model
+{
+    /** @return BelongsTo<Venue, $this> */
+    public function venue(): BelongsTo
+    {
+        return $this->belongsTo(Venue::class);
+    }
+
+    /** @return HasMany<AgendaItem, $this> */
+    public function agendaItems(): HasMany
+    {
+        return $this->hasMany(AgendaItem::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'capacity' => 'integer',
+            'reserved_seats' => 'integer',
+            'price' => 'integer',
+            'kind' => MeetupKind::class,
+            'level' => Level::class,
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
+            'registration_closes_at' => 'datetime',
+            'online' => 'boolean',
+            'paid' => 'boolean',
+            'hashtags' => 'array',
+            'languages' => 'array',
+            'audiences' => AsEnumCollection::of(Audience::class),
+            'description' => 'array',
+            'slides' => 'array',
+            'slide_names' => 'array',
+            'speakers' => 'array',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+}

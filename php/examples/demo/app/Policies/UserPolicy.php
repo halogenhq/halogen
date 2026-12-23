@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use App\Enums\Role;
+use App\Models\User;
+use Illuminate\Auth\Access\Response;
+
+final class UserPolicy
+{
+    public function viewAny(User $user): Response
+    {
+        return $user->role !== Role::Moderator
+            ? Response::allow()
+            : Response::deny(__('Moderators have no staff list.'));
+    }
+
+    public function view(User $user, User $member): bool
+    {
+        return $user->role !== Role::Moderator;
+    }
+
+    public function create(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function update(User $user, User $member): Response
+    {
+        return match (true) {
+            $user->isAdmin() => Response::allow(),
+            $user->role === Role::Editor && ! $member->isAdmin() => Response::allow(),
+            $user->role === Role::Editor => Response::deny(__('Only admins edit another admin.')),
+            $user->role->isWriter() && $member->is($user) => Response::allow(),
+            default => Response::deny(__("You can't edit staff.")),
+        };
+    }
+
+    public function delete(User $user, User $member): Response
+    {
+        return match (true) {
+            $member->is($user) => Response::deny(__("You can't delete yourself.")),
+            $user->isAdmin() => Response::allow(),
+            default => Response::deny(__('Only admins delete staff.')),
+        };
+    }
+}
