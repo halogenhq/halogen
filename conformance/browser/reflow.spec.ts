@@ -692,12 +692,14 @@ test.describe("the panel's details hold (P72)", () => {
                 );
             }
 
-            // Selecting a record swaps the toolbar for the selection bar at its own height.
+            // The selection bar lies over the table's header, or in the row above the cards, at its height.
             const record = records(table).or(cards(page, 'Posts')).first();
             const top = () => record.evaluate((row) => row.getBoundingClientRect().top + window.scrollY);
             const before = await top();
             await record.getByRole('checkbox', { name: SELECT_RECORD }).check();
-            await expect(main.getByRole('button', { name: 'Delete selected' })).toBeVisible();
+            const bar = main.getByRole('region', { name: 'Selected posts' });
+            await expect(bar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+            await expect(main.getByRole('textbox', { name: 'Search', exact: true }), 'the toolbar stays').toBeVisible();
             expect(await top(), 'selecting a row moves no row').toBe(before);
             await record.getByRole('checkbox', { name: SELECT_RECORD }).uncheck();
 

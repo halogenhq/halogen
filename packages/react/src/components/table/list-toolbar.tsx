@@ -32,13 +32,13 @@ import { ReorderToggle } from '@/components/table/reorder-controls';
 import { DisplayPopover } from '@/components/table/display-popover';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { WithSnapshot } from '@/hooks/use-snapshot';
+import type { Slot } from '@/hooks/use-slot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { useAuth, usePanel } from '@/lib/panel-context';
 
-// The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
+// The toolbar's actions and the selection's load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazyExport(() => import('@/components/table/data-table-bulk-bar'), 'DataTableBulkBar');
 const DataTableLive = lazyExport(() => import('@/components/table/data-table-live'), 'DataTableLive');
 const DataTablePolling = lazyExport(() => import('@/components/table/data-table-polling'), 'DataTablePolling');
@@ -67,9 +67,10 @@ type Props = {
     runner: ActionRunner;
     toolbarStates: Record<string, RecordActionState>;
     bulkActions: BulkActionNames;
+    // Where the selection bar shows, of a list whose records have actions to select them for.
+    bar: Slot | undefined;
+    onClear: () => void;
     onDeselected: () => void;
-    // Cards have no header to hold the page's checkbox.
-    selectPage?: ReactNode;
     reorder?: ComponentProps<typeof ReorderToggle>;
     filters?: FiltersProps;
     // The list's region width from which the filters sit beside it rather than behind their button.
@@ -104,8 +105,9 @@ export function ListToolbar({
     runner,
     toolbarStates,
     bulkActions,
+    bar,
+    onClear,
     onDeselected,
-    selectPage,
     reorder,
     filters,
     beside,
@@ -159,7 +161,6 @@ export function ListToolbar({
     // that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
-    const bulkBar = !reorder?.reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable);
     // The Display button holds the sort, the group and the columns.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';
@@ -187,7 +188,7 @@ export function ListToolbar({
             : undefined;
     const promoted = promotedFilters(resource.table);
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
-    // A row with nothing to show takes no room, while it keeps the polling and the selection bar mounted.
+    // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
     const showsControls =
         resource.table.searchable ||
         !!embedded?.actions ||
@@ -197,134 +198,108 @@ export function ListToolbar({
         !!filters ||
         !!display ||
         !!viewsMenu ||
-        !!selectPage ||
         !!panel.renderHooks?.some((item) => item.hook === 'tableToolbarStart' || item.hook === 'tableToolbarEnd');
 
     return (
         <>
             {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
-            {/* The selection bar takes the row's place at the row's own height, so nothing under it moves. It sticks
-                under the top bar, since picking more records scrolls the list a long way from it, but in a dialog, whose
-                rows scroll under its own heading. */}
-            <WithSnapshot source={selection} select={({ keys, allMatching }) => allMatching || keys.size > 0}>
-                {(selected) => {
-                    const selecting = !!bulkBar && selected;
-                    return (
+            <div className={cn('flex min-h-control min-w-0 items-center gap-2', !showsControls && 'hidden')}>
+                {!narrow && viewsMenu}
+                <RenderHook hook="tableToolbarStart" />
+                {resource.table.searchable && (
+                    <ListSearch
+                        {...input(LIST_SEARCH)}
+                        placeholder={searchPlaceholder(resource.table, t, panel.locale)}
+                        onClear={clearSearch}
+                        hasShortcut={!embedded}
+                    />
+                )}
+                {filters && promoted.length > 0 && (
+                    <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
+                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-24" />}>
+                            <PromotedFilters {...filters} filters={promoted} />
+                        </Suspense>
+                    </div>
+                )}
+                {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
+                {bar && (
+                    <Suspense>
+                        <DataTableBulkBar
+                            selection={selection}
+                            resource={resource}
+                            records={records}
+                            query={query}
+                            url={embedded?.url}
+                            runner={embedded?.runner ?? runner}
+                            states={toolbarStates}
+                            allowed={bulkActions}
+                            tableProp={embedded?.prop}
+                            bar={bar}
+                            onClear={onClear}
+                            onDeselected={onDeselected}
+                        />
+                    </Suspense>
+                )}
+                {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
+                {embedded?.actions && <div className="hidden min-w-0 flex-auto @xl/list:block">{embedded.actions}</div>}
+                <div className="ms-auto flex shrink-0 items-center gap-2">
+                    {live && panel.broadcasting && (
+                        <Suspense>
+                            <DataTableLive
+                                resource={resource.slug}
+                                auto={!!live.auto}
+                                only={LIST_PROPS}
+                                reset={infinite ? RECORD_PROPS : undefined}
+                            />
+                        </Suspense>
+                    )}
+                    {!!polling && (
+                        <Suspense>
+                            <DataTablePolling
+                                interval={polling}
+                                only={embedded ? [embedded.prop] : LIST_PROPS}
+                                reset={infinite ? RECORD_PROPS : undefined}
+                                toggle={!!resource.table.pollingToggle}
+                                storageKey={userStorageKey('polling', { auth, panel }, base)}
+                                held={scrolledOn}
+                            />
+                        </Suspense>
+                    )}
+                    {reorder && <ReorderToggle {...reorder} />}
+                    {filters && (
                         <div
-                            data-list-selection={selecting && !embedded?.choosing ? '' : undefined}
                             className={cn(
-                                'flex min-h-control min-w-0 items-center gap-2',
-                                !showsControls && !selecting && 'hidden',
-                                selecting &&
-                                    !embedded?.choosing &&
-                                    'sticky top-(--sticky-offset) z-sticky -my-2 bg-background py-2',
+                                'flex',
+                                beside === '3xl' && '@3xl/list:hidden',
+                                beside === '4xl' && '@4xl/list:hidden',
                             )}
                         >
-                            {!reorder?.reordering && selectPage}
-                            {!selecting && !narrow && viewsMenu}
-                            {!selecting && <RenderHook hook="tableToolbarStart" />}
-                            {!selecting && resource.table.searchable && (
-                                <ListSearch
-                                    {...input(LIST_SEARCH)}
-                                    placeholder={searchPlaceholder(resource.table, t, panel.locale)}
-                                    onClear={clearSearch}
-                                    hasShortcut={!embedded}
-                                />
-                            )}
-                            {!selecting && filters && promoted.length > 0 && (
-                                <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
-                                    <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-24" />}>
-                                        <PromotedFilters {...filters} filters={promoted} />
-                                    </Suspense>
-                                </div>
-                            )}
-                            {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-                            {bulkBar && (
-                                <Suspense
-                                    fallback={selecting && <div aria-hidden="true" className="selection-bar flex-1" />}
-                                >
-                                    <DataTableBulkBar
-                                        selection={selection}
-                                        resource={resource}
-                                        records={records}
-                                        query={query}
-                                        url={embedded?.url}
-                                        runner={embedded?.runner ?? runner}
-                                        states={toolbarStates}
-                                        allowed={bulkActions}
-                                        tableProp={embedded?.prop}
-                                        onDeselected={onDeselected}
-                                    />
-                                </Suspense>
-                            )}
-                            {/* Grows from what it shows, so that its toolbar measures the row's room rather than its own width. */}
-                            {embedded?.actions && (
-                                <div className={cn('hidden min-w-0 flex-auto', !selecting && '@xl/list:block')}>
-                                    {embedded.actions}
-                                </div>
-                            )}
-                            {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
-                            <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
-                                {live && panel.broadcasting && (
-                                    <Suspense>
-                                        <DataTableLive
-                                            resource={resource.slug}
-                                            auto={!!live.auto}
-                                            only={LIST_PROPS}
-                                            reset={infinite ? RECORD_PROPS : undefined}
-                                        />
-                                    </Suspense>
-                                )}
-                                {!!polling && (
-                                    <Suspense>
-                                        <DataTablePolling
-                                            interval={polling}
-                                            only={embedded ? [embedded.prop] : LIST_PROPS}
-                                            reset={infinite ? RECORD_PROPS : undefined}
-                                            toggle={!!resource.table.pollingToggle}
-                                            storageKey={userStorageKey('polling', { auth, panel }, base)}
-                                            held={scrolledOn}
-                                        />
-                                    </Suspense>
-                                )}
-                                {reorder && <ReorderToggle {...reorder} />}
-                                {filters && (
-                                    <div
-                                        className={cn(
-                                            'flex',
-                                            beside === '3xl' && '@3xl/list:hidden',
-                                            beside === '4xl' && '@4xl/list:hidden',
-                                        )}
-                                    >
-                                        <FiltersTrigger {...filters} sheet={narrow} />
-                                    </div>
-                                )}
-                                {hasLayouts && (
-                                    <div className="hidden @2xl/list:block">
-                                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-20" />}>
-                                            <ListLayoutSwitch
-                                                compact
-                                                table={resource.table}
-                                                layout={query.layout ?? undefined}
-                                                onLayout={onListLayout}
-                                            />
-                                        </Suspense>
-                                    </div>
-                                )}
-                                {display && (
-                                    <DisplayPopover
-                                        {...display}
-                                        sheet={narrow}
-                                        // The toolbar's own switch leaves a button that holds nothing else empty.
-                                        className={cn(!displaysMore && '@2xl/list:hidden')}
-                                    />
-                                )}
-                                <RenderHook hook="tableToolbarEnd" />
-                            </div>
+                            <FiltersTrigger {...filters} sheet={narrow} />
                         </div>
-                    );
-                }}
-            </WithSnapshot>
+                    )}
+                    {hasLayouts && (
+                        <div className="hidden @2xl/list:block">
+                            <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-20" />}>
+                                <ListLayoutSwitch
+                                    compact
+                                    table={resource.table}
+                                    layout={query.layout ?? undefined}
+                                    onLayout={onListLayout}
+                                />
+                            </Suspense>
+                        </div>
+                    )}
+                    {display && (
+                        <DisplayPopover
+                            {...display}
+                            sheet={narrow}
+                            // The toolbar's own switch leaves a button that holds nothing else empty.
+                            className={cn(!displaysMore && '@2xl/list:hidden')}
+                        />
+                    )}
+                    <RenderHook hook="tableToolbarEnd" />
+                </div>
+            </div>
 
             {columnSearches.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">

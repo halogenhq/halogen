@@ -68,7 +68,7 @@ async function selectPage() {
 async function selectAll() {
     const [all] = await find({
         role: 'button',
-        name: { message: 'table.selection.select_all', replace: { records: counted(30) } },
+        name: { message: 'table.selection.select_all', replace: { count: '30' } },
     });
     fireEvent.click(all);
 }
