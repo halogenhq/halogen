@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
+// #region getting-started/tutorial/products-5
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 
@@ -39,3 +40,4 @@ enum ProductStatus: string
         ];
     }
 }
+// #endregion getting-started/tutorial/products-5

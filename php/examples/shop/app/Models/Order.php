@@ -6,12 +6,17 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use App\Enums\ShippingMethod;
+use Database\Factories\OrderFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 final class Order extends Model
 {
+    /** @use HasFactory<OrderFactory> */
+    use HasFactory;
+
     public function getRouteKeyName(): string
     {
         return 'number';
