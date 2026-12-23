@@ -11,6 +11,7 @@ related:
 api:
   rust: halogen::accounts::Registration
   go: halogenhq.dev/halogen/accounts.NewRegistration
+  php: Halogen\Accounts\Registration
 ---
 
 ## Introduction

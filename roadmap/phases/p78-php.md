@@ -270,7 +270,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | done but for what the notes leave to other tasks |
 | T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export,Transfers}/**` | done but for what the notes leave to other tasks |
 | T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | todo |
-| T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
+| T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | done but for what the notes leave to other tasks |
 | T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
 | T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | todo |
 | T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
@@ -440,6 +440,15 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Faults that the samples found in the package,** each fixed with a test: an optimistic update that reads the record skipped the check of its version; an action's `name()` took any text; a list's bullets, an entry's icons per item and an amount's currency beside `numeric()`; a list field whose limits contradict each other; and the test kit's live fields and pages with a form.
 - **Sections that wait** are in `docs/known-missing.json` with the task whose docs bring them. The ones whose builder no wave named yet are at T78.44: cleaning a tag's characters, moving from a record to the next, and a smoke helper and a snapshot of the schema in the test kit.
 - **For the tasks that own them:** a repeated link between two records, and an owner with one related record, which a relation manager doesn't take; a create that the application writes itself (T78.31).
+
+**T78.24 notes**
+- **Done:** widgets, stats, charts and dashboards; the summary above a list; notifications; registration, password reset and the profile; the confirmed password; exports and imports; custom components; and the test kit's sections on each.
+- **The quickstart** ran in a fresh Laravel application. The page names what that application lacks: Pest, `opis/json-schema` for the test kit, and Node for `composer run dev`.
+- **Shop** has a dashboard as its home page, with its three widgets in `app/Admin`.
+- **Small faults fixed in the package,** each with a test: `withoutTrim()` on tags; a date format, a time zone, a top bar and a page's option form that the boot check let through; `ColorColumn::searchable()`; a typed `formatUsing()` on an export column; and the read-only address of a password reset.
+- **Moved to T78.28,** since T78.23 builds the plugin API and no setter of PHP's changes the look yet: `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance` and `plugins/index`.
+- **No task builds these yet.** Their sections wait at T78.44, and T78.42 is the closest owner: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, and the test kit's helpers for exports, imports and a format of one's own.
+- **For the tasks that own them:** a username at the login and a changed email address (T78.37), and `Form::disabledWhen()` and a hidden top bar (T78.42).
 
 **T78.17 notes**
 - **Done:** `FileUpload` with its uploads, `ImageColumn`, `FileEntry`, `ImageEntry` and the infolist that holds them, the file viewer's details, `halogen:prune`, and The Forge's covers, portraits, slides and photos with the seed's files.

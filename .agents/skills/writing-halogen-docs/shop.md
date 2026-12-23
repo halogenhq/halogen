@@ -26,11 +26,11 @@ Keep real code in the application. Put reusable definitions in a module that oth
 | Sample | Under `rust/examples/shop/` | Under `go/examples/shop/` | Under `php/examples/shop/` |
 |---|---|---|---|
 | Application | `src/`, `database/` or `tests/` | `admin/`, `bootstrap/`, `models/`, `database/` or the relevant package | `app/`, `database/` or `tests/` |
-| Alternative declaration | `docs/<group>/src/<page>.rs` | `docs/<section>/<page>/<package>/` | `docs/<section>/<page>.php` for a field, a column, an entry or a list of actions, `docs/app/` for a class |
+| Alternative declaration | `docs/<group>/src/<page>.rs` | `docs/<section>/<page>/<package>/` | `docs/<section>/<page>.php` for a field, a column, an entry, a widget or a list of actions, `docs/app/` for a class |
 | Test shown on a page | `docs/<group>/tests/samples/<page>.rs` or an app test | A `_test.go` file alongside the example | `tests/Samples/` |
 | Test of a sample the page leaves out | A test target in the owning crate | `tests/samples/` | `tests/DocsTest.php`, or a test of the section such as `tests/ActionSamplesTest.php` |
 | Shared database cases | `tests/samples.rs` | `tests/samplecases/` | `tests/ConformanceTest.php` |
-| Preview comparisons | `docs/previews/tests/` | `tests/scenes/` | `tests/SamplesTest.php` and `tests/ActionSamplesTest.php` |
+| Preview comparisons | `docs/previews/tests/` | `tests/scenes/` | `tests/SamplesTest.php`, `tests/ActionSamplesTest.php` and `tests/WidgetSamplesTest.php` |
 
 ### Rust
 
