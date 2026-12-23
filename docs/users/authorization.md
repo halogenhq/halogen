@@ -249,7 +249,7 @@ Your function doesn't receive the record. If you allow an operation here, the po
 
 These functions don't change which records a user reaches. They also don't run for guests, for a table's :rust[`read_only_for`]:go[`ReadOnlyFor`]:php[`readOnlyFor`], or for [required second factors](multi-factor-authentication.md). In a panel with tenants, they may run before a tenant is chosen, so check :rust[`tenancy::id()`]:go[`tenancy.ID`]:php[the `CurrentTenant` class's `get`] first.
 
-If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]. The [plugins page](../plugins/build-a-plugin.md) shows how.
+If you write this as a plugin, you may add a button that edits a user's role to the application's users resource, using :rust[`resources_with`]:go[`ResourcesFunc`]:php[`resourcesUsing`]. It runs for every resource, so find the right one by :rust[its `slug()`, or by comparing its `model()` with `TypeId::of::<User>()`]:go[the slug in its `Labels()`]:php[comparing its `model()` with your `User` class]. The [plugins page](../plugins/build-a-plugin.md) shows how.
 
 ## Opening pages to guests [#guest-access]
 

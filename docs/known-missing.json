@@ -32,7 +32,6 @@
     { "language": "php", "page": "resources/activity-log", "section": "record-an-actions-own-changes", "task": "T78.45" },
     { "language": "php", "page": "resources/editing-records", "section": "allowing-one-save-to-overwrite-another", "task": "T78.42" },
     { "language": "php", "page": "resources/labels-and-urls", "section": "changing-page-headings", "task": "T78.42" },
-    { "language": "php", "page": "resources/listing-records", "section": "extend-several-lists", "task": "T78.42" },
     { "language": "php", "page": "tables/calendar", "section": "putting-a-calendar-on-a-dashboard", "task": "T78.42" },
     { "language": "php", "page": "tables/calendar", "section": "calendar-widget", "task": "T78.42" },
     { "language": "php", "page": "tables/tabs-and-saved-views", "section": "testing-a-view", "task": "T78.42" },

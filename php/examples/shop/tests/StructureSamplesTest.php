@@ -13,6 +13,7 @@ use App\Enums\Role;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\Tag;
 use Docs\Authorization;
 use Docs\Labels\NewOrderLinks;
 use Docs\Labels\Queue;
@@ -26,10 +27,13 @@ use Docs\RecordPages\Search\SearchPage;
 use Docs\RecordPages\Shelf\ShelfPage;
 use Docs\RecordPages\StockLinks;
 use Docs\RecordPages\StockPage;
+use Docs\SeveralLists;
+use Halogen\PanelProvider;
 use Halogen\PanelResources;
 use Halogen\RecordPage;
 use Halogen\Resource;
 use Halogen\Schema\Status;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Tests\ProductPageResource;
@@ -38,6 +42,7 @@ use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\post;
 
 // The samples of nested resources, record pages, links and the pages that a resource leaves out.
 
@@ -92,6 +97,31 @@ it('reports what a colleague may do, and refuses one whose address is not verifi
     $admin->forceFill(['email_verified_at' => null])->save();
     actingAs($admin->refresh())->get("/admin/products/{$product->slug}/edit")->assertForbidden();
     get('/admin/products/create')->assertForbidden();
+});
+
+it('adds an action, a column and a filter to several lists', function () {
+    $serve = fn (PanelProvider $provider) => ServesPanel::serve($provider->panel()->resources([OrderResource::class, OrderItemResource::class, CustomerResource::class, ProductResource::class, CategoryResource::class, TagResource::class]));
+    ServesPanel::signIn(Role::Admin);
+    $serve(new SeveralLists\AdminPanelProvider(app()));
+    $customer = Customer::query()->firstOrFail();
+    $page = get('/admin/customers')->assertOk();
+    expect(collect((array) $page->inertiaProps('resource.table.columns'))->last())->toMatchArray(['name' => 'changes', 'placeholder' => '0'])
+        ->and(data_get(get('/admin/tags')->inertiaProps('resource'), 'table.columns.*.name'))->not->toContain('changes');
+    post("/admin/customers/{$customer->id}/actions/flag-for-admin", ['input' => []])->assertRedirect();
+
+    $serve(new SeveralLists\Placed\AdminPanelProvider(app()));
+    $product = Product::query()->firstOrFail();
+    post('/admin/products/actions/request-review', ['input' => []])->assertRedirect();
+    post('/admin/products/bulk-actions/flag-selection', ['keys' => [$product->slug], 'input' => []])->assertRedirect();
+    $titles = DB::table('notifications')->pluck('data')->implode(' ');
+    expect($titles)->toContain("flagged Customer {$customer->id}", 'asked you to review Products', "flagged Product {$product->slug}");
+
+    $tag = Tag::query()->forceCreate(['id' => 1, 'name' => 'Wireless', 'slug' => 'wireless']);
+    $product->tags()->attach($tag);
+    foreach ([[new SeveralLists\Tagged\AdminPanelProvider(app()), 'filter[tagged][]=1'], [new SeveralLists\Fixed\AdminPanelProvider(app()), 'filter[tagged]=1']] as [$provider, $query]) {
+        $serve($provider);
+        expect(data_get(get("/admin/products?{$query}")->assertOk()->inertiaProps('records'), 'data.*.id'))->toBe([$product->id]);
+    }
 });
 
 it('counts the items of the order that is open', function () {

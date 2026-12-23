@@ -479,7 +479,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`AssetModule::embedded()`** serves the types that a page loads from one directory of a package at `/vendor/{namespace}/{file}`, outside the session. Its URL carries a hash of its content, and the import map gives its chunks theirs. A page loads the modules whose components it shows.
 - **The look:** the logos, icons, manifest, colors, fonts, density, modes, the environment's badge, icon sets, themes and a compiled stylesheet. PHP derives the same shades as Rust and Go, which `PaletteTest` holds. A color, an address, a height and a font's name are checked before the page's CSS or HTML takes them.
 - **A resource's `maxContentWidth()`** came with the docs, which found it missing.
-- **In The Forge:** the brand, the house style as `themes/forge`, the writers' blue, and the Redirects plugin in `plugins/redirects` with its list, Check a link, Search Console, the banner of a post's old links, the notice of the broken ones and their download. Its column of posts waits for T78.45.
+- **In The Forge:** the brand, the house style as `themes/forge`, the writers' blue, and the Redirects plugin in `plugins/redirects` with its list, Check a link, Search Console, the banner of a post's old links, the notice of the broken ones and their download. The application gives its list the column of posts.
 - **The small gaps of T78.24:** `requiresPasswordConfirmation()` on a form's action, the confirmation of a user without a password by a recent login, a stable name for each column that `Format::write` gets, and `formatUsing()` for each item of a list.
 - **A theme** and `stylesheet()` load only the application's own files, whatever origins the panel's policy allows.
 
@@ -875,7 +875,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`authorizeUsing()`** runs in `Http\Answers`, so that the pages, the API, MCP and the jobs all ask it. It grants nothing that no policy and no gate has, and `readOnlyFor()` and a required second factor leave it out. `Gate::before()` would run for the whole application.
 - **`PanelAbilities`** lists the checks with `Authorization\AbilityList`, which walks what the panel declares.
 - **Impersonation** asks `canImpersonate()` of the user, which has no name to grant.
-- **Left in this task,** besides what the T78.32 notes list: a change of several lists at once.
+- **`resourcesUsing()`** adds the columns, filters and actions that a table takes, so PHP has no classes such as `PanelColumn`. The closure runs with `table()`, since labels are in the user's language. An action whose `$model` is `Model::class` runs on every resource, and its `model()` says which.
+- **Left in this task:** what the T78.32 notes list.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
