@@ -246,35 +246,43 @@ To show a switch instead of a checkbox, add the :rust[`toggle`]:go[`Toggle`]:php
 
 ### Asking for several values [#schema]
 
-If your condition needs more than a checkbox, you may give the filter a form. First, write a struct for its values:
+If your condition needs more than a checkbox, you may give the filter a form. First, write a :rust[struct]:go[struct]:php[class] for its values:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/price-range]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/price-range]{meta='title="admin/products.go"'}
 
-Then, :rust[build the form with the `schema` method and use its values in your query]:go[pass the form to `table.NewFormQueryFilter` and use its values in your query]:
+::include[../../php/examples/shop/docs/app/Tables/Filters/PriceRange.php#tables/filters/price-range]{meta='title="app/Admin/Filters/PriceRange.php"'}
+
+Then, :rust[build the form with the `schema` method and use its values in your query]:go[pass the form to `table.NewFormQueryFilter` and use its values in your query]:php[pass the class to `FormFilter::make` with a function that returns the inputs, and use its values in your query]:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/query-filter-5]{meta='title="src/admin/resources/products.rs" preview="A Price filter with From and To inputs, each with a dollar sign."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/query-filter-5]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/query-filter-5]{meta='title="app/Admin/ProductResource.php"'}
+
 The form checks its values like any other [form](../forms/validation.md). If one of them isn't valid, the filter does nothing.
 
 ### Describing the active filter
 
-By default, only the filter's label appears above the table. To show the chosen values, use the :rust[`indicators_with`]:go[`IndicatorsFunc`] method. It returns a list of labels, each made with :rust[`Indicator::new`]:go[`table.NewIndicator`]:
+By default, only the filter's label appears above the table. To show the chosen values, use the :rust[`indicators_with`]:go[`IndicatorsFunc`]:php[`indicatorsUsing`] method. It returns a list of labels, each made with :rust[`Indicator::new`]:go[`table.NewIndicator`]:php[`Indicator::make`]:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicators]{meta='title="src/admin/resources/products.rs" preview="The labels From $50 and Up to $200 above the table, each with a remove button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/indicators]{meta='title="admin/products.go"'}
 
-Here each price gets its own label. A label has no remove button unless you add one. The :rust[`removing`]:go[`Removing`] method names the value that its button clears, so your team may clear one price and keep the other.
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/indicators]{meta='title="app/Admin/ProductResource.php"'}
 
-To clear the whole filter with one button, use :rust[`removable`]:go[`Removable`] instead:
+Here each price gets its own label. A label has no remove button unless you add one. The :rust[`removing`]:go[`Removing`]:php[`removing`] method names the value that its button clears, so your team may clear one price and keep the other.
+
+To clear the whole filter with one button, use :rust[`removable`]:go[`Removable`]:php[`removable`] instead:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_filter.rs#tables/filters/indicator-removable]{meta='title="src/admin/resources/products.rs" preview="One label, In the price range, with a remove button above the table."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-filter/price/products.go#tables/filters/indicator-removable]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/indicator-removable]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Setting default values
 
@@ -371,17 +379,21 @@ You may promote up to three filters, and only when the others are in a panel or 
 
 ### Waiting for the Apply button
 
-In a panel, a modal or a phone's sheet, the filters wait until the user presses **Apply**. To filter as soon as something changes, use :rust[`without_deferred_filters`]:go[`WithoutDeferredFilters`]:
+In a panel, a modal or a phone's sheet, the filters wait until the user presses **Apply**. To filter as soon as something changes, use :rust[`without_deferred_filters`]:go[`WithoutDeferredFilters`]:php[`withoutDeferredFilters`]:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/without-deferred-filters]{meta='title="src/admin/resources/orders.rs" preview="The Filters panel with Status and Placed and no Apply button."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/without-deferred-filters]{meta='title="admin/orders.go"'}
 
-Filters on the page do the opposite and work immediately. If your query is slow, you may add the button there using :rust[`defer_filters`]:go[`DeferFilters`]:
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/without-deferred-filters]{meta='title="app/Admin/OrderResource.php"'}
+
+Filters on the page do the opposite and work immediately. If your query is slow, you may add the button there using :rust[`defer_filters`]:go[`DeferFilters`]:php[`deferFilters`]:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-3]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/filter-layout-3]{meta='title="app/Admin/OrderResource.php"'}
 
 ### Arranging filters in columns
 
@@ -403,26 +415,34 @@ You may also change the number with the width of the form, :rust[passing a `Resp
 
 ### Changing the size
 
-The :rust[`filters_form_width`]:go[`FiltersFormWidth`] method sets the width of the panel or modal. Past the height in :rust[`filters_form_max_height`]:go[`FiltersFormMaxHeight`], the filters scroll:
+The :rust[`filters_form_width`]:go[`FiltersFormWidth`]:php[`filtersFormWidth`] method sets the width of the panel or modal. Past the height in :rust[`filters_form_max_height`]:go[`FiltersFormMaxHeight`]:php[`filtersFormMaxHeight`], the filters scroll:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-5]{meta='title="src/admin/resources/orders.rs" preview="A wider Filters modal with Status and Placed side by side and Shipped below them."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/orders.go#tables/filters/filter-layout-5]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/filter-layout-5]{meta='title="app/Admin/OrderResource.php"'}
+
 The height is a positive number with a unit: `px`, `rem`, `em`, `vh`, `dvh` or `svh`.
 
 ### Grouping filters
 
-You may arrange your filters in grids and sections using :rust[`filters_form_schema`]:go[`FiltersFormSchema`]. Give a grid its number of columns and a section its heading. Then list the names of the filters that go inside using the :rust[`filters`]:go[`Filters`] method:
+You may arrange your filters in grids and sections using :rust[`filters_form_schema`]:go[`FiltersFormSchema`]:php[`filtersFormSchema`]. Give a grid its number of columns and a section its heading. Then list the names of the filters that go inside:rust[ using the `filters` method]:go[ using the `Filters` method]:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/filter_layout.rs#tables/filters/filter-layout-6]{meta='title="src/admin/resources/products.rs" preview="A Filters modal with Status beside Featured, above a Store page section holding On sale and Has a manual."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/filter-layout/admin/products.go#tables/filters/filter-layout-6]{meta='title="admin/products.go"'}
 
-A section may have a :rust[`description`]:go[`Description`] and its own :rust[`columns`]:go[`Columns`], and your team can fold it if you add :rust[`collapsible`]:go[`Collapsible`]. Filters that you don't name come after the groups. If you name one twice or misspell it, the panel won't start.
+::include[../../php/examples/shop/docs/tables/filters.php#tables/filters/filter-layout-6]{meta='title="app/Admin/ProductResource.php"'}
+
+A section may have a :rust[`description`]:go[`Description`]:php[`description`] and its own :rust[`columns`]:go[`Columns`]:php[`columns`], and your team can fold it if you add :rust[`collapsible`]:go[`Collapsible`]:php[`collapsible`]. Filters that you don't name come after the groups. If you name one twice or misspell it, the panel won't start.
 
 :::go
 To change the number of columns with the width, use `NewResponsiveFiltersGrid` for a grid or `ResponsiveColumns` on a section.
+:::
+
+:::php
+To change the number of columns with the width, pass an array to `columns`, as you do to `filtersFormColumns`.
 :::
 
 ## Available methods
@@ -450,9 +470,9 @@ These methods go on a filter:
 | Time | `time` | `Time` | `time` | Add hours and minutes to a date filter. |
 | Query | `query_with` | `QueryFunc` | `queryUsing` | Write the query, or narrow the related records on offer. |
 | Switch | `toggle` | `Toggle` | `toggle` | Show a switch in place of a checkbox. |
-| Form | `schema` | `NewFormQueryFilter` | | Give a query filter several inputs. |
-| Active labels | `indicators_with`, `Indicator::new` | `IndicatorsFunc`, `NewIndicator` | | Describe the chosen values above the table. |
-| Removing a label | `removable`, `removing` | `Removable`, `Removing` | | Add a button that clears the whole filter or one of its values. |
+| Form | `schema` | `NewFormQueryFilter` | `FormFilter::make` | Give a query filter several inputs. |
+| Active labels | `indicators_with`, `Indicator::new` | `IndicatorsFunc`, `NewIndicator` | `indicatorsUsing`, `Indicator::make` | Describe the chosen values above the table. |
+| Removing a label | `removable`, `removing` | `Removable`, `Removing` | `removable`, `removing` | Add a button that clears the whole filter or one of its values. |
 
 These methods go on the table:
 
@@ -460,9 +480,9 @@ These methods go on the table:
 |---|---|---|---|---|
 | Filters | `filters` | `Filters` | `filters` | Add filters to the table. |
 | Layout | `filters_layout` | `FiltersLayout` | `filtersLayout` | Choose where the filters appear. |
-| Apply button | `defer_filters`, `without_deferred_filters` | `DeferFilters`, `WithoutDeferredFilters` | | Wait for **Apply** or filter at once. |
+| Apply button | `defer_filters`, `without_deferred_filters` | `DeferFilters`, `WithoutDeferredFilters` | `deferFilters`, `withoutDeferredFilters` | Wait for **Apply** or filter at once. |
 | Columns | `filters_form_columns` | `FiltersFormColumns`, `ResponsiveFiltersFormColumns` | `filtersFormColumns` | Set the number of columns. |
-| Size | `filters_form_width`, `filters_form_max_height` | `FiltersFormWidth`, `FiltersFormMaxHeight` | `filtersFormWidth` | Set the width and the height at which filters scroll. |
-| Groups | `filters_form_schema`, `FiltersGrid::new`, `FiltersSection::new` | `FiltersFormSchema`, `NewFiltersGrid`, `NewResponsiveFiltersGrid`, `NewFiltersSection` | | Arrange the filters in grids and sections. |
+| Size | `filters_form_width`, `filters_form_max_height` | `FiltersFormWidth`, `FiltersFormMaxHeight` | `filtersFormWidth`, `filtersFormMaxHeight` | Set the width and the height at which filters scroll. |
+| Groups | `filters_form_schema`, `FiltersGrid::new`, `FiltersSection::new` | `FiltersFormSchema`, `NewFiltersGrid`, `NewResponsiveFiltersGrid`, `NewFiltersSection` | `filtersFormSchema`, `FiltersGrid::make`, `FiltersSection::make` | Arrange the filters in grids and sections. |
 | Inside a group | `filters` | `Filters` | | List the filters of a grid or a section by name. |
-| Section | `description`, `columns`, `collapsible` | `Description`, `Columns`, `ResponsiveColumns`, `Collapsible` | | Explain a section, set its columns or let it fold. |
+| Section | `description`, `columns`, `collapsible` | `Description`, `Columns`, `ResponsiveColumns`, `Collapsible` | `description`, `columns`, `collapsible` | Explain a section, set its columns or let it fold. |

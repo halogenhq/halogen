@@ -80,4 +80,10 @@ return [
         ImageColumn::make($product->images)->alt('Product photo')->disk('public')->square()->width('8rem')->wrap(),
         // #endregion tables/image-column/wrap
     ]),
+    'tables/image-column/card' => Table::make([
+        // #region tables/image-column/card
+        ImageColumn::make($product->images)->alt('Product photo')->disk('public')->cardImage(),
+        TextColumn::make($product->name)->cardTitle(),
+        // #endregion tables/image-column/card
+    ]),
 ];

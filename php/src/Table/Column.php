@@ -307,7 +307,7 @@ abstract class Column implements Laid
         return new ColumnBase(
             $this->shownLabel(),
             $this->name(),
-            searchable: $this->isSearchable,
+            searchable: $this->isSearchable && $this->isInListSearch,
             sortable: $this->isSortable,
             toggleable: $this->isToggleable,
             alignment: $this->alignment ?? Absent::Property,

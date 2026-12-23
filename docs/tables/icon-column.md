@@ -11,6 +11,7 @@ filament: IconColumn
 api:
   rust: halogen::table::IconColumn
   go: halogenhq.dev/halogen/table.IconColumn
+  php: Halogen\Table\IconColumn
 ---
 
 ## Introduction
@@ -95,7 +96,7 @@ The record may store the name of an icon, for example one that your team chose w
 
 ::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/stored]{meta='title="app/Admin/CategoryResource.php"'}
 
-The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`:rust[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]:go[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]. A screen reader reads the name in words. If no icon has that name, its place stays empty.
+The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`:rust[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]:go[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]:php[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]. A screen reader reads the name in words. If no icon has that name, its place stays empty.
 
 ## Naming the icons
 
@@ -141,53 +142,59 @@ You may also give just one status a color. Here, only the clock appears in amber
 
 ::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/4]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-By default, icons are 20 pixels across. To show smaller icons, use the `size` method:
+By default, icons are 20 pixels across. To show smaller icons, use the :rust[`size`]:go[`Size`]:php[`size`] method:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/5]{meta='preview="A Status column of small icons in the text color: a truck, a package and a clock."'}
-:::
-
-:::go
-By default, icons are 20 pixels across. To show smaller icons, use the `Size` method:
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/5]{meta='title="admin/orders.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/5]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Using the whole record
 
-Sometimes two orders with the same status need different icons. You may pass a function to :rust[`icon_with`]:go[`IconFunc`]. It runs on the server for each order. Here, a speech bubble marks open orders with a note:
+Sometimes two orders with the same status need different icons. You may pass a function to :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`]. It runs on the server for each order. Here, a speech bubble marks open orders with a note:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/11]{meta='preview="Two processing orders, one with a speech bubble for a note and one with the usual package."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/11]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/11]{meta='title="app/Admin/OrderResource.php"'}
+
 If you want to [count each icon](grouping.md), give each value a fixed icon. Halogen rejects an icon count when a function chooses the icons.
 
-You may also use :rust[`color_with`]:go[`ColorFunc`] to draw attention to an open order that's more than two days old:
+You may also use :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`] to draw attention to an open order that's more than two days old:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/12]{meta='preview="A red clock for an overdue order and a truck in the primary color for a shipped order."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/12]{meta='title="admin/orders.go"'}
 
-To show more information on hover or focus, return it from :rust[`tooltip_with`]:go[`TooltipFunc`]:
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/12]{meta='title="app/Admin/OrderResource.php"'}
+
+To show more information on hover or focus, return it from :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/13]
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/13]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/13]{meta='title="app/Admin/OrderResource.php"'}
+
 ## Showing several icons
 
-If a customer accepts messages by email and by text, you may show both icons in one cell. Use :rust[`IconColumn::list`]:go[`table.NewIconColumn`] with a list of values and give each item an icon:
+If a customer accepts messages by email and by text, you may show both icons in one cell. Use :rust[`IconColumn::list`]:go[`table.NewIconColumn`]:php[`IconColumn::make`] with a list of values and give each item an icon:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/15]{meta='preview="A Reach by column with a mail icon and a speech bubble in the first row and mail alone in the second."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/15]{meta='title="admin/customers.go"'}
 
-By default, all the icons stay on one line. The :rust[`wrap`]:go[`Wrap`] method lets them continue on another line when space is short:
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/15]{meta='title="app/Admin/CustomerResource.php"'}
+
+By default, all the icons stay on one line. The :rust[`wrap`]:go[`Wrap`]:php[`wrap`] method lets them continue on another line when space is short:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/16]{meta='preview="Customer names beside a narrow Via column with Ethan Carter’s mail and speech bubble icons on separate lines and Poppy Turner’s mail icon."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/16]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/16]{meta='title="app/Admin/CustomerResource.php"'}
 
 You can't sort by a list. The functions in [Using the whole record](#using-the-whole-record) have no effect on one either, since each item keeps its own icon.
 
@@ -227,10 +234,10 @@ An icon column also has the [methods that columns share](columns.md).
 | Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons` | Choose an icon for each value. |
 | Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Choose a color for each value. |
 | Names | `labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | `labels`, `iconOnly` | Name each icon and choose when to show the label. |
-| Size | `size` | `Size` |  | Change the size of the icons. |
+| Size | `size` | `Size` | `size` | Change the size of the icons. |
 | Boolean | `boolean` | `Boolean` | `IconColumn::boolean` | Show a check or a cross. |
 | Boolean icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | `trueIcon`, `falseIcon` | Replace either symbol. |
 | Boolean colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | `trueColor`, `falseColor` | Change either color. |
-| Record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` |  | Choose an icon, color or tooltip for each row. |
-| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` |  | Show an icon for each item and allow wrapping. |
+| Record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | `iconUsing`, `colorUsing`, `tooltipUsing` | Choose an icon, color or tooltip for each row. |
+| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | `IconColumn::make`, `wrap` | Show an icon for each item and allow wrapping. |
 | Relationship | `IconColumn::exists` | `NewExistsIconColumn` | `IconColumn::exists` | Show whether any related record exists. |

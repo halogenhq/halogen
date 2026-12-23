@@ -36,4 +36,11 @@ final class CategoryPolicy
     {
         return $this->keepsCatalog($user);
     }
+
+    // #region tables/reordering/2
+    public function reorder(User $user): Response
+    {
+        return $this->keepsCatalog($user);
+    }
+    // #endregion tables/reordering/2
 }

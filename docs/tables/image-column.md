@@ -10,6 +10,7 @@ filament: ImageColumn
 api:
   rust: halogen::table::ImageColumn
   go: halogenhq.dev/halogen/table.ImageColumn
+  php: Halogen\Table\ImageColumn
 ---
 
 ## Introduction
@@ -128,11 +129,13 @@ If you want to see each photo in full, you may let the images wrap using :rust[`
 
 ## Choosing the photo on a card [#card_image]
 
-When the table shows [cards](columns.md#cards), the first image column visible by default supplies the picture. If you choose which columns appear on the card, give the image a place too. The :rust[`card_image`]:go[`CardImage`] method puts the first photo beside the title:
+When the table shows [cards](columns.md#cards), the first image column visible by default supplies the picture. If you choose which columns appear on the card, give the image a place too. The :rust[`card_image`]:go[`CardImage`]:php[`cardImage`] method puts the first photo beside the title:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/card]{meta='preview="Photos and the name Aria Wireless Headphones. On a narrow screen, the first photo sits beside the name on a card."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/card]{meta='title="admin/columns.go"'}
+
+::include[../../php/examples/shop/docs/tables/image-column.php#tables/image-column/card]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Opening the photos
 
@@ -166,4 +169,4 @@ An image column also has the [methods that columns share](columns.md).
 | Limit | `limit` | `Limit` | `limit` | Show the first photos and count the rest. |
 | Wrapping | `wrap` | `Wrap` | `wrap` | Let images continue on another line. |
 | Viewer | `openable` | `Openable` | `openable` | Open a photo over the list. |
-| Card | `card_image` | `CardImage` | | Use the first image beside the card title. |
+| Card | `card_image` | `CardImage` | `cardImage` | Use the first image beside the card title. |

@@ -10,15 +10,18 @@ related:
 api:
   rust: halogen::table::Calendar
   go: halogenhq.dev/halogen/table.Calendar
+  php: Halogen\Table\Calendar
 ---
 
 ## Introduction
 
-When you plan by date, a list of dates is hard to read. A calendar shows each record on its day. For example, you may show your products by the day their sale starts. Pass a calendar of that date to the table's :rust[`calendar`]:go[`Calendar`] method:
+When you plan by date, a list of dates is hard to read. A calendar shows each record on its day. For example, you may show your products by the day their sale starts. Pass a calendar of that date to the table's :rust[`calendar`]:go[`Calendar`]:php[`calendar`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/1]{meta='title="src/admin/resources/products.rs" preview="November 2026 with five products on the days that their sales start, two of them on November 27."'}
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Tables/Calendar/ProductResource.php#tables/calendar/1]{meta='title="app/Admin/ProductResource.php"'}
 
 The list still opens as rows. Your team chooses **Calendar** in the toolbar, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
 
@@ -34,33 +37,43 @@ The search, the filters and the tabs apply to the calendar too. A product withou
 `table.NewCalendar` takes a pointer to a field that holds a `time.Time` or a `date.Date`. The field may also be a pointer to one.
 :::
 
+:::php
+`Calendar::make` takes a column that your model casts to a `date` or a `datetime`.
+:::
+
 Times appear in the [time zone of the panel](../panels/languages.md#time-zones), or in the user's own if you set one. A date without a time takes the whole day.
 
 ### Showing how long a record takes
 
-A sale lasts several days. To draw it from its first moment to its last, pass the second date to the :rust[`end`]:go[`End`] method:
+A sale lasts several days. To draw it from its first moment to its last, pass the second date to the :rust[`end`]:go[`End`]:php[`end`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/end]{meta='title="src/admin/resources/products.rs" preview="November 2026 with bars across the days of each sale, such as Trail Backpack from November 10 to 14."'}
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/end]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/end]{meta='title="app/Admin/ProductResource.php"'}
+
 Both columns must hold the same kind of value. If they hold dates without a time, the end is the last day of the record. A record with a time but no end takes one hour in the week and the day.
 
 ### Naming the records
 
-By default, a record appears under the title of its resource. If your team knows the products by their code, you may show another column using the :rust[`title`]:go[`Title`] method:
+By default, a record appears under the title of its resource. If your team knows the products by their code, you may show another column using the :rust[`title`]:go[`Title`]:php[`title`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/title]{meta='title="src/admin/resources/products.rs" preview="The same sales in November 2026, named by codes such as BAG-2002."'}
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/title]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/title]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Choosing the first view
 
-Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month, or on the agenda where a month has no room, as on a phone. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:
+Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month, or on the agenda where a month has no room, as on a phone. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:php[`defaultView`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/default-view]{meta='title="src/admin/resources/orders.rs" preview="The week of November 8 to 14, 2026 by the hour, with orders at the times that they were placed."'}
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/default-view]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/default-view]{meta='title="app/Admin/OrderResource.php"'}
 
 The address keeps the view and the date, so you may link to a week with `?layout=calendar&calendar=week&date=2026-12-24`.
 
@@ -83,17 +96,19 @@ A move saves the dates like an [editable column](editable-columns.md#saving-a-ch
 - the form needs a field for the start, and one for the end if you use it, or the panel doesn't start
 - the rules of those fields check the dates
 - the end can't come before the start
-- the user needs the :rust[`update`]:go[`Update`] ability for the record
+- the user needs the :rust[`update`]:go[`Update`]:php[`update`] ability for the record
 
 If the server refuses the move, the record goes back and the user reads why.
 
 ### Keeping records in place
 
-Some dates are facts. Nobody should change when an order was placed by dragging it. To keep the records where they are, use the :rust[`without_moves`]:go[`WithoutMoves`] method:
+Some dates are facts. Nobody should change when an order was placed by dragging it. To keep the records where they are, use the :rust[`without_moves`]:go[`WithoutMoves`]:php[`withoutMoves`] method:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/without-moves]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/without-moves]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/without-moves]{meta='title="app/Admin/OrderResource.php"'}
 
 The form then doesn't need a field for the date.
 
@@ -117,14 +132,14 @@ You may narrow the records with :rust[`query_with`]:go[`QueryFunc`] and :rust[`f
 
 ## Available methods
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Calendar | `calendar` on the table | `Calendar` on the table | Offer a calendar beside the rows. |
-| Start | `Calendar::new` | `NewCalendar` | Choose the date that places a record. |
-| End | `end` | `End` | Show how long a record takes. |
-| Name | `title` | `Title` | Name the records by another column. |
-| First view | `default_view` | `DefaultView` | Open on the week, the day or the agenda. |
-| Moves | `without_moves` | `WithoutMoves` | Keep the records in place. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Calendar | `calendar` on the table | `Calendar` on the table | `calendar` on the table | Offer a calendar beside the rows. |
+| Start | `Calendar::new` | `NewCalendar` | `Calendar::make` | Choose the date that places a record. |
+| End | `end` | `End` | `end` | Show how long a record takes. |
+| Name | `title` | `Title` | `title` | Name the records by another column. |
+| First view | `default_view` | `DefaultView` | `defaultView` | Open on the week, the day or the agenda. |
+| Moves | `without_moves` | `WithoutMoves` | `withoutMoves` | Keep the records in place. |
 
 ### Calendar widget
 
