@@ -15,11 +15,11 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Events` | What a listener may log: a record's write and a refusal. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `HalogenPage`, `InteractsWithPanels` and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
 | `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
-| `src/Support` | Wire names, ability names and the names stored in Laravel's columns |
+| `src/Support`, `resources/codes.json` | Wire names, ability names, the names stored in Laravel's columns, colors, phone numbers, and the codes of countries, currencies, languages and time zones, a copy of `conformance/vectors/codes.json` |
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
 | `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
 | `react/dist`, `resources/lang` | CI's copies of the bundle and the catalogs. Pull requests leave them out |
-| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -47,6 +47,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
+- **Clean a value in `Field::clean()`,** which runs before conditions, rules and `unique`. `hydrate()` and `dehydrate()` convert between the model's value and the wire's.
 - **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the definition's name and the wire's property names. `tests/Contract` compares each with its definition.
   - A property that may be absent takes `Absent`. An object whose keys are data is a `Map`.
   - `TAGS` holds the constants that every value writes, such as `component`. `SPREADS` names the properties whose own properties the wire holds in their place, such as a field's `fieldBase`.
