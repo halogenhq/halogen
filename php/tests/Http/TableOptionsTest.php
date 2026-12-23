@@ -10,9 +10,13 @@ use Halogen\InvalidDeclarations;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Table\ColumnGroup;
+use Halogen\Table\FiltersGrid;
+use Halogen\Table\FiltersSection;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Split;
 use Halogen\Table\Stack;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Workshop\Finish;
 use Halogen\Tests\Fixtures\Workshop\MechanicResource;
@@ -112,6 +116,18 @@ it('leaves a column that the user may not see out of a layout and a group', func
 
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title), ColumnGroup::make('Inside', [TextColumn::make($repair->code)->visibleFor('seeCode')])]));
     expect(wire(data_get(bench(), 'resource.table')))->not->toHaveKey('columnGroups');
+});
+
+it('shows as many cards and filters side by side as fit', function () {
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->contentGrid(2)
+        ->filters([SelectFilter::make($repair->stage)->options(['waiting' => 'Waiting']), TernaryFilter::make($repair->paid)])
+        ->filtersFormColumns(3)
+        ->filtersFormSchema([FiltersGrid::make(['stage'])->columns(2), FiltersSection::make('Money', ['paid'])->columns(2)]));
+    $table = wire(data_get(bench(), 'resource.table'));
+    $two = ['default' => 1, 'md' => 2];
+
+    expect($table)->toMatchArray(['contentGrid' => $two, 'columnsLayout' => [['type' => 'column', 'name' => 'title']], 'filtersFormColumns' => [...$two, '2xl' => 3]])
+        ->and(data_get($table, 'filtersFormSchema.*.columns'))->toBe([$two, $two]);
 });
 
 it('opens a row on what the reader may see of its record', function () {
