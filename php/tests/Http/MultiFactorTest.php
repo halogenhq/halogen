@@ -653,7 +653,7 @@ it('logs who came in and who left, with the address that they came from', functi
     post('/vault/logout');
     post('/vault/login', ['email' => 'ada@example.com', 'password' => 'wrong']);
 
-    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toBe([
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toEqual([
         ['logged_in', (string) $keeper->id, [['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]],
         ['logged_out', (string) $keeper->id, []],
     ]);
