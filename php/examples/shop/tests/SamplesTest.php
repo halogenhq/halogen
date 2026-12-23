@@ -31,7 +31,7 @@ use function Pest\Laravel\actingAs;
 function samples(): array
 {
     $samples = [];
-    foreach (glob(dirname(__DIR__).'/docs/{forms,tables,infolists,resources}/*.php', GLOB_BRACE) ?: [] as $file) {
+    foreach (glob(dirname(__DIR__).'/docs/{customization,forms,infolists,resources,tables}/*.php', GLOB_BRACE) ?: [] as $file) {
         preg_match_all('/^ *\/\/ #region (\S+)$/m', (string) file_get_contents($file), $regions);
         foreach ($regions[1] as $id) {
             $samples["{$id} in ".basename($file)] = [$file, $id];
