@@ -105,6 +105,17 @@ final class PostPolicy
         return Gate::forUser($user)->inspect('viewAny', Category::class);
     }
 
+    /** A board member only reads the posts. */
+    public function readOnly(User $user): bool
+    {
+        return $user->role === Role::Viewer;
+    }
+
+    public function shareViews(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function viewFee(User $user): bool
     {
         return $user->isAdmin();

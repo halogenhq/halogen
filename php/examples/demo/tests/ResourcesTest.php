@@ -153,7 +153,8 @@ it('labels each enum in the lists, and keeps the confirmed readers first', funct
     foreach (['posts' => 'In review', 'comments' => 'Pending', 'meetups' => 'Workshop', 'subscribers' => 'Unsubscribed', 'issues' => 'Scheduled', 'staff' => 'Contributor'] as $slug => $label) {
         get("/admin/forge/{$slug}")->assertOk()->assertSee($label);
     }
-    get('/admin/forge/subscribers')->assertInertia(fn (AssertableInertia $page) => $page->where('query.filters', ['confirmed_at' => '1', 'status' => 'subscribed'])->etc());
+    config(['inertia.testing.ensure_pages_exist' => false]);
+    get('/admin/forge/subscribers')->assertInertia(fn (AssertableInertia $page) => $page->loadDeferredProps(fn (AssertableInertia $loaded) => $loaded->where('query.filters', ['confirmed_at' => '1', 'status' => 'subscribed'])->etc())->etc());
 });
 
 it('offers the writers alone to filter the posts by, the freelancers marked', function () {

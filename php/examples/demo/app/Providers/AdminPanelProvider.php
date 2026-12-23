@@ -62,6 +62,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->databaseNotifications()
+            ->savedViews()
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
                 NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),

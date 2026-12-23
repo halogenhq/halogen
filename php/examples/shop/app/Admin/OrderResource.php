@@ -20,9 +20,15 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\ToggleButtons;
 use Halogen\Resource;
+use Halogen\Table\Average;
+use Halogen\Table\Count;
+use Halogen\Table\NumberConstraint;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextConstraint;
 use Illuminate\Support\Facades\Auth;
 use SortDirection;
 
@@ -60,13 +66,17 @@ final class OrderResource extends Resource
     public function table(Columns $order): Table
     {
         return Table::make([
-            TextColumn::make($order->number)->label('Order')->prefix('#')->sortable()->searchable(),
+            TextColumn::make($order->number)->label('Order')->prefix('#')->sortable()->searchable()->summarize(Count::make()),
             TextColumn::relationship($order->customer->name)->label('Customer')->sortable()->searchable(),
             TextColumn::make($order->status)->badge()->labels(OrderStatus::labels())->colors(OrderStatus::colors())->sortable(),
-            TextColumn::make($order->total)->money('USD')->sortable(),
+            TextColumn::make($order->total)->money('USD')->sortable()->summarize(Sum::make(), Average::make()),
             TextColumn::make($order->placed_at)->label('Placed')->dateTime()->sortable(),
         ])->filters([
             SelectFilter::enum($order->status),
+            QueryBuilder::make()->constraints([
+                TextConstraint::make($order->shipping_country),
+                NumberConstraint::make($order->total),
+            ]),
         ])->defaultSort($order->placed_at, SortDirection::Descending);
     }
 
