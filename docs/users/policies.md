@@ -108,8 +108,10 @@ If your team may [discuss a record](../panels/collaboration.md), you may choose 
 
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/discussions.go#users-and-access/policies/discussions]{meta='title="admin/orders.go"'}
 
-- :rust[`discuss`]:go[`Discuss`] posts a message or a reply. Without it, everyone who may read the record may write.
-- :rust[`moderate_discussion`]:go[`ModerateDiscussion`] edits and deletes the messages of others. Without it, nobody may.
+::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#users-and-access/policies/discussions]{meta='title="app/Policies/OrderPolicy.php"'}
+
+- :rust[`discuss`]:go[`Discuss`]:php[`discuss`] posts a message or a reply. Without it, everyone who may read the record may write.
+- :rust[`moderate_discussion`]:go[`ModerateDiscussion`]:php[`moderateDiscussion`] edits and deletes the messages of others. Without it, nobody may.
 
 ### Revoking a colleague's AI access
 
@@ -270,7 +272,7 @@ These depend on what the resource offers:
 | Export | `export` | `Export` | `export` | Users who may list may export. They always need the list. |
 | Import | `import` | `Import` | `import` | Users who may create may import. If it only updates, users who may list may. |
 | Sharing views | `share_views` | `ShareViews` |  | Nobody. |
-| Writing | `discuss` | `Discuss` |  | Users who may read may write. |
-| Moderating | `moderate_discussion` | `ModerateDiscussion` |  | Nobody. |
+| Writing | `discuss` | `Discuss` | `discuss` | Users who may read may write. |
+| Moderating | `moderate_discussion` | `ModerateDiscussion` | `moderateDiscussion` | Nobody. |
 | AI access | `revoke_ai_access` | `RevokeAIAccess` |  | Nobody. |
 | Guests | `view_any`, `view` | `GuestViewAny`, `GuestView` |  | Guests see nothing. |

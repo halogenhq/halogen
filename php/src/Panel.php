@@ -12,6 +12,8 @@ use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
@@ -128,6 +130,15 @@ final class Panel
     private RedirectPage $createPageRedirect = RedirectPage::Edit;
 
     private RedirectPage $editPageRedirect = RedirectPage::Edit;
+
+    private bool $keepsDrafts = false;
+
+    private int $draftRetention = 30;
+
+    private ?DiscussionSettings $discussions = null;
+
+    /** @var list<DiscussionReason> */
+    private array $discussionMail = [];
 
     private function __construct(private readonly string $id)
     {
@@ -895,6 +906,47 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Keeps the documents of the forms' `collaborative()` editors in the table of `php artisan halogen:install --collaboration`,
+     * as drafts that reach a record only when somebody saves it.
+     */
+    public function collaborationDrafts(): self
+    {
+        $this->keepsDrafts = true;
+
+        return $this;
+    }
+
+    /** How long a draft stays that nobody edits. `halogen:prune` deletes it after 30 days, unless set. */
+    public function collaborationDraftRetention(int $days): self
+    {
+        $this->draftRetention = $days > 0 ? $days : throw new InvalidArgumentException('A draft stays for at least one day.');
+
+        return $this;
+    }
+
+    /**
+     * Keeps the discussions of the resources and pages whose `hasDiscussions()` is true, in the table of
+     * `php artisan halogen:install --discussions`. A message tells the users that it mentions, and a reply those of its
+     * thread, under the bell of `databaseNotifications()`.
+     *
+     * @param  string  ...$search  The columns of the user that a mention is searched in. `name`, unless set.
+     */
+    public function discussions(string ...$search): self
+    {
+        $this->discussions = new DiscussionSettings($search === [] ? ['name'] : array_values($search));
+
+        return $this;
+    }
+
+    /** Emails those whom a message tells for one of the reasons too, once the queue delivered it. */
+    public function discussionMail(DiscussionReason ...$reasons): self
+    {
+        $this->discussionMail = array_values($reasons);
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -936,6 +988,9 @@ final class Panel
             isBroadcasting: $this->isBroadcasting,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
+            collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
+            discussions: $this->discussions,
+            discussionMail: $this->discussionMail,
         );
     }
 
