@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Cluster;
 use Halogen\CustomPage;
+use Halogen\Dashboard;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BulkActionController;
@@ -120,10 +121,12 @@ final readonly class PanelRoutes
 
     private function pages(Router $router, PanelDefinition $panel): void
     {
-        $router->get('/', DashboardController::class)->name('dashboard');
         $router->post('uploads', UploadController::class)->name('uploads.store')
             ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         $resources = PanelResources::build($panel, $this->container);
+        if (! array_any($resources, fn (Resource $resource): bool => $resource->path() === '')) {
+            $router->get('/', DashboardController::class)->name('dashboard');
+        }
         foreach ($resources as $class => $resource) {
             $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource);
         }
@@ -214,6 +217,12 @@ final readonly class PanelRoutes
                 'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
             ];
         }
+        if ($page instanceof Dashboard) {
+            $routes += [
+                'index' => $router->get($slug, [PageController::class, 'dashboard']),
+                'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+            ];
+        }
         if ($page instanceof CustomPage) {
             $routes['index'] = $router->get($slug, [PageController::class, 'custom']);
             foreach ($page->handlers() as $name => $handler) {
@@ -233,7 +242,8 @@ final readonly class PanelRoutes
     private static function name(array $routes, string $class, Resource $resource): void
     {
         foreach ($routes as $verb => $route) {
-            $route->name(PanelResources::routeName($resource).".{$verb}")->defaults('resource', $class);
+            // The home's own name is what a panel without one has too.
+            $route->name(PanelResources::routeName($resource).($verb === 'index' && $resource->path() === '' ? '' : ".{$verb}"))->defaults('resource', $class);
         }
     }
 

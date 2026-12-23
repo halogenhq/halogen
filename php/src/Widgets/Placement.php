@@ -22,6 +22,9 @@ use InvalidArgumentException;
 final class Placement
 {
     /** @internal */
+    public const array ALL = [Page::Index, Page::View, Page::Edit];
+
+    /** @internal */
     public private(set) ?string $ability = null;
 
     /**
@@ -36,7 +39,7 @@ final class Placement
      *
      * @var non-empty-list<Page>
      */
-    public private(set) array $pages = [Page::Index, Page::View, Page::Edit];
+    public private(set) array $pages = self::ALL;
 
     /** @internal */
     public private(set) bool $isEager = false;

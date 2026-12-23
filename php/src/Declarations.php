@@ -51,6 +51,7 @@ use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
 use Halogen\Form\Shown;
 use Halogen\Http\AssetModules;
+use Halogen\Http\DashboardFilters;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
@@ -62,6 +63,7 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Support\DrawnByHost;
+use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
@@ -225,6 +227,8 @@ final class Declarations
             $this->customPage($page);
         } elseif ($page instanceof Page) {
             $this->formPage($resource, $page);
+        } elseif ($page instanceof Dashboard) {
+            $this->dashboard($resource, $page);
         }
     }
 
@@ -243,6 +247,52 @@ final class Declarations
             if (! method_exists($handler, '__invoke')) {
                 $this->problems[] = "{$at}::handlers(): {$handler} has no __invoke().";
             }
+        }
+    }
+
+    /** @param Dashboard<*> $page */
+    private function dashboard(PageResource $resource, Dashboard $page): void
+    {
+        $at = $page::class;
+        try {
+            $form = $page->resolveFilters();
+            $widgets = WidgetProps::placed($page->widgets());
+            $columns = $page->columns();
+            $counts = is_int($columns) ? ['default' => $columns] : Responsive::counts($columns)->entries;
+        } catch (InvalidArgumentException|LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        if (array_any($counts, fn (int $count): bool => $count < 1 || $count > 255)) {
+            $this->problems[] = "{$at}::columns() has a grid of ".implode(', ', $counts).' columns: give 1 to 255.';
+        }
+        $own = "{$at}::filtersForm()";
+        $this->form($own, $resource, $form, isPage: false, isModal: true);
+        foreach ($form->fields as $field) {
+            $this->input($resource, "{$own}: ".class_basename($field)." [{$field->name()}]", $page->filters(), $form->fields, $field);
+            if ($field->afterStateUpdated !== null) {
+                $this->problems[] = "{$own}: [{$field->name()}] runs afterStateUpdated(), and filters are in the page's URL alone.";
+            }
+        }
+        $problems = InputClass::problems($page->filters(), $form->fields);
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$own}: {$problem}", $problems));
+        if ($problems === []) {
+            try {
+                InputClass::make($page->filters(), DashboardFilters::defaults($form->fields));
+            } catch (LogicException) {
+                $this->problems[] = "{$own}: {$page->filters()} takes a value that its field has no default for, and the page opens without one. Let it be null, or give it a default.";
+            }
+        }
+        $this->widgets("{$at}::widgets()", [...$widgets, ...$resource->panelWidgets()], null);
+        foreach ($widgets as $widget) {
+            if ($widget->pages !== Placement::ALL) {
+                $this->problems[] = "{$at}::widgets(): ".class_basename($widget->widget).' is placed with on(), which is for the pages of a resource.';
+            }
+        }
+        $added = array_map(fn (Placement $placed): string => $placed->widget, $resource->added);
+        foreach (array_diff($page->withoutPanelWidgets(), $added) as $unknown) {
+            $this->problems[] = "{$at}::withoutPanelWidgets() leaves out ".class_basename($unknown).", which the panel's widgets() don't add to this page.";
         }
     }
 
@@ -1345,7 +1395,8 @@ final class Declarations
     {
         $column = $field->column;
         if ($column instanceof RelatedColumn) {
-            if ($column->model() !== $resource->model()) {
+            // A page has no model of its own.
+            if ($column->model() !== $resource->model() && ! $resource instanceof PageResource) {
                 $this->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
             } else {
                 $this->related($at, $column, $field);

@@ -19,6 +19,7 @@ final readonly class HalogenPage
     use AssertsCustomProps;
     use AssertsForm;
     use AssertsTable;
+    use AssertsWidgets;
 
     /** @param list<string> $onceProps */
     private function __construct(

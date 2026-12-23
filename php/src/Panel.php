@@ -22,6 +22,9 @@ use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -88,6 +91,9 @@ final class Panel
     private ?Closure $timezoneUsing = null;
 
     private ?FormDefaults $formDefaults = null;
+
+    /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    private array $widgets = [];
 
     private readonly NotificationSettings $notifications;
 
@@ -183,6 +189,18 @@ final class Panel
     public function pages(array $pages): self
     {
         $this->pages = [...$this->pages, ...$pages];
+
+        return $this;
+    }
+
+    /**
+     * Widgets that the home dashboard shows after its own, such as a plugin's.
+     *
+     * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
+     */
+    public function widgets(array $widgets): self
+    {
+        $this->widgets = [...$this->widgets, ...$widgets];
 
         return $this;
     }
@@ -439,6 +457,7 @@ final class Panel
             timezoneUsing: $this->timezoneUsing,
             formDefaults: $this->formDefaults,
             notifications: $this->notifications,
+            widgets: $this->widgets,
         );
     }
 }
