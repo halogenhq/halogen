@@ -3,19 +3,24 @@ name: build
 # The copies that the repository keeps, so that a clone builds with no Node and the crates and the Go module carry what
 # they embed (`npm run copies`): CI's entries of scripts/copies.json, among them the renderer's bundle, the catalogs and
 # the docs that `halogen:mcp` answers from. Pull requests leave them out. Each night, and by hand before a release, this
-# workflow builds them from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. What merges while it
-# builds waits for the next run.
+# workflow builds them from main's latest commit and commits them as Halogen Bot, with `[skip ci]`. A run by hand takes a
+# minor's line instead, such as release/0.6. What merges while it builds waits for the next run.
 
 on:
   schedule:
     - cron: '23 1 * * *'
   workflow_dispatch:
+    inputs:
+      branch:
+        description: The branch to build the copies on, main or a line such as release/0.6
+        default: main
+        type: string
 
 permissions: {}
 
-# Each run builds main's latest commit, so the newest waiting one stands for those before it.
+# Each run builds its branch's latest commit, so the newest waiting one stands for those before it.
 concurrency:
-  group: build
+  group: build-${{ inputs.branch || 'main' }}
 
 jobs:
   build:
@@ -33,7 +38,7 @@ jobs:
           permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ inputs.branch || 'main' }}
           token: ${{ steps.bot.outputs.token }} # zizmor: ignore[artipacked] the job pushes with it
       - uses: ./.github/actions/halogen-bot
         with:
@@ -43,13 +48,15 @@ jobs:
       - run: npm ci
       - run: npm run copies
       - run: npm run copies:check
-      - run: |
+      - env:
+          BRANCH: ${{ inputs.branch || 'main' }}
+        run: |
           node scripts/copies.mjs list | git add --all --pathspec-from-file=-
           if git diff --cached --quiet; then
-            echo "The copies already match main's sources."
+            echo "The copies already match $BRANCH's sources."
             exit 0
           fi
           git commit --quiet -m "build: copy the bundle, the catalogs, the drawings, the stubs and the docs" -m "Built from $(git rev-parse HEAD)." -m "[skip ci]"
-          # A merge may have moved main during the build.
-          git pull --quiet --rebase --autostash origin main
-          git push origin HEAD:main
+          # A merge may have moved the branch during the build.
+          git pull --quiet --rebase --autostash origin "$BRANCH"
+          git push origin "HEAD:refs/heads/$BRANCH"
