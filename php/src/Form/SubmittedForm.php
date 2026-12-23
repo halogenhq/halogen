@@ -18,12 +18,18 @@ final readonly class SubmittedForm
 
     /**
      * @param  array<string, mixed>  $sent
-     * @param  array<string, mixed>  $stored  What the record holds of the fields that an update leaves out.
-     * @param  array<string, string>  $labels  What a message calls each field.
+     * @param  array<string, mixed>  $stored  What the record holds of the fields that the user sees.
+     * @param  array<string, string>  $labels  What a message calls each field that the form submits.
      */
-    public function __construct(private array $sent, array $stored, private array $labels)
+    public function __construct(private array $sent, public array $stored, private array $labels)
     {
-        $this->values = new FormValues($sent + $stored);
+        $this->values = new FormValues($sent + array_intersect_key($stored, $labels));
+    }
+
+    /** @return array<string, mixed> The values of the fields that the user sees, one that they can't change too. */
+    public function current(): array
+    {
+        return $this->sent + $this->stored;
     }
 
     public function isSent(string $field): bool

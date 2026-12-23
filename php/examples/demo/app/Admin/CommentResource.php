@@ -43,7 +43,7 @@ final class CommentResource extends Resource
     public function form(Columns $comment): Form
     {
         return Form::make([
-            Select::relationship($comment->post->title)->label(__('Post'))->searchable()->required(),
+            Select::relationship($comment->post->title)->label(__('Post'))->searchable()->tableSelect()->required(),
             TextInput::make($comment->author_name)->required()->maxLength(255),
             TextInput::make($comment->author_email)->email()->required(),
             Textarea::make($comment->body)->required()->maxLength(10_000)->rows(6)->autosize()->columnSpanFull(),

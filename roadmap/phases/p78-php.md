@@ -255,7 +255,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | done but for what the notes leave to other tasks |
 | T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
-| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | in progress: what reads options from the database waits for T78.6's lists (notes) |
+| T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | done but for what the notes leave to other tasks |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | done but for what the notes leave to other tasks |
 | T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
 | T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
@@ -396,8 +396,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
 - **The runner** reads `conformance/http` with its known-missing list for PHP, in which every case starts with P78.
 - **Reverb, queues and mail** use Laravel's fakes in the tests, as `Halogen\Testing` wraps them.
-- **Done:** the application, its policies and its seed, the panel with nine resources on T78.5's and T78.6's builders, and the runner. 40 of the 285 cases pass. `tests/known-missing.json` names the task of each other one.
-- **Left for the tasks that own the builders:** the options that the database holds (T78.9); the panel's time zone, without which a list shows a time in UTC while a meetup's form picks it in Hanoi's (T78.11); the counts of related records, a default sort on several columns, tabs and cells that write (T78.14); and the navigation's icon, group and order (T78.19).
+- **Done:** the application, its policies and its seed, the panel with nine resources on T78.5's and T78.6's builders, and the runner. 43 of the 285 cases pass. `tests/known-missing.json` names the task of each other one.
+- **Left for the tasks that own the builders:** the panel's time zone, without which a list shows a time in UTC while a meetup's form picks it in Hanoi's (T78.11); the counts of related records, a default sort on several columns, tabs and cells that write (T78.14); and the navigation's icon, group and order (T78.19).
 - **`walks/posts` waits for T78.14.** It finds a post by its ID on the first page, which the default sort by stage and then date brings there.
 - **A meetup's stream key is encrypted,** since the boot check refuses a `password()` that the database would hold as typed.
 - **Left out of the schema until the task that reads them:** the second factors, passkeys and GitHub's address (T78.35, T78.37), the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys. The photos' and slides' files come with uploads (T78.17), and the seed holds their paths.
@@ -407,7 +407,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.9 notes**
 - **Done:** `Radio`, `CheckboxList`, `ToggleButtons`, `TagsInput`, `KeyValue`, `Slider`, `CodeEditor`, `ColorPicker`, `IconPicker`, `OneTimeCodeInput`, `PhoneInput`, `TimePicker`, `DateRangePicker`, a `Select` of fixed options, of an enum or of a standard's codes, and what P28 adds to the text, date and time fields. `make:halogen-resource` writes a select for an enum and a time picker for a `time` column.
-- **Parity.** 19 files leave PHP's known-missing list. `select`, `select-choices`, `codes` and `phone-input` stay, for their options from the database, their list columns and their infolists. The suite compares their other cases alone.
+- **Done, from the database:** a relationship's `searchable()`, `preload()`, `queryUsing()`, labels, descriptions and images; many-to-many selects and checkbox lists with `pivotData()`; `optionsUsing()` from other fields; `searchResultsUsing()`; the forms that create and edit an option; the table, tree and morph selects; and the icon picker's search and drawings.
+- **Parity.** 25 files leave PHP's known-missing list. `codes` and `phone-input` stay for their list columns and infolists. The suite compares their other cases alone.
 - **A source of options is a named constructor,** such as `Select::enum()`, `Select::country()` and `Radio::boolean()`, so that analysis checks the column's type.
 - **`multiple()`, `Slider::range()` and `KeyValue`'s `reorderable()`** state the shape, since an `array` cast doesn't tell a list from a map.
 - **`nullable()`** states that a choice, a slider, an icon or JSON may be null. Without it the server asks for a value, as Go does for a column without null.
@@ -416,13 +417,21 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A range's end is compared on each write,** with the stored value for the end that a request leaves out.
 - **`CodeEditor`** reads the JSON that the database holds, since PHP's arrays turn `{}` into `[]`.
 - **Phone numbers** read through `giggsey/libphonenumber-for-php-lite`, which Composer suggests. The boot check asks for it.
-- **After the merge with T78.6's lists:** a relationship's `searchable()` and `preload()`, many-to-many selects and checkbox lists, `optionsFrom`, search results, option forms, the table, tree and morph selects, and the icon picker's search and drawing, which need PHP's copy of `icon-nodes.json`. `OptionsController` then answers for a relationship alone (`Select::isRelationship()`).
-- **Left for their tasks:** lists in a text column (T78.13).
+- **Every read of an option** goes through the related resource's `scopedQuery()` after its `viewAny`, and a write asks the same of each key that it adds. A `queryUsing()` narrows both. The scope's conditions come after the host's, so its `orWhere()` can't reach another tenant.
+- **A record that left the user's reach** stays chosen while the form sends its key back, without its label. A many-to-many save unlinks a key that it leaves out, one that the user can't list too, as Rust and Go do. The page therefore sends every linked key.
+- **A record's version** covers its links, so two saves of the links alone conflict.
+- **An option form** is the related resource's own form: its policy, fields, rules, hooks and events. A shorter `createOptionFormUsing()` drops any field that the resource's form hides from the user or locks. The boot check refuses one with a field that the resource lacks, or without one that it requires.
+- **A morph select** takes the types that it declares. Changing the type or the key checks the pair again.
+- **A tree** offers 1000 records. With `ignoreRecord()`, a write refuses a record that stands under the one it edits, past what the user reaches.
+- **A related model needs a resource in the panel.** The boot check asks for it, for each type of a morph select too.
+- **The icon picker's drawings** come from `php/resources/icon-nodes.json`, which CI writes through `scripts/copies.json`. Without the file the picker finds names and draws none, and its test skips.
+- **Left for their tasks:** lists in a text column (T78.13), the related records of a list, an editable relationship column, many-to-many filters and a list's icon drawings (T78.14), and repeaters over join rows (T78.18).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.
 - **Done:** expressions with every comparison, `and()`, `or()` and `not()`; the rules between fields, `unique` and `exists` over other rows and models, relative dates and the current password; the state's closures; live fields and `POST {slug}/form-state`; live validation; slots, hints and `editableFor()`. `VectorsTest` runs `expr-cases.json` and `field-state-cases.json` in full.
-- **A controller's `RecordSave` parameter** authorizes and validates, since Laravel's precognitive dispatcher resolves the parameters and stops before the controller. The write can't run for a live validation.
+- **A controller's `RecordSave` parameter,** or `OptionSave` for an option form, authorizes and validates, since Laravel's precognitive dispatcher resolves the parameters and stops before the controller. The write can't run for a live validation. An option form shares the page's throttles.
+- **A choice that `editableFor()` locks** offers nothing: neither its options, its table nor its option form. One that the policy decides on each record still offers them, since the URL names no record.
 - **`currentPassword()`** takes five attempts a minute for each user and panel, counted before the check and outside the write's transaction, where a database cache would take the count back. A live validation never tries the password. What reads the values never sees it.
 - **Live requests** are limited to 60 a minute for each user and panel. A save isn't.
 - **A pattern has no delimiters,** as the browser takes it. The boot check refuses one that PHP can't read.

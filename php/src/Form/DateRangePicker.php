@@ -17,7 +17,7 @@ use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 
 /** Picks a start and an end in one calendar. The user fills in both or neither, and the end is never before the start. */
-final class DateRangePicker
+final class DateRangePicker implements FormComponent
 {
     private ?string $label = null;
 
@@ -230,14 +230,14 @@ final class DateRangePicker
     /**
      * @internal
      *
-     * @param  list<Field>  $ends
+     * @param  non-empty-list<Field>  $fields
      */
-    public function toSchema(array $ends): Schema
+    public function toSchema(array $fields): Schema
     {
         $start = $this->start->base();
 
         return new Schema(
-            children: array_map(fn (Field $end) => $end->toSchema(), $ends),
+            children: array_map(fn (Field $end) => $end->toSchema(), $fields),
             label: $this->label ?? $start->label,
             visibility: new Visibility($start->hiddenOn, $start->hiddenWhen, $start->visibleWhen),
             columnOrder: $this->columnOrder ?? Absent::Property,

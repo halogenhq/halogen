@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Tests\Parity;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -62,5 +64,23 @@ final class Post extends Model
             'published_at' => 'datetime',
             'embargo_on' => 'date',
         ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return MorphTo<Model, $this> */
+    public function lead(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /** @return MorphTo<Model, $this> */
+    public function target(): MorphTo
+    {
+        return $this->morphTo();
     }
 }

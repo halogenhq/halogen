@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\IconPicker;
+use Halogen\Form\MorphToSelect;
+use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
@@ -19,6 +23,7 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\Form\TreeSelect;
 use Halogen\InvalidDeclarations;
 use Halogen\Resource;
 use Halogen\Schema\Icon;
@@ -31,7 +36,19 @@ use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
+use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
+use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
+use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Newsroom\Series;
+use Halogen\Tests\Fixtures\Newsroom\StaffResource;
+use Halogen\Tests\Fixtures\Newsroom\Tag;
+use Halogen\Tests\Fixtures\Newsroom\TagResource;
+use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\TestCase;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -262,9 +279,9 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "Select [format] offers [hybrid], which the model's cast can't hold.",
         'Select [time_zone] offers nothing: call `options()`.',
         'Select [topics] takes text or a number, and the column holds JSON.',
-        'Select [country] offers the codes of a standard: name those that it offers with `only()`, and drop `options()`, `optionGroups()` and what disables one.',
-        "Select [seats] offers [many], which the model's cast can't hold.",
+        'Select [country] offers the codes of a standard: name those that it offers with `only()`, and drop `options()`, `optionGroups()` and what disables one or finds others.',
         'Select [seats] counts or moves the values that it chooses, and it chooses one: call `multiple()`.',
+        "Select [seats] offers [many], which the model's cast can't hold.",
         "CheckboxList [rooms] disables [3], which it doesn't offer.",
         "CheckboxList [rooms] has `descriptions()` for [2], which it doesn't offer.",
         'Radio [noise] offers nothing: call `options()`.',
@@ -283,6 +300,63 @@ it('reports options, bounds and standards that a field cannot keep', function ()
         "TextInput [id] is a number, which `mask()` can't shape: use `moneyMask()`.",
         "TextInput [id] has the currency [XXX], which isn't an ISO 4217 code.",
         'TextInput [id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+    ]);
+});
+
+it('reports what a field that chooses records cannot offer', function () {
+    $series = new /** @extends Halogen\Resource<Series> */ class extends Resource
+    {
+        protected string $model = Series::class;
+
+        public function form(Columns $series): Form
+        {
+            /** @var RelatedColumn<BelongsToMany<Issue, Series>, string> $issue */
+            $issue = $series->issue->title;
+            /** @var RelatedColumn<BelongsTo<Tag, Series>, string> $tag */
+            $tag = $series->tags->name;
+
+            return Form::make([
+                Select::belongsToMany($issue)->label('Issues'),
+                CheckboxList::belongsToMany($series->publication->name), // @phpstan-ignore argument.type
+                Select::relationship($tag)->label('Tag'),
+                Select::belongsToMany($series->editors->password)->searchableColumns($series->parent->title),
+                Select::relationship($series->issue->title)->ignoreRecord()->searchable()
+                    ->createOptionFormUsing(fn ($issue) => Form::make([TextInput::make($issue->note)->nullable(), TextInput::make($issue->id)])),
+                TreeSelect::relationship($series->parent->title, $series->issue->title), // @phpstan-ignore argument.type, argument.type
+                MorphToSelect::make($series->lead, [
+                    MorphType::make(Article::class, fn ($article) => $article->title),
+                    MorphType::make(Venue::class, fn ($venue) => $venue->name),
+                ])->nullable(),
+                Select::make($series->beat)->nullable()->optionsUsing(fn (string $desk): array => [], $series->desk),
+                Select::make($series->city)->nullable()->searchResultsUsing(fn (string $search): array => []),
+            ]);
+        }
+
+        public function tenantOwnershipRelationship(Columns $series): Relation
+        {
+            return $series->publication;
+        }
+
+        public function table(Columns $series): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->check([$series, new IssueResource, new TagResource, new StaffResource, new ArticleResource], Publication::class));
+
+    expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Newsroom\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
+        'Select [issue.title] needs a BelongsToMany relation, and issue() is a BelongsTo.',
+        'CheckboxList [publication.name] needs a BelongsToMany relation, and publication() is a BelongsTo.',
+        'Select [tags.name] needs a BelongsTo relation, and tags() is a BelongsToMany.',
+        'Select [editors.password] searches [title] of Series, and it offers records of Editor.',
+        'Select [editors.password] would tell what Editor hides, its [password].',
+        "Select [issue.title] offers records of Issue, which the form doesn't edit: drop `ignoreRecord()`.",
+        "Select [issue.title]: createOptionFormUsing() has [id], which IssueResource's own form lacks.",
+        'Select [issue.title]: createOptionFormUsing() leaves out [title], which IssueResource requires.',
+        'TreeSelect [parent.title] nests its records by a column of issue: name one of parent.',
+        'MorphToSelect [lead_id]: the panel has no resource of Venue, whose query and policy say which records it offers.',
+        'Select [beat] finds its options from [desk], which the form has no field of.',
+        'Select [city] finds its options as the user types and labels none of them: add `optionLabelsUsing()`, which names the values that it holds and checks those of a write.',
     ]);
 });
 

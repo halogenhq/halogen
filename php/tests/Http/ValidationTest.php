@@ -2,8 +2,15 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Field;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\TextInput;
 use Halogen\Http\LiveRequests;
+use Halogen\Http\RecordForm;
 use Halogen\Tests\CommunityTestCase;
+use Halogen\Tests\Fixtures\Admin\BookingResource;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Fixtures\Models\Member;
 use Illuminate\Cache\RateLimiter;
@@ -17,8 +24,10 @@ use Illuminate\Testing\TestResponse;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseCount;
+use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\travelTo;
@@ -243,4 +252,84 @@ it('leaves the host\'s own requests as its middleware makes them', function () {
     Route::post('/notes', fn (Request $request) => $request->input('text'));
 
     expect(postJson('/notes', ['text' => ' a '])->assertOk()->getContent())->toBe('a');
+});
+
+it('takes the form of a related record as its own page does', function () {
+    $booking = booking(['code' => 'taken']);
+    $url = '/community/bookings/fields/rebooked_id/option-form';
+    $live = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'title,code'];
+
+    postJson($url, ['title' => 'ab', 'code' => 'taken', 'capacity' => 'x'], $live)->assertJsonValidationErrors(['title', 'code'])->assertJsonMissingValidationErrors('capacity');
+    postJson($url, ['title' => 'Fine'], $live)->assertNoContent()->assertHeader('Precognition-Success', 'true');
+    patchJson("{$url}/{$booking->id}", ['title' => 'Fine'], $live)->assertNoContent();
+    $closed = booking(['status' => 'closed']);
+    patchJson("{$url}/{$closed->id}", ['title' => 'Fine'], $live)->assertForbidden();
+    expect(DB::table('bookings')->pluck('title')->all())->toBe(['Meetup', 'Meetup']);
+
+    // The field keeps its spaces, as `withoutTrim()` says, and the title doesn't.
+    postJson($url, ['title' => ' Spaced ', 'backup_email' => ' b '])->assertStatus(302);
+    assertDatabaseHas('bookings', ['title' => 'Spaced', 'backup_email' => ' b ']);
+    patchJson("{$url}/{$booking->id}", ['backup_email' => ' c '])->assertStatus(302);
+    expect($booking->refresh()->backup_email)->toBe(' c ');
+});
+
+it('counts the tries and the live validations of a related record with those of the page', function () {
+    $booking = booking();
+    $url = "/community/bookings/fields/rebooked_id/option-form/{$booking->id}";
+    $pin = fn (string $password): array => ['pin' => '1234', 'pin_confirmation' => '1234', 'current_password' => $password];
+
+    patchJson($url, $pin('wrong'), ['Precognition' => 'true'])->assertNoContent();
+    foreach (range(1, 4) as $ignored) {
+        patchJson($url, $pin('wrong'))->assertOnlyJsonValidationErrors('current_password');
+    }
+    expect($booking->refresh()->pin)->toBeNull();
+    patchJson("/community/bookings/{$booking->id}", $pin('secret-password'))->assertRedirect();
+    patchJson($url, $pin('secret-password'))->assertTooManyRequests();
+    postJson('/community/bookings/fields/rebooked_id/option-form', ['title' => 'Fine', ...$pin('secret-password')])->assertTooManyRequests();
+    assertDatabaseCount('bookings', 1);
+
+    foreach (range(1, 59) as $ignored) {
+        patchJson($url, ['title' => 'Fine'], ['Precognition' => 'true'])->assertNoContent();
+    }
+    patchJson($url, ['title' => 'Fine'], ['Precognition' => 'true'])->assertTooManyRequests();
+});
+
+it('opens nothing from a choice that the user may not change', function () {
+    $member = Member::query()->forceCreate(['handle' => 'ada', 'email' => 'ada@example.com', 'password' => 'x']);
+    $base = '/community/bookings/fields/guest_id';
+    $urls = ["{$base}/options", "{$base}/table", "{$base}/option-form", "{$base}/option-form/{$member->id}"];
+    $modals = fn (): array => array_keys(array_intersect_key(
+        (array) data_get(shownFields(data_get(wire(propsOf(get('/community/bookings/create'), 'ResourcesCreateProps')), 'resource.form.components')), 'guest_id'),
+        array_flip(['createOptionForm', 'editOptionForm', 'tableSelect', 'disabled']),
+    ));
+
+    array_map(fn (string $url) => getJson($url)->assertOk(), $urls);
+    expect($modals())->toEqualCanonicalizing(['createOptionForm', 'editOptionForm', 'tableSelect']);
+    session()->flush();
+    actingAs(user('editor', 'grace@example.com'));
+    array_map(fn (string $url) => getJson($url)->assertForbidden(), $urls);
+    postJson("{$base}/option-form", ['handle' => 'eve'])->assertForbidden();
+    expect($modals())->toBe(['disabled']);
+});
+
+it('reads what a field offers without writing the session', function () {
+    foreach (['options', 'option-form', 'table'] as $path) {
+        $response = getJson("/community/bookings/fields/guest_id/{$path}")->assertOk();
+        expect($response->headers->getCookies())->toBe([]);
+    }
+});
+
+it('keeps a field that the own form locks out of the form that takes its place', function () {
+    // The request makes the panel current.
+    get('/community/bookings/create')->assertOk();
+    $columns = new Columns(Booking::class);
+    $names = fn (): array => array_map(fn (Field $field): string => $field->name(), app(RecordForm::class)->fields(
+        new BookingResource,
+        null,
+        Form::make([TextInput::make($columns->title), Select::relationship($columns->guest->handle)]),
+    ));
+
+    expect($names())->toBe(['title', 'guest_id']);
+    actingAs(user('editor', 'grace@example.com'));
+    expect($names())->toBe(['title']);
 });

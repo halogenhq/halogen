@@ -44,4 +44,9 @@ return new class extends Migration
             $table->timestamps();
         });
     }
+
+    public function down(): void
+    {
+        array_map(Schema::dropIfExists(...), ['meetups', 'places']);
+    }
 };

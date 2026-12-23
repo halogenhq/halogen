@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
+use App\Models\Category;
 use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Tests\TestCase;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseHas;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
@@ -221,4 +223,24 @@ it('shows the fields of an editor to a contributor, who cannot change them', fun
 
     patchJson("/admin/forge/posts/{$post->id}", ['title' => $post->title, 'stage' => 'in_review', 'published' => true, 'reviewer_id' => $contributor->id])->assertStatus(302);
     expect($post->refresh()->published)->toBeFalse()->and($post->reviewer_id)->not->toBe($contributor->id);
+});
+
+it('files a post under its section, for verified staff to review', function () {
+    actingAs(persona(Role::Editor));
+    $post = Post::query()->findOrFail(5);
+    $unverified = User::query()->whereNull('email_verified_at')->firstOrFail();
+    $opinion = Category::query()->where('publication_id', $post->publication_id)->where('name', 'Opinion')->sole();
+    $news = Category::query()->where('publication_id', $post->publication_id)->where('name', 'News')->sole();
+    $child = Category::query()->where('parent_id', $news->id)->firstOrFail();
+    $save = fn (array $values) => patchJson('/admin/forge/posts/5', $values);
+
+    $save(['category_id' => $opinion->id, 'subcategory_id' => $child->id])->assertOnlyJsonValidationErrors('subcategory_id');
+    $save(['stage' => 'in_review', 'reviewer_id' => $unverified->id])->assertJsonValidationErrors('reviewer_id');
+    $save(['category_id' => $news->id, 'subcategory_id' => $child->id])->assertRedirect();
+    // Another section leaves the subsection behind.
+    $save(['category_id' => $opinion->id])->assertOnlyJsonValidationErrors('subcategory_id');
+    expect($post->refresh()->only('category_id', 'subcategory_id'))->toBe(['category_id' => $news->id, 'subcategory_id' => $child->id]);
+
+    actingAs(persona(Role::Contributor));
+    getJson('/admin/forge/posts/fields/subcategory_id/options?'.http_build_query(['parent' => $news->id]))->assertForbidden();
 });

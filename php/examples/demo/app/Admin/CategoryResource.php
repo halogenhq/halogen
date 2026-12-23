@@ -10,6 +10,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\Form;
+use Halogen\Form\IconPicker;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
@@ -64,6 +65,7 @@ final class CategoryResource extends Resource
                 ->nullable()
                 ->swatches('#1d4ed8', '#0891b2', '#7c3aed', '#16a34a', '#0d9488', '#ea580c', '#db2777')
                 ->helperText(__("The section's accent on the website.")),
+            IconPicker::make($category->icon)->nullable()->helperText(__("Shown beside the section in the website's menu.")),
         ]);
     }
 

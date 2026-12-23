@@ -4,19 +4,27 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
+use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\Form;
 use Halogen\Form\FormValues;
+use Halogen\Form\IconPicker;
 use Halogen\Form\Lookup;
+use Halogen\Form\MorphKey;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\SubmittedForm;
 use Halogen\Form\TextInput;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\FieldBase;
+use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Schema\SelectOption;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -47,16 +55,21 @@ final readonly class RecordForm
 
     /**
      * @param  Resource<*>  $resource
+     * @param  ?Form  $form  A form of some of the resource's fields, in place of its own.
      * @return list<Field>
      */
-    public function fields(Resource $resource, ?Model $record): array
+    public function fields(Resource $resource, ?Model $record, ?Form $form = null): array
     {
-        $fields = array_filter(
-            $resource->resolveForm()->fields,
-            fn (Field $field): bool => $this->access->shows($resource, $field, $record),
-        );
+        $own = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, $record));
+        $own = array_values(array_map(fn (Field $field): Field => $this->locked($resource, $field, $record), $own));
+        if ($form === null) {
+            return $own;
+        }
+        // What the resource's own form keeps from the user stays out of the other form too.
+        $names = self::names(array_filter($own, fn (Field $field): bool => $field->writesOn(self::operation($record))));
+        $fields = array_filter($form->fields, fn (Field $field): bool => in_array($field->name(), $names, true) && $this->access->shows($resource, $field, $record));
 
-        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, $record) ? $field : $field->disabled(), $fields));
+        return array_values(array_map(fn (Field $field): Field => $this->locked($resource, $field, $record), $fields));
     }
 
     /**
@@ -65,9 +78,25 @@ final readonly class RecordForm
      * @param  Resource<*>  $resource
      * @return array<string, mixed>
      */
-    public function validate(Request $request, Resource $resource, ?Model $record): array
+    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null): array
     {
-        return array_diff_key($this->validated($request, $resource, $record), array_flip($this->names($resource, fn (Field $field): bool => $this->isCurrentPassword($field))));
+        return array_diff_key($this->validated($request, $resource, $record, $form), array_flip($this->currentPasswords($resource, $form)));
+    }
+
+    /**
+     * Checks what a request submits before the write starts, or answers a live validation.
+     *
+     * @param  Resource<*>  $resource
+     *
+     * @throws ValidationException
+     */
+    public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null): void
+    {
+        if ($request->isAttemptingPrecognition()) {
+            $this->check($request, $resource, $record, $form);
+        } else {
+            $this->confirmPassword($request, $resource, $record, $form);
+        }
     }
 
     /**
@@ -78,12 +107,12 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, ?Model $record): void
+    private function check(Request $request, Resource $resource, ?Model $record, ?Form $form): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($request, $resource, $record, $only);
+            $this->validated($request, $resource, $record, $form, $only);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => self::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -100,10 +129,10 @@ final readonly class RecordForm
      *
      * @throws ValidationException
      */
-    public function confirmPassword(Request $request, Resource $resource, ?Model $record): void
+    private function confirmPassword(Request $request, Resource $resource, ?Model $record, ?Form $form): void
     {
-        $asked = $this->names($resource, fn (Field $field): bool => $this->isCurrentPassword($field));
-        foreach ($asked === [] ? [] : array_intersect_key($this->validated($request, $resource, $record), array_flip($asked)) as $name => $password) {
+        $asked = $this->currentPasswords($resource, $form);
+        foreach ($asked === [] ? [] : array_intersect_key($this->validated($request, $resource, $record, $form), array_flip($asked)) as $name => $password) {
             if (is_string($password) && ! $this->passwords->isCurrent($password)) {
                 $field = array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name);
 
@@ -120,18 +149,19 @@ final readonly class RecordForm
      */
     public function inputs(Resource $resource): array
     {
-        return $this->names($resource, fn (Field $field): bool => $field->isInput());
+        return self::names(array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $field->isInput()));
     }
 
     /**
      * The value that the browser holds as the model gives it, or null for one that the field refuses.
      *
      * @param  Resource<*>  $resource
+     * @param  array<string, mixed>  $values  What the browser holds of the form.
      */
-    public function read(Resource $resource, Field $field, mixed $value): mixed
+    public function read(Resource $resource, Field $field, mixed $value, array $values): mixed
     {
         $state = $field->receive($value);
-        $rules = [...$field->rules(), ...($field instanceof Select && $field->isRelationship() ? [$this->related->rule($field, null)] : [])];
+        $rules = [...$field->rules(), ...$this->choiceRules($field, null, new SubmittedForm($values, [], []))];
         if (blank($state) || $this->validator->make([$field->name() => $state], [$field->name() => ['bail', ...$rules]])->fails()) {
             return null;
         }
@@ -161,18 +191,24 @@ final readonly class RecordForm
      * @param  list<string>|null  $only  The paths to check, or null for each.
      * @return array<string, mixed>
      */
-    private function validated(Request $request, Resource $resource, ?Model $record, ?array $only = null): array
+    private function validated(Request $request, Resource $resource, ?Model $record, ?Form $form = null, ?array $only = null): array
     {
-        $operation = $record === null ? Operation::Create : Operation::Edit;
-        $fields = array_filter($this->fields($resource, $record), fn (Field $field): bool => $field->writesOn($operation));
+        $operation = self::operation($record);
+        $seen = $this->fields($resource, $record, $form);
+        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
-        $stored = $record === null ? [] : $this->values->fields($record, array_values($fields));
+        $stored = $record === null ? [] : $this->values->fields($record, $seen);
         /** @var array<string, mixed> $sent */
         $sent = $request->only($names);
         if ($record === null) {
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
+        }
+        foreach ($fields as $name => $field) {
+            if (! array_key_exists($name, $sent) && array_intersect_key(array_flip($field->dependsOn()), $sent) !== []) {
+                $sent[$name] = $stored[$name] ?? null;
+            }
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
         $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored));
@@ -184,7 +220,7 @@ final readonly class RecordForm
         $fields = array_diff_key($fields, array_flip($states->excluded));
         $sent = array_intersect_key($sent, $fields);
         $labels = array_map(fn (Field $field): string => $field->attribute(), $fields);
-        $form = new SubmittedForm($sent, array_intersect_key($stored, $fields), $labels);
+        $submitted = new SubmittedForm($sent, $stored, $labels);
 
         $rules = [];
         foreach ($fields as $name => $field) {
@@ -198,8 +234,8 @@ final readonly class RecordForm
                 ...($keepsValue ? ['sometimes'] : []),
                 $isRequired ? 'required' : 'nullable',
                 ...$field->rules(),
-                ...$field->rulesBeside($form),
-                ...($field instanceof Select && $field->isRelationship() ? [$this->related->rule($field, $record)] : []),
+                ...$this->choiceRules($field, $record, $submitted),
+                ...$field->rulesBeside($submitted),
                 ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($resource, $name, $lookup, $record), array_values($field->lookups)),
             ];
             $items = $field->itemRules($sent[$name] ?? null);
@@ -246,13 +282,41 @@ final readonly class RecordForm
     }
 
     /**
+     * The field as the user has it: disabled where the policy lets them see it alone.
+     *
      * @param  Resource<*>  $resource
-     * @param  callable(Field): bool  $matches
+     */
+    private function locked(Resource $resource, Field $field, ?Model $record): Field
+    {
+        return $this->access->edits($resource, $field, $record) ? $field : $field->disabled();
+    }
+
+    /** @return list<Closure> */
+    private function choiceRules(Field $field, ?Model $record, SubmittedForm $form): array
+    {
+        $isRelated = $field instanceof ChoosesRecords && ($field->relatedRecords() !== null || $field instanceof MorphKey);
+
+        return [...$field->choiceRules($form), ...($isRelated ? [$this->related->rule($field, $record, $form)] : [])];
+    }
+
+    /**
+     * The fields that take the current password, in the resource's own form or in the one that takes its place.
+     *
+     * @param  Resource<*>  $resource
      * @return list<string>
      */
-    private function names(Resource $resource, callable $matches): array
+    private function currentPasswords(Resource $resource, ?Form $form): array
     {
-        return array_map(fn (Field $field): string => $field->name(), array_values(array_filter($resource->resolveForm()->fields, $matches)));
+        return self::names(array_filter([...$resource->resolveForm()->fields, ...$form->fields ?? []], $this->isCurrentPassword(...)));
+    }
+
+    /**
+     * @param  array<Field>  $fields
+     * @return list<string>
+     */
+    private static function names(array $fields): array
+    {
+        return array_values(array_map(fn (Field $field): string => $field->name(), $fields));
     }
 
     private function isCurrentPassword(Field $field): bool
@@ -281,20 +345,52 @@ final readonly class RecordForm
     }
 
     /**
-     * The titles of the records that the relationship fields hold.
+     * What names the values that the form starts with: a record's title, an option's label or an icon's drawing. A record
+     * that the user can't list goes without a name.
      *
      * @param  list<Field>  $fields
-     * @return Map<string>
+     * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
      */
     public function optionLabels(array $fields, ?Model $record): Map
     {
+        $values = $record === null
+            ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields))
+            : $this->values->fields($record, $fields);
         $labels = [];
         foreach ($fields as $field) {
-            if ($field instanceof Select && $field->isRelationship() && $record !== null) {
-                $labels[$field->name()] = $this->related->title($field, $record);
+            $value = $values[$field->name()] ?? null;
+            $label = $field instanceof IconPicker ? IconDrawings::of($value) : $this->chosenLabel($field, $value, $values);
+            if ($label !== null) {
+                $labels[$field->name()] = $label;
             }
         }
 
-        return new Map(array_filter($labels, fn (?string $label): bool => $label !== null));
+        return new Map($labels);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return list<SelectOption>|string|null
+     */
+    private function chosenLabel(Field $field, mixed $value, array $values): array|string|null
+    {
+        $keys = RelatedRecords::keys($value) ?? [];
+        $offered = $field instanceof ChoosesRecords ? $field->relatedRecords(RelatedRecords::type($field, $values)) : null;
+        $options = match (true) {
+            $offered !== null => $this->related->chosen($offered, $keys),
+            $field instanceof Select => $field->labelled($keys),
+            default => [],
+        };
+
+        return match (true) {
+            $options === [] => null,
+            is_array($value) => $options,
+            default => $options[0]->label,
+        };
+    }
+
+    private static function operation(?Model $record): Operation
+    {
+        return $record === null ? Operation::Create : Operation::Edit;
     }
 }

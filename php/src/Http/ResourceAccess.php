@@ -64,9 +64,22 @@ final readonly class ResourceAccess
     }
 
     /** @param Resource<*> $resource */
-    public function decidesByRecord(Resource $resource, Field|Column $item): bool
+    public function decidesByRecord(Resource $resource, Column $item): bool
     {
         return $item->ability !== null && $this->takesRecord($resource, $item->ability);
+    }
+
+    /**
+     * Whether the user may change the field of a new record, or perhaps of one that the policy decides on.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function mayLetEdit(Resource $resource, Field $field): bool
+    {
+        return array_all(
+            array_filter([$field->ability, $field->editableAbility]),
+            fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
+        );
     }
 
     /** @param Resource<*> $resource */

@@ -13,6 +13,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\CodeKind;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
+use Halogen\Schema\OptionModals;
 use Halogen\Schema\Relationship;
 use Halogen\Schema\Select as Schema;
 use Halogen\Schema\SelectOption;
@@ -20,12 +21,16 @@ use Halogen\Schema\SelectPosition;
 use Halogen\Support\Codes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 
-final class Select extends Field
+/** @template TRelated of Model = Model */
+final class Select extends Field implements ChoosesRecords, OpensRecords
 {
-    use TakesOptionGroups, TakesOptions, TakesSeveral {
+    /** @use OffersRecords<TRelated> */
+    use FindsOptions, OffersRecords, TakesOptionGroups, TakesOptions, TakesSeveral {
         TakesOptions::rules as private optionRules;
+        TakesOptions::dehydrate as private dehydrateOption;
     }
 
     private ?Codes $codes = null;
@@ -57,6 +62,17 @@ final class Select extends Field
     private Icon|CustomIcon|null $prefixIcon = null;
 
     private Icon|CustomIcon|null $suffixIcon = null;
+
+    private ?int $searchDebounce = null;
+
+    private bool $isLink = false;
+
+    /** @var array<string, mixed> */
+    private array $pivotData = [];
+
+    private ?OptionModals $modals = null;
+
+    private ?Field $pair = null;
 
     // Whether the host named codes on a select that has none.
     private bool $isCodeless = false;
@@ -94,10 +110,38 @@ final class Select extends Field
         return self::ofBoolean($column);
     }
 
-    /** @param RelatedColumn<BelongsTo<covariant Model, covariant Model>, string> $title */
+    /**
+     * Offers the related records that the user lists in their own resource, by the title.
+     *
+     * @template T of Model
+     *
+     * @param  RelatedColumn<BelongsTo<T, covariant Model>, string>  $title
+     * @return self<T>
+     */
     public static function relationship(RelatedColumn $title): self
     {
-        return new self($title);
+        /** @var self<T> $field */
+        $field = new self($title);
+
+        return $field;
+    }
+
+    /**
+     * Chooses several related records, whose rows of the join table a write adds and removes.
+     *
+     * @template T of Model
+     *
+     * @param  RelatedColumn<BelongsToMany<T, covariant Model, *, *>, string>  $title
+     * @return self<T>
+     */
+    public static function belongsToMany(RelatedColumn $title): self
+    {
+        /** @var self<T> $field */
+        $field = new self($title);
+        $field->isLink = true;
+        $field->isMultiple = true;
+
+        return $field;
     }
 
     /**
@@ -141,7 +185,7 @@ final class Select extends Field
     }
 
     /** The codes that a select of a standard's offers, in this order. */
-    public function only(string $code, string ...$others): self
+    public function only(string $code, string ...$others): static
     {
         $this->isCodeless = $this->codes === null;
         $this->codes = $this->codes?->only(array_values([$code, ...$others]));
@@ -150,7 +194,7 @@ final class Select extends Field
     }
 
     /** The codes that stand above the others. */
-    public function preferred(string $code, string ...$others): self
+    public function preferred(string $code, string ...$others): static
     {
         $this->isCodeless = $this->codes === null;
         $this->codes = $this->codes?->preferred(array_values([$code, ...$others]));
@@ -159,13 +203,13 @@ final class Select extends Field
     }
 
     /** What the create page starts with, which is several values with `multiple()`. */
-    public function default(string|int|bool|BackedEnum ...$values): self
+    public function default(string|int|bool|BackedEnum ...$values): static
     {
         return $this->setDefaults($values);
     }
 
     /** Chooses several, which a list of the model holds. */
-    public function multiple(): self
+    public function multiple(): static
     {
         $this->isMultiple = true;
 
@@ -173,15 +217,39 @@ final class Select extends Field
     }
 
     /** The user types to narrow the options. */
-    public function searchable(): self
+    public function searchable(): static
     {
         $this->isSearchable = true;
 
         return $this;
     }
 
+    /** How many milliseconds to wait after a keystroke before the server searches. */
+    public function searchDebounce(int $milliseconds): static
+    {
+        $this->searchDebounce = $milliseconds;
+
+        return $this;
+    }
+
+    /** Leaves out the record that the form edits, where a model relates to itself. */
+    public function ignoreRecord(): static
+    {
+        $this->settings('ignoreRecord')->ignoresRecord = true;
+
+        return $this;
+    }
+
+    /** @param array<string, mixed> $values What each row of the join table holds, of those that a write adds and keeps. */
+    public function pivotData(array $values): static
+    {
+        $this->pivotData = $values;
+
+        return $this;
+    }
+
     /** Loads the first related records with the form rather than when the select opens. */
-    public function preload(): self
+    public function preload(): static
     {
         $this->isPreloaded = true;
 
@@ -189,7 +257,7 @@ final class Select extends Field
     }
 
     /** The user moves the values that they chose. */
-    public function reorderable(): self
+    public function reorderable(): static
     {
         $this->isReorderable = true;
 
@@ -197,7 +265,7 @@ final class Select extends Field
     }
 
     /** @param array<string> $descriptions By the option's value. */
-    public function descriptions(array $descriptions): self
+    public function descriptions(array $descriptions): static
     {
         $this->descriptions = array_replace($this->descriptions, $descriptions);
 
@@ -205,7 +273,7 @@ final class Select extends Field
     }
 
     /** @param array<Icon|CustomIcon> $icons By the option's value. */
-    public function icons(array $icons): self
+    public function icons(array $icons): static
     {
         $this->icons = array_replace($this->icons, $icons);
 
@@ -213,7 +281,7 @@ final class Select extends Field
     }
 
     /** Leaves no way back to an empty select. */
-    public function withoutSelectablePlaceholder(): self
+    public function withoutSelectablePlaceholder(): static
     {
         $this->hasSelectablePlaceholder = false;
 
@@ -221,42 +289,42 @@ final class Select extends Field
     }
 
     /** What the list shows where no option matches the search. */
-    public function emptyMessage(string $message): self
+    public function emptyMessage(string $message): static
     {
         $this->emptyMessage = $message;
 
         return $this;
     }
 
-    public function position(SelectPosition $position): self
+    public function position(SelectPosition $position): static
     {
         $this->position = $position;
 
         return $this;
     }
 
-    public function prefix(string $prefix): self
+    public function prefix(string $prefix): static
     {
         $this->prefix = $prefix;
 
         return $this;
     }
 
-    public function suffix(string $suffix): self
+    public function suffix(string $suffix): static
     {
         $this->suffix = $suffix;
 
         return $this;
     }
 
-    public function prefixIcon(Icon|CustomIcon $icon): self
+    public function prefixIcon(Icon|CustomIcon $icon): static
     {
         $this->prefixIcon = $icon;
 
         return $this;
     }
 
-    public function suffixIcon(Icon|CustomIcon $icon): self
+    public function suffixIcon(Icon|CustomIcon $icon): static
     {
         $this->suffixIcon = $icon;
 
@@ -274,10 +342,41 @@ final class Select extends Field
         };
     }
 
-    /** The column, or the relationship's foreign key. */
+    /** The column, the relationship's foreign key or the name of a many-to-many relation. */
     public function name(): string
     {
-        return $this->isRelationship() ? $this->title()->belongsTo()->getForeignKeyName() : parent::name();
+        return match (true) {
+            ! $this->column instanceof RelatedColumn => parent::name(),
+            $this->isLink => $this->column->relation(),
+            default => $this->column->belongsTo()->getForeignKeyName(),
+        };
+    }
+
+    public function relatedRecords(?string $type = null): ?OfferedRecords
+    {
+        return $this->column instanceof RelatedColumn ? OfferedRecords::of($this->column, $this->settings()) : null;
+    }
+
+    public function link(): ?Link
+    {
+        return $this->column instanceof RelatedColumn && $this->isLink ? new Link($this->column->relation(), $this->pivotData) : null;
+    }
+
+    /** @internal Whether the other field's value needs one of this one's beside it. */
+    public function pairWith(Field $other): void
+    {
+        $this->pair = $other;
+    }
+
+    public function dependsOn(): array
+    {
+        return [...$this->parentsOfOptions(), ...($this->pair === null ? [] : [$this->pair->name()])];
+    }
+
+    public function grant(Closure $grant): void
+    {
+        $offered = $this->relatedRecords();
+        $this->modals = $offered === null ? null : $grant($this, $offered);
     }
 
     public function toSchema(): Schema
@@ -285,7 +384,9 @@ final class Select extends Field
         return new Schema(
             $this->base(),
             boolean: $this->isBoolean ?: Absent::Property,
+            createOptionForm: $this->modals->createOptionForm ?? Absent::Property,
             disabledOptions: $this->codes === null ? $this->shownDisabled() : Absent::Property,
+            editOptionForm: $this->modals->editOptionForm ?? Absent::Property,
             emptyMessage: $this->emptyMessage ?? Absent::Property,
             maxItems: $this->maxItems ?? Absent::Property,
             minItems: $this->minItems ?? Absent::Property,
@@ -293,22 +394,50 @@ final class Select extends Field
             nullable: $this->isNullable ?: Absent::Property,
             optionGroups: $this->shownGroups(),
             options: $this->shownOptions(),
+            optionsFrom: $this->parentNames(),
             optionsSource: $this->codes?->source() ?? Absent::Property,
             position: $this->position ?? Absent::Property,
             prefix: $this->prefix ?? Absent::Property,
             prefixIcon: $this->prefixIcon ?? Absent::Property,
-            relationship: $this->isRelationship() ? new Relationship(titleAttribute: $this->column->name(), preload: $this->isPreloaded ?: Absent::Property) : Absent::Property,
+            relationship: $this->shownRelationship(),
             reorderable: $this->isReorderable ?: Absent::Property,
-            searchable: $this->isSearchable || $this->codes?->offersAll() ?: Absent::Property,
+            searchDebounce: $this->searchDebounce ?? Absent::Property,
+            searchResults: $this->searchResultsUsing !== null ?: Absent::Property,
+            searchable: $this->isSearchable || $this->searchResultsUsing !== null || $this->codes?->offersAll() ?: Absent::Property,
             suffix: $this->suffix ?? Absent::Property,
             suffixIcon: $this->suffixIcon ?? Absent::Property,
+            tableSelect: $this->modals->tableSelect ?? Absent::Property,
             withoutSelectablePlaceholder: $this->hasSelectablePlaceholder ? Absent::Property : true,
         );
     }
 
     public function rules(): array
     {
-        return $this->isRelationship() ? [] : $this->optionRules();
+        return match (true) {
+            $this->isLink => $this->listRules(),
+            $this->isRelationship() => [],
+            $this->findsOptions() => [...($this->isMultiple ? $this->listRules() : $this->presence())],
+            default => $this->optionRules(),
+        };
+    }
+
+    public function rulesBeside(SubmittedForm $form): array
+    {
+        $other = $this->pair;
+
+        return [...parent::rulesBeside($form), ...($other !== null && filled($form->values->get($other->name())) ? [new RequiredWith($other->attribute())] : [])];
+    }
+
+    public function choiceRules(SubmittedForm $form): array
+    {
+        return $this->findsOptions() ? [$this->found($form)] : [];
+    }
+
+    public function dehydrate(mixed $value): mixed
+    {
+        $keys = is_array($value) ? array_values(array_unique(array_map(self::text(...), $value))) : $value;
+
+        return $this->isLink || $this->findsOptions() ? $keys : $this->dehydrateOption($value);
     }
 
     public function mayWriteNull(): bool
@@ -318,23 +447,27 @@ final class Select extends Field
 
     public function problems(): array
     {
-        if ($this->isRelationship()) {
-            $isFixed = $this->options !== null || $this->optionGroups !== [] || $this->isMultiple;
+        $problems = array_keys(array_filter([
+            "offers its relationship's records: drop `options()`, `optionGroups()`, what disables one and what finds others." => $this->isRelationship()
+                && ($this->options !== null || $this->optionGroups !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null || $this->findsOptions()),
+            'chooses one related record: start it with `Select::belongsToMany()` to choose several, and drop `multiple()`.' => $this->isRelationship() && ! $this->isLink && $this->isMultiple,
+            'chooses no related record, which '.implode(', ', array_map(fn (string $setter): string => "`{$setter}()`", array_keys($this->settings()->called))).' needs: start it with `Select::relationship()`.' => ! $this->isRelationship() && $this->settings()->called !== [],
+            "chooses several records, and `editOptionForm()` can't tell which one to edit. Drop it." => $this->isLink && $this->settings()->editsOption,
+            'writes no row of a join table for its `pivotData()`: start it with `Select::belongsToMany()`.' => ! $this->isLink && $this->pivotData !== [],
+            'loads no options: give `optionsLimit()` one at least.' => $this->settings()->limit < 1,
+            'has nothing to `preload()`, which loads related records.' => $this->isPreloaded && ! $this->isRelationship(),
+            'counts or moves the values that it chooses, and it chooses one: call `multiple()`.' => ! $this->isMultiple
+                && ($this->minItems !== null || $this->maxItems !== null || $this->isReorderable),
+            'names codes and offers none: start it with `Select::country()` or another standard\'s constructor.' => $this->isCodeless,
+            'offers the codes of a standard: name those that it offers with `only()`, and drop `options()`, `optionGroups()` and what disables one or finds others.' => $this->codes !== null
+                && ($this->options !== null || $this->optionGroups !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null || $this->findsOptions()),
+        ]));
 
-            return $isFixed ? ["offers its relationship's records, one of them: drop `options()`, `optionGroups()` and `multiple()`."] : [];
-        }
-
-        return [
-            ...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]),
-            ...($this->codes?->problems() ?? []),
-            ...array_keys(array_filter([
-                'offers the codes of a standard: name those that it offers with `only()`, and drop `options()`, `optionGroups()` and what disables one.' => $this->codes !== null
-                    && ($this->options !== null || $this->optionGroups !== [] || $this->disabledOptions !== [] || $this->disabledOptionsUsing !== null),
-                'names codes and offers none: start it with `Select::country()` or another standard\'s constructor.' => $this->isCodeless,
-                'counts or moves the values that it chooses, and it chooses one: call `multiple()`.' => ! $this->isMultiple
-                    && ($this->minItems !== null || $this->maxItems !== null || $this->isReorderable),
-            ])),
-        ];
+        return match (true) {
+            $this->isRelationship() => $problems,
+            $this->findsOptions() => [...$problems, ...$this->finderProblems()],
+            default => [...$problems, ...$this->optionProblems(['descriptions' => $this->descriptions, 'icons' => $this->icons]), ...($this->codes?->problems() ?? [])],
+        };
     }
 
     /** @internal */
@@ -343,21 +476,18 @@ final class Select extends Field
         return $this->column instanceof RelatedColumn;
     }
 
-    /**
-     * @internal
-     *
-     * @return RelatedColumn<*, mixed>
-     */
-    public function title(): RelatedColumn
-    {
-        assert($this->column instanceof RelatedColumn);
-
-        return $this->column;
-    }
-
     protected function isMultiple(): bool
     {
         return $this->isMultiple;
+    }
+
+    private function shownRelationship(): Relationship|Absent
+    {
+        return ! $this->isRelationship() ? Absent::Property : new Relationship(
+            titleAttribute: $this->column->name(),
+            ignoreRecord: $this->settings()->ignoresRecord ?: Absent::Property,
+            preload: $this->isPreloaded ?: Absent::Property,
+        );
     }
 
     /** @param Column<Model, mixed> $column */

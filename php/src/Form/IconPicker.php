@@ -69,6 +69,16 @@ final class IconPicker extends Field
         return is_string($default) && ! $this->offers(Icon::from($default)) ? ["starts with [{$default}], which it doesn't offer."] : [];
     }
 
+    /**
+     * @internal
+     *
+     * @return list<Icon> None where it offers every icon.
+     */
+    public function offered(): array
+    {
+        return $this->only;
+    }
+
     private function offers(Icon $icon): bool
     {
         return $this->only === [] || in_array($icon, $this->only, true);

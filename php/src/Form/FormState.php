@@ -57,7 +57,7 @@ final class FormState
         $value = array_key_exists($name, $this->set) ? $this->set[$name] : $this->values[$name] ?? null;
 
         /** @var TValue|null */
-        return $field === null ? null : $this->form->read($this->resource, $field, $value);
+        return $field === null ? null : $this->form->read($this->resource, $field, $value, [...$this->values, ...$this->set]);
     }
 
     /**

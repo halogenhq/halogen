@@ -11,6 +11,8 @@ return new class extends Migration
         Schema::create('bookings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('member_id')->nullable()->constrained();
+            $table->foreignId('guest_id')->nullable()->constrained('members');
+            $table->foreignId('rebooked_id')->nullable()->constrained('bookings');
             $table->string('title');
             $table->string('code')->nullable();
             $table->string('email')->default('');

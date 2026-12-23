@@ -12,8 +12,10 @@ use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\ResourceController;
+use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\EncryptCookies;
@@ -114,6 +116,7 @@ final readonly class PanelRoutes
     {
         $slug = $resource->slug();
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [
             'index' => $router->get($slug, [ResourceController::class, 'index']),
             ...($resource->isSimple() ? [] : [
@@ -121,11 +124,16 @@ final readonly class PanelRoutes
                 'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
-            'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware([$throttle, HandlePrecognitiveRequests::class]),
-            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware([$throttle, HandlePrecognitiveRequests::class]),
+            'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
+            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
             'form-state' => $router->post("{$slug}/form-state", FormStateController::class)->middleware($throttle),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+            'option-form' => $router->get("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'create']),
+            'option-form.store' => $router->post("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'store'])->middleware($live),
+            'option-form.edit' => $router->get("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'edit']),
+            'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update'])->middleware($live),
+            'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
         ];

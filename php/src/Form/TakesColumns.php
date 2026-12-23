@@ -18,7 +18,7 @@ trait TakesColumns
     private GridDirection|Absent $gridDirection = Absent::Property;
 
     /** @param int|array<string, int> $columns As many of these as fit the container, or how many by its size, as in `['default' => 2, 'xl' => 4]`. */
-    public function columns(int|array $columns): self
+    public function columns(int|array $columns): static
     {
         $this->columns = is_int($columns) ? Responsive::columns($columns) : Responsive::counts($columns);
 
@@ -26,7 +26,7 @@ trait TakesColumns
     }
 
     /** Whether the options fill each row first, as they do unless set, or each column. */
-    public function gridDirection(GridDirection $direction): self
+    public function gridDirection(GridDirection $direction): static
     {
         $this->gridDirection = $direction;
 

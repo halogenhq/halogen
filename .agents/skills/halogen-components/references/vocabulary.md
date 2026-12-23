@@ -335,6 +335,8 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | A column that takes null | Its type, `Option<String>` | `nullable()` on a text field, a choice, a slider, an icon picker or a code editor. A cast doesn't tell |
 | A column that holds a list | Its type, `Json<Vec<String>>` | `multiple()` on a select or toggle buttons, `Slider::range` and `KeyValue`'s `reorderable()`. An `array` cast doesn't tell a list from a map |
 | An enum's or a boolean's options | `Select::new(Product::status).enum_options()`, `.boolean()` | A named constructor, `Select::enum($product->status)` or `Radio::boolean($product->active)`, so that analysis checks the column's type |
+| A tree or a polymorphic relation | `Select::tree`, `MorphToSelect::new` | `TreeSelect::relationship($product->category->name, $product->category->parent_id)` and `MorphToSelect::make($post->lead, [MorphType::make(Article::class, fn ($article) => $article->title)])`. The relation gives both of its columns, and names no model, so each type does |
+| Options from other fields | `options_with(parents, closure)` | `optionsUsing(fn (string $country) => [...], $venue->country)`, whose fields come last, since PHP takes a variable number of arguments there |
 | Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
 | State that a save changes | `dehydrate_state_with`, `mutate_dehydrated_state_with` | `dehydrateStateUsing()`, before validation, and `mutateDehydratedStateUsing()`, after it |

@@ -48,7 +48,7 @@ trait TakesOptions
     private int $defaultCount = 0;
 
     /** @param array<string> $options The labels, by the value that the column holds. */
-    public function options(array $options): self
+    public function options(array $options): static
     {
         $this->options = array_replace($this->options ?? [], $options);
 
@@ -56,7 +56,7 @@ trait TakesOptions
     }
 
     /** Shows the options without offering them. A write refuses them too. */
-    public function disabledOptions(string|int|BackedEnum ...$values): self
+    public function disabledOptions(string|int|BackedEnum ...$values): static
     {
         $this->disabledOptions = [...$this->disabledOptions, ...array_map(self::text(...), array_values($values))];
 
@@ -68,7 +68,7 @@ trait TakesOptions
      *
      * @param  Closure(string): bool  $disabled
      */
-    public function disabledOptionsUsing(Closure $disabled): self
+    public function disabledOptionsUsing(Closure $disabled): static
     {
         $this->disabledOptionsUsing = $disabled;
 
@@ -326,7 +326,7 @@ trait TakesOptions
     }
 
     /** @param array<mixed> $values */
-    private function setDefaults(array $values): self
+    private function setDefaults(array $values): static
     {
         $this->defaultCount = count($values);
 

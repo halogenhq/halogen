@@ -6,6 +6,7 @@ namespace App\Admin;
 
 use App\Enums\Stage;
 use App\Enums\Visibility;
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
 use Halogen\Eloquent\Column;
@@ -33,8 +34,10 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use SortDirection;
@@ -80,12 +83,25 @@ final class PostResource extends Resource
 
     public function form(Columns $post): Form
     {
+        $reviewer = new Columns(User::class);
+
         return Form::make([
             Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
             TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
             ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
-            Select::relationship($post->category->name)->label(__('Category')),
-            Select::relationship($post->reviewer->name)->label(__('Reviewer'))->editableFor('assignReviewer')
+            Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
+            Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+            Select::make($post->subcategory_id)
+                ->label(__('Subcategory'))
+                ->nullable()
+                ->optionsUsing($this->subcategories(...), $post->category_id)
+                ->editableFor('filePosts'),
+            Select::relationship($post->reviewer->name)
+                ->label(__('Reviewer'))
+                ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
+                ->searchableColumns($reviewer->name, $reviewer->email)
+                ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
+                ->editableFor('assignReviewer')
                 ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
             Textarea::make($post->excerpt)
                 ->rows(3)
@@ -206,6 +222,18 @@ final class PostResource extends Resource
     public function afterSave(Model $post): void
     {
         $this->refuseTakenSlug($post);
+    }
+
+    /** @return array<string> */
+    private function subcategories(string $category): array
+    {
+        $children = Category::query()
+            ->where('publication_id', app(CurrentTenant::class)->get()?->getKey())
+            ->where('parent_id', $category)
+            ->orderBy('name')
+            ->get();
+
+        return Arr::mapWithKeys($children->all(), fn (Category $child): array => [$child->id => $child->name]);
     }
 
     /** The model derives the slug as it saves, so only the saved post tells whether another has it. */

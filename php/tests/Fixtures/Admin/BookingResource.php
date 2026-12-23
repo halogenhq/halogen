@@ -64,6 +64,8 @@ final class BookingResource extends Resource
             TextInput::make($booking->status)->default('new')->editableFor('approve'),
             TextInput::make($booking->pin)->password()->nullable()->confirmed(),
             TextInput::make($booking->input('pin_confirmation'))->password(),
+            Select::relationship($booking->guest->handle)->createOptionForm()->editOptionForm()->tableSelect()->editableFor('approve'),
+            Select::relationship($booking->rebooked->title)->createOptionForm()->editOptionForm(),
             TextInput::make($booking->input('current_password'))->password()->currentPassword()->requiredWith($booking->pin),
         ]);
     }

@@ -6,6 +6,7 @@ namespace Halogen\Http\Controllers;
 
 use Closure;
 use Halogen\Http\Catalog;
+use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
@@ -57,6 +58,7 @@ final readonly class ResourceController
         private ResourceSchema $schema,
         private ListTables $tables,
         private RelatedRecords $related,
+        private FormChoices $choices,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -101,7 +103,7 @@ final readonly class ResourceController
             'actionStates' => new Map,
             'formActions' => new Map,
             'headerActions' => [],
-            'optionLabels' => new Map,
+            'optionLabels' => fn (): Map => $this->form->optionLabels($this->form->fields($this->resource, null), null),
         ]);
     }
 
@@ -188,7 +190,7 @@ final readonly class ResourceController
     {
         $this->access->authorize($this->resource, 'create');
 
-        return new RecordModal(downloadUrls: new Map, fileUrls: new Map, optionLabels: new Map);
+        return new RecordModal(downloadUrls: new Map, fileUrls: new Map, optionLabels: $this->form->optionLabels($this->form->fields($this->resource, null), null));
     }
 
     private function editModal(string $key): RecordModal
@@ -215,7 +217,7 @@ final readonly class ResourceController
      */
     private function resource(?Model $record, ListTable $table): OnceProp
     {
-        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $table);
+        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $table, $this->choices->grant());
 
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
     }

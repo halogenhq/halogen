@@ -18,6 +18,18 @@ class Booking extends Model
         return $this->belongsTo(Member::class);
     }
 
+    /** @return BelongsTo<Member, $this> */
+    public function guest(): BelongsTo
+    {
+        return $this->belongsTo(Member::class);
+    }
+
+    /** @return BelongsTo<Booking, $this> */
+    public function rebooked(): BelongsTo
+    {
+        return $this->belongsTo(self::class);
+    }
+
     /** @return array<string, string> */
     protected function casts(): array
     {
