@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use DateTimeInterface;
 use Halogen\Action\ReplicateAction;
+use Halogen\Eloquent\Trash;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
@@ -129,10 +131,7 @@ final readonly class RecordWriter
             [$keys, $related] = $this->precede($resource, $record, $lists);
             $record->forceFill([...$columns, ...$keys]);
             $resource->beforeSave($record);
-            $version = $resource->resolveVersion()?->name();
-            if ($version !== null) {
-                $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
-            }
+            $version = $this->count($resource, $record);
             $record->saveOrFail();
             $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
             if ($version !== null) {
@@ -153,20 +152,122 @@ final readonly class RecordWriter
     }
 
     /**
+     * Puts a record whose model uses SoftDeletes in the trash, which still holds its files.
+     *
      * @param  \Halogen\Resource<Model>  $resource
      */
     public function delete(Resource $resource, Model $found): void
     {
+        $this->remove($resource, $found, function (Model $record) use ($resource): bool {
+            $this->access->authorizeRemoval($resource, 'delete', $record);
+            $this->files->delete($resource, $record);
+            $resource->beforeDelete($record);
+            $isDeleted = $record->delete() === true;
+            if ($isDeleted) {
+                $resource->afterDelete($record);
+            }
+
+            return $isDeleted;
+        });
+    }
+
+    /**
+     * Deletes a record of the trash for good. The hooks of a delete ran as it went there.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function forceDelete(Resource $resource, Model $found): void
+    {
+        $this->remove($resource, $found, function (Model $record) use ($resource): bool {
+            $this->access->authorizeRemoval($resource, 'force-delete', $record);
+            $this->files->delete($resource, $record);
+
+            return $record->forceDelete() === true;
+        });
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function restore(Resource $resource, Model $found): Model
+    {
+        [$record, $changes] = $found->getConnection()->transaction(function () use ($resource, $found): array {
+            $record = $this->lock($resource, $found);
+            $this->access->authorizeRemoval($resource, 'restore', $record);
+            if (! Trash::restore($record)) {
+                throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
+            }
+            $changes = $record->getChanges();
+            $this->tenant->check($resource, $record);
+
+            return [$record, $changes];
+        });
+        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+
+        return $record;
+    }
+
+    /**
+     * Gives a record back what it held before a run, unless it changed since.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     *
+     * @throws StaleRecord
+     */
+    public function undo(Resource $resource, Undo $undo): Model
+    {
+        $found = $resource->reachedQuery()->whereKey($undo->key)->firstOrFail();
+        if ($undo->previous === null) {
+            return $this->restore($resource, $found);
+        }
+        /** @var array{Model, array<string, mixed>} $saved */
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $undo): array {
+            $record = $this->lock($resource, $found);
+            $this->access->authorizeSave($resource, $record);
+            if (! hash_equals((string) RecordVersion::of($resource, $record), (string) $undo->version)) {
+                throw $this->conflict($resource, $record);
+            }
+            // As the database held them, past the model's casts.
+            $record->setRawAttributes([...$record->getAttributes(), ...$undo->previous]);
+            $version = $this->count($resource, $record);
+            $record->saveOrFail();
+            $changes = $version === null ? $record->getChanges() : array_diff_key($record->getChanges(), [$version => true]);
+            $this->tenant->check($resource, $record);
+
+            return [$record, $changes];
+        });
+        [$record, $changes] = $saved;
+        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+
+        return $record;
+    }
+
+    /**
+     * Counts a save, where the resource names a column that does.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return string|null The column.
+     */
+    private function count(Resource $resource, Model $record): ?string
+    {
+        $version = $resource->resolveVersion()?->name();
+        if ($version !== null) {
+            $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
+        }
+
+        return $version;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Closure(Model): bool  $delete  Runs on the locked row, and is false where a listener of the model stopped it.
+     */
+    private function remove(Resource $resource, Model $found, Closure $delete): void
+    {
         try {
-            $record = $found->getConnection()->transaction(function () use ($resource, $found): Model {
+            $record = $found->getConnection()->transaction(function () use ($resource, $found, $delete): Model {
                 $record = $this->lock($resource, $found);
-                $this->access->authorize($resource, 'delete', $record);
-                $this->files->delete($resource, $record);
-                $resource->beforeDelete($record);
-                if ($record->delete() !== true) {
+                if (! $delete($record)) {
                     throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
                 }
-                $resource->afterDelete($record);
 
                 return $record;
             });
@@ -184,7 +285,7 @@ final readonly class RecordWriter
     {
         $this->hold($resource);
 
-        return $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+        return $resource->reachedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
     }
 
     /**
@@ -195,7 +296,8 @@ final readonly class RecordWriter
     public function hold(Resource $resource): void
     {
         if ($resource instanceof ManagedResource) {
-            $owner = $this->lock($resource->holder, $resource->owner);
+            // One in the trash takes no change of what it relates.
+            $owner = $resource->holder->scopedQuery()->whereKey($resource->owner->getKey())->lockForUpdate()->firstOrFail();
             $this->access->authorize($resource->holder, $resource->ability, $owner);
             abort_unless($resource->registered->manager->isVisible($owner), 404);
         }

@@ -8,12 +8,19 @@ use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ForceDeleteAction;
+use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
 use Halogen\Action\PageAction;
+use Halogen\Action\RestoreAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
+use Halogen\Eloquent\Trash;
 use Halogen\Entries\ShownInfolist;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
@@ -228,8 +235,51 @@ final readonly class ResourceAccess
             // Each record of a link is asked about as it links.
             $shown instanceof LinkAction => Response::allow(),
             $action->isBuiltin('edit'), $action->isBuiltin('detach'), $action->isBuiltin('dissociate') => $this->inspect($resource, 'update', $record),
+            $shown instanceof DeleteAction, $shown instanceof DeleteBulkAction, $shown instanceof RestoreAction, $shown instanceof RestoreBulkAction,
+            $shown instanceof ForceDeleteAction, $shown instanceof ForceDeleteBulkAction => $this->removes($resource, $action->name, $record),
             default => $this->inspect($resource, $action->name, $record),
         };
+    }
+
+    /**
+     * Refuses a delete, a restore or a delete for good that the user may not run on the record.
+     *
+     * @param  Resource<*>  $resource
+     * @param  string  $action  The built-in one's name.
+     */
+    public function authorizeRemoval(Resource $resource, string $action, Model $record): void
+    {
+        $this->removes($resource, $action, $record)->authorize();
+    }
+
+    /** @param Resource<*> $resource */
+    public function mayRestore(Resource $resource, Model $record): bool
+    {
+        return $this->removes($resource, 'restore', $record)->allowed();
+    }
+
+    /**
+     * Whether a record that the user deletes is theirs to take back, so that a delete needs no confirmation.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function keepsDeleted(Resource $resource): bool
+    {
+        return $resource->model()::isSoftDeletable() && $this->hasMethod($resource->model(), 'restore');
+    }
+
+    /**
+     * A record goes to the trash once, and only from there back or for good.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function removes(Resource $resource, string $action, ?Model $record): Response
+    {
+        if ($record === null || Trash::holds($record) === ($action === 'delete')) {
+            return Response::deny();
+        }
+
+        return $this->inspect($resource, $action === 'force-delete' ? 'forceDelete' : $action, $record);
     }
 
     /** @param Resource<*> $resource */

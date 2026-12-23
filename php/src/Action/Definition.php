@@ -66,6 +66,8 @@ final class Definition extends Modal
 
     public private(set) bool $isDownload = false;
 
+    public private(set) bool $isUndoable = false;
+
     public private(set) bool $isAtomic = false;
 
     /** @var list<KeyBinding> */
@@ -115,7 +117,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return $this->input === null && ! $this->isVersioned && ! $this->isDownload && ! $this->isUndoable && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
@@ -260,6 +262,17 @@ final class Definition extends Modal
     public function requiresVersion(): static
     {
         $this->isVersioned = true;
+
+        return $this;
+    }
+
+    /**
+     * Offers an undo in the toast of a run, which gives each record the columns that the run changed back, unless the record
+     * changed since. Say so only of an action that changes nothing beside its records' columns.
+     */
+    public function undoable(): static
+    {
+        $this->isUndoable = true;
 
         return $this;
     }

@@ -20,6 +20,7 @@ use Halogen\Form\Form;
 use Halogen\I18n\Words;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Relations\ManagedResource;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
@@ -27,6 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * @template TModel of Model
@@ -85,6 +87,17 @@ abstract class Resource
      * @return Column<TModel, mixed>|null
      */
     public function recordTitle(Columns $columns): ?Column
+    {
+        return null;
+    }
+
+    /**
+     * What a record goes by where one column doesn't say it, or null for `recordTitle()`. A list asks for it on each row, so
+     * load what it reads in `query()`.
+     *
+     * @param  TModel  $record
+     */
+    public function recordTitleUsing(Model $record): ?string
     {
         return null;
     }
@@ -269,13 +282,41 @@ abstract class Resource
      */
     final public function scopedQuery(): Builder
     {
-        /** @var TModel $model */
-        $model = new $this->model;
-        /** @var Builder<TModel> $query */
-        $query = $this->query($model->newQuery());
+        return $this->narrowed((new $this->model)->newQuery());
+    }
 
+    /**
+     * Those of `scopedQuery()` and the ones in the trash, which a record's pages and runs reach.
+     *
+     * @internal
+     *
+     * @return Builder<TModel>
+     */
+    final public function reachedQuery(): Builder
+    {
+        $query = (new $this->model)->newQuery();
+
+        return $this->narrowed($this->hasTrash() ? $query->withoutGlobalScope(SoftDeletingScope::class) : $query);
+    }
+
+    /**
+     * Whether the user finds the deleted records again. A relation manager shows none.
+     *
+     * @internal
+     */
+    final public function hasTrash(): bool
+    {
+        return ! $this instanceof ManagedResource && $this->model::isSoftDeletable();
+    }
+
+    /**
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private function narrowed(Builder $query): Builder
+    {
         // The tenant's condition comes last, past what `query()` can loosen.
-        return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
+        return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($this->query($query)));
     }
 
     final public function resolveInfolist(): ?Infolist

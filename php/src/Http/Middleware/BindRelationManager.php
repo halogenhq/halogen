@@ -39,7 +39,7 @@ final readonly class BindRelationManager
         // The related records of a manager's own page change for whoever may view their owner.
         $ability = $isViewing || $manager->isPage ? 'view' : 'update';
         abort_unless($manager->isPage || $manager->isShownOn($isViewing ? Page::View : Page::Edit), Response::HTTP_NOT_FOUND);
-        $owner = RecordQuery::ofRoute($holder, $key)->firstOrFail();
+        $owner = RecordQuery::ofRoute($holder, $key, isInTrash: $ability === 'view')->firstOrFail();
         $this->access->authorize($holder, $ability, $owner);
         $related = $this->resources->ofModel($manager->related()) ?? abort(Response::HTTP_NOT_FOUND);
         $this->access->authorize($related, 'viewAny');

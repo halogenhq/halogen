@@ -12,6 +12,7 @@ use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\FormTree;
 use Halogen\Http\Catalog;
+use Halogen\Http\UndoLog;
 use Halogen\I18n\Words;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Support\Name;
@@ -51,7 +52,7 @@ final readonly class BoundAction
     public function label(): string
     {
         return $this->definition->label ?? ($this->definition instanceof BuiltinAction
-            ? Catalog::current()->message("actions.{$this->name}")
+            ? Catalog::current()->message('actions.'.str_replace('-', '_', $this->name))
             : Words::text((new Name($this->name))->label()));
     }
 
@@ -113,6 +114,12 @@ final readonly class BoundAction
         return $this->own()->isVersioned ?? false;
     }
 
+    /** What to note its changes in, for an action that offers an undo. */
+    public function undoLog(): ?UndoLog
+    {
+        return $this->own()?->isUndoable || $this->definition instanceof DeleteBulkAction ? new UndoLog : null;
+    }
+
     public function isBuiltin(string $name): bool
     {
         return $this->definition instanceof BuiltinAction && $this->name === $name;
@@ -154,11 +161,12 @@ final readonly class BoundAction
             'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
                 && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles()),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
+            'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
                 && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null || $this->footers !== []),
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
-            'runs on the form as the user fills it in, with a confirmation at most: keep its modal\'s schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
+            'runs on the form as the user fills it in, with a confirmation at most: keep its modal\'s schema() and closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),
             'patches each row by its record with optimisticUsing(), which a bulk action can\'t: call optimistic().' => $this->kind !== ActionKind::Record && $own?->optimisticOf !== null,
         ];

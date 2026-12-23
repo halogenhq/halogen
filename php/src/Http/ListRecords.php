@@ -9,7 +9,9 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
+use Halogen\Table\Filter;
 use Halogen\Table\Tab;
+use Halogen\Table\TrashedFilter;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,6 +29,19 @@ final class ListRecords
 {
     // Past these, the search is one phrase.
     private const int MAX_TERMS = 50;
+
+    /**
+     * What the list looks in: those of the trash too once its filter asks for them.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return Builder<Model>
+     */
+    public static function listed(Resource $resource, ListTable $table, ListQuery $asked): Builder
+    {
+        $isInTrash = array_any($table->filters, fn (Filter $filter): bool => $filter instanceof TrashedFilter && isset($asked->filters[$filter->name]));
+
+        return $isInTrash ? $resource->reachedQuery() : $resource->scopedQuery();
+    }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource

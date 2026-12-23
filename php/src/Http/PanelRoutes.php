@@ -26,6 +26,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\UndoController;
 use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
@@ -169,6 +170,8 @@ final readonly class PanelRoutes
             'block-form.store' => $router->post("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'preview']),
             'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
+            'undo' => $router->post("{$slug}/undo/{token}", [UndoController::class, 'store']),
+            'undo.forget' => $router->delete("{$slug}/undo/{token}", [UndoController::class, 'destroy']),
             'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
             'record-action.form-state' => $router->post("{$slug}/{record}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
             'action-modal' => $router->get("{$slug}/{record}/action-modal", [ActionController::class, 'modal']),

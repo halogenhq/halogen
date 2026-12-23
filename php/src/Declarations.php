@@ -82,6 +82,7 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TrashedFilter;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -771,6 +772,9 @@ final class Declarations
             $this->problems[] = "{$at}: two columns are [{$name}].";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $table->problems()));
+        if (! $resource->hasTrash() && array_any($table->filters, fn (Filter $filter): bool => $filter instanceof TrashedFilter)) {
+            $this->problems[] = "{$at}: TrashedFilter ".$this->withoutTrash($resource);
+        }
         foreach ($table->defaultSort as $level) {
             $this->named($resource, "{$at}: defaultSort()", $level->column);
         }
@@ -1328,6 +1332,15 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function builtin(Resource $resource, string $at, BuiltinAction $action): void
     {
+        $ofTrash = in_array($action->builtin(), ['restore', 'force-delete'], true);
+        if ($ofTrash && ! $resource->hasTrash()) {
+            $this->problems[] = "{$at} ".$this->withoutTrash($resource);
+
+            return;
+        }
+        if ($ofTrash) {
+            $this->ability($at, $resource->model(), $action->builtin() === 'restore' ? 'restore' : 'forceDelete', takesRecord: true);
+        }
         if ($resource instanceof ManagedResource) {
             $action instanceof ReplicateAction
                 ? $this->problems[] = "{$at} copies a record through its resource's create. Place it on the related resource's own pages."
@@ -1335,6 +1348,14 @@ final class Declarations
         } elseif (in_array($action::class, [CreateAction::class, AttachAction::class, AssociateAction::class, DetachAction::class, DissociateAction::class, DetachBulkAction::class, DissociateBulkAction::class], true)) {
             $this->problems[] = "{$at} works on the records of a relation: place it in a relation manager.";
         }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function withoutTrash(Resource $resource): string
+    {
+        return $resource instanceof ManagedResource
+            ? 'finds nothing, as a relation manager leaves out the deleted records. Place it on the related resource\'s own table.'
+            : "finds nothing, as {$resource->model()} keeps no deleted record. Use SoftDeletes on the model.";
     }
 
     /** @param class-string<Model> $model */

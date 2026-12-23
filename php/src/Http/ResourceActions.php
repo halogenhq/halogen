@@ -12,6 +12,7 @@ use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
+use Halogen\Action\RestoreAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Form\Field;
@@ -91,10 +92,24 @@ final readonly class ResourceActions
             && ($action->handler === null ? $action->name === $named->name : $named->handler !== null && $action->handler::class === $named->handler::class));
     }
 
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  class-string  $class
+     */
+    public function placedOnRecord(Resource $resource, string $class): ?BoundAction
+    {
+        $placed = array_merge($this->ofRows($resource)->all(), ...array_map(fn (Closure $page): array => $page()->all(), $this->recordPages($resource)));
+
+        return array_find($placed, fn (BoundAction $action): bool => $action->kind === ActionKind::Record && $action->handler instanceof $class);
+    }
+
     /** @param \Halogen\Resource<*> $resource */
     public function onRecord(Resource $resource, string $name): BoundAction
     {
-        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource)]);
+        // The toast of a delete offers it, wherever the resource places it.
+        $restore = $name === 'restore' && $resource->hasTrash() ? [fn (): BoundActions => BoundActions::of([RestoreAction::make()], $resource->model(), $this->container)] : [];
+
+        return $this->first($name, ActionKind::Record, [fn (): BoundActions => $this->ofRows($resource), ...$this->recordPages($resource), ...$restore]);
     }
 
     /** @param \Halogen\Resource<*> $resource */

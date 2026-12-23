@@ -17,6 +17,8 @@ final class Notification
 
     private ?string $body = null;
 
+    private bool $isPersistent = false;
+
     /** @var list<Action> */
     private array $actions = [];
 
@@ -41,6 +43,14 @@ final class Notification
         return $this;
     }
 
+    /** Stays until the user closes it. */
+    public function persistent(): self
+    {
+        $this->isPersistent = true;
+
+        return $this;
+    }
+
     /** @internal */
     public function action(Action $action): self
     {
@@ -52,7 +62,7 @@ final class Notification
     /** @internal */
     public function toSchema(): Toast
     {
-        return new Toast($this->status, $this->title, actions: $this->actions === [] ? Absent::Property : $this->actions, body: $this->body ?? Absent::Property);
+        return new Toast($this->status, $this->title, actions: $this->actions === [] ? Absent::Property : $this->actions, body: $this->body ?? Absent::Property, duration: $this->isPersistent ? 'persistent' : Absent::Property);
     }
 
     public function send(): void

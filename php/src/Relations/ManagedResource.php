@@ -97,7 +97,12 @@ final class ManagedResource extends Resource
 
     public function recordTitle(Columns $columns): ?Column
     {
-        return $this->registered->manager->recordTitle($columns) ?? $this->related->recordTitle($columns);
+        return $this->registered->manager->resolveRecordTitle($this->model) ?? $this->related->recordTitle($columns);
+    }
+
+    public function recordTitleUsing(Model $record): ?string
+    {
+        return $this->registered->manager->resolveRecordTitle($this->model) === null ? $this->related->recordTitleUsing($record) : null;
     }
 
     public function version(Columns $columns): ?Column

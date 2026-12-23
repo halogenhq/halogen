@@ -87,8 +87,13 @@ final readonly class ActionController
         if ($bound->isBuiltin('edit') || $bound->isBuiltin('view')) {
             return redirect($this->resources->url($this->resource, $bound->name === 'edit' ? 'edit' : 'show', $found));
         }
-        if ($bound->isBuiltin('delete')) {
+        if ($bound->isBuiltin('delete') || $bound->isBuiltin('force-delete')) {
             return $this->delete($request, $writer, $saved, $bound, $found);
+        }
+        if ($bound->isBuiltin('restore')) {
+            $saved->told($this->resource, 'resources.notifications.restored', $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->restore($this->resource, $record)));
+
+            return $this->answer->back($this->resource);
         }
         if ($bound->definition instanceof ReplicateAction) {
             return $this->replicate($writer, $saved, $bound, $bound->definition, $found);
@@ -105,7 +110,9 @@ final readonly class ActionController
             return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $this->form->kept($this->resource, $bound, $sent), $version));
         }
 
-        return $this->answer->of($request, $this->resource, $this->runner->onRecord($this->resource, $bound, $found, $input, $version));
+        $undo = $bound->undoLog();
+
+        return $this->answer->of($request, $this->resource, $this->runner->onRecord($this->resource, $bound, $found, $input, $version, $undo), $undo, $found);
     }
 
     public function resource(Request $request, ActionRequest $asked, RelationLinks $links): Response
@@ -210,8 +217,13 @@ final readonly class ActionController
 
     private function delete(Request $request, RecordWriter $writer, SavedRecord $saved, BoundAction $bound, Model $found): Response
     {
-        $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->delete($this->resource, $record));
-        $saved->deleted($this->resource, $found);
+        if ($bound->isBuiltin('delete')) {
+            $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->delete($this->resource, $record));
+            $saved->deleted($this->resource, $found);
+        } else {
+            $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->forceDelete($this->resource, $record));
+            $saved->told($this->resource, 'resources.notifications.force_deleted', $found);
+        }
 
         // The list keeps its page, and the record's own page is gone.
         return redirect(ActionAnswer::keepQuery($request, $this->resources->url($this->resource, 'index')));

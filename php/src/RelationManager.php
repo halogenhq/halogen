@@ -144,6 +144,17 @@ abstract class RelationManager
      * @internal
      *
      * @param  class-string<TRelated>  $related
+     * @return Column<TRelated, mixed>|null
+     */
+    final public function resolveRecordTitle(string $related): ?Column
+    {
+        return $this->recordTitle(new Columns($related));
+    }
+
+    /**
+     * @internal
+     *
+     * @param  class-string<TRelated>  $related
      * @return list<CreateAction|AttachAction|AssociateAction>
      */
     final public function resolveHeaderActions(string $owner, string $related): array

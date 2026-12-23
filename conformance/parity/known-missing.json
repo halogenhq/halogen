@@ -20,7 +20,6 @@
         { "language": "php", "file": "reordering", "phase": "P78" },
         { "language": "php", "file": "saved-views", "phase": "P78" },
         { "language": "php", "file": "select-column-relationship", "phase": "P78" },
-        { "language": "php", "file": "soft-deletes", "phase": "P78" },
         { "language": "php", "file": "sparkline-column", "phase": "P78" },
         { "language": "php", "file": "sparkline-entry", "phase": "P78" },
         { "language": "php", "file": "stat-progress", "phase": "P78" },
