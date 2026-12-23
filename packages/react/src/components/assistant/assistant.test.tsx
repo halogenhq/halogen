@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { userStorageKey, type ConversationMessage, type ToolMessagePart } from '@halogenhq/core';
+import { userStorageKey, type ConversationMessage, type ToolMessagePart, type ToolSummary } from '@halogenhq/core';
 import { offerContext } from '@halogenhq/core/assistant-context';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -562,6 +562,7 @@ describe('a message', () => {
                     output: {
                         summary: 'Approved 2 comments',
                         records: [{ title: 'Great read', url: '/admin/comments/4/edit' }, { title: 'Thanks' }],
+                        undo: { action: 'undo', expiresAt: new Date(Date.now() + 60_000).toISOString() },
                         notification: {
                             status: 'success',
                             title: 'Approve: 2 done.',
@@ -599,7 +600,76 @@ describe('a message', () => {
         expect(document.activeElement, 'the step takes the focus that Undo had').toBe(
             screen.getByRole('button', { name: /Approved 2 comments/ }),
         );
+        expect(
+            screen.getByRole('button', { name: 'Approved 2 comments' }),
+            'nothing says so before the server',
+        ).toBeTruthy();
+        // The server rolled the undo back and kept it.
+        act(() => post.mock.calls[0][2]!.onHttpException!({ headers: { 'halogen-undo': 'kept' } } as never));
+        expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
         post.mockRestore();
+    });
+
+    const undoable = (output: Partial<ToolSummary>): ConversationMessage => ({
+        id: 'm2',
+        role: 'assistant',
+        metadata: { conversationId: 'c1', createdAt: '2026-12-17T08:00:00Z', status: 'completed' },
+        parts: [
+            {
+                type: 'dynamic-tool',
+                toolCallId: 't2',
+                toolName: 'run-action',
+                input: {},
+                state: 'output-available',
+                output: {
+                    summary: 'Ran Approve',
+                    notification: {
+                        status: 'success',
+                        title: 'Approved',
+                        actions: [
+                            { name: 'open', label: 'Open the list', url: '/admin/comments' },
+                            { name: 'unapprove', label: 'Unapprove', runUrl: '/admin/comments/1/actions/unapprove' },
+                        ] as never,
+                    },
+                    undo: { action: 'unapprove', expiresAt: '2026-12-17T08:10:00Z' },
+                    ...output,
+                },
+            },
+        ],
+    });
+    const drawn = (message: ConversationMessage) => (
+        <Message message={message} conversation="c1" conversationsUrl="/c" onAnswer={() => {}} />
+    );
+
+    it('says that its run was undone and announces it once, but not for a run that was undone before', () => {
+        vi.useFakeTimers({ now: new Date('2026-12-17T08:01:00Z') });
+        const undone = undoable({ undone: { restored: 3, kept: 2, refused: 0 } });
+        const { rerender, container } = render(drawn(undoable({})));
+        expect(screen.getByRole('button', { name: 'Unapprove' })).toBeTruthy();
+        rerender(drawn(undone));
+        expect(screen.getByRole('button', { name: 'Ran Approve, 3 of 5 undone' })).toBeTruthy();
+        expect(container.querySelector('.lucide-undo-2')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Unapprove' })).toBeNull();
+        expect(screen.getByRole('link', { name: 'Open the list' }), "the toast's other action stays").toBeTruthy();
+        rerender(drawn(undone));
+        expect(announce.mock.calls).toEqual([['Ran Approve, 3 of 5 undone']]);
+        cleanup();
+        announce.mockClear();
+        render(drawn(undoable({ undone: { restored: 0, kept: 1, refused: 0 } })));
+        const line = screen.getByRole('button', { name: 'Ran Approve, nothing undone' });
+        expect(line.querySelector('.lucide-check')).toBeTruthy();
+        expect(announce).not.toHaveBeenCalled();
+        vi.useRealTimers();
+    });
+
+    it('stops offering its Undo on an open page as its time passes', () => {
+        vi.useFakeTimers({ now: new Date('2026-12-17T08:09:00Z') });
+        render(drawn(undoable({})));
+        expect(screen.getByRole('button', { name: 'Unapprove' })).toBeTruthy();
+        act(() => vi.advanceTimersByTime(60_000));
+        expect(screen.queryByRole('button', { name: 'Unapprove' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Ran Approve' })).toBeTruthy();
+        vi.useRealTimers();
     });
 });
 

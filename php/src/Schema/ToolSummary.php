@@ -11,5 +11,7 @@ final readonly class ToolSummary extends WireObject implements ToolOutput
         public string $summary,
         public Notification|Absent $notification = Absent::Property,
         public array|Absent $records = Absent::Property,
+        public ToolUndo|Absent $undo = Absent::Property,
+        public UndoneRun|Absent $undone = Absent::Property,
     ) {}
 }

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{IconNodes, Notification};
+use crate::{IconNodes, Notification, UndoneRun};
 
 /// The flash data a page receives after a redirect, by key.
 #[serde_with::skip_serializing_none]
@@ -25,6 +25,20 @@ pub struct Flash {
     /// The recovery codes that setting app authentication up, or replacing the codes, just made,
     /// which the page shows this once.
     pub recovery_codes: Option<Vec<String>>,
+    /// The assistant's call whose run the request undid, which the open conversation marks.
+    pub undone: Option<UndoneCall>,
+}
+
+/// A call of the assistant whose run the user undid.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoneCall {
+    /// The conversation that the call belongs to.
+    pub conversation_id: String,
+    /// The call, as its message names it.
+    pub tool_call_id: String,
+    /// What the undo did with the records of the call's run.
+    pub undone: UndoneRun,
 }
 
 /// A save that another user's save overtook: nothing was written, and the form merges the current

@@ -1,7 +1,7 @@
 {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "title": "Halogen contract v1, flash",
-    "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option and recovery codes.",
+    "description": "What a request flashes to the page it leads to: toasts, a save's conflict, a URL to open, a select's option, recovery codes and an undone call of the assistant.",
     "$defs": {
         "Conflict": {
             "description": "A save that another user's save overtook: nothing was written, and the form merges the current\nvalues of the record, or of the page, field by field.",
@@ -55,8 +55,35 @@
                         "$ref": "./schema.schema.json#/$defs/Notification"
                     },
                     "type": "array"
+                },
+                "undone": {
+                    "$ref": "#/$defs/UndoneCall",
+                    "description": "The assistant's call whose run the request undid, which the open conversation marks."
                 }
             },
+            "type": "object",
+            "additionalProperties": false
+        },
+        "UndoneCall": {
+            "description": "A call of the assistant whose run the user undid.",
+            "properties": {
+                "conversationId": {
+                    "description": "The conversation that the call belongs to.",
+                    "type": "string"
+                },
+                "toolCallId": {
+                    "description": "The call, as its message names it.",
+                    "type": "string"
+                },
+                "undone": {
+                    "$ref": "./assistant.schema.json#/$defs/UndoneRun"
+                }
+            },
+            "required": [
+                "conversationId",
+                "toolCallId",
+                "undone"
+            ],
             "type": "object",
             "additionalProperties": false
         }

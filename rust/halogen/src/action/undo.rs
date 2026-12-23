@@ -7,22 +7,27 @@ use laravel::cache;
 use laravel::context::{self, Context};
 use laravel::event::{Event, listener};
 use laravel::prelude::*;
+use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::action::builtin_label_key;
+use crate::assistant::undone::{self, UndoOrigin};
 use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
 use crate::export::owner;
 use crate::form::format_states;
 use crate::i18n;
 use crate::panel::AnyPanel;
 use crate::resource::{Update, Write, WriteKind, key_segment};
-use crate::schema::{BuiltinActionName, Status};
+use crate::schema::{BuiltinActionName, Status, ToolUndo, UndoneRun};
 use crate::table::option_text;
 use crate::{Notification, NotificationAction, PanelUser, Resource};
 
 // For a toast that never told the server it closed.
 const LIFETIME_MINUTES: i64 = 10;
+
+// The parameter of a reversing action's address that names its `PendingReversal`.
+const UNDOES: &str = "undoes";
 
 const COLLECTING: &str = "halogen.undo.collecting";
 
@@ -54,6 +59,20 @@ pub(crate) struct PendingUndo {
     // In seconds since the epoch. An undo that 0.5.0 offered has none.
     #[serde(default)]
     expires_at: i64,
+    // The assistant's call that offered it.
+    #[serde(default)]
+    pub(crate) origin: Option<UndoOrigin>,
+}
+
+// The undo of a run that names the action which reverses it, for the assistant's call alone: the action runs at its own
+// address, and this says which call its run undoes.
+#[derive(Serialize, Deserialize)]
+struct PendingReversal {
+    owner: String,
+    resource: String,
+    key: String,
+    action: String,
+    origin: UndoOrigin,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -151,13 +170,65 @@ pub(crate) async fn offer_own<U: PanelUser>(
     forget();
     let url = panel.url(&format!("{path}/{}", key_segment(key)));
     let offered = resource.actions().undo_offer(user, key, &url, undo).await?;
+    let Some(action) = offered else {
+        return Ok(None);
+    };
     // The renderer can't word a built-in action there as it words the action's own trigger.
-    Ok(
-        offered.map(|action| match builtin_label_key(undo, &action.label_text()) {
-            Some(label) => action.label(panel.trans(label, &[])),
-            None => action,
-        }),
-    )
+    let action = match builtin_label_key(undo, &action.label_text()) {
+        Some(label) => action.label(panel.trans(label, &[])),
+        None => action,
+    };
+    let Some(origin) = UndoOrigin::current() else {
+        return Ok(Some(action));
+    };
+    let id = laravel::str::ulid().to_string();
+    let pending = PendingReversal {
+        owner: owner(user),
+        resource: resource.identity().slug().to_owned(),
+        key: key.to_owned(),
+        action: action.name().to_owned(),
+        origin,
+    };
+    cache::put(&reversal_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
+    Ok(Some(action.run_query(&format!("{UNDOES}={id}"))))
+}
+
+// Marks the assistant's call that the run of `action` on `key` undid, which the run's address names. The run stays
+// whatever becomes of the mark.
+pub(crate) async fn reversed<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    (slug, key, action): (&str, &str, &str),
+    query: Option<&str>,
+) {
+    let Some(id) = form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+        .find(|(name, _)| name == UNDOES)
+        .map(|(_, id)| reversal_key(&id))
+    else {
+        return;
+    };
+    let marked = async {
+        let pending = cache::get::<PendingReversal>(&id).await?.filter(|pending| {
+            (&*pending.owner, &*pending.resource, &*pending.key, &*pending.action) == (&*owner(user), slug, key, action)
+        });
+        let Some(PendingReversal { origin, .. }) = pending else {
+            return Ok(());
+        };
+        let undone = UndoneRun {
+            restored: 1,
+            ..UndoneRun::default()
+        };
+        undone::marking(Some(&origin), async {
+            if cache::forget(&id).await? && undone::mark(panel, user, &origin, undone).await? {
+                undone::flash(&origin, undone)?;
+            }
+            Ok(())
+        })
+        .await
+    };
+    if let Err(error) = marked.await {
+        laravel::report(error);
+    }
 }
 
 pub(crate) async fn offer<U: PanelUser>(
@@ -216,6 +287,7 @@ pub(crate) async fn offer<U: PanelUser>(
         records,
         restores: Vec::new(),
         expires_at: expires_at(),
+        origin: UndoOrigin::current(),
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
     let url = panel.url(&format!("/{slug}/undo/{id}"));
@@ -246,6 +318,7 @@ pub(crate) async fn offer_restore<U: PanelUser>(
         records: Vec::new(),
         restores,
         expires_at: expires_at(),
+        origin: UndoOrigin::current(),
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
     let url = panel.url(&format!("/{slug}/undo/{id}"));
@@ -272,17 +345,19 @@ pub(crate) async fn offer_bulk<U: PanelUser>(
     })
 }
 
-pub(crate) async fn take<U: PanelUser>(user: &U, slug: &str, id: &str) -> laravel::Result<PendingUndo> {
-    let key = cache_key(id);
-    // Of undos at the same time, only the one whose delete removes the entry goes on.
-    let pending = cache::get::<PendingUndo>(&key)
+pub(crate) async fn pending<U: PanelUser>(user: &U, slug: &str, id: &str) -> laravel::Result<PendingUndo> {
+    cache::get::<PendingUndo>(&cache_key(id))
         .await?
         .filter(|pending| pending.owner == owner(user) && pending.resource == slug)
-        .ok_or_else(|| laravel::abort(404))?;
-    if !cache::forget(&key).await? {
+        .ok_or_else(|| laravel::abort(404))
+}
+
+// Of undos at the same time, only the one whose delete removes the entry goes on.
+pub(crate) async fn claim(id: &str) -> laravel::Result<()> {
+    if !cache::forget(&cache_key(id)).await? {
         return Err(laravel::abort(404));
     }
-    Ok(pending)
+    Ok(())
 }
 
 // After an undo that a rollback left without effect, until the time that the offer had at first. Whether it may run
@@ -297,6 +372,14 @@ pub(crate) async fn give_back(id: &str, pending: &PendingUndo) -> laravel::Resul
 
 fn expires_at() -> i64 {
     laravel::now().timestamp().as_second() + LIFETIME_MINUTES * 60
+}
+
+// `action` of a toast as the undo of a run, offered now.
+pub(crate) fn offered(action: &NotificationAction) -> laravel::Result<ToolUndo> {
+    Ok(ToolUndo {
+        action: action.name().to_owned(),
+        expires_at: Timestamp::from_second(expires_at())?.to_string(),
+    })
 }
 
 // A record that changed since keeps its values, unless the resource checks no versions.
@@ -338,6 +421,14 @@ pub(crate) async fn restore<U: PanelUser>(
 }
 
 impl Undone {
+    pub(crate) fn run(&self) -> UndoneRun {
+        UndoneRun {
+            restored: self.restored as u64,
+            kept: self.kept as u64,
+            refused: self.refused as u64,
+        }
+    }
+
     pub(crate) fn toast<U: PanelUser>(self, panel: &AnyPanel<U>, schema: &crate::schema::Resource) -> Notification {
         let status = self.status();
         if (self.restored, self.kept + self.refused) == (1, 0) {
@@ -395,6 +486,10 @@ fn version_left(versions: &[Left], write: &Written) -> Option<Value> {
 
 fn cache_key(id: &str) -> String {
     format!("halogen.undo:{id}")
+}
+
+fn reversal_key(id: &str) -> String {
+    format!("halogen.undo.reversal:{id}")
 }
 
 #[cfg(test)]

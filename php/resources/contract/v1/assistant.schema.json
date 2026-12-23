@@ -1261,10 +1261,64 @@
                 "summary": {
                     "description": "The line, such as `Read 12 posts`.",
                     "type": "string"
+                },
+                "undo": {
+                    "$ref": "#/$defs/ToolUndo",
+                    "description": "Which of the toast's actions undoes the run, and until when. A stored message has neither once the run was undone or the time passed."
+                },
+                "undone": {
+                    "$ref": "#/$defs/UndoneRun",
+                    "description": "What the user's undo of the run did, in a stored message. A stream leaves it out."
                 }
             },
             "required": [
                 "summary"
+            ],
+            "type": "object"
+        },
+        "ToolUndo": {
+            "additionalProperties": false,
+            "description": "The undo that a run offers.",
+            "properties": {
+                "action": {
+                    "description": "The name of the action among the toast's.",
+                    "type": "string"
+                },
+                "expiresAt": {
+                    "description": "When the undo ends, in RFC 3339. A client stops offering it then.",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "action",
+                "expiresAt"
+            ],
+            "type": "object"
+        },
+        "UndoneRun": {
+            "additionalProperties": false,
+            "description": "What an undo did with the records of a run.",
+            "properties": {
+                "kept": {
+                    "description": "The records that changed since the run, which keep their values.",
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "refused": {
+                    "description": "The records that are gone, or that the user may no longer change.",
+                    "minimum": 0,
+                    "type": "integer"
+                },
+                "restored": {
+                    "description": "The records that it put back.",
+                    "minimum": 0,
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "restored",
+                "kept",
+                "refused"
             ],
             "type": "object"
         },
