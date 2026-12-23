@@ -9,7 +9,8 @@ cd "$(dirname "$0")/.."
 
 export FORGE="$PWD" FPM_PORT="${FPM_PORT:-8111}" FPM_LISTEN="${FPM_LISTEN:-8112}" OCTANE_PORT="${OCTANE_PORT:-8113}"
 export BENCH_FPM="http://127.0.0.1:$FPM_PORT" BENCH_OCTANE="http://127.0.0.1:$OCTANE_PORT"
-export APP_ENV=production APP_DEBUG=false APP_NAME='The Forge' APP_URL="$BENCH_FPM"
+# Passkeys take https or localhost.
+export APP_ENV=production APP_DEBUG=false APP_NAME='The Forge' APP_URL="http://localhost:$FPM_PORT"
 export APP_KEY=base64:ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=
 export CACHE_STORE=file SESSION_DRIVER=file QUEUE_CONNECTION=database MAIL_MAILER=array BROADCAST_CONNECTION=log
 

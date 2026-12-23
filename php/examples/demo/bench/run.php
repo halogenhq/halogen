@@ -19,6 +19,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use PragmaRX\Google2FA\Google2FA;
 
 require __DIR__.'/../vendor/autoload.php';
 (require __DIR__.'/../bootstrap/app.php')->make(Kernel::class)->bootstrap();
@@ -50,7 +51,7 @@ final class Browser
     /** Where the last answer sends the browser. */
     public string $location = '';
 
-    public function __construct(private readonly string $server, string $email)
+    public function __construct(private readonly string $server, User $user)
     {
         $this->curl = curl_init();
         curl_setopt_array($this->curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEFILE => '', CURLOPT_HEADERFUNCTION => function ($curl, string $line): int {
@@ -65,7 +66,12 @@ final class Browser
 
             return strlen($line);
         }]);
-        $this->send('POST', '/admin/login', body: ['email' => $email, 'password' => 'password']);
+        $this->send('POST', '/admin/login', body: ['email' => $user->email, 'password' => 'password']);
+        if (str_ends_with($this->location, '/challenge')) {
+            // A code passes once, and this user logs in to each server.
+            User::query()->whereKey($user->id)->update(['app_authentication_last_step' => null]);
+            $this->send('POST', '/admin/multi-factor-authentication/challenge', body: ['provider' => 'app', 'code' => (new Google2FA)->getCurrentOtp((string) $user->app_authentication_secret)]);
+        }
         $this->version = $this->page('/admin/forge')['version'];
     }
 
@@ -129,7 +135,7 @@ final class Suite
     public function run(): void
     {
         foreach ($this->servers as $name => $address) {
-            [$admin, $moderator] = array_map(fn (Role $role): Browser => new Browser($address, User::query()->where('role', $role)->oldest('id')->firstOrFail()->email), [Role::Admin, Role::Moderator]);
+            [$admin, $moderator] = array_map(fn (Role $role): Browser => new Browser($address, User::query()->where('role', $role)->oldest('id')->firstOrFail()), [Role::Admin, Role::Moderator]);
             $this->subscribers($name, $moderator);
             $this->posts($name, $admin);
             $this->visit($name, 'comments: list', $moderator, '/admin/forge/comments');
