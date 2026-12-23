@@ -254,7 +254,7 @@ These depend on what the resource offers:
 | Export | `export` | `Export` | `export` | Users who may list may export. They always need the list. |
 | Import | `import` | `Import` | `import` | Users who may create may import. If it only updates, users who may list may. |
 | Sharing views | `share_views` | `ShareViews` |  | Nobody. |
-| Writing | `discuss` | `Discuss` |  | Users who may read may write. |
-| Moderating | `moderate_discussion` | `ModerateDiscussion` |  | Nobody. |
+| Writing | `discuss` | `Discuss` | `discuss` | Users who may read may write. |
+| Moderating | `moderate_discussion` | `ModerateDiscussion` | `moderateDiscussion` | Nobody. |
 | AI access | `revoke_ai_access` | `RevokeAIAccess` |  | Nobody. |
 | Guests | `view_any`, `view` | `GuestViewAny`, `GuestView` |  | Guests see nothing. |
