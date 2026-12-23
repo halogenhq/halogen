@@ -85,6 +85,6 @@ it('keeps old posts on a shelf that creates none', function () {
     get('/admin/forge/archived-posts')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('canCreate', false)
         ->where('records.data', fn (Collection $posts): bool => $posts->isNotEmpty() && Post::query()->whereKey($posts->pluck('id'))->where('published_at', '>=', now()->subDays(90))->doesntExist()));
-    get('/admin/forge/archived-posts/create')->assertForbidden();
-    post('/admin/forge/archived-posts', ['title' => 'New'])->assertForbidden();
+    get('/admin/forge/archived-posts/create')->assertNotFound();
+    post('/admin/forge/archived-posts', ['title' => 'New'])->assertNotFound();
 });
