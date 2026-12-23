@@ -9,6 +9,8 @@ use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
 use Halogen\Console\ComponentMakeCommand;
 use Halogen\Console\DashboardMakeCommand;
+use Halogen\Console\ExporterMakeCommand;
+use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\PageMakeCommand;
 use Halogen\Console\PruneCommand;
@@ -42,7 +44,7 @@ final class HalogenServiceProvider extends ServiceProvider
         // A field trims its own text, unless it says otherwise.
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
             $this->publishesMigrations([dirname(__DIR__).'/database/migrations' => $this->app->databasePath('migrations')], 'halogen-migrations');
         }
