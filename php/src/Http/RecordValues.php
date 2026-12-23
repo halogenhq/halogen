@@ -52,7 +52,7 @@ final readonly class RecordValues
     {
         $values = $resource->mutateBeforeFill($record, $this->attributes($record, $this->names($fields)));
 
-        return $this->record($resource, $record, [...$this->hydrate($fields, $values), 'version' => RecordVersion::of($resource, $record)]);
+        return $this->record($resource, $record, [...$this->encode($fields, $this->hydrate($record, $fields, $values)), 'version' => RecordVersion::of($resource, $record)]);
     }
 
     /**
@@ -61,7 +61,16 @@ final readonly class RecordValues
      */
     public function fields(Model $record, array $fields): array
     {
-        return $this->hydrate($fields, $this->attributes($record, $this->names($fields)));
+        return $this->hydrate($record, $fields, $this->attributes($record, $this->names($fields)));
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    public function encoded(Model $record, array $fields): array
+    {
+        return $this->encode($fields, $this->fields($record, $fields));
     }
 
     /**
@@ -124,16 +133,32 @@ final readonly class RecordValues
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
-    private function hydrate(array $fields, array $values): array
+    private function hydrate(Model $record, array $fields, array $values): array
     {
         $hydrated = [];
         foreach ($fields as $field) {
             if (! $field->isWriteOnly() && array_key_exists($field->name(), $values)) {
-                $hydrated[$field->name()] = $field->hydrate($values[$field->name()]);
+                $hydrated[$field->name()] = $field->hydrate($values[$field->name()], $record);
             }
         }
 
         return $hydrated;
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function encode(array $fields, array $values): array
+    {
+        foreach ($fields as $field) {
+            if (array_key_exists($field->name(), $values)) {
+                $values[$field->name()] = $field->encode($values[$field->name()]);
+            }
+        }
+
+        return $values;
     }
 
     /** @param RelatedColumn<*, mixed> $column */

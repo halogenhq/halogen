@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Carbon\CarbonInterface;
+use Carbon\WeekDay;
 use Closure;
 use DateTimeInterface;
 use DateTimeZone;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Http\Catalog;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\DateTimePicker as Schema;
@@ -21,13 +24,25 @@ use Illuminate\Translation\PotentiallyTranslatedString;
 /** Picks a date and a time, which the browser sends in UTC, or a date alone where the model casts the column to `date`. */
 final class DateTimePicker extends Field
 {
+    use StepsMinutes;
+
     private const string WIRE = 'Y-m-d\TH:i:s\Z';
+
+    private const string WALL = 'Y-m-d\TH:i:s';
 
     private bool $hasTime = true;
 
-    private bool $hasSeconds = true;
+    private bool $hasTimezone = true;
 
-    private ?DateTimeInterface $start = null;
+    private ?WeekDay $firstDayOfWeek = null;
+
+    /** @var list<string> */
+    private array $disabledDates = [];
+
+    // The other end of a range.
+    private ?self $start = null;
+
+    private ?self $end = null;
 
     private ?string $timezone = null;
 
@@ -48,9 +63,7 @@ final class DateTimePicker extends Field
     /** What the create page starts with. */
     public function default(DateTimeInterface $value): self
     {
-        $this->start = $value;
-
-        return $this;
+        return $this->setDefault($value);
     }
 
     public function withoutTime(): self
@@ -60,17 +73,34 @@ final class DateTimePicker extends Field
         return $this;
     }
 
-    public function withoutSeconds(): self
-    {
-        $this->hasSeconds = false;
-
-        return $this;
-    }
-
     /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
     public function timezone(string $timezone): self
     {
         $this->timezone = $timezone;
+
+        return $this;
+    }
+
+    /** Picks the time that a clock on the wall shows, which no time zone shifts. The column holds its digits as they are. */
+    public function withoutTimezone(): self
+    {
+        $this->hasTimezone = false;
+
+        return $this;
+    }
+
+    /** The day that the calendar's weeks start on, which is the page's locale's unless set. */
+    public function firstDayOfWeek(WeekDay $day): self
+    {
+        $this->firstDayOfWeek = $day;
+
+        return $this;
+    }
+
+    /** The dates that the user can't pick, in the picker's time zone. */
+    public function disabledDates(DateTimeInterface ...$dates): self
+    {
+        $this->disabledDates = [...$this->disabledDates, ...array_map(fn (DateTimeInterface $date): string => $date->format('Y-m-d'), array_values($dates))];
 
         return $this;
     }
@@ -116,48 +146,81 @@ final class DateTimePicker extends Field
             $this->base(),
             // A suffix icon takes 1rem beside the calendar's button.
             inputWidth: $this->suffixIcon === null ? '10rem' : '11rem',
+            disabledDates: $this->disabledDates ?: Absent::Property,
+            firstDayOfWeek: $this->firstDayOfWeek->value ?? Absent::Property,
             maxDate: $this->maxDate ?? Absent::Property,
             minDate: $this->minDate ?? Absent::Property,
+            minutesStep: $this->minutesStep ?? Absent::Property,
+            native: $this->isNative ?: Absent::Property,
             prefixIcon: $this->prefixIcon ?? Absent::Property,
             suffixIcon: $this->suffixIcon ?? Absent::Property,
             timezone: $this->timezone ?? Absent::Property,
-            withoutSeconds: $this->hasSeconds || ! $this->picksTime() ? Absent::Property : true,
+            withoutSeconds: $this->picksTime() && (! $this->hasSeconds || $this->minutesStep !== null) ?: Absent::Property,
             withoutTime: $this->picksTime() ? Absent::Property : true,
+            withoutTimezone: $this->hasTimezone ? Absent::Property : true,
         );
     }
 
     public function rules(): array
     {
         return [
-            $this->picksTime() ? 'date_format:Y-m-d\TH:i:s\Z,Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:sP' : 'date_format:Y-m-d',
-            ...($this->minDate === null ? [] : [$this->bound($this->minDate, fn (string $day, string $bound): bool => $day >= $bound, 'validation.after_or_equal')]),
-            ...($this->maxDate === null ? [] : [$this->bound($this->maxDate, fn (string $day, string $bound): bool => $day <= $bound, 'validation.before_or_equal')]),
+            match (true) {
+                ! $this->picksTime() => 'date_format:Y-m-d',
+                ! $this->hasTimezone => 'date_format:Y-m-d\TH:i:s,Y-m-d\TH:i',
+                default => 'date_format:Y-m-d\TH:i:s\Z,Y-m-d\TH:i:s.v\Z,Y-m-d\TH:i:sP',
+            },
+            function (string $attribute, mixed $value, Closure $fail): void {
+                /** @var Closure(string): PotentiallyTranslatedString $fail */
+                assert(is_string($value));
+                $moment = $this->shown($value);
+                $day = $moment->format('Y-m-d');
+                match (true) {
+                    $this->minDate !== null && $day < $this->minDate => $fail('validation.after_or_equal')->translate(['date' => $this->minDate]),
+                    $this->maxDate !== null && $day > $this->maxDate => $fail('validation.before_or_equal')->translate(['date' => $this->maxDate]),
+                    in_array($day, $this->disabledDates, true) => $fail(Catalog::current()->message('validation.date_pickable', ['date' => $day])),
+                    default => ($refusal = $this->picksTime() ? $this->stepRefusal($moment) : null) === null ? null : $fail($refusal),
+                };
+            },
         ];
     }
 
-    public function defaults(): array
+    public function rulesBeside(array $sent, array $stored): array
     {
-        return match (true) {
-            $this->start === null => [],
-            // A date alone has no time zone to shift it to.
-            $this->isDay() => [$this->name() => $this->start->format('Y-m-d')],
-            default => [$this->name() => $this->hydrate($this->start->format(DATE_ATOM))],
-        };
+        $other = $this->start ?? $this->end;
+        if ($other === null) {
+            return [];
+        }
+        $value = ($sent + $stored)[$other->name()] ?? null;
+        // The end words a range that runs backwards, unless this write leaves it as it is.
+        $compares = $this->start !== null || ! array_key_exists($other->name(), $sent);
+
+        return [
+            ...(blank($value) ? [] : [new RequiredWith($other->attribute())]),
+            ...(is_string($value) && $value !== '' && $compares ? [$this->startsBefore($other, $value)] : []),
+        ];
     }
 
-    public function hydrate(mixed $value): mixed
+    public function hydrate(mixed $value, Model $record): mixed
     {
-        return is_string($value) && ! $this->isDay()
-            ? Date::parse($value)->utc()->format($this->picksTime() ? self::WIRE : 'Y-m-d')
-            : $value;
+        return is_string($value) && ! $this->isDay() ? $this->onWire(Date::parse($value)) : $value;
     }
 
     public function dehydrate(mixed $value): mixed
     {
+        if (! is_string($value) || $this->isDay()) {
+            return $value;
+        }
+        $timezone = config()->string('app.timezone');
+
         // Eloquent stores a time as its digits, which it reads back in the application's time zone.
-        return is_string($value) && ! $this->isDay()
-            ? Date::parse($value, 'UTC')->setTimezone(config()->string('app.timezone'))
-            : $value;
+        return $this->hasTimezone ? Date::parse($value, 'UTC')->setTimezone($timezone) : Date::parse($value, $timezone);
+    }
+
+    /** @internal */
+    public function to(self $end): void
+    {
+        $this->end = $end;
+        $end->start = $this;
     }
 
     public function problems(): array
@@ -166,7 +229,22 @@ final class DateTimePicker extends Field
             "needs a date from the model: cast it to 'datetime' or 'date'." => ! ModelCast::isDate($this->cast()),
             "has the time zone [{$this->timezone}], which isn't in the IANA database." => $this->timezone !== null && ! in_array($this->timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true),
             'picks a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && ! $this->picksTime(),
+            'picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.' => $this->timezone !== null && $this->picksTime() && ! $this->hasTimezone,
+            'picks a date alone, which has no minutes and no time zone: drop `minutesStep()` and `withoutTimezone()`.' => ! $this->picksTime() && ($this->minutesStep !== null || ! $this->hasTimezone),
+            'ends a range that starts with another kind of moment: give both columns one cast.' => $this->start !== null && $this->start->isDay() !== $this->isDay(),
+            ...array_fill_keys($this->stepProblems(), true),
         ]));
+    }
+
+    protected function toDefault(mixed $value): mixed
+    {
+        return match (true) {
+            ! $value instanceof DateTimeInterface => $value,
+            // A date alone has no time zone to shift it to.
+            $this->isDay() => $value->format('Y-m-d'),
+            ! $this->hasTimezone => $value->format(self::WALL),
+            default => $this->onWire(Date::instance($value)),
+        };
     }
 
     private function picksTime(): bool
@@ -179,20 +257,35 @@ final class DateTimePicker extends Field
         return ModelCast::isDay($this->cast());
     }
 
-    /**
-     * @param  Closure(string, string): bool  $holds
-     * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
-     */
-    private function bound(string $bound, Closure $holds, string $message): Closure
+    private function onWire(CarbonInterface $moment): string
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($bound, $holds, $message): void {
+        return match (true) {
+            ! $this->hasTime => $moment->utc()->format('Y-m-d'),
+            ! $this->hasTimezone => $moment->setTimezone(config()->string('app.timezone'))->format(self::WALL),
+            default => $moment->utc()->format(self::WIRE),
+        };
+    }
+
+    /** The browser's value as the picker shows it. */
+    private function shown(string $value): CarbonInterface
+    {
+        $moment = Date::parse($value, 'UTC');
+
+        return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? config()->string('app.timezone')) : $moment;
+    }
+
+    /** @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void */
+    private function startsBefore(self $other, string $value): Closure
+    {
+        return function (string $attribute, mixed $own, Closure $fail) use ($other, $value): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
-            assert(is_string($value));
-            $day = $this->picksTime()
-                ? Date::parse($value)->setTimezone($this->timezone ?? config()->string('app.timezone'))->format('Y-m-d')
-                : $value;
-            if (! $holds($day, $bound)) {
-                $fail($message)->translate(['date' => $bound]);
+            assert(is_string($own));
+            if (strtotime($value) === false) {
+                return;
+            }
+            [$start, $end] = $this->start === null ? [$own, $value] : [$value, $own];
+            if (Date::parse($end, 'UTC')->lessThan(Date::parse($start, 'UTC'))) {
+                $fail($this->start === null ? 'validation.before_or_equal' : 'validation.after_or_equal')->translate(['date' => $other->attribute()]);
             }
         };
     }

@@ -4,17 +4,30 @@ declare(strict_types=1);
 
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\CheckboxList;
+use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
+use Halogen\Form\IconPicker;
+use Halogen\Form\OneTimeCodeInput;
+use Halogen\Form\PhoneInput;
+use Halogen\Form\Radio;
+use Halogen\Form\Select;
+use Halogen\Form\Slider;
+use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
+use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
+use Halogen\Form\ToggleButtons;
 use Halogen\InvalidDeclarations;
 use Halogen\Resource;
+use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Models\Comment;
+use Halogen\Tests\Fixtures\Models\Meetup;
 use Halogen\Tests\Fixtures\Models\Member;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
@@ -180,6 +193,71 @@ it('reports what a field asks for that its column cannot give', function () {
         'form(): Toggle [agreed] asks for both on and off: keep `accepted()` or `declined()`.',
         "form(): DateTimePicker [joined_at] has the time zone [Mars/Olympus], which isn't in the IANA database.",
         'form(): DateTimePicker [born_on] picks a date alone, which no time zone shifts: drop `timezone()`.',
+    ]);
+});
+
+it('reports options, bounds and standards that a field cannot keep', function () {
+    $meetups = new /** @extends Halogen\Resource<Meetup> */ class extends Resource
+    {
+        protected string $model = Meetup::class;
+
+        public function form(Columns $meetup): Form
+        {
+            return Form::make([
+                Select::make($meetup->format)->options(['online' => 'Online', 'hybrid' => 'Hybrid']),
+                Select::make($meetup->time_zone)->options([]),
+                Select::make($meetup->topics)->options(['rust' => 'Rust'])->default('rust', 'go'),
+                Select::country($meetup->country)->options(['VN' => 'Vietnam'])->nullable(),
+                Select::make($meetup->seats)->options(['many' => 'Many'])->minItems(1),
+                CheckboxList::make($meetup->rooms)->options([1 => 'First floor'])->descriptions([2 => 'Upstairs'])->disabledOptions(3),
+                Radio::make($meetup->noise),
+                ToggleButtons::make($meetup->languages)->multiple()->options(['en' => 'English'])->hiddenButtonLabels(),
+                TagsInput::make($meetup->tags),
+                TagsInput::separated($meetup->keywords, ' ')->nullable(),
+                TagsInput::separated($meetup->serial, ','),
+                ColorPicker::make($meetup->color)->nullable()->swatches('red'),
+                ColorPicker::make($meetup->tint)->nullable(),
+                IconPicker::make($meetup->icon)->only(Icon::Mic)->default(Icon::Bell),
+                Slider::range($meetup->ages)->nullable()->minValue(10)->maxValue(10),
+                OneTimeCodeInput::make($meetup->door_code)->nullable()->length(0),
+                PhoneInput::make($meetup->phone)->nullable()->only('VN', 'XX')->defaultCountry('SG'),
+                TimePicker::make($meetup->opens_at)->minTime('7:00')->minutesStep(60),
+                DateTimePicker::make($meetup->party_at)->withoutTimezone()->timezone('Asia/Tokyo'),
+                TextInput::make($meetup->id)->mask('99')->money('XXX'),
+            ]);
+        }
+
+        public function table(Columns $meetup): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ') + 8), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$meetups]))))->toBe([
+        "Select [format] offers [hybrid], which the model's cast can't hold.",
+        'Select [time_zone] offers nothing: call `options()`.',
+        'Select [topics] takes text or a number, and the column holds JSON.',
+        'Select [country] offers the codes of a standard: name those that it offers with `only()`, and drop `options()`, `optionGroups()` and what disables one.',
+        "Select [seats] offers [many], which the model's cast can't hold.",
+        'Select [seats] counts or moves the values that it chooses, and it chooses one: call `multiple()`.',
+        "CheckboxList [rooms] disables [3], which it doesn't offer.",
+        "CheckboxList [rooms] has `descriptions()` for [2], which it doesn't offer.",
+        'Radio [noise] offers nothing: call `options()`.',
+        'ToggleButtons [languages] hides the labels of its buttons, which then need `icons()` and `tooltips()` for every option.',
+        'TagsInput [keywords] separates its tags with nothing but space, which a tag may hold.',
+        "ColorPicker [color] offers [red], which isn't a color in hex.",
+        'ColorPicker [tint] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
+        "IconPicker [icon] starts with [bell], which it doesn't offer.",
+        'Slider [ages] slides from 10 to 10, which leaves it no room.',
+        'OneTimeCodeInput [door_code] has 0 digits: take from 1 to 255.',
+        "PhoneInput [phone] names [XX], which isn't the ISO 3166-1 code of a country with phone numbers.",
+        'PhoneInput [phone] defaults to [SG], which `only()` leaves out.',
+        "TimePicker [opens_at] has the time [7:00], which isn't one of day, such as `07:00`.",
+        'TimePicker [opens_at] steps by 60 minutes: take from 1 to 59.',
+        'DateTimePicker [party_at] picks a time that no time zone shifts: drop `timezone()` or `withoutTimezone()`.',
+        "TextInput [id] is a number, which `mask()` can't shape: use `moneyMask()`.",
+        "TextInput [id] has the currency [XXX], which isn't an ISO 4217 code.",
+        'TextInput [id] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
     ]);
 });
 

@@ -18,6 +18,7 @@
         "nesbot/carbon": "^3.8.4"
     },
     "require-dev": {
+        "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "larastan/larastan": "3.16.0",
         "laravel/pint": "1.32.4",
         "opis/json-schema": "^2.6.3",
@@ -28,6 +29,7 @@
         "phpstan/phpstan": "2.4.0"
     },
     "suggest": {
+        "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6)."
     },
     "autoload": {

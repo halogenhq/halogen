@@ -60,6 +60,7 @@ final readonly class RecordForm
         if ($record === null) {
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
+        $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->clean($value), $sent, array_keys($sent)));
         $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored));
         if ($states->unsettled !== []) {
             throw ValidationException::withMessages(Arr::mapWithKeys($states->unsettled, fn (string $name): array => [
@@ -78,7 +79,8 @@ final readonly class RecordForm
                 ...($keepsValue ? ['sometimes'] : []),
                 $isRequired ? 'required' : 'nullable',
                 ...$field->rules(),
-                ...($field instanceof Select ? [$this->related->rule($field, $record)] : []),
+                ...$field->rulesBeside($sent, $stored),
+                ...($field instanceof Select && $field->isRelationship() ? [$this->related->rule($field, $record)] : []),
                 ...($field->isUnique ? [$this->unique($resource, $name, $record)] : []),
             ];
         }
@@ -88,7 +90,8 @@ final readonly class RecordForm
         $values = [];
         foreach ($validated as $name => $value) {
             $field = $fields[$name];
-            $isBlank = $value === null || $value === '';
+            // Laravel's validator runs no rule on a text of spaces alone.
+            $isBlank = $value === null || is_string($value) && trim($value) === '';
             if (! $isBlank || ! $field->isWriteOnly()) {
                 $values[$name] = $isBlank ? $field->blank() : $field->dehydrate($value);
             }
@@ -115,7 +118,7 @@ final readonly class RecordForm
     {
         $labels = [];
         foreach ($fields as $field) {
-            if ($field instanceof Select && $record !== null) {
+            if ($field instanceof Select && $field->isRelationship() && $record !== null) {
                 $labels[$field->name()] = $this->related->title($field, $record);
             }
         }

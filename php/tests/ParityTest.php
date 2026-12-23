@@ -8,6 +8,7 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
+use Halogen\Schema\PhoneFormat;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
@@ -58,6 +59,12 @@ it('builds the forms of the corpus', function (string $file) {
     expect(driftFrom($file, 'form', $forms))->toBe([]);
 })->with(array_keys(Declarations::forms()));
 
+it('builds the forms of a file whose other cases wait', function (string $file) {
+    foreach (Declarations::partialForms()[$file] as $case => $form) {
+        expect(Corpus::differences(Corpus::cases($file)[$case]['form'], Corpus::form($form)))->toBe([]);
+    }
+})->with(array_keys(Declarations::partialForms()));
+
 it('builds the lists of the corpus', function (string $file) {
     $resources = array_map(function ($resource) {
         $schema = Corpus::decode((new ResourceSchema)->of($resource, [], $resource->resolveTable()->columns));
@@ -68,6 +75,23 @@ it('builds the lists of the corpus', function (string $file) {
 
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
 })->with(array_keys(Declarations::resources()));
+
+it('names a code and calls a phone number in a text column', function () {
+    $post = new Columns(Post::class);
+    $columns = [
+        ['codes', 1, 1, TextColumn::make($post->category)->label('Country')->countryName()],
+        ['codes', 1, 2, TextColumn::make($post->slug)->label('Time zone')->timeZoneName()],
+        ['codes', 1, 3, TextColumn::make($post->status)->label('Currency')->currencyName()],
+        ['phone-input', 3, 1, TextColumn::make($post->category)->label('Phone')->phone()],
+        ['phone-input', 3, 2, TextColumn::make($post->slug)->label('Desk')->phone(PhoneFormat::National)],
+    ];
+
+    foreach ($columns as [$file, $case, $at, $column]) {
+        $expected = (array) data_get(Corpus::cases($file), "{$case}.resource.table.columns.{$at}");
+        $card = is_string($expected['card'] ?? null) ? CardRole::from($expected['card']) : Absent::Property;
+        expect(Corpus::differences($expected, Corpus::decode($column->toSchema($card))))->toBe([]);
+    }
+});
 
 it('formats a text column as the corpus does', function () {
     $post = new Columns(Post::class);

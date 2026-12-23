@@ -13,13 +13,19 @@ final class Form
     /** @var Map<int>|null */
     private ?Map $columns = null;
 
-    /** @param list<Field> $fields */
-    private function __construct(public readonly array $fields) {}
+    /** @var list<Field> */
+    public readonly array $fields;
 
-    /** @param list<Field> $fields */
-    public static function make(array $fields): self
+    /** @param list<Field|DateRangePicker> $components */
+    private function __construct(private readonly array $components)
     {
-        return new self($fields);
+        $this->fields = array_merge([], ...array_map(self::fieldsOf(...), $components));
+    }
+
+    /** @param list<Field|DateRangePicker> $components */
+    public static function make(array $components): self
+    {
+        return new self($components);
     }
 
     /** @param array<string, int> $columns How many columns by the container's size, as in `['default' => 1, 'md' => 2, 'xl' => 3]`. */
@@ -37,9 +43,18 @@ final class Form
      */
     public function toSchema(array $fields): Schema
     {
+        $names = array_map(fn (Field $field): string => $field->name(), $fields);
+        $seen = array_filter($this->components, fn (Field|DateRangePicker $component): bool => in_array(self::fieldsOf($component)[0]->name(), $names, true));
+
         return new Schema(
             columns: $this->columns ?? new Map($fields === [] ? [] : ['default' => 1, 'md' => 2]),
-            components: array_map(fn (Field $field) => $field->toSchema(), $fields),
+            components: array_map(fn (Field|DateRangePicker $component) => $component->toSchema(), array_values($seen)),
         );
+    }
+
+    /** @return non-empty-list<Field> */
+    private static function fieldsOf(Field|DateRangePicker $component): array
+    {
+        return $component instanceof Field ? [$component] : $component->fields();
     }
 }
