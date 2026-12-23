@@ -29,7 +29,7 @@ describe('RichEditorField', () => {
         expect(screen.getByRole('toolbar', { name: 'Formatting of Body' })).toBeTruthy();
         const bold = screen.getByRole('button', { name: 'Bold' });
         expect(bold.getAttribute('aria-pressed')).toBe('false');
-        expect(bold.classList, "a coarse pointer's target high").toContain('pointer-coarse:h-control');
+        expect(bold.classList, "a coarse pointer's target high").toContain('pointer-coarse:h-11');
         fireEvent.click(screen.getByRole('button', { name: 'Horizontal rule' }));
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<hr>')));
         set('<p>Reset</p>');
@@ -60,7 +60,7 @@ describe('RichEditorField', () => {
         expect(disabled).toMatchObject({ disabled: 'true', readOnly: null, editable: 'false', toolbar: false });
         // Its body has the field's surface, as the other disabled controls do, rather than an inset slab.
         expect(disabled.frame).toContain('bg-transparent!');
-        expect(disabled.frame).not.toContain('bg-inset');
+        expect(disabled.frame).not.toContain('bg-muted');
         expect(disabled.frame).not.toContain('opacity-50');
         // A locked editor is as tall as its text, with no room kept for writing.
         expect([readOnly.minHeight, disabled.minHeight]).toEqual(['', '']);

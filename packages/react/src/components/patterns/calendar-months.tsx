@@ -29,7 +29,7 @@ export function CalendarMonths({ className }: { className?: string }) {
         <div
             data-slot="calendar"
             className={cn('relative w-fit p-2', className)}
-            style={{ '--cell-size': 'var(--control-h-sm)', '--cell-radius': 'var(--radius-md)' } as CSSProperties}
+            style={{ '--cell-size': 'calc(var(--spacing) * 7)', '--cell-radius': 'var(--radius-md)' } as CSSProperties}
         >
             <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-1">
                 <CalendarPrevious aria-label={t('forms.fields.date.previous_month')} className={arrow}>
@@ -52,7 +52,7 @@ export function CalendarMonths({ className }: { className?: string }) {
                     {(index) => (
                         <CalendarWeekday
                             index={index}
-                            className="flex-1 rounded-(--cell-radius) text-small font-normal text-muted-foreground select-none"
+                            className="flex-1 rounded-(--cell-radius) text-xs font-normal text-muted-foreground select-none"
                         >
                             {(state) => state.label.slice(0, 2)}
                         </CalendarWeekday>

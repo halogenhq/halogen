@@ -17,7 +17,7 @@ export function DialogContent({
             {/* Where the sheet's close sits, on a heading's first line. */}
             {showCloseButton && (
                 <DialogClose
-                    render={<Button variant="ghost" iconOnly size="sm" className="absolute end-3 top-3 hit-area" />}
+                    render={<Button variant="ghost" size="icon-sm" className="absolute end-3 top-3" />}
                     aria-label={t('layout.close')}
                 >
                     <XIcon aria-hidden="true" />

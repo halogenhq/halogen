@@ -18,7 +18,7 @@ export function PopupSearch({
 }) {
     return (
         <div className="p-1 pb-0 group-data-[presentation=sheet]/combobox-content:hidden">
-            <InputGroup className={cn('h-control', controlState({}))}>
+            <InputGroup className={cn('h-8', controlState({}))}>
                 <InputGroupAddon>
                     <SearchIcon aria-hidden="true" />
                 </InputGroupAddon>

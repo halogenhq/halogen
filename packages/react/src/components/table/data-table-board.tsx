@@ -180,7 +180,7 @@ export function DataTableBoard({
             'aria-busy': loading,
             className: cn(
                 'flex min-h-72 items-stretch gap-3 overflow-x-auto pb-2 max-sm:-mx-4 max-sm:snap-x max-sm:snap-proximity max-sm:has-data-dragging:snap-none max-sm:scroll-px-4 max-sm:px-4',
-                loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
+                loading && 'opacity-60 transition-opacity duration-100',
             ),
             children: ({ lists: shown }: { lists: Record<string, string[]> }) => (
                 <>
@@ -288,7 +288,7 @@ function Lane({ lane, shown, resource, query, loading, onVisit, children }: Lane
     return (
         <section
             aria-labelledby={heading}
-            className="flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-muted transition-colors duration-(--duration-fast) has-data-over:border-ring/50 has-data-over:bg-accent sm:max-w-88 sm:min-w-60 sm:flex-1"
+            className="flex w-72 shrink-0 snap-start flex-col rounded-xl border bg-muted transition-colors duration-100 has-data-over:border-ring/50 has-data-over:bg-accent sm:max-w-88 sm:min-w-60 sm:flex-1"
         >
             <Heading className="flex items-center gap-2 px-3 pt-2.5 pb-1.5 text-sm font-medium">
                 {lane.icon ? (
@@ -368,7 +368,7 @@ function BoardHandle({ value, label, instructions }: { value: string; label: str
                     value={value}
                     aria-describedby={instructions}
                     className="relative hit-area cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
-                    render={<Button variant="ghost" iconOnly size="xs" />}
+                    render={<Button variant="ghost" size="icon-xs" />}
                 />
             }
         >

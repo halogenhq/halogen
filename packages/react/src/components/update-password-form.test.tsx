@@ -14,6 +14,6 @@ it("is a section card as wide as the profile's others, its fields grouped under 
     expect(section.querySelector('.section-aside'), "beside its heading, as the profile's sections are").not.toBeNull();
     expect(section.closest('form')!.className, 'with no card of its own around the section').not.toContain('border');
     expect(screen.getByRole('heading', { level: 2, name: 'Update password' }).classList).toContain(
-        'text-section-title',
+        'text-base font-medium',
     );
 });

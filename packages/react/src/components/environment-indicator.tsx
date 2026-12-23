@@ -15,7 +15,7 @@ export function EnvironmentLine() {
             data-halogen-environment="line"
             data-halogen-color={environment.color}
             className={cn(
-                'pointer-events-none fixed inset-x-0 top-0 z-shell h-0.75 bg-current',
+                'pointer-events-none fixed inset-x-0 top-0 z-20 h-0.75 bg-current',
                 colorClass(environment.color, 'solidText'),
             )}
         />

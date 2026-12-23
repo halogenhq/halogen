@@ -22,7 +22,6 @@ import {
 import { imagesOf, openLabel, OPENS_IMAGE } from '@/components/columns/image-column';
 import { isBlank } from '@/components/columns/placeholder';
 import { useFileViewer } from '@/components/files/use-file-viewer';
-import { disclosureToggle } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -91,7 +90,7 @@ export function DataTableCards({ label, cards, grid, loading, ...card }: Props) 
             role="list"
             aria-label={label}
             aria-busy={loading}
-            className={cn('gap-2', loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+            className={cn('gap-2', loading && 'opacity-60 transition-opacity duration-100')}
         >
             {cards.map((state) => (
                 <RecordCard key={state.key} state={state} {...card} />
@@ -128,7 +127,7 @@ export function CardBox({
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container group/card relative flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-inset data-[state=selected]:border-primary',
+                            '@container group/card relative flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-100 has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-muted data-[state=selected]:border-primary',
                             rows.tint(state.record, 0),
                             state.clicks && 'cursor-pointer',
                             className,
@@ -303,7 +302,7 @@ function Placed({
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                 // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                 // the row's controls can be right under it, on a line that stays as high as its text.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-small [&_a]:-my-1 [&_a]:min-h-6">
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs [&_a]:-my-1 [&_a]:min-h-6">
                     {/* First, so that the badges of a list's cards line up. */}
                     {badge && (
                         <div className="flex min-w-0">
@@ -408,9 +407,7 @@ function CardPanel({
     if (!collapsible) return <div className={surface}>{children}</div>;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col items-start gap-2">
-            <CollapsibleTrigger
-                render={<Button type="button" variant="ghost" size="sm" className={cn('-ms-2', disclosureToggle)} />}
-            >
+            <CollapsibleTrigger render={<Button type="button" variant="ghost" size="sm" className="-ms-2" />}>
                 {t(open ? 'table.panel.hide' : 'table.panel.show')}
             </CollapsibleTrigger>
             <CollapsibleContent className={cn(surface, 'w-full')}>{children}</CollapsibleContent>

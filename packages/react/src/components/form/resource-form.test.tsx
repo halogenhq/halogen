@@ -96,7 +96,7 @@ describe('ResourceForm', () => {
         render(<ResourceForm resource={issues(false)} record={{ id: 1, title: 'Spring' }} />);
         const control = (name: string) => screen.getByRole(name === 'Cancel' ? 'link' : 'button', { name });
         await next();
-        for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-control');
+        for (const name of ['Next', 'Cancel']) expect(control(name).className.split(' ')).toContain('h-8');
     });
 
     it('draws its form again for the letter that leaves it unsaved, and for none after it', () => {

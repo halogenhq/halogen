@@ -83,10 +83,7 @@ export function FileViewer({ files, index, open, onIndexChange, onClose, onClose
                 // Out of the cell or the entry that opened it, whose styles cap an image.
                 container={body}
                 initialFocus="content"
-                className={cn(
-                    'responsive-dialog modal gap-3 sm:max-w-5xl',
-                    (several || file.viewer !== 'audio') && 'h-dvh',
-                )}
+                className={cn('responsive-dialog gap-3 sm:max-w-5xl', (several || file.viewer !== 'audio') && 'h-dvh')}
                 onKeyDown={onKeyDown}
             >
                 <DialogHeader className="gap-1 pe-8">
@@ -164,8 +161,7 @@ function IconButton({ icon: Icon, label, flips, disabled, onClick }: IconButtonP
     return (
         <Button
             variant="outline"
-            size="sm"
-            iconOnly
+            size="icon-sm"
             className="aria-disabled:opacity-50"
             aria-label={label}
             aria-disabled={disabled || undefined}

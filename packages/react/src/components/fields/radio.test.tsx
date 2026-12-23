@@ -56,7 +56,7 @@ describe('RadioField', () => {
             screen.getByRole('radio', { name: 'Draft' }).closest('[data-slot="field"]')?.hasAttribute('data-disabled'),
         ).toBe(false);
         const legend = document.querySelector('[data-slot="field-legend"]')!;
-        expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-danger-text');
+        expect(legend.querySelector('[aria-hidden="true"]')?.className).toContain('text-destructive');
         // As far over its options as a label is over its control.
         expect(legend.className.split(' ')).toContain('mb-2');
         expect(legend.className.split(' ')).not.toContain('mb-1.5');

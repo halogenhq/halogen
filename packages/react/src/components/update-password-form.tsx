@@ -10,7 +10,6 @@ import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
-import { fieldSurface } from '@/components/fields/control-state';
 
 // The fields' ids differ from their names, since the profile above has its own `current_password`.
 const fields = ['current_password', 'password', 'password_confirmation'] as const;
@@ -72,9 +71,9 @@ type PasswordInputProps = Pick<ComponentProps<'input'>, 'id' | 'name' | 'autoCom
 function PasswordInput({ revealable, ...props }: PasswordInputProps & { revealable: boolean }) {
     const t = useTranslator();
     const [revealed, setRevealed] = useState(false);
-    if (!revealable) return <Input type="password" className={fieldSurface} {...props} />;
+    if (!revealable) return <Input type="password" {...props} />;
     return (
-        <InputGroup className={fieldSurface}>
+        <InputGroup>
             <InputGroupInput type={revealed ? 'text' : 'password'} {...props} />
             <InputGroupAddon align="inline-end">
                 <InputGroupButton

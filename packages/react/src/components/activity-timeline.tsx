@@ -44,7 +44,7 @@ export function ActivitySection({ url }: { url?: string | null }) {
                 url && (
                     <Link
                         href={url}
-                        className="relative hit-area inline-flex items-center gap-1 text-sm text-primary-text link-underline"
+                        className="relative hit-area inline-flex items-center gap-1 text-sm text-primary-text underline underline-offset-4"
                     >
                         {t('activity.view_all')}
                         <ArrowRightIcon aria-hidden="true" className="size-4 rtl:rotate-180" />
@@ -219,8 +219,7 @@ export function ActivityChanges({
                         {onRestore && change.restorable && (
                             <Button
                                 variant="ghost"
-                                iconOnly
-                                size="xs"
+                                size="icon-xs"
                                 aria-label={t('activity.restore.field', {
                                     label: change.label,
                                 })}
@@ -236,7 +235,7 @@ export function ActivityChanges({
                             <span className="text-muted-foreground italic">{t('activity.changed')}</span>
                         ) : isLong(change) ? (
                             <Collapsible>
-                                <CollapsibleTrigger className="text-sm text-primary-text link-underline">
+                                <CollapsibleTrigger className="text-sm text-primary-text underline underline-offset-4">
                                     {t('activity.show_change')}
                                 </CollapsibleTrigger>
                                 <CollapsibleContent className="mt-1 grid gap-1">

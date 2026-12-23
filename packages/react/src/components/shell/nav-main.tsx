@@ -233,7 +233,7 @@ const NavGroup = memo(function NavGroup({ group, path, links, collapsed, open, o
     if (!group.collapsible) {
         return (
             <SidebarGroup data-halogen-navigation-group="" data-halogen-state="expanded">
-                <SidebarGroupLabel className="text-sidebar-muted">{group.label}</SidebarGroupLabel>
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
                 {items}
             </SidebarGroup>
         );
@@ -249,7 +249,7 @@ const NavGroup = memo(function NavGroup({ group, path, links, collapsed, open, o
         >
             <SidebarGroupLabel
                 render={<CollapsibleTrigger />}
-                className="group/label h-nav-item w-full gap-2 text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                className="group/label w-full hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             >
                 <span>{group.label}</span>
                 <AliasedIcon
@@ -273,7 +273,6 @@ const NavGroupMenu = memo(function NavGroupMenu({ group, path, links }: GroupPro
                         <SidebarMenuButton
                             isActive={items.some((item) => item.active)}
                             tooltip={group.label ? { children: group.label, side: 'inline-end' } : undefined}
-                            className="current-item h-nav-item"
                             render={<DropdownMenuTrigger />}
                         >
                             {group.icon && <Icon name={group.icon} />}
@@ -343,7 +342,7 @@ const NavItem = memo(
                 <SidebarMenuButton
                     isActive={item.active || (collapsed && item.childActive)}
                     tooltip={collapsed ? { children: item.label, side: 'inline-end' } : undefined}
-                    className={cn('current-item h-nav-item', badge && 'pe-8')}
+                    className={badge && 'pe-8'}
                     render={linkElement(path, item, badge)}
                 >
                     <NavIcon link={item} />
@@ -351,15 +350,14 @@ const NavItem = memo(
                 </SidebarMenuButton>
                 {item.badge && (
                     <>
-                        <SidebarMenuBadge id={badge} className={countTone(item.badge, 'text-sidebar-muted')}>
+                        <SidebarMenuBadge id={badge} className={countTone(item.badge)}>
                             <BadgeLabel badge={item.badge} />
                         </SidebarMenuBadge>
                         <BadgeDot badge={item.badge} />
                     </>
                 )}
-                {/* A child has no icon and no guide line, so its label lines up with its parent's. */}
                 {item.children.length > 0 && (
-                    <SidebarMenuSub className="border-s-0">
+                    <SidebarMenuSub>
                         {item.children.map((child) => (
                             <NavChild key={child.url} path={path} item={child} />
                         ))}
@@ -377,13 +375,13 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
         <SidebarMenuSubItem data-halogen-navigation-item="" data-halogen-state={item.active ? 'active' : 'inactive'}>
             <SidebarMenuSubButton
                 isActive={item.active}
-                className={cn('current-item', badge && 'pe-8')}
+                className={badge && 'pe-8'}
                 render={linkElement(path, item, badge)}
             >
                 <span>{item.label}</span>
             </SidebarMenuSubButton>
             {item.badge && (
-                <SidebarMenuBadge id={badge} className={countTone(item.badge, 'text-sidebar-muted')}>
+                <SidebarMenuBadge id={badge} className={countTone(item.badge)}>
                     <BadgeLabel badge={item.badge} />
                 </SidebarMenuBadge>
             )}
@@ -392,10 +390,10 @@ const NavChild = memo(function NavChild({ path, item }: ItemProps) {
 }, sameItem);
 
 // A count is plain text. A status colour tints it, and primary, a badge's colour unless set, and gray keep the place's
-// quiet tone, `muted`, so that the primary marks only what is current.
-function countTone(badge: NavigationBadge, muted: string): string {
+// own, so that the primary marks only what is current.
+function countTone(badge: NavigationBadge, own?: string): string | undefined {
     const { color } = badge;
-    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, 'text') : muted;
+    return color && color !== 'primary' && color !== 'gray' ? colorClass(color, 'text') : own;
 }
 
 // What the count counts is its tooltip, which assistive technology reads with the item.
@@ -430,7 +428,7 @@ function BadgeDot({ badge }: { badge: NavigationBadge | undefined }) {
             aria-hidden="true"
             className={cn(
                 'pointer-events-none absolute end-1 top-1 hidden size-2 rounded-full bg-current group-data-[collapsible=icon]:block',
-                countTone(badge, 'text-sidebar-muted'),
+                countTone(badge),
             )}
         />
     );

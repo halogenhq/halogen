@@ -68,7 +68,7 @@ export function IconPickerField({
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
                                 className={cn(
-                                    'aria-invalid:border-danger max-md:text-base',
+                                    'aria-invalid:border-destructive max-md:text-base',
                                     controlState({ disabled }),
                                 )}
                             />
@@ -132,7 +132,7 @@ function Picker({
 
     return (
         <>
-            <InputGroup className="h-control">
+            <InputGroup className="h-8">
                 <InputGroupAddon align="inline-start">
                     <SearchIcon aria-hidden="true" />
                 </InputGroupAddon>

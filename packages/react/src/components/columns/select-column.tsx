@@ -7,8 +7,8 @@ import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
-import { SelectButton, SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { SelectButton } from '@/components/patterns/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -110,11 +110,13 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
                 <SelectContent className={POPUP}>
-                    {items.map((item) => (
-                        <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {items.map((item) => (
+                            <SelectItem key={item.value} value={item.value} disabled={isDisabled(item.value)}>
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
         </CellControl>

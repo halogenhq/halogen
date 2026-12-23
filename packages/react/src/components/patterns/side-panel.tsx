@@ -127,16 +127,13 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                     </div>
                     <div ref={setTools} className="flex items-center gap-1 empty:hidden" />
                     {dialog ? (
-                        <SheetClose
-                            render={<Button variant="ghost" iconOnly size="sm" aria-label={t('layout.close')} />}
-                        >
+                        <SheetClose render={<Button variant="ghost" size="icon-sm" aria-label={t('layout.close')} />}>
                             {close}
                         </SheetClose>
                     ) : (
                         <Button
                             variant="ghost"
-                            iconOnly
-                            size="sm"
+                            size="icon-sm"
                             aria-label={t('layout.close')}
                             onClick={() => setOpened(null)}
                         >
@@ -159,8 +156,8 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                         ref={setDocked}
                         id={panelId}
                         aria-labelledby={titleId}
-                        style={{ width, blockSize: 'calc(100svh - var(--topbar-height))' }}
-                        className="sticky top-topbar flex max-w-1/2 shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
+                        style={{ width, blockSize: 'calc(100svh - var(--header-height))' }}
+                        className="sticky top-(--header-height) flex max-w-1/2 shrink-0 flex-col self-start border-s bg-popover text-sm text-popover-foreground"
                     >
                         <Suspense>
                             <SidePanelHandle

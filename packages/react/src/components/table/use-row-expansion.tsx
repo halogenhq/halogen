@@ -41,7 +41,7 @@ export function useRowExpansion({ resource, base, embedded, renderExpansion }: O
         return {
             // `inline` on a card's first line, which its triggers keep to.
             expandToggle: ({ key, record, expanded }: RowState, inline?: boolean) => (
-                <Suspense fallback={<Skeleton className={inline ? 'size-6' : 'size-control-sm'} />}>
+                <Suspense fallback={<Skeleton className={inline ? 'size-6' : 'size-7'} />}>
                     <ExpandToggle
                         expanded={expanded}
                         controls={expansionId(key)}

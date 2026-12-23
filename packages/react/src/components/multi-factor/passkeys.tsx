@@ -5,7 +5,6 @@ import { KeyRoundIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
-import { fieldSurface } from '@/components/fields/control-state';
 import { Factor, useSetUp, VISIT } from '@/components/multi-factor/factor';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
@@ -149,7 +148,6 @@ function AddPasskey({ base, confirmUrl, onDone }: { base: string; confirmUrl: st
                                 required
                                 autoFocus
                                 aria-invalid={!!errors.name}
-                                className={fieldSurface}
                             />
                             <FieldError>{errors.name ?? errors.credential}</FieldError>
                         </Field>

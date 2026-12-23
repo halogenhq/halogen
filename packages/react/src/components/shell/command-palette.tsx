@@ -9,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
-import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
+import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
 import { fuzzyScore } from '@ui-sdk/react/text-match';
 import {
     ArrowDownIcon,
@@ -21,7 +21,6 @@ import {
     LayoutGridIcon,
     MessageSquareTextIcon,
     PlusIcon,
-    SearchIcon,
     XIcon,
     ZapIcon,
 } from 'lucide-react';
@@ -36,12 +35,12 @@ import {
     CommandDialog,
     CommandEmpty,
     CommandGroup,
+    CommandInput,
     CommandItem,
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
 import { DialogClose } from '@/components/ui/dialog';
-import { InputGroup, InputGroupAddon } from '@/components/ui/input-group';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
@@ -161,7 +160,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                 }}
                 title={t('command_palette.title')}
                 description={t('command_palette.description')}
-                className="command-menu max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-h-[calc(100dvh*2/3-1rem)] sm:max-w-lg sm:grid-rows-[minmax(0,1fr)]"
+                className="max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-h-[calc(100dvh*2/3-1rem)] sm:max-w-lg sm:grid-rows-[minmax(0,1fr)]"
             >
                 <Command
                     filter={filter}
@@ -313,25 +312,16 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     );
 }
 
-// The registry's input sits in a filled box of a fixed height; this one keeps a field's plain boundary, surface and
-// the density's control height. A phone has no Escape, so a button beside it closes the palette there.
+// A phone has no Escape, so a button beside the input closes the palette there.
 function SearchInput({ placeholder }: { placeholder: string }) {
     const t = useTranslator();
     return (
-        <div className="flex items-center gap-1 p-1 pb-0">
-            <InputGroup className="h-control dark:bg-transparent">
-                <InputGroupAddon>
-                    <SearchIcon aria-hidden="true" />
-                </InputGroupAddon>
-                <CommandInput
-                    render={<input data-slot="input-group-control" />}
-                    aria-label={placeholder}
-                    placeholder={placeholder}
-                    className="w-full text-sm outline-hidden placeholder:text-muted-foreground"
-                />
-            </InputGroup>
+        <div className="flex items-end gap-1">
+            <div className="min-w-0 flex-1">
+                <CommandInput aria-label={placeholder} placeholder={placeholder} />
+            </div>
             <DialogClose
-                render={<Button variant="ghost" iconOnly className="sm:hidden" />}
+                render={<Button variant="ghost" size="icon" className="sm:hidden" />}
                 aria-label={t('layout.close')}
             >
                 <XIcon aria-hidden="true" />

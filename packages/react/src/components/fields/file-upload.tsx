@@ -248,8 +248,7 @@ export function FileUploadField(props: Props) {
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    iconOnly
-                                    size="sm"
+                                    size="icon-sm"
                                     disabled={index === 0}
                                     aria-label={t('forms.fields.file_upload.move_up', {
                                         label: item.label,
@@ -261,8 +260,7 @@ export function FileUploadField(props: Props) {
                                 <Button
                                     type="button"
                                     variant="ghost"
-                                    iconOnly
-                                    size="sm"
+                                    size="icon-sm"
                                     disabled={index === items.length - 1}
                                     aria-label={t('forms.fields.file_upload.move_down', {
                                         label: item.label,
@@ -277,8 +275,7 @@ export function FileUploadField(props: Props) {
                             <Button
                                 type="button"
                                 variant="ghost"
-                                iconOnly
-                                size="sm"
+                                size="icon-sm"
                                 aria-label={t('forms.fields.file_upload.remove', {
                                     label: item.label,
                                 })}
@@ -306,8 +303,7 @@ export function FileUploadField(props: Props) {
                         <Button
                             type="button"
                             variant="ghost"
-                            iconOnly
-                            size="sm"
+                            size="icon-sm"
                             aria-label={t('forms.fields.file_upload.remove', {
                                 label: file.name,
                             })}

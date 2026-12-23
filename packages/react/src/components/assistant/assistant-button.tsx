@@ -94,8 +94,7 @@ export function AssistantButton() {
             render={
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="sm"
+                    size="icon-sm"
                     aria-expanded={isOpen}
                     onClick={toggleAssistant}
                     onPointerDown={() => void load()}

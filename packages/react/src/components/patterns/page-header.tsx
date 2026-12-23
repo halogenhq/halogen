@@ -34,26 +34,29 @@ export function PageHeader({
     headingProps?: ComponentProps<'h1'>;
 }) {
     return (
-        <div className={cn('@container flex min-w-0 flex-col gap-2', className)} {...props}>
+        <div className={cn('flex min-w-0 flex-col gap-1', className)} {...props}>
             {breadcrumbs}
-            <div className="page-header-row">
-                <div className="page-header-text">
-                    <div className="empty:hidden">{beforeHeading}</div>
-                    <h1 {...headingProps} className={cn('page-title', headingProps?.className)}>
-                        {title}
-                    </h1>
-                    <div className="page-header-description empty:hidden">
-                        {description && <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>}
-                        {afterHeading}
-                    </div>
-                </div>
+            <div className="empty:hidden">{beforeHeading}</div>
+            {/* The actions' share of the row is the same however many fit, since their toolbar measures it. */}
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
+                <h1
+                    {...headingProps}
+                    className={cn(
+                        'min-w-0 flex-[1_1_9rem] text-2xl font-semibold tracking-tight wrap-anywhere outline-none sm:flex-initial',
+                        headingProps?.className,
+                    )}
+                >
+                    {title}
+                </h1>
                 {actions && (
-                    <div className="page-header-actions">
+                    <div className="flex max-w-full min-w-0 items-center justify-end gap-2 empty:hidden sm:flex-[1_1_40%] [&>[role=group]]:min-w-0 [&>[role=group]]:flex-auto [&>[role=group]]:justify-end">
                         <InPageHeader value>{actions}</InPageHeader>
                     </div>
                 )}
             </div>
-            {filters && <div className="min-w-0 pt-2">{filters}</div>}
+            {description && <p className="text-sm text-pretty text-muted-foreground">{description}</p>}
+            <div className="empty:hidden">{afterHeading}</div>
+            {filters && <div className="min-w-0 pt-3">{filters}</div>}
         </div>
     );
 }

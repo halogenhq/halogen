@@ -20,7 +20,7 @@ const hidden: Record<ContainerSize | 'default', string> = {
     '7xl': '@7xl/form:hidden',
 };
 
-// `--section-links-height` high, which the page's sticky offset adds while the table of contents shows, so that the
+// 2.75rem high, which the page's sticky offset adds while the table of contents shows, so that the
 // next sticky layer sticks under it and the focus scrolls clear of it. It hides from `hiddenFrom`, where the form's
 // sections sit side by side, and then leaves the offset alone.
 export function TableOfContents({
@@ -41,7 +41,7 @@ export function TableOfContents({
             aria-label={t('forms.table_of_contents')}
             data-section-links={shown ? '' : undefined}
             className={cn(
-                'sticky top-topbar z-sticky -mx-1 flex h-(--section-links-height) items-center overflow-x-auto bg-background px-1 text-sm',
+                'sticky top-(--header-height) z-10 -mx-1 flex h-11 items-center overflow-x-auto bg-background px-1 text-sm',
                 hiddenFrom && hidden[hiddenFrom],
             )}
         >
@@ -53,7 +53,7 @@ export function TableOfContents({
                             onClick={() => follow(sectionId(heading))}
                             aria-current={sectionId(heading) === current ? 'location' : undefined}
                             className={cn(
-                                'inline-flex items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-(--section-links-height)',
+                                'inline-flex items-center rounded-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
                                 'aria-[current=location]:font-medium aria-[current=location]:text-foreground',
                             )}
                         >

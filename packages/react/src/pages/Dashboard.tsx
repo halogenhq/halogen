@@ -11,6 +11,7 @@ import {
 import { router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { PanelLink } from '@/components/panel-link';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Suspense } from '@/components/suspense';
 import { DashboardFiltersLoading, DashboardFilterTriggerLoading } from '@/components/widgets/dashboard-filters-loading';
@@ -72,14 +73,16 @@ function filtersQuery(search: string) {
 function NavigationCards() {
     const { panel } = usePage().props;
     return (
-        <div className="tile-grid">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">
             {(panel.navigation ?? [])
                 .flatMap((group) => group.items)
                 .map((item) => (
                     <PanelLink key={item.url} href={item.url} prefetch cacheTags={linkCacheTags(panel.path, item.url)}>
-                        <div data-variant="compact" className="section-card transition-colors hover:bg-accent">
-                            <span className="p-(--section-inset) text-section-title">{item.label}</span>
-                        </div>
+                        <Card data-halogen-card="" className="transition-colors hover:bg-muted">
+                            <CardHeader>
+                                <CardTitle>{item.label}</CardTitle>
+                            </CardHeader>
+                        </Card>
                     </PanelLink>
                 ))}
         </div>

@@ -79,12 +79,11 @@ function NotificationAction({
     const view = action.view ?? 'link';
     const solid = !!action.color && !action.outlined;
     const props: ButtonProps = {
-        variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'primary' : 'outline',
-        size: 'sm',
-        iconOnly: view === 'iconButton',
+        variant: view === 'iconButton' ? 'ghost' : view === 'link' ? 'link' : solid ? 'default' : 'outline',
+        size: view === 'iconButton' ? 'icon-sm' : 'sm',
         className: cn(
             // A link keeps the row's height, and reaches the target size beyond its box.
-            view === 'link' && 'relative h-control-sm hit-area',
+            view === 'link' && 'px-0',
             action.color &&
                 colorClass(action.color, view !== 'button' ? 'text' : action.outlined ? 'outline' : 'solid'),
         ),

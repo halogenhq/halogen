@@ -152,12 +152,12 @@ describe("a field's control takes the density's height", () => {
     it("as toggle buttons, at the height of the field's size", () => {
         field('draft', (props) => <ToggleButtonsField component={{ ...base, options }} {...props} />);
         expect(classes(screen.getByRole('button', { name: 'Draft' }))).toEqual(
-            expect.arrayContaining(['h-control', 'min-w-control']),
+            expect.arrayContaining(['h-8', 'min-w-8']),
         );
         cleanup();
         field('draft', (props) => <ToggleButtonsField component={{ ...base, options, size: 'sm' }} {...props} />);
         expect(classes(screen.getByRole('button', { name: 'Draft' }))).toEqual(
-            expect.arrayContaining(['h-control-sm', 'min-w-control-sm']),
+            expect.arrayContaining(['h-7', 'min-w-7']),
         );
     });
 });

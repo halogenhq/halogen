@@ -177,7 +177,7 @@ export default function Show({
 
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-region">
+            <div className="flex flex-col gap-4">
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />

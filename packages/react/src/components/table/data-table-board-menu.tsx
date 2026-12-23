@@ -44,11 +44,10 @@ export function CardMenuTrigger({ state, controller, selectsOnly }: TriggerProps
             render={
                 <Button
                     variant="ghost"
-                    size="xs"
-                    iconOnly
+                    size="icon-xs"
                     aria-label={t('table.actions.open_for', { title: state.title })}
                     className={cn(
-                        'relative hit-area text-muted-foreground group-hover/card:text-foreground focus-visible:text-foreground aria-expanded:text-foreground',
+                        'text-muted-foreground group-hover/card:text-foreground focus-visible:text-foreground aria-expanded:text-foreground',
                         selectsOnly && 'group-data-selecting/board:invisible pointer-fine:hidden',
                     )}
                 />

@@ -2,6 +2,7 @@ import { FilterIcon, XIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/patterns/button';
+import { Badge, badgeVariants } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -17,7 +18,7 @@ export function FilterButton({ count, className, ...props }: ComponentProps<type
             {count > 0 && (
                 <>
                     {' '}
-                    <span className="font-medium text-muted-foreground tabular-nums">{count}</span>
+                    <Badge variant="secondary">{count}</Badge>
                 </>
             )}
         </Button>
@@ -57,14 +58,20 @@ export function FilterChips({
     const list = (
         <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label={t('table.filters.label')}>
             {chips.map((chip) => (
-                <li key={chip.key} className={cn('filter-chip', chip.className)}>
-                    {chip.editor ?? <span data-filter-chip-label="">{chip.label}</span>}
+                <li
+                    key={chip.key}
+                    className={cn(
+                        badgeVariants({ variant: 'outline' }),
+                        'relative h-6 max-w-full justify-start pe-0.5',
+                        chip.className,
+                    )}
+                >
+                    {chip.editor ?? <span className="min-w-0 truncate">{chip.label}</span>}
                     {chip.onRemove && (
                         <Button
                             variant="ghost"
-                            iconOnly
-                            size="xs"
-                            className="relative hit-area"
+                            size="icon-xs"
+                            className="size-5 rounded-full"
                             aria-label={t('table.filters.remove', { indicator: chip.label })}
                             data-filter-chip-remove=""
                             onClick={(event) => {

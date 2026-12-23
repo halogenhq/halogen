@@ -149,7 +149,7 @@ const appearance: CalendarOptions = {
     rowMoreLinkClass: 'mx-0.5 rounded-md focus-visible:outline-2 focus-visible:outline-ring',
     rowMoreLinkInnerClass: 'px-1.5 py-0.5 text-xs text-muted-foreground hover:text-foreground max-sm:px-0.5',
     highlightClass: 'bg-primary/10',
-    nowIndicatorLineClass: 'border-t border-danger',
+    nowIndicatorLineClass: 'border-t border-destructive',
     dayCellTopInnerClass: ({ isToday, isOther }) =>
         cn(
             'm-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs tabular-nums',
@@ -364,7 +364,7 @@ export function DataTableCalendar({
                 <ButtonGroup>
                     <Button
                         variant="outline"
-                        iconOnly
+                        size="icon"
                         aria-label={t('table.calendar.previous')}
                         onClick={() => onVisit({ date: steppedDate(view, date, -1) })}
                     >
@@ -375,14 +375,14 @@ export function DataTableCalendar({
                     </Button>
                     <Button
                         variant="outline"
-                        iconOnly
+                        size="icon"
                         aria-label={t('table.calendar.next')}
                         onClick={() => onVisit({ date: steppedDate(view, date, 1) })}
                     >
                         <ChevronRightIcon aria-hidden="true" className="rtl:rotate-180" />
                     </Button>
                 </ButtonGroup>
-                <p aria-live="polite" className="text-section-title first-letter:uppercase">
+                <p aria-live="polite" className="text-base font-medium first-letter:uppercase">
                     {title}
                 </p>
                 <Segmented
@@ -409,7 +409,7 @@ export function DataTableCalendar({
                 className={cn(
                     'overflow-clip rounded-xl border bg-card',
                     held && 'cursor-grabbing',
-                    loading && 'opacity-60 transition-opacity duration-(--duration-fast)',
+                    loading && 'opacity-60 transition-opacity duration-100',
                 )}
                 onKeyDownCapture={onGrab}
                 onFocusCapture={onFocus}

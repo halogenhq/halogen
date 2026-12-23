@@ -334,7 +334,7 @@ export function ListTable({
     if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
     const hasTabs = !!tabs?.length;
     const viewsMenu = views && (
-        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-28" />}>
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-28" />}>
             <SavedViewsMenu
                 views={views}
                 shown={shownSaved}
@@ -451,7 +451,7 @@ export function ListTable({
     const listBody = (
         <>
             {locales && (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-48" />}>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
                     <ContentLocaleSwitcher
                         locales={locales.available}
                         value={query.locale ?? locales.active}

@@ -100,7 +100,7 @@ export function useHasAffixActions(...actions: (FormAction[] | null | undefined)
 // An action among the form's components or in a section's header writes nothing.
 export function ActionsRow({ actions, className }: { actions: FormAction[]; className?: string }) {
     return (
-        <FormActions actions={actions} place="row" loadingClass="h-control w-24">
+        <FormActions actions={actions} place="row" loadingClass="h-8 w-24">
             {(triggers) => <div className={cn('flex flex-wrap items-center gap-2', className)}>{triggers}</div>}
         </FormActions>
     );

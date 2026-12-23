@@ -148,7 +148,7 @@ const ROW = 'flex min-h-5 flex-wrap items-center justify-between gap-x-2 gap-y-1
 
 const ASTERISK = '*';
 
-const MARK = 'text-sm leading-none font-medium text-danger-text';
+const MARK = 'text-sm leading-none font-medium text-destructive';
 
 // Assistive technology skips the asterisk and reads "required".
 export function RequiredMark() {
@@ -233,7 +233,7 @@ function CharacterCount({ value, max }: { value?: FormDataConvertible; max?: num
     const t = useTranslator();
     const count = characterCount(value);
     return (
-        <span className={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-danger-text')}>
+        <span className={cn('ms-auto shrink-0 tabular-nums', max != null && count > max && 'text-destructive')}>
             {max == null
                 ? t('forms.fields.character_count', { count })
                 : t('forms.fields.character_count_max', { count, max })}

@@ -81,7 +81,7 @@ export function ProposalCard({
                                     size="sm"
                                     aria-pressed={decided[call.approval!.id] === true}
                                     aria-describedby={summary(call)}
-                                    variant={decided[call.approval!.id] === true ? 'primary' : 'outline'}
+                                    variant={decided[call.approval!.id] === true ? 'default' : 'outline'}
                                     onClick={() => decide(call.approval!.id, true)}
                                 >
                                     {t('assistant.proposal.approve')}
@@ -90,7 +90,7 @@ export function ProposalCard({
                                     size="sm"
                                     aria-pressed={decided[call.approval!.id] === false}
                                     aria-describedby={summary(call)}
-                                    variant={decided[call.approval!.id] === false ? 'primary' : 'outline'}
+                                    variant={decided[call.approval!.id] === false ? 'default' : 'outline'}
                                     onClick={() => decide(call.approval!.id, false)}
                                 >
                                     {t('assistant.proposal.decline')}
@@ -143,7 +143,7 @@ export function ProposalRecords({ proposal }: { proposal: Proposal }) {
             {named.map((record, index) => (
                 <li key={index}>
                     {record.url ? (
-                        <Link className="link-underline" href={record.url}>
+                        <Link className="underline underline-offset-4" href={record.url}>
                             {record.title}
                         </Link>
                     ) : (

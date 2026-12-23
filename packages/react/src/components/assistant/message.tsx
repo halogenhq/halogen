@@ -319,10 +319,10 @@ function Step({
                     // Each line is a target's height, 44 px on a coarse pointer, since the links stack.
                     <ul className="flex flex-col">
                         {summary.records.map((record, index) => (
-                            <li key={index} className="flex min-h-(--hit) items-center">
+                            <li key={index} className="flex min-h-6 items-center">
                                 {record.url ? (
                                     <Link
-                                        className="flex min-h-(--hit) flex-1 items-center text-primary-text link-underline"
+                                        className="flex min-h-6 flex-1 items-center text-primary-text underline underline-offset-4"
                                         href={record.url}
                                     >
                                         {record.title}

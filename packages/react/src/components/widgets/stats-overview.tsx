@@ -19,6 +19,7 @@ import { quietSurface } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
+import { Card, CardContent } from '@/components/ui/card';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Sparkline } from '@/components/patterns/sparkline';
 import { Button } from '@/components/patterns/button';
@@ -46,7 +47,7 @@ export function StatsOverviewWidget({ data, name, prop }: { data: StatsOverview;
         1,
     );
     return (
-        <GridLayout columns={columns} className="gap-sections">
+        <GridLayout columns={columns} className="gap-4">
             {data.stats.map((stat, index) => {
                 const span = gridItem(columns, { columnSpan: spans[index] }, 1);
                 return (
@@ -99,14 +100,14 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     return { value: range, label: message ? t(message.key, message.replacements) : range };
                 })}
                 className={cn(
-                    'relative z-raised ms-auto text-foreground pointer-fine:-my-1 pointer-fine:-me-2',
+                    'relative z-1 ms-auto text-foreground pointer-fine:-my-1 pointer-fine:-me-2',
                     quietSurface,
                 )}
             />
         </Suspense>
     );
     const content = (
-        <div className="flex flex-col gap-1 p-(--section-inset)">
+        <CardContent className="flex flex-col gap-1">
             <dl className="flex flex-col gap-1">
                 <dt className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
@@ -121,7 +122,7 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                 </dt>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
                 <dd className="mt-1 flex flex-wrap items-end justify-between gap-x-3">
-                    <span className="text-stat tabular-nums">
+                    <span className="text-2xl font-semibold tabular-nums">
                         {value ?? '—'}
                         {max && (
                             <span className="ps-1.5 text-sm font-normal tracking-normal text-muted-foreground">
@@ -161,34 +162,34 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     {description}
                 </p>
             )}
-        </div>
+        </CardContent>
     );
     if (!stat.url || picker)
         return (
-            <div
+            <Card
                 {...STAT_CARD}
                 className={cn(
-                    'section-card h-full',
+                    'h-full',
                     stat.url &&
                         'relative transition-colors has-[a:hover]:bg-muted/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
                 )}
             >
                 {content}
-            </div>
+            </Card>
         );
     return (
         <Link
             href={stat.url}
             className="group/stat block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-            <div {...STAT_CARD} className="section-card h-full transition-colors group-hover/stat:bg-muted/50">
+            <Card {...STAT_CARD} className="h-full transition-colors group-hover/stat:bg-muted/50">
                 {content}
-            </div>
+            </Card>
         </Link>
     );
 }
 
-const STAT_CARD = { 'data-halogen-card': '', 'data-halogen-stat': '', 'data-variant': 'compact' };
+const STAT_CARD = { 'data-halogen-card': '', 'data-halogen-stat': '' };
 
 const TREND_COLORS = { up: 'success', down: 'danger', flat: null } as const;
 
@@ -228,11 +229,5 @@ export function WidgetEmptyStateView({ state, framed = false }: { state: WidgetE
             }
         />
     );
-    return framed ? (
-        <div data-halogen-card="" data-variant="compact" className="section-card">
-            {body}
-        </div>
-    ) : (
-        body
-    );
+    return framed ? <Card data-halogen-card="">{body}</Card> : body;
 }

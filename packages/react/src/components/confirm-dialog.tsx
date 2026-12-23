@@ -32,7 +32,7 @@ export function ConfirmDialog(props: {
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
-                        variant={props.danger ? 'danger' : 'primary'}
+                        variant={props.danger ? 'destructive' : 'default'}
                         onClick={() => {
                             void afterVisits().then(props.onConfirm);
                             props.onClose();

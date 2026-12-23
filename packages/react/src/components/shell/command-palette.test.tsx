@@ -398,7 +398,7 @@ describe('CommandPalette', () => {
         expect(input.dataset.slot).toBe('input-group-control');
         expect(input.closest('.bg-input\\/30')).toBeNull();
         const field = input.closest('[data-slot="input-group"]')!.className.split(' ');
-        expect(field).toEqual(expect.arrayContaining(['dark:bg-transparent', 'h-control']));
+        expect(field).toEqual(expect.arrayContaining(['dark:bg-transparent', 'h-8']));
         const hints = screen.getByText('Move').closest('[aria-hidden="true"]') as HTMLElement;
         // UI SDK wraps a key's name in a left-to-right isolate.
         expect(hints.textContent).toBe('MoveOpenEscClose');

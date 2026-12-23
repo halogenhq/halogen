@@ -148,7 +148,7 @@ describe("a dashboard's filters", () => {
         const fields = form.querySelector<HTMLElement>('[data-halogen-form]')!;
         expect(fields.className).toContain('flex-wrap');
         expect(fields.className).not.toMatch(/(^|\s)grid(\s|$)/);
-        expect(form.querySelector('[data-halogen-field="TextInput"]')!.className).toContain('min-w-column');
+        expect(form.querySelector('[data-halogen-field="TextInput"]')!.className).toContain('min-w-56');
         expect(form.className).not.toContain('justify-end');
         cleanup();
 
@@ -173,7 +173,7 @@ describe("a dashboard's filters", () => {
             const sheet = await screen.findByRole('dialog', { name: 'Filters' });
             expect(sheet.dataset.presentation).toBe('sheet');
             expect(sheet.className).toContain('p-4');
-            expect(within(sheet).getByText('Filters').className).toContain('text-section-title');
+            expect(within(sheet).getByText('Filters').className).toContain('text-base font-medium');
         } finally {
             delete (Element.prototype as Partial<Element>).animate;
         }

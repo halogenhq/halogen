@@ -167,8 +167,7 @@ export function CopyButton({ label, value }: { label: string; value: unknown }) 
     return (
         <Button
             variant="ghost"
-            iconOnly
-            size="xs"
+            size="icon-xs"
             aria-label={t('table.copy', { label })}
             onClick={() => copyText(text, t)}
         >

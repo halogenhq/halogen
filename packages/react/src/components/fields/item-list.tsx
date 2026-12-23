@@ -287,7 +287,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                     <AlertDialogFooter>
                         <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
-                            variant="danger"
+                            variant="destructive"
                             onClick={() => {
                                 setOpen(false);
                                 onDelete();

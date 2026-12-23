@@ -43,8 +43,7 @@ export function ColorColumnCell({ column, value }: ColumnCellProps<ColorColumn>)
             {column.copyable && (
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="xs"
+                    size="icon-xs"
                     aria-label={t('table.copy', { label: column.label })}
                     onClick={() => copyText(colors.join(', '), t)}
                 >

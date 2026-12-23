@@ -14,11 +14,9 @@ import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
 
 type Props = {
     records: Records;
@@ -111,11 +109,13 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {items.map((item) => (
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
+                                    <SelectGroup>
+                                        {items.map((item) => (
+                                            <SelectItem key={item.value} value={item.value}>
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -125,8 +125,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                             {table.extremePaginationLinks && (
                                 <Button
                                     variant="outline"
-                                    iconOnly
-                                    size="sm"
+                                    size="icon-sm"
                                     className="text-muted-foreground"
                                     aria-label={t('table.pagination.first')}
                                     disabled={!extremes.first}
@@ -176,8 +175,7 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                             {table.extremePaginationLinks && 'last_page' in records && capped === null && (
                                 <Button
                                     variant="outline"
-                                    iconOnly
-                                    size="sm"
+                                    size="icon-sm"
                                     className="text-muted-foreground"
                                     aria-label={t('table.pagination.last')}
                                     disabled={!extremes.last}
@@ -211,9 +209,9 @@ function PageLinks({ records, onChange }: { records: Paginator; onChange: (chang
                                 variant="ghost"
                                 size="sm"
                                 className={cn(
-                                    'h-control-sm min-w-control-sm',
+                                    'min-w-7',
                                     link.active &&
-                                        'bg-(--row-hover) font-semibold text-foreground hover:bg-(--row-hover) dark:hover:bg-(--row-hover)',
+                                        'bg-muted font-semibold text-foreground hover:bg-muted dark:hover:bg-muted',
                                 )}
                                 aria-label={t('table.pagination.go_to_page', { page })}
                                 aria-current={link.active ? 'page' : undefined}
@@ -246,7 +244,7 @@ function PageJump({ records, onChange }: { records: Paginator; onChange: (change
             value={text}
             placeholder={t('table.pagination.jump')}
             aria-label={t('table.pagination.jump')}
-            className={cn('hidden h-control-sm w-28 @6xl:block', fieldSurface)}
+            className="hidden h-7 w-28 @6xl:block"
             onValueChange={setText}
             onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;

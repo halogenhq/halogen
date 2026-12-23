@@ -1,6 +1,5 @@
 import type { ComponentProps } from 'react';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { cn } from '@/lib/cn';
+import { ToggleGroup } from '@/components/ui/toggle-group';
 
 type SegmentedProps = Omit<
     ComponentProps<typeof ToggleGroup>,
@@ -26,16 +25,4 @@ export function Segmented({ value, onValueChange, ...props }: SegmentedProps) {
     );
 }
 
-export function Segment({ className, ...props }: ComponentProps<typeof ToggleGroupItem>) {
-    return (
-        <ToggleGroupItem
-            {...props}
-            className={cn(
-                'h-control border-border aria-pressed:bg-accent data-pressed:selected-segment',
-                // A segment's tooltip follows it in the group, so the last button isn't the last child.
-                'group-data-horizontal/toggle-group:data-[spacing=0]:last-of-type:rounded-e-lg',
-                className,
-            )}
-        />
-    );
-}
+export { ToggleGroupItem as Segment } from '@/components/ui/toggle-group';

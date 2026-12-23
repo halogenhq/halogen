@@ -72,7 +72,7 @@ export default function View({
         <SubNavigation items={subNavigation}>
             {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
                 form's own. */}
-            <div className={cn('flex flex-col gap-region', !resource.infolist && formWidth(resource.form))}>
+            <div className={cn('flex flex-col gap-4', !resource.infolist && formWidth(resource.form))}>
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />

@@ -15,7 +15,6 @@ import {
 } from '@halogenhq/core';
 import { ArrowDownIcon, ArrowUpIcon, EllipsisVerticalIcon, PinIcon, SearchIcon } from 'lucide-react';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
 import { Button } from '@/components/patterns/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -60,7 +59,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
     const sorts = wanted === '' && movable.length > 1;
     return (
         <section aria-labelledby={`${id}-heading`} className="flex flex-col gap-2">
-            <div className="flex min-h-control-sm items-center justify-between gap-2">
+            <div className="flex min-h-7 items-center justify-between gap-2">
                 <h3 id={`${id}-heading`} className="text-sm font-medium">
                     {t('table.columns')}
                 </h3>
@@ -81,7 +80,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                         onValueChange={setSearch}
                         aria-label={t('table.layout.search')}
                         placeholder={t('table.layout.search')}
-                        className={cn('h-control ps-8', fieldSurface)}
+                        className="h-8 ps-8"
                     />
                 </div>
             )}
@@ -154,7 +153,7 @@ export function ColumnManager({ columns, layout, defaultLayout, measure, title, 
                                 />
                             </>
                         );
-                        const place = 'flex min-h-8 items-center gap-2 rounded-md px-1 has-[label:hover]:bg-inset';
+                        const place = 'flex min-h-8 items-center gap-2 rounded-md px-1 has-[label:hover]:bg-muted';
                         return isKept ? (
                             <li key={name} data-column={name} className={place}>
                                 {row}
@@ -212,14 +211,7 @@ function ColumnOptions({ label, name, group, width, onWidth, onMove }: OptionsPr
                 <TooltipTrigger
                     render={
                         <PopoverTrigger
-                            render={
-                                <Button
-                                    variant="ghost"
-                                    iconOnly
-                                    size="xs"
-                                    className="relative hit-area text-muted-foreground"
-                                />
-                            }
+                            render={<Button variant="ghost" size="icon-xs" className="text-muted-foreground" />}
                         />
                     }
                 >
@@ -259,17 +251,7 @@ function IconButton({
     return (
         <Tooltip type="label">
             <TooltipTrigger
-                render={
-                    <Button
-                        variant="ghost"
-                        iconOnly
-                        size="xs"
-                        className="relative hit-area"
-                        aria-label={label}
-                        focusableWhenDisabled
-                        {...props}
-                    />
-                }
+                render={<Button variant="ghost" size="icon-xs" aria-label={label} focusableWhenDisabled {...props} />}
             >
                 {children}
             </TooltipTrigger>
@@ -310,7 +292,7 @@ function WidthField({ width, label, onChange }: WidthFieldProps) {
                 onValueChange={setTyped}
                 onBlur={commit}
                 onKeyDown={(event) => event.key === 'Enter' && commit()}
-                className={cn('h-control', fieldSurface)}
+                className="h-8"
             />
         </div>
     );

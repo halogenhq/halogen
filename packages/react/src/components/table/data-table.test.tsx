@@ -168,8 +168,8 @@ describe('the table’s chrome', () => {
         fireEvent.click(within(row).getByRole('checkbox'));
         // The row's surface is opaque in every state, the hover's step in place of the registry's translucent one, so the
         // pinned cells, which must cover what scrolls under them, can show it too.
-        expect(row.classList).toContain('data-[state=selected]:bg-(--row-hover)');
-        expect(row.classList).toContain('hover:bg-(--row-hover)');
+        expect(row.classList).toContain('data-[state=selected]:bg-muted');
+        expect(row.classList).toContain('hover:bg-muted');
         expect(row.classList).not.toContain('hover:bg-muted/50');
         const pinned = [...row.querySelectorAll<HTMLElement>('[data-pinned]')];
         expect(pinned.map((cell) => cell.dataset.pinned)).toEqual(['start', 'start', 'end']);
@@ -195,7 +195,7 @@ describe('the table’s chrome', () => {
     it("keeps each row at least the density's row height", () => {
         const table = renderTable();
         expect(table.closest('[data-halogen-density]')).not.toBeNull();
-        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-row');
+        for (const row of within(table).getAllByRole('row').slice(1)) expect(row.classList).toContain('h-10');
     });
 
     it('pins the selection, the title and the actions, which come last by default', () => {
@@ -278,8 +278,8 @@ describe('the table’s chrome', () => {
         const [, second] = within(renderTable(undefined, { striped: true }))
             .getAllByRole('row')
             .slice(1);
-        expect(second.classList).toContain('bg-inset');
-        expect(second.classList).not.toContain('hover:bg-inset');
+        expect(second.classList).toContain('bg-muted');
+        expect(second.classList).not.toContain('hover:bg-muted');
     });
 
     // Its pinned edge would otherwise draw an empty strip at the card's end.
@@ -492,7 +492,7 @@ describe('cards', () => {
         // The triggers are a line high, centred on the title's line, with a coarse pointer's target in their hit area.
         expect(actions!.className.split(' ')).toContain('-my-0.5');
         expect(menu.className.split(' ')).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
-        expect(menu.className.split(' ')).not.toContain('size-control-sm');
+        expect(menu.className.split(' ')).not.toContain('size-7');
         const [meta, icon] = within(card).getAllByRole('definition');
         // P72: a label sits on its value's first line, and centres on a value without text, which has no baseline.
         expect(meta.closest('dl')!.className.split(' ')).toContain('items-baseline');
@@ -1445,7 +1445,7 @@ describe('the toolbar', () => {
         const aside = screen.getByRole('complementary', { name: t('table.filters.label') });
         expect(aside.className).toContain('hidden');
         expect(aside.className).toContain('@4xl/list:block');
-        expect(aside.className).toContain('w-aside');
+        expect(aside.className).toContain('w-80');
         const trigger = screen.getByRole('button', { name: /^Filters/ });
         expect(trigger.parentElement?.className).toContain('@4xl/list:hidden');
     });
@@ -2352,7 +2352,7 @@ describe('the list’s quiet chrome', () => {
             const current = button.getAttribute('aria-current') === 'page';
             const name = button.textContent || button.ariaLabel || '';
             expect(classes(button).includes('text-foreground'), name).toBe(current);
-            expect(classes(button).includes('bg-(--row-hover)'), name).toBe(current);
+            expect(classes(button).includes('bg-muted'), name).toBe(current);
         }
         expect(classes(within(pager).getByRole('button', { name: /Next/ }))).toContain('text-muted-foreground');
         expect(pager.closest('.text-muted-foreground')).not.toBeNull();

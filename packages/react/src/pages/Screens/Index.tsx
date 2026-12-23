@@ -25,11 +25,11 @@ export default function Index({ screens }: Props) {
     const own = screens.filter((screen) => screen.isOwn);
     const others = screens.filter((screen) => !screen.isOwn);
     return (
-        <div className="flex flex-col gap-sections">
+        <div className="flex flex-col gap-4">
             {own.length > 0 && <Screens screens={own} />}
             {others.length > 0 && (
                 <section aria-labelledby="halogen-shared-screens" className="flex flex-col gap-3">
-                    <h2 id="halogen-shared-screens" className="text-section-title">
+                    <h2 id="halogen-shared-screens" className="text-base font-medium">
                         {t('screens.shared_with_you')}
                     </h2>
                     <Screens screens={others} />

@@ -82,7 +82,7 @@ export function ColumnCell({
 const PENDING_CONTROLS = {
     ToggleColumn: 'h-4.5 w-8 rounded-full',
     CheckboxColumn: 'size-4',
-    TextInputColumn: 'h-control-sm w-32',
+    TextInputColumn: 'h-7 w-32',
 };
 
 // Takes the width of the control that it stands for, by which the table decides whether its rows' actions fit in words.

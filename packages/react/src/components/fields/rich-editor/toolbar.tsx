@@ -62,7 +62,7 @@ export function RichEditorToolbar({
                     // Opaque, since it sticks over the text it scrolls past, on the surface the field shows.
                     'flex min-w-0 flex-nowrap items-center border-b border-border bg-card p-1',
                     'in-data-halogen-modal:bg-popover in-data-halogen-sheet:bg-popover',
-                    sticky && 'sticky top-(--sticky-offset) z-sticky',
+                    sticky && 'sticky top-(--sticky-offset) z-10',
                 )}
             >
                 {groups.map((group, index) => (

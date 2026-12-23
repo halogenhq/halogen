@@ -29,6 +29,7 @@ import {
 import { Button } from '@/components/patterns/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
+import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -76,7 +77,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
     return (
         <header
             data-halogen-topbar=""
-            className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page pointer-coarse:gap-4"
+            className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background px-4 pointer-coarse:gap-4"
         >
             <RenderHook hook="topbarStart" />
             {toggle && <SidebarToggle />}
@@ -135,22 +136,20 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
 
 // The top bar's search field, a button that looks like one and opens the command palette, so the search is in sight
 // and reachable without the keyboard. It shows the hint of the palette's first key binding (`paletteKeys`). Below `md`
-// it keeps its icon alone, named by its label, as large as the avatar beside it, and a coarse pointer's target comes
-// from its hit area rather than a 44 px box in the bar.
+// it keeps its icon alone, named by its label.
 function SearchField({ onOpen }: { onOpen: () => void }) {
     const t = useTranslator();
     const panel = usePanel();
     const hint = useShortcutHint(paletteKeys(panel).split(' ')[0]);
+    const phone = useIsBelow('md');
     return (
         <Button
-            variant="outline"
+            variant={phone ? 'ghost' : 'outline'}
+            size={phone ? 'icon-sm' : 'default'}
             aria-haspopup="dialog"
             aria-keyshortcuts={hint.ariaKeyshortcuts}
             onClick={onOpen}
-            className={cn(
-                'relative hit-area text-muted-foreground md:w-56 md:justify-start',
-                'max-md:size-8 max-md:border-transparent max-md:bg-transparent max-md:px-0 max-md:dark:border-transparent',
-            )}
+            className="md:w-56 md:justify-start md:text-muted-foreground"
         >
             <SearchIcon aria-hidden="true" />
             <span className="max-md:sr-only">{t('layout.search')}</span>
@@ -173,7 +172,7 @@ function ToggleDivider({ className }: { className?: string }) {
         <Separator
             decorative
             orientation="vertical"
-            className={cn('me-2 pointer-coarse:me-0 data-vertical:h-4 data-vertical:self-center', className)}
+            className={cn('me-2 h-4 self-center! pointer-coarse:me-0', className)}
         />
     );
 }
@@ -241,7 +240,7 @@ export function PageBreadcrumbs({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:h-control pointer-coarse:min-w-control"
+                    className="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:min-w-11"
                     aria-label={t('layout.back', { title: back.title })}
                     render={<PanelLink href={back.href} />}
                 >

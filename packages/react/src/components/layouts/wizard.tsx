@@ -42,10 +42,10 @@ export function WizardLayout(props: Props) {
                     <section
                         key={step.key}
                         aria-labelledby={`${id}-${step.key}`}
-                        className="flex flex-col gap-sections py-sections first:pt-0 last:pb-0"
+                        className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0"
                     >
                         <div>
-                            <h2 id={`${id}-${step.key}`} className="text-section-title">
+                            <h2 id={`${id}-${step.key}`} className="text-base font-medium">
                                 {step.label}
                             </h2>
                             {step.description && (

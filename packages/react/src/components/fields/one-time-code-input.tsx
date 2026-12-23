@@ -52,7 +52,7 @@ export function OneTimeCodeInputField(props: FieldProps<OneTimeCodeInput>) {
                             index={index}
                             aria-invalid={!!error || undefined}
                             className={cn(
-                                'relative flex size-control items-center justify-center border-y border-e border-input text-sm transition-all pointer-coarse:text-base outline-none first:rounded-s-lg first:border-s last:rounded-e-lg aria-invalid:border-destructive data-active:z-raised data-active:border-ring data-active:ring-3 data-active:ring-ring/50 data-active:aria-invalid:border-destructive data-active:aria-invalid:ring-destructive/20 dark:data-active:aria-invalid:ring-destructive/40',
+                                'relative flex size-8 items-center justify-center border-y border-e border-input text-sm transition-all pointer-coarse:text-base outline-none first:rounded-s-lg first:border-s last:rounded-e-lg aria-invalid:border-destructive data-active:z-1 data-active:border-ring data-active:ring-3 data-active:ring-ring/50 data-active:aria-invalid:border-destructive data-active:aria-invalid:ring-destructive/20 dark:data-active:aria-invalid:ring-destructive/40',
                                 controlState({ readOnly, disabled }),
                             )}
                         >

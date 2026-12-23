@@ -1,5 +1,4 @@
 import { errorId, type Checkbox, type FieldProps } from '@halogenhq/core';
-import { fieldSurface } from '@/components/fields/control-state';
 import { Checkbox as CheckboxControl } from '@/components/ui/checkbox';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';
@@ -22,7 +21,6 @@ export function CheckboxField(props: FieldProps<Checkbox>) {
                 disabled={disabled}
                 aria-invalid={!!error}
                 aria-describedby={ariaDescribedBy}
-                className={fieldSurface}
             />
             <FieldContent>
                 <FieldHeading component={component} id={id} />

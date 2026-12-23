@@ -13,8 +13,7 @@ import { ListLayoutSwitch } from '@/components/table/list-layout-switch';
 import { Label } from '@/components/ui/label';
 import { PopoverTitle } from '@/components/ui/popover';
 import { Segment, Segmented } from '@/components/patterns/segmented';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -43,7 +42,7 @@ export function DataTableDisplay(props: Props) {
     const sortable = props.layout !== 'calendar' && props.columns.some((column) => column.sortable);
     return (
         <div className="flex flex-col gap-4">
-            <PopoverTitle className="text-section-title">{t('table.display')}</PopoverTitle>
+            <PopoverTitle className="text-base font-medium">{t('table.display')}</PopoverTitle>
             {props.onLayout && (
                 <div className="@2xl/list:hidden">
                     <ListLayoutSwitch table={table} layout={props.layout} onLayout={props.onLayout} />
@@ -111,11 +110,13 @@ function LabelledSelect({
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    {items.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {items.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
         </div>

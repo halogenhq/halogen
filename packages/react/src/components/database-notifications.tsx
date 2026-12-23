@@ -78,7 +78,7 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                 {notifications && notifications.length > 0 && (
                     <>
                         {count > 0 && (
-                            <Button variant="link" size="sm" className="relative hit-area" onClick={markAllAsRead}>
+                            <Button variant="link" size="sm" onClick={markAllAsRead}>
                                 {t('notifications.mark_all_as_read')}
                             </Button>
                         )}
@@ -261,15 +261,7 @@ function Control({
 }
 
 function QuietButton(props: ComponentProps<typeof Button>) {
-    return (
-        <Button
-            variant="ghost"
-            iconOnly
-            size="sm"
-            className="text-muted-foreground pointer-coarse:size-(--control-h)"
-            {...props}
-        />
-    );
+    return <Button variant="ghost" size="icon-sm" className="text-muted-foreground" {...props} />;
 }
 
 function NotificationIcon({ notification: { icon, iconColor, status } }: { notification: Notification }) {

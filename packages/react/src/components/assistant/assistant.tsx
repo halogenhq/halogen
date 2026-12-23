@@ -133,7 +133,7 @@ function Empty({ onAsk }: { onAsk: (text: string) => void }) {
                         <li key={suggestion}>
                             <Button
                                 variant="ghost"
-                                className="h-auto min-h-control w-full justify-start py-1.5 text-start font-normal whitespace-normal"
+                                className="h-auto w-full justify-start py-1.5 text-start font-normal whitespace-normal"
                                 onClick={() => onAsk(suggestion)}
                             >
                                 <ArrowRightIcon

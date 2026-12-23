@@ -36,7 +36,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
     const load = () => void reorderChunk();
     return (
         <Button
-            variant={reordering ? 'primary' : 'outline'}
+            variant={reordering ? 'default' : 'outline'}
             onPointerEnter={load}
             onFocus={load}
             onClick={() => onToggle(!reordering)}

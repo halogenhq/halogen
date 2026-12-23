@@ -36,7 +36,7 @@ export function FileEntryContent({ component, value }: { component: FileEntry; v
 type FileRowProps = { file: FileDetails; open?: ReturnType<FileOpeners['opener']> };
 
 const NAME =
-    'relative hit-area min-w-0 truncate rounded-sm text-start font-medium link-underline outline-ring focus-visible:outline-2 focus-visible:outline-offset-2';
+    'relative hit-area min-w-0 truncate rounded-sm text-start font-medium underline underline-offset-4 outline-ring focus-visible:outline-2 focus-visible:outline-offset-2';
 
 function FileRow({ file, open }: FileRowProps) {
     const t = useTranslator();
@@ -65,7 +65,7 @@ function FileRow({ file, open }: FileRowProps) {
                 <span className="text-xs text-muted-foreground">{facts.filter(Boolean).join(' · ')}</span>
             </div>
             {file.downloadUrl && (
-                <Button variant="ghost" size="sm" iconOnly aria-label={download} render={<DownloadLink file={file} />}>
+                <Button variant="ghost" size="icon-sm" aria-label={download} render={<DownloadLink file={file} />}>
                     <DownloadIcon aria-hidden="true" />
                 </Button>
             )}

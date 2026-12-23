@@ -12,8 +12,6 @@ import { MentionList } from '@/components/patterns/mention-list';
 import { Button } from '@/components/patterns/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useTranslator } from '@/lib/i18n';
-import { fieldSurface } from '@/components/fields/control-state';
-import { cn } from '@/lib/cn';
 
 // `@` opens the menu of the users who may read the discussion, which the server searches, and Enter with Cmd or Ctrl
 // sends. The box keeps the focus once the message is sent.
@@ -101,7 +99,7 @@ export function DiscussionComposer({
                     placeholder={placeholder}
                     autoFocus={autoFocus}
                     rows={3}
-                    className={cn('max-h-48 min-h-20 resize-none', fieldSurface)}
+                    className="max-h-48 min-h-20 resize-none"
                     onChange={(event) => onChange(event.target.value)}
                     onKeyDown={keyDown}
                 />

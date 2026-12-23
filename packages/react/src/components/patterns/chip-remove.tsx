@@ -7,7 +7,7 @@ import { Button } from '@/components/patterns/button';
 export function ChipRemove({ label }: { label: string }) {
     return (
         <ComboboxChipRemove
-            render={<Button variant="ghost" iconOnly size="xs" className="relative hit-area" />}
+            render={<Button variant="ghost" size="icon-xs" />}
             className="-ms-1 opacity-50 hover:opacity-100"
             aria-label={label}
         >

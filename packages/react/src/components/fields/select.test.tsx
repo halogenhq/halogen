@@ -730,12 +730,12 @@ describe("a field's control takes the density's height", () => {
         field('draft', (props) => (
             <SelectField component={{ ...base, options }} optionsUrl="/admin/posts" {...props} />
         ));
-        expect(classes(screen.getByRole('combobox'))).toContain('data-[size=default]:h-control');
+        expect(classes(screen.getByRole('combobox'))).toContain('data-[size=default]:h-8');
         cleanup();
         field(null, (props) => (
             <SelectField component={{ ...base, options, searchable: true }} optionsUrl="/admin/posts" {...props} />
         ));
-        expect(classes(screen.getByRole('combobox').closest('[data-slot="input-group"]'))).toContain('h-control');
+        expect(classes(screen.getByRole('combobox').closest('[data-slot="input-group"]'))).toContain('h-8');
         cleanup();
         field(['draft'], (props) => (
             <SelectField
@@ -745,7 +745,7 @@ describe("a field's control takes the density's height", () => {
             />
         ));
         expect(classes(screen.getByRole('combobox').closest('[data-slot="combobox-chips"]'))).toEqual(
-            expect.arrayContaining(['min-h-control', 'py-0.5']),
+            expect.arrayContaining(['min-h-8', 'py-0.5']),
         );
     });
 });

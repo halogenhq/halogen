@@ -55,7 +55,7 @@ export function DashboardFilterTrigger(props: Props) {
                 <PopoverTrigger render={<FilterButton count={active} className="self-start" />} />
                 <PopoverContent align="start" className="responsive-dialog w-80 max-w-(--available-width) p-4">
                     <div className="flex items-center justify-between gap-2">
-                        <PopoverTitle className="text-section-title">{t('table.filters.label')}</PopoverTitle>
+                        <PopoverTitle className="text-base font-medium">{t('table.filters.label')}</PopoverTitle>
                         {active > 0 && (
                             <Button
                                 variant="ghost"

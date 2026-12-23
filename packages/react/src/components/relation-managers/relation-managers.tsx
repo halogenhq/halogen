@@ -1,13 +1,8 @@
-import {
-    colorClass,
-    type NavigationBadge,
-    type RelationManagerTab,
-    type Resource,
-    type ResourceRecord,
-} from '@halogenhq/core';
+import { type NavigationBadge, type RelationManagerTab, type Resource, type ResourceRecord } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { managerProp } from '@/components/relation-managers/manager-prop';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { Suspense } from '@/components/suspense';
@@ -15,7 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
 import { WhenShown } from '@/components/when-shown';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
@@ -84,7 +78,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     ref={setRow}
                     variant="line"
                     data-halogen-tabs=""
-                    className="tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
+                    className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-auto"
                 >
                     {content && (
                         <TabsTrigger
@@ -114,7 +108,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     </TabsContent>
                 )}
                 {tabs.map((tab) => (
-                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-region pt-2">
+                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-4 pt-2">
                         {tab.managers?.length
                             ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
                             : manager(tab, false, opened && open === tab.name)}
@@ -142,7 +136,7 @@ type SectionProps = {
 function ManagerSection({ tab, badge, heading, eager = false, wait, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
-        <h2 id={id} className="flex items-center gap-2 text-section-title">
+        <h2 id={id} className="flex items-center gap-2 text-base font-medium">
             {tab.icon && <Icon name={tab.icon} className="size-4 text-muted-foreground" />}
             {tab.label}
             {badge && <TabBadge badge={badge} />}
@@ -179,14 +173,9 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
 // Says what the badge counts for assistive technology.
 function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
-        <span
-            data-halogen-badge=""
-            data-halogen-color={badge.color ?? undefined}
-            className={cn('status-badge', colorClass(badge.color ?? 'gray', 'subtle'))}
-            title={badge.tooltip ?? undefined}
-        >
+        <StatusBadge color={badge.color ?? undefined} title={badge.tooltip ?? undefined}>
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
-        </span>
+        </StatusBadge>
     );
 }

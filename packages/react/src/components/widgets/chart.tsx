@@ -2,7 +2,6 @@ import { CHART_LABELS_HOOK, chartColor, formatNumber, trim, type Chart } from '@
 import { formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { ChevronDownIcon } from 'lucide-react';
 import { useCallback, useMemo, useRef, type CSSProperties } from 'react';
-import { disclosureToggle } from '@/components/fields/control-state';
 import { BrowserSuspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -44,9 +43,7 @@ export function ChartControls({ data, name, prop, heading, open, onOpenChange }:
             {data.collapsible && (
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="sm"
-                    className={disclosureToggle}
+                    size="icon-sm"
                     aria-expanded={open}
                     onClick={() => onOpenChange(!open)}
                     aria-label={trim(

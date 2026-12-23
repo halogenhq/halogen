@@ -85,7 +85,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     placeholder={keyPlaceholder ?? undefined}
                     disabled={disabled}
                     readOnly={keyLocked || undefined}
-                    className={cn('h-control', controlState({ readOnly: keyLocked, disabled }))}
+                    className={cn('h-8', controlState({ readOnly: keyLocked, disabled }))}
                     onChange={(event) => write(replace(rows, index, { ...row, key: event.target.value }))}
                     onBlur={onBlur}
                     aria-label={`${keyLabel} ${index + 1}`}
@@ -97,10 +97,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     placeholder={valuePlaceholder ?? undefined}
                     disabled={disabled}
                     readOnly={!!readOnly || !!withoutEditingValues || undefined}
-                    className={cn(
-                        'h-control',
-                        controlState({ readOnly: !!readOnly || !!withoutEditingValues, disabled }),
-                    )}
+                    className={cn('h-8', controlState({ readOnly: !!readOnly || !!withoutEditingValues, disabled }))}
                     onChange={(event) => write(replace(rows, index, { ...row, value: event.target.value }))}
                     onBlur={onBlur}
                     aria-label={`${valueLabel} ${index + 1}`}
@@ -134,8 +131,7 @@ export function KeyValueField(props: FieldProps<KeyValue>) {
                     {!locked && !withoutDeleting && (
                         <ItemButton
                             label={`${t('forms.fields.key_value.remove')} ${index + 1}`}
-                            size="md"
-                            className="size-control"
+                            size="icon"
                             onClick={() => remove(index)}
                         >
                             <Trash2Icon aria-hidden="true" />

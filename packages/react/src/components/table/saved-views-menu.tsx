@@ -24,7 +24,6 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { useIsVisiting } from '@/lib/writes';
-import { fieldSurface } from '@/components/fields/control-state';
 import { SubmitButton } from '@/components/submit-button';
 
 // As the server validates it.
@@ -265,7 +264,6 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                                 required
                                 autoComplete="off"
                                 aria-invalid={!!errors.name || undefined}
-                                className={fieldSurface}
                             />
                             <FieldError>{errors.name}</FieldError>
                         </Field>

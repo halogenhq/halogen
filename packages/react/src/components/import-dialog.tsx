@@ -19,8 +19,7 @@ import {
 } from '@/components/ui/field';
 import { FileDropZone } from '@/components/fields/file-drop-zone';
 import { DescriptionList } from '@/components/patterns/description-list';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -209,11 +208,13 @@ export function ImportDialog({ action, importer, url, resourceUrl, slug, label, 
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {items.map((item) => (
-                                                        <SelectItem key={item.value} value={item.value}>
-                                                            {item.label}
-                                                        </SelectItem>
-                                                    ))}
+                                                    <SelectGroup>
+                                                        {items.map((item) => (
+                                                            <SelectItem key={item.value} value={item.value}>
+                                                                {item.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectGroup>
                                                 </SelectContent>
                                             </Select>
                                             <FieldError>{error}</FieldError>

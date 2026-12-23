@@ -2,7 +2,6 @@ import { isBlankText, type SavedScreen, type ScreenSource } from '@halogenhq/cor
 import { router } from '@inertiajs/react';
 import { EllipsisIcon, RefreshCwIcon } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { SubmitButton } from '@/components/submit-button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -66,7 +65,7 @@ export function ScreenActions({ saved, source }: { saved?: SavedScreen; source?:
             {saved?.isOwn && screensUrl && (
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        render={<Button variant="outline" iconOnly aria-label={t('actions.more')} disabled={busy} />}
+                        render={<Button variant="outline" size="icon" aria-label={t('actions.more')} disabled={busy} />}
                     >
                         <EllipsisIcon aria-hidden="true" />
                     </DropdownMenuTrigger>
@@ -156,7 +155,6 @@ function RenameDialog({ title: current, url, onClose }: { title: string; url: st
                             maxLength={TITLE_LIMIT}
                             required
                             autoComplete="off"
-                            className={fieldSurface}
                         />
                     </Field>
                     <DialogFooter>

@@ -31,7 +31,7 @@ export function BrandMonogram({ panel, className }: { panel: Panel; className?: 
         <span
             aria-hidden
             className={cn(
-                'grid size-6 shrink-0 place-items-center rounded-lg bg-foreground text-small font-semibold tracking-tight text-card',
+                'grid size-6 shrink-0 place-items-center rounded-lg bg-foreground text-xs font-semibold tracking-tight text-card',
                 className,
             )}
         >

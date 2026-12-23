@@ -29,7 +29,7 @@ describe('TimePickerField', () => {
     it("starts the designed input at a stepped time's width, which its segments may grow past", () => {
         controlled('18:30:00', (props) => <TimePickerField component={base} {...props} />);
         const time = screen.getByRole('group', { name: 'Title' }).classList;
-        expect([...time]).toEqual(expect.arrayContaining(['min-w-field-time!', 'w-fit']));
+        expect([...time]).toEqual(expect.arrayContaining(['min-w-28!', 'w-fit']));
     });
 
     it('steps each part of the designed input with the arrow keys', () => {
@@ -46,8 +46,8 @@ describe('TimePickerField', () => {
     it("takes the time's width as an important utility, over the registry's fit and its field's full width", () => {
         controlled(null, (props) => <TimePickerField component={{ ...base, minutesStep: 30 }} {...props} />);
         const trigger = screen.getByLabelText('Title');
-        expect([...trigger.classList]).toEqual(expect.arrayContaining(['w-field-time!', 'max-w-full']));
-        expect([...trigger.classList]).not.toContain('w-field-time');
+        expect([...trigger.classList]).toEqual(expect.arrayContaining(['w-28!', 'max-w-full']));
+        expect([...trigger.classList]).not.toContain('w-28');
     });
 
     it('lists the times its steps allow within its bounds', async () => {

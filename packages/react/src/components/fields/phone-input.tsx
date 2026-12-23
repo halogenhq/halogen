@@ -52,7 +52,7 @@ export function PhoneInputField(props: FieldProps<PhoneInput>) {
             <InputGroup
                 ref={setGroup}
                 aria-disabled={disabled || undefined}
-                className={cn('h-control', controlState({ readOnly, disabled }))}
+                className={cn('h-8', controlState({ readOnly, disabled }))}
             >
                 <InputGroupAddon align="inline-start">
                     <Country

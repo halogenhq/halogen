@@ -104,7 +104,7 @@ export function MenuTools({
 
 // A cell of the dropdown's grid, which shows its tool's icon alone.
 const iconItemClassName =
-    "flex size-(--control-h) cursor-default items-center justify-center rounded-md outline-hidden select-none data-checked:bg-inset data-checked:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-[highlighted]:bg-inset [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+    "flex size-8 cursor-default items-center justify-center rounded-md outline-hidden select-none data-checked:bg-muted data-checked:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 data-[highlighted]:bg-muted [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
 
 export function ColorMenu() {
     const t = useTranslator();

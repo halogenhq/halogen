@@ -80,7 +80,7 @@ function Item({
         const pages = component.component === 'Tabs' || component.component === 'Wizard';
         const own = 'columns' in component ? component.columns : undefined;
         return (
-            <div className="flex flex-col gap-field">
+            <div className="flex flex-col gap-5">
                 {(pages || component.component === 'Section') && <Skeleton className="h-5 w-1/3" />}
                 <Fields
                     components={pages ? component.children.slice(0, 1) : component.children}
@@ -120,7 +120,7 @@ function Item({
 }
 
 function Control({ component }: { component: Component }) {
-    if (!isBuiltin(component)) return <Skeleton className="h-control" />;
+    if (!isBuiltin(component)) return <Skeleton className="h-8" />;
     switch (component.component) {
         case 'Textarea':
             return (
@@ -139,6 +139,6 @@ function Control({ component }: { component: Component }) {
         case 'KeyValue':
             return <Skeleton className="h-24" />;
         default:
-            return <Skeleton className="h-control" />;
+            return <Skeleton className="h-8" />;
     }
 }

@@ -21,8 +21,7 @@ import {
     ComboboxTrigger,
 } from '@/components/ui/combobox';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { SelectTrigger } from '@/components/patterns/select';
-import { SelectGroup, SelectItem, SelectLabel, SelectSeparator } from '@/components/ui/select';
+import { SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -76,8 +75,7 @@ export function ClearButton({ className, ...props }: ComponentProps<typeof Butto
         <Button
             type="button"
             variant="ghost"
-            iconOnly
-            size="xs"
+            size="icon-xs"
             aria-label={t('actions.clear')}
             className={cn('absolute end-9 top-1/2 -translate-y-1/2 text-muted-foreground', className)}
             {...props}
@@ -124,7 +122,7 @@ export function SearchInput({
 }) {
     const t = useTranslator();
     return (
-        <InputGroup ref={anchor} className={cn('h-control', controlState(choice))}>
+        <InputGroup ref={anchor} className={cn('h-8', controlState(choice))}>
             <ComboboxInput
                 ref={ref}
                 id={choice.id}
@@ -317,7 +315,7 @@ export function Affixes({ component, children }: { component: Select; children: 
                     {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" className="size-4" />}
                 </span>
             )}
-            <div className="min-w-0 flex-1 @md:has-[>[data-slot=select]]:max-w-field-select">{children}</div>
+            <div className="min-w-0 flex-1 @md:has-[>[data-slot=select]]:max-w-80">{children}</div>
             {(suffix || suffixIcon) && (
                 <span className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
                     {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className="size-4" />}

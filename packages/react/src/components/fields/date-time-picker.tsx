@@ -27,8 +27,7 @@ import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -147,10 +146,7 @@ function CalendarPicker(props: CalendarPickerProps) {
             readOnly={component.readOnly ?? undefined}
         >
             <InputGroup
-                className={cn(
-                    'h-control max-w-(--input-width)',
-                    controlState({ readOnly: component.readOnly, disabled }),
-                )}
+                className={cn('h-8 max-w-(--input-width)', controlState({ readOnly: component.readOnly, disabled }))}
                 style={inputWidth(component)}
             >
                 <DateInput
@@ -282,18 +278,20 @@ export function TimeControl(props: TimeControlProps) {
                     // important over the registry's fit, which its merge keeps beside a name it doesn't know, and a
                     // field's full width for its children.
                     className={cn(
-                        'w-field-time! max-w-full tabular-nums dark:hover:bg-transparent',
+                        'w-28! max-w-full tabular-nums dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    {items.map((item) => (
-                        <SelectItem key={item.value} value={item.value} className="tabular-nums">
-                            {item.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {items.map((item) => (
+                            <SelectItem key={item.value} value={item.value} className="tabular-nums">
+                                {item.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
         );
@@ -318,10 +316,7 @@ export function TimeControl(props: TimeControlProps) {
             render={<InputGroup />}
             // Its minimum is important over the group's `min-w-0`, which the registry's merge keeps beside a name it
             // doesn't know.
-            className={cn(
-                'h-control w-fit min-w-field-time! shrink-0 time-segments',
-                controlState({ readOnly, disabled }),
-            )}
+            className={cn('h-8 w-fit min-w-28! shrink-0 time-segments', controlState({ readOnly, disabled }))}
         />
     );
 }
@@ -380,11 +375,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
         'aria-invalid': !!error,
         'aria-describedby': [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined,
     };
-    const box = cn(
-        'h-control',
-        controlState({ readOnly, disabled }),
-        withoutTime ? 'max-w-(--input-width)' : 'max-w-field-date-time',
-    );
+    const box = cn('h-8', controlState({ readOnly, disabled }), withoutTime ? 'max-w-(--input-width)' : 'max-w-80');
 
     return (
         <Field data-invalid={!!error}>

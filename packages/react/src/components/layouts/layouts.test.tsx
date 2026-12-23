@@ -386,7 +386,7 @@ describe('WizardLayout', () => {
         expect(screen.queryByRole('navigation', { name: 'Steps' })).toBeNull();
         expect(await screen.findByRole('region', { name: 'Post' })).not.toBeNull();
         // Each step heads its part as a section does, so the page keeps one heading scale.
-        expect(screen.getByRole('heading', { name: 'Post', level: 2 }).classList).toContain('text-section-title');
+        expect(screen.getByRole('heading', { name: 'Post', level: 2 }).classList).toContain('text-base font-medium');
         expect(await screen.findByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });

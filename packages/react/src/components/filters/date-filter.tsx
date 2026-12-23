@@ -99,7 +99,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                             <Field key={label} className="min-w-0 flex-1">
                                 <FieldLabel htmlFor={`${id}-${isEnd ? 'until' : 'from'}`}>{label}</FieldLabel>
                                 <div className="flex min-w-0 gap-2">
-                                    <InputGroup className={cn('h-control min-w-0 flex-1', controlState({}))}>
+                                    <InputGroup className={cn('h-8 min-w-0 flex-1', controlState({}))}>
                                         <DateInput
                                             end={isEnd}
                                             id={`${id}-${isEnd ? 'until' : 'from'}`}
@@ -136,7 +136,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                                             onValueChange={(time) => changeTime(isEnd, time)}
                                             render={<InputGroup />}
                                             className={cn(
-                                                'h-control w-fit min-w-field-time! shrink-0 time-segments',
+                                                'h-8 w-fit min-w-28! shrink-0 time-segments',
                                                 controlState({ disabled: !end.date }),
                                             )}
                                         />

@@ -32,7 +32,7 @@ export function TimePickerField(props: FieldProps<TimePicker>) {
                     onBlur={onBlur}
                     aria-invalid={!!error}
                     aria-describedby={ariaDescribedBy}
-                    className={cn('h-control w-fit dark:scheme-dark', controlState({ readOnly, disabled }))}
+                    className={cn('h-8 w-fit dark:scheme-dark', controlState({ readOnly, disabled }))}
                 />
             ) : (
                 <TimeControl

@@ -86,7 +86,7 @@ export function SortableHandle({
                     label={label}
                     aria-describedby={instructions}
                     className={cn('cursor-grab touch-none active:cursor-grabbing', className)}
-                    render={<Button variant="ghost" size={size} iconOnly />}
+                    render={<Button variant="ghost" size={`icon-${size}`} />}
                 />
             }
         >

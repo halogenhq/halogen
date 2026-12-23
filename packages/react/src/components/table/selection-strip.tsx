@@ -30,10 +30,10 @@ export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Pr
                         className={cn(
                             'flex h-9 min-w-0 items-center gap-2',
                             !selectPage && !selecting && 'hidden',
-                            selecting && sticky && !below && 'sticky top-(--sticky-offset) z-sticky bg-background',
+                            selecting && sticky && !below && 'sticky top-(--sticky-offset) z-10 bg-background',
                             selecting &&
                                 below &&
-                                'sticky bottom-4 z-sticky h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
+                                'sticky bottom-4 z-10 h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
                         )}
                     >
                         {selectPage && (

@@ -1,27 +1,31 @@
 import { colorClass, type Color } from '@halogenhq/core';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 
-// A span with core's pattern rather than the registry's pill Badge, whose radius the pattern can't win over.
+// The registry's badge in a schema colour: a record's short state, or a count. It never wraps, and a long state ends in
+// an ellipsis within its cell or card.
 export function StatusBadge({
     color = 'gray',
     icon,
     className,
     children,
-}: {
-    color?: Color;
-    icon?: ReactNode;
-    className?: string;
-    children: ReactNode;
-}) {
+    ...props
+}: Omit<ComponentProps<typeof Badge>, 'variant' | 'color'> & { color?: Color; icon?: ReactNode }) {
     return (
-        <span
+        <Badge
+            variant={color === 'danger' ? 'destructive' : 'secondary'}
             data-halogen-badge=""
             data-halogen-color={color}
-            className={cn('status-badge', colorClass(color, 'subtle'), className)}
+            className={cn(
+                'max-w-full',
+                color !== 'gray' && color !== 'danger' && colorClass(color, 'subtle'),
+                className,
+            )}
+            {...props}
         >
             {icon}
-            <span data-status-badge-label="">{children}</span>
-        </span>
+            <span className="min-w-0 truncate">{children}</span>
+        </Badge>
     );
 }

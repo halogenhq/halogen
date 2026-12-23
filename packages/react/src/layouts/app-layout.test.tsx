@@ -284,7 +284,7 @@ describe('the sidebar', () => {
         const icons = label.querySelectorAll('svg');
         expect(icons, 'its chevron alone').toHaveLength(1);
         expect(icons[0].classList.contains('lucide-chevron-right')).toBe(true);
-        expect(label.className).toContain('text-sidebar-muted');
+        expect(label.className).toContain('text-sidebar-foreground/70');
         expect(label.className).not.toContain('text-sidebar-foreground/70');
     });
 
@@ -298,7 +298,7 @@ describe('the sidebar', () => {
         const [posts, comments] = container.querySelectorAll<HTMLElement>('[data-sidebar="menu-badge"]');
         for (const count of [posts, comments]) expect(count.className).toContain('tabular-nums');
         expect(posts.innerHTML).toBe('12');
-        expect(posts.className).toContain('text-sidebar-muted');
+        expect(posts.className).toContain('text-sidebar-foreground/70');
         expect(posts.className).not.toContain('primary');
         expect(comments.className).toContain('text-(--tone-text) color-warning');
         const label = comments.firstElementChild!;
@@ -322,7 +322,7 @@ describe('the sidebar', () => {
         });
         const [posts, comments] = dots(flat.container);
         for (const dot of [posts, comments]) expect(dot).toContain('bg-current');
-        expect(posts).toContain('text-sidebar-muted');
+        expect(posts).toContain('text-sidebar-foreground/70');
         expect(`${posts} ${comments}`).not.toContain('bg-primary');
         expect(comments).toContain('text-(--tone-text) color-warning');
         // The rail takes the inset tone (`tokens.test.ts`).
@@ -533,7 +533,7 @@ describe('the topbar (U9)', () => {
         renderLayout('/admin/posts', { userMenu: {} }, member);
         const search = within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }).classList;
         expect([...search]).toEqual(expect.arrayContaining(['max-md:size-8', 'relative', 'hit-area']));
-        expect(search).not.toContain('max-md:size-control');
+        expect(search).not.toContain('max-md:size-8');
         // Without the field's box there, as the bell beside it has none.
         expect([...search]).toEqual(
             expect.arrayContaining([

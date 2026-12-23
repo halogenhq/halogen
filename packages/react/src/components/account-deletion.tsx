@@ -53,7 +53,7 @@ export function AccountDeletion({ state }: { state: AccountDeletionState }) {
                 </Alert>
             ) : (
                 <div className="flex gap-2">
-                    <Button variant="danger" tinted onClick={() => setConfirming(true)}>
+                    <Button variant="destructive" onClick={() => setConfirming(true)}>
                         {t('auth.account_deletion.action')}
                     </Button>
                 </div>

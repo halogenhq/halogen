@@ -1,8 +1,7 @@
 import { afterWrites } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 
 // The widget's name, under which the query string carries its own keys, as `revenue[filter]=year`, and its prop, which
@@ -38,11 +37,13 @@ export function WidgetSelect({ label, reload, queryKey, value, items, className 
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
-                {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                    </SelectItem>
-                ))}
+                <SelectGroup>
+                    {items.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                        </SelectItem>
+                    ))}
+                </SelectGroup>
             </SelectContent>
         </Select>
     );

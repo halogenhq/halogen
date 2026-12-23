@@ -92,11 +92,13 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                                 ref={trigger}
                                 render={<SidebarMenuButton size="lg" className="data-open:bg-sidebar-accent" />}
                             >
-                                <UserAvatar user={auth.user} fallbackClassName="bg-sidebar-accent" />
+                                <UserAvatar user={auth.user} />
                                 <div className="grid flex-1 text-start text-sm leading-tight">
                                     <span className="truncate font-medium">{auth.user.name}</span>
                                     {auth.user.email && (
-                                        <span className="truncate text-xs text-sidebar-muted">{auth.user.email}</span>
+                                        <span className="truncate text-xs text-sidebar-foreground/70">
+                                            {auth.user.email}
+                                        </span>
                                     )}
                                 </div>
                                 <ChevronsUpDownIcon className="ms-auto size-4" />
@@ -106,7 +108,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                 ) : (
                     <DropdownMenuTrigger
                         ref={trigger}
-                        render={<Button variant="ghost" iconOnly className="size-8 rounded-full" />}
+                        render={<Button variant="ghost" size="icon" className="rounded-full" />}
                     >
                         <UserAvatar user={auth.user} />
                         {/* Named as the sidebar's menu is, by the user's name and email address. */}
@@ -215,15 +217,12 @@ function LoginLink({ placement, url }: { placement: 'sidebar' | 'topbar'; url: s
     );
 }
 
-// The sidebar sits on the muted tone, so its avatar takes the sidebar's next step.
-function UserAvatar({ user, fallbackClassName }: { user: PanelUser; fallbackClassName?: string }) {
+function UserAvatar({ user }: { user: PanelUser }) {
     return (
         <Avatar aria-hidden="true">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
             {/* Decorative, as the image is: the user's name follows it. */}
-            <AvatarFallback aria-hidden="true" className={fallbackClassName}>
-                {initials(user.name)}
-            </AvatarFallback>
+            <AvatarFallback aria-hidden="true">{initials(user.name)}</AvatarFallback>
         </Avatar>
     );
 }

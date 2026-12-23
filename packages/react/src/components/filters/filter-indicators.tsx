@@ -97,14 +97,8 @@ export function FilterIndicators({
                     onOpenChange={(opens) => opens && setOpen({ filter: filter.name, chip: place, added: false })}
                     onOpenChangeComplete={(opens) => !opens && close(filter.name)}
                     trigger={
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            className="relative -ms-1.5 hit-area min-w-0 px-1.5 font-normal"
-                        >
-                            <span data-filter-chip-label="" className="truncate">
-                                {chip.label}
-                            </span>
+                        <Button variant="ghost" size="xs" className="-ms-1.5 min-w-0 px-1.5 font-normal">
+                            <span className="truncate">{chip.label}</span>
                         </Button>
                     }
                 />
@@ -134,14 +128,7 @@ export function FilterIndicators({
                     filters={addable}
                     onAdd={add}
                     movesFocus
-                    trigger={
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            className="relative hit-area text-muted-foreground"
-                            ref={addButton}
-                        />
-                    }
+                    trigger={<Button variant="ghost" size="xs" className="text-muted-foreground" ref={addButton} />}
                 />
             )}
             <Button variant="link" size="sm" className="h-6 px-1" onClick={onReset}>

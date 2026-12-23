@@ -163,7 +163,7 @@ describe('FilterButton', () => {
         expect(count?.textContent).toBe('2');
         expect(count?.className.split(' ')).toContain('text-muted-foreground');
         expect(button.querySelector('[data-slot="badge"]')).toBeNull();
-        expect(button.className.split(' ')).toContain('h-control');
+        expect(button.className.split(' ')).toContain('h-8');
         cleanup();
         render(<FilterButton count={0} />);
         expect(screen.getByRole('button', { name: 'Filters' }).querySelector('.tabular-nums')).toBeNull();

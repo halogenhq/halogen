@@ -14,7 +14,6 @@ import { choiceLayout, gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { disclosureToggle } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText, RequiredMark } from '@/components/fields/field-label';
 import {
     AddBetween,
@@ -236,7 +235,7 @@ function TableItem(props: RowProps) {
                         STACKED,
                         component.table?.[column]?.width
                             ? '@max-xl/rows:w-(--column-width)'
-                            : '@max-xl/rows:min-w-column @max-xl/rows:flex-1',
+                            : '@max-xl/rows:min-w-56 @max-xl/rows:flex-1',
                     )}
                     style={{ '--column-width': component.table?.[column]?.width } as CSSProperties}
                 >
@@ -309,7 +308,7 @@ const CELL_ALIGNMENTS: Record<Alignment, string> = {
     end: 'text-end [&_input]:text-end [&_[data-orientation=horizontal]]:justify-end [&_[data-slot=field-content]]:flex-none',
 };
 
-const CONTROL_ROW = 'flex h-control items-center';
+const CONTROL_ROW = 'flex h-8 items-center';
 
 // The width is the column's minimum too, so that a narrow form scrolls the table sideways rather than squeeze a
 // column's control.
@@ -319,7 +318,7 @@ function ColumnHead({ column }: { column: RepeaterColumn }) {
             className={cn(
                 column.alignment && ALIGNMENTS[column.alignment],
                 column.wrapHeader && 'whitespace-normal',
-                !column.width && 'min-w-column',
+                !column.width && 'min-w-56',
             )}
             style={column.width ? { width: column.width, minWidth: column.width } : undefined}
         >
@@ -407,16 +406,7 @@ export function RepeaterItem({
                 {actions}
                 {collapsible && (
                     <CollapsibleTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                iconOnly
-                                size="sm"
-                                className={disclosureToggle}
-                                aria-label={heading}
-                            />
-                        }
+                        render={<Button type="button" variant="ghost" size="icon-sm" aria-label={heading} />}
                     >
                         <ChevronDownIcon
                             aria-hidden="true"

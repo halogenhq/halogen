@@ -23,7 +23,7 @@ export function DiscardDialog({ open, onKeep, onDiscard }: Props) {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>{t('actions.modal.unsaved.keep')}</AlertDialogCancel>
-                    <AlertDialogAction variant="danger" onClick={onDiscard}>
+                    <AlertDialogAction variant="destructive" onClick={onDiscard}>
                         {t('actions.modal.unsaved.discard')}
                     </AlertDialogAction>
                 </AlertDialogFooter>

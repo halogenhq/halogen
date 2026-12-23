@@ -273,7 +273,7 @@ export function useRowsContext({
             tint: (record, index) => {
                 const color = recordColor(record);
                 if (color) return colorClass(color, 'tint');
-                return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
+                return resource.table.striped && index % 2 === 1 ? 'bg-muted' : undefined;
             },
             click: (event, row) => {
                 if (recordClick === 'page') return forwardToRowLink(event);

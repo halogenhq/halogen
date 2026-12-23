@@ -14,7 +14,6 @@ import { useEffect, useId, useState } from 'react';
 import { grantText, scopeText, VISIT } from '@/components/ai-access/grants';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { CredentialRow, useDay } from '@/components/credential-row';
-import { fieldSurface } from '@/components/fields/control-state';
 import { RequiredMark } from '@/components/fields/field-label';
 import { Narrowing, RadioChoice, toggled } from '@/components/narrowing';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -36,7 +35,6 @@ import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { body } from '@/lib/body';
 import { copyText } from '@/lib/clipboard';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
@@ -227,7 +225,6 @@ function NewToken({ url, options, onDone }: { url: string; options: NewAccessTok
                             autoFocus
                             aria-invalid={!!errors.name}
                             aria-describedby={`${id}-name-hint`}
-                            className={fieldSurface}
                         />
                         <FieldDescription id={`${id}-name-hint`}>{t('ai.tokens.name_hint')}</FieldDescription>
                         <FieldError>{errors.name}</FieldError>
@@ -317,10 +314,10 @@ function CreatedToken({ created, onDone }: { created: CreatedAccessToken; onDone
         <Field>
             <FieldLabel htmlFor={`${id}-${field}`}>{label}</FieldLabel>
             <div className="flex gap-2">
-                <Input id={`${id}-${field}`} value={value} readOnly className={cn('font-mono', fieldSurface)} />
+                <Input id={`${id}-${field}`} value={value} readOnly className="font-mono" />
                 <Button
                     variant="outline"
-                    iconOnly
+                    size="icon"
                     aria-label={`${t('ai.copy')} ${label}`}
                     onClick={() => void copyText(value, t)}
                 >

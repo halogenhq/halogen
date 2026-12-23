@@ -301,7 +301,7 @@ export function DataTableBulkBar({
     return (
         <>
             {items.length > 0 && (
-                <Toolbar items={items} label={t('table.actions.label')} className="min-w-control flex-1 justify-end" />
+                <Toolbar items={items} label={t('table.actions.label')} className="min-w-8 flex-1 justify-end" />
             )}
             {place && selectionBar && createPortal(selectionBar, place)}
             {resourceActions.dialog}

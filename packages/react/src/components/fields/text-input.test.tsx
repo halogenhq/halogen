@@ -46,7 +46,7 @@ describe('TextInputField', () => {
         expect(disabled.box).toContain('text-foreground');
         expect(disabled.box.split(' ')).not.toContain('text-muted-foreground');
         expect(disabled.box).toContain('opacity-100!');
-        expect(disabled.box).not.toContain('bg-inset');
+        expect(disabled.box).not.toContain('bg-muted');
 
         // An affixed input fades once at most, as its group, never twice.
         const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
@@ -69,9 +69,9 @@ describe('TextInputField', () => {
             cleanup();
             return shown;
         };
-        expect(width({ ...base, type: 'number', suffix: 'min' } as FieldBase)).toContain('max-w-field-number');
-        expect(width({ ...base, type: 'number', currency: 'VND' } as FieldBase)).toContain('max-w-field-money');
-        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('max-w-field-code');
+        expect(width({ ...base, type: 'number', suffix: 'min' } as FieldBase)).toContain('max-w-32');
+        expect(width({ ...base, type: 'number', currency: 'VND' } as FieldBase)).toContain('max-w-52');
+        expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('max-w-32');
         expect(width(base)).not.toContain('max-w-field');
         // A narrower column narrows it too.
         expect(width({ ...base, maxLength: 2 } as FieldBase)).toContain('w-full');
@@ -311,18 +311,18 @@ describe("TextInputField's details", () => {
         const component = { ...base, prefix: 'theforge.test/', suffix: '.html' };
         controlled('', (props) => <TextInputField component={component} {...props} />);
         expect(screen.getByText('theforge.test/').closest('[data-slot="input-group-addon"]')?.className).toContain(
-            'bg-inset',
+            'bg-muted',
         );
-        expect(screen.getByText('.html').closest('[data-slot="input-group-addon"]')?.className).toContain('bg-inset');
+        expect(screen.getByText('.html').closest('[data-slot="input-group-addon"]')?.className).toContain('bg-muted');
     });
 });
 
 describe("a field's control takes the density's height", () => {
     it('as a text input, with or without an affix', () => {
         field('Hello', (props) => <TextInputField component={base} {...props} />);
-        expect(classes(screen.getByLabelText('Title'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title'))).toContain('h-8');
         cleanup();
         field('Hello', (props) => <TextInputField component={{ ...base, prefix: '/' } as FieldBase} {...props} />);
-        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-8');
     });
 });

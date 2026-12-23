@@ -115,7 +115,7 @@ export function DateRangePickerField({
                                 <div className="flex flex-wrap items-center gap-2">
                                     <InputGroup
                                         className={cn(
-                                            'h-control max-w-(--input-width)',
+                                            'h-8 max-w-(--input-width)',
                                             controlState({ readOnly, disabled }),
                                         )}
                                         style={inputWidth(field.component)}

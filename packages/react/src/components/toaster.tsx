@@ -38,7 +38,7 @@ const statuses: Record<Status, typeof InfoIcon> = {
  * top edge its toasts drop from it instead.
  */
 const REGION =
-    'bottom-(--toast-offset-bottom) z-(--layer-toast) sm:max-w-(--toast-max-width) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-(--toast-offset-end) sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:start-0 sm:data-[align=center]:end-(--side-panel-inset) sm:data-[align=center]:mx-auto';
+    'bottom-(--toast-offset-bottom) z-50 sm:max-w-(--toast-max-width) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-(--toast-offset-end) sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:start-0 sm:data-[align=center]:end-(--side-panel-inset) sm:data-[align=center]:mx-auto';
 const TOP = 'end-0 toast-top';
 
 // The notification's actions and the renderer's own button, such as Retry, share one row under the body, and the close

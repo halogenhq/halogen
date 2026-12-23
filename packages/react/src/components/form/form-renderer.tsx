@@ -64,7 +64,7 @@ import * as fieldset from '@/components/layouts/fieldset';
 import * as flex from '@/components/layouts/flex';
 import * as fusedGroup from '@/components/layouts/fused-group';
 import { TableOfContents } from '@/components/layouts/table-of-contents';
-import { SectionBody } from '@/components/patterns/section';
+import { SectionBody, SectionCard } from '@/components/patterns/section';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFocusFirstError } from '@/hooks/use-focus-first-error';
 import { useFormField, useFormSelector } from '@/hooks/use-form-store';
@@ -156,7 +156,7 @@ export function FormRenderer({
     useAutofocus(operation === 'view' ? undefined : (autofocus ?? focused));
     useEffect(() => preload(components, operation), [components, operation]);
     const fields = row ? (
-        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field">
+        <div ref={root} data-halogen-form="" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-5">
             <Items components={components} columns={context.columns} fallback="full" context={context} wraps />
         </div>
     ) : (
@@ -170,8 +170,8 @@ export function FormRenderer({
     );
     // The translatable fields show one content locale at a time, which the switcher above them picks.
     const form = translates ? (
-        <div className="flex flex-col gap-field">
-            <Suspense fallback={<Skeleton className="h-control w-48" />}>
+        <div className="flex flex-col gap-5">
+            <Suspense fallback={<Skeleton className="h-8 w-48" />}>
                 <LocaleSwitcher store={store} inAddress={fillsPage} />
             </Suspense>
             {fields}
@@ -183,7 +183,7 @@ export function FormRenderer({
         <FormActionsProvider value={store}>
             {tableOfContents ? (
                 <div className="@container/form">
-                    <div className="flex flex-col gap-sections">
+                    <div className="flex flex-col gap-4">
                         <Contents store={store} />
                         {form}
                     </div>
@@ -239,7 +239,7 @@ const Items = memo(function Items({
     className?: string;
 }) {
     const placeOf = (component: Component): Place => {
-        if (wraps) return { className: 'min-w-column max-w-full' };
+        if (wraps) return { className: 'min-w-56 max-w-full' };
         if (row) return { className: flex.flexItem(row, component as { grow?: boolean | null }) };
         const { className, style } = gridItem(
             columns,
@@ -367,7 +367,7 @@ function EntryItem({ component, place, context }: ItemProps<EntryComponent | Cus
     const record = useFormSelector(context.store, (form) => form.record);
     return (
         <div className={cn('min-w-0', place.className)} style={place.style}>
-            <Suspense fallback={<Skeleton className="h-control" />}>
+            <Suspense fallback={<Skeleton className="h-8" />}>
                 <EntryView
                     component={component}
                     value={record?.[component.name]}
@@ -454,7 +454,7 @@ function Cards({ components, context }: { components: Component[]; context: Form
                 columns={columns}
                 fallback="full"
                 context={context}
-                className={card.fills ? undefined : 'max-w-form'}
+                className={card.fills ? undefined : 'max-w-3xl'}
             />
         ) : (
             <Card key={index} card={card} context={nested} />
@@ -467,14 +467,14 @@ function Card({ card, context }: { card: PageCard; context: FormContext }) {
     const { store, operation, columns } = context;
     const hidden = useFormSelector(store, () => components.every((component) => isHidden(component, store, operation)));
     return (
-        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-form')}>
-            <div data-halogen-card="" className="section-card">
+        <div hidden={hidden} className={cn('col-span-full min-w-0', !fills && 'max-w-3xl')}>
+            <SectionCard>
                 <SectionBody>
                     <GridLayout columns={columns}>
                         <Items components={components} columns={columns} fallback="full" context={context} />
                     </GridLayout>
                 </SectionBody>
-            </div>
+            </SectionCard>
         </div>
     );
 }
@@ -761,7 +761,7 @@ function useAutofocus(name: string | undefined) {
 function LayoutPlaceholder() {
     return (
         <div aria-hidden="true" className="flex flex-col gap-4">
-            <Skeleton className="h-8 pointer-coarse:h-(--control-h)" />
+            <Skeleton className="h-8 pointer-coarse:h-11" />
             <Skeleton className="min-h-40" />
         </div>
     );

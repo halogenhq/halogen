@@ -65,7 +65,7 @@ export default function Edit({
     return (
         <SubNavigation items={subNavigation}>
             {/* One column, the form's and its managers', whose edges they share. */}
-            <div className={cn('flex flex-col gap-region', formWidth(resource.form))}>
+            <div className={cn('flex flex-col gap-4', formWidth(resource.form))}>
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />

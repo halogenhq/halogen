@@ -1,6 +1,5 @@
 import type { EntryStates, Infolist } from '@halogenhq/core';
 import { ChevronRightIcon } from 'lucide-react';
-import { disclosureToggle } from '@/components/fields/control-state';
 import { Button } from '@/components/patterns/button';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -55,9 +54,8 @@ export function ExpandToggle({ expanded, controls, title, onToggle, inline }: Ex
         <Button
             type="button"
             variant="ghost"
-            iconOnly
-            size="sm"
-            className={cn(disclosureToggle, inline && 'relative hit-area size-6')}
+            size="icon-sm"
+            className={cn(inline && 'size-6')}
             aria-expanded={expanded}
             aria-controls={controls}
             aria-label={t(expanded ? 'table.expand.hide' : 'table.expand.show', { title })}
@@ -65,10 +63,7 @@ export function ExpandToggle({ expanded, controls, title, onToggle, inline }: Ex
         >
             <ChevronRightIcon
                 aria-hidden
-                className={cn(
-                    'transition-transform duration-(--duration-fast)',
-                    expanded ? 'rotate-90' : 'rtl:rotate-180',
-                )}
+                className={cn('transition-transform duration-100', expanded ? 'rotate-90' : 'rtl:rotate-180')}
             />
         </Button>
     );

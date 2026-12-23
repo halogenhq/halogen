@@ -35,8 +35,7 @@ export function FileItem({ item, layout, component, open, handle, children }: It
             {download && (
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="sm"
+                    size="icon-sm"
                     aria-label={t('forms.fields.file_upload.download', {
                         label: item.label,
                     })}
@@ -49,8 +48,7 @@ export function FileItem({ item, layout, component, open, handle, children }: It
                 <Button
                     type="button"
                     variant="ghost"
-                    iconOnly
-                    size="sm"
+                    size="icon-sm"
                     aria-label={t('forms.fields.file_upload.open', { label: item.label })}
                     {...open}
                 >

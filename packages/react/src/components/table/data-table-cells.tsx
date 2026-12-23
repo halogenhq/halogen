@@ -21,7 +21,6 @@ import type { MenuTarget } from '@/components/actions/action-group-menu';
 import type { SelectedRecords } from '@/components/actions/record-actions';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell } from '@/components/columns/column-cell';
-import { fieldSurface } from '@/components/fields/control-state';
 import { Checkbox } from '@/components/ui/checkbox';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
@@ -230,7 +229,6 @@ export function SelectPageCheckbox() {
                     onCheckedChange={(next) => selection.togglePage(next === true)}
                     className={cn(
                         'relative flex size-4 shrink-0 items-center justify-center rounded-sm border border-input transition-colors outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
-                        fieldSurface,
                         'data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground dark:data-checked:bg-primary dark:data-indeterminate:bg-primary',
                     )}
                 >
@@ -259,7 +257,6 @@ export function SelectRowCheckbox() {
             {(checked) => (
                 <Checkbox
                     aria-label={t('table.selection.select_record', { title })}
-                    className={fieldSurface}
                     checked={checked}
                     onCheckedChange={(next, details) => selectRow(key, next === true, isShiftEvent(details.event))}
                 />

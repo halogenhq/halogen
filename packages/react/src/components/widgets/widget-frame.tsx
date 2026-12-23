@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { SectionBody } from '@/components/patterns/section';
+import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-// The card that a widget shares with a page's sections, at the inset of a small card. A chart's controls take the
-// header's end, on the title's own line, so that the charts of a row start level.
+// A widget's card. A chart's controls take the header's end, on the title's own line, so that the charts of a row start
+// level.
 export function WidgetFrame({
     heading,
     headingAs: Heading = 'h2',
@@ -17,22 +18,19 @@ export function WidgetFrame({
     children: ReactNode;
 }) {
     return (
-        <div data-halogen-card="" data-variant="compact" className="section-card h-full">
+        <Card data-halogen-card="" className="h-full">
             {(heading || actions) && (
-                <div
-                    data-slot="section-header"
-                    className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-(--section-inset) pt-(--section-inset)"
-                >
+                <CardHeader>
                     {heading && (
-                        <div className="min-w-0">
-                            <Heading className="text-section-title">{heading}</Heading>
-                            {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-                        </div>
+                        <CardTitle>
+                            <Heading>{heading}</Heading>
+                        </CardTitle>
                     )}
-                    {actions}
-                </div>
+                    {description && <CardDescription>{description}</CardDescription>}
+                    {actions && <CardAction>{actions}</CardAction>}
+                </CardHeader>
             )}
             <SectionBody>{children}</SectionBody>
-        </div>
+        </Card>
     );
 }

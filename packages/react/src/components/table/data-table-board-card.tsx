@@ -24,7 +24,7 @@ type Props = {
 // The corner at the end of the facts' line, whose room the line keeps. A mouse finds the checkbox there and drags the
 // whole card, the keyboard finds the handle, and a finger has the handle until it selects cards.
 const CHECKBOX =
-    'absolute end-2.5 bottom-3 flex transition-opacity duration-(--duration-fast) pointer-coarse:hidden pointer-coarse:group-data-selecting/board:flex pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:group-data-selecting/board:opacity-100';
+    'absolute end-2.5 bottom-3 flex transition-opacity duration-100 pointer-coarse:hidden pointer-coarse:group-data-selecting/board:flex pointer-fine:opacity-0 pointer-fine:group-hover/card:opacity-100 pointer-fine:focus-within:opacity-100 pointer-fine:group-data-selecting/board:opacity-100';
 
 const HANDLE =
     'absolute end-1.5 bottom-2 z-1 flex rounded-md bg-card pointer-coarse:group-data-selecting/board:hidden pointer-fine:not-focus-within:pointer-events-none pointer-fine:not-focus-within:opacity-0';
@@ -69,7 +69,7 @@ export const BoardCard = memo(
                 )}
                 <div className="flex min-h-5 min-w-0 pe-6">
                     {(badge || meta.length > 0) && (
-                        <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-small leading-5 [&_a]:-my-1 [&_a]:min-h-6">
+                        <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs leading-5 [&_a]:-my-1 [&_a]:min-h-6">
                             {[...(badge ? [badge] : []), ...meta].map((column) => (
                                 <Fact
                                     key={column.name}

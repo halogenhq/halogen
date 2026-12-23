@@ -3,8 +3,7 @@ import { chosenSummary, placeholder, toList, type FilterOf, type FilterOption } 
 import { SelectTrigger as BareTrigger } from '@ui-sdk/react/select';
 import { CheckIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
-import { SelectContent, SelectTrigger } from '@/components/patterns/select';
-import { Select, SelectItem, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -96,12 +95,14 @@ export function FilterSelect({
             >
                 {trigger}
                 <SelectContent {...place} className={popup && 'w-auto min-w-48'}>
-                    {options.map((option) => (
-                        <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
-                            <CheckboxMark />
-                            {option.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {options.map((option) => (
+                            <SelectItem key={option.value} value={option.value} className={CHECKBOX_ITEM}>
+                                <CheckboxMark />
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
         );
@@ -117,11 +118,13 @@ export function FilterSelect({
         >
             {trigger}
             <SelectContent {...place} className={popup && 'w-auto min-w-48'}>
-                {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                    </SelectItem>
-                ))}
+                <SelectGroup>
+                    {items.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                        </SelectItem>
+                    ))}
+                </SelectGroup>
             </SelectContent>
         </Select>
     );

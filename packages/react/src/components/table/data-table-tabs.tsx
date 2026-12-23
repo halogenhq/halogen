@@ -1,10 +1,10 @@
-import { colorClass, type TableTab } from '@halogenhq/core';
+import { type TableTab } from '@halogenhq/core';
 import { cappedCount } from '@halogenhq/core/table';
 import { useState } from 'react';
 import { Icon } from '@/components/icon';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useSelectedTabInView } from '@/hooks/use-selected-tab-in-view';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -32,7 +32,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
             variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-9"
+            className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-9"
         >
             {tabs.map((tab) => {
                 const count = counts?.[tab.name];
@@ -48,13 +48,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
                         {tab.icon && <Icon name={tab.icon} aria-hidden="true" />}
                         {tab.label}
                         {tab.badgeCount && count !== undefined && (
-                            <span
-                                data-halogen-badge=""
-                                data-halogen-color={color}
-                                className={cn('status-badge', colorClass(color ?? 'gray', 'subtle'))}
-                            >
-                                {badge(count)}
-                            </span>
+                            <StatusBadge color={color}>{badge(count)}</StatusBadge>
                         )}
                     </TabsTrigger>
                 );

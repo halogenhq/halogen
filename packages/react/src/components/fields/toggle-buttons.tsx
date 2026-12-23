@@ -15,10 +15,10 @@ const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm',
 
 // The density's heights, which win over the registry's beside them in the stylesheet.
 const heights: Record<ActionSize, string> = {
-    xs: 'h-control-sm min-w-control-sm',
-    sm: 'h-control-sm min-w-control-sm',
-    md: 'h-control min-w-control',
-    lg: 'h-control-lg min-w-control-lg',
+    xs: 'h-7 min-w-7',
+    sm: 'h-7 min-w-7',
+    md: 'h-8 min-w-8',
+    lg: 'h-9 min-w-9',
 };
 
 export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
@@ -99,7 +99,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                                 heights[component.size ?? 'md'],
                                 colorClass(colors[option.value] ?? 'primary', 'pressed'),
                                 // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
-                                'data-disabled:opacity-50 data-pressed:selected-segment',
+                                'data-disabled:opacity-50',
                                 // Animating padding and shared borders would measure a partially joined row.
                                 grouped && 'transition-colors',
                                 (fullWidth || layout) && 'flex-1',

@@ -117,7 +117,7 @@ describe('Toolbar', () => {
     // P72 audit 3: the "More" button is as high as the band of controls it ends.
     it('sizes its "More" button by the control height', () => {
         render(<Toolbar items={items} label="Post actions" />);
-        expect(screen.getByRole('button', { name: 'More' }).className.split(' ')).toContain('size-control');
+        expect(screen.getByRole('button', { name: 'More' }).className.split(' ')).toContain('size-8');
     });
 
     it('hides its "More" button while every control fits', () => {
@@ -200,20 +200,16 @@ describe('Button', () => {
                 <Button variant="outline" size="sm">
                     Export
                 </Button>
-                <Button variant="ghost" size="lg" iconOnly aria-label="Close" />
-                <Button variant="danger">Delete</Button>
-                <Button variant="danger" tinted>
-                    Delete the account
-                </Button>
+                <Button variant="ghost" size="icon-lg" aria-label="Close" />
+                <Button variant="destructive">Delete</Button>
+                <Button variant="destructive">Delete the account</Button>
             </>,
         );
-        expect(classes('Save')).toEqual(expect.arrayContaining(['h-control', 'bg-(--tone)', 'color-primary']));
-        expect(classes('Export')).toEqual(
-            expect.arrayContaining(['h-control-sm', 'text-sm', 'bg-card', 'hover:bg-accent']),
-        );
-        expect(classes('Close')).toEqual(expect.arrayContaining(['size-control-lg', 'hover:bg-accent']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-control', 'bg-(--tone)', 'color-danger']));
-        expect(classes('Delete the account')).toEqual(expect.arrayContaining(['h-control', 'bg-destructive/10']));
+        expect(classes('Save')).toEqual(expect.arrayContaining(['h-8', 'bg-(--tone)', 'color-primary']));
+        expect(classes('Export')).toEqual(expect.arrayContaining(['h-7', 'text-sm', 'bg-card', 'hover:bg-accent']));
+        expect(classes('Close')).toEqual(expect.arrayContaining(['size-9', 'hover:bg-accent']));
+        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-8', 'bg-(--tone)', 'color-danger']));
+        expect(classes('Delete the account')).toEqual(expect.arrayContaining(['h-8', 'bg-destructive/10']));
     });
 
     it('keeps its name and its focus while what it started runs, and runs nothing twice', () => {
@@ -244,12 +240,12 @@ describe('Button', () => {
                 <AlertDialogContent>
                     <AlertDialogTitle>Delete the post?</AlertDialogTitle>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction variant="danger">Delete</AlertDialogAction>
+                    <AlertDialogAction variant="destructive">Delete</AlertDialogAction>
                 </AlertDialogContent>
             </AlertDialog>,
         );
-        expect(classes('Cancel')).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
-        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-control', 'color-danger']));
+        expect(classes('Cancel')).toEqual(expect.arrayContaining(['h-8', 'bg-card']));
+        expect(classes('Delete')).toEqual(expect.arrayContaining(['h-8', 'color-danger']));
         fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
         expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
@@ -307,9 +303,9 @@ describe('ActionButton', () => {
                 </ActionButton>
             </>,
         );
-        expect(classes('Row')).toContain('h-control-sm');
-        expect(classes('Form')).toContain('h-control');
-        expect(classes('Page')).toContain('size-control-lg');
+        expect(classes('Row')).toContain('h-7');
+        expect(classes('Form')).toContain('h-8');
+        expect(classes('Page')).toContain('size-9');
         expect(classes('Line')).toEqual(expect.arrayContaining(['h-6', 'hit-area']));
     });
 
@@ -456,7 +452,7 @@ describe('FilterButton and FilterChips', () => {
     it('counts the active filters after its label, as plain text in a button one control high', () => {
         const { rerender } = render(<FilterButton count={2} />);
         const button = screen.getByRole('button', { name: 'Filters 2' });
-        expect(button.className.split(' ')).toContain('h-control');
+        expect(button.className.split(' ')).toContain('h-8');
         rerender(<FilterButton count={0} />);
         expect(screen.getByRole('button', { name: 'Filters' })).toBe(button);
     });
@@ -502,9 +498,7 @@ describe('SelectionBar', () => {
         expect(onSelect).toHaveBeenCalledOnce();
         expect(onClear).toHaveBeenCalledOnce();
         expect(bar.className.split(' ')).toContain('selection-bar');
-        expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain(
-            'size-control-sm',
-        );
+        expect(screen.getByRole('button', { name: 'Clear selection' }).className.split(' ')).toContain('size-7');
         expect(screen.getByRole('button', { name: 'Select all 40 posts' }).className.split(' ')).toEqual(
             expect.arrayContaining(['relative', 'hit-area']),
         );
@@ -581,7 +575,7 @@ describe('PopupSearch', () => {
         const search = await screen.findByRole('combobox', { name: 'Search Category' });
         expect(search.getAttribute('placeholder')).toBe('Search…');
         const group = search.closest('[data-slot="input-group"]')!;
-        expect([...group.classList]).toEqual(expect.arrayContaining(['h-control', 'bg-card']));
+        expect([...group.classList]).toEqual(expect.arrayContaining(['h-8', 'bg-card']));
         expect(group.parentElement?.getAttribute('data-slot')).not.toBe('combobox-content');
     });
 });

@@ -20,8 +20,7 @@ import {
 import { type Related, RelationshipMultiple, RelationshipSingle } from '@/components/fields/select-relationship';
 import { Combobox, useComboboxAnchor } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
-import { SelectContent } from '@/components/patterns/select';
-import { Select as SelectRoot, SelectValue } from '@/components/ui/select';
+import { Select as SelectRoot, SelectContent, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
 import { getJson } from '@/lib/http';
 import { useLanguage, useTranslator } from '@/lib/i18n';
@@ -325,7 +324,7 @@ function PlainSingle({ choice, value, onChange }: SingleProps) {
             value={value}
             onValueChange={onChange}
         >
-            <div data-slot="select" className="relative @md:max-w-field-select">
+            <div data-slot="select" className="relative @md:max-w-80">
                 <Trigger choice={choice}>
                     <ChosenValue choice={choice} className={clears && value !== null ? 'pe-8' : undefined} />
                 </Trigger>

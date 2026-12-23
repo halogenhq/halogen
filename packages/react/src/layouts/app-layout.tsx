@@ -181,10 +181,11 @@ function Shell({
                 data-halogen-layout=""
                 data-halogen-density={panel.density}
                 data-without-topbar={panel.withoutTopbar ? '' : undefined}
+                // An `undefined` would drop the registry's own widths.
                 style={
                     {
-                        '--sidebar-width': panel.sidebar?.width ?? 'var(--sidebar-width-open)',
-                        '--sidebar-width-icon': panel.sidebar?.collapsedWidth ?? 'var(--sidebar-width-rail)',
+                        ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
+                        ...(panel.sidebar?.collapsedWidth && { '--sidebar-width-icon': panel.sidebar.collapsedWidth }),
                     } as CSSProperties
                 }
             >
@@ -197,16 +198,12 @@ function Shell({
                         event.preventDefault();
                         heading.current?.focus();
                     }}
-                    className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-toast focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-label focus:shadow-md focus:ring-2 focus:ring-ring"
+                    className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md focus:ring-2 focus:ring-ring"
                 >
                     {t('layout.skip_to_content')}
                 </a>
                 {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
-                {/*
-                The page is a sheet in the room that the docked sidebar leaves, however wide its content would be. Its
-                corners cut the top bar and the action bar, which stick to the window.
-            */}
-                <SidebarInset className="sticky-action-bar-frame min-w-0 md:peer-data-[variant=inset]:overflow-clip md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border">
+                <SidebarInset className="sticky-action-bar-frame min-w-0">
                     {!panel.withoutTopbar && (
                         <AppSidebarHeader
                             title={title}
@@ -223,8 +220,8 @@ function Shell({
                     <SidePanelDock>
                         <PageContent
                             className={cn(
-                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
-                                width ? MAX_WIDTHS[width] : 'max-w-content',
+                                '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 p-4 md:p-6',
+                                width ? MAX_WIDTHS[width] : 'max-w-7xl',
                             )}
                             aria-busy={slowVisit || undefined}
                         >
@@ -305,8 +302,8 @@ function PageSkeleton({ url }: { url: string }) {
             : navigationItems(navigation).find((item) => pathname(item.url) === target)?.label;
     return (
         <>
-            {title && <h1 className="page-title">{title}</h1>}
-            <div role="status" className="flex flex-col gap-region [--skeleton-delay:0s]">
+            {title && <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>}
+            <div role="status" className="flex flex-col gap-4">
                 <span className="sr-only">{t('controls.pending')}</span>
                 {!title && <Skeleton aria-hidden className="h-8 w-48" />}
                 <Skeleton aria-hidden className="h-8 w-full max-w-96" />
@@ -335,7 +332,7 @@ function ContentBreadcrumbs({
     const { hasToggle } = useShellSidebar();
 
     return (
-        <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
+        <div className="flex min-h-8 min-w-0 items-center gap-2 empty:hidden">
             {panel.withoutTopbar && hasToggle && <SidebarToggle />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} tabs={tabs} />
             {panel.withoutTopbar && <EnvironmentBadge className="ms-auto" />}

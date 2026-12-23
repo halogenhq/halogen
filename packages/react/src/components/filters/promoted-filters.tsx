@@ -1,6 +1,6 @@
 import type { Filter, FilterValue } from '@halogenhq/core';
 import { indicatorOf, isOnOff } from '@halogenhq/core/filters';
-import { ChevronDownIcon, XIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react';
 import { QuickFilter } from '@/components/filters/quick-filter';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { Button } from '@/components/patterns/button';
@@ -23,11 +23,12 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
             return (
                 <Button
                     key={filter.name}
-                    variant="outline"
-                    className="min-w-0 shrink aria-pressed:selected-segment aria-pressed:bg-accent dark:aria-pressed:bg-accent"
+                    variant={isOn ? 'secondary' : 'outline'}
+                    className="min-w-0 shrink"
                     aria-pressed={isOn}
                     onClick={() => change(filter.name, isOn ? undefined : '1')}
                 >
+                    {isOn && <CheckIcon aria-hidden="true" />}
                     <span className="truncate">{filter.label}</span>
                 </Button>
             );
@@ -57,7 +58,7 @@ export function PromotedFilters({ filters, values, labels, optionsUrl, onApply }
                 {value !== undefined && (
                     <Button
                         variant="outline"
-                        iconOnly
+                        size="icon"
                         aria-label={t('table.filters.remove', { indicator: label })}
                         onClick={(event) => {
                             event.currentTarget.parentElement?.querySelector('button')?.focus();

@@ -1,7 +1,6 @@
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { SearchIcon, XIcon } from 'lucide-react';
 import { useRef, type ComponentProps } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
@@ -60,18 +59,13 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
                 aria-label={t('table.search')}
                 aria-keyshortcuts={showsKey ? hint.ariaKeyshortcuts : undefined}
                 maxLength={1000}
-                className={cn(
-                    'h-control ps-8 text-ellipsis',
-                    value !== '' ? 'pe-8' : showsKey && 'pointer-fine:pe-9',
-                    fieldSurface,
-                )}
+                className={cn('h-8 ps-8 text-ellipsis', value !== '' ? 'pe-8' : showsKey && 'pointer-fine:pe-9')}
             />
             {value !== '' ? (
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="xs"
-                    className="absolute end-1 top-1/2 hit-area -translate-y-1/2 text-muted-foreground"
+                    size="icon-xs"
+                    className="absolute end-1 top-1/2 -translate-y-1/2 text-muted-foreground"
                     aria-label={t('table.clear_search')}
                     onClick={() => {
                         onClear();

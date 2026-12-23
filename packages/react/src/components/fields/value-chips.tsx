@@ -50,7 +50,7 @@ export function ValueChips({
                 {onReorder && buttons && (
                     <>
                         <ItemButton
-                            size="xs"
+                            size="icon-xs"
                             label={t('forms.fields.chips.move_back', { label: name })}
                             disabled={index === 0}
                             onClick={() => move(index - 1)}
@@ -58,7 +58,7 @@ export function ValueChips({
                             <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                         </ItemButton>
                         <ItemButton
-                            size="xs"
+                            size="icon-xs"
                             label={t('forms.fields.chips.move_forward', { label: name })}
                             disabled={index === chosen.length - 1}
                             onClick={() => move(index + 1)}

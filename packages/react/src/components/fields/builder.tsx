@@ -130,7 +130,7 @@ export function BuilderField({ component, context, id, error, disabled }: ListFi
                                     index + 1,
                                     <NameTip
                                         name={betweenLabel}
-                                        render={<Button type="button" variant="ghost" iconOnly size="sm" />}
+                                        render={<Button type="button" variant="ghost" size="icon-sm" />}
                                     />,
                                     <PlusIcon aria-hidden="true" />,
                                 )}

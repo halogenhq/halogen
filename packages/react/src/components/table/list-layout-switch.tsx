@@ -44,7 +44,7 @@ export function ListLayoutSwitch({ table, layout, onLayout, compact = false }: P
             >
                 {choices.map(({ value, label, icon: LayoutIcon }) =>
                     compact ? (
-                        <NameTip key={value} name={label} render={<Segment value={value} className="w-control px-0" />}>
+                        <NameTip key={value} name={label} render={<Segment value={value} className="w-8 px-0" />}>
                             <LayoutIcon aria-hidden="true" />
                         </NameTip>
                     ) : (

@@ -439,8 +439,8 @@ describe("FormRenderer's page template", () => {
     it("holds a page's cards to a form's width, unless one is a section with its title beside its fields", () => {
         const cell = (label: string) => card(label)!.parentElement!.classList;
         renderIn('page');
-        expect(cell('Title')).toContain('max-w-form');
-        expect(cell('Kicker')).toContain('max-w-form');
+        expect(cell('Title')).toContain('max-w-3xl');
+        expect(cell('Kicker')).toContain('max-w-3xl');
         cleanup();
         renderIn(
             'page',
@@ -448,8 +448,8 @@ describe("FormRenderer's page template", () => {
                 component.component === 'Section' ? ({ ...component, aside: true } as Component) : component,
             ),
         );
-        expect(cell('Title')).not.toContain('max-w-form');
-        expect(cell('Kicker')).not.toContain('max-w-form');
+        expect(cell('Title')).not.toContain('max-w-3xl');
+        expect(cell('Kicker')).not.toContain('max-w-3xl');
     });
 
     it('adds no card around the components of a form in a modal, which is their frame', () => {
@@ -476,7 +476,7 @@ describe("FormRenderer's page template", () => {
     it("spaces its fields by the density's field gaps", () => {
         renderIn('page');
         const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
-        expect(grid.className).toContain('gap-x-field-x gap-y-field');
+        expect(grid.className).toContain('gap-x-4 gap-y-5');
     });
 });
 

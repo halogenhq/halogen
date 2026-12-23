@@ -96,7 +96,7 @@ export function ConfirmationModal(props: ModalProps) {
                             </FieldLabel>
                             <Input
                                 id={typedId}
-                                className="h-control"
+                                className="h-8"
                                 inputMode="numeric"
                                 autoComplete="off"
                                 value={typed}

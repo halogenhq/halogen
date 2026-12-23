@@ -1,6 +1,5 @@
 import {
     sameJson,
-    colorClass,
     type CustomFilterProps,
     type ResponsiveCount,
     type Filter,
@@ -24,7 +23,7 @@ import { gridColumns } from '@halogenhq/core/grid';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Suspense } from '@/components/suspense';
-import { disclosureToggle, outlineDisclosureToggle } from '@/components/fields/control-state';
+import { StatusBadge } from '@/components/patterns/status-badge';
 import { GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import type { FormQueryFilter } from '@/components/filters/form-filter';
@@ -81,9 +80,7 @@ export function FiltersPanel(props: FiltersProps) {
     if (!isCollapsible(props.layout)) return form;
     return (
         <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-3">
-            <CollapsibleTrigger
-                render={<Button variant="outline" className={cn('self-start', outlineDisclosureToggle)} />}
-            >
+            <CollapsibleTrigger render={<Button variant="outline" className="self-start" />}>
                 <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
                 {open ? t('table.filters.hide') : t('table.filters.show')}
             </CollapsibleTrigger>
@@ -188,7 +185,7 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                     )}
                 >
                     {addable.length > 0 && (
-                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control-sm w-28" />}>
+                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-7 w-28" />}>
                             <AddFilterMenu
                                 filters={addable}
                                 onAdd={(name) => setAdded([...added, name])}
@@ -200,10 +197,10 @@ export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferr
                         <Button type="submit" size="sm" className="ms-auto">
                             {t('table.filters.apply')}
                             {changes > 0 && (
-                                <span className={cn('status-badge', colorClass('gray', 'subtle'))}>
+                                <StatusBadge>
                                     <span aria-hidden="true">{changes}</span>
                                     <span className="sr-only">{t('table.filters.changes', { count: changes })}</span>
-                                </span>
+                                </StatusBadge>
                             )}
                         </Button>
                     )}
@@ -243,14 +240,7 @@ function FiltersSection({ section, children }: { section: FiltersFormSection; ch
         <section aria-labelledby={heading}>
             <Collapsible defaultOpen className="flex flex-col gap-2">
                 <CollapsibleTrigger
-                    render={
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className={cn('group -ms-2 self-start', disclosureToggle)}
-                        />
-                    }
+                    render={<Button type="button" variant="ghost" size="sm" className="group -ms-2 self-start" />}
                 >
                     {title}
                     <ChevronDownIcon className="transition-transform group-data-closed:-rotate-90" />
@@ -290,7 +280,7 @@ function filterControl(props: FilterProps & { labelId: string }) {
             <HostComponent<CustomFilterProps>
                 name={filter.component}
                 props={{ filter, value: props.value, onChange: props.onChange, labelId: props.labelId }}
-                fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}
+                fallback={<Skeleton aria-hidden="true" className="h-8 w-full" />}
             />
         );
     }
@@ -303,7 +293,7 @@ function filterControl(props: FilterProps & { labelId: string }) {
         case 'QueryFilter':
             if (!hasForm(filter)) return <QueryFilter {...props} filter={filter} />;
             return (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-full" />}>
                     <FormFilter {...props} filter={filter} />
                 </Suspense>
             );
@@ -315,7 +305,7 @@ function filterControl(props: FilterProps & { labelId: string }) {
             );
         case 'DateFilter':
             return (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-full" />}>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-full" />}>
                     <DateFilter {...props} filter={filter} />
                 </Suspense>
             );

@@ -173,8 +173,8 @@ describe('RowActions', () => {
         for (const name of ['Archive', 'Publish', 'Open actions for Hello']) {
             const classes = screen.getByRole('button', { name }).className.split(' ');
             expect(classes).toEqual(expect.arrayContaining(['relative', 'hit-area']));
-            expect(classes).not.toEqual(expect.arrayContaining(['h-control-sm']));
-            expect(classes).not.toEqual(expect.arrayContaining(['size-control-sm']));
+            expect(classes).not.toEqual(expect.arrayContaining(['h-7']));
+            expect(classes).not.toEqual(expect.arrayContaining(['size-7']));
         }
         expect(screen.getByRole('button', { name: 'Archive' }).className.split(' ')).toContain('h-6');
         expect(screen.getByRole('button', { name: 'Open actions for Hello' }).className.split(' ')).toContain('size-6');
@@ -807,9 +807,16 @@ describe('ActionTrigger', () => {
         const trigger = screen.getByRole('button', { name: 'Archive' });
         const classes = trigger.className.split(' ');
         expect(classes).toEqual(
-            expect.arrayContaining(['h-auto', 'p-0', 'color-primary', 'link-underline', 'relative', 'hit-area']),
+            expect.arrayContaining([
+                'h-auto',
+                'p-0',
+                'color-primary',
+                'underline underline-offset-4',
+                'relative',
+                'hit-area',
+            ]),
         );
-        expect(classes).not.toContain('h-control-sm');
+        expect(classes).not.toContain('h-7');
         expect(classes).not.toContain('hover:bg-accent');
         expect(trigger.hasAttribute('data-halogen-color')).toBe(false);
         cleanup();
@@ -860,7 +867,7 @@ describe('ActionTrigger', () => {
         render(<ActionTrigger action={archive} state={{}} view="button" inline running={false} onRun={() => {}} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes).toEqual(expect.arrayContaining(['h-6', 'relative', 'hit-area']));
-        expect(classes).not.toContain('h-control-sm');
+        expect(classes).not.toContain('h-7');
     });
 
     // An entry's suffix follows a line of text, as a field's hint does.
@@ -883,17 +890,17 @@ describe('ActionTrigger', () => {
         render(<Suffix />);
         const classes = screen.getByRole('button', { name: 'Change author' }).className.split(' ');
         expect(classes).toEqual(expect.arrayContaining(['size-6', 'relative', 'hit-area']));
-        expect(classes).not.toContain('size-control-sm');
+        expect(classes).not.toContain('size-7');
     });
 
     // P72 audit 3: the density's token sets the height, in place of the registry's size.
     it.each([
-        ['sm', 'button', 'h-7', 'h-control-sm'],
-        ['md', 'button', 'h-8', 'h-control'],
-        ['lg', 'button', 'h-9', 'h-control-lg'],
-        ['sm', 'link', 'h-7', 'h-control-sm'],
-        ['sm', 'iconButton', 'size-7', 'size-control-sm'],
-        ['md', 'iconButton', 'size-8', 'size-control'],
+        ['sm', 'button', 'h-7', 'h-7'],
+        ['md', 'button', 'h-8', 'h-8'],
+        ['lg', 'button', 'h-9', 'h-9'],
+        ['sm', 'link', 'h-7', 'h-7'],
+        ['sm', 'iconButton', 'size-7', 'size-7'],
+        ['md', 'iconButton', 'size-8', 'size-8'],
     ] as const)("sizes a %s %s by the density's token, not its registry size", (size, view, registry, token) => {
         const classes = triggerClasses({ ...archive, icon: 'pencil', size }, view).split(' ');
         expect(classes).toContain(token);
@@ -901,7 +908,7 @@ describe('ActionTrigger', () => {
     });
 
     it("sizes a trigger without a size as a row's, which its place may raise", () => {
-        expect(triggerClasses(archive, 'button').split(' ')).toContain('h-control-sm');
+        expect(triggerClasses(archive, 'button').split(' ')).toContain('h-7');
         expect(triggerClasses({ ...archive, size: 'xs' }, 'button')).not.toContain('control');
     });
 
@@ -927,14 +934,14 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
-        expect(trigger.className).toContain('h-control-lg');
+        expect(trigger.className).toContain('h-9');
         expect(trigger.firstElementChild?.textContent).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;
         expect(badge.textContent).toBe('3 Three waiting');
         expect(badge.className).toContain('color-warning');
         expect(badge.className).not.toContain('absolute');
-        expect(badge.className).toContain('text-count');
+        expect(badge.className).toContain('text-xs font-medium');
     });
 
     // P72: on a labelled button the corner's ring met the next button and covered the label's descender.
@@ -968,7 +975,7 @@ describe('ActionTrigger', () => {
         expect(label.textContent).toBe('Pending');
         expect(count.textContent).toBe('40');
         expect(count.className).not.toContain('absolute');
-        expect(count.className).toContain('text-count');
+        expect(count.className).toContain('text-xs font-medium');
         expect(count.className).toContain('color-warning');
     });
 

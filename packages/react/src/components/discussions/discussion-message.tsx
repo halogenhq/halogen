@@ -68,7 +68,7 @@ export function DiscussionMessage({
                                 <span className="self-center text-xs text-muted-foreground">
                                     {t('discussions.delete_confirm')}
                                 </span>
-                                <Button variant="danger" size="xs" onClick={onDelete}>
+                                <Button variant="destructive" size="xs" onClick={onDelete}>
                                     {t('discussions.delete')}
                                 </Button>
                                 <Button variant="ghost" size="xs" onClick={() => setConfirming(false)}>

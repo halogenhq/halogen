@@ -76,8 +76,7 @@ function HostedProvider({ base, provider }: { base: string; provider: MultiFacto
                         }}
                         type="button"
                         size="sm"
-                        variant={action.color === 'danger' ? 'danger' : 'outline'}
-                        tinted
+                        variant={action.color === 'danger' ? 'destructive' : 'outline'}
                         disabled={runner.running === endpoint}
                         onClick={() => runner.run(action, endpoint, triggers.current[action.name] ?? null)}
                     >

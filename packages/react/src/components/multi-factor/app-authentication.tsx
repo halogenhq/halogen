@@ -4,7 +4,6 @@ import { Form, router } from '@inertiajs/react';
 import { CopyIcon, SmartphoneIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { fieldSurface } from '@/components/fields/control-state';
 import { CodeField } from '@/components/multi-factor/code-fields';
 import { Factor, useSetUp, VISIT } from '@/components/multi-factor/factor';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -15,7 +14,6 @@ import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/di
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { copyText } from '@/lib/clipboard';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // The count from which the user is told to make new ones.
@@ -99,7 +97,7 @@ function RecoveryCodesRemaining({ count, canRegenerate }: { count: number; canRe
     const remaining = t('auth.multi_factor.recovery_codes.remaining', { count });
     if (count > LOW_RECOVERY_CODES) return <p className="text-sm text-muted-foreground">{remaining}</p>;
     return (
-        <p className="flex items-start gap-1.5 text-sm text-warning-text">
+        <p className="flex items-start gap-1.5 text-sm text-warning">
             <TriangleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
                 {remaining}. {canRegenerate && t('auth.multi_factor.recovery_codes.running_low')}
@@ -143,15 +141,10 @@ function AppSetUp({
                     <Field>
                         <FieldLabel htmlFor="mfa-app-secret">{t('auth.multi_factor.app.secret')}</FieldLabel>
                         <div className="flex gap-2">
-                            <Input
-                                id="mfa-app-secret"
-                                value={secret.secret}
-                                readOnly
-                                className={cn('font-mono', fieldSurface)}
-                            />
+                            <Input id="mfa-app-secret" value={secret.secret} readOnly className="font-mono" />
                             <Button
                                 variant="outline"
-                                iconOnly
+                                size="icon"
                                 aria-label={t('auth.multi_factor.recovery_codes.copy')}
                                 onClick={() => void copyText(secret.secret, t)}
                             >

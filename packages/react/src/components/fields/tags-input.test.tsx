@@ -179,7 +179,7 @@ describe("a field's control takes the density's height", () => {
     it("as a tags input, whose chips' box grows from it", () => {
         field(['rust'], (props) => <TagsInputField component={base} {...props} />);
         expect(classes(screen.getByRole('combobox').closest('[data-slot="combobox-chips"]'))).toEqual(
-            expect.arrayContaining(['min-h-control', 'py-0.5']),
+            expect.arrayContaining(['min-h-8', 'py-0.5']),
         );
     });
 });

@@ -54,7 +54,7 @@ function ShortcutList({ heading, bindings }: { heading: string; bindings: Listed
                 {bindings.map((binding) => (
                     <div
                         key={binding.id}
-                        className="flex min-h-(--control-h) items-center justify-between gap-4 border-b border-border last:border-b-0"
+                        className="flex min-h-8 items-center justify-between gap-4 border-b border-border last:border-b-0"
                     >
                         <dt className="flex flex-col">
                             {binding.label}

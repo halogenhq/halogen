@@ -9,11 +9,9 @@ import {
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
 import { ArrowUpIcon, CheckIcon, SquareIcon } from 'lucide-react';
 import { useId, useState, useSyncExternalStore, type KeyboardEvent, type Ref } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { Button } from '@/components/patterns/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Toggle } from '@/components/ui/toggle';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -96,17 +94,17 @@ export function Composer({ ref, status, reading, error, waiting, failure, onSend
                     onChange={(event) => setText(event.target.value)}
                     onKeyDown={keys}
                     rows={2}
-                    className={cn('max-h-40 min-h-control flex-1 resize-none', fieldSurface)}
+                    className="max-h-40 min-h-8 flex-1 resize-none"
                     aria-invalid={over > 0 || undefined}
                     aria-describedby={over > 0 ? tooLong : undefined}
                 />
                 {working ? (
-                    <Button iconOnly variant="outline" aria-label={t('assistant.stop')} onClick={onStop}>
+                    <Button size="icon" variant="outline" aria-label={t('assistant.stop')} onClick={onStop}>
                         <SquareIcon aria-hidden="true" />
                     </Button>
                 ) : (
                     <Button
-                        iconOnly
+                        size="icon"
                         className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
                         aria-label={t('assistant.send')}
                         disabled={!canSend}

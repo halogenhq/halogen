@@ -76,7 +76,7 @@ describe("a field's label and helper text", () => {
         expect(screen.getByText('4 / 10')).toBeTruthy();
         set('Rust and Laravel');
         const count = screen.getByText('16 / 10');
-        expect(count.className).toContain('text-danger-text');
+        expect(count.className).toContain('text-destructive');
     });
 
     it("ends the helper text's row with the character count", () => {

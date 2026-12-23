@@ -88,7 +88,7 @@ export function RecordViewModal({ view, record, action, open, onOpenChange, fina
 // The page of the list doesn't hold the record's entries, so a few stand for them.
 function EntriesSkeleton() {
     return (
-        <div aria-hidden="true" className="flex flex-col gap-field">
+        <div aria-hidden="true" className="flex flex-col gap-5">
             {['w-1/2', 'w-3/4', 'w-1/3', 'w-2/3'].map((width) => (
                 <div key={width} className="flex flex-col gap-1">
                     <Skeleton className="h-4 w-20" />

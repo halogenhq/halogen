@@ -247,8 +247,7 @@ export function TextColumnCell({
             {column.copyable && (
                 <Button
                     variant="ghost"
-                    iconOnly
-                    size="xs"
+                    size="icon-xs"
                     aria-label={t('table.copy', { label: column.label })}
                     onClick={() => copyText(items.map(valueText).join(', '), t)}
                 >

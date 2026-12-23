@@ -590,7 +590,7 @@ describe('a message', () => {
         fireEvent.click(screen.getByRole('button', { name: /Approved 2 comments/ }));
         expect(screen.getByRole('link', { name: 'Great read' }).getAttribute('href')).toBe('/admin/comments/4/edit');
         // The links stack, so each takes a whole line of a target's height.
-        expect(screen.getByRole('link', { name: 'Great read' }).classList).toContain('min-h-(--hit)');
+        expect(screen.getByRole('link', { name: 'Great read' }).classList).toContain('min-h-6');
         expect(screen.getByText('Thanks').tagName).toBe('LI');
         const undo = screen.getByRole('button', { name: 'Undo' });
         undo.focus();

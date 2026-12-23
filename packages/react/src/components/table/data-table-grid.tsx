@@ -364,7 +364,7 @@ export function DataTableGrid({
     // While a visit loads the next records, the rows stay, dimmed, rather than jump to placeholders.
     const recordRows = (
         <RecordRows
-            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+            className={cn(loading && 'opacity-60 transition-opacity duration-100')}
             onRowToggle={rows.selection.toggleRow}
         >
             {table.getRowModel().rows.length ? (
@@ -496,7 +496,7 @@ export function DataTableGrid({
                                     </RowContext>
                                 )}
                                 instructions={instructions}
-                                className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                                className={cn(loading && 'opacity-60 transition-opacity duration-100')}
                             />
                         </Suspense>
                     ) : (
@@ -524,7 +524,7 @@ function NameRow({ spans, children }: { spans: boolean; children: ReactNode }) {
 function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {
     return (
         <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={columns} className={cn(CELL, 'h-10 bg-inset')}>
+            <TableCell colSpan={columns} className={cn(CELL, 'h-10 bg-muted')}>
                 {title}
             </TableCell>
         </TableRow>
@@ -678,7 +678,7 @@ const RecordTableRow = memo(
                             onClick={click}
                             // At least the density's row height.
                             className={cn(
-                                'group/row h-row has-[[data-row-link]]:cursor-pointer',
+                                'group/row h-10 has-[[data-row-link]]:cursor-pointer',
                                 ROW_STATES,
                                 tint,
                                 state.clicks && 'cursor-pointer',
@@ -707,15 +707,15 @@ type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 // Opaque, over the registry row's translucent hover, so that the pinned cells can take it. A selected row keeps the
 // hover's step, which a striped table's rows never take.
 const ROW_STATES =
-    'hover:bg-(--row-hover) has-aria-expanded:bg-inset has-[[data-loading]]:bg-inset data-[state=selected]:bg-(--row-hover)';
+    'hover:bg-muted has-aria-expanded:bg-muted has-[[data-loading]]:bg-muted data-[state=selected]:bg-muted';
 
 // The card's, or its row's own while the row is in one of `ROW_STATES`, so the whole row shows one state.
 const PINNED_CELL =
     'bg-card group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
 
 const PIN_EDGE = {
-    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-black/5 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-black/5 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
+    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-black/5 after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-black/5 after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
 };
 
 // At a side of a table without pinned columns there, while columns are scrolled out of view past it.
@@ -724,10 +724,10 @@ function ScrollShadow({ side }: { side: 'start' | 'end' }) {
         <div
             aria-hidden
             className={cn(
-                'pointer-events-none absolute inset-y-0 z-3 w-3 opacity-0 transition-opacity duration-(--duration-fast)',
+                'pointer-events-none absolute inset-y-0 z-3 w-3 opacity-0 transition-opacity duration-100',
                 side === 'start'
-                    ? 'start-0 bg-linear-to-r from-overlay/10 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
-                    : 'end-0 bg-linear-to-l from-overlay/10 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
+                    ? 'start-0 bg-linear-to-r from-black/10 rtl:bg-linear-to-l group-data-[scrolled-start]/table:opacity-100'
+                    : 'end-0 bg-linear-to-l from-black/10 rtl:bg-linear-to-r group-data-[scrolled-end]/table:opacity-100',
             )}
         />
     );

@@ -6,7 +6,7 @@ import { Button, type ButtonSize } from '@/components/patterns/button';
 export function ItemButton({
     label,
     disabled,
-    size = 'sm',
+    size = 'icon-sm',
     className,
     onClick,
     children,
@@ -26,7 +26,6 @@ export function ItemButton({
                     type="button"
                     variant="ghost"
                     size={size}
-                    iconOnly
                     disabled={disabled}
                     focusableWhenDisabled
                     className={className}

@@ -43,14 +43,23 @@ type Props = {
     // An action run from the menu returns the focus here.
     moreRef?: Ref<HTMLButtonElement>;
     // The "More" button's, a small ghost one where the row's controls are, as in the selection bar.
-    size?: 'sm' | 'md';
+    size?: 'sm' | 'default';
     // Keeps every item in the "More" menu, whatever the row's room.
     isFolded?: boolean;
     className?: string;
 };
 
 // A control out of the row stays in it, hidden and inert, so that it is measured again when room comes back.
-export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', isFolded = false, className }: Props) {
+export function Toolbar({
+    items,
+    primary,
+    menuEnd,
+    label,
+    moreRef,
+    size = 'default',
+    isFolded = false,
+    className,
+}: Props) {
     const t = useTranslator();
     const row = useRef<HTMLDivElement>(null);
     const [fitting, setFitting] = useState(items.length);
@@ -84,33 +93,37 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
     const overflow = items.slice(shown);
     const hasMenu = overflow.length > 0 || alwaysMore;
     return (
-        <div ref={row} role="group" aria-label={label} className={cn('overflow-toolbar', className)}>
+        <div
+            ref={row}
+            role="group"
+            aria-label={label}
+            className={cn('relative flex min-w-0 items-center gap-2', className)}
+        >
             {items.map((item, index) => (
                 <div
                     key={item.key}
                     data-toolbar-item=""
                     data-overflow={index >= shown ? '' : undefined}
                     inert={index >= shown}
-                    className="flex shrink-0"
+                    className="flex shrink-0 data-overflow:pointer-events-none data-overflow:invisible data-overflow:absolute"
                 >
                     {item.control}
                 </div>
             ))}
-            <div data-toolbar-more="" data-overflow={hasMenu ? undefined : ''} inert={!hasMenu}>
+            <div
+                data-toolbar-more=""
+                data-overflow={hasMenu ? undefined : ''}
+                inert={!hasMenu}
+                className="data-overflow:pointer-events-none data-overflow:invisible data-overflow:absolute"
+            >
                 <DropdownMenu>
                     <DropdownMenuTrigger
                         ref={moreRef}
                         render={
-                            size === 'sm' ? (
-                                <Button
-                                    variant="ghost"
-                                    iconOnly
-                                    size="sm"
-                                    className="relative size-control-sm hit-area"
-                                />
-                            ) : (
-                                <Button variant="outline" iconOnly className="relative hit-area" />
-                            )
+                            <Button
+                                variant={size === 'sm' ? 'ghost' : 'outline'}
+                                size={size === 'sm' ? 'icon-sm' : 'icon'}
+                            />
                         }
                         aria-label={t('actions.more')}
                     >
@@ -125,7 +138,11 @@ export function Toolbar({ items, primary, menuEnd, label, moreRef, size = 'md', 
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
-            {primary && <div data-toolbar-primary="">{primary}</div>}
+            {primary && (
+                <div data-toolbar-primary="" className="flex flex-none">
+                    {primary}
+                </div>
+            )}
         </div>
     );
 }

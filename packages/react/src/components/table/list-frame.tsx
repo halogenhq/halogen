@@ -63,7 +63,7 @@ export function ListFrame({
                 <aside
                     aria-label={t('table.filters.label')}
                     className={cn(
-                        'sticky top-[calc(var(--sticky-offset)+--spacing(3))] hidden w-aside shrink-0 @4xl/list:block',
+                        'sticky top-[calc(var(--sticky-offset)+--spacing(3))] hidden w-80 shrink-0 @4xl/list:block',
                         sidebar.side === 'end' && 'order-last',
                     )}
                 >

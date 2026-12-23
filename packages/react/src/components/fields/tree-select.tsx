@@ -66,7 +66,7 @@ export function TreeSelectField({
                                 aria-invalid={!!error}
                                 aria-describedby={ariaDescribedBy}
                                 className={cn(
-                                    'aria-invalid:border-danger max-md:text-base',
+                                    'aria-invalid:border-destructive max-md:text-base',
                                     controlState({ disabled }),
                                 )}
                             />

@@ -12,6 +12,7 @@ import { Button } from '@/components/patterns/button';
 import { SheetContent } from '@/components/patterns/sheet';
 import { NameTip } from '@/components/patterns/tip';
 import { Suspense } from '@/components/suspense';
+import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { usePolling } from '@/hooks/use-polling';
@@ -72,18 +73,18 @@ const Bell = memo(function Bell({
                     container={body}
                     render={
                         <SheetTrigger
-                            render={<Button variant="ghost" iconOnly size="sm" className="relative" {...starts} />}
+                            render={<Button variant="ghost" size="icon-sm" className="relative" {...starts} />}
                         />
                     }
                 >
                     {icon}
                     {count > 0 && (
-                        <span
+                        <Badge
                             aria-hidden="true"
-                            className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-count text-primary-foreground tabular-nums"
+                            className="pointer-events-none absolute -end-1.5 -top-1.5 h-4 min-w-4 px-1 tabular-nums"
                         >
                             {shown}
-                        </span>
+                        </Badge>
                     )}
                 </NameTip>
             )}

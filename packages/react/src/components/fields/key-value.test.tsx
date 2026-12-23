@@ -130,8 +130,8 @@ describe('KeyValueField', () => {
 describe("a field's control takes the density's height", () => {
     it("as a key and a value, with the row's delete button as square", () => {
         field({ venue: 'Hall A' }, (props) => <KeyValueField component={base} {...props} />);
-        expect(classes(screen.getByLabelText('Key 1'))).toContain('h-control');
-        expect(classes(screen.getByLabelText('Value 1'))).toContain('h-control');
-        expect(classes(screen.getByRole('button', { name: 'Delete row 1' }))).toContain('size-control');
+        expect(classes(screen.getByLabelText('Key 1'))).toContain('h-8');
+        expect(classes(screen.getByLabelText('Value 1'))).toContain('h-8');
+        expect(classes(screen.getByRole('button', { name: 'Delete row 1' }))).toContain('size-8');
     });
 });

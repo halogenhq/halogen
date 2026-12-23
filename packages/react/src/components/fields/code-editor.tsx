@@ -80,7 +80,7 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
             <div
                 ref={host}
                 className={cn(
-                    'min-h-32 overflow-hidden rounded-lg border border-input bg-transparent text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-danger',
+                    'min-h-32 overflow-hidden rounded-lg border border-input bg-transparent text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-destructive',
                     controlState({ readOnly: component.readOnly, disabled }),
                 )}
                 data-invalid={!!error}

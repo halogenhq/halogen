@@ -54,7 +54,7 @@ describe('MultiFactorAuthentication', () => {
         );
         expect(screen.getByText('This panel requires at least one of these.', { exact: false })).toBeTruthy();
         const left = screen.getByText(/^1 recovery code left\. Make new ones\./);
-        expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning-text');
+        expect(left.closest('p')!.className, 'the last codes are a warning').toContain('text-warning');
         expect(screen.getByRole('button', { name: 'New recovery codes' })).toBeTruthy();
         expect(screen.getAllByRole('button', { name: 'Turn on' })).toHaveLength(1);
         expect(screen.getByText('Laptop')).toBeTruthy();
@@ -77,7 +77,7 @@ describe('MultiFactorAuthentication', () => {
         expect(section.hasAttribute('data-halogen-section')).toBe(true);
         expect(section.className.split(' ')).toContain('section-card');
         expect(section.className).not.toContain('max-w-');
-        expect(section.querySelector('h2')!.classList).toContain('text-section-title');
+        expect(section.querySelector('h2')!.classList).toContain('text-base font-medium');
     });
 
     it("keeps a factor's icon beside its name on a phone, with its buttons under the text", () => {

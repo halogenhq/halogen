@@ -11,7 +11,6 @@ import { Input } from '@/components/ui/input';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
-import { fieldSurface } from '@/components/fields/control-state';
 
 type Props = AuthConfirmPasswordProps;
 
@@ -80,7 +79,6 @@ export default function ConfirmPassword({
                                         required
                                         disabled={processing}
                                         aria-invalid={!!errors.password}
-                                        className={fieldSurface}
                                     />
                                     <FieldError>{errors.password}</FieldError>
                                 </Field>

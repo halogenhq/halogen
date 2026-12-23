@@ -178,7 +178,7 @@ describe('SubNavigation', () => {
         windowWidth(1440);
         renderTags();
         for (const tab of screen.getAllByRole('tab')) {
-            expect(tab.className).toContain('group-data-vertical/tabs:min-h-nav-item');
+            expect(tab.className).toContain('group-data-vertical/tabs:min-h-8');
         }
     });
 

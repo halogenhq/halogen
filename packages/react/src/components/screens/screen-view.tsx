@@ -36,7 +36,7 @@ type Place = 'page' | 'answer';
 export function ScreenView({ view, place }: { view: View; place: Place }) {
     return (
         <div className="@container">
-            <div className="grid grid-cols-1 gap-sections @2xl:grid-cols-6">
+            <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-6">
                 {view.parts.map((part, index) => (
                     <div key={index} className={cn('min-w-0', WIDTHS[part.width ?? 'full'])}>
                         <Part part={part} index={index} place={place} />
@@ -136,7 +136,7 @@ function DataPart({ part, index, place }: PartProps) {
     if (part.type === 'stats') {
         return (
             <section aria-label={part.heading} className="flex flex-col gap-3">
-                {part.heading && <Heading className="text-section-title">{part.heading}</Heading>}
+                {part.heading && <Heading className="text-base font-medium">{part.heading}</Heading>}
                 {body}
             </section>
         );

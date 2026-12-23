@@ -18,7 +18,7 @@ describe('DateTimePickerField', () => {
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={native} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '');
-        expect(input.classList).toContain('max-w-field-date-time');
+        expect(input.classList).toContain('max-w-80');
         fireEvent.change(input, { target: { value: local } });
         expect(onChange).toHaveBeenLastCalledWith(new Date(local).toISOString());
         expect(input).toHaveProperty('value', local);
@@ -274,9 +274,9 @@ describe("a stepped time's clock (UX-017)", () => {
 describe("a field's control takes the density's height", () => {
     it("as a date's input and a time's segments, whose day period grows to its text", () => {
         field(null, (props) => <DateTimePickerField component={{ ...base, inputWidth: '10rem' }} {...props} />);
-        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-control');
+        expect(classes(screen.getByLabelText('Title').closest('[data-slot="input-group"]'))).toContain('h-8');
         const time = screen.getByRole('group', { name: 'Time of Title' });
-        expect(classes(time)).toContain('h-control');
+        expect(classes(time)).toContain('h-8');
         expect(time.className).not.toMatch(/(^|\s)\S*:w-\S+/);
     });
 });

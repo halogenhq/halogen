@@ -44,7 +44,7 @@ describe('SubmitButton', () => {
     it("takes the fields' height in every density, in place of the registry's", () => {
         render(<SubmitButton>Save</SubmitButton>);
         const classes = screen.getByRole('button', { name: 'Save' }).className.split(' ');
-        expect(classes).toContain('h-control');
+        expect(classes).toContain('h-8');
         expect(classes).not.toContain('h-8');
     });
 });

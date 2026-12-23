@@ -10,7 +10,7 @@ import {
 } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
 import { useState, type ComponentProps } from 'react';
-import { controlState, fieldSurface } from '@/components/fields/control-state';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
@@ -86,7 +86,6 @@ export function CheckboxListField(props: Props) {
                             disabled={disabled || disabledOptions.has(option.value) || (full && !isChecked)}
                             aria-invalid={!!error}
                             aria-describedby={description ? descriptionId(optionId) : undefined}
-                            className={fieldSurface}
                         />
                         <FieldContent>
                             <FieldLabel htmlFor={optionId} className="font-normal">
@@ -114,7 +113,7 @@ export function CheckboxListField(props: Props) {
                     aria-label={t('forms.fields.checkbox_list.search', { label: component.label })}
                     aria-controls={`${id}-options`}
                     disabled={disabled}
-                    className={cn('h-control', controlState({ disabled }))}
+                    className={cn('h-8', controlState({ disabled }))}
                 />
             )}
             {bulkToggleable && enabled.length > 0 && maxItems == null && (

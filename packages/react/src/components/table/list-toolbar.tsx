@@ -20,7 +20,6 @@ import {
     type Selection,
 } from '@halogenhq/core/table';
 import { useEffect, useEffectEvent, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from 'react';
-import { fieldSurface } from '@/components/fields/control-state';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { FiltersProps } from '@/components/filters/table-filters';
 import { RenderHook } from '@/components/render-hook';
@@ -209,7 +208,7 @@ export function ListToolbar({
     return (
         <>
             {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
-            <div className={cn('flex min-h-control min-w-0 items-center gap-2', !showsControls && 'hidden')}>
+            <div className={cn('flex min-h-8 min-w-0 items-center gap-2', !showsControls && 'hidden')}>
                 {!narrow && viewsMenu}
                 <RenderHook hook="tableToolbarStart" />
                 {resource.table.searchable && (
@@ -222,7 +221,7 @@ export function ListToolbar({
                 )}
                 {filters && promoted.length > 0 && (
                     <div className="hidden min-w-0 items-center gap-2 @3xl/list:flex">
-                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-24" />}>
+                        <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-24" />}>
                             <PromotedFilters {...filters} filters={promoted} />
                         </Suspense>
                     </div>
@@ -286,7 +285,7 @@ export function ListToolbar({
                     {reorder && <ReorderToggle {...reorder} />}
                     {hasLayouts && (
                         <div className="hidden @2xl/list:block">
-                            <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-20" />}>
+                            <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-20" />}>
                                 <ListLayoutSwitch
                                     compact
                                     table={resource.table}
@@ -317,7 +316,7 @@ export function ListToolbar({
                             placeholder={t('table.search_column', { label: column.label })}
                             aria-label={t('table.search_column', { label: column.label })}
                             maxLength={1000}
-                            className={cn('h-control max-w-48 min-w-0 flex-1 basis-32 text-ellipsis', fieldSurface)}
+                            className="h-8 max-w-48 min-w-0 flex-1 basis-32 text-ellipsis"
                         />
                     ))}
                 </div>

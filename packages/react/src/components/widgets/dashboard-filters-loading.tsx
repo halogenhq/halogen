@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
 
 // The row that the filters draw under the page header's title.
-export const FILTERS_ROW = 'flex min-w-0 flex-wrap items-end gap-x-field-x gap-y-field';
+export const FILTERS_ROW = 'flex min-w-0 flex-wrap items-end gap-x-4 gap-y-5';
 
 // An empty filter is left out of the query string, so that its default holds.
 export function applied(values: FormValues): FormValues {
@@ -32,14 +32,14 @@ export function DashboardFiltersLoading({ filters, values }: { filters: Form; va
             <div className={FILTERS_ROW}>
                 {shownComponents(filters.components, 'create').map((component) =>
                     isBuiltin(component) && component.component === 'DateRangePicker' ? (
-                        <div key={component.label} className="max-w-full min-w-column">
+                        <div key={component.label} className="max-w-full min-w-56">
                             <RangeFieldPlaceholder component={component} />
                         </div>
                     ) : (
                         shownFields([component])
                             .filter((field) => field.component !== 'Hidden')
                             .map((field) => (
-                                <Field key={field.name} className="w-auto max-w-full min-w-column">
+                                <Field key={field.name} className="w-auto max-w-full min-w-56">
                                     <span className="flex min-h-5 items-center text-sm font-medium">{field.label}</span>
                                     <ControlPlaceholder />
                                 </Field>
@@ -49,7 +49,7 @@ export function DashboardFiltersLoading({ filters, values }: { filters: Form; va
             </div>
             <div className="flex flex-none gap-2">
                 {buttons.map((label) => (
-                    <Skeleton key={label} className="h-control border border-transparent px-2.5 text-sm font-medium">
+                    <Skeleton key={label} className="h-8 border border-transparent px-2.5 text-sm font-medium">
                         <span className="invisible">{label}</span>
                     </Skeleton>
                 ))}

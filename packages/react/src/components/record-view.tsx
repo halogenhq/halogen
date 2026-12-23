@@ -71,7 +71,7 @@ function RecordInfolist({
     return (
         <>
             {infolist.locales && fillsPage && (
-                <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-48" />}>
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-48" />}>
                     <InfolistLocaleSwitcher locales={infolist.locales} />
                 </Suspense>
             )}

@@ -13,7 +13,6 @@ import { fillingSpans, gridColumns, gridItem, statColumns } from '@halogenhq/cor
 import { Deferred, router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { memo, useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { disclosureToggle } from '@/components/fields/control-state';
 import { Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
@@ -80,7 +79,7 @@ export const Widgets = memo(function Widgets({
     // Widgets that draw nothing, as an overview without figures does, leave no gap where they stand.
     const grid = (
         <div className="not-has-[section:not(:empty)]:hidden">
-            <GridLayout columns={tracks} className="gap-sections">
+            <GridLayout columns={tracks} className="gap-4">
                 {widgets.map((widget, index) => {
                     const span = gridItem(tracks, { ...widget, columnSpan: spans[index] }, 1);
                     return (
@@ -127,7 +126,7 @@ function Folding({ widgets, children }: { widgets: Widget[]; children: ReactNode
             <Button
                 variant="ghost"
                 size="sm"
-                className={cn('-ms-2.5 h-control-sm max-w-full self-start text-muted-foreground', disclosureToggle)}
+                className="-ms-2.5 max-w-full self-start text-muted-foreground"
                 aria-expanded={shown}
                 aria-controls={shown ? id : undefined}
                 onClick={toggle}
@@ -182,7 +181,7 @@ function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSiz
             >
                 {widget.heading && !showsTable(widget) && (
                     <div>
-                        <h2 className="text-section-title">{widget.heading}</h2>
+                        <h2 className="text-base font-medium">{widget.heading}</h2>
                         {widget.description && (
                             <p className="mt-0.5 text-sm text-muted-foreground">{widget.description}</p>
                         )}
@@ -266,7 +265,7 @@ function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?
     if (widget.component === 'StatsOverviewWidget') {
         return (
             <div role="status" aria-label={label}>
-                <GridLayout columns={gridColumns(statColumns(4))} className="gap-sections">
+                <GridLayout columns={gridColumns(statColumns(4))} className="gap-4">
                     <Skeleton className="h-31 rounded-xl" />
                     <Skeleton className="h-31 rounded-xl @max-sm:hidden" />
                     <Skeleton className="h-31 rounded-xl @max-4xl:hidden" />

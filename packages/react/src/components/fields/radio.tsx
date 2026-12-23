@@ -1,6 +1,5 @@
 import { descriptionId, errorId, type FieldProps, type Radio } from '@halogenhq/core';
 import { gridColumns } from '@halogenhq/core/grid';
-import { fieldSurface } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { ChoiceGrid } from '@/components/fields/grid';
 import { toKey } from '@/components/fields/select';
@@ -42,7 +41,6 @@ export function RadioField(props: FieldProps<Radio>) {
                     disabled={disabledOptions.includes(option.value) || undefined}
                     aria-invalid={!!error}
                     aria-describedby={description ? descriptionId(optionId) : undefined}
-                    className={fieldSurface}
                 />
                 <FieldContent>
                     <FieldLabel htmlFor={optionId} className="font-normal">
