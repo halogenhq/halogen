@@ -22,7 +22,7 @@ use crate::macro_support::boxed;
 use crate::page::{ActivePage, record_page_path, sub_navigation, sub_navigation_badges};
 use crate::panel::AnyPanel;
 use crate::render_hook::{self, HookPage};
-use crate::resource::pages::{applied, offer_related, saved_toast, saved_url, summarizes, table_schema};
+use crate::resource::pages::{list_query, offer_related, saved_toast, saved_url, summarizes, table_schema};
 use crate::resource::{
     IndexRecords, Narrowing, PageAnswer, PageForm, PageHeader, PageReader, RecordLessPage, SavedRecord, Seen,
     TableQuery, Update, Write, WriteKind, default_labels, guest_record_view, key_segment, lens_items,
@@ -75,7 +75,7 @@ pub(super) async fn list<U: PanelUser>(
         inertia::null()
     };
     let query_string = request.uri().query().unwrap_or_default();
-    let query = applied(TableQuery::parse(query_string), &table).apply_defaults(&table, query_string);
+    let query = list_query(&*resource, Some(&user), &table, query_string).await?;
     let row =
         row_key(query_string).filter(|_| table.infinite_scroll && request.header("x-inertia-partial-data").is_some());
     let query = match &row {
@@ -277,7 +277,7 @@ async fn guest_list<U: PanelUser>(
     let table = answer.table(&*resource);
     let schema_prop = schema_prop(&resource, answer)?;
     let query_string = request.uri().query().unwrap_or_default();
-    let query = applied(TableQuery::parse(query_string), &table).apply_defaults(&table, query_string);
+    let query = list_query(&*resource, None, &table, query_string).await?;
     let counted: Vec<String> = table
         .tabs
         .iter()

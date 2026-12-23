@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use laravel::http::StatusCode;
 use laravel::inertia::ScrollMetadata;
 use laravel::pagination::{Paginator, SimplePaginator};
 use serde_json::{Map, Value};
@@ -18,7 +19,7 @@ use super::search::{filtered, trashed_scope, with_keys};
 use super::source::ModelSource;
 use crate::form::translatable;
 use crate::macro_support::validate_filters;
-use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery};
+use crate::resource::{Abilities, BoxFuture, ErasedRecord, IndexRecords, Narrowing, TableQuery, UnreadQuery};
 use crate::schema::props::{BoardColumnRecords, ColumnSummaries, RecordGroup};
 use crate::schema::{self, CELL_STATES, SelectOption};
 use crate::table::columns::image_column::resolve_image_urls;
@@ -651,7 +652,8 @@ pub fn summaries<'a>(
     })
 }
 
-/// The route keys of at most `limit` records that `query` selects, but those that `except` names.
+/// The route keys of at most `limit` records that `query` selects, but those that `except` names. The search of a
+/// client-side table narrows them here, since no browser does.
 pub fn matching_keys<'a>(
     engine: Box<dyn ResourceEngine + 'a>,
     query: TableQuery,
@@ -662,7 +664,13 @@ pub fn matching_keys<'a>(
         let trace = Trace::new(engine.slug(), "index");
         engine.authorize_view_any(trace).await?;
         let table = engine.viewer().table(engine.table()).await?;
-        let query = client_query(&table, validate_filters(&table, query).await?);
+        let names = table.unread(&query).await?;
+        if !names.is_empty() {
+            return Err(laravel::Error::new(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                UnreadQuery { names },
+            ));
+        }
         let keys = engine.source().keys(&*engine, &table, &query, &except, limit);
         trace.query(keys).await
     })

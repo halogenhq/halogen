@@ -204,6 +204,15 @@ impl FilterValue {
         }
     }
 
+    // Whether `from_json` keeps all of `value`, but the `null`s, which set nothing.
+    pub(crate) fn holds_json(value: &Value) -> bool {
+        match value {
+            Value::Null => true,
+            Value::Object(fields) => fields.values().all(Self::holds_json),
+            value => Self::from_json(value).is_some(),
+        }
+    }
+
     /// The value as JSON: text, a list of text, or an object of the fields' values.
     pub fn to_json(&self) -> Value {
         match self {
@@ -259,28 +268,28 @@ impl<const N: usize> From<[(&str, FilterValue); N]> for FilterValue {
 }
 
 // A key whose brackets don't close, that nests past `MAX_FILTER_DEPTH`, or that gives more than `MAX_FILTER_VALUES`
-// values, is ignored.
-pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brackets: &str, value: &str) {
+// values, is ignored. Tells whether `filters` took the value.
+pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brackets: &str, value: &str) -> bool {
     let mut keys = Vec::new();
     let mut rest = brackets;
     while let Some(inner) = rest.strip_prefix('[') {
         let Some((key, after)) = inner.split_once(']') else {
-            return;
+            return false;
         };
         keys.push(key);
         rest = after;
     }
     let (Some((&name, path)), "") = (keys.split_first(), rest) else {
-        return;
+        return false;
     };
     if name.is_empty() || path.len() > MAX_FILTER_DEPTH {
-        return;
+        return false;
     }
     if filters
         .get(name)
         .is_some_and(|filter| filter.len() >= MAX_FILTER_VALUES)
     {
-        return;
+        return false;
     }
     let mut slot = filters
         .entry(name.to_owned())
@@ -291,7 +300,7 @@ pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brack
                 FilterValue::Many(values) => values.push(value.to_owned()),
                 other => *other = FilterValue::Many(vec![value.to_owned()]),
             }
-            return;
+            return true;
         }
         if !matches!(slot, FilterValue::Fields(_)) {
             *slot = FilterValue::Fields(BTreeMap::new());
@@ -304,6 +313,7 @@ pub(crate) fn read_filter_key(filters: &mut BTreeMap<String, FilterValue>, brack
             .or_insert_with(|| FilterValue::Many(Vec::new()));
     }
     *slot = FilterValue::One(value.to_owned());
+    true
 }
 
 /// What a filter's value or a tab asks of the list query, which the code that `#[halogen::resource]`

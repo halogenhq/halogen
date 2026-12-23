@@ -64,7 +64,19 @@ pub struct TableQuery {
 impl TableQuery {
     /// Reads a table's query from a query string without its `?`, ignoring empty values and unknown keys.
     pub fn parse(query: &str) -> Self {
+        Self::read(query).0
+    }
+
+    // The query, unless `query` narrows the list by something that a table query can't hold, such as a filter's value
+    // past the most that one takes.
+    pub(crate) fn parse_whole(query: &str) -> Option<Self> {
+        let (table, is_whole) = Self::read(query);
+        is_whole.then_some(table)
+    }
+
+    fn read(query: &str) -> (Self, bool) {
         let mut table = Self::default();
+        let mut is_whole = true;
         for (key, value) in form_urlencoded::parse(query.as_bytes()) {
             let value = value.trim();
             if value.is_empty() {
@@ -84,7 +96,8 @@ impl TableQuery {
                         "board" => Some(ListLayout::Board),
                         "calendar" => Some(ListLayout::Calendar),
                         _ => None,
-                    }
+                    };
+                    is_whole &= table.layout.is_some();
                 }
                 "calendar" => {
                     table.calendar = match value {
@@ -93,9 +106,13 @@ impl TableQuery {
                         "day" => Some(CalendarView::Day),
                         "agenda" => Some(CalendarView::Agenda),
                         _ => None,
-                    }
+                    };
+                    is_whole &= table.calendar.is_some();
                 }
-                "date" => table.date = value.parse::<Date>().ok().map(|date| date.to_string()),
+                "date" => {
+                    table.date = value.parse::<Date>().ok().map(|date| date.to_string());
+                    is_whole &= table.date.is_some();
+                }
                 key => {
                     if let Some(name) = key.strip_prefix("limits[").and_then(|name| name.strip_suffix(']')) {
                         if let Ok(limit) = value.parse()
@@ -112,16 +129,18 @@ impl TableQuery {
                     {
                         if table.search_columns.len() < MAX_FILTER_VALUES || table.search_columns.contains_key(name) {
                             table.search_columns.insert(name.to_owned(), value.to_owned());
+                        } else {
+                            is_whole = false;
                         }
                         continue;
                     }
                     if let Some(brackets) = key.strip_prefix("filter") {
-                        read_filter_key(&mut table.filters, brackets, value);
+                        is_whole &= read_filter_key(&mut table.filters, brackets, value) || !brackets.starts_with('[');
                     }
                 }
             }
         }
-        table
+        (table, is_whole)
     }
 
     /// The query of the table under `namespace` in `query`, such as a relation manager's
@@ -131,6 +150,26 @@ impl TableQuery {
         Self::parse(&scoped_query(query, namespace))
     }
 }
+
+/// Why a write on every record that a query matches ran on none: the query narrows the list by what the table doesn't
+/// read, so that ignoring it, as a page does, would take records that nobody asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct UnreadQuery {
+    /// What the table doesn't read, such as `filters.status` or `tab`.
+    pub(crate) names: Vec<String>,
+}
+
+impl std::fmt::Display for UnreadQuery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "the list doesn't read {} of the selection's query",
+            self.names.join(", ")
+        )
+    }
+}
+
+impl std::error::Error for UnreadQuery {}
 
 #[cfg(test)]
 mod tests {
@@ -204,5 +243,33 @@ mod tests {
             TableQuery::parse(&many).filters["id"].values().len(),
             crate::table::MAX_FILTER_VALUES
         );
+    }
+    #[test]
+    fn a_query_that_a_table_query_cant_hold_isnt_whole() {
+        let many = |count| "filter[id][]=1&".repeat(count);
+        let deep = |count: usize| format!("filter{}=1", "[a]".repeat(count));
+        for whole in [
+            "search=ann&page=2&utm=x&filter[]=&filter[status]=&filter[status][]=draft&filters=x",
+            "layout=board&calendar=&date=",
+            "layout=calendar&calendar=week&date=2026-12-24",
+            &many(crate::table::MAX_FILTER_VALUES),
+        ] {
+            assert_eq!(
+                TableQuery::parse_whole(whole),
+                Some(TableQuery::parse(whole)),
+                "{whole:.60}"
+            );
+        }
+        for partial in [
+            "filter[]=draft",
+            "filter[status=draft",
+            "layout=wall",
+            "calendar=year",
+            "date=someday",
+            &many(crate::table::MAX_FILTER_VALUES + 1),
+            &deep(20),
+        ] {
+            assert_eq!(TableQuery::parse_whole(partial), None, "{partial:.60}");
+        }
     }
 }

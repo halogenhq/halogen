@@ -13,8 +13,8 @@ use crate::broadcast::gathered;
 use crate::http::precognition::{self, Precognition};
 use crate::macro_support::boxed;
 use crate::panel::AnyPanel;
-use crate::resource::pages::refuse_read_only;
-use crate::resource::{RunsOn, TableQuery};
+use crate::resource::pages::{refuse_read_only, table_schema};
+use crate::resource::{RunsOn, TableQuery, UnreadQuery};
 use crate::schema::{ActionItem, Status};
 use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
@@ -55,6 +55,8 @@ impl BulkActionRun {
     }
 }
 
+// None for a run that a toast on the page refuses: of too many records, or of every one that a query matches which the
+// list doesn't read whole, since the part left out would widen it to records that the user didn't select.
 pub(super) async fn selected_up_to<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -62,11 +64,27 @@ pub(super) async fn selected_up_to<U: PanelUser>(
     (selection, max): (&Selection, u64),
     query: &str,
 ) -> laravel::Result<Option<Vec<String>>> {
-    let keys = selection.resolve(resource, user, TableQuery::parse(query), max).await?;
+    let refuse = |message: String| Notification::new(message).status(Status::Danger).send();
+    let query = match selection {
+        Selection::Keys(_) => TableQuery::default(),
+        Selection::All { .. } => {
+            let Some(mut asked) = TableQuery::parse_whole(query) else {
+                refuse(panel.trans("bulk_actions.stale_list", &[]))?;
+                return Ok(None);
+            };
+            asked.apply_filter_defaults(&table_schema(resource, Some(user)).await?, query);
+            asked
+        }
+    };
+    let keys = match selection.resolve(resource, user, query, max).await {
+        Err(error) if error.downcast_ref::<UnreadQuery>().is_some() => {
+            refuse(panel.trans("bulk_actions.stale_list", &[]))?;
+            return Ok(None);
+        }
+        keys => keys?,
+    };
     if keys.is_none() {
-        Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
-            .status(Status::Danger)
-            .send()?;
+        refuse(panel.trans("bulk_actions.too_many", &[("max", &max)]))?;
     }
     Ok(keys)
 }
