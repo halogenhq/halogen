@@ -26,6 +26,7 @@ trait Moderation
     private function moderates(Definition $action, CommentStatus $status): Definition
     {
         return $action
+            ->undoable()
             ->visibleUsing(fn (Comment $comment): bool => $comment->status !== $status)
             ->optimistic(fn (Columns $comment): RowPatch => RowPatch::make()->set($comment->status, $status));
     }
