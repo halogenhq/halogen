@@ -129,6 +129,12 @@ class PostResource extends Resource
         return 5;
     }
 
+    /** The writer and the reviewer talk a post over beside its text. */
+    public function hasDiscussions(): bool
+    {
+        return true;
+    }
+
     public function recordTitle(Columns $post): Column
     {
         return $post->title;
@@ -269,6 +275,7 @@ class PostResource extends Resource
     {
         return RichEditor::make($post->content)
             ->nullable()
+            ->collaborative()
             ->disabledWhen(field($post->stage)->eq(Stage::Ready))
             ->hint(__('Locked while the post is Ready.'))
             ->toolbarButtons([

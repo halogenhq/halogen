@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
+use Halogen\Collaboration\CollaborationProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
@@ -43,6 +44,7 @@ final readonly class PanelChecks
             ...AccountProblems::of($panel),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
+            ...CollaborationProblems::of($panel, $resources),
             ...$modules->problems(),
             ...$panel->look->fileProblems(),
             ...$this->transfers->declared($panel, $resources),
@@ -60,6 +62,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources)];
+        return [...CollaborationProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources)];
     }
 }

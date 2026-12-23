@@ -26,6 +26,7 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
 use Halogen\AssetModule;
+use Halogen\Discussions\DiscussionReason;
 use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
@@ -95,6 +96,10 @@ final class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->broadcasting()
             ->readinessRoute()
+            ->discussions('name', 'email')
+            // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
+            ->discussionMail(DiscussionReason::Mention)
+            ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
             // Each role works at one or two desks, and few open Administration.

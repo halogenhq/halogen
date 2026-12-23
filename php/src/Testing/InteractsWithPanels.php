@@ -6,6 +6,9 @@ namespace Halogen\Testing;
 
 use Halogen\Action\HasDefinition;
 use Halogen\Broadcasting\Channels;
+use Halogen\Discussions\DeliverMessage;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\Discussions\DiscussionUsers;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
 use Halogen\InvalidDeclarations;
@@ -72,6 +75,17 @@ trait InteractsWithPanels
     {
         $slugs = array_map(fn (Resource $resource): ?string => $resource->around($record)?->path(), self::placed($on));
         Event::assertDispatched(RecordsChanged::class, fn (RecordsChanged $sent): bool => in_array($sent->resource, $slugs, true) && in_array($record->getKey(), $sent->keys, false));
+    }
+
+    /** Asserts that `Bus::fake()` kept a message of a discussion for the user, for the reason. */
+    public static function assertDiscussionDelivered(Model&Authenticatable $user, DiscussionReason $reason): void
+    {
+        Bus::assertDispatched(DeliverMessage::class, fn (DeliverMessage $job): bool => (string) $job->delivery->user === DiscussionUsers::keyOf($user) && $job->delivery->reason === $reason);
+    }
+
+    public static function assertDiscussionNotDelivered(Model&Authenticatable $user): void
+    {
+        Bus::assertNotDispatched(DeliverMessage::class, fn (DeliverMessage $job): bool => (string) $job->delivery->user === DiscussionUsers::keyOf($user));
     }
 
     /**

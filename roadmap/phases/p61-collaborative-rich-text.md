@@ -51,6 +51,11 @@
 - **No upgrade step.** The drafts' table is new in 0.2 (`CHANGELOG.md`, Unreleased), so no released `halogen:install` wrote the `blob` migration, and `upgrade.md` and `fields.md` don't change. The demo's migration is the installer's, whose stub `rust/halogen/src/console/install/tests.rs` checks.
 - **Demo:** `tests/posts/collaboration.rs`'s `a_long_features_draft_keeps_its_whole_history`: Bao drafts a 6,200-word feature in review and Minh rewrites each paragraph; the draft passes 64 KB and a joining browser reads Minh's text. It passes on PostgreSQL 18, MySQL 8.4, MariaDB 11.8 and SQLite.
 
+**The PHP implementation**
+- **Chosen: an implementation of the parts that the server uses,** over Yjs's v1 updates. The only binding, `ssddanbrown/yphp`, reaches yrs through FFI, which PHP turns off for web requests by default, and has 26 downloads. Storing updates for the browser to merge would keep every edit for ever, and leave the server unable to settle a draft's images.
+- **Measured** against Yjs 13.6.33: 600 random documents of concurrent inserts, deletes and formats give the same bytes as `mergeUpdates` and `diffUpdate`. `php/tests/Collaboration/yjs.json` keeps a sample.
+- **The state is base64 in a `longText`,** since Laravel's `binary` column holds 64 KB on MySQL, which T61.7's measured draft outgrows. It costs a third more bytes.
+
 **Acceptance**
 - Two browsers editing one post's content converge on the same text, and the record keeps its saved value until one of them saves (E2E).
 - A user without `update` on the post can't join its document (feature test).
