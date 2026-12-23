@@ -173,7 +173,7 @@ function Answer({ text }: { text: string }) {
 // The trigger of a line that opens. The registry's chevron points right in either direction of reading.
 function LineTrigger(props: ComponentProps<typeof TraceCollapsibleTrigger>) {
     return (
-        <TraceCollapsibleTrigger className="rtl:not-aria-expanded:*:data-[slot=trace-icon]:-scale-x-100" {...props} />
+        <TraceCollapsibleTrigger className="min-h-6 rtl:not-aria-expanded:*:data-[slot=trace-icon]:-scale-x-100" {...props} />
     );
 }
 

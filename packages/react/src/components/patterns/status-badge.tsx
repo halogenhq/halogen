@@ -7,19 +7,25 @@ import { cn } from '@/lib/cn';
 // an ellipsis within its cell or card.
 export function StatusBadge({
     color = 'gray',
+    solid = false,
     icon,
     className,
     children,
     ...props
-}: Omit<ComponentProps<typeof Badge>, 'variant' | 'color'> & { color?: Color; icon?: ReactNode }) {
+}: Omit<ComponentProps<typeof Badge>, 'variant' | 'color'> & {
+    color?: Color;
+    // Fills the badge, whose tint has too little contrast on another fill, such as a tab bar's.
+    solid?: boolean;
+    icon?: ReactNode;
+}) {
     return (
         <Badge
-            variant={color === 'danger' ? 'destructive' : 'secondary'}
+            variant={color === 'danger' && !solid ? 'destructive' : 'secondary'}
             data-halogen-badge=""
             data-halogen-color={color}
             className={cn(
                 'max-w-full',
-                color !== 'gray' && color !== 'danger' && colorClass(color, 'subtle'),
+                color !== 'gray' && (solid || color !== 'danger') && colorClass(color, solid ? 'solid' : 'subtle'),
                 className,
             )}
             {...props}

@@ -147,7 +147,7 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
                                 <parts.Step
                                     value={step.key}
                                     disabled={position > reached}
-                                    className="flex min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default"
+                                    className="flex max-w-full min-w-0 items-center gap-2 rounded-md text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-disabled:cursor-default"
                                 >
                                     <StepMark
                                         icon={step.icon}

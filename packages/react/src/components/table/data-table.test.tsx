@@ -956,7 +956,7 @@ describe('the table’s query', () => {
         const table = renderTable(undefined, { columns } as Partial<Resource['table']>);
         const [, title, status] = within(table).getAllByRole('columnheader');
         expect(within(status).getByRole('button').className.split(' ')).toEqual(
-            expect.arrayContaining(['-me-2.75', 'flex-row-reverse']),
+            expect.arrayContaining(['-me-1.75', 'flex-row-reverse']),
         );
         expect(within(title).getByRole('button').className.split(' ')).not.toContain('flex-row-reverse');
     });

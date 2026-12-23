@@ -271,10 +271,11 @@ export function DataTableGrid({
                 <Button
                     tabIndex={tabIndex}
                     variant="ghost"
-                    // The button's margin takes back its padding and border, so its label lines up with the cells below.
+                    // The button's margin takes back its padding and border, so its label lines up with the cells below, and
+                    // the two stay within the cell's own padding, so that neighbours never overlap.
                     // An end-aligned label ends the button, its arrows before it, so it lines up with the values' end
                     // whether the arrows show or not.
-                    className={cn(column?.alignment === 'end' ? '-me-2.75 flex-row-reverse' : '-ms-2.75')}
+                    className={cn('px-1.5', column?.alignment === 'end' ? '-me-1.75 flex-row-reverse' : '-ms-1.75')}
                     onClick={header.column.getToggleSortingHandler()}
                 >
                     <table.FlexRender header={header} />

@@ -101,7 +101,7 @@ export function EntryView({
                 <TooltipTrigger
                     // A button can't hold the files' own.
                     render={href ? link(href, newTab, panel.path) : opensFiles ? <div /> : undefined}
-                    className={href ? undefined : 'block min-w-0 cursor-default text-start'}
+                    className={href ? undefined : 'relative block min-w-0 hit-area cursor-default text-start'}
                 >
                     {shown}
                 </TooltipTrigger>

@@ -173,7 +173,7 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
 // Says what the badge counts for assistive technology.
 function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
-        <StatusBadge color={badge.color ?? undefined} title={badge.tooltip ?? undefined}>
+        <StatusBadge solid color={badge.color ?? undefined} title={badge.tooltip ?? undefined}>
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
         </StatusBadge>
