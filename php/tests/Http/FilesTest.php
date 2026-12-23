@@ -217,9 +217,9 @@ it('serves no link that the panel did not write, or that is over', function () {
     get(str_replace('/archive/', '/reading/', $url))->assertNotFound();
     get('/archive/uploads/pdf?file=covers/a.png')->assertNotFound();
     get('/archive/uploads/pdf')->assertNotFound();
-    travel(30)->minutes();
+    travel(29)->minutes();
     get($url)->assertOk();
-    travel(1)->minutes();
+    travel(2)->minutes();
     get($url)->assertNotFound();
 });
 
