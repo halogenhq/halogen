@@ -63,6 +63,40 @@ final class Dialect
     }
 
     /**
+     * Orders by the place of the value in the list. The values outside it follow, and then the rows without one.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $values
+     */
+    public static function orderByPlace(Builder $query, string $sql, array $values, SortDirection $direction): void
+    {
+        if ($values === []) {
+            return;
+        }
+        $isDescending = $direction === SortDirection::Descending;
+        $places = implode(' ', array_map(fn (int $at): string => 'when ? then '.($isDescending ? -$at : $at), array_keys($values)));
+        $query->orderBy(new Sql("case when {$sql} is null then ".(count($values) + 1)." else case {$sql} {$places} else ".count($values).' end end'))
+            ->getQuery()->addBinding($values, 'order');
+    }
+
+    /**
+     * Orders two texts that the engine's collation reads alike.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function orderExactly(Builder $query, string $sql, SortDirection $direction): void
+    {
+        $query->orderBy(new Sql(match (self::engine($query)) {
+            'mysql', 'mariadb' => "cast({$sql} as binary)",
+            default => $sql,
+        }), $direction);
+    }
+
+    /**
      * The minute, the hour, the day, the month or the year of the column `halogen_at`, as `Y-m-d H:i` writes it up to there.
      * A week reads as its days, since the engines disagree on its first one.
      *

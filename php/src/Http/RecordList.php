@@ -16,10 +16,12 @@ use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
+use Halogen\Schema\RecordGroup;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\TableQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
+use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
 use Illuminate\Database\Eloquent\Builder;
@@ -123,6 +125,27 @@ final class RecordList
     public function query(): TableQuery
     {
         return $this->asked->toSchema();
+    }
+
+    /** @return list<RecordGroup>|null The groups of the page's records, or null for a list that the query doesn't group. */
+    public function groups(): ?array
+    {
+        $group = $this->table->group($this->asked->group?->name);
+        if ($group === null) {
+            return null;
+        }
+        $runs = [];
+        foreach ($this->models() as $at => $record) {
+            $key = $group->keyOf($record);
+            $last = array_key_last($runs);
+            if ($last !== null && $runs[$last][0] === $key) {
+                $runs[$last][3]++;
+            } else {
+                $runs[] = [$key, $group->titleOf($record, $key), $at, 1];
+            }
+        }
+
+        return array_map(fn (array $run): RecordGroup => new RecordGroup($run[3], $run[0], $run[2], $run[1]), $runs);
     }
 
     /** @return Map<list<RecordAbility>> */
@@ -279,7 +302,7 @@ final class RecordList
         $pagination = $this->table->declared->pagination;
         $perPage = $this->perPage ?? $this->table->declared->perPage($this->asked->perPage);
         if ($pagination->isByCursor()) {
-            $ordered = ListRecords::sortedForCursor($this->resource, ListRecords::loaded($this->resource, $query, $this->table), $this->table, $this->asked);
+            $ordered = ListRecords::sortedForCursor($this->resource, ListRecords::loaded($this->resource, $query, $this->table, $this->asked), $this->table, $this->asked);
 
             // Without a cursor Laravel reads one from the query string, where anyone writes what they want.
             /** @var CursorPaginator<int, Model> */
@@ -308,6 +331,6 @@ final class RecordList
      */
     private function ordered(Builder $query): Builder
     {
-        return ListRecords::sorted($this->resource, ListRecords::loaded($this->resource, $query, $this->table), $this->table, $this->asked);
+        return ListRecords::sorted($this->resource, ListRecords::loaded($this->resource, $query, $this->table, $this->asked), $this->table, $this->asked);
     }
 }

@@ -10,6 +10,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @internal
  */
-final readonly class ListTable
+final class ListTable
 {
     /**
      * @param  list<Column>  $columns
@@ -29,15 +30,17 @@ final readonly class ListTable
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $searched
      * @param  list<string>|null  $searchLabels  Where the search looks in a column that the list doesn't mark.
      * @param  list<Sort>  $defaultSort
+     * @param  list<Group>  $groups
      */
     public function __construct(
-        public Table $declared,
-        public array $columns,
-        public array $filters,
-        public array $tabs,
-        public array $searched,
-        public ?array $searchLabels,
-        private array $defaultSort,
+        public private(set) Table $declared,
+        public private(set) array $columns,
+        public readonly array $filters,
+        public readonly array $tabs,
+        public readonly array $searched,
+        public readonly ?array $searchLabels,
+        private readonly array $defaultSort,
+        public readonly array $groups = [],
     ) {}
 
     /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> None for a name that the list doesn't sort by. */
@@ -51,6 +54,23 @@ final readonly class ListTable
     public function defaultSort(): array
     {
         return array_map(fn (Sort $level): SortLevel => $level->level(), $this->defaultSort);
+    }
+
+    public function group(?string $name): ?Group
+    {
+        return $name === null ? null : array_find($this->groups, fn (Group $group): bool => $group->name() === $name);
+    }
+
+    /** The group that the list opens on, which the user may not see. */
+    public function defaultGroup(): ?SortLevel
+    {
+        return $this->group($this->declared->defaultGroup)?->level();
+    }
+
+    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> What a column's own search looks in, or none for a column without one. */
+    public function searchedAlone(string $name): array
+    {
+        return array_find($this->columns, fn (Column $column): bool => $column->isSearchedAlone && $column->name() === $name)?->searchColumns() ?? [];
     }
 
     /** The tab of a name, or else the one that the list opens on. */
@@ -70,18 +90,24 @@ final readonly class ListTable
     {
         $columns = array_map(fn (string $name): ?Column => array_find($this->columns, fn (Column $column): bool => $column->name() === $name), $names);
 
-        return new self($this->declared, array_values(array_filter($columns)), $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+        return $this->withColumns(array_values(array_filter($columns)));
     }
 
     /** @param list<Column> $columns The same columns, with what only the schema knows. */
     public function withColumns(array $columns): self
     {
-        return new self($this->declared, $columns, $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+        $table = clone $this;
+        $table->columns = $columns;
+
+        return $table;
     }
 
     /** The table on numbered pages, whichever way the resource's own list pages. */
     public function numbered(): self
     {
-        return new self($this->declared->numbered(), $this->columns, $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+        $table = clone $this;
+        $table->declared = $this->declared->numbered();
+
+        return $table;
     }
 }

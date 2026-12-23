@@ -29,9 +29,11 @@ use Halogen\Schema\RecordClick;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
+use Halogen\Schema\TableGroup;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Pagination;
 use Halogen\Table\Tab;
@@ -176,6 +178,7 @@ final readonly class ResourceSchema
             createAnother: $isChoosing || ! $declared->offersCreateAnother ? Absent::Property : true,
             defaultSort: $sorts[0] ?? Absent::Property,
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
+            defaultGroup: ($group = $table->defaultGroup()) === null ? Absent::Property : new DefaultSort($group->name, $group->descending),
             defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
             density: $declared->density ?? Absent::Property,
             description: $declared->description ?? Absent::Property,
@@ -188,6 +191,7 @@ final readonly class ResourceSchema
             expandSingle: $expansion !== null && $declared->expandsSingle ?: Absent::Property,
             extremePaginationLinks: $declared->hasExtremeLinks ?: Absent::Property,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
+            groups: array_map(fn (Group $group): TableGroup => $group->toSchema(), $table->groups) ?: Absent::Property,
             heading: $declared->heading ?? Absent::Property,
             infiniteScroll: $declared->pagination === Pagination::Scroll ?: Absent::Property,
             lazyLoaded: $declared->isLazyLoaded && ! $isChoosing ?: Absent::Property,

@@ -22,7 +22,6 @@
         { "language": "php", "file": "sparkline-entry", "phase": "P78" },
         { "language": "php", "file": "summaries", "phase": "P78" },
         { "language": "php", "file": "table-counts", "phase": "P78" },
-        { "language": "php", "file": "table-query", "phase": "P78" },
         { "language": "php", "file": "tables", "phase": "P78" }
     ]
 }

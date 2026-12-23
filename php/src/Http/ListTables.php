@@ -13,6 +13,7 @@ use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
@@ -56,9 +57,10 @@ final readonly class ListTables
             $columns,
             array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null || $isOpen($filter->column))),
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
-            [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
+            [...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $columns)), ...$extra],
             $this->searchLabels($columns, $extra),
             array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $isOpen($level->column))),
+            array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
         );
     }
 
@@ -94,7 +96,7 @@ final readonly class ListTables
         if ($unshown === []) {
             return null;
         }
-        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable));
+        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable && $column->isInListSearch));
 
         return array_values(array_unique([...$labels, ...array_map(fn (string $name): string => Words::column($name), $unshown)]));
     }

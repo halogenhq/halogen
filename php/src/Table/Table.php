@@ -129,6 +129,16 @@ final class Table
     /** @internal */
     public private(set) bool $isLazyLoaded = false;
 
+    /**
+     * @internal
+     *
+     * @var list<Group>
+     */
+    public private(set) array $groups = [];
+
+    /** @internal */
+    public private(set) ?string $defaultGroup = null;
+
     /** @internal */
     public private(set) bool $isStriped = false;
 
@@ -248,6 +258,30 @@ final class Table
     public function toolbarActions(array $actions): self
     {
         $this->toolbarActions = $actions;
+
+        return $this;
+    }
+
+    /**
+     * What the user may group the records by.
+     *
+     * @param  list<Group>  $groups
+     */
+    public function groups(array $groups): self
+    {
+        $this->groups = $groups;
+
+        return $this;
+    }
+
+    /**
+     * The group that the list opens on, one of `groups()`, until the user chooses another or none.
+     *
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
+     */
+    public function defaultGroup(ModelColumn|RelatedColumn $column): self
+    {
+        $this->defaultGroup = $column instanceof RelatedColumn ? "{$column->relation()}__{$column->name()}" : $column->name();
 
         return $this;
     }
@@ -747,6 +781,7 @@ final class Table
         $smallest = $this->pageSizes === [] ? 0 : min($this->pageSizes);
         $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
         $isLaidOut = array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout);
+        $groups = array_map(fn (Group $group): string => $group->name(), $this->groups);
         $promoted = count(array_filter($this->filters, fn (Filter $filter): bool => $filter->isPromoted));
 
         return array_keys(array_filter([
@@ -767,6 +802,8 @@ final class Table
             // A list has room for this many beside its search.
             "{$promoted} filters are promoted(). Keep three at most." => $promoted > 3,
             'a filter is promoted(), and filtersLayout() shows it on the page already.' => $promoted > 0 && ! in_array($this->filtersLayout, [FiltersLayout::Dropdown, FiltersLayout::Modal], true),
+            'two groups are of one column.' => count(array_unique($groups)) < count($groups),
+            "defaultGroup() [{$this->defaultGroup}] is none of the groups()." => $this->defaultGroup !== null && ! in_array($this->defaultGroup, $groups, true),
             'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),
             'a tab has no name.' => in_array('', $tabs, true),
             "defaultTab() [{$this->defaultTab}] is none of the tabs." => $this->defaultTab !== null && ! in_array($this->defaultTab, $tabs, true),

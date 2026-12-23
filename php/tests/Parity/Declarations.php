@@ -91,6 +91,7 @@ use Halogen\Table\Column as TableColumn;
 use Halogen\Table\ColumnGroup;
 use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
@@ -98,6 +99,7 @@ use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Split;
 use Halogen\Table\Stack;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -659,6 +661,14 @@ final class Declarations
                 self::titled(fn (Table $table): Table => $table->paginated([10, 25])->allPaginationPageOption()),
                 self::toolbar(PublishSelected::class),
             ],
+            'table-query' => [
+                self::grouped(fn (Group $group): Group => $group->collapsible()),
+                self::grouped(fn (Group $group): Group => $group->collapsible()),
+                self::grouped(fn (Group $group): Group => $group->collapsed()),
+                self::titled(fn (Table $table): Table => $table->tabs([Tab::make('all'), Tab::make('drafts')->badgeCount()->badgeColor(Color::Warning)])->defaultTab('drafts')),
+                self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->searchable(), TextColumn::make($post->status)->searchableIndividually()])
+                    ->recordActions([])->toolbarActions([])->searchDebounce(250)),
+            ],
             'table-lazy-loaded' => [
                 self::titled(fn (Table $table): Table => $table->lazyLoaded()),
             ],
@@ -866,6 +876,16 @@ final class Declarations
     private static function toggled(Closure $laidOut): Resource
     {
         return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title), TextColumn::make($post->status)->toggleable()])->recordActions([])->toolbarActions([])));
+    }
+
+    /**
+     * @param  Closure(Group): Group  $grouped
+     * @return resource<Post>
+     */
+    private static function grouped(Closure $grouped): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->sortable(), TextColumn::make($post->status)->sortable()])
+            ->recordActions([])->toolbarActions([])->groups([$grouped(Group::make($post->status))]));
     }
 
     /** @return resource<Post> */

@@ -30,6 +30,7 @@ final readonly class ListQuery
     /**
      * @param  array<string, string|list<string>>  $filters
      * @param  list<SortLevel>  $sort
+     * @param  array<string, string>  $searchColumns
      */
     private function __construct(
         public ?int $page,
@@ -41,6 +42,8 @@ final readonly class ListQuery
         public ?Cursor $cursor,
         private ?string $sealed,
         private string $order,
+        public ?SortLevel $group = null,
+        public array $searchColumns = [],
     ) {}
 
     /**
@@ -55,7 +58,8 @@ final readonly class ListQuery
 
         $isByCursor = $table->declared->pagination->isByCursor();
         $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
-        $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
+        $group = array_key_exists('group', $asked) ? self::group($table, self::text($asked['group'])) : $table->defaultGroup();
+        $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$sort]));
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
 
@@ -69,13 +73,15 @@ final readonly class ListQuery
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            group: $group,
+            searchColumns: self::searchColumns($table, $asked['search_columns'] ?? null),
         );
     }
 
     /** The first page alone. */
     public function first(): self
     {
-        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns);
     }
 
     /**
@@ -88,13 +94,14 @@ final readonly class ListQuery
         $search = self::text($asked['search'] ?? null);
         $tab = self::text($asked['tab'] ?? null);
         $filters = $asked['filter'] ?? [];
+        $searches = $asked['search_columns'] ?? [];
 
         return self::isParsed($request->server->getString('QUERY_STRING'))
             && ($search === null || $table->searched !== [] && mb_strlen($search) <= self::MAX_SEARCH)
             && ($tab === null || array_any($table->tabs, fn (Tab $one): bool => $one->name === $tab))
-            // A list has no other layout, and no column that searches on its own.
             && ! self::holdsText($asked['layout'] ?? null)
-            && ! self::holdsText($asked['search_columns'] ?? null)
+            && is_array($searches)
+            && array_all($searches, fn (mixed $value, int|string $name): bool => ! self::holdsText($value) || is_string($value) && mb_strlen($value) <= self::MAX_SEARCH && $table->searchedAlone((string) $name) !== [])
             && is_array($filters)
             && array_all($filters, fn (mixed $value, int|string $name): bool => ! self::holdsText($value) || self::readsFilter($table, (string) $name, $value));
     }
@@ -147,11 +154,11 @@ final readonly class ListQuery
         return new TableQuery(
             cursor: $this->sealed,
             filters: new Map(array_map(fn (string|array $value): FilterValue => new FilterValue($value), $this->filters)),
-            group: null,
+            group: $this->group,
             page: $this->page,
             perPage: $this->perPage,
             search: $this->search,
-            searchColumns: new Map,
+            searchColumns: new Map($this->searchColumns),
             sort: $this->sort,
             tab: $this->tab?->name,
         );
@@ -204,6 +211,27 @@ final readonly class ListQuery
             : self::text($value);
 
         return $asked === null || $asked === [] ? null : $filter->read($asked);
+    }
+
+    /** @return array<string, string> */
+    private static function searchColumns(ListTable $table, mixed $asked): array
+    {
+        $searches = [];
+        foreach (is_array($asked) ? $asked : [] as $name => $value) {
+            $search = self::text(mb_substr(self::text($value) ?? '', 0, self::MAX_SEARCH));
+            if ($search !== null && $table->searchedAlone((string) $name) !== []) {
+                $searches[(string) $name] = $search;
+            }
+        }
+
+        return $searches;
+    }
+
+    private static function group(ListTable $table, ?string $asked): ?SortLevel
+    {
+        $name = ltrim((string) $asked, '-');
+
+        return $table->group($name) === null ? null : new SortLevel(str_starts_with((string) $asked, '-'), $name);
     }
 
     /** @return list<SortLevel> */

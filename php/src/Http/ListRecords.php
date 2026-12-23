@@ -9,6 +9,8 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
+use Halogen\Table\Column;
+use Halogen\Table\Group;
 use Halogen\Table\Tab;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,13 +38,18 @@ final class ListRecords
     public static function matching(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
         $asked->tab?->apply($query);
-        $search = $asked->search ?? '';
-        foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search]) as $term) {
-            $query->where(function (Builder $query) use ($resource, $table, $term): void {
-                foreach ($table->searched as $column) {
-                    self::orContains($resource, $query, $column, $term);
-                }
-            });
+        $searches = [[$asked->search ?? '', $table->searched]];
+        foreach ($asked->searchColumns as $name => $search) {
+            $searches[] = [$search, $table->searchedAlone($name)];
+        }
+        foreach ($searches as [$search, $columns]) {
+            foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search], fn (string $term): bool => $term !== '') as $term) {
+                $query->where(function (Builder $query) use ($resource, $columns, $term): void {
+                    foreach ($columns as $column) {
+                        self::orContains($resource, $query, $column, $term);
+                    }
+                });
+            }
         }
         foreach ($table->filters as $filter) {
             if (isset($asked->filters[$filter->name])) {
@@ -62,10 +69,9 @@ final class ListRecords
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
-    public static function loaded(Resource $resource, Builder $query, ListTable $table): Builder
+    public static function loaded(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        foreach ($table->columns as $column) {
-            $source = $column->column;
+        foreach ([...array_map(fn (Column $column) => $column->column, $table->columns), $table->group($asked->group?->name)?->column] as $source) {
             if ($source instanceof RelatedColumn) {
                 $query->with([$source->relation() => fn (Relation $related) => self::scoped($resource, $related)]);
             } elseif ($source instanceof Aggregate) {
@@ -85,6 +91,10 @@ final class ListRecords
      */
     public static function sorted(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
+        $group = $table->group($asked->group?->name);
+        if ($group !== null) {
+            self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending);
+        }
         foreach ($asked->sort as $level) {
             foreach ($table->sortOf($level->name) as $column) {
                 self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
@@ -108,7 +118,8 @@ final class ListRecords
      */
     public static function sortedForCursor(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        $levels = [];
+        $group = $table->group($asked->group?->name)?->column;
+        $levels = $group === null ? [] : [[$group, $asked->group?->descending ? 'desc' : 'asc']];
         foreach ($asked->sort as $level) {
             foreach ($table->sortOf($level->name) as $column) {
                 $levels[] = [$column, $level->descending ? 'desc' : 'asc'];
@@ -184,7 +195,7 @@ final class ListRecords
     /** @return 'asc'|'desc' */
     private static function lastDirection(ListQuery $asked): string
     {
-        return (array_last($asked->sort)->descending ?? false) ? 'desc' : 'asc';
+        return (array_last($asked->sort) ?? $asked->group)?->descending ? 'desc' : 'asc';
     }
 
     /**
@@ -236,11 +247,49 @@ final class ListRecords
 
             return;
         }
-        $relation = $query->getRelation($column->relation());
+        self::orderByRelated($resource, $query, $column->relation(), $column->name(), $direction);
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     */
+    private static function orderByRelated(Resource $resource, Builder $query, string $relation, string $column, SortDirection $direction): void
+    {
+        $relation = $query->getRelation($relation);
         $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
             ->mergeConstraintsFrom($relation->getQuery()));
-        $value = $related->select($related->qualifyColumn($column->name()))->toBase()->reorder()->limit(1);
+        $value = $related->select($related->qualifyColumn($column))->toBase()->reorder()->limit(1);
 
         Dialect::orderBy($query, "({$value->toSql()})", $direction, $value->getBindings());
+    }
+
+    /**
+     * The records of one group follow each other: two related records with one title, or two texts that differ in their case
+     * alone, are two groups.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     */
+    private static function orderByGroup(Resource $resource, Builder $query, Group $group, SortDirection $direction): void
+    {
+        if ($group->column instanceof RelatedColumn) {
+            self::orderBy($resource, $query, $group->column, $direction);
+            self::orderByRelated($resource, $query, $group->column->relation(), $group->column->belongsTo()->getOwnerKeyName(), $direction);
+
+            return;
+        }
+        $name = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($group->column->name()));
+        if ($group->values() !== null) {
+            Dialect::orderByPlace($query, $name, $group->values(), $direction);
+        }
+        Dialect::orderBy($query, $name, $direction);
+        if (! $group->isOfDays()) {
+            Dialect::orderExactly($query, $name, $direction);
+        }
     }
 }

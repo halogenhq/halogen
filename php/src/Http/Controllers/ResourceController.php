@@ -111,6 +111,7 @@ final readonly class ResourceController
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
             'records' => $read($list->records(...)),
+            'groups' => $read($list->groups(...)),
             'query' => $read($list->query(...)),
             'can' => $read($list->can(...)),
             'recordActions' => $read($list->actions(...)),

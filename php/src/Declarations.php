@@ -79,7 +79,6 @@ use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
-use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
@@ -840,12 +839,20 @@ final class Declarations
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
         }
+        foreach ($table->groups as $group) {
+            $name = "{$at}: the group [{$group->name()}]";
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$name} {$problem}.", $group->problems()));
+            $this->named($resource, $name, $group->column);
+            if ($table->pagination->isByCursor() && ($group->column instanceof RelatedColumn || $group->values() !== null || $this->isNullable($group->column->holder(), $group->column->name()))) {
+                $this->problems[] = "{$name} can't order a list that pages by cursor, which orders by its own columns that never hold null, without labels().";
+            }
+        }
         foreach ($table->tabs as $tab) {
             foreach ($tab->filters as [$column]) {
                 $this->named($resource, "{$at}: the tab [{$tab->name}]", $column);
             }
         }
-        if ($table->pagination === Pagination::Cursor) {
+        if ($table->pagination->isByCursor()) {
             $this->cursor($at, $resource, $table);
         }
     }

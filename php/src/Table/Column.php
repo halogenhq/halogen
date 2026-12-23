@@ -34,6 +34,12 @@ abstract class Column implements Laid
     /** Whether the list's search looks in the column. */
     public protected(set) bool $isSearchable = false;
 
+    /** @internal */
+    public protected(set) bool $isSearchedAlone = false;
+
+    /** @internal */
+    public protected(set) bool $isInListSearch = true;
+
     public protected(set) bool $isSortable = false;
 
     /** @internal */
@@ -138,6 +144,7 @@ abstract class Column implements Laid
             'has a sortableBy() or a searchableBy(), which only a computed column takes.' => ($this->sortedBy !== [] || $this->searchedBy !== []) && ! $this->column instanceof Computed,
             "can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy()." => $this->isSortable && $this->column instanceof Computed && $this->sortColumns() === [],
             "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
+            'has withoutListSearch(), which leaves it nothing to search with. Call searchableIndividually() too.' => $this->isSearchable && ! $this->isInListSearch && ! $this->isSearchedAlone,
             "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
             "can't be sortable(). Of what the database computes, a list sorts by a count alone." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function !== AggregateFunction::Count,
         ]));
@@ -283,6 +290,7 @@ abstract class Column implements Laid
             card: $card,
             grow: $this->grows ?: Absent::Property,
             headerTooltip: $this->headerTooltip ?? Absent::Property,
+            searchableIndividually: $this->isSearchable && $this->isSearchedAlone ?: Absent::Property,
             toggledHiddenByDefault: $this->isToggledHidden ? true : Absent::Property,
             verticalAlignment: $this->verticalAlignment ?? Absent::Property,
             visibleFrom: $this->visibleFrom ?? Absent::Property,

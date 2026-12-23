@@ -29,6 +29,20 @@ final class Moments
      */
     public static function between(Builder $query, Column $column, DateTimeInterface $from, DateTimeInterface $to): Builder
     {
+        return self::keep(Conditions::grouped(clone $query), $column, $from, $to);
+    }
+
+    /**
+     * Keeps the rows from the first moment to the one before the last.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  Column<Model, mixed>  $column
+     * @return Builder<TModel>
+     */
+    public static function keep(Builder $query, Column $column, DateTimeInterface $from, DateTimeInterface $to): Builder
+    {
         $kind = ValueKind::ofCast((string) $column->cast());
 
         if ($kind !== ValueKind::Date) {
@@ -39,7 +53,7 @@ final class Moments
         $stored = fn (DateTimeInterface $at): string => $isDay ? self::day($at) : self::stored($query->getModel(), $at);
         $name = $query->qualifyColumn($column->name());
 
-        return Conditions::grouped(clone $query)->where($name, '>=', $stored($from))->where($name, '<', $stored($to));
+        return $query->where($name, '>=', $stored($from))->where($name, '<', $stored($to));
     }
 
     /** As Eloquent writes it, in the application's time zone. SQLite compares it as text, so it has no more digits than that. */
