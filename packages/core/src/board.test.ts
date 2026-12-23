@@ -37,9 +37,24 @@ describe('board', () => {
     });
 
     it('changes places in a column only when the board keeps an order', async () => {
-        expect(await press({}, 'a', 'Space', 'ArrowDown', 'Space')).toEqual([]);
+        const message = vi.fn(() => '');
+        expect(await press({ message }, 'a', 'Space', 'ArrowDown', 'End', 'Space')).toEqual([]);
+        expect(message.mock.calls.map(([{ type }]: any) => type)).toEqual(['grab', 'drop']);
         const [move] = await press({ ordered: true }, 'a', 'Space', 'ArrowDown', 'Space');
         expect(move).toMatchObject({ from: 'draft', to: 'draft', index: 1, value: { draft: ['b', 'a'] } });
+    });
+
+    it("counts a column's records that the board doesn't hold in its messages", async () => {
+        const message = vi.fn(() => '');
+        const view = mount(
+            board,
+            { value: lists, message },
+            markup.replace('value="ready" label="Ready"', 'value="ready" label="Ready" unloaded="30"'),
+        );
+        view.part('handle', 'a')!.focus();
+        await view.keys('Space', 'ArrowRight');
+        expect(message).toHaveBeenLastCalledWith(expect.objectContaining({ list: 'Ready', position: 1, total: 32 }));
+        view.unmount();
     });
 
     it('puts the card back on Escape, and renders on the server without a style', async () => {
@@ -100,10 +115,14 @@ describe('movedOrder', () => {
 });
 
 describe('boardMessage', () => {
-    it("says a move in the panel's words", () => {
-        const say = boardMessage(wordsOf({ 'table.board.drop': 'Dropped :label in :column, :position of :total.' }));
-        expect(say({ type: 'drop', key: 'a', label: 'Doors', list: 'Ready', position: 1, total: 2 })).toBe(
-            'Dropped Doors in Ready, 1 of 2.',
-        );
+    const words = wordsOf({
+        'table.board.drop': 'Dropped :label in :column, :position of :total.',
+        'table.board.drop_unordered': 'Dropped :label in :column, :total in it.',
+    });
+    const message = { type: 'drop', key: 'a', label: 'Doors', list: 'Ready', position: 1, total: 2 } as const;
+
+    it("says a move in the panel's words, with its place only where the board keeps one", () => {
+        expect(boardMessage(words, true)(message)).toBe('Dropped Doors in Ready, 1 of 2.');
+        expect(boardMessage(words, false)(message)).toBe('Dropped Doors in Ready, 2 in it.');
     });
 });
