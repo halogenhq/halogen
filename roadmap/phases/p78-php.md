@@ -263,7 +263,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | todo |
 | T78.15 | **Relation managers and the test kit (P9, P10).** | `php/src/Relation*`, `src/Testing/**` | todo |
 | T78.16 | **PH3's pages and Shop's orders,** as T70.12, with Shop's smoke list emptied. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
-| T78.17 | **Uploads and files (P30),** on Laravel's filesystem and temporary signed URLs. | `php/src/Upload*`, `src/Form/FileUpload*` | todo |
+| T78.17 | **Uploads and files (P30),** on Laravel's filesystem and temporary signed URLs. See the notes below. | `php/src/Files/**`, `src/Form/FileUpload.php`, `src/Table/ImageColumn.php`, `src/Entries/**` | done but for what the notes leave to other tasks |
 | T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | todo |
 | T78.19 | **Infolists, navigation and pages (P33, P23, P34),** with `make:halogen-page` and `make:halogen-component`. | `php/src/{Entries,Navigation}/**`, `src/Page*` | todo |
 | T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
@@ -400,7 +400,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left for the tasks that own the builders:** the panel's time zone, without which a list shows a time in UTC while a meetup's form picks it in Hanoi's (T78.11); the counts of related records, a default sort on several columns, tabs and cells that write (T78.14); and the navigation's icon, group and order (T78.19).
 - **`walks/posts` waits for T78.14.** It finds a post by its ID on the first page, which the default sort by stage and then date brings there.
 - **A meetup's stream key is encrypted,** since the boot check refuses a `password()` that the database would hold as typed.
-- **Left out of the schema until the task that reads them:** the second factors, passkeys and GitHub's address (T78.35, T78.37), the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys. The photos' and slides' files come with uploads (T78.17), and the seed holds their paths.
+- **Left out of the schema until the task that reads them:** the second factors, passkeys and GitHub's address (T78.35, T78.37), the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys.
 - **`viewPanel` refuses a member whose address isn't verified,** since the page that asks for it comes with T78.22. Admins and editors log in with their password alone until T78.35.
 - **`Relation::enforceMorphMap()`** gives the polymorphic types the names that the wire has, `post` and `meetup`.
 - **What the cases changed in the engine:** a write answers `302`, which Inertia's middleware makes `303` for a visit. A resource names its version's column. The navigation leaves the dashboard out, since the renderer leads with it. A logged-in user has the user menu, and so the logout. A file beside the messages that isn't a module is a `404`. A record carries `$title` only where it lacks its title's column, as the contract says.
@@ -434,6 +434,17 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Upgrade guides** have no PHP and no entry until PHP has a release.
 - **A sample's scene.** `SamplesTest` compares each field's and column's sample with the frozen scene of its ID. It found two faults in the package: `lineClamp()` didn't let the text wrap, and a field that a policy locks said `disabled` where the contract has `readOnly`.
 - **The site** reads its own list of languages, so PHP shows there once that repository names it (D85).
+
+**T78.17 notes**
+- **Done:** `FileUpload` with its uploads, `ImageColumn`, `FileEntry`, `ImageEntry` and the infolist that holds them, the file viewer's details, `halogen:prune`, and The Forge's covers, portraits, slides and photos with the seed's files.
+- **An upload waits on a private disk,** the panel's `filesDisk()`, for a day. Its encrypted token binds to the user, the panel, the session and the field. The boot check and the upload refuse a public disk.
+- **The server decides by content.** Each rule reads the file, at the upload and again at the save. The stored extension comes from the content too, and one that a web server runs or shows as a page becomes `.bin`.
+- **A write takes a token of the user's own or a path that the record holds in the field.** The names of `storeFileNamesIn()` come from the uploads alone.
+- **A private file's URL needs the policy's `view` on its record.** `RecordFiles` makes each one: on lists, a select's table, the record's pages, a simple resource's modal and an option's form.
+- **One signed route of the panel's serves the private files,** outside the session, for 30 minutes. The local disk's `temporaryUrl()` can neither name a download nor force one, and a bucket's URL is of an origin that the panel's policy refuses. A type that `conformance/vectors/file-types.json` doesn't show downloads, in a sandbox.
+- **The disk follows the database.** A rollback deletes what the save stored. A commit deletes the uploads that it took and the files that it replaced, and those of a deleted record, unless another record of the panel holds them or no save stored them.
+- **An image column of a related record needs a public disk,** since the related record's policy decides on its files.
+- **Left for the tasks that own the rest:** a CDN's origin in the panel's policy, a public `filesDisk()` and a quota of waiting uploads (T78.26); uploads in an action's form (T78.13), in a page's (T78.19) and in a repeater's items (T78.18); `cardImage()`, with the other card places (T78.29); the row expansion's files, which go through `RecordFiles` (T78.14); The Forge's infolists, and so the case `uploads/file-viewer` (T78.19); and the docs' pages (T78.20).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.

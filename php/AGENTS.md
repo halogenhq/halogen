@@ -9,7 +9,9 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
 | `src/Form`, `src/Table` | The builders of fields, columns and filters, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
-| `src/Console`, `stubs` | `halogen:install`, `make:halogen-resource` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
+| `src/Entries` | The View page's infolist and its entries |
+| `src/Files` | Uploads and stored files: the disk of a field (`FileStorage`), a waiting upload and its token (`Uploads`), what a save stores and deletes (`FileSaves`), a file's type by its content (`FileType`), its names (`FileName`) and who gets its URLs (`RecordFiles`) |
+| `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-resource` and `make:halogen-user`, with the generators' stubs. A host's `stubs/halogen` replaces them |
 | `src/Icons`, `src/Widgets` | An icon picker's search and drawings, an icon set's rules and a stat's ranges |
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields and writes, the pages' shared props, the bundle and the root view |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
@@ -22,7 +24,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `react/dist`, `resources/lang`, `resources/icon-nodes.json` | CI's copies of the bundle, the catalogs and the icons' drawings. Pull requests leave them out |
 | `examples/demo` | The Forge in PHP, an application of its own with its `composer.lock`, on the package in this directory. Its `tests` run `conformance/http` |
 | `examples/shop` | Shop in PHP, another application, with the docs' samples in `docs/`. Its `tests` run `smoke/` and `samples/` of `conformance/http` and compare each sample with its scene |
-| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, and `Fixtures/Archive` two panels of records with files. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -53,6 +55,10 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Read a choice through `FormChoices` and `RelatedRecords`.** The first refuses a field that the user can't choose in, and the second asks the related resource's `viewAny` and query. `RelatedRecords::rule()` checks each key that a write adds.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
+- **Get a stored file's URL from `RecordFiles`,** on every page and in every answer. It signs a private file's only for a user who may view the record, and only for a path that the same answer shows. `FileLinks` checks nobody.
+- **Take a file from a request as a token of `Uploads`,** which its user, panel, session and field bind, or as a path that the record holds in the field. `FileSaves` checks both, on the locked row.
+- **Read what a file is from its content.** The browser's name and type are the sender's to choose. `FileController` shows only the types of `FileType` and downloads the rest, so an SVG or a page never runs in the panel's origin.
+- **Delete a file after the commit,** through `FileSaves`, which keeps one that another record holds.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
 - **Clean a value in `Field::clean()`,** which runs before conditions, rules and `unique`. `hydrate()` and `dehydrate()` convert between the model's value and the wire's. The host's closures of `HasState` run around them, and read and return JSON's values.
