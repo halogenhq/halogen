@@ -1,6 +1,7 @@
 package halogen
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
@@ -28,6 +29,9 @@ const (
 	activitySlug = "activity"
 	// The store can't ask the policies, so the page reads the entries in chunks and keeps those that its reader may see.
 	activityChunk = 100
+	activityActor = "user_id"
+	// A check of the tenant may cost a query, so a search asks it of this many of the people whom it finds.
+	memberChecks = 200
 )
 
 type activityRow struct {
@@ -78,15 +82,109 @@ func (m tenantMembers) has(ctx context.Context, p *panel, user auth.Authenticata
 }
 
 func (p *panel) activityRoute(route *routing.Router) {
-	if p.activity.page != nil {
-		route.Get("/"+activitySlug, func(r *web.Request) *web.Response {
+	if p.activity.page == nil {
+		return
+	}
+	opened := func(handle func(*web.Request) *web.Response) func(*web.Request) *web.Response {
+		return func(r *web.Request) *web.Response {
 			if err := p.activity.page.Check(r); err != nil {
 				return web.Fail(err)
 			}
 
-			return p.activityIndex(r)
-		}).Name(activitySlug + ".index")
+			return handle(r)
+		}
 	}
+	route.Get("/"+activitySlug, opened(p.activityIndex)).Name(activitySlug + ".index")
+	route.Get("/"+activitySlug+"/filters/"+activityActor+"/options", opened(p.activityActors)).Name(activitySlug + ".actors.options")
+}
+
+// The options of the page's filter by user, as a resource's filters answer theirs.
+func (p *panel) activityActors(r *web.Request) *web.Response {
+	asked := optionsQueryOf(r)
+	var found []schema.SelectOption
+	var err error
+	if len(asked.Values) > 0 {
+		found, err = p.chosenActors(r, tenantMembers{}, asked.Values)
+	} else {
+		found, err = p.foundActors(r, asked.Search)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.JSON(nonNil(found))
+}
+
+// The first people by name whose name holds search, whom the filter by user offers.
+func (p *panel) foundActors(ctx context.Context, search string) ([]schema.SelectOption, error) {
+	actors, err := p.activity.log.actors(ctx, p.rowsPath())
+	if err != nil {
+		return nil, err
+	}
+	type person struct {
+		name   string
+		user   auth.Authenticatable
+		option schema.SelectOption
+	}
+	var people []person
+	for _, user := range actors {
+		option, err := p.actorOption(ctx, user)
+		if err != nil {
+			return nil, err
+		}
+		if name := strings.ToLower(option.Label); strings.Contains(name, strings.ToLower(search)) {
+			people = append(people, person{name, user, option})
+		}
+	}
+	slices.SortFunc(people, func(a, b person) int {
+		return cmp.Or(cmp.Compare(a.name, b.name), cmp.Compare(a.option.Value, b.option.Value))
+	})
+	var found []schema.SelectOption
+	members := tenantMembers{}
+	for _, person := range people[:min(len(people), memberChecks)] {
+		if len(found) == optionsLimit {
+			break
+		}
+		if member, err := members.has(ctx, p, person.user); err != nil {
+			return nil, err
+		} else if member {
+			found = append(found, person.option)
+		}
+	}
+
+	return found, nil
+}
+
+// Those of the users keys whom the filter offers: they have an entry, and may access the tenant.
+func (p *panel) chosenActors(ctx context.Context, members tenantMembers, keys []string) ([]schema.SelectOption, error) {
+	actors, err := p.activity.log.actors(ctx, p.rowsPath())
+	if err != nil {
+		return nil, err
+	}
+	var chosen []schema.SelectOption
+	for _, user := range actors {
+		if !slices.Contains(keys, user.AuthIdentifier()) {
+			continue
+		}
+		if member, err := members.has(ctx, p, user); err != nil {
+			return nil, err
+		} else if !member {
+			continue
+		}
+		option, err := p.actorOption(ctx, user)
+		if err != nil {
+			return nil, err
+		}
+		chosen = append(chosen, option)
+	}
+
+	return chosen, nil
+}
+
+func (p *panel) actorOption(ctx context.Context, user auth.Authenticatable) (schema.SelectOption, error) {
+	actor, err := p.panelUser(ctx, user)
+
+	return schema.SelectOption{Value: user.AuthIdentifier(), Label: actor.Name}, err
 }
 
 func (p *panel) activityIndex(r *web.Request) *web.Response {
@@ -102,6 +200,17 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 	for _, filter := range list.Filters {
 		value, ok := query.Filters[filter.Name]
 		if !ok {
+			continue
+		}
+		if filter.Name == activityActor && value.Fields == nil {
+			chosen, err := p.chosenActors(r, listing.members, append([]string{value.Value}, value.Values...))
+			if err != nil {
+				return web.Fail(err)
+			}
+			asked.Actors = make([]string, len(chosen))
+			for i, actor := range chosen {
+				asked.Actors[i] = actor.Value
+			}
 			continue
 		}
 		constraints, err := filter.Constrain(r, value)
@@ -124,26 +233,9 @@ func (p *panel) activityIndex(r *web.Request) *web.Response {
 }
 
 func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Table, error) {
-	actors, err := p.activity.log.actors(ctx, p.rowsPath())
-	if err != nil {
-		return nil, bind.Table{}, err
-	}
 	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}, members: tenantMembers{}}
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
-	var people, resources, kinds []form.SelectOption
-	for _, user := range actors {
-		if member, err := listing.members.has(ctx, p, user); err != nil {
-			return nil, bind.Table{}, err
-		} else if !member {
-			continue
-		}
-		actor, err := p.panelUser(ctx, user)
-		if err != nil {
-			return nil, bind.Table{}, err
-		}
-		people = append(people, form.Option(user.AuthIdentifier(), actor.Name))
-	}
-	slices.SortFunc(people, func(a, b form.SelectOption) int { return strings.Compare(a.Value, b.Value) })
+	var resources, kinds []form.SelectOption
 	for _, written := range writeEvents {
 		kinds = append(kinds, form.Option(written.event, tr("event."+written.event)))
 	}
@@ -189,15 +281,18 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 		resources = append(resources, form.Option(page.path, pr.label))
 		ran(pr.actions)
 	}
-	if listing.actions, err = p.ownActionLabels(ctx); err != nil {
+	own, err := p.ownActionLabels(ctx)
+	if err != nil {
 		return nil, bind.Table{}, err
 	}
+	listing.actions = own
 	ran(listing.actions)
 	probe, row := bind.NewProbe[activityRow]()
-	var filters []table.Filter
-	if len(people) > 0 {
-		filters = append(filters, table.NewSelectFilter(&row.UserID).Label(tr("column.actor")).Options(people...).Multiple().Searchable())
-	}
+	filters := []table.Filter{table.NewQuerySelectFilter(activityActor).Label(tr("column.actor")).Multiple().
+		SearchResultsFunc(p.foundActors).
+		OptionLabelsFunc(func(ctx context.Context, keys []string) ([]schema.SelectOption, error) {
+			return p.chosenActors(ctx, listing.members, keys)
+		})}
 	if len(resources) > 0 {
 		filters = append(filters, table.NewSelectFilter(&row.Resource).Label(tr("column.resource")).Options(resources...).Multiple())
 	}
@@ -230,8 +325,6 @@ func narrowActivity(query *ActivityQuery, constraint bind.Constraint) {
 			values[i] = fmt.Sprint(value)
 		}
 		switch constraint.Column {
-		case "user_id":
-			query.Actors = values
 		case "event":
 			query.Events = values
 		case "resource":
@@ -249,8 +342,10 @@ func (l *activityListing) records(r *web.Request, query ActivityQuery, number, s
 	if key, ok := tenancy.Key[any](r); ok {
 		tenant = fmt.Sprint(key)
 	}
+	// A filter by nobody whom it offers matches nothing.
+	matches := query.Actors == nil || len(query.Actors) > 0
 read:
-	for {
+	for matches {
 		chunk, err := l.panel.activity.log.list(r, query)
 		if err != nil {
 			return schema.Records{}, nil, err
@@ -420,7 +515,7 @@ func (tableRecords) reach(ctx context.Context, r *resource, keys []string) (map[
 		if err != nil {
 			return nil, err
 		}
-		if err := r.reach(ctx, reached, fmt.Sprint(id), record); err != nil {
+		if err := r.reachActivity(ctx, reached, fmt.Sprint(id), record); err != nil {
 			return nil, err
 		}
 	}
@@ -458,7 +553,7 @@ func (s *recordStore) reach(ctx context.Context, r *resource, keys []string) (ma
 			return nil, err
 		}
 		if record != nil {
-			if err := r.reach(ctx, reached, key, record); err != nil {
+			if err := r.reachActivity(ctx, reached, key, record); err != nil {
 				return nil, err
 			}
 			continue
@@ -478,13 +573,19 @@ func (s *recordStore) reach(ctx context.Context, r *resource, keys []string) (ma
 	return reached, nil
 }
 
-// The policy alone says who reads a record's entries: a resource without a View page has no link for them.
+// The policy alone says who reads a record's entries.
+func (r *resource) reachActivity(ctx context.Context, reached map[string]reachedRecord, key string, record any) error {
+	if allowed, err := isAllowed(r.authorizeActivity(ctx, record)); err != nil || !allowed {
+		return err
+	}
+
+	return r.reach(ctx, reached, key, record)
+}
+
+// A resource without a View page has no link for the records that the user may view.
 func (r *resource) reach(ctx context.Context, reached map[string]reachedRecord, key string, record any) error {
 	allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 	if err != nil || !allowed {
-		return err
-	}
-	if allowed, err = isAllowed(r.authorizeActivity(ctx, record)); err != nil || !allowed {
 		return err
 	}
 	if r.nested != nil || r.simple || r.pages.withoutView {

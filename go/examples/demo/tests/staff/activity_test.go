@@ -3,7 +3,6 @@ package staff
 import (
 	"context"
 	"fmt"
-	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -178,6 +177,8 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 	// The editor serves both titles, and the author The Forge alone.
 	editor, author := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleAuthor)
 	login := func(actor string, times int) {
+		// The entries' IDs hold the time to the millisecond, so a later login has a greater one.
+		time.Sleep(2 * time.Millisecond)
 		for range times {
 			if err := admin.Activity.Record(ctx, halogen.Activity{Actor: actor, Panel: "/admin", Event: "logged_in"}); err != nil {
 				t.Fatal(err)
@@ -190,19 +191,22 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 	login("", 1)
 	chief := tests.As(t, c, models.RoleAdmin)
 
+	// A page asks for the titles of the people whose logins it reads.
 	for title, want := range map[string]struct {
 		sizes  []int
+		checks []int32
 		actors []string
 	}{
-		"forge": {[]int{25, 25, 6}, []string{editor.AuthIdentifier(), author.AuthIdentifier()}},
-		"anvil": {[]int{25, 1, 0}, []string{editor.AuthIdentifier()}},
+		"forge": {[]int{25, 25, 6}, []int32{1, 2, 2}, []string{editor.AuthIdentifier(), author.AuthIdentifier()}},
+		"anvil": {[]int{25, 1, 0}, []int32{2, 2, 2}, []string{editor.AuthIdentifier()}},
 	} {
+		slices.Sort(want.actors)
 		var actors []string
 		for i, size := range want.sizes {
 			asked.Store(0)
 			page := chief.Get(fmt.Sprintf("/admin/%s/activity?page=%d", title, i+1)).AssertOK()
-			if count := asked.Load(); count != 2 {
-				t.Errorf("page %d of %s asks for the titles of its 2 users %d times", i+1, title, count)
+			if count := asked.Load(); count != want.checks[i] {
+				t.Errorf("page %d of %s asks for the titles of %d users, not %d", i+1, title, count, want.checks[i])
 			}
 			rows := page.Prop[[]map[string]any]("records.data")
 			if len(rows) != size {
@@ -214,22 +218,37 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 			for _, row := range rows {
 				actors = append(actors, row["user_id"].(string))
 			}
-			var offered []string
-			for _, filter := range page.Prop[[]struct {
-				Name    string         `json:"name"`
-				Options map[string]any `json:"options"`
-			}]("resource.table.filters") {
-				if filter.Name == "user_id" {
-					offered = slices.Sorted(maps.Keys(filter.Options))
-				}
-			}
-			if !slices.Equal(offered, want.actors) {
-				t.Errorf("%s offers the users %q, not %q", title, offered, want.actors)
-			}
 		}
 		slices.Sort(actors)
 		if actors = slices.Compact(actors); !slices.Equal(actors, want.actors) {
 			t.Errorf("%s shows the logins of %q, not %q", title, actors, want.actors)
+		}
+
+		path := "/admin/" + title + "/activity"
+		for query, offers := range map[string][]string{
+			"": want.actors, "search=nobody-has-this-name": nil,
+			"values[]=" + author.AuthIdentifier() + "&values[]=" + editor.AuthIdentifier(): want.actors,
+		} {
+			var offered []string
+			for _, option := range chief.GetJSON(path + "/filters/user_id/options?" + query).AssertOK().JSON[[]schema.SelectOption]() {
+				offered = append(offered, option.Value)
+			}
+			if slices.Sort(offered); !slices.Equal(offered, offers) {
+				t.Errorf("%s offers the users %q for %q, not %q", title, offered, query, offers)
+			}
+		}
+		byAuthor := 0
+		if slices.Contains(want.actors, author.AuthIdentifier()) {
+			byAuthor = 25
+		}
+		for query, size := range map[string]int{
+			"filter[user_id][]=" + author.AuthIdentifier():                          byAuthor,
+			"filter[user_id][]=999999":                                              0,
+			"filter[user_id][]=999999&filter[user_id][]=" + editor.AuthIdentifier(): 25,
+		} {
+			if rows := chief.Get(path + "?" + query).AssertOK().Prop[[]map[string]any]("records.data"); len(rows) != size {
+				t.Errorf("%s has %d entries for %q, not %d", title, len(rows), query, size)
+			}
 		}
 	}
 }
