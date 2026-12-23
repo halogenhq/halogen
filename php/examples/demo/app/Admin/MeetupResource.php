@@ -78,6 +78,7 @@ use Halogen\Table\Sort;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Lang;
 use SortDirection;
 
 use function Halogen\Form\field;
@@ -327,7 +328,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             ProgressColumn::make($meetup->reserved_seats)
                 ->max($meetup->capacity)
                 ->thresholds([50 => Color::Warning, 100 => Color::Danger])
-                ->descriptionUsing(fn (Meetup $meetup): ?string => $meetup->capacity === null ? __('Unlimited') : null)
+                ->descriptionUsing(fn (Meetup $meetup): ?string => $meetup->capacity === null ? Lang::string('Unlimited') : null)
                 ->cardMeta(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
             TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
