@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
@@ -14,7 +15,7 @@ final class Template
     /**
      * Names a field in each `{}`. A brace of the text is written twice.
      *
-     * @param  list<Column<Model, mixed>>  $columns
+     * @param  list<Column<Model|Input, mixed>>  $columns
      */
     public static function fill(string $template, array $columns): string
     {

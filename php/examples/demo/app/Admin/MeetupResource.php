@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\TestStream;
 use App\Enums\Audience;
 use App\Enums\Level;
 use App\Enums\MeetupKind;
 use App\Models\Meetup;
 use App\Models\Venue;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Callout;
@@ -30,8 +35,10 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
 use Halogen\Table\IconColumn;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
 use SortDirection;
 
 use function Halogen\Form\field;
@@ -97,7 +104,7 @@ final class MeetupResource extends Resource
                     }
                 }),
             Group::make()->visibleWhen(field($meetup->online)->isTrue())->columnSpanFull()->schema([
-                Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream.'))->status(Status::Info),
+                Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream.'))->status(Status::Info)->footerActions([TestStream::class]),
                 TextInput::make($meetup->stream_url)
                     ->label(__('Stream URL'))
                     ->url()
@@ -177,7 +184,27 @@ final class MeetupResource extends Resource
             TextColumn::make($meetup->starts_at)->dateTime()->timezone(self::TIMEZONE)->sortable(),
             TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
-        ])->defaultSort($meetup->starts_at, SortDirection::Descending);
+        ])
+            ->filters([
+                QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
+            ])
+            // By the city that hosts a meetup too, and by a talk on its agenda.
+            ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
+            ->defaultSort($meetup->starts_at, SortDirection::Descending)
+            ->recordActions([ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])]);
+    }
+
+    private function nextMonth(): ReplicateAction
+    {
+        return ReplicateAction::make()
+            ->label(__("Duplicate as next month's meetup"))
+            ->modalDescription(__("The copy starts a month later, without this meetup's slides, photos and agenda."))
+            ->mutateRecordDataUsing(fn (array $values, Meetup $meetup): array => [
+                ...$values,
+                'starts_at' => $meetup->starts_at->addMonthNoOverflow(),
+                'ends_at' => $meetup->ends_at?->addMonthNoOverflow(),
+                'registration_closes_at' => $meetup->registration_closes_at?->addMonthNoOverflow(),
+            ]);
     }
 
     /** @return array<string, string> The levels' labels, by value. */

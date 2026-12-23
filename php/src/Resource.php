@@ -4,6 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Action\Action;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\HasDefinition;
+use Halogen\Action\Item;
+use Halogen\Action\Page;
+use Halogen\Action\ResourceAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -97,6 +105,40 @@ abstract class Resource
     public function isScopedToTenant(): bool
     {
         return true;
+    }
+
+    /**
+     * The actions in the list's header, which run on no record.
+     *
+     * @return list<Item|class-string<ResourceAction<*, *>>>
+     */
+    public function indexHeaderActions(): array
+    {
+        return [];
+    }
+
+    /** @return list<Item|class-string<ResourceAction<*, *>>> */
+    public function createHeaderActions(): array
+    {
+        return [];
+    }
+
+    /**
+     * @param  Columns<TModel>  $columns
+     * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
+     */
+    public function viewHeaderActions(Columns $columns): array
+    {
+        return [EditAction::make()];
+    }
+
+    /**
+     * @param  Columns<TModel>  $columns
+     * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
+     */
+    public function editHeaderActions(Columns $columns): array
+    {
+        return [ViewAction::make(), DeleteAction::make()];
     }
 
     /**
@@ -197,6 +239,21 @@ abstract class Resource
     final public function resolveTable(): Table
     {
         return $this->table(new Columns($this->model));
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<Item|class-string<HasDefinition<*, *>>>
+     */
+    final public function resolveHeaderActions(Page $page): array
+    {
+        return match ($page) {
+            Page::Index => $this->indexHeaderActions(),
+            Page::Create => $this->createHeaderActions(),
+            Page::View => $this->viewHeaderActions(new Columns($this->model)),
+            Page::Edit => $this->editHeaderActions(new Columns($this->model)),
+        };
     }
 
     /** @return Column<TModel, mixed>|null */

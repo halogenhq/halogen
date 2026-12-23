@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use Carbon\WeekDay;
 use DateTimeInterface;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Schema\Absent;
 use Halogen\Schema\DateRangePicker as Schema;
@@ -26,8 +27,8 @@ final class DateRangePicker implements FormComponent
     private function __construct(private readonly DateTimePicker $start, private readonly DateTimePicker $end) {}
 
     /**
-     * @param  Column<Model, DateTimeInterface>  $start
-     * @param  Column<Model, DateTimeInterface>  $end
+     * @param  Column<Model|Input, DateTimeInterface>  $start
+     * @param  Column<Model|Input, DateTimeInterface>  $end
      */
     public static function make(Column $start, Column $end): self
     {

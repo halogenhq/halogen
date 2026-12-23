@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use BackedEnum;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Radio as Schema;
@@ -22,7 +23,7 @@ final class Radio extends Field
     /**
      * Give it its `options()`.
      *
-     * @param  Column<Model, string|int|float|BackedEnum>  $column
+     * @param  Column<Model|Input, string|int|float|BackedEnum>  $column
      */
     public static function make(Column $column): self
     {
@@ -32,7 +33,7 @@ final class Radio extends Field
     /**
      * Offers the cases of the enum that the model casts the column to.
      *
-     * @param  Column<Model, BackedEnum>  $column
+     * @param  Column<Model|Input, BackedEnum>  $column
      */
     public static function enum(Column $column): self
     {
@@ -42,7 +43,7 @@ final class Radio extends Field
     /**
      * Offers yes and no.
      *
-     * @param  Column<Model, bool>  $column
+     * @param  Column<Model|Input, bool>  $column
      */
     public static function boolean(Column $column): self
     {

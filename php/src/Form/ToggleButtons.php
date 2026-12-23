@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use BackedEnum;
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionSize;
@@ -43,7 +44,7 @@ final class ToggleButtons extends Field
     /**
      * Give it its `options()`.
      *
-     * @param  Column<Model, string|int|float|BackedEnum|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
+     * @param  Column<Model|Input, string|int|float|BackedEnum|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function make(Column $column): self
     {
@@ -53,7 +54,7 @@ final class ToggleButtons extends Field
     /**
      * Offers the cases of the enum that the model casts the column to, with the icons and the colors that they have.
      *
-     * @param  Column<Model, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
+     * @param  Column<Model|Input, BackedEnum|array<array-key, BackedEnum>|Collection<covariant array-key, covariant BackedEnum>>  $column
      */
     public static function enum(Column $column): self
     {
@@ -67,7 +68,7 @@ final class ToggleButtons extends Field
     /**
      * Offers yes and no.
      *
-     * @param  Column<Model, bool>  $column
+     * @param  Column<Model|Input, bool>  $column
      */
     public static function boolean(Column $column): self
     {

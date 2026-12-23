@@ -146,6 +146,17 @@ it('labels each enum in the lists, and keeps the confirmed readers first', funct
     get('/admin/forge/subscribers')->assertInertia(fn (AssertableInertia $page) => $page->where('query.filters', ['confirmed_at' => '1', 'status' => 'subscribed'])->etc());
 });
 
+it('offers the writers alone to filter the posts by, the freelancers marked', function () {
+    actingAs(persona(Role::Editor)->forceFill(['locale' => 'en']));
+    $freelancer = persona(Role::Contributor);
+
+    get('/admin/forge/posts')->assertInertia(function (AssertableInertia $page) use ($freelancer): void {
+        $options = array_column((array) data_get($page->toArray(), 'props.filters'), 'options', 'name')['user'] ?? null;
+        expect($options)->toHaveKey($freelancer->id, "{$freelancer->name} (freelance)")
+            ->toHaveCount(User::query()->whereIn('role', [Role::Author, Role::Contributor])->count());
+    });
+});
+
 it('changes the role of nobody, and a password that is typed twice', function () {
     actingAs(persona(Role::Admin));
     $writer = persona(Role::Author);

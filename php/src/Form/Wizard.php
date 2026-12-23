@@ -81,7 +81,7 @@ final class Wizard extends Layout
         return Position::problems('Wizard', 'step', array_map(fn (Step $step): string => $step->resolvedKey(), $this->steps), $this->startOnStep, 'startOnStep()');
     }
 
-    protected function draw(array $children): Schema
+    protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(
             children: $children,

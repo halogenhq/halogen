@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Parity;
 
+use Halogen\Action\SaveSectionAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Callout;
 use Halogen\Form\DateTimePicker;
@@ -34,6 +35,8 @@ use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Status;
 use Halogen\Schema\Width;
+use Halogen\Tests\Parity\Actions\CheckLinks;
+use Halogen\Tests\Parity\Actions\ShortenTitle;
 
 use function Halogen\Form\field;
 
@@ -76,11 +79,66 @@ final class Layouts
                     TextInput::make($user->website)->url()->nullable()->inlineLabel(),
                 ]),
             ],
+            'layout-options' => [
+                Form::make([
+                    Flex::make()->from(ContainerSize::FourXl)->schema([
+                        Group::make()->schema([
+                            TextInput::make($post->title),
+                            FusedGroup::make('Slug and keywords')->columns(3)->schema([
+                                TextInput::make($post->slug),
+                                TextInput::make($post->keywords)->nullable()->columnSpan(2),
+                            ]),
+                        ]),
+                        Group::make()->withoutGrow()->schema([
+                            Section::make('Publishing')->icon(Icon::Eye)->compact()->headerActions([CheckLinks::class])->schema([Toggle::make($post->published)]),
+                            Section::make('Search engines')->secondary()->collapsible()->persistCollapsed()->schema([TextInput::make($post->excerpt)->nullable()]),
+                        ]),
+                    ]),
+                ]),
+                Form::make([
+                    Section::make('Money')->description('What the post costs.')->columns(2)->aside()->schema([
+                        TextInput::make($post->fee)->nullable(),
+                        TextInput::make($post->reading_time)->nullable(),
+                    ]),
+                ]),
+                Form::make([
+                    EmptyState::make('No sources yet')->description('Sources show here once the post cites some.')->icon(Icon::Inbox),
+                    Text::make('Readers see a post once it is published.')->color(Color::Warning),
+                    IconComponent::make(Icon::Lock)->label('Locked'),
+                    Image::make('/storage/covers/rust.jpg', 'The cover')->width(320),
+                    Image::decorative('/storage/rule.png'),
+                    UnorderedList::make(['Pick the date', 'Check the cover']),
+                    Callout::make('Links')->description('Check them before publishing.')->status(Status::Info)
+                        ->controlActions([ShortenTitle::class])->footerActions([CheckLinks::class]),
+                ]),
+                Form::make([
+                    Tabs::make([
+                        Tab::make('Content')->badge('New')->badgeColor(Color::Success)->columns(2)->schema([TextInput::make($post->title), TextInput::make($post->slug)]),
+                        Tab::make('Credits')->badgeCount($post->author)->schema([TextInput::make($post->keywords)->nullable()]),
+                    ])->activeTab(2)->withoutContainer()->persistTab(),
+                ]),
+                Form::make([
+                    Wizard::make([
+                        Step::make('Draft')->columns(2)->schema([TextInput::make($post->title), TextInput::make($post->slug)]),
+                        Step::make('Schedule')->schema([Toggle::make($post->published)]),
+                        Step::make('Promote')->schema([Toggle::make($post->featured)]),
+                    ])->skippable()->startOnStep(2)->submitLabel('Publish')->completedIcon(Icon::Check),
+                ]),
+                Form::make([
+                    Section::make('Content')->schema([TextInput::make($post->title)]),
+                    Section::make('Publishing')->schema([Toggle::make($post->published)]),
+                ])->maxWidth(Width::FourXl)->tableOfContents(),
+            ],
+            'section-actions' => [
+                Form::make([
+                    Section::make('Search')->footerActions([SaveSectionAction::make()])->schema([TextInput::make($post->keywords)->nullable()]),
+                ]),
+            ],
         ];
     }
 
     /**
-     * Those that wait for an entry in a form (T78.19) or, without them here, for the layouts' actions (T78.13).
+     * Those of a file whose other case waits for an entry in a form (T78.19).
      *
      * @return array<string, array<int, Form>>
      */
@@ -136,55 +194,6 @@ final class Layouts
                         Step::make('Publish')->schema([Toggle::make($post->published)]),
                     ]),
                 ]),
-            ],
-            'layout-options' => [
-                0 => Form::make([
-                    Flex::make()->from(ContainerSize::FourXl)->schema([
-                        Group::make()->schema([
-                            TextInput::make($post->title),
-                            FusedGroup::make('Slug and keywords')->columns(3)->schema([
-                                TextInput::make($post->slug),
-                                TextInput::make($post->keywords)->nullable()->columnSpan(2),
-                            ]),
-                        ]),
-                        Group::make()->withoutGrow()->schema([
-                            Section::make('Publishing')->icon(Icon::Eye)->compact()->schema([Toggle::make($post->published)]),
-                            Section::make('Search engines')->secondary()->collapsible()->persistCollapsed()->schema([TextInput::make($post->excerpt)->nullable()]),
-                        ]),
-                    ]),
-                ]),
-                1 => Form::make([
-                    Section::make('Money')->description('What the post costs.')->columns(2)->aside()->schema([
-                        TextInput::make($post->fee)->nullable(),
-                        TextInput::make($post->reading_time)->nullable(),
-                    ]),
-                ]),
-                2 => Form::make([
-                    EmptyState::make('No sources yet')->description('Sources show here once the post cites some.')->icon(Icon::Inbox),
-                    Text::make('Readers see a post once it is published.')->color(Color::Warning),
-                    IconComponent::make(Icon::Lock)->label('Locked'),
-                    Image::make('/storage/covers/rust.jpg', 'The cover')->width(320),
-                    Image::decorative('/storage/rule.png'),
-                    UnorderedList::make(['Pick the date', 'Check the cover']),
-                    Callout::make('Links')->description('Check them before publishing.')->status(Status::Info),
-                ]),
-                3 => Form::make([
-                    Tabs::make([
-                        Tab::make('Content')->badge('New')->badgeColor(Color::Success)->columns(2)->schema([TextInput::make($post->title), TextInput::make($post->slug)]),
-                        Tab::make('Credits')->badgeCount($post->author)->schema([TextInput::make($post->keywords)->nullable()]),
-                    ])->activeTab(2)->withoutContainer()->persistTab(),
-                ]),
-                4 => Form::make([
-                    Wizard::make([
-                        Step::make('Draft')->columns(2)->schema([TextInput::make($post->title), TextInput::make($post->slug)]),
-                        Step::make('Schedule')->schema([Toggle::make($post->published)]),
-                        Step::make('Promote')->schema([Toggle::make($post->featured)]),
-                    ])->skippable()->startOnStep(2)->submitLabel('Publish')->completedIcon(Icon::Check),
-                ]),
-                5 => Form::make([
-                    Section::make('Content')->schema([TextInput::make($post->title)]),
-                    Section::make('Publishing')->schema([Toggle::make($post->published)]),
-                ])->maxWidth(Width::FourXl)->tableOfContents(),
             ],
         ];
     }

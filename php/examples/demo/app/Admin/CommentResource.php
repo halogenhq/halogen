@@ -4,8 +4,19 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\Approve;
+use App\Admin\Actions\ApproveSelected;
+use App\Admin\Actions\MarkAsSpam;
+use App\Admin\Actions\MarkSelectedAsSpam;
 use App\Enums\CommentStatus;
 use App\Models\Comment;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\Definition;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -15,7 +26,12 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
+use Halogen\Schema\Icon;
+use Halogen\Schema\NavigationBadge;
+use Halogen\Schema\RecordActionsPosition;
+use Halogen\Table\DateFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use SortDirection;
@@ -55,7 +71,7 @@ final class CommentResource extends Resource
     public function table(Columns $comment): Table
     {
         return Table::make([
-            TextColumn::make($comment->author_name)->label(__('Author'))->searchable(),
+            TextColumn::make($comment->author_name)->label(__('Author'))->searchable()->description($comment->author_email),
             TextColumn::make($comment->body)->searchable()->wrap()->lineClamp(2),
             TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40),
             TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors([
@@ -66,6 +82,57 @@ final class CommentResource extends Resource
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable(),
         ])->filters([
             SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
-        ])->defaultSort($comment->created_at, SortDirection::Descending);
+            DateFilter::make($comment->created_at)->label(__('Received'))->time(),
+        ])->tabs([
+            Tab::make('pending')
+                ->label(__('Pending'))
+                ->icon(Icon::Clock)
+                ->filter($comment->status, CommentStatus::Pending)
+                ->badgeCount()
+                ->badgeColor(Color::Warning),
+            Tab::make('approved')->label(__('Approved'))->icon(Icon::Check)->filter($comment->status, CommentStatus::Approved),
+            Tab::make('spam')
+                ->label(__('Spam'))
+                ->icon(Icon::ShieldX)
+                ->filter($comment->status, CommentStatus::Spam)
+                ->badgeCount()
+                ->badgeColor(Color::Danger),
+        ])
+            ->defaultSort($comment->created_at, SortDirection::Descending)
+            ->emptyStateHeading(__('No comments yet'))
+            ->emptyStateDescription(__('Comments show here once a reader writes one.'))
+            ->emptyStateIcon(Icon::MessageSquare)
+            ->poll(30)
+            ->cursorPaginate()
+            ->withoutSplitSearchTerms()
+            ->maxSelectableRecords(500)
+            ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
+            ->recordActions([
+                ActionGroup::make([Approve::class, MarkAsSpam::class])->buttonGroup(),
+                ActionGroup::make([EditAction::make(), DeleteAction::make()]),
+            ])
+            ->toolbarActions([ActionGroup::make([ApproveSelected::class, MarkSelectedAsSpam::class, DeleteBulkAction::make()])]);
+    }
+
+    /** A moderator who searched the list or left its first tab gets back to the queue. */
+    public function indexHeaderActions(): array
+    {
+        return [
+            UrlAction::make('Pending')->label(__('Pending'))->url('?tab=pending')->visibleFor('create')->countBadgeUsing(function (): ?NavigationBadge {
+                $waiting = $this->scopedQuery()->where('status', CommentStatus::Pending)->count();
+
+                return $waiting === 0 ? null : new NavigationBadge((string) $waiting, Color::Warning);
+            }),
+        ];
+    }
+
+    public function editHeaderActions(Columns $comment): array
+    {
+        return [
+            Approve::using(fn (Definition $action): Definition => $action->button()),
+            MarkAsSpam::using(fn (Definition $action): Definition => $action->button()),
+            ViewAction::make(),
+            DeleteAction::make(),
+        ];
     }
 }

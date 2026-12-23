@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -21,7 +22,7 @@ final class IconPicker extends Field
     /** @var list<Icon> */
     private array $only = [];
 
-    /** @param Column<Model, string|Icon> $column */
+    /** @param Column<Model|Input, string|Icon> $column */
     public static function make(Column $column): self
     {
         return new self($column);

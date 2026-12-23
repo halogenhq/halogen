@@ -4,11 +4,26 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\ChangeAuthor;
+use App\Admin\Actions\CopyCategoryToSelected;
+use App\Admin\Actions\Feature;
+use App\Admin\Actions\Publish;
+use App\Admin\Actions\PublishNow;
+use App\Admin\Actions\PublishSelected;
+use App\Admin\Actions\SubmitForReview;
+use App\Admin\Actions\SyncPartnerFeed;
+use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
 use App\Models\Category;
 use App\Models\Post;
+use App\Models\Tag;
 use App\Models\User;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -33,10 +48,16 @@ use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Derive;
+use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\Width;
+use Halogen\Table\DateFilter;
 use Halogen\Table\IconColumn;
+use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Sort;
+use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -46,7 +67,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use SortDirection;
 
 use function Halogen\Form\field;
 
@@ -132,7 +152,7 @@ final class PostResource extends Resource
                         ->visibleFor('viewFee'),
                 ]),
                 Group::make()->withoutGrow()->schema([
-                    Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->schema([
+                    Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->headerActions([PublishNow::class])->schema([
                         Toggle::make($post->published)
                             ->onIcon(Icon::Eye)
                             ->offIcon(Icon::EyeOff)
@@ -172,9 +192,9 @@ final class PostResource extends Resource
     public function table(Columns $post): Table
     {
         return Table::make([
-            TextColumn::make($post->id)->label(__('ID'))->sortable()->searchable()->toggleableHiddenByDefault(),
-            TextColumn::make($post->title)->sortable()->searchable(),
-            TextColumn::make($post->slug)->searchable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->title)->description($post->excerpt)->sortable()->searchable(),
+            TextColumn::make($post->slug)->toggleableHiddenByDefault(),
             TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable(),
             TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
             IconColumn::boolean($post->published)->alignment(Alignment::Center),
@@ -182,6 +202,7 @@ final class PostResource extends Resource
             TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
             TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
             TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
             TernaryFilter::make($post->published),
@@ -190,13 +211,81 @@ final class PostResource extends Resource
                 ->trueLabel(__('With a cover'))
                 ->falseLabel(__('Without a cover')),
             SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
-            SelectFilter::relationship($post->user->name)->label(__('Author')),
+            // Only a writer signs a post, and the desk plans the freelancers' apart.
+            SelectFilter::relationship($post->user->name)
+                ->label(__('Author'))
+                ->queryUsing(fn (Builder $staff) => $staff->whereIn('role', [Role::Author, Role::Contributor]))
+                ->optionLabelUsing(fn (User $writer): string => $writer->role === Role::Contributor ? __(':name (freelance)', ['name' => $writer->name]) : $writer->name),
             SelectFilter::relationship($post->category->name)
                 ->label(__('Category'))
                 ->preload()
                 ->emptyOption()
                 ->emptyOptionLabel(__('Uncategorized')),
-        ])->defaultSort($post->id, SortDirection::Descending);
+            QueryFilter::make('mine')->label(__('My posts'))->toggle()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
+            DateFilter::make($post->submitted_at)->label(__('Submitted for review')),
+            TernaryFilter::query('has_comments')
+                ->label(__('Has comments'))
+                ->queryUsing(fn (Builder $query, bool $isAnswered) => $isAnswered ? $query->has('comments') : $query->doesntHave('comments')),
+        ])->tabs([
+            Tab::make('all')->label(__('All'))->icon(Icon::List),
+            Tab::make('needs_review')
+                ->label(__('No reviewer'))
+                ->icon(Icon::ScanEye)
+                ->filter($post->stage, Stage::InReview)
+                ->filter($post->reviewer_id, null)
+                ->badgeCount()
+                ->badgeColor(Color::Warning),
+            Tab::make('scheduled')
+                ->label(__('Scheduled'))
+                ->icon(Icon::Clock)
+                ->queryUsing(fn (Builder $query) => $query->where('published_at', '>', now()))
+                ->badgeCount(),
+        ])
+            // An editor finds a post by its text, its address or the subject of an issue that led with it.
+            ->searchable([$post->id, $post->slug, $post->excerpt, $post->content, $post->issues->subject])
+            // By stage, then the newest published.
+            ->defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])
+            ->filtersLayout(FiltersLayout::Modal)
+            ->filtersFormColumns(['default' => 1, 'sm' => 2, '3xl' => 3])
+            ->filtersFormWidth(Width::FourXl)
+            ->recordActions([
+                Publish::class,
+                SubmitForReview::class,
+                ActionGroup::make([
+                    ActionGroup::make([Feature::class, ChangeAuthor::class, CopyCategoryToSelected::class])->label(__('Editorial')),
+                    $this->openOriginal(),
+                    EditAction::make(),
+                    DeleteAction::make(),
+                ]),
+            ])
+            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()]);
+    }
+
+    public function indexHeaderActions(): array
+    {
+        return [
+            SyncPartnerFeed::class,
+            UrlAction::make('Tags')->label(__('Tags'))->url('tags')->visibleFor('viewAny', Tag::class),
+        ];
+    }
+
+    public function editHeaderActions(Columns $post): array
+    {
+        return [Publish::class, ChangeAuthor::class, $this->openOriginal(), DeleteAction::make()];
+    }
+
+    public function viewHeaderActions(Columns $post): array
+    {
+        return [Publish::class, ChangeAuthor::class, $this->openOriginal(), EditAction::make()];
+    }
+
+    /** A syndicated post keeps the address where it first ran. */
+    private function openOriginal(): UrlAction
+    {
+        return UrlAction::make('Open original')->label(__('Open original'))
+            ->icon(Icon::ExternalLink)
+            ->urlUsing(fn (Post $post): ?string => $post->canonical_url)
+            ->openUrlInNewTab();
     }
 
     /** Readers read about 200 words a minute, which estimates the time that no editor set. */

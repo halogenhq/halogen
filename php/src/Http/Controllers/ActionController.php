@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http\Controllers;
+
+use Halogen\Action\BoundAction;
+use Halogen\Action\FooterAction;
+use Halogen\Action\InputClass;
+use Halogen\Action\ReplicateAction;
+use Halogen\Form\Field;
+use Halogen\Http\ActionAnswer;
+use Halogen\Http\ActionDownloads;
+use Halogen\Http\ActionForm;
+use Halogen\Http\ActionRequest;
+use Halogen\Http\ActionRunner;
+use Halogen\Http\ActionStates;
+use Halogen\Http\ActionThrottle;
+use Halogen\Http\BulkActionRequest;
+use Halogen\Http\Catalog;
+use Halogen\Http\FieldOptions;
+use Halogen\Http\LiveForm;
+use Halogen\Http\RecordForm;
+use Halogen\Http\RecordQuery;
+use Halogen\Http\RecordValues;
+use Halogen\Http\RecordWriter;
+use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
+use Halogen\Http\SavedRecord;
+use Halogen\Icons\IconDrawings;
+use Halogen\Notification;
+use Halogen\PanelResources;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\ActionModal;
+use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
+use Halogen\Schema\Status;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use LogicException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+
+/** @internal */
+final readonly class ActionController
+{
+    /** @var \Halogen\Resource<Model> */
+    private Resource $resource;
+
+    public function __construct(
+        private PanelResources $resources,
+        private ResourceActions $actions,
+        private ResourceAccess $access,
+        private ActionRunner $runner,
+        private ActionThrottle $throttle,
+        private ActionAnswer $answer,
+        private ActionDownloads $downloads,
+        private ActionForm $form,
+        private RecordForm $records,
+        private RecordValues $values,
+        #[RouteParameter('resource')] string $resource,
+    ) {
+        $this->resource = $resources->get($resource);
+    }
+
+    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved): Response
+    {
+        $bound = $asked->action;
+        $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
+        if ($bound->isBuiltin('edit') || $bound->isBuiltin('view')) {
+            return redirect($this->resources->url($this->resource, $bound->name === 'edit' ? 'edit' : 'show', $found));
+        }
+        if ($bound->isBuiltin('delete')) {
+            return $this->delete($request, $writer, $bound, $found);
+        }
+        if ($bound->definition instanceof ReplicateAction) {
+            return $this->replicate($writer, $saved, $bound, $bound->definition, $found);
+        }
+        $isDownload = $bound->own()->isDownload ?? false;
+        if (! $isDownload) {
+            $this->throttle->attempt($this->resource, $bound, $found);
+        }
+        $sent = $request->request->all();
+        $input = $this->form->input($this->resource, $bound, $sent);
+        $version = $request->query('version');
+        $version = is_string($version) && $version !== '' ? $version : null;
+        if ($isDownload) {
+            return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $this->form->kept($this->resource, $bound, $sent), $version));
+        }
+
+        return $this->answer->of($request, $this->resource, $this->runner->onRecord($this->resource, $bound, $found, $input, $version));
+    }
+
+    public function resource(Request $request, ActionRequest $asked): Response
+    {
+        $bound = $asked->action;
+        $this->throttle->attempt($this->resource, $bound);
+        $input = $this->form->input($this->resource, $bound, $request->request->all());
+
+        return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
+    }
+
+    public function formState(Request $request, ActionRequest $asked, LiveForm $live): JsonResponse
+    {
+        return $live->answer($request, $this->resource, $this->form->fields($this->resource, $asked->action), Operation::Create);
+    }
+
+    public function bulkFormState(Request $request, BulkActionRequest $asked, LiveForm $live): JsonResponse
+    {
+        return $live->answer($request, $this->resource, $this->form->fields($this->resource, $asked->action), Operation::Create);
+    }
+
+    /** What a record's modal shows of it as it opens. */
+    public function modal(Request $request, ActionStates $states, string $record): JsonResponse
+    {
+        $name = $request->query('action');
+        $bound = $this->actions->onRecord($this->resource, is_string($name) ? $name : '');
+        $found = $this->find($record);
+        $this->access->authorizeAction($this->resource, $bound, $found);
+        $own = $bound->own();
+        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
+        $fill = $this->fill($request, $bound, $found);
+        $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
+
+        $footers = $bound->footers === [] ? null : $states->of($this->resource, $bound->footers, $found);
+
+        return response()->json(new ActionModal(
+            description: $own?->modalDescriptionOf === null ? Absent::Property : ($own->modalDescriptionOf)($found),
+            fill: $values === [] ? Absent::Property : new Map($this->values->encode($fields, $values)),
+            footerActions: $footers ?? Absent::Property,
+            heading: $own?->modalHeadingOf === null ? Absent::Property : ($own->modalHeadingOf)($found),
+            iconNodes: IconDrawings::in($footers) ?? Absent::Property,
+            optionLabels: ($labels = $this->records->labels($fields, $values))->entries === [] ? Absent::Property : $labels,
+        ))->header('Cache-Control', 'no-store');
+    }
+
+    public function options(Request $request, ActionRequest $asked, FieldOptions $options, #[RouteParameter('field')] string $field): JsonResponse
+    {
+        return $this->offered($request, $options, $asked->action, $field);
+    }
+
+    public function bulkOptions(Request $request, BulkActionRequest $asked, FieldOptions $options, #[RouteParameter('field')] string $field): JsonResponse
+    {
+        return $this->offered($request, $options, $asked->action, $field);
+    }
+
+    public function download(Request $request, string $record, string $token): Response
+    {
+        abort_unless($request->hasValidSignature(absolute: false), 403);
+        $found = $this->find($record);
+        $pending = $this->downloads->claim($this->resource, $found, $token);
+        $bound = $this->actions->onRecord($this->resource, $pending['action']);
+        abort_unless($bound->own()->isDownload ?? false, 404);
+        $this->access->authorizeAction($this->resource, $bound, $found);
+        $this->throttle->attempt($this->resource, $bound, $found);
+        $result = $this->runner->onRecord($this->resource, $bound, $found, $this->form->withoutPassword($this->resource, $bound, $pending['values']), $pending['version']);
+
+        return $result->download ?? throw new LogicException("[{$bound->name}] answered without a file: return ActionResult::download().");
+    }
+
+    private function delete(Request $request, RecordWriter $writer, BoundAction $bound, Model $found): Response
+    {
+        $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->delete($this->resource, $record));
+        Notification::make(Catalog::current()->message('resources.deleted'))->status(Status::Success)->send();
+
+        // The list keeps its page, and the record's own page is gone.
+        return redirect(ActionAnswer::keepQuery($request, $this->resources->url($this->resource, 'index')));
+    }
+
+    private function replicate(RecordWriter $writer, SavedRecord $saved, BoundAction $bound, ReplicateAction $action, Model $found): Response
+    {
+        $copy = $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record): Model => $writer->replicate($this->resource, $record, $action));
+        $saved->toast($this->resource, 'resources.notifications.created', $copy);
+
+        return $this->resource->isSimple() ? $this->answer->back($this->resource) : redirect($saved->url($this->resource, $copy));
+    }
+
+    /**
+     * What the modal starts from: the record's, or for a footer's action what its parent's modal holds.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function fill(Request $request, BoundAction $bound, Model $record): ?array
+    {
+        if ($bound->parent !== null && $bound->handler instanceof FooterAction) {
+            $sent = $request->query('input');
+            $values = is_string($sent) && $sent !== '' ? json_decode($sent, true) : [];
+            if (! is_array($values)) {
+                throw new BadRequestHttpException('The input of the modal is a JSON object.');
+            }
+
+            return InputClass::values($bound->handler->fillFrom($record, $this->form->withoutPassword($this->resource, $bound->parent, $values)));
+        }
+        $fill = $bound->own()?->fill;
+
+        return $fill === null ? null : InputClass::values($fill($record));
+    }
+
+    private function offered(Request $request, FieldOptions $options, BoundAction $bound, string $name): JsonResponse
+    {
+        $field = array_find($this->form->fields($this->resource, $bound), fn (Field $one): bool => $one->name() === $name) ?? abort(404);
+        if (! $field->writesOn(Operation::Create)) {
+            throw new AuthorizationException;
+        }
+
+        return $options->answer($request, $field);
+    }
+
+    private function find(string $key): Model
+    {
+        return RecordQuery::ofRoute($this->resource, $key)->firstOrFail();
+    }
+}

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\FormAction;
+use Halogen\Action\Item;
+use Halogen\Action\SaveSectionAction;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
@@ -31,6 +34,12 @@ final class Section extends Layout
     private true|Absent $persistCollapsed = Absent::Property;
 
     private false|Absent $grow = Absent::Property;
+
+    /** @var list<Item|class-string<FormAction<*>>> */
+    private array $headerActions = [];
+
+    /** @var list<Item|class-string<FormAction<*>>> */
+    private array $footerActions = [];
 
     private function __construct(private readonly string $heading) {}
 
@@ -108,7 +117,35 @@ final class Section extends Layout
         return $this;
     }
 
-    protected function draw(array $children): Schema
+    /** @param list<Item|class-string<FormAction<*>>> $actions Beside the heading. */
+    public function headerActions(array $actions): self
+    {
+        $this->headerActions = $actions;
+
+        return $this;
+    }
+
+    /** @param list<Item|class-string<FormAction<*>>> $actions Under the fields, such as `SaveSectionAction::make()`. */
+    public function footerActions(array $actions): self
+    {
+        $this->footerActions = $actions;
+
+        return $this;
+    }
+
+    public function actions(): array
+    {
+        return [...$this->headerActions, ...$this->footerActions];
+    }
+
+    public function misuses(): array
+    {
+        return array_any($this->headerActions, fn (Item|string $action): bool => $action instanceof SaveSectionAction)
+            ? ["the section [{$this->heading}] saves itself from its header: move SaveSectionAction to its footer."]
+            : [];
+    }
+
+    protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(
             children: $children,
@@ -123,7 +160,9 @@ final class Section extends Layout
             columns: $this->columns ?? Absent::Property,
             compact: $this->compact,
             description: $this->description,
+            footerActions: $form->actions($this->footerActions),
             grow: $this->grow,
+            headerActions: $form->formActions($this->headerActions),
             icon: $this->icon,
             inlineLabel: $this->inlineLabel,
             persistCollapsed: $this->persistCollapsed,

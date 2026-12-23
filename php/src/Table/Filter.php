@@ -11,6 +11,7 @@ use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\BuiltinFilter;
 use Halogen\Schema\FilterBase;
+use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,11 +24,11 @@ abstract class Filter
 
     private bool $isAlwaysVisible = false;
 
-    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed> $column */
-    final protected function __construct(public readonly ModelColumn|RelatedColumn $column)
+    /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|null $column None for a filter of a query, which has a name. */
+    final protected function __construct(public readonly ModelColumn|RelatedColumn|null $column, string $name = '')
     {
-        $this->name = $column instanceof RelatedColumn ? $column->relation() : $column->name();
-        $this->label = Words::column($this->name);
+        $this->name = $column instanceof RelatedColumn ? $column->relation() : $column?->name() ?? $name;
+        $this->label = $column === null ? Words::text((new Name($this->name))->label()) : Words::column($this->name);
     }
 
     /** @return list<ValueKind> */

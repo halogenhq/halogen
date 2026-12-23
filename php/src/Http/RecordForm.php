@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Action\Input;
+use Halogen\Action\InputClass;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
@@ -38,6 +40,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
 
 /**
  * The fields of a resource's form that the user sees, which are the only ones that a write reads.
@@ -83,7 +86,9 @@ final readonly class RecordForm
      */
     public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null): array
     {
-        return array_diff_key($this->validated($request, $resource, $record, $form), array_flip($this->currentPasswords($resource, $form)));
+        $seen = $this->fields($resource, $record, $form);
+
+        return array_diff_key($this->validated($resource, $seen, $request->all(), $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
 
     /**
@@ -95,11 +100,35 @@ final readonly class RecordForm
      */
     public function submit(Request $request, Resource $resource, ?Model $record, ?Form $form = null): void
     {
+        $seen = $this->fields($resource, $record, $form);
         if ($request->isAttemptingPrecognition()) {
-            $this->check($request, $resource, $record, $form);
-        } else {
-            $this->confirmPassword($request, $resource, $record, $form);
+            $this->check($request, $resource, $seen, $request->all(), ($form ?? $resource->resolveForm())->layouts(), $record);
+
+            return;
         }
+        $asked = self::passwords([...$resource->resolveForm()->fields, ...$seen]);
+        if ($asked !== []) {
+            $this->confirm($asked, $this->validated($resource, $seen, $request->all(), $record));
+        }
+    }
+
+    /**
+     * What an action takes of its modal, once the current password that it may ask for is right. That's in none of the values.
+     *
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $seen  Those that the user sees.
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent): array
+    {
+        $values = $this->validated($resource, $seen, $sent, null);
+        $asked = self::passwords($seen);
+        $this->confirm($asked, $values);
+
+        return array_diff_key($values, $asked);
     }
 
     /**
@@ -107,15 +136,18 @@ final readonly class RecordForm
      * checked, so that nobody tries passwords this way.
      *
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $seen
+     * @param  array<mixed>  $sent
+     * @param  list<Layout>  $layouts  Those of the form, whose steps a wizard passes one by one.
      *
      * @throws ValidationException
      */
-    private function check(Request $request, Resource $resource, ?Model $record, ?Form $form): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($request, $resource, $record, $form, $only);
+            $this->validated($resource, $seen, $sent, $record, $only);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => self::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -123,7 +155,7 @@ final readonly class RecordForm
             }
         }
         if ($only !== null) {
-            $this->passStep($request, $resource, $record, $form, $only);
+            $this->passStep($resource, $seen, $sent, array_filter($layouts, fn (Layout $layout): bool => $layout instanceof Step), self::operation($record), $only);
         }
     }
 
@@ -132,18 +164,20 @@ final readonly class RecordForm
      * before the next step opens.
      *
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $seen
+     * @param  array<mixed>  $sent
+     * @param  array<Step>  $steps
      * @param  list<string>  $only
      */
-    private function passStep(Request $request, Resource $resource, ?Model $record, ?Form $form, array $only): void
+    private function passStep(Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $steps, Operation $operation, array $only): void
     {
-        $operation = self::operation($record);
-        $seen = array_values(array_filter($this->fields($resource, $record, $form), fn (Field $field): bool => $field->showsOn($operation)));
+        $seen = array_values(array_filter($seen, fn (Field $field): bool => $field->showsOn($operation)));
         $fields = array_combine(self::names($seen), $seen);
         /** @var array<string, mixed> $values */
-        $values = $request->only(array_keys($fields));
+        $values = array_intersect_key($sent, $fields);
         $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), $seen), new FormValues($values));
         $shown = array_diff_key($fields, array_flip($states->excluded));
-        foreach (array_filter(($form ?? $resource->resolveForm())->layouts(), fn (Layout $layout): bool => $layout instanceof Step) as $step) {
+        foreach ($steps as $step) {
             $names = self::names($step->fields());
             if ($step->afterValidation === null || array_intersect($names, array_keys($shown)) === [] || array_diff($only, $names) !== [] || array_diff(array_intersect($names, array_keys($shown)), $only) !== []) {
                 continue;
@@ -163,18 +197,16 @@ final readonly class RecordForm
      * Checks the current password that the form asks for, once all else is valid. It counts the try, which a rolled back
      * transaction would forget, so call it outside the write's.
      *
-     * @param  Resource<*>  $resource
+     * @param  array<string, Field>  $asked
+     * @param  array<string, mixed>  $values
      *
      * @throws ValidationException
      */
-    private function confirmPassword(Request $request, Resource $resource, ?Model $record, ?Form $form): void
+    private function confirm(array $asked, #[SensitiveParameter] array $values): void
     {
-        $asked = $this->currentPasswords($resource, $form);
-        foreach ($asked === [] ? [] : array_intersect_key($this->validated($request, $resource, $record, $form), array_flip($asked)) as $name => $password) {
+        foreach (array_intersect_key($values, $asked) as $name => $password) {
             if (is_string($password) && ! $this->passwords->isCurrent($password)) {
-                $field = array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name);
-
-                throw ValidationException::withMessages([$name => $field?->messages()["{$name}.".RuleKind::CurrentPassword->value] ?? Catalog::current()->message('validation.current_password')]);
+                throw ValidationException::withMessages([$name => $asked[$name]->messages()["{$name}.".RuleKind::CurrentPassword->value] ?? Catalog::current()->message('validation.current_password')]);
             }
         }
     }
@@ -203,6 +235,10 @@ final readonly class RecordForm
         if (blank($state) || $this->validator->make([$field->name() => $state], [$field->name() => ['bail', ...$rules]])->fails()) {
             return null;
         }
+        $input = $field->column->model();
+        if (is_a($input, Input::class, true)) {
+            return InputClass::held($input, $field->name(), $field->store($state));
+        }
         if ($field->isWriteOnly() || $field->isInput()) {
             return $state;
         }
@@ -217,7 +253,15 @@ final readonly class RecordForm
      */
     public function shown(Resource $resource, Field $field, mixed $value): mixed
     {
-        if ($field->isWriteOnly() || $field->isInput()) {
+        if ($field->isWriteOnly()) {
+            return $value;
+        }
+        if (is_a($field->column->model(), Input::class, true)) {
+            $blank = new ($resource->model());
+
+            return $this->values->encode([$field], $this->values->hydrate($blank, [$field], [$field->name() => InputClass::wire($value)]))[$field->name()] ?? null;
+        }
+        if ($field->isInput()) {
             return $value;
         }
 
@@ -225,21 +269,24 @@ final readonly class RecordForm
     }
 
     /**
+     * The values that a write of the fields would store, from what a browser sent.
+     *
      * @param  Resource<*>  $resource
+     * @param  list<Field>  $seen  Those that the user sees.
+     * @param  array<mixed>  $sent
      * @param  list<string>|null  $only  The paths to check, or null for each.
      * @return array<string, mixed>
      */
-    private function validated(Request $request, Resource $resource, ?Model $record, ?Form $form = null, ?array $only = null): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null): array
     {
         $operation = self::operation($record);
-        $seen = $this->fields($resource, $record, $form);
         $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
         $stored = $record === null ? [] : $this->values->fields($record, $seen);
         /** @var array<string, mixed> $sent */
-        $sent = $request->only($names);
+        $sent = array_intersect_key($sent, $fields);
         if ($record === null) {
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
@@ -266,7 +313,7 @@ final readonly class RecordForm
                 continue;
             }
             $isRequired = $field->requiresOn($operation) || in_array($name, $states->required, true);
-            $keepsValue = $record !== null && ! $this->isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
+            $keepsValue = $record !== null && ! self::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
             $rules[$name] = [
                 'bail',
                 ...($keepsValue ? ['sometimes'] : []),
@@ -342,14 +389,16 @@ final readonly class RecordForm
     }
 
     /**
-     * The fields that take the current password, in the resource's own form or in the one that takes its place.
+     * The fields that take the current password, by name.
      *
-     * @param  Resource<*>  $resource
-     * @return list<string>
+     * @param  array<Field>  $fields
+     * @return array<string, Field>
      */
-    private function currentPasswords(Resource $resource, ?Form $form): array
+    private static function passwords(array $fields): array
     {
-        return self::names(array_filter([...$resource->resolveForm()->fields, ...$form->fields ?? []], $this->isCurrentPassword(...)));
+        $asked = array_filter($fields, self::isCurrentPassword(...));
+
+        return array_combine(self::names($asked), $asked);
     }
 
     /**
@@ -361,7 +410,7 @@ final readonly class RecordForm
         return array_values(array_map(fn (Field $field): string => $field->name(), $fields));
     }
 
-    private function isCurrentPassword(Field $field): bool
+    public static function isCurrentPassword(Field $field): bool
     {
         return $field instanceof TextInput && $field->isCurrentPassword;
     }
@@ -398,6 +447,17 @@ final readonly class RecordForm
         $values = $record === null
             ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields))
             : $this->values->fields($record, $fields);
+
+        return $this->labels($fields, $values);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
+     */
+    public function labels(array $fields, array $values): Map
+    {
         $labels = [];
         foreach ($fields as $field) {
             $value = $values[$field->name()] ?? null;

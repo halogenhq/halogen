@@ -8,6 +8,7 @@ use Carbon\CarbonInterface;
 use Carbon\WeekDay;
 use Closure;
 use DateTimeInterface;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
@@ -54,7 +55,7 @@ final class DateTimePicker extends Field
 
     private Icon|CustomIcon|null $suffixIcon = null;
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -135,26 +136,26 @@ final class DateTimePicker extends Field
     /**
      * Takes a value after another field's, which leaves it free while it has none.
      *
-     * @param  Column<Model, DateTimeInterface>  $column
+     * @param  Column<Model|Input, DateTimeInterface>  $column
      */
     public function after(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::After, fn (int $order): bool => $order > 0);
     }
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public function afterOrEqual(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::AfterOrEqual, fn (int $order): bool => $order >= 0);
     }
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public function before(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::Before, fn (int $order): bool => $order < 0);
     }
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public function beforeOrEqual(Column $column): self
     {
         return $this->comparedWith($column, RuleKind::BeforeOrEqual, fn (int $order): bool => $order <= 0);
@@ -223,6 +224,12 @@ final class DateTimePicker extends Field
         ];
     }
 
+    public function messages(): array
+    {
+        // The format is the browser's, which says nothing to the user.
+        return ["{$this->name()}.date_format" => Catalog::current()->message('validation.date'), ...parent::messages()];
+    }
+
     public function rulesBeside(SubmittedForm $form): array
     {
         $rules = parent::rulesBeside($form);
@@ -243,7 +250,11 @@ final class DateTimePicker extends Field
 
     public function hydrate(mixed $value, Model $record): mixed
     {
-        return is_string($value) && ! $this->isDay() ? $this->onWire(Date::parse($value)) : $value;
+        return match (true) {
+            $value instanceof DateTimeInterface => $this->isDay() ? $value->format('Y-m-d') : $this->onWire(Date::instance($value)),
+            is_string($value) && ! $this->isDay() => $this->onWire(Date::parse($value)),
+            default => $value,
+        };
     }
 
     public function dehydrate(mixed $value): mixed
@@ -295,7 +306,8 @@ final class DateTimePicker extends Field
 
     private function isDay(): bool
     {
-        return ModelCast::isDay($this->cast());
+        // An input's type tells no day from a time.
+        return ModelCast::isDay($this->cast()) || ! $this->hasTime && $this->isInput();
     }
 
     private function onWire(CarbonInterface $moment): string
@@ -316,7 +328,7 @@ final class DateTimePicker extends Field
     }
 
     /**
-     * @param  Column<Model, DateTimeInterface>  $column
+     * @param  Column<Model|Input, DateTimeInterface>  $column
      * @param  Closure(int): bool  $holds
      */
     private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self

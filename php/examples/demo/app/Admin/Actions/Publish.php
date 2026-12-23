@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin\Actions;
+
+use App\Enums\Stage;
+use App\Models\Post;
+use Halogen\Action\Action;
+use Halogen\Action\ActionResult;
+use Halogen\Action\Definition;
+use Halogen\Action\Input;
+use Halogen\Action\Key;
+use Halogen\Action\KeyBinding;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\DateTimePicker;
+use Halogen\Notification;
+use Halogen\Schema\Color;
+use Halogen\Schema\Status;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+
+/** @extends Action<Post, PublishInput> */
+final class Publish extends Action
+{
+    protected string $model = Post::class;
+
+    public function ability(): string
+    {
+        return 'publish';
+    }
+
+    public function definition(Definition $action): Definition
+    {
+        return $action
+            ->label(__('Publish'))
+            ->color(Color::Success)
+            ->requiresConfirmation()
+            ->modalDescriptionUsing(fn (Post $post): string => __('Readers see “:title” on the website.', ['title' => $post->title]))
+            // Alt and Shift with P, which a field's typing never presses.
+            ->keyBindings(KeyBinding::make(Key::P)->alt()->shift())
+            ->schema(PublishInput::class, fn (Columns $input): array => [
+                DateTimePicker::make($input->published_at)
+                    ->label(__('Publish at'))
+                    ->minDate(Carbon::parse('2019-04-01'))
+                    ->helperText(__('The date readers see, now if empty. To publish later, choose Schedule instead.')),
+            ])
+            ->visibleUsing(fn (Post $post): bool => ! $post->published)
+            ->requiresVersion()
+            ->extraFooterAction(SchedulePost::class);
+    }
+
+    /** It counts as a save, so an edit form opened before it is stale. */
+    public function handle(Model $record, Input $input): ActionResult
+    {
+        $record->forceFill([
+            'stage' => Stage::Ready,
+            'published' => true,
+            'published_at' => $input->published_at ?? now(),
+            'lock_version' => $record->lock_version + 1,
+        ])->save();
+
+        return ActionResult::notify(Notification::make(__('Published.'))->body($record->title)->status(Status::Success));
+    }
+}

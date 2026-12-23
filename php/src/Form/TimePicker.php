@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use Carbon\CarbonImmutable;
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Http\Catalog;
@@ -23,7 +24,7 @@ final class TimePicker extends Field
 
     private ?string $maxTime = null;
 
-    /** @param Column<Model, string> $column */
+    /** @param Column<Model|Input, string> $column */
     public static function make(Column $column): self
     {
         return new self($column);

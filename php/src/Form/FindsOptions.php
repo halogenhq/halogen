@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Schema\Absent;
@@ -22,7 +23,7 @@ trait FindsOptions
 {
     private ?Closure $optionsUsing = null;
 
-    /** @var list<Column<Model, mixed>> */
+    /** @var list<Column<Model|Input, mixed>> */
     private array $parents = [];
 
     private ?Closure $searchResultsUsing = null;
@@ -34,8 +35,8 @@ trait FindsOptions
      * empty, the select offers nothing. A write takes only an option of the values that it submits.
      *
      * @param  (Closure(string): array<string>)|(Closure(string, string): array<string>)|(Closure(string, string, string): array<string>)  $options  The labels, by the value that the column holds.
-     * @param  Column<Model, mixed>  $parent
-     * @param  Column<Model, mixed>  ...$others
+     * @param  Column<Model|Input, mixed>  $parent
+     * @param  Column<Model|Input, mixed>  ...$others
      */
     public function optionsUsing(Closure $options, Column $parent, Column ...$others): static
     {

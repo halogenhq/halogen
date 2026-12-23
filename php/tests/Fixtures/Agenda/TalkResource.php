@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Agenda;
 
+use Halogen\Action\SaveSectionAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Callout;
 use Halogen\Form\DateTimePicker;
@@ -17,6 +18,7 @@ use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Table\DateFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -48,13 +50,14 @@ final class TalkResource extends Resource
                     Section::make('Sponsor')->visibleFor('sponsor')->schema([TextInput::make($talk->sponsor)->required()]),
                 ]),
             ]),
-            Section::make('Review')->hiddenOn(Operation::Create)->schema([TextInput::make($talk->review)->required()]),
-            Callout::make('Sponsored')->visibleFor('sponsor'),
+            Section::make('Review')->hiddenOn(Operation::Create)->headerActions([Praise::class])->footerActions([SaveSectionAction::make()])->schema([TextInput::make($talk->review)->required()]),
+            Callout::make('Sponsored')->visibleFor('sponsor')->footerActions([Thank::class]),
+            Callout::make('Fees')->controlActions([Waive::class]),
         ]);
     }
 
     public function table(Columns $talk): Table
     {
-        return Table::make([TextColumn::make($talk->title), TextColumn::make($talk->level)->badge(), TextColumn::make($talk->starts_at)->dateTime()]);
+        return Table::make([TextColumn::make($talk->title), TextColumn::make($talk->level)->badge(), TextColumn::make($talk->starts_at)->dateTime()])->filters([DateFilter::make($talk->starts_at)])->recordActions([Plan::class]);
     }
 }

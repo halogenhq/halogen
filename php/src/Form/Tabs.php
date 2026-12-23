@@ -72,7 +72,7 @@ final class Tabs extends Layout
         return Position::problems('Tabs', 'tab', array_map(fn (Tab $tab): string => $tab->resolvedKey(), $this->tabs), $this->activeTab, 'activeTab()');
     }
 
-    protected function draw(array $children): Schema
+    protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(
             children: $children,

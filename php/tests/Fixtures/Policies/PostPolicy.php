@@ -35,6 +35,16 @@ final class PostPolicy
         return $user->role === 'admin' ? Response::allow() : Response::deny('Only an admin deletes posts.');
     }
 
+    public function publish(User $user, Post $post): Response
+    {
+        return $user->role === 'proofreader' ? Response::deny('Proofreaders publish no posts.') : Response::allow();
+    }
+
+    public function replicate(User $user, Post $post): Response
+    {
+        return $post->featured ? Response::deny('A featured post has no copy.') : Response::allow();
+    }
+
     public function viewFee(User $user, Post $post): bool
     {
         return $user->role === 'admin' || $post->author_id === $user->id;

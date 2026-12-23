@@ -54,7 +54,7 @@ final class Image extends Layout
         ]));
     }
 
-    protected function draw(array $children): Schema
+    protected function draw(array $children, ShownForm $form): Schema
     {
         return new Schema(
             url: $this->url,

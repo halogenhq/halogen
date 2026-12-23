@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use Closure;
 use Halogen\Schema\Absent;
+use Halogen\Schema\BuiltinComponent;
 use Halogen\Schema\Form as Schema;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
@@ -82,6 +83,18 @@ final class Form
     }
 
     /**
+     * What the user sees of it, without the form around it.
+     *
+     * @internal
+     *
+     * @return list<BuiltinComponent>
+     */
+    public function draw(ShownForm $form): array
+    {
+        return $form->draw($this->components);
+    }
+
+    /**
      * @internal
      *
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
@@ -95,7 +108,7 @@ final class Form
                 }
             }
         }
-        $components = $form->draw($this->components);
+        $components = $this->draw($form);
 
         return new Schema(
             columns: $this->columns ?? new Map($components === [] ? [] : ['default' => 1, 'md' => 2]),

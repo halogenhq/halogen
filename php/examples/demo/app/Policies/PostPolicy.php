@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\Role;
+use App\Enums\Stage;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\User;
@@ -54,6 +55,36 @@ final class PostPolicy
             Role::Contributor => Response::deny(__('An editor publishes your posts.')),
             default => Response::deny(__('You can only publish your own posts.')),
         };
+    }
+
+    public function publish(User $user, Post $post): Response
+    {
+        $answer = $this->publishPosts($user);
+
+        return $answer->denied() || $user->role->canEdit() || $post->user_id === $user->id
+            ? $answer
+            : Response::deny(__('You can only publish your own posts.'));
+    }
+
+    /** A writer sends a draft, and nothing that the editors already have. */
+    public function submitForReview(User $user, Post $post): Response
+    {
+        return match ($post->stage) {
+            Stage::Draft => $this->update($user, $post),
+            Stage::InReview => Response::deny(__('The post is already in review.')),
+            Stage::Pitch => Response::deny(__('An editor commissions a pitch before it\'s written.')),
+            Stage::Ready => Response::deny(__('The post is already reviewed.')),
+        };
+    }
+
+    public function changeAuthor(User $user, Post $post): Response
+    {
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor hands posts over.'));
+    }
+
+    public function syncPartnerFeed(User $user): Response
+    {
+        return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor syncs the partner feed.'));
     }
 
     public function feature(User $user): bool

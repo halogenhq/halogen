@@ -49,11 +49,16 @@ final class Notification
         return $this;
     }
 
+    /** @internal */
+    public function toSchema(): Toast
+    {
+        return new Toast($this->status, $this->title, actions: $this->actions === [] ? Absent::Property : $this->actions, body: $this->body ?? Absent::Property);
+    }
+
     public function send(): void
     {
         $toasts = Inertia::getFlashed()['toasts'] ?? [];
-        $toast = new Toast($this->status, $this->title, actions: $this->actions === [] ? Absent::Property : $this->actions, body: $this->body ?? Absent::Property);
         // As an array, since a session keeps JSON.
-        Inertia::flash('toasts', [...(is_array($toasts) ? $toasts : []), (array) json_decode((string) json_encode($toast, JSON_THROW_ON_ERROR), true)]);
+        Inertia::flash('toasts', [...(is_array($toasts) ? $toasts : []), (array) json_decode((string) json_encode($this->toSchema(), JSON_THROW_ON_ERROR), true)]);
     }
 }

@@ -10,7 +10,6 @@ use Halogen\Form\Form;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Console\GeneratorCommand;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -18,7 +17,7 @@ use function Laravel\Prompts\suggest;
 
 final class ResourceMakeCommand extends GeneratorCommand
 {
-    use ReadsText, ResolvesStubs;
+    use NamesModel, ReadsText, ResolvesStubs;
 
     protected $signature = 'make:halogen-resource
     {model : The model, such as Post}
@@ -31,7 +30,7 @@ final class ResourceMakeCommand extends GeneratorCommand
 
     public function handle(): ?bool
     {
-        $model = $this->model();
+        $model = $this->modelOf($this->textArgument('model'));
         if ($model === null) {
             return false;
         }
@@ -72,22 +71,19 @@ final class ResourceMakeCommand extends GeneratorCommand
 
     protected function buildClass($name): string
     {
-        $model = $this->model();
+        $model = $this->modelOf($this->textArgument('model'));
         assert($model !== null);
-        $class = $model::class;
-        $basename = class_basename($class);
-        $variable = Str::camel($basename);
+        $variable = Str::camel(class_basename($model));
         $body = new ResourceBody($model, $variable);
         array_map($this->components->warn(...), $body->skipped);
 
         $imports = [Columns::class, Form::class, Resource::class, Table::class, ...($body->title === null ? [] : [Column::class]), ...$body->imports()];
-        // A model called `Form`, for one, keeps its full name.
-        $isTaken = in_array(strtolower($basename), array_map(fn (string $import): string => strtolower(class_basename($import)), $imports), true);
+        [$type, $uses] = $this->importing($model, $imports);
         $lines = fn (string ...$calls): string => $calls === [] ? '            //' : implode("\n", array_map(fn (string $call): string => "            {$call},", $calls));
 
         return strtr(parent::buildClass($name), [
-            '{{ imports }}' => implode("\n", array_map(fn (string $import): string => "use {$import};", $isTaken ? $imports : [$class, ...$imports])),
-            '{{ model }}' => $isTaken ? "\\{$class}" : $basename,
+            '{{ imports }}' => $uses,
+            '{{ model }}' => $type,
             '{{ modelVariable }}' => $variable,
             '{{ fields }}' => $lines(...$body->fields),
             '{{ columns }}' => $lines(...$body->columns),
@@ -109,18 +105,5 @@ final class ResourceMakeCommand extends GeneratorCommand
         return [
             'model' => fn (): string => suggest('Which model does the resource manage?', $this->possibleModels(), required: true),
         ];
-    }
-
-    private function model(): ?Model
-    {
-        $class = str_replace('/', '\\', $this->textArgument('model'));
-        $class = class_exists($class) ? ltrim($class, '\\') : $this->qualifyModel($class);
-        if (! is_a($class, Model::class, true)) {
-            $this->components->error("[{$class}] is no Eloquent model.");
-
-            return null;
-        }
-
-        return new $class;
     }
 }

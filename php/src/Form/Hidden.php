@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Hidden as Schema;
@@ -14,7 +15,7 @@ use Illuminate\Translation\PotentiallyTranslatedString;
 /** A value that the form carries without showing it. A user can still change what their browser sends. */
 final class Hidden extends Field
 {
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     public static function make(Column $column): self
     {
         return new self($column);
