@@ -273,7 +273,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | done but for what the notes leave to other tasks |
 | T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
 | T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | todo |
-| T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
+| T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | done |
 | T78.28 | **PH6's pages.** | `docs/**`'s PHP text | in part, see the notes |
 | T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**` | todo |
 | T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
@@ -345,7 +345,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A host registers a panel** with a provider that extends `Halogen\PanelProvider`, whose `panel()` returns the `Panel`. The provider registers the routes, the middleware group `halogen.{id}` and the published files.
 - **`ASSET_URL`'s origin** joins the policy's styles and fonts, since the page loads the bundle from there.
 - **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
-- **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
+- **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 caches it with `halogen:cache`.
 - **`Cache-Control`:** Symfony adds a scope, so a revalidated file goes out as `no-cache, public`. The cases in `conformance/http/assets` accept it under `php`.
 - **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the import map (T78.19), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
 
@@ -471,6 +471,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 **T78.28 notes**
 - **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`. Testing and releasing a theme wait for T78.41.
 - **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
+- **Done with T78.27:** `forms/drafts-and-autosave`, `production/deployment`, `production/health-checks`, `production/performance`, `production/queues-and-files`, `reference/configuration`, and the sections on autosave and on the doctor in a test.
+- **Left for T78.25 and T78.26:** `production/security`, `reference/databases`, the session lock in `production/deployment`, the limit on waiting uploads, and files on another address.
 
 **T78.17 notes**
 - **Done:** `FileUpload` with its uploads, `ImageColumn`, `FileEntry`, `ImageEntry` and the infolist that holds them, the file viewer's details, `halogen:prune`, and The Forge's covers, portraits, slides and photos with the seed's files.
@@ -663,7 +665,19 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The per-request boot.** Under PHP-FPM a panel builds on every request. A request builds only what it serves: the panel registers its resources and pages by class, the navigation reads each one's label, icon, group and ability, and a resource's form and table are built when a route reaches them.
 - **`halogen:cache`** runs in `php artisan optimize` through `optimizes()`, as `filament:optimize` does. It runs every check, caches discovery and refuses to cache a panel with problems, which fails a deploy as a compile error would.
 - **`halogen:doctor`** reports a production application with no cache.
-- **The benchmark** measures a list and an edit page under PHP-FPM and Octane against Rust and Go on P74's scenarios.
+- **The benchmark** is `php/examples/demo/bench`, on the cases of the Rust Forge's, under PHP-FPM and Octane. `bench.yml` reports it each week and gates nothing (D87).
+- **A page asks a policy once.** `Answers` keeps what the gate says for a request that reads. A write, a job and a command ask each time.
+- **A reload builds what it asks for.** A partial reload of the bell, the badges or the records draws neither the form nor the schema.
+- **Measured on SQLite with Laravel's caches,** in milliseconds of CPU, before and after: the login 38 to 7, the posts list 61 to 25, a post's edit page 65 to 25, the bell 45 to 8. The boot takes 2 with `optimize` and 110 without. The posts list asks the policies 93 times, where it asked 191 times. The number of queries fell in no page, and is 10 for the posts list.
+- **The panel compresses its pages,** unless `zlib.output_compression` does. Small responses go as they are.
+- **No `--advisories`.** `composer audit` reads the advisories of every package. The report names each plugin with its version, and has no key for its settings.
+- **The readiness route** checks the tables, the columns and the disk, and counts no rows, since every request of PHP's would count them again.
+- **No spans.** Telescope, Pulse and Nightwatch follow the routes, whose names tell the pages apart.
+- **`php artisan down`** pauses the panel with the application, so PHP has no `halogen:down`.
+- **`halogen:cache`** reads no database itself. A block or a field of the application's that does needs its tables, so a release migrates first.
+- **Octane.** `FORGE_OCTANE=1` runs the HTTP cases in one worker, in the full round. The worker is Octane's own class in the test's process, not FrankenPHP, which the bench runs.
+- **Autosave, the sticky form buttons and the question before leaving** came with it: `Resource::autosave()`, `hasStickyFormActions()` and `withoutUnsavedChangesAlerts()`.
+- **Left for other tasks:** the bench's query plans, summaries and search in the posts, and its list that loads after the page (T78.29 and T78.30); rendering on the server (T78.42); a panel's own domain (T78.39); the session lock (T78.26).
 
 **T78.33 notes**
 - **`broadcasting()`** tells the open pages of each write of the panel's, through the application's default broadcast connection. Lists, their counts, the sidebar's badges, clusters' badges, the bell, the queued runs, the widgets with `live()` and the Edit page's record are inertia-laravel's live props. Without a Reverb connection they poll as they are set to.
@@ -696,7 +710,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The router keeps a controller for its route,** so a controller of records reads the record from the request.
 - **In The Forge:** the threads of posts and issues, and an article that two people write.
 - **Docs:** the page on collaboration, `collaborative()`, the policy's two abilities, and the tests of comments and drafts.
-- **Left for their tasks:** the doctor's checks of the two tables and the mailer (T78.27), and the reference pages' rows (T78.44).
+- **Left for its task:** the reference pages' rows (T78.44).
 
 **T78.41 notes**
 - **The plugin template** gains `php/` and its root `composer.json` (Plugins in PHP, above). `make:halogen-plugin` and `make:halogen-theme` write the PHP half.
