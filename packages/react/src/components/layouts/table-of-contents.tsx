@@ -41,7 +41,7 @@ export function TableOfContents({
             aria-label={t('forms.table_of_contents')}
             data-section-links={shown ? '' : undefined}
             className={cn(
-                'sticky top-(--header-height) z-10 -mx-1 flex h-11 items-center overflow-x-auto bg-background px-1 text-sm',
+                'sticky top-(--header-height) z-20 -mx-1 flex h-11 items-center overflow-x-auto bg-background px-1 text-sm',
                 hiddenFrom && hidden[hiddenFrom],
             )}
         >
