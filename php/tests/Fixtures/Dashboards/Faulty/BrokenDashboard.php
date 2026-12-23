@@ -10,9 +10,11 @@ use Halogen\Eloquent\Columns;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Tests\Fixtures\Dashboards\PendingComments;
 use Halogen\Tests\Fixtures\Dashboards\Visitors;
+use Halogen\Tests\Fixtures\Models\Post;
 
 /** @extends Dashboard<BrokenFilters> */
 final class BrokenDashboard extends Dashboard
@@ -29,6 +31,7 @@ final class BrokenDashboard extends Dashboard
         return Form::make([
             TextInput::make($filters->limit)->integer()->required()->afterStateUpdated(fn (FormState $state) => null),
             FileUpload::make($filters->cover)->disk('public'),
+            Select::relationship((new Columns(Post::class))->author->name)->createOptionForm(),
         ]);
     }
 

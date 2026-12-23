@@ -204,6 +204,7 @@ Some features of a form need a record, so they don't work in filters. The panel 
 - a `unique` rule.
 - a server function that runs when a field changes.
 - a form action.
+- a select that creates or edits options, or opens a table.
 - a file upload.
 - a condition that depends on itself, such as two fields that hide each other.
 :::
