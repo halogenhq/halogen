@@ -55,12 +55,12 @@ use crate::resource::pages::refuse_read_only;
 use crate::resource::unseen::{Unseen, shows_relation};
 use crate::resource::{
     Exposure, Narrowing, Preview, ProgramReader, RecordAbility, RunsOn, SavedRecord, SchemaAnswer, Seen, TableQuery,
-    Update, Write, WriteKind,
+    UnreadQuery, Update, Write, WriteKind,
 };
 use crate::schema::props::{ColumnSummaries, RecordGroup, TableSummaries};
 use crate::schema::{CardRole, EditSuggestion, EditSuggestions, PEEKS, ProposalInput, RECORD_TITLE};
-use crate::table::PaginationMode;
 use crate::table::spec::TableSpec;
+use crate::table::{FilterValue, PaginationMode};
 use crate::{PanelUser, Resource, ResourcePage};
 
 /// The most records that one page of [`UserRecords::list`] holds, whatever the table's page sizes.
@@ -1301,6 +1301,11 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                     &list.resource().schema().declared().table,
                     request,
                 )?;
+                let unread = filters.iter().filter(|(_, value)| !FilterValue::holds_json(value));
+                let names: Vec<String> = unread.map(|(name, _)| format!("filters.{name}")).collect();
+                if !names.is_empty() {
+                    return Err(unread_selection(&UnreadQuery { names }).into());
+                }
                 (Selection::All { except: except.clone() }, query)
             }
         };
@@ -1311,7 +1316,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         } else {
             list.schema().declared().table.max_selectable_records
         };
-        selection.resolve(list, self.user, query, max).await?.ok_or_else(|| {
+        let keys = match selection.resolve(list, self.user, query, max).await {
+            Err(error) => match error.downcast_ref::<UnreadQuery>() {
+                Some(unread) => return Err(unread_selection(unread).into()),
+                None => return Err(error.into()),
+            },
+            Ok(keys) => keys,
+        };
+        keys.ok_or_else(|| {
             InvalidInput::new()
                 .with("selection", format!("The selection holds more than {max} records."))
                 .into()
@@ -1612,6 +1624,18 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
             Err(invalid.into())
         }
     }
+}
+
+// A selection of every match refuses what a page of the list would ignore, which would widen it.
+fn unread_selection(unread: &UnreadQuery) -> InvalidInput {
+    let mut invalid = InvalidInput::new();
+    for name in &unread.names {
+        invalid.add(
+            name.clone(),
+            "The list can't read this, and the selection would hold more records without it.",
+        );
+    }
+    invalid
 }
 
 // A check stops its write with a `204` once the input is valid, so anything else is what the write would answer.

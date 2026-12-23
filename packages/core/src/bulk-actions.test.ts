@@ -31,7 +31,24 @@ describe('bulk actions', () => {
             ['filter[status][]', 'ready'],
         ]);
         const bare = { ...query, search: null, searchColumns: {}, filters: {}, tab: null };
-        expect(bulkActionUrl('/admin/posts', publish, bare, true)).toBe(url);
+        const cleared = new URL(bulkActionUrl('/admin/posts', publish, bare, true), 'http://localhost');
+        expect([...cleared.searchParams]).toEqual([['filter[]', '']]);
+    });
+
+    it('run on the records of the layout that the list shows', () => {
+        const calendar: TableQuery = {
+            ...query,
+            filters: {},
+            layout: 'calendar',
+            calendar: 'week',
+            date: '2026-12-24',
+        };
+        const every = new URL(bulkActionUrl('/admin/meetups', publish, calendar, true), 'http://localhost');
+        expect(Object.fromEntries(every.searchParams)).toMatchObject({
+            layout: 'calendar',
+            calendar: 'week',
+            date: '2026-12-24',
+        });
     });
 
     it('post the selected keys with the versions that an action requires, or every match but those left out', () => {

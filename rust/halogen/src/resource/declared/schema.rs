@@ -22,7 +22,7 @@ use crate::resource::engine::options::offer_related;
 use crate::resource::engine::relations::{RelatedPeek, related_links, related_peeks};
 use crate::resource::{
     BoxFuture, ErasedRecord, Exposure, LensSpec, PageHeader, PageHeaders, RecordLessPage, ResourceAbility,
-    ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, index_attributes,
+    ResourceAuthorization, SchemaAnswer, TableActions, TableActionsAccess, TableAnswer, TableQuery, index_attributes,
 };
 use crate::schema::{self, BuiltinActionName};
 use crate::table::board::BoardSpec;
@@ -319,6 +319,10 @@ impl<U: PanelUser> ResourceSchema<U> for DeclaredResource<'_, U> {
         }
         table.columns.extend(answer.added_columns.iter().cloned());
         table
+    }
+
+    fn unread_filters(&self, answer: &TableAnswer, query: &TableQuery) -> Vec<String> {
+        self.table().for_access(&answer.access).unread_filters(query)
     }
 
     fn schema_for(&self, answer: &SchemaAnswer) -> schema::Resource {

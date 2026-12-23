@@ -463,6 +463,10 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
     /// record yet (see [`offer_related`](Self::offer_related)).
     fn table_schema_for(&self, answer: &TableAnswer) -> schema::Table;
 
+    /// The names of the filters of `query` whose value the table that `answer` shows doesn't read, as far as the
+    /// value alone tells.
+    fn unread_filters(&self, answer: &TableAnswer, query: &TableQuery) -> Vec<String>;
+
     /// The schema of the resource's pages as `answer` says, the same for the same answer in one panel
     /// and locale, whoever asks for it. Its form is empty, since each page shows its own (see
     /// [`form_schema_for`](Self::form_schema_for)), and a relationship filter offers no record yet.
@@ -693,6 +697,10 @@ pub trait ResourceReads<U>: Send + Sync + Sealed {
     /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
     /// is a key of `except` that isn't one of the model's. A [`Selection`](crate::action::Selection)
     /// of every matching record resolves through it.
+    ///
+    /// # Errors
+    ///
+    /// A `422` when the query narrows the list by what the table doesn't read.
     fn matching_keys<'a>(
         &'a self,
         user: &'a U,

@@ -81,6 +81,25 @@ pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuer
     query
 }
 
+/// The query that the list of `resource` runs of `query_string`, with the defaults of `table`, its schema as `user` sees
+/// it. A run on every record that the page's query matches selects those that the page shows, so the query holds no
+/// filter that the list doesn't read.
+pub(crate) async fn list_query<U: PanelUser>(
+    resource: &dyn Resource<U>,
+    user: Option<&U>,
+    table: &schema::Table,
+    query_string: &str,
+) -> laravel::Result<TableQuery> {
+    let mut query = applied(TableQuery::parse(query_string), table);
+    if !query.filters.is_empty() {
+        let answer = resource.schema().table_answer(user).await?;
+        for name in resource.schema().unread_filters(&answer, &query) {
+            query.filters.remove(&name);
+        }
+    }
+    Ok(query.apply_defaults(table, query_string))
+}
+
 // Where the pages show the action named `name`, of `lists`: the rows', then those of the headers of the list, the create,
 // the edit and the View page.
 pub(crate) fn action_page<'a, U: Send + Sync + 'static>(

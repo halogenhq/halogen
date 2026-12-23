@@ -1,0 +1,39 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The list of readers opens on those who are subscribed and confirmed. A bulk run on every match takes the same defaults from a query that sets no filter, so an admin's search for a family name deletes the subscribed reader and leaves the unsubscribed one, whom the list doesn't show. With the filters cleared, as `filter[]=` says, the list shows that reader and the run deletes them. What only orders or pages the list never refuses a run.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/2/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/bulk-actions/delete",
+                "query": { "search": ".nguyen@example.net", "sort": "-retired", "group": "retired", "page": "9", "per_page": "7" },
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "json": { "all": true, "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        { "request": { "method": "GET", "path": "/admin/forge/subscribers/1/edit" }, "response": { "status": 404 } },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers/2/edit" },
+            "response": { "status": 200, "component": "Halogen/Resources/Edit" }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/subscribers/bulk-actions/delete",
+                "query": { "search": "binh.nguyen@example.net", "filter[]": "" },
+                "inertia": true,
+                "from": "/admin/forge/subscribers",
+                "json": { "all": true, "input": {} }
+            },
+            "response": { "status": 302, "redirect": "/admin/forge/subscribers" }
+        },
+        { "request": { "method": "GET", "path": "/admin/forge/subscribers/2/edit" }, "response": { "status": 404 } }
+    ]
+}

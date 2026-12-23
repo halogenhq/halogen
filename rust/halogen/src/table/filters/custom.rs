@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use laravel::validation::{InvalidInput, Rule, Rules};
 use schemars::Schema;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::action::{Input, InputField};
 use crate::custom::HostProps;
@@ -157,6 +157,16 @@ impl FilterInput {
         (self.values)(value).is_some_and(self.accepts)
     }
 
+    // Whether the input has every field that `value` sets.
+    pub(crate) fn names_all(&self, value: &FilterValue) -> bool {
+        let schema = self.json_schema().to_value();
+        let named = |name: &String| match &self.form {
+            Some(form) => form.fields().any(|field| field.name() == name),
+            None => schema["additionalProperties"] != json!(false) || !schema["properties"][name].is_null(),
+        };
+        value.fields().is_none_or(|fields| fields.keys().all(named))
+    }
+
     /// The chips that say what `value`, a valid value, keeps.
     pub(crate) fn indicators(&self, value: &FilterValue) -> Vec<schema::FilterIndicator> {
         self.indicators
@@ -303,11 +313,9 @@ impl<M: 'static, I: Input + Sync> TableFilter<M> for HostFilter<M, I> {
 
 #[cfg(test)]
 mod tests {
-    use serde::{Deserialize, Serialize};
-    use serde_json::json;
-
     use super::*;
     use crate::model_column::fixtures::Post;
+    use serde::{Deserialize, Serialize};
 
     #[derive(Serialize, Deserialize)]
     struct Near {
