@@ -787,6 +787,8 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
                 TextEntry::computed('title', fn (Post $post): string => $post->title),
                 KeyValueEntry::make(new Column(Post::class, 'status')),
                 TextEntry::make($post->fee)->suffixAction(Desk\Retitle::class),
+                TextEntry::relationship($post->author->name)->html()->fileAttachmentsDisk('local'),
+                TextEntry::make($post->body)->markdown()->customBlocks(Festival\BandCard::class),
                 Section::make('Comments')->headerActions([Desk\Publish::class, UrlAction::make('Read')])->footerActions([Agenda\Praise::class])->schema([
                     RepeatableEntry::relationship($post->comments)->schema(Post::class, fn (Columns $item): array => [TextEntry::count($item->comments)])->table([]),
                     RepeatableEntry::make($post->settings)->schema(Comment::class, fn (Columns $item): array => [TextEntry::make($item->body), TextEntry::make($item->id)])->table([TableColumn::make('Text')]),
@@ -816,6 +818,8 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
         'infolist(): TextEntry [title] has openUrlInNewTab() without a URL: call urlUsing().',
         'infolist(): TextEntry [title] asks for the ability [proofread], which PostPolicy lacks.',
         'infolist(): KeyValueEntry [status] takes JSON, and the column holds text.',
+        'infolist(): TextEntry [author__name] shows images of a private disk, whose links go to those who may view the record that holds them: show a column of the record itself.',
+        'infolist(): TextEntry [body] has customBlocks(), or a disk of attached images, without html(), which shows them.',
         'infolist(): RepeatableEntry [comments] shows the columns of its items alone: take the relations and the repeated entries out of its schema().',
         'infolist(): RepeatableEntry [comments] repeats the records of comments(), and its schema() shows Post.',
         "infolist(): RepeatableEntry [settings] has a table() whose columns don't match its schema(), one for each component.",

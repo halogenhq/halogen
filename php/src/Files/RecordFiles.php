@@ -9,6 +9,7 @@ use Halogen\Action\InputClass;
 use Halogen\Eloquent\Column;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Field;
 use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
@@ -122,6 +123,20 @@ final readonly class RecordFiles
         $names = $this->names($entry->names, $paths, $of);
 
         return array_map(fn (string $path): FileDetails => $this->links->details($storage, $path, $names[$path] ?? null), $paths);
+    }
+
+    /**
+     * What an entry shows of a rich text, with the URLs of its images.
+     *
+     * @param  Resource<*>|null  $resource
+     * @param  Model|null  $record  Null where the text isn't the record's own.
+     */
+    public function text(?Resource $resource, ?Model $record, TextEntry $entry, mixed $value): mixed
+    {
+        $storage = $entry->storage();
+        $isShown = $storage !== null && $this->shows($storage, $resource, $record);
+
+        return $entry->render($value, fn (string $path): ?string => $isShown ? $this->links->url($storage, $path) : null);
     }
 
     /**

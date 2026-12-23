@@ -107,3 +107,22 @@ it('finds the records that the user may mention', function () {
     getJson(EDITOR.'/mentions?search=ad')->assertExactJson([['value' => (string) $ada->id, 'label' => 'Ada']]);
     getJson('/festival/festivals/fields/notes/mentions')->assertNotFound();
 });
+
+it('shows the content as sanitized HTML, with its blocks and a signed URL for each image', function () {
+    $path = kept('programmes', 'a', 'png');
+    Storage::disk('local')->put($path, png());
+    $festival = festival([
+        'programme' => "<p onclick=\"steal()\">Read <strong>this</strong>.</p><script>steal()</script><img data-id=\"{$path}\" alt=\"Stage\">"
+            .'<div data-type="customBlock" data-id="band-card" data-config="{&quot;name&quot;:&quot;&lt;Ada&gt;&quot;}"></div><div data-type="customBlock" data-id="unknown" data-config="{}"></div>',
+        'notes' => "**Doors** at 19:00.\n\n<script>steal()</script>",
+    ]);
+    $record = (array) get("/festival/festivals/{$festival->id}")->assertOk()->inertiaProps('record');
+
+    expect($record['programme'])->toStartWith('<p>Read <strong>this</strong>.</p><img ')->toEndWith('<b>&lt;Ada&gt;</b>')->not->toContain('steal', 'unknown')
+        ->and($record['notes'])->toContain('<strong>Doors</strong>')->not->toContain('steal');
+    preg_match('# src="([^"]+)"#', $record['programme'], $source);
+    get(html_entity_decode($source[1] ?? ''))->assertOk();
+
+    $festival->forceFill(['programme' => '<p></p>'])->save();
+    expect(get("/festival/festivals/{$festival->id}")->inertiaProps('record.programme'))->toBeNull();
+});

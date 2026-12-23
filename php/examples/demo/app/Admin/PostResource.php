@@ -284,6 +284,14 @@ final class PostResource extends Resource
     {
         return Infolist::make([
             TextEntry::make($post->title)->hiddenLabel()->size(TextSize::Lg)->weight(FontWeight::Semibold)->columnSpanFull(),
+            // The article as readers get it, whose photos stay on the private disk.
+            TextEntry::make($post->content)
+                ->html()
+                ->customBlocks(MeetupCard::class)
+                ->fileAttachmentsDisk('local')
+                ->label(__('Article'))
+                ->placeholder(__('Not written yet'))
+                ->columnSpanFull(),
             // Its disk is private, and a cover whose file a cleanup deleted reads as no cover.
             ImageEntry::make($post->cover)->alt(__('Cover'))->disk('local')->checkFileExistence()->placeholder(__('No cover'))->columnSpanFull(),
             // The post's short facts read across the page.

@@ -108,6 +108,17 @@ final class RichContentRenderer
     /** @param string|array<array-key, mixed>|null $content HTML, or a JSON document. */
     public function toHtml(string|array|null $content): HtmlString
     {
+        return new HtmlString($this->render($content, $this->url(...)));
+    }
+
+    /**
+     * @internal
+     *
+     * @param  string|array<array-key, mixed>|null  $content
+     * @param  Closure(string): (string|null)  $url  Of an attached image that the content gives none. Null takes it away.
+     */
+    public function render(string|array|null $content, Closure $url): string
+    {
         $rules = new ContentRules(
             blocks: $this->blocks,
             hasMentions: true,
@@ -118,16 +129,17 @@ final class RichContentRenderer
         );
         $html = new ContentHtml($rules);
         $written = is_array($content) ? ContentDocument::toHtml((new ContentDocument($rules))->sanitize($content), $this->colors) : (string) $content;
-        $attached = ContentHtml::attach(
-            $html->sanitize($written),
-            fn (string $file, ?string $url): array => [$file, $url ?? $this->url($file)],
-        );
+        $attached = ContentHtml::attach($html->sanitize($written), function (string $file, ?string $given) use ($url): ?array {
+            $given ??= $url($file);
 
-        return new HtmlString($html->replace(
+            return $given === null ? null : [$file, $given];
+        });
+
+        return $html->replace(
             $attached,
             fn (CustomBlock $block): string => $block->render()->toHtml(),
             fn (string $name): ?string => $this->mergeTags === null ? null : ($this->mergeTags)($name),
-        ));
+        );
     }
 
     private function url(string $file): string

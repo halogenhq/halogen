@@ -162,6 +162,15 @@ it('draws the card of a meetup in a post, also once the meetup is called off, an
     expect(postJson("{$url}/preview", ['meetup_id' => $meetup->id])->assertOk()->json('preview'))->toBe('');
 });
 
+it('shows the article with the card of its meetup on the View page', function () {
+    actAs(Role::Editor);
+    $meetup = Meetup::query()->where('starts_at', '>', now())->whereNull('cancelled_at')->oldest('starts_at')->firstOrFail();
+    $post = Post::query()->whereBelongsTo(Publication::query()->where('slug', 'forge')->firstOrFail())->oldest('id')->firstOrFail();
+    $post->forceFill(['content' => '<p>Join us.</p><div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:'.$meetup->id.'}"></div>'])->saveQuietly();
+
+    expect(get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record.content'))->toStartWith('<p>Join us.</p>')->toContain(e($meetup->title));
+});
+
 it('finds a colleague to mention by name and by email', function () {
     actAs(Role::Editor);
     $colleague = User::query()->where('role', Role::Moderator)->oldest('id')->firstOrFail();

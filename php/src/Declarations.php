@@ -40,6 +40,7 @@ use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TextEntry;
 use Halogen\Files\FileStorage;
 use Halogen\Files\HoldsFiles;
 use Halogen\Form\ChoosesRecords;
@@ -659,7 +660,7 @@ final class Declarations
         }
         foreach ($form->entries() as $entry) {
             $name = class_basename($entry)." [{$entry->name()}]";
-            $isPrivate = ($entry instanceof FileEntry || $entry instanceof ImageEntry) && $entry->storage()?->isPublic() === false;
+            $isPrivate = ($entry instanceof FileEntry || $entry instanceof ImageEntry || $entry instanceof TextEntry) && $entry->storage()?->isPublic() === false;
             if ($isPrivate && $resource instanceof PageResource) {
                 $this->problems[] = "{$at}: {$name} shows files of a private disk, whose links go to those who may view the record that holds them. A page has none.";
             }

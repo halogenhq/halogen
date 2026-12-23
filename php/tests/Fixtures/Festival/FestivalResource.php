@@ -9,6 +9,8 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\ReplicateAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Builder;
 use Halogen\Form\BuilderBlock;
 use Halogen\Form\FileUpload;
@@ -80,6 +82,14 @@ final class FestivalResource extends Resource
             Repeater::belongsToMany($festival->bands->name, Appearance::class, fn (Columns $appearance): array => [
                 TextInput::make($appearance->fee)->integer()->required()->minValue(0),
             ]),
+        ]);
+    }
+
+    public function infolist(Columns $festival): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($festival->programme)->html()->customBlocks(BandCard::class)->fileAttachmentsDisk('local')->placeholder('Not written yet'),
+            TextEntry::make($festival->notes)->markdown(),
         ]);
     }
 
