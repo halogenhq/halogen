@@ -37,6 +37,7 @@ use super::engine::ResourceEngine;
 use super::engine::writes::EditForm;
 use super::{LensSpec, ParentRecord, Resource, ResourceAdditions, Revisions};
 use crate::PanelUser;
+use crate::action::RecordAction;
 use crate::schema::{Breadcrumb, BuiltinActionName};
 use crate::table::TableSpec;
 
@@ -75,6 +76,7 @@ impl<'a, U: PanelUser> DeclaredResource<'a, U> {
         let mut problems = replica_problems(&parts);
         problems.extend(infolist_problems(&parts));
         problems.extend(page_problems(&parts));
+        problems.extend(delete_problem(&parts));
         parts.problems.extend(problems);
         Self {
             parts: Arc::new(parts),
@@ -385,6 +387,35 @@ fn page_problems<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Vec<Stri
         )
     })
     .collect()
+}
+
+// `POST {resource}/{record}/actions/delete` names no button, so it can't tell two writes apart. The macro gives a
+// resource without an Edit page the default header of one, which no page shows.
+fn delete_problem<U: Send + Sync + 'static>(parts: &ResourceParts<U>) -> Option<String> {
+    let pages = parts.facts.record_pages;
+    let mut writes = [
+        (true, &parts.record_actions),
+        (pages.edit, &parts.edit_actions),
+        (pages.view, &parts.view_actions),
+    ]
+    .into_iter()
+    .filter(|(is_shown, _)| *is_shown)
+    .filter_map(|(_, actions)| actions.find(BuiltinActionName::Delete.as_str()).ok())
+    .map(RecordAction::replaced_delete);
+    let first = writes.next()?;
+    let differs = writes.any(|write| match (first, write) {
+        (None, None) => false,
+        (Some(first), Some(write)) => !first.is_same_as(write),
+        _ => true,
+    });
+    differs.then(|| {
+        format!(
+            "the resource `{}`'s `DeleteAction`s share one URL, and their `delete_with` differs: give each the same \
+             function, without captured values, or give the resource a `delete_record`. A resource that declares no \
+             `edit_header_actions` has a `DeleteAction` on its Edit page",
+            parts.labels.slug
+        )
+    })
 }
 
 // A copy leaves out a related value by its field's name, which the form must keep.

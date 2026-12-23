@@ -66,7 +66,7 @@ A related record's photos need a disk with public URLs. Otherwise, the panel won
 
 ### Showing a fallback image
 
-By default, a product without photos shows a dash. You may give it a picture using :rust[`default_url`]:go[`DefaultURL`]:php[`defaultUrl`]. Here, :rust[`PLACEHOLDER_URL`]:go[`placeholderURL`]:php[`$noPhoto`] holds a URL such as `/images/no-photo.svg`, even though the photos come from a disk:
+By default, a product without photos shows a gray square with an image icon. You may give it a picture using :rust[`default_url`]:go[`DefaultURL`]:php[`defaultUrl`]. Here, :rust[`PLACEHOLDER_URL`]:go[`placeholderURL`]:php[`$noPhoto`] holds a URL such as `/images/no-photo.svg`, even though the photos come from a disk:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/icon-column/image-column-7]{meta='preview="An Images column with headphones in the first row and a gray placeholder picture in the second."'}
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+    type Column,
     type CustomColumn,
     type CustomColumnProps,
     type FileDetails,
@@ -298,6 +299,14 @@ describe('ImageColumnCell', () => {
         expect(image({ alt: 'Cover' }, '/cover.png').querySelector('img')?.getAttribute('alt')).toBe('Cover');
         cleanup();
         expect(image({ decorative: true }, '/cover.png').querySelector('img')?.getAttribute('alt')).toBe('');
+    });
+
+    it('keeps the place of an image that a record lacks, and says so', () => {
+        const empty = image({ alt: 'Cover' }, null);
+        expect(empty.querySelector('img')).toBeNull();
+        expect(empty.textContent).toBe('No image');
+        cleanup();
+        expect(image({ defaultUrl: '/none.png' }, null).querySelector('img')?.getAttribute('src')).toBe('/none.png');
     });
 
     it('opens the images that the server checked, those past its limit too, and shows any other', async () => {
@@ -682,5 +691,21 @@ describe('SelectColumnCell', () => {
         expect(trigger('Rust in production').textContent).toContain('Rust in production');
         rerender(cell('8', 'Zig'));
         expect(trigger('Zig').textContent).toContain('Zig');
+    });
+});
+
+describe('a cell whose control has not loaded', () => {
+    const select = { ...base, component: 'SelectColumn' } as const;
+    const edit = { url: '', optionsUrl: '', slug: 'posts', keyName: 'id', key: '1', version: () => undefined };
+    const pending = (column: object, value: unknown, record: ResourceRecord = {}) =>
+        render(<ColumnCell column={{ ...select, ...column } as Column} value={value} record={record} edit={edit} />)
+            .container.textContent;
+
+    it('shows the label of its choice, whose width the control takes', async () => {
+        const options = [{ value: '3', label: 'Company news' }];
+        expect(pending({ options }, 3)).toBe('Company news');
+        cleanup();
+        expect(pending({ options, placeholder: 'Uncategorized' }, null)).toBe('Uncategorized');
+        await act(() => vi.dynamicImportSettled());
     });
 });

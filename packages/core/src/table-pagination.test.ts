@@ -5,6 +5,7 @@ import {
     cappedCount,
     cappedTotal,
     extremePages,
+    fitsEveryPageSize,
     leavesPagesOut,
     pageTurn,
     paginationSummary,
@@ -189,5 +190,23 @@ describe('table pagination', () => {
         } as unknown as SimplePaginator;
         expect(summary(simple)).toBe('table.records {"count":1,"label":"venue"}');
         expect(summary({ ...simple, next_page_url: '/admin/venues?page=2' })).toContain('simple_range');
+    });
+});
+
+describe('fitsEveryPageSize', () => {
+    const page = (records: number, last_page = 1) => ({
+        ...numbered(1, last_page),
+        data: Array.from({ length: records }, (_, id) => ({ id })),
+        total: records,
+    });
+
+    it('holds for a list that the smallest size shows whole', () => {
+        expect(fitsEveryPageSize(page(10), [25, 10, 50])).toBe(true);
+        expect(fitsEveryPageSize(page(11), [25, 10, 50])).toBe(false);
+        expect(fitsEveryPageSize(page(10, 2), [10, 25])).toBe(false);
+    });
+
+    it('fails for a count that stopped at its cap', () => {
+        expect(fitsEveryPageSize(page(10), [10, 25], 1000)).toBe(false);
     });
 });

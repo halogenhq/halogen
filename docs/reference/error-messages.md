@@ -489,6 +489,7 @@ A slider's :rust[`set a min_value below its max_value`]:go[`lowest value` … `i
 | `can't search` … `write its column` | Write the column directly in `table()`, as in `Product::sku`. |
 | `searches a search engine that it doesn't name` | Call `search_engine(Product::search)` instead of choosing the mode. |
 | `column runs` … `on a click` | Add the action to `record_actions` as well. |
+| `share one URL` … `differs` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). The Edit page has one by default. |
 | `offers` … `in its empty state` | Add the action to `index_header_actions` as well. |
 | `polling_toggle()` … `toggles nothing` | Call `poll` as well. |
 | `pages by no cursor` | Remove `without_pagination`. |
@@ -511,6 +512,7 @@ A slider's :rust[`set a min_value below its max_value`]:go[`lowest value` … `i
 | `has no field that a search matches` | Give a field of the model a `search` tag, such as `search:"text"`. |
 | `isn't searchable` | List the model in `Searchable`, in your `laravel.Options`. You see this at the first search, not when the application starts. |
 | `isn't among its RecordActions` | Add the action to `RecordActions` as well. |
+| `share one URL` … `differs` | Give the Delete button of the row and of each page [the same function](../resources/lifecycle-hooks.md#changing-one-action). The edit page has one by default. |
 | `isn't one of its IndexHeaderActions` | Add the action to `IndexHeaderActions` as well. |
 | `shows no related record that URLToRelated can link to` | Use `NewRelationshipTextColumn`, or write the link with `URLFunc`. |
 | `two tabs named` | Give one of the tabs another name. |

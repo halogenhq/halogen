@@ -10,6 +10,7 @@ import { awaitsLazyState, isCustomColumn } from '@halogenhq/core/table';
 import { type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { CellEdit, CellWrite } from '@/components/columns/cell-write';
+import type { EditableColumn } from '@/components/columns/editable-cell';
 import { ColorColumnCell } from '@/components/columns/color-column';
 import { IconColumnCell } from '@/components/columns/icon-column';
 import { ImageColumnCell } from '@/components/columns/image-column';
@@ -69,13 +70,33 @@ export function ColumnCell({
         case 'CheckboxColumn':
         case 'SelectColumn':
         case 'TextInputColumn':
-            // The controls load with the first table that edits its cells, and a bar holds their place meanwhile.
+            // The controls load with the first table that edits its cells.
             return (
-                <Suspense fallback={<Skeleton className="h-control-sm w-16" />}>
+                <Suspense fallback={<PendingControl column={column} editable={!!edit} {...cell} />}>
                     <EditableCell column={column} edit={edit} {...cell} />
                 </Suspense>
             );
     }
+}
+
+const PENDING_CONTROLS = {
+    ToggleColumn: 'h-4.5 w-8 rounded-full',
+    CheckboxColumn: 'size-4',
+    TextInputColumn: 'h-control-sm w-32',
+};
+
+// Takes the width of the control that it stands for, by which the table decides whether its rows' actions fit in words.
+// A choice shows its label, with the room of the control's arrow at its end.
+function PendingControl({ column, value, record, editable }: ColumnCellProps<EditableColumn> & { editable: boolean }) {
+    if (column.component !== 'SelectColumn') return <Skeleton className={PENDING_CONTROLS[column.component]} />;
+    const label = column.relationship
+        ? cellState(record, column.name)?.label
+        : column.options?.find((option) => option.value === String(value))?.label;
+    return (
+        <span className={cn('block truncate', editable && 'pe-8')}>
+            {label ?? (isBlank(value) ? (column.placeholder ?? '—') : String(value))}
+        </span>
+    );
 }
 
 function HostColumnCell({
