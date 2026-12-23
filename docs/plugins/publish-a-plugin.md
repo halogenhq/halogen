@@ -298,11 +298,17 @@ The `compatibility` workflow tests your plugin every week with each release of H
 The workflow installs Halogen from crates.io. It skips your crate while `rust/Cargo.toml` has a `[patch.crates-io]` section, so a green result says nothing then.
 :::
 
+:::php
+The workflow installs Halogen with Composer. It skips your package while `composer.json` has `repositories` or requires a branch such as `dev-main`, so a green result says nothing then.
+:::
+
 The workflow creates your plugin by itself. If the plugin asks the user model something, give it a user to work with:
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/directory-check]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/announcements/plugin.go#extending/publish-a-plugin/directory-check]{meta='title="go/plugin.go"'}
+
+::include[../../php/examples/shop/docs/announcements/src/CheckUser.php#extending/publish-a-plugin/directory-check]{meta='title="php/src/CheckUser.php"'}
 
 Then name that user in `.github/workflows/compatibility.yml`:
 
@@ -318,6 +324,14 @@ plugin: announcements.New[announcements.CheckUser]
 ```
 
 The workflow calls this function without arguments. If yours needs one, add a second function that doesn't.
+:::
+
+:::php
+```yaml
+plugin: Acme\Announcements\Announcements::make[Acme\Announcements\CheckUser]
+```
+
+The workflow calls this method without arguments. If yours needs one, add a second method that doesn't.
 :::
 
 ## Releasing the plugin
