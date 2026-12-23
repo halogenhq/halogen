@@ -91,8 +91,6 @@ final class PostResource extends Resource
 
     protected string $model = Post::class;
 
-    private const int MAX_DRAFTS = 20;
-
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
 
@@ -430,11 +428,9 @@ final class PostResource extends Resource
     public function beforeCreate(Model $post): void
     {
         $user = Auth::user();
-        if (! $user instanceof User || ! $user->role->isWriter()) {
-            return;
+        if ($user instanceof User && $user->role->isWriter()) {
+            $user->refuseAnotherDraft();
         }
-        $drafts = $user->posts()->where('published', false)->count();
-        abort_if($drafts >= self::MAX_DRAFTS, 409, __('You have :count drafts. Publish or delete one before starting another.', ['count' => $drafts]));
     }
 
     public function beforeSave(Model $post): void

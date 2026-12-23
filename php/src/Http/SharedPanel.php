@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\Auth as Guard;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\OnceProp;
+use LogicException;
 
 /**
  * The props of every page.
@@ -177,11 +178,17 @@ final readonly class SharedPanel
         $id = RecordKey::of($user->getAuthIdentifier());
         $attribute = fn (string $name): ?string => $user instanceof Model && is_string($value = $user->getAttribute($name)) ? $value : null;
 
+        $accounts = $this->panel->accounts;
+        $avatar = $accounts->userAvatar === null ? null : ($accounts->userAvatar)($user);
+        if ($avatar !== null && ! SafeUrl::isSafe($avatar)) {
+            throw new LogicException('userAvatarUsing() can give only a relative URL, or one whose scheme is http or https.');
+        }
+
         return new PanelUser(
-            avatarUrl: null,
+            avatarUrl: $avatar,
             email: $attribute('email'),
             id: $id,
-            name: $attribute('name') ?? $attribute('email') ?? (string) $id,
+            name: $accounts->userName !== null ? ($accounts->userName)($user) : $attribute('name') ?? $attribute('email') ?? (string) $id,
         );
     }
 

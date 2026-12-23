@@ -22,6 +22,8 @@ final readonly class AccountSettings
      * @param  class-string<Registration<*>>|null  $registration
      * @param  class-string<FormPage<*>>|null  $profile
      * @param  (Closure(Authenticatable): void)|null  $onDeletion
+     * @param  (Closure(Authenticatable): string)|null  $userName
+     * @param  (Closure(Authenticatable): ?string)|null  $userAvatar
      */
     public function __construct(
         public ?string $login = Login::class,
@@ -34,6 +36,8 @@ final readonly class AccountSettings
         public bool $deletesAccounts = false,
         public ?string $deletionAbility = null,
         public ?Closure $onDeletion = null,
+        public ?Closure $userName = null,
+        public ?Closure $userAvatar = null,
     ) {}
 
     public function resetsPasswords(): bool

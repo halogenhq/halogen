@@ -91,7 +91,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure} */
+    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure} */
     private array $accounts = [];
 
     private function __construct(private readonly string $id)
@@ -243,6 +243,34 @@ final class Panel
     public function onAccountDeletion(Closure $hook): self
     {
         $this->accounts['onDeletion'] = $hook;
+
+        return $this;
+    }
+
+    /**
+     * What the panel calls the user, in place of their `name`.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): string  $name
+     */
+    public function userNameUsing(Closure $name): self
+    {
+        $this->accounts['userName'] = $name;
+
+        return $this;
+    }
+
+    /**
+     * The URL of the user's picture. The panel shows their initials without one.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): ?string  $url
+     */
+    public function userAvatarUsing(Closure $url): self
+    {
+        $this->accounts['userAvatar'] = $url;
 
         return $this;
     }

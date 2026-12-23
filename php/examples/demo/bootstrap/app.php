@@ -6,7 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withRouting(health: '/up')
+    ->withRouting(web: __DIR__.'/../routes/web.php', health: '/up')
     ->withSchedule(fn (Schedule $schedule) => $schedule->command('halogen:prune')->daily())
     ->withMiddleware()
     ->withExceptions()
