@@ -87,7 +87,13 @@ The helpers are in the package `halogenhq.dev/halogen/halogentest`. They check e
 :::
 
 :::php
-The trait `Halogen\Testing\InteractsWithPanels` adds `$this->panel()` to your tests. Call `resource` on it, then the page to open. The page is checked against the shape the browser expects, and it has the assertions:
+The helpers check everything they read against the shape the browser expects, and need a package for it:
+
+```sh
+composer require opis/json-schema --dev
+```
+
+The trait `Halogen\Testing\InteractsWithPanels` adds `$this->panel()` to your tests. Call `resource` on it, then the page to open. The page has the assertions:
 :::
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/set_up_tests.rs#test-and-deploy/set-up-tests/1]{meta='title="tests/orders.rs"'}

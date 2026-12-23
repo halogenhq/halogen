@@ -233,7 +233,7 @@ laravel dev
 
 :::php
 ```sh
-composer run dev
+php artisan serve
 ```
 :::
 
