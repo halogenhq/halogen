@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Docs\Production\KeptFiles;
+
+// #region test-and-deploy/workers/files-6
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Halogen\React\React;
+
+final class AdminPanelProvider extends PanelProvider
+{
+    public function panel(): Panel
+    {
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->exportsRetention(30);
+    }
+}
+// #endregion test-and-deploy/workers/files-6

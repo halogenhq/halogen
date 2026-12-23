@@ -37,6 +37,7 @@
             "Acme\\SoftTheme\\": "docs/themes/soft/src/",
             "Acme\\Svelte\\": "docs/svelte/src/",
             "App\\Events\\": "docs/events/",
+            "App\\Listeners\\": "docs/listeners/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",
             "App\\Notifications\\": "docs/notifications/",
