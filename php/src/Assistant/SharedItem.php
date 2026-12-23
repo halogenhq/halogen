@@ -23,6 +23,12 @@ final readonly class SharedItem
 
     private const int LONGEST_QUERY = 8192;
 
+    private const int BYTES = 256 << 10;
+
+    private const int LEVELS = 64;
+
+    private const int KEYS = 1000;
+
     public string $type;
 
     private Fields $of;
@@ -46,7 +52,8 @@ final readonly class SharedItem
             'id' => fn (mixed $id): bool => is_string($id) && Str::isUlid($id),
             'key' => $isKey,
             'parent' => $isKey,
-            'query' => fn (mixed $query): bool => is_string($query) && strlen($query) <= self::LONGEST_QUERY,
+            // Laravel turns the empty query of a list without filters to null.
+            'query' => fn (mixed $query): bool => $query === null || is_string($query) && strlen($query) <= self::LONGEST_QUERY,
             'values' => fn (mixed $values): bool => is_array($values) && ($values === [] || ! array_is_list($values)),
             'selection' => self::isSelection(...),
         ];
@@ -55,6 +62,14 @@ final readonly class SharedItem
         return array_diff(array_keys($parts), self::PARTS[$type]) === []
             && array_diff($required[$type], array_keys($parts)) === []
             && array_all($parts, fn (mixed $value, string $name): bool => $checks[$name]($value));
+    }
+
+    public static function isTooLarge(mixed $sent): bool
+    {
+        $selection = Fields::of(Fields::of($sent)->map('selection'));
+        $json = json_encode($sent, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, self::LEVELS);
+
+        return $json === false || strlen($json) > self::BYTES || max(count($selection->texts('keys')), count($selection->texts('except'))) > self::KEYS;
     }
 
     private static function isSelection(mixed $selection): bool

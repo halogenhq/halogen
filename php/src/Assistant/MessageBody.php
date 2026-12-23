@@ -44,7 +44,11 @@ final class MessageBody
                 mb_strlen($text) > self::TEXT => $catalog->message('assistant.errors.too_long', ['max' => self::TEXT]),
                 default => null,
             },
-            'context' => count($context) > self::SHARED ? $catalog->message('assistant.errors.too_much_shared', ['max' => self::SHARED]) : null,
+            'context' => match (true) {
+                count($context) > self::SHARED => $catalog->message('assistant.errors.too_much_shared', ['max' => self::SHARED]),
+                array_any($context, fn (mixed $sent): bool => SharedItem::isTooLarge($sent)) => $catalog->message('assistant.errors.too_large'),
+                default => null,
+            },
         ]);
         if ($errors !== []) {
             self::refuse($errors);
