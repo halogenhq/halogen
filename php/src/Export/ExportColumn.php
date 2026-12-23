@@ -131,9 +131,10 @@ final class ExportColumn
     /**
      * Writes the value as the closure words it.
      *
+     * @template TValue
      * @template TOptions of Input
      *
-     * @param  Closure(mixed, TOptions): string  $format  It takes the export's options second.
+     * @param  Closure(TValue, TOptions): string  $format  It takes the export's options second.
      */
     public function formatUsing(Closure $format): self
     {
