@@ -16,6 +16,11 @@ final class OutlinePage extends RecordPage
 {
     protected string $data = Invite::class;
 
+    public function headerWidgets(): array
+    {
+        return [CourseFigures::make()->eager()->visibleFor('restore')];
+    }
+
     public function form(Columns $invite): Form
     {
         return Form::make([TextInput::make($invite->title)]);

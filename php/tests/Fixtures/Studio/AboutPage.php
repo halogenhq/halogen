@@ -31,6 +31,16 @@ final class AboutPage extends Page implements HasNavigationBadge
         return new NavigationBadge('beta');
     }
 
+    public function headerWidgets(): array
+    {
+        return [ReleaseFigures::make()->visibleFor('change-settings')->eager()];
+    }
+
+    public function footerWidgets(): array
+    {
+        return [Team::class];
+    }
+
     public function form(Columns $about): Form
     {
         return Form::make([TextInput::make($about->release)->default('2.0')]);

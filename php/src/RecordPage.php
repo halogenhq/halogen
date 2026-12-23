@@ -12,6 +12,9 @@ use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Width;
 use Halogen\Support\Name;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -68,6 +71,22 @@ abstract class RecordPage
     public function maxContentWidth(): ?Width
     {
         return null;
+    }
+
+    /**
+     * The widgets over the form, which read the record with `$context->record()`.
+     *
+     * @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>>
+     */
+    public function headerWidgets(): array
+    {
+        return [];
+    }
+
+    /** @return list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    public function footerWidgets(): array
+    {
+        return [];
     }
 
     /** @return class-string<TData> */

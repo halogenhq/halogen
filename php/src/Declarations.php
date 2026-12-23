@@ -439,14 +439,35 @@ final class Declarations
             }
         }
         $this->widgets("{$at}::widgets()", [...$widgets, ...$resource->panelWidgets()], null);
-        foreach ($widgets as $widget) {
-            if ($widget->pages !== Placement::ALL) {
-                $this->problems[] = "{$at}::widgets(): ".class_basename($widget->widget).' is placed with on(), which is for the pages of a resource.';
-            }
-        }
+        $this->placedAnywhere("{$at}::widgets()", $widgets);
         $added = array_map(fn (Placement $placed): string => $placed->widget, $resource->added);
         foreach (array_diff($page->withoutPanelWidgets(), $added) as $unknown) {
             $this->problems[] = "{$at}::withoutPanelWidgets() leaves out ".class_basename($unknown).", which the panel's widgets() don't add to this page.";
+        }
+    }
+
+    /** @param Page<*> $page */
+    private function pageWidgets(PageResource $resource, Page $page, bool $takesRecord): void
+    {
+        $at = $resource->declaredClass();
+        try {
+            $widgets = WidgetProps::placed([...$page->headerWidgets(), ...$page->footerWidgets()]);
+        } catch (InvalidArgumentException $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $this->widgets($at, $widgets, $takesRecord ? $resource->parentResource()?->model() : null, isOfRecord: $takesRecord);
+        $this->placedAnywhere($at, $widgets);
+    }
+
+    /** @param list<Placement<*>> $widgets */
+    private function placedAnywhere(string $at, array $widgets): void
+    {
+        foreach ($widgets as $widget) {
+            if ($widget->pages !== Placement::ALL) {
+                $this->problems[] = "{$at}: ".class_basename($widget->widget).' is placed with on(), which is for the pages of a resource.';
+            }
         }
     }
 
@@ -464,6 +485,7 @@ final class Declarations
 
             return;
         }
+        $this->pageWidgets($resource, $page, $takesRecord);
         $isSaved = $page instanceof FormPage;
         if ($page instanceof FormPage && $page->submitAbility() !== null) {
             $this->ability($resource->declaredClass().'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: $takesRecord);
@@ -1892,7 +1914,7 @@ final class Declarations
      * @param  list<Placement<*>>  $widgets
      * @param  class-string<Model>|null  $model  Whose policy decides where a widget names none.
      */
-    private function widgets(string $at, array $widgets, ?string $model): void
+    private function widgets(string $at, array $widgets, ?string $model, bool $isOfRecord = false): void
     {
         $placed = [];
         foreach ($widgets as $widget) {
@@ -1922,7 +1944,7 @@ final class Declarations
                 $this->problems[] = "{$onIt} shows the table of ".$nested::class.', whose records have their pages under a parent record. Show another resource\'s.';
             }
             if ($widget->ability !== null) {
-                $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ! in_array(HeaderPage::Index, $widget->pages, true));
+                $this->ability($onIt, $widget->abilityModel ?? $model, $widget->ability, takesRecord: $widget->abilityModel === null && $model !== null && ($isOfRecord || ! in_array(HeaderPage::Index, $widget->pages, true)));
             }
         }
     }

@@ -86,7 +86,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel): Response
+    public function show(Request $request, WidgetProps $widgets, RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -132,8 +132,7 @@ final readonly class PageController
             'formActions' => $formActions,
             'isProfile' => $isProfile,
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
-            'headerWidgets' => [],
-            'footerWidgets' => [],
+            ...$widgets->ofPage($request, $page, $this->resource->parentResource(), $this->resource->parentRecord()),
             'entryUrls' => $states->urls,
             ...$files->ofForm($this->resource, NoRecord::holding($held ?? []), $fields, $values),
             ...$header,

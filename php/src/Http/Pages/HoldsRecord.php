@@ -67,6 +67,16 @@ trait HoldsRecord
         return $this->declared->subheading();
     }
 
+    public function headerWidgets(): array
+    {
+        return $this->declared->headerWidgets();
+    }
+
+    public function footerWidgets(): array
+    {
+        return $this->declared->footerWidgets();
+    }
+
     public function maxContentWidth(): ?Width
     {
         return $this->declared->maxContentWidth();

@@ -10,6 +10,7 @@ use Halogen\Action\InputClass;
 use Halogen\Action\Page;
 use Halogen\Broadcasting\LivePages;
 use Halogen\I18n\Timezone;
+use Halogen\Page as FormPage;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -55,6 +56,22 @@ final readonly class WidgetProps
         $on = fn (Placement $placed): bool => in_array($context->page, $placed->pages, true);
         [$header, $above] = $this->of($request, array_filter(self::placed($resource->headerWidgets()), $on), $context, $resource->model());
         [$footer, $below] = $this->of($request, array_filter(self::placed($resource->footerWidgets()), $on), $context, $resource->model());
+
+        return ['headerWidgets' => $header, 'footerWidgets' => $footer, ...$above, ...$below];
+    }
+
+    /**
+     * Those of a page of the host's, or of a page of the resource's record.
+     *
+     * @param  FormPage<Input>  $page
+     * @param  \Halogen\Resource<*>|null  $resource
+     * @return array<string, mixed>
+     */
+    public function ofPage(Request $request, FormPage $page, ?Resource $resource, ?Model $record): array
+    {
+        $context = new Context(subject: $record, resource: $resource);
+        [$header, $above] = $this->of($request, self::placed($page->headerWidgets()), $context);
+        [$footer, $below] = $this->of($request, self::placed($page->footerWidgets()), $context);
 
         return ['headerWidgets' => $header, 'footerWidgets' => $footer, ...$above, ...$below];
     }
