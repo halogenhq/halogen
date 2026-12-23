@@ -134,6 +134,8 @@ Each account page is one method on the panel. Add the ones your team needs:
 - [Registration](registration.md) lets colleagues create their own account and verify their email address.
 - [Password Reset](password-reset.md) emails a link to someone who forgot their password.
 - [Profile](profile.md) lets users edit their details, change their password and delete their account.
+- [Social Login](social-login.md) adds buttons for GitHub, Google and other providers.
+- [Impersonation](impersonation.md) shows a support member the panel as a colleague sees it.
 
 Without a registration page, you create each account with the [`make:halogen-user` command](../getting-started/installation.md#creating-a-user) or in your own code.
 :::

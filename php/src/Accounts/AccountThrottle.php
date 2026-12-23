@@ -34,11 +34,11 @@ final readonly class AccountThrottle
      *
      * @throws ValidationException
      */
-    public function attempt(Request $request, string $flow, int $perMinute, bool $isByLogin = false): void
+    public function attempt(Request $request, string $flow, int $perMinute, bool $isByLogin = false, string $field = 'email'): void
     {
-        $login = $isByLogin ? $request->input('email') : null;
+        $login = $isByLogin ? $request->input($field) : null;
         $waits = [$this->hit($flow, self::network($request), $perMinute), is_string($login) ? $this->hit($flow, self::login($login), $perMinute) : null];
-        self::refuse('email', max($waits));
+        self::refuse($field, max($waits));
     }
 
     /** @return ?int The seconds to wait, over the limit. */

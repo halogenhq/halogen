@@ -9,6 +9,7 @@ use Halogen\Action\InputClass;
 use Halogen\Form\Field;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceAccess;
+use Halogen\PanelDefinition;
 use Halogen\Schema\Form as Schema;
 use Illuminate\Contracts\Container\Container;
 use LogicException;
@@ -21,7 +22,7 @@ use SensitiveParameter;
  */
 final readonly class AccountForm
 {
-    public function __construct(private Container $container, private RecordForm $form, private ResourceAccess $access) {}
+    public function __construct(private Container $container, private RecordForm $form, private ResourceAccess $access, private PanelDefinition $panel) {}
 
     /**
      * @template TPage of AccountPage<*>
@@ -57,7 +58,9 @@ final readonly class AccountForm
         $resource = self::resource($page);
         $fields = array_values(array_filter($this->form->fields($resource, null), fn (Field $field): bool => ! array_key_exists($field->name(), $checked)));
 
-        return InputClass::make($page->data(), [...$this->form->input($resource, $fields, $sent), ...$checked]);
+        $values = [...$this->form->input($resource, $fields, $sent), ...$checked];
+
+        return InputClass::make($page->data(), $page instanceof Login ? [...$values, 'login' => $values[$this->panel->accounts->loginField] ?? null] : $values);
     }
 
     /** @param AccountPage<*> $page */

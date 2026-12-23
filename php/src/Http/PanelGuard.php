@@ -43,7 +43,7 @@ final readonly class PanelGuard
     /** The user whose password it is, whom nothing logs in yet. One whom the panel refuses fails as a wrong password does. */
     public function check(string $login, #[SensitiveParameter] string $password, bool $isRemembered): ?Authenticatable
     {
-        return $this->attempt(['email' => $login, 'password' => $password], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user): ?Authenticatable {
+        return $this->attempt([$this->panel->accounts->loginField => $login, 'password' => $password], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user): ?Authenticatable {
             $user = $users->retrieveByCredentials($credentials);
             if ($user === null || ! $users->validateCredentials($user, $credentials) || ! $this->admits($user)) {
                 return null;
@@ -57,8 +57,8 @@ final readonly class PanelGuard
         });
     }
 
-    /** @param Closure(UserProvider): ?Authenticatable $find The user whose passkey answered. */
-    public function checkPasskey(Closure $find, bool $isRemembered): ?Authenticatable
+    /** @param Closure(UserProvider): ?Authenticatable $find The user whose passkey answered, or whose account elsewhere did. */
+    public function checkFound(Closure $find, bool $isRemembered): ?Authenticatable
     {
         return $this->attempt([], $isRemembered, function (UserProvider $users, array $credentials, ?Authenticatable &$user) use ($find): ?Authenticatable {
             $user = $find($users);

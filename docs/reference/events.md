@@ -370,10 +370,17 @@ These events cover changes to a user's own account. Each holds the panel, the us
 |---|---|
 | `PasswordUpdated` | A user changes their password on their profile. |
 | `PasswordConfirmed` | A user confirms their password before a protected step. |
-| `PasswordConfirmationFailed` | The password they gave was wrong. It is logged as a warning. |
+| `PasswordConfirmationFailed` | The password they gave was wrong. |
+| `EmailChangeRequested` | A user asks to change their email address. |
+| `EmailChanged` | The user confirms the address. |
+| `EmailChangeReverted` | The user cancels the change or takes it back. |
+| `ImpersonationStarted` | An admin starts to act as a colleague, whose ID is in `impersonated`. |
+| `ImpersonationStopped` | The admin goes back to their own account. It has no `ip`. |
 | `AccountDeleted` | A user deletes their own account. |
 
-A new address or name on the profile sends `PageSaved`, since the profile is a page with a form.
+`PasswordConfirmationFailed`, `EmailChangeReverted` and `ImpersonationStarted` are logged as warnings.
+
+Saving the profile sends `PageSaved`, since the profile is a page with a form.
 ::::
 
 ### Token and AI app events
