@@ -257,7 +257,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. The select's page says that Debian's and Ubuntu's PHP need `tzdata-legacy` for a time zone's former name. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
 | T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | done but for what the notes leave to other tasks |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | done but for what the notes leave to other tasks |
-| T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
+| T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** See the notes below. | `php/src/Form/**` (the layouts), `src/I18n/**` | done but for what the notes leave to other tasks |
 | T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
 | T78.13 | **Actions (P8),** with `make:halogen-action`. | `php/src/Action/**` | todo |
 | T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | todo |
@@ -347,7 +347,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
 - **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
 - **`Cache-Control`:** Symfony adds a scope, so a revalidated file goes out as `no-cache, public`. The cases in `conformance/http/assets` accept it under `php`.
-- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the host's translations and the user's locale (T78.11), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
+- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
 
 **T78.5 notes**
 - **Done:** the login, the logout, the panel's access, the dashboard's empty page, a resource's index, create, store, show, edit, update and destroy, and the test kit's `HalogenPage`, `HttpCases` and `assertPanelBoots()`. `php/tests/Http` covers them on SQLite, with two cases of `conformance/http/authentication`. The Forge runs the rest (T78.7).
@@ -397,7 +397,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The runner** reads `conformance/http` with its known-missing list for PHP, in which every case starts with P78.
 - **Reverb, queues and mail** use Laravel's fakes in the tests, as `Halogen\Testing` wraps them.
 - **Done:** the application, its policies and its seed, the panel with nine resources on T78.5's and T78.6's builders, and the runner. 43 of the 285 cases pass. `tests/known-missing.json` names the task of each other one.
-- **Left for the tasks that own the builders:** the panel's time zone, without which a list shows a time in UTC while a meetup's form picks it in Hanoi's (T78.11); the counts of related records, a default sort on several columns, tabs and cells that write (T78.14); and the navigation's icon, group and order (T78.19).
+- **Left for the tasks that own the builders:** the counts of related records, a default sort on several columns, tabs and cells that write (T78.14); and the navigation's icon, group and order (T78.19).
 - **`walks/posts` waits for T78.14.** It finds a post by its ID on the first page, which the default sort by stage and then date brings there.
 - **A meetup's stream key is encrypted,** since the boot check refuses a `password()` that the database would hold as typed.
 - **Left out of the schema until the task that reads them:** the second factors, passkeys and GitHub's address (T78.35, T78.37), the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys. The photos' and slides' files come with uploads (T78.17), and the seed holds their paths.
@@ -438,9 +438,26 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A value that no column holds** is `$user->input('name')`, which a hook reads and the write leaves out.
 - **Laravel's `TrimStrings` and `ConvertEmptyStringsToNull`** are global. The routes that take a form skip the first, since a field trims for itself unless it has `withoutTrim()`.
 - **Not in PHP:** `after_state_hydrated`, since `formatStateUsing()` reads the same JSON value, and a setter that makes a field live without a closure to run.
-- **Parity.** `live-fields` leaves PHP's known-missing list. The suite compares `field-presentation`'s and `conditions`' cases that PHP builds. The rest waits for entries, Callout and Markdown texts.
+- **Parity.** `live-fields` leaves PHP's known-missing list. The suite compares `field-presentation`'s and `conditions`' cases that PHP builds. T78.11 builds the rest.
 - **In The Forge:** each rule that the magazine asks for, and T78.9's fields, on the nine resources. The current password belongs to the profile (T78.22).
-- **Left for their tasks:** the messages in the staff member's language, a panel's defaults for its forms and Markdown in hints and helper texts (T78.11); the live validation of actions (T78.13); `distinct()` and the live fields of an item (T78.18); a locked form and a resource's own rules across fields (T78.19).
+- **Left for their tasks:** the live validation of actions (T78.13); `distinct()` and the live fields of an item (T78.18); a locked form and a resource's own rules across fields (T78.19).
+
+**T78.11 notes**
+- **Done, layouts:** `Section`, `Fieldset`, `Grid`, `Group`, `Flex`, `FusedGroup`, `Tabs`, `Wizard`, `Callout`, `EmptyState`, `Text`, `Icon`, `Image` and `UnorderedList`, a form's width and table of contents, and Markdown in hints and helper texts.
+- **Done, languages and zones:** `locale()`, `localeUsing()`, `translations()`, `timezone()`, `timezoneUsing()`, `TextColumn::timezone()` and `formDefaults()`.
+- **A field takes on the conditions of the layouts that hold it** when the form is built. Validation, states, live fields, option forms and writes therefore treat it as they would outside. A hidden tab's fields are neither validated nor written.
+- **A layout whose fields are all hidden from the user** isn't sent. One declared empty is.
+- **The boot check** walks layouts. It also refuses two fields that write one column on the same page, conditions that wait for each other, and two tabs with one key.
+- **A wizard's step** is validated by Precognition with the names of its fields. `afterValidation()` runs when the names are exactly the step's, and its changes answer as a form's state does.
+- **Validation messages** come through a translator of the panel's, given to Laravel's validator alone. The application's own translator and `lang` files are untouched.
+- **A column's name in a language** is `validation.attributes.{column}` of the panel's messages, for its label and its errors. A host's own words stay in `__()`.
+- **A morph select** refuses a type that it doesn't offer once, on the type, as Rust and Go do.
+- **HTML in Markdown** is dropped, where Rust and Go keep what their sanitizer allows. PHP's sanitizer comes with rich text (T78.18).
+- **Markdown** renders with `league/commonmark`, which Laravel requires too.
+- **Parity.** `conditions` and `field-presentation` leave PHP's known-missing list. `form-layouts` stays for its entry, and `layout-options` for its actions. The suite compares their other cases.
+- **In The Forge:** six forms take their layouts. The panel is in Hanoi's zone and in the language of the staff member, or of a guest's browser. Meetups and issues show Hanoi time in the list as in the form, whoever reads them.
+- **The Forge's copies.** CI copies its Vietnamese words and its panel messages from the Rust Forge. The messages go to `resources/messages`, since Laravel reads `resources/lang` in place of `lang` where it exists.
+- **Left for their tasks:** actions in a section's header and a callout's footer (T78.13); an entry and a host's component inside a form (T78.19); the Sections step of an issue (T78.18); the current password and a section that an ability hides, on the profile (T78.22); the user menu's languages, translated fields and how each language writes amounts (T78.39).
 
 **T78.22 notes**
 - **Accounts** run on Laravel PHP's guards, password broker and `MustVerifyEmail`, with `pragmarx/google2fa` and `web-auth/webauthn-lib` where the account pages need them. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
