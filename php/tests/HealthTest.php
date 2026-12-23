@@ -6,6 +6,7 @@ namespace Halogen\Health\Tests;
 
 use Halogen\Health\HealthChecks;
 use Halogen\Health\HealthSummary;
+use Halogen\Health\RunHealthChecks;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Testing\TestResponse;
@@ -36,7 +37,7 @@ final class HealthTest extends TestCase
 
         $this->panel()->get('health')
             ->assertWidgetVisible(HealthChecks::class)
-            ->assertProp('actionStates.run-health-checks', [])
+            ->assertPageActionEnabled(RunHealthChecks::class)
             ->assertProp('table.records.total', 0);
         $this->assertSame([], $this->cards());
         $this->assertSame('No results yet', $this->panel()->widgetData(HealthChecks::class, 'health')['emptyState']['heading']);
@@ -185,7 +186,7 @@ final class HealthTest extends TestCase
         $this->registerChecks();
         $this->actingAs(Member::who(sees: true, runs: false));
 
-        $this->panel()->get('health')->assertWidgetVisible(HealthChecks::class)->assertMissingProp('actionStates.run-health-checks');
+        $this->panel()->get('health')->assertWidgetVisible(HealthChecks::class)->assertPageActionHidden(RunHealthChecks::class);
         $this->runChecks()->assertForbidden();
 
         $this->assertSame(0, HealthCheckResultHistoryItem::query()->count());

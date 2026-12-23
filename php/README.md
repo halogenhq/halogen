@@ -43,7 +43,7 @@ return Panel::make('admin')
     ->plugins([Health::make()->navigationGroup('Administration')]);
 ```
 
-The panel needs a home dashboard, where the plugin's card shows.
+The plugin's card shows on the panel's home dashboard. A panel without one has the page alone.
 
 ## Schedule the checks
 

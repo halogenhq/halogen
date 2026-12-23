@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: halogenhq/halogen
-          ref: 1ee58710b2536d6806eae67de62b9edaa51f9cf6
+          ref: 82b6e5e25d7ee25e87d9530c48f30e006f5d2a5e
           path: .halogen
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -117,7 +117,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: halogenhq/halogen
-          ref: 1ee58710b2536d6806eae67de62b9edaa51f9cf6
+          ref: 82b6e5e25d7ee25e87d9530c48f30e006f5d2a5e
           path: .halogen
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
