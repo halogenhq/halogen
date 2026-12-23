@@ -65,6 +65,51 @@ final class InputClass
     }
 
     /**
+     * The input that stored values fill, or null where one of them isn't of its parameter's type.
+     *
+     * @template TInput of Input
+     *
+     * @param  class-string<TInput>  $input
+     * @param  array<array-key, mixed>  $values
+     * @return TInput|null
+     */
+    public static function decode(string $input, array $values): ?Input
+    {
+        $arguments = [];
+        foreach (self::parameters($input) as $name => $parameter) {
+            $value = $values[$name] ?? null;
+            $type = self::typeOf($parameter);
+            if ($value === null) {
+                if (! $parameter->isDefaultValueAvailable() && ! $parameter->allowsNull()) {
+                    return null;
+                }
+                $arguments[$name] = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+
+                continue;
+            }
+            $isOfType = match (true) {
+                $type === null, $type === 'mixed' => true,
+                is_a($type, DateTimeInterface::class, true) => is_string($value) && strtotime($value) !== false,
+                is_a($type, BackedEnum::class, true) => is_scalar($value) && array_any($type::cases(), fn (BackedEnum $case): bool => $case->value === $value),
+                default => match ($type) {
+                    'int' => is_int($value),
+                    'float' => is_int($value) || is_float($value),
+                    'bool' => is_bool($value),
+                    'string' => is_string($value),
+                    'array' => is_array($value),
+                    default => false,
+                },
+            };
+            if (! $isOfType) {
+                return null;
+            }
+            $arguments[$name] = self::cast($value, $type);
+        }
+
+        return new $input(...$arguments);
+    }
+
+    /**
      * What a modal starts from, by field.
      *
      * @return array<string, mixed>
