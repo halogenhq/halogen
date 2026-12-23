@@ -46,7 +46,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ActionSchema
 {
-    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions) {}
+    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions, private RecordForm $form) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -76,9 +76,9 @@ final readonly class ActionSchema
      */
     public function editForm(Resource $resource, array $fields, Model $record): ShownForm
     {
-        $reason = $resource->formLocked($record);
-
-        return $reason === null ? $this->form($resource, $fields, $record) : $this->access->form($resource, $fields, $record, lockReason: $reason);
+        return $this->form->isLocked($resource, $record)
+            ? $this->access->form($resource, $fields, $record, isLocked: true, lockReason: $resource->formLocked($record))
+            : $this->form($resource, $fields, $record);
     }
 
     /**
@@ -211,7 +211,7 @@ final readonly class ActionSchema
             $shown instanceof ImpersonateAction => [Icon::VenetianMask, false, false],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
             $bound->name === 'create' => [Icon::Plus, false, false],
-            $shown instanceof TransferAction => [$bound->name === 'export' ? Icon::Download : Icon::Upload, false, false],
+            $shown instanceof TransferAction => [null, false, false],
             $shown instanceof LinkAction => [Icon::Link, false, false],
             $bound->name === 'detach', $bound->name === 'dissociate' => [Icon::LinkOff, true, true],
             default => [Icon::Eye, false, false],
@@ -251,7 +251,7 @@ final readonly class ActionSchema
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
             requiresPasswordConfirmation: $own?->isPasswordConfirmed ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
-            resourceAction: ! $shown instanceof BuiltinAction && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
+            resourceAction: (! $shown instanceof BuiltinAction || $shown instanceof TransferAction) && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,
             selectedRecordsField: $bound->selectedField() ?? Absent::Property,
             size: $shown->size ?? Absent::Property,

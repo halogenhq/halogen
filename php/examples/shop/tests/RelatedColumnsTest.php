@@ -3,11 +3,24 @@
 declare(strict_types=1);
 
 use App\Admin\TagResource;
+use App\Models\Product;
+use Docs\Tables\DailyViews;
 use Docs\Tables\ProductResource;
 use Docs\Tables\ProductTags;
 use Halogen\Declarations;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 
 it('declares a column of the row that links a tag to a product', function () {
     app(Declarations::class)->checkWithSchema([new ProductResource, new TagResource]);
     expect((new ProductResource)->relationManagers())->toBe([ProductTags::class]);
+});
+
+it('asks once for the numbers of a page of products', function () {
+    Http::fake(['api.analytics.example/daily-views' => Http::response([1 => [3, 5, 4]])]);
+    $products = Product::query()->whereKey([1, 2])->get();
+
+    expect(DailyViews::of($products))->toBe([1 => [3, 5, 4]]);
+    Http::assertSentCount(1);
+    Http::assertSent(fn (Request $request): bool => $request->data() === ['products' => $products->modelKeys()]);
 });

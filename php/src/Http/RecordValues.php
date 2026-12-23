@@ -27,7 +27,9 @@ use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\TextColumn;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
@@ -54,7 +56,7 @@ final readonly class RecordValues
         $sources = $descriptions = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            if (! array_key_exists($column->name(), $loaded) && ! ($column instanceof TextColumn && $column->isLazy)) {
+            if (! array_key_exists($column->name(), $loaded) && ! $column->isLazy) {
                 $sources[$column->name()] = $column->column;
             }
             $descriptions[] = $column->description?->name();
@@ -70,6 +72,14 @@ final readonly class RecordValues
             }
         }
 
+        $maximums = [];
+        foreach ($columns as $column) {
+            if ($column instanceof ProgressColumn) {
+                $source = $column->maximum;
+                $maximums[$column->name()] = $column->maximumOf($record, $source instanceof ModelColumn ? $this->attributes($record, [$source->name()]) : []);
+            }
+        }
+
         // The list's images are files of its records, so each row's policy says who sees them.
         foreach ($columns as $column) {
             if ($column instanceof ImageColumn) {
@@ -77,19 +87,19 @@ final readonly class RecordValues
             }
         }
 
-        return $this->record($resource, $record, $values, $cells, $color);
+        return $this->record($resource, $record, $values, $cells, $color, array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null));
     }
 
     /**
      * What the sources hold of the record, by the name that each goes by, after its own attributes of the names.
      *
-     * @param  array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed>  $sources
+     * @param  array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend>  $sources
      * @param  list<string>  $names
      * @return array<string, mixed>
      */
     public function read(Model $record, array $sources, array $names = []): array
     {
-        $own = array_filter($sources, fn (ModelColumn|RelatedColumn|Aggregate|Computed $source): bool => $source instanceof ModelColumn && ! ManagedResource::isOfJoinRow($source));
+        $own = array_filter($sources, fn (ModelColumn|RelatedColumn|Aggregate|Computed|RelatedTrend $source): bool => $source instanceof ModelColumn && ! ManagedResource::isOfJoinRow($source));
         $values = $this->attributes($record, [...array_keys($own), ...$names]);
         foreach (array_diff_key($sources, $own) as $name => $source) {
             $values[$name] = $source instanceof ModelColumn ? $this->ofJoinRow($record, $source->name()) : $this->of($record, $source);
@@ -184,15 +194,16 @@ final readonly class RecordValues
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<mixed>  $values
      * @param  array<string, CellState>  $cells
+     * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $maximums = []): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
         $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), color: $color ?? Absent::Property);
+        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), maxValues: $maximums === [] ? Absent::Property : new Map($maximums), color: $color ?? Absent::Property);
     }
 
     /**
@@ -280,12 +291,14 @@ final readonly class RecordValues
         return $values;
     }
 
-    /** @param RelatedColumn<*, mixed>|Aggregate|Computed $source */
-    public function of(Model $record, RelatedColumn|Aggregate|Computed $source): mixed
+    /** @param RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend $source */
+    public function of(Model $record, RelatedColumn|Aggregate|Computed|RelatedTrend $source): mixed
     {
         return match (true) {
             $source instanceof RelatedColumn => $this->related($record, $source),
             $source instanceof Aggregate => $source->read($record),
+            // What `RelatedTrends` loaded.
+            $source instanceof RelatedTrend => $record->getAttribute($source->name()),
             default => $this->computed(($source->state)($record)),
         };
     }

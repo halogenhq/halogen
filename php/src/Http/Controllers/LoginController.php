@@ -8,6 +8,7 @@ use Halogen\Accounts\AccountForm;
 use Halogen\Accounts\LoginFlow;
 use Halogen\Accounts\SocialLogin;
 use Halogen\Http\Catalog;
+use Halogen\Http\FirstPaint;
 use Halogen\Http\LoginThrottle;
 use Halogen\Http\PanelGuard;
 use Halogen\Icons\IconDrawings;
@@ -45,9 +46,21 @@ final readonly class LoginController
 
     public function store(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): RedirectResponse
     {
+        try {
+            return $this->login($request, $guard, $throttle, $flow);
+        } catch (ValidationException $refusal) {
+            FirstPaint::keep($request, $this->panel->accounts->loginField);
+
+            throw $refusal;
+        }
+    }
+
+    /** @throws ValidationException */
+    private function login(Request $request, PanelGuard $guard, LoginThrottle $throttle, LoginFlow $flow): RedirectResponse
+    {
         $catalog = Catalog::current();
         $page = $this->form->page($this->panel->accounts->login);
-        $data = $this->form->data($page, $request->request->all());
+        $data = $this->form->data($page, FirstPaint::sent($request));
         $wait = $throttle->attempt($request, $data->login);
         if ($wait !== null) {
             event(new Lockout($request));

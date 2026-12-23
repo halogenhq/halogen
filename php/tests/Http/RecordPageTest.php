@@ -34,6 +34,7 @@ it('shows what the page reads of the record, among the record\'s pages', functio
 
     $props = wire(propsOf(get("{$page}/outline"), 'PagesShowProps'));
     expect(data_get($props, 'record.title'))->toBe('RUST')->and($props['page'])->not->toHaveKey('submit');
+    expect(data_get($props, 'headerWidgets.*.name'))->toBe(['course-figures'])->and(data_get($props, 'widget:course-figures.stats.0.value'))->toBe(4);
     patchJson("{$page}/outline", ['title' => 'Changed'])->assertNotFound();
 });
 
@@ -55,7 +56,7 @@ it('opens to those whom the record\'s view and the page\'s ability allow', funct
     get("{$path}/invite")->assertForbidden();
     patchJson("{$path}/invite", ['title' => 'Mine'])->assertForbidden();
     expect(data_get(wire(propsOf(get($path), 'ResourcesViewProps')), 'subNavigation.*.label'))->not->toContain('Invite')->toContain('Outline');
-    get("{$path}/outline")->assertOk();
+    expect(get("{$path}/outline")->assertOk()->inertiaProps('headerWidgets'))->toBe([]);
 
     $secret = course($forge, 'Secret', ['secret' => true]);
     get("/academy/forge/courses/{$secret->id}/outline")->assertForbidden();

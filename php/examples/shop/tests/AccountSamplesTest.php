@@ -7,6 +7,7 @@ use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\CarbonInterval;
 use Docs\Policies\OrderPolicy;
 use Docs\Testing\OrderResource;
 use Docs\Users\Factors;
@@ -94,6 +95,13 @@ it('logs in from the networks of the shop alone', function () {
 
     postJson('/admin/login', $input)->assertJsonValidationErrors(['email' => 'Log in from the office or the warehouse.']);
     withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])->post('/admin/login', $input)->assertRedirect('/admin');
+});
+
+it('takes as long to refuse an unknown address', function () {
+    ServesPanel::serve(Snippets::timebox());
+
+    post('/admin/login', ['email' => 'nobody@example.com', 'password' => 'password'])->assertSessionHasErrors('email');
+    Sleep::assertSlept(fn (CarbonInterval $slept): bool => $slept->totalMilliseconds > 500 && $slept->totalMilliseconds <= 800);
 });
 
 it('asks whose account it is', function () {

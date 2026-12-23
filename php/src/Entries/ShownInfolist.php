@@ -24,15 +24,16 @@ final readonly class ShownInfolist extends ShownForm
      * @param  Model|null  $record  Null shows what a record would decide on.
      * @param  Closure(string): bool  $allows
      * @param  Closure(list<Item|class-string<Action<*, *>>>): list<EntryAction>  $recordActions
+     * @param  bool  $leavesOutLazy  Whether the sections that load on their own stay out.
      */
-    public function __construct(private ?Model $record, Closure $allows, private Closure $recordActions)
+    public function __construct(private ?Model $record, Closure $allows, private Closure $recordActions, private bool $leavesOutLazy = false)
     {
         parent::__construct([], $allows);
     }
 
     public function shows(Shown $shown): bool
     {
-        return parent::shows($shown) && ($this->record === null || array_all($shown->conditions, fn (Closure $condition): bool => $condition($this->record) === true));
+        return ! ($this->leavesOutLazy && $shown->lazy !== null) && parent::shows($shown) && ($this->record === null || array_all($shown->conditions, fn (Closure $condition): bool => $condition($this->record) === true));
     }
 
     public function headerActions(array $actions): array|Absent

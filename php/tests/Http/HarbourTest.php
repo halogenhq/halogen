@@ -199,7 +199,7 @@ describe('a social login', function () {
     it('says the same of nobody and of a user whom the panel refuses, after the same time', function () {
         Event::fake([Failed::class, AuthorizationDenied::class]);
         partialMock(Timebox::class, function (MockInterface $timebox): void {
-            $timebox->shouldReceive('call')->times(2)->with(Mockery::type(Closure::class), 500_000)->passthru();
+            $timebox->shouldReceive('call')->times(2)->with(Mockery::type(Closure::class), 600_000)->passthru();
             $timebox->shouldNotReceive('returnEarly');
         });
         Sailor::join(with: ['role' => 'barred']);
@@ -570,4 +570,15 @@ describe('an impersonation', function () {
         expect($write($kim, 'Kimberley'))->toBe(303)
             ->and(ActivityLogEntry::query()->where('event', 'updated')->orderBy('id')->pluck('user_id')->all())->toBe([(string) $ada->id, (string) $bob->id, (string) $ada->id]);
     });
+});
+
+it('smoke tests a resource past the second factor', function () {
+    /** @var HarbourTestCase $this */
+    $ada = Sailor::join(with: ['app_authentication_secret' => SAILOR_SECRET]);
+    Gate::before(fn (): bool => true);
+    // The form asks for the name alone.
+    Sailor::creating(fn (Sailor $sailor) => $sailor->forceFill(['email' => "{$sailor->name}@example.com", 'password' => 'secret-password']));
+
+    $this->panel('harbour')->resource(SailorResource::class)->assertWorks($ada, fn (): Sailor => Sailor::join('bob'));
+    expect(Sailor::query()->pluck('name')->all())->toBe(['ada', 'bob']);
 });

@@ -25,8 +25,10 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Interval;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\IconColumn;
+use Halogen\Table\SparklineColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Query\Builder;
@@ -110,6 +112,7 @@ final class CategoryResource extends Resource
             TextColumn::make($category->slug),
             ColorColumn::make($category->color)->label(__('Accent'))->copyable(),
             TextColumn::count($category->posts)->label(__('Posts'))->sortable(),
+            SparklineColumn::trend($category->posts->published_at)->per(Interval::Week)->last(12)->label(__('Posts per week')),
         ])->defaultSort($category->position)->clientSide()->reorderable($category->position)->recordActions([ActionGroup::make([
             ViewAction::make()->inModal(),
             UrlAction::make('Comments')

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Closure;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Imports\CsvRows;
 use Halogen\RecordFormPage;
 use Halogen\RecordPage;
 use Halogen\RelationManager;
@@ -17,7 +19,9 @@ use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Table\Lens;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
@@ -218,6 +222,91 @@ final class ResourceTester
         return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::key($owner)));
     }
 
+    /**
+     * The file that the export dialog leads to, of what the list's search, filters, sort and tab match.
+     *
+     * @param  list<Column<*, mixed>|RelatedColumn<*, mixed>|string>  $columns  Those that the dialog starts with, unless given.
+     * @param  array<Model|int|string>  $records  The ticked records, or none for all.
+     * @param  array<Model|int|string>  $except  Those that the user unticked.
+     * @param  array<string, mixed>  $options  What the user chooses in the dialog's own fields.
+     * @return TestResponse<Response>
+     */
+    public function export(array $columns = [], array $records = [], array $except = [], ?string $format = null, array $options = []): TestResponse
+    {
+        $answer = $this->panel->write('POST', $this->path($this->prefixed('exports')), [
+            'query' => http_build_query($this->query),
+            ...($columns === [] ? [] : ['columns' => array_map(WireNames::column(...), $columns)]),
+            ...($records === [] ? [] : ['keys' => WireNames::keys($records)]),
+            'except' => WireNames::keys($except),
+            'format' => $format,
+            'options' => $options,
+        ], $this->list());
+        $file = $answer->headers->get('X-Inertia-Location');
+
+        return $file === null ? $answer : $this->panel->visit($file);
+    }
+
+    /**
+     * The rows of the CSV file that the export writes, the header first.
+     *
+     * @param  list<Column<*, mixed>|RelatedColumn<*, mixed>|string>  $columns
+     * @param  array<Model|int|string>  $records
+     * @param  array<Model|int|string>  $except
+     * @param  array<string, mixed>  $options
+     * @return list<list<string>>
+     */
+    public function exportRows(array $columns = [], array $records = [], array $except = [], array $options = []): array
+    {
+        $file = $this->export($columns, $records, $except, 'csv', $options)->assertOk()->assertDownload();
+
+        return iterator_to_array(CsvRows::of($file->streamedContent(), 0, PHP_INT_MAX), false);
+    }
+
+    /**
+     * Uploads a file to the import, whose rows the queue writes.
+     *
+     * @param  string  $contents  Those of a CSV file or a workbook.
+     * @param  array<string, string>  $mapping  The header that each of the import's columns reads. A column reads that of its own name or label unless given.
+     * @param  array<string, mixed>  $options  What the user chooses in the dialog's own fields.
+     */
+    public function import(string $contents, array $mapping = [], array $options = []): PanelResponse
+    {
+        return $this->panel->write('POST', $this->path($this->prefixed('imports')), [
+            'file' => UploadedFile::fake()->createWithContent('import', $contents),
+            ...($mapping === [] ? [] : ['mapping' => $mapping]),
+            ...($options === [] ? [] : ['options' => json_encode($options, JSON_THROW_ON_ERROR)]),
+        ], $this->list());
+    }
+
+    /**
+     * Opens the list with each sort, filter and tab, then its pages, saves a record that the factory makes, deletes it and
+     * creates it again, as a user whom the policy allows all of it. Each of the refused users is denied something, and gets
+     * nothing of that done.
+     *
+     * @param  Closure(): Model  $factory  Creates a record of the resource, under the parent record of a nested one.
+     * @param  list<Authenticatable>  $refusing
+     */
+    public function assertWorks(Authenticatable $user, Closure $factory, array $refusing = []): void
+    {
+        (new SmokeTest($this, $this->panel, $this->resource))->run($user, $factory, $refusing);
+    }
+
+    /**
+     * Compares the form and the table that the user sees with those in `tests/snapshots`, as `posts.admin.json` for the
+     * name `admin`. A file that is missing or differs is written, and the assertion fails, so that the change is reviewed.
+     */
+    public function assertSchemaSnapshot(string $name): void
+    {
+        SchemaSnapshot::assert($this->resource, $this->index(), $name);
+    }
+
+    private function prefixed(string $path): string
+    {
+        $lens = $this->resource->lens();
+
+        return $lens === null ? $path : "lenses/{$lens->name}/{$path}";
+    }
+
     /** @return TestResponse<Response> The newest messages of the record's discussion. */
     public function discussion(Model|int|string $record): TestResponse
     {
@@ -288,9 +377,7 @@ final class ResourceTester
 
     private function list(string $path = ''): string
     {
-        $lens = $this->resource->lens() === null ? '' : "lenses/{$this->resource->lens()->name}".($path === '' ? '' : '/');
-
-        return $this->path($lens.$path).($this->query === [] ? '' : '?'.http_build_query($this->query));
+        return $this->path(rtrim($this->prefixed($path), '/')).($this->query === [] ? '' : '?'.http_build_query($this->query));
     }
 
     private function path(string $path = ''): string

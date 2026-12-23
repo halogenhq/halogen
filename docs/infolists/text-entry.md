@@ -492,21 +492,25 @@ Pass a pointer to the relationship and the name of the column. Halogen checks th
 
 ### Peeking at the related record
 
-While your team looks at an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the page:
+While your team looks at an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`]:php[`peek`] method shows more of the related record in a small card, so nobody has to leave the page:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek]{meta='title="src/admin/resources/orders.rs" preview="A card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/peek]{meta='title="app/Admin/OrderResource.php"'}
+
 The name has a dotted line below it. The card opens when someone rests the pointer on the name, focuses it or presses it. If the entry also has a link or a tooltip, a button beside the name opens the card.
 
 The card shows the infolist of the customer's own resource, without its actions and the sections that [load later](entries.md#loading-a-section-later). Someone who may not view the customer sees the name alone.
 
-To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
+To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`]:php[`peekUsing`] method. They appear in the order you name them:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/peek-with]{meta='title="src/admin/resources/orders.rs" preview="The same card with the email and phone of the customer alone."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/peek-with]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/peek-with]{meta='title="app/Admin/OrderResource.php"'}
 
 Each value must be an entry of the customer's infolist, and it keeps the label and the format it has there. You may also choose a related, calculated or counted value, as with the [peek of a column](../tables/relationship-columns.md#peeking-at-the-related-record).
 
@@ -602,7 +606,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Blocks in HTML | `custom_block` | `CustomBlock` | `customBlocks` | Show a rich editor's custom blocks. |
 | Translation | `translatable` | `Translatable` | | Follow the content language. |
 | Related field | `TextEntry::relationship` | `NewRelationshipTextEntry` | `TextEntry::relationship` | Read a field from related records. |
-| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | | Show more of the related record in a card. |
+| Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
 | Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | Count, add up, average or check related records. |
 | Calculation | `TextEntry::computed` | `NewComputedTextEntry` | `TextEntry::computed` | Work out a value from the record. |
 | Loading | `TextEntry::loaded`, `TextEntry::related` | `NewLoadedTextEntry`, `NewRelatedTextEntry` | | Load a value by key or from a plugin's table. |

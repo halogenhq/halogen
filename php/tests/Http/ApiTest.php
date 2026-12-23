@@ -9,11 +9,16 @@ use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\SparklineEntry;
+use Halogen\Entries\TextEntry;
 use Halogen\Events\AuthorizationDenied;
+use Halogen\Form\Form;
 use Halogen\Http\Answers;
 use Halogen\Schema\AiScope;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\SparklineColumn;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -25,6 +30,7 @@ use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\MoveSelected;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\Series;
@@ -32,6 +38,7 @@ use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Wire\CommentLine;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
+use Halogen\Tests\Fixtures\Wire\WiredIssueResource;
 use Halogen\Tests\WireTestCase;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +46,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
 
+use function Halogen\Form\field;
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\call;
 use function Pest\Laravel\flushSession;
@@ -552,4 +560,43 @@ it('tells no record from no selection', function () {
         ->and(refusedAction($token, 'move-selected', []))->toBe('This action runs on records, and the call names none.')
         ->and(refusedAction($token, 'move', []))->toBe('This action runs on one record: name its key alone.')
         ->and(refusedAction($token, 'move-selected', ['selection' => ['keys' => []], 'other' => 1]))->toBe("`other` isn't a field that this takes.");
+});
+
+it('draws a trend for a program beside what the resource withholds, and writes nothing into a locked form', function () {
+    $desk = new Desk;
+    $desk->article->update(['printed_at' => now()]);
+    app()->instance(WiredIssueResource::class, new class extends IssueResource
+    {
+        public function form(Columns $issue): Form
+        {
+            return parent::form($issue)->disabledWhen(field($issue->note)->eq('closed'));
+        }
+
+        public function table(Columns $issue): Table
+        {
+            return Table::make([TextColumn::make($issue->title), SparklineColumn::trend($issue->articles->printed_at)->last(2)]);
+        }
+
+        public function infolist(Columns $issue): Infolist
+        {
+            return Infolist::make([TextEntry::make($issue->title), SparklineEntry::trend($issue->articles->printed_at)->last(2)]);
+        }
+
+        public function api(Columns $issue): ApiAccess
+        {
+            return ApiAccess::read()->update()->withoutFields([$issue->note]);
+        }
+    });
+    $token = WireTestCase::token($desk->ada);
+    $path = '/wire/forge/api/issues';
+    $id = $desk->issue->id;
+
+    WireTestCase::wire($token, 'GET', $path)->assertOk()->assertJsonPath('data.0.articles_trend_printed_at', [0, 1]);
+    WireTestCase::wire($token, 'GET', "{$path}/{$id}")->assertOk()->assertJsonPath('articles_trend_printed_at', [0, 1])->assertJsonMissingPath('note');
+    $document = WireTestCase::wire($token, 'GET', '/wire/forge/api/openapi.json')->assertOk()->getContent();
+    expect($document)->toContain('"articles_trend_printed_at":{"type":["array","null"],"items":{"type":"number"}}');
+
+    $desk->issue->update(['note' => 'closed']);
+    WireTestCase::wire($token, 'PATCH', "{$path}/{$id}", ['title' => 'Reopened'], ['If-Match' => '*'])->assertUnprocessable();
+    expect($desk->issue->refresh()->title)->not->toBe('Reopened');
 });

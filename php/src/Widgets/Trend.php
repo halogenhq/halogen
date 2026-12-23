@@ -147,6 +147,37 @@ final class Trend
             $parts[$key][] = $part;
         }
 
+        return $this->combined($calculation, $starts, $now, $parts);
+    }
+
+    /**
+     * The figures of each owner that has a row, by its key.
+     *
+     * @internal
+     *
+     * @param  string  $owner  The qualified column that holds the key.
+     * @return array<array-key, non-empty-list<int|float>>
+     */
+    public function byOwner(Calculation $calculation, string $owner): array
+    {
+        $now = CarbonImmutable::now(config()->string('app.timezone'));
+        [$starts, $end] = $this->buckets($now);
+        $parts = [];
+
+        foreach ($this->rows($calculation, $starts[0], $end, $owner) as [$key, $part, $of]) {
+            $parts[$of][$key][] = $part;
+        }
+
+        return array_map(fn (array $of): array => array_map(fn (TrendValue $value): int|float => $value->value, $this->combined($calculation, $starts, $now, $of)), $parts);
+    }
+
+    /**
+     * @param  non-empty-list<CarbonImmutable>  $starts
+     * @param  array<string, list<Part>>  $parts  By the key of their bucket.
+     * @return non-empty-list<TrendValue>
+     */
+    private function combined(Calculation $calculation, array $starts, CarbonImmutable $now, array $parts): array
+    {
         $values = [];
 
         foreach ($starts as $at => $start) {
@@ -161,17 +192,19 @@ final class Trend
         return $values;
     }
 
-    /** @return iterable<array{string, Part}> By the key of the bucket that holds them. */
-    private function rows(Calculation $calculation, CarbonImmutable $from, CarbonImmutable $to): iterable
+    /** @return iterable<array{string, Part, array-key}> By the key of the bucket that holds them, with that of their owner. */
+    private function rows(Calculation $calculation, CarbonImmutable $from, CarbonImmutable $to, ?string $owner = null): iterable
     {
-        $rows = $calculation->rows(Moments::between($this->query, $this->date, $from, $to), ['halogen_at' => $this->date->name()]);
-        $buckets = $rows->newQuery()->fromSub($rows->select('halogen_value')->selectRaw(Dialect::bucket($this->query, $this->interval).' as halogen_bucket'), 'halogen_buckets');
+        $groups = $owner === null ? [] : ['halogen_owner'];
+        $rows = $calculation->rows(Moments::between($this->query, $this->date, $from, $to), ['halogen_at' => $this->date->name(), ...($owner === null ? [] : ['halogen_owner' => $owner])]);
+        $buckets = $rows->newQuery()->fromSub($rows->select(['halogen_value', ...$groups])->selectRaw(Dialect::bucket($this->query, $this->interval).' as halogen_bucket'), 'halogen_buckets');
+        $groups[] = 'halogen_bucket';
 
-        foreach ($buckets->select('halogen_bucket')->selectRaw($calculation->sql())->groupBy('halogen_bucket')->get() as $row) {
-            $bucket = $row->halogen_bucket ?? null;
-            assert(is_string($bucket));
+        foreach ($buckets->select($groups)->selectRaw($calculation->sql())->groupBy($groups)->get() as $row) {
+            [$bucket, $of] = [$row->halogen_bucket ?? null, $row->halogen_owner ?? ''];
+            assert(is_string($bucket) && (is_int($of) || is_string($of)));
 
-            yield [$this->interval === Interval::Week ? $this->key($this->start(CarbonImmutable::parse($bucket, $from->getTimezone()))) : $bucket, Calculation::part($row)];
+            yield [$this->interval === Interval::Week ? $this->key($this->start(CarbonImmutable::parse($bucket, $from->getTimezone()))) : $bucket, Calculation::part($row), $of];
         }
     }
 

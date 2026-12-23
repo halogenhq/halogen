@@ -403,6 +403,22 @@ it('tells whoever saves a live post that the readers see it', function () {
     }
 });
 
+it("peeks at a comment's post in its own magazine alone, for those who may view it", function () {
+    $peeks = fn (): Collection => collect((array) get('/admin/forge/comments?tab=all')->assertOk()->inertiaProps('records.data'))->pluck('$cells.post__title.peek')->filter();
+    actingAs(persona(Role::Admin));
+    $url = $peeks()->first();
+    assert(is_string($url));
+    expect(parse_url($url, PHP_URL_PATH))->toMatch('#^/admin/forge/posts/\d+/peek$#');
+    getJson($url)->assertOk()->assertJsonCount(3, 'infolist.components')->assertJsonMissingPath('infolist.components.0.suffixAction');
+    $other = Post::query()->whereRelation('publication', 'slug', '!=', 'forge')->firstOrFail();
+    getJson("/admin/forge/posts/{$other->id}/peek")->assertNotFound();
+
+    Session::flush();
+    actingAs(persona(Role::Contributor));
+    expect($peeks())->toBeEmpty();
+    getJson($url)->assertForbidden();
+});
+
 it('files a section under any other but its own branch', function () {
     actingAs(persona(Role::Editor));
     $category = fn (string $slug): Category => Category::query()->where('publication_id', 1)->where('slug', $slug)->firstOrFail();

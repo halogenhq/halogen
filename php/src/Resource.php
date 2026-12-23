@@ -37,6 +37,7 @@ use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
+use Halogen\Widgets\RelatedTrend;
 use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -609,9 +610,9 @@ abstract class Resource
      *
      * @internal
      *
-     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed  $source
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend  $source
      */
-    final public function withholds(string $name, Column|RelatedColumn|Relation|Aggregate|Computed $source): bool
+    final public function withholds(string $name, Column|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $source): bool
     {
         if ($this->withheld === []) {
             return false;

@@ -25,6 +25,7 @@ use Halogen\Schema\Component;
 use Halogen\Schema\EntryBase;
 use Halogen\Schema\Operation;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 
 /** A value of the record, which nobody edits, in an infolist or in a form. */
 abstract class Entry implements FormComponent
@@ -62,8 +63,8 @@ abstract class Entry implements FormComponent
 
     private bool $opensInNewTab = false;
 
-    /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $column */
-    final protected function __construct(public readonly ModelColumn|RelatedColumn|Relation|Aggregate|Computed $column) {}
+    /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend $column */
+    final protected function __construct(public readonly ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $column) {}
 
     /** @return list<ValueKind> */
     abstract public function accepts(): array;

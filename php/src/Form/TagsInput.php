@@ -189,7 +189,7 @@ final class TagsInput extends Field
         if (! is_array($value)) {
             return $value;
         }
-        $kept = self::filled(array_map(fn (mixed $tag): mixed => is_string($tag) ? $this->trimmed($tag) : $tag, $value));
+        $kept = self::filled(array_map(fn (mixed $tag): mixed => is_string($tag) ? $this->cleaned($tag) : $tag, $value));
 
         return array_is_list($value) ? array_values($kept) : $kept;
     }

@@ -22,6 +22,7 @@ use Halogen\Http\Links;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
 use JsonSerializable;
@@ -162,15 +163,16 @@ final class JsonSchemas
 
     /**
      * @param  class-string<Model>  $model
-     * @param  ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed  $source
+     * @param  ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend  $source
      * @return JsonSchema
      */
-    private static function ofSource(string $model, ModelColumn|RelatedColumn|Relation|Aggregate|Computed $source): array
+    private static function ofSource(string $model, ModelColumn|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $source): array
     {
         return match (true) {
             $source instanceof ModelColumn => self::nullable(self::ofColumn(new $model, $source->name())),
             $source instanceof RelatedColumn => self::nullable(self::ofColumn($source->holder(), $source->name())),
             $source instanceof Aggregate => ['type' => ['number', 'string', 'null']],
+            $source instanceof RelatedTrend => ['type' => ['array', 'null'], 'items' => ['type' => 'number']],
             default => [],
         };
     }

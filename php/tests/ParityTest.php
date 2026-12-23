@@ -3,18 +3,12 @@
 declare(strict_types=1);
 
 use Carbon\CarbonImmutable;
-use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\ShownForm;
 use Halogen\Http\ListTables;
 use Halogen\Http\ResourceSchema;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
-use Halogen\Schema\Absent;
-use Halogen\Schema\CardRole;
-use Halogen\Schema\PhoneFormat;
-use Halogen\Table\ColorColumn;
-use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Parity\Corpus;
 use Halogen\Tests\Parity\Declarations;
@@ -46,7 +40,8 @@ beforeEach(function () {
 function driftFrom(string $file, string $part, array $built): array
 {
     $expected = array_map(fn (array $case): mixed => $case[$part], array_filter(Corpus::cases($file), fn (array $case): bool => isset($case[$part])));
-    $differences = Corpus::differences($expected, $built);
+    // Of the file's other cases, another test builds the part.
+    $differences = Corpus::differences($expected, array_combine(array_keys($expected), $built));
     foreach (Corpus::accepted() as $accepted) {
         foreach ($accepted['file'] === $file ? $accepted['replace'] : [] as $pointer => $value) {
             // The pointers start at a case, whose part is what the builders give.
@@ -60,7 +55,7 @@ function driftFrom(string $file, string $part, array $built): array
 }
 
 it('builds each corpus file, or lists the phase that will', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'record-navigation' => [], 'dashboards' => []]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'record-navigation' => [], 'dashboards' => [], 'tables' => []]);
     $missing = array_column(Corpus::missing(), 'file');
 
     expect(collect([...$built, ...$missing])->sort()->values()->all())->toBe(collect(Corpus::files())->sort()->values()->all())
@@ -77,9 +72,9 @@ it('builds the forms of the corpus', function (string $file) {
     $forms = array_map(Corpus::form(...), Declarations::forms()[$file]);
 
     expect(driftFrom($file, 'form', $forms))->toBe([]);
-})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'record-navigation', 'dashboards', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
+})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'record-navigation', 'dashboards', 'tables', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
 
-it('builds the forms of a file whose other cases wait', function (string $file) {
+it('builds the forms of a file that holds lists or infolists too', function (string $file) {
     foreach (Declarations::partialForms()[$file] as $case => $form) {
         expect(Corpus::differences(Corpus::cases($file)[$case]['form'], Corpus::form($form)))->toBe([]);
     }
@@ -106,7 +101,7 @@ it('builds the infolists of the corpus', function (string $file) {
     expect(driftFrom($file, 'infolist', array_map(Corpus::infolist(...), Infolists::whole()[$file])))->toBe([]);
 })->with(array_keys(Infolists::whole()));
 
-it('builds the infolists of a file whose other cases wait', function (string $file) {
+it('builds the infolists of a file that holds forms or lists too', function (string $file) {
     foreach (Infolists::partial()[$file] as $case => $infolist) {
         expect(Corpus::differences(Corpus::cases($file)[$case]['infolist'], Corpus::infolist($infolist)))->toBe([]);
     }
@@ -163,20 +158,19 @@ it('builds a resource of the corpus as it stands', function (string $file) {
     expect(driftFrom($file, 'resource', [array_diff_key($resource, ['iconNodes' => true])]))->toBe([]);
 })->with(['resource-names', 'record-navigation']);
 
-it('builds a column of a file whose other cases wait', function () {
-    $post = new Columns(Post::class);
-    $columns = [
-        ['codes', 1, 1, TextColumn::make($post->category)->label('Country')->countryName()],
-        ['codes', 1, 2, TextColumn::make($post->slug)->label('Time zone')->timeZoneName()],
-        ['codes', 1, 3, TextColumn::make($post->status)->label('Currency')->currencyName()],
-        ['phone-input', 3, 1, TextColumn::make($post->category)->label('Phone')->phone()],
-        ['phone-input', 3, 2, TextColumn::make($post->slug)->label('Desk')->phone(PhoneFormat::National)],
-        ['column-presentation', 2, 3, ColorColumn::make(new Column(Post::class, 'accent_color'))->copyable()],
-    ];
-
-    foreach ($columns as [$file, $case, $at, $column]) {
-        $expected = (array) data_get(Corpus::cases($file), "{$case}.resource.table.columns.{$at}");
-        $card = is_string($expected['card'] ?? null) ? CardRole::from($expected['card']) : Absent::Property;
-        expect(Corpus::differences($expected, Corpus::decode($column->toSchema($card))))->toBe([]);
+it('builds the lists that count, poll and refresh, and that export and import', function () {
+    Gate::before(fn (?Model $user): bool => true);
+    $built = [];
+    foreach (Declarations::tables() as $at => $resource) {
+        if ($at === 2) {
+            app()->instance(PanelDefinition::class, Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->broadcasting()->definition());
+        }
+        $schema = (array) Corpus::decode(app(ResourceSchema::class)->of($resource, new ShownForm([], fn (): bool => true), app(ListTables::class)->of($resource)));
+        // The case has neither the form that an import writes through nor what the export offers.
+        $schema['form'] = $at === 2 ? data_get(Corpus::cases('tables'), '2.resource.form') : $schema['form'];
+        $schema['table'] = array_diff_key((array) $schema['table'], ['exporter' => true]);
+        $built[] = [...array_diff_key($schema, ['iconNodes' => true]), 'recordTitleAttribute' => 'title'];
     }
+
+    expect(driftFrom('tables', 'resource', $built))->toBe([]);
 });

@@ -24,6 +24,7 @@ use Halogen\Table\Tab;
 use Halogen\Table\TrashedFilter;
 use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -123,7 +124,7 @@ final class ListRecords
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
-     * @param  iterable<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed>  $sources
+     * @param  iterable<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend>  $sources
      * @return Builder<TModel>
      */
     public static function load(Resource $resource, Builder $query, iterable $sources): Builder

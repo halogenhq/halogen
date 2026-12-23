@@ -38,6 +38,7 @@
         @if ($css !== '')
             <style nonce="{{ Vite::cspNonce() }}">{!! $css !!}</style>
         @endif
+        @includeWhen($paint->kind !== null, 'halogen::first-paint-styles')
         @foreach ($preloads as $url)
             <link rel="modulepreload" href="{{ $url }}" nonce="{{ Vite::cspNonce() }}">
         @endforeach
@@ -49,5 +50,6 @@
     </head>
     <body class="h-full antialiased">
         @inertia
+        @include('halogen::first-paint')
     </body>
 </html>

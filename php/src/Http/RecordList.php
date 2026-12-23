@@ -35,8 +35,8 @@ use Halogen\Table\Filter;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
-use Halogen\Table\TextColumn;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\Cursor;
@@ -122,8 +122,13 @@ final class RecordList
     {
         $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
 
-        $batched = array_values(array_filter($this->table->columns, fn (Column $column): bool => $column instanceof TextColumn && ! $column->isLazy && $column->load !== null));
+        $batched = array_values(array_filter($this->table->columns, fn (Column $column): bool => ! $column->isLazy && $column->load !== null));
         $loaded = $batched === [] ? [] : app(LazyValues::class)->of($this->resource, $batched, $this->models());
+        foreach ($this->table->columns as $column) {
+            if ($column->column instanceof RelatedTrend) {
+                app(RelatedTrends::class)->load($column->column, $this->models());
+            }
+        }
         $links = app(RelatedCells::class)->of($this->resource, $this->table->columns, $this->models());
 
         return array_map(function (Model $record, int $at) use ($byRecord, $links, $loaded): ResourceRecord {

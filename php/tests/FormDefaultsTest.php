@@ -32,6 +32,7 @@ it('gives each field what the panel sets for its forms, unless the field says ot
         ->and(TextInput::make($talk->title)->trim()->clean(' Rust '))->toBe('Rust')
         ->and(TagsInput::separated($talk->title, ',')->clean([' Rust ', '']))->toBe([' Rust '])
         ->and(TagsInput::separated($talk->title, ',')->trim()->clean([' Rust ', ' ']))->toBe(['Rust'])
+        ->and(TagsInput::separated($talk->title, ',')->trim()->stripCharacters('#', '@')->clean([' #Rust ', '@#']))->toBe(['Rust'])
         ->and($settings(DateTimePicker::make($talk->starts_at)))->toEqual(['liveValidation' => true, 'withoutSeconds' => true])
         ->and($settings(TimePicker::make($talk->title)))->toEqual(['liveValidation' => true, 'withoutSeconds' => true])
         ->and($settings(DateTimePicker::make($talk->starts_at)->withoutTime()))->toBe(['liveValidation' => true])

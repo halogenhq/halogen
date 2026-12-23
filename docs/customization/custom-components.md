@@ -320,9 +320,13 @@ A filter component lets the user choose which records to see. This slider keeps 
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/stock_slider.go#extending/custom-components/11]{meta='title="admin/products.go"'}
 
-:rust[`query_with`]:go[`QueryFunc`] receives what the user chose and narrows the query. Every custom filter needs it. :rust[`indicators_with`]:go[`IndicatorsFunc`] returns the labels that show above the table while the filter is on.
+::include[../../php/examples/shop/docs/app/Components/Slider/StockBounds.php#extending/custom-components/11]{meta='title="app/Admin/StockBounds.php"'}
 
-By default, the filter is behind the filter button. Use :rust[`always_visible`]:go[`AlwaysVisible`] to show it above the table instead, as [Filters](../tables/filters.md) explains.
+::include[../../php/examples/shop/docs/app/Components/Slider/ProductResource.php#extending/custom-components/11]{meta='title="app/Admin/ProductResource.php"'}
+
+:rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] receives what the user chose and narrows the query. Every custom filter needs it. :rust[`indicators_with`]:go[`IndicatorsFunc`]:php[`indicatorsUsing`] returns the labels that show above the table while the filter is on.
+
+By default, the filter is behind the filter button. Use :rust[`always_visible`]:go[`AlwaysVisible`]:php[`alwaysVisible`] to show it above the table instead, as [Filters](../tables/filters.md) explains.
 
 The React component receives `filter`, `value`, `onChange` and `labelId`, with the type `CustomFilterProps`:
 
@@ -525,14 +529,14 @@ A custom field, column or entry also has the methods that every [field](../forms
 | Field | `CustomField` | `form.NewCustomField` | `CustomField::make` | Edit a value with your component. |
 | Column | `CustomColumn` | `table.NewCustomColumn` | `CustomColumn::make` | Show a value in a table. |
 | Entry | `CustomEntry` | `entries.NewCustomEntry` | `CustomEntry::make` | Show a value on the view page. |
-| Filter | `CustomFilter` | `table.NewCustomFilter` |  | Narrow a list with your component. |
+| Filter | `CustomFilter` | `table.NewCustomFilter` | `CustomFilter::make` | Narrow a list with your component. |
 | Layout | `CustomLayout`, with `schema` | `form.NewCustomLayout` | `CustomLayout::make`, with `schema` | Draw a frame around fields. |
 | Layout's place | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | `columnSpan`, `columnSpanFull`, `columnStart`, `columnOrder` | Set its width and position in the grid. |
 | Data | `Props`, set in `new` | `Props` | `props` | Send data to the component. |
 | Default | `default` | `Default` | `default` | Fill the field in on the create page. |
-| Filter query | `query_with` | `QueryFunc` |  | Narrow the query with the chosen value. |
-| Filter labels | `indicators_with` | `IndicatorsFunc` |  | Show what the filter keeps. |
-| Filter position | `always_visible` | `AlwaysVisible` |  | Show the filter above the table. |
+| Filter query | `query_with` | `QueryFunc` | `queryUsing` | Narrow the query with the chosen value. |
+| Filter labels | `indicators_with` | `IndicatorsFunc` | `indicatorsUsing` | Show what the filter keeps. |
+| Filter position | `always_visible` | `AlwaysVisible` | `alwaysVisible` | Show the filter above the table. |
 | Module | `asset_module` | `AssetModules` | `assetModules` | Load your JavaScript. |
 | Module's lists | `components`, `pages` | `Components`, `Pages` | `components`, `pages` | Name what the JavaScript contains. |
 | Stylesheet | `stylesheet` | `Stylesheet` | `stylesheet` | Load plain CSS after Halogen's. |

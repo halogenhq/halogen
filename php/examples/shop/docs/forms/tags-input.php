@@ -71,6 +71,11 @@ return [
         TagsInput::make($customer->tags)->maxItemsForProcessing(1000),
         // #endregion forms/tags-input/processing
     ]),
+    'forms/tags-input/11' => Form::make([
+        // #region forms/tags-input/11
+        TagsInput::make($customer->tags)->stripCharacters('#'),
+        // #endregion forms/tags-input/11
+    ]),
     'forms/tags-input/9' => Form::make([
         // #region forms/tags-input/9
         TagsInput::make($customer->tags)->reorderable(),

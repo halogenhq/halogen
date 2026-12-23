@@ -20,10 +20,12 @@ use Halogen\Entries\FileEntry;
 use Halogen\Entries\IconEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
+use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\ShownInfolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Files\RecordFiles;
+use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
@@ -32,9 +34,12 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\EntryAction;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Icon;
+use Halogen\Schema\Infolist as Schema;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Schema\RecordPeek;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -58,6 +63,8 @@ final readonly class RecordEntries
         private ResourceActions $actions,
         private ActionSchema $actionSchema,
         private ActionStates $actionStates,
+        private RelatedTrends $trends,
+        private RecordPeeks $peeks,
     ) {}
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -128,29 +135,94 @@ final readonly class RecordEntries
         return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null);
     }
 
+    /**
+     * What a card over another page shows of the record, without its actions.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $chosen  The entries to show, in their order, or none for all outside the sections that load on their own.
+     */
+    public function peek(Resource $resource, Infolist $infolist, Model $record, array $chosen): RecordPeek
+    {
+        $shown = $this->shown($resource, $infolist, $record, isPeek: true, leavesOutLazy: $chosen === []);
+        if ($chosen === []) {
+            $schema = $infolist->toSchema($shown);
+            $chosen = array_map(fn (Entry $entry): string => $entry->name(), array_filter($infolist->entries, fn (Entry $entry): bool => $entry->shown->lazy === null));
+        } else {
+            $entries = array_map(fn (string $name): ?Entry => array_find($infolist->entries, fn (Entry $entry): bool => $entry->name() === $name && $entry->isSeen($shown)), array_unique($chosen));
+            $schema = new Schema(columns: new Map(['default' => 1]), components: $shown->draw(array_values(array_filter($entries))));
+        }
+        $states = $this->states($resource, $shown, $infolist->entries, $record, Operation::View, chosen: array_values($chosen));
+        $values = $states->values->entries;
+        unset($values['$peeks']);
+
+        return new RecordPeek($schema, new EntryStates($states->urls, new Map($values), $states->iconNodes), IconDrawings::in($schema) ?? Absent::Property);
+    }
+
     /** @param \Halogen\Resource<Model> $resource */
-    private function shown(Resource $resource, Infolist $infolist, Model $record): ShownInfolist
+    private function shown(Resource $resource, Infolist $infolist, Model $record, bool $isPeek = false, bool $leavesOutLazy = false): ShownInfolist
     {
         // A closure reads what the infolist shows of other records, whichever of its entries the user sees.
         if (array_any($infolist->entries, fn (Entry $entry): bool => $entry->shown->conditions !== [])) {
             $this->load($record, $infolist->entries);
         }
 
-        return $this->access->infolist($resource, $record, fn (array $items): array => $this->recordActions($resource, $items, $record));
+        return $this->access->infolist($resource, $record, fn (array $items): array => $isPeek ? [] : $this->recordActions($resource, $items, $record), $leavesOutLazy);
     }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Entry>  $entries
+     * @param  string|null  $section  The one that loads on its own, or null for what the page opens with.
+     * @param  list<string>|null  $chosen  The names of those to read, whichever section holds them.
      */
-    private function states(Resource $resource, ShownForm $shown, array $entries, Model $record, Operation $operation, ?string $section = null): EntryStates
+    private function states(Resource $resource, ShownForm $shown, array $entries, Model $record, Operation $operation, ?string $section = null, ?array $chosen = null): EntryStates
     {
-        $seen = array_values(array_filter($entries, fn (Entry $entry): bool => $entry->shown->lazy === $section
+        $seen = array_values(array_filter($entries, fn (Entry $entry): bool => ($chosen === null ? $entry->shown->lazy === $section : in_array($entry->name(), $chosen, true))
             && ! in_array($operation, $entry->shown->hiddenOn, true) && $entry->isSeen($shown)));
         $withheld = $this->load($record, $seen);
-        $columns = array_map(fn (Entry $entry): ?string => $entry->column instanceof Column ? $entry->column->name() : null, $seen);
+        $columns = self::columnsOf($seen, fn (string $name): bool => $this->isWithheld($resource, $shown, $entries, $record, $name));
+        $states = $this->read($shown, $seen, $this->values->attributes($record, $columns), fn (): Model => $record, $resource, $record, $withheld);
+        $peeks = array_filter(array_combine(
+            array_map(fn (Entry $entry): string => $entry->name(), $seen),
+            array_map(fn (Entry $entry): ?string => $entry instanceof TextEntry ? $this->peeks->url($entry, $record) : null, $seen),
+        ), is_string(...));
 
-        return $this->read($shown, $seen, $this->values->attributes($record, array_values(array_filter($columns, is_string(...)))), fn (): Model => $record, $resource, $record, $withheld);
+        return $peeks === [] ? $states : new EntryStates($states->urls, new Map([...$states->values->entries, '$peeks' => new Map($peeks)]), $states->iconNodes);
+    }
+
+    /**
+     * The columns that the entries read, the maximum of a bar among them.
+     *
+     * @param  list<Entry>  $entries
+     * @param  Closure(string): bool  $isWithheld  Whether the user may not see the column that holds a maximum.
+     * @return list<string>
+     */
+    private static function columnsOf(array $entries, Closure $isWithheld): array
+    {
+        $names = [];
+        foreach ($entries as $entry) {
+            if ($entry->column instanceof Column) {
+                $names[] = $entry->column->name();
+            }
+            $maximum = $entry instanceof ProgressEntry && $entry->maximum instanceof Column ? $entry->maximum->name() : null;
+            if ($maximum !== null && ! $isWithheld($maximum)) {
+                $names[] = $maximum;
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * Whether an entry or a field of the column is kept from the user.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Entry>  $entries
+     */
+    private function isWithheld(Resource $resource, ShownForm $shown, array $entries, Model $record, string $column): bool
+    {
+        return array_any($entries, fn (Entry $entry): bool => $entry->column instanceof Column && $entry->column->name() === $column && ! $entry->isSeen($shown))
+            || array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $column && ! $this->access->shows($resource, $field, $record));
     }
 
     /**
@@ -163,7 +235,7 @@ final readonly class RecordEntries
      */
     private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
     {
-        $values = $urls = $icons = [];
+        $values = $urls = $icons = $maximums = [];
         foreach ($entries as $entry) {
             $source = $entry->column;
             $value = match (true) {
@@ -182,10 +254,18 @@ final readonly class RecordEntries
             if ($entry instanceof IconEntry && $entry->namesIcon()) {
                 $icons[] = array_map(fn (mixed $name): ?Icon => is_string($name) ? Icon::tryFrom($name) : null, is_array($value) ? $value : [$value]);
             }
+            if ($entry instanceof ProgressEntry && ! in_array($entry->name(), $withheld, true)) {
+                $maximums[$entry->name()] = $entry->maximumOf($of(), $held);
+            }
             $url = $entry->url === null ? null : ($entry->url)($of());
             if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
                 $urls[$entry->name()] = $url;
             }
+        }
+
+        $maximums = array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null);
+        if ($maximums !== []) {
+            $values['$maxValues'] = new Map($maximums);
         }
 
         return new EntryStates(new Map($urls), new Map($values), iconNodes: IconDrawings::in($icons) ?? Absent::Property);
@@ -228,9 +308,11 @@ final readonly class RecordEntries
             fn (Entry $entry): bool => $entry->isSeen($shown) && array_all($entry->shown->conditions, fn (Closure $condition): bool => $condition($of()) === true),
         ));
         if ($item instanceof Model) {
-            $columns = array_map(fn (Entry $entry): ?string => $entry->column instanceof Column ? $entry->column->name() : null, $entries);
-            $held = $this->values->attributes($item, array_values(array_filter($columns, is_string(...))));
+            $held = $this->values->attributes($item, self::columnsOf($entries, fn (): bool => false));
         }
+        // The maximum of a bar tells what another entry of the item keeps from the user.
+        $hidden = array_diff(self::columnsOf($repeated->entries(), fn (): bool => true), self::columnsOf($entries, fn (): bool => true));
+        $held = array_diff_key($held, array_flip($hidden));
         // A related record's own policy guards its files where the panel has a resource for it, and its holder's elsewhere.
         $own = $item instanceof Model ? $this->resources->ofModel($item::class) : null;
         $states = $this->read($shown, $entries, $held, $of, $own ?? $resource, $own === null ? $record : $item);
@@ -255,13 +337,15 @@ final readonly class RecordEntries
                 $limits[$source->name()] = max($limits[$source->name()] ?? 0, $entry->maxItems + 1);
             } elseif ($source instanceof Aggregate) {
                 $aggregates[] = $source;
+            } elseif ($source instanceof RelatedTrend && ! $this->trends->load($source, [$record])) {
+                $withheld[] = $source->name();
             }
         }
         foreach ($limits as $name => $limit) {
             $record->setRelation($name, $this->related($record, $name, $limit));
         }
         if ($aggregates === [] || ! $record->exists) {
-            return [];
+            return $withheld;
         }
         $query = $record->newQueryWithoutScopes()->select($record->getQualifiedKeyName())->whereKey($record->getKey());
         foreach ($aggregates as $aggregate) {
@@ -320,7 +404,7 @@ final readonly class RecordEntries
      * @param  Builder<Model>  $query
      * @param  Builder<Model>  $reached  The records of the resource that the user reaches.
      */
-    private static function keepReached(Builder $query, Builder $reached): void
+    public static function keepReached(Builder $query, Builder $reached): void
     {
         $key = $reached->getModel()->getQualifiedKeyName();
         $query->whereIn($query->getModel()->getQualifiedKeyName(), $reached->select($key)->reorder()->toBase());
