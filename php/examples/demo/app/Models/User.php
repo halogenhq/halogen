@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Role;
+use Halogen\Accounts\HasImpersonation;
+use Halogen\Accounts\HasSocialLogin;
 use Halogen\Accounts\MultiFactorAuthenticatable;
+use Halogen\Accounts\SocialAccount;
 use Halogen\Redirects\KeepsLinks;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
@@ -20,13 +23,14 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * @implements HasDefaultTenant<Publication>
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, KeepsLinks, MustVerifyEmail
+final class User extends Authenticatable implements HasDefaultTenant, HasImpersonation, HasLocalePreference, HasSocialLogin, HasTenants, KeepsLinks, MustVerifyEmail
 {
     use MultiFactorAuthenticatable;
     use Notifiable;
@@ -60,6 +64,23 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
+    }
+
+    /** Staff log in with the GitHub account that verified their address. Only an admin's invitation opens an account. */
+    public static function findForSocialLogin(SocialAccount $account): ?self
+    {
+        return $account->verifiedEmail === null ? null : self::query()->where('email', Str::lower($account->verifiedEmail))->first();
+    }
+
+    /** An admin sees the panel as a writer does who can't find their draft. */
+    public function canImpersonate(): bool
+    {
+        return $this->isAdmin();
+    }
+
+    public function canBeImpersonated(): bool
+    {
+        return ! $this->isAdmin();
     }
 
     public function canKeepLinks(): bool

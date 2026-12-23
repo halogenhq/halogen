@@ -8,6 +8,7 @@ use Halogen\PanelDefinition;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -37,6 +38,17 @@ final readonly class CurrentPassword
             throw new TooManyRequestsHttpException(max(1, $this->limiter->availableIn($key)));
         }
 
-        return $this->hasher->check($password, (string) $user->getAuthPassword());
+        $isCurrent = $this->hasher->check($password, (string) $user->getAuthPassword());
+        if ($isCurrent) {
+            request()->attributes->set(self::class, $id);
+        }
+
+        return $isCurrent;
+    }
+
+    /** Whether this request itself gave the user's password. */
+    public static function isGiven(Request $request, Authenticatable $user): bool
+    {
+        return $request->attributes->get(self::class) === $user->getAuthIdentifier() && $user->getAuthIdentifier() !== null;
     }
 }

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Laravel\Socialite\SocialiteManager;
 use LogicException;
 
 /** @internal */
@@ -21,10 +22,9 @@ final class AccountProblems
     public static function of(PanelDefinition $panel): array
     {
         $accounts = $panel->accounts;
-        $provider = config("auth.guards.{$panel->guard}.provider");
-        $user = is_string($provider) ? config("auth.providers.{$provider}.model") : null;
-        $lacks = fn (string $contract): bool => is_string($user) && ! is_a($user, $contract, true);
-        $user = is_string($user) ? $user : 'The users\' model';
+        $user = $panel->userModel();
+        $lacks = fn (string $contract): bool => $user !== null && ! is_a($user, $contract, true);
+        $user ??= 'The users\' model';
         $problems = [];
         if ($accounts->resetsPasswords()) {
             if ($lacks(CanResetPassword::class)) {
@@ -52,6 +52,18 @@ final class AccountProblems
         if ($accounts->verifiesEmail && $lacks(MustVerifyEmail::class)) {
             $problems[] = "emailVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', so it would let everyone in.';
         }
+        if ($accounts->verifiesEmailChanges && $lacks(MustVerifyEmail::class)) {
+            $problems[] = "emailChangeVerification(): {$user} doesn't implement ".MustVerifyEmail::class.', which marks the new address as verified.';
+        }
+        if ($accounts->impersonates && $lacks(HasImpersonation::class)) {
+            $problems[] = "impersonation(): {$user} doesn't implement ".HasImpersonation::class.', which says who may act as whom.';
+        }
+        if ($accounts->socialProviders !== []) {
+            $problems = [...$problems, ...self::social($accounts->socialProviders)];
+            if ($lacks(HasSocialLogin::class)) {
+                $problems[] = "socialLogin(): {$user} doesn't implement ".HasSocialLogin::class.', which finds the user of an account.';
+            }
+        }
         if ($accounts->login === null && ! Route::has('login')) {
             $problems[] = 'withoutLogin(): the application has no route named [login], where a guest would log in.';
         }
@@ -59,6 +71,26 @@ final class AccountProblems
             $policy = Gate::getPolicyFor($user);
             if (! is_object($policy) || ! method_exists($policy, $accounts->deletionAbility)) {
                 $problems[] = "accountDeletionFor(): no gate and no policy of {$user} has the ability [{$accounts->deletionAbility}].";
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  list<SocialProvider>  $providers
+     * @return list<string>
+     */
+    private static function social(array $providers): array
+    {
+        $problems = class_exists(SocialiteManager::class) ? [] : ['socialLogin() needs Laravel Socialite: run `composer require laravel/socialite`.'];
+        $names = array_map(fn (SocialProvider $provider): string => $provider->name, $providers);
+        foreach (array_count_values($names) as $name => $count) {
+            if ($count > 1) {
+                $problems[] = "socialLogin() names [{$name}] twice.";
+            }
+            if (preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/D', (string) $name) !== 1) {
+                $problems[] = "socialLogin(): [{$name}] is a part of a URL, so name the provider in kebab case.";
             }
         }
 
