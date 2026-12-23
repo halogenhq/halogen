@@ -30,8 +30,9 @@ it('keeps which program made a change, and tells the readers its name alone', fu
         ->and($during)->toEqual(new Origin(ActivityOriginKind::Api, 'A script', $entry->origin['token'] ?? ''))
         ->and(Origin::current())->toBeNull()
         ->and(Context::allHidden())->toBe([]);
-    $page = actingAs($desk->ada)->get("/wire/forge/articles/{$desk->article->id}/edit", ['X-Inertia' => 'true', 'X-Inertia-Version' => version('wire'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Edit', 'X-Inertia-Partial-Data' => 'activity'])->assertOk();
-    expect($page->json('props.activity.data.0.origin'))->toBe(['client' => 'A script', 'kind' => 'api']);
+    $row = actingAs($desk->ada)->get('/wire/forge/activity')->assertOk()->inertiaProps('records.data.0');
+    expect(json_encode($row))->toContain('Ada Lovelace via the API')
+        ->and(str_contains((string) json_encode($row), $entry->origin['token'] ?? ''))->toBeFalse();
 });
 
 it('keeps the program of a run on the queue', function () {

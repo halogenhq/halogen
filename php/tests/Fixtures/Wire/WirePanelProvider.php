@@ -23,7 +23,7 @@ final class WirePanelProvider extends PanelProvider
     {
         return Panel::make('wire')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
             ->profile(WiredProfile::class)
-            ->accessTokens()->activityLog()
+            ->accessTokens()->activityLog()->activityLogPageFor('open-admin')
             ->oauth(OAuthServer::make()->dynamicClientRegistration()->identityProvider(IdentityProvider::make('https://idp.example', 'https://idp.example/keys')->tenant('acme')))
             ->maxTokenLifetime(90)
             ->api(Api::make()->search()->rateLimit(20)->writeRateLimit(6)->action(ClearReports::class))

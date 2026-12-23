@@ -12,6 +12,7 @@ use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Wire\FeedPostResource;
 use Illuminate\Routing\Router;
 
 final class VaultPanelProvider extends PanelProvider
@@ -26,7 +27,7 @@ final class VaultPanelProvider extends PanelProvider
                 ->provider(Riddle::class)
                 ->requiredFor('hold-the-key'))
             ->passkeyLogin()->broadcasting()
-            ->accessTokens()->oauth(OAuthServer::make()->dynamicClientRegistration())->mcp(Mcp::make())
+            ->accessTokens()->oauth(OAuthServer::make()->dynamicClientRegistration())->mcp(Mcp::make())->resources([FeedPostResource::class])
             ->authenticatedRoutes(fn (Router $router) => $router->get('keys.csv', fn (): string => 'key')->name('keys'));
     }
 }

@@ -2,18 +2,10 @@
 
 declare(strict_types=1);
 
-use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
-use Halogen\InvalidDeclarations;
-use Halogen\Mcp\Mcp;
-use Halogen\Panel;
-use Halogen\PanelResources;
 use Halogen\Schema\AiScope;
-use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Vault\Keeper;
-use Halogen\Tests\Fixtures\Vault\LearnRiddle;
-use Halogen\Tests\Fixtures\Vault\Riddle;
 use Halogen\Tests\VaultTestCase;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,12 +37,12 @@ it('gives no program access before the second factor passed', function () {
     $url = consentUrl();
     $token = app(AccessTokens::class)->create('vault', $ada, 'Report', Grant::make(AiScope::Read))->token;
     actingAs($ada);
-    asksForToken()->assertUnauthorized();
-    postJson('/vault/oauth/authorize', ['request' => 'any', 'allow' => true])->assertUnauthorized();
+    asksForToken()->assertForbidden();
+    postJson('/vault/oauth/authorize', ['request' => 'any', 'allow' => true])->assertForbidden();
     $location = (string) get($url)->assertRedirect()->headers->get('Location');
     expect($location)->not->toContain('claude.ai');
     get('/vault/profile')->assertRedirect();
-    Pest\Laravel\deleteJson("/vault/access-tokens/{$token->id}")->assertUnauthorized();
+    Pest\Laravel\deleteJson("/vault/access-tokens/{$token->id}")->assertForbidden();
     expect($token->fresh())->not->toBeNull();
 
     actsAs($ada);
@@ -81,12 +73,5 @@ it('serves the token of a user who must set up a second factor, and one whose pa
     $admin->forceFill(['role' => 'admin', 'password' => 'another-password'])->save();
     $call()->assertOk();
     $admin->forceFill(['role' => 'barred'])->save();
-    $call()->assertUnauthorized();
-});
-
-it("opens no action of a second factor's provider to programs", function () {
-    $panel = Panel::make('safe')->renderer(PlainRenderer::class)->accessFor('open-vault')->accessTokens()->mcp(Mcp::make()->action(LearnRiddle::class))
-        ->multiFactorAuthentication(MultiFactorAuthentication::make()->provider(Riddle::class))->definition();
-
-    expect(fn () => PanelResources::build($panel, app()))->toThrow(InvalidDeclarations::class, 'LearnRiddle is on no page of the panel');
+    $call()->assertForbidden();
 });

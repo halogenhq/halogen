@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Ai\AiAccess;
 use Halogen\Ai\IdentityProvider;
 use Halogen\Ai\OAuthServer;
@@ -18,6 +19,9 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\SeriesTags;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
+use Halogen\Tests\Fixtures\Vault\LearnRiddle;
+use Halogen\Tests\Fixtures\Vault\ProfilePage;
+use Halogen\Tests\Fixtures\Vault\Riddle;
 use Halogen\Tests\WireTestCase;
 
 uses(WireTestCase::class);
@@ -98,4 +102,11 @@ it('reports what a resource opens and the API can\'t serve', function () {
 
 it('refuses what a panel without pages has no use for', function () {
     expect(fn () => Panel::make('one')->accessFor('open-admin')->withoutUi()->accessTokens()->definition())->toThrow(LogicException::class, 'serves no programs');
+});
+
+it("opens no action of a second factor's provider to programs", function () {
+    $panel = Panel::make('safe')->renderer(PlainRenderer::class)->accessFor('open-vault')->profile(ProfilePage::class)->accessTokens()->mcp(Mcp::make()->action(LearnRiddle::class))
+        ->multiFactorAuthentication(MultiFactorAuthentication::make()->provider(Riddle::class));
+
+    expect(programProblems($panel))->toHaveCount(1)->and(programProblems($panel)[0])->toContain('LearnRiddle is on no page of the panel');
 });
