@@ -19,7 +19,9 @@ use halogen::testing::{FakeIdentityProvider, McpResponse, assert_security_event}
 use laravel::event;
 use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::http::client;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 
 use crate::support::{forge, staff};
 
@@ -277,30 +279,132 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     Ok(())
 }
 
+/// Sends Claude's request to the admin panel's token endpoint, for its MCP server.
+async fn token(app: &Application, parameters: &[(&str, &str)]) -> TestResponse {
+    let mut form = json!({ "client_id": CLAUDE, "resource": MCP });
+    for (name, value) in parameters {
+        form[*name] = json!(value);
+    }
+    app.post("/admin/oauth/token").form(form).await
+}
+
+/// The provider's grants differ by session, so one that asks for less ends no other.
 #[laravel::test(app = with_identity_provider)]
-async fn a_narrower_grant_of_the_provider_s_stops_the_tokens_that_hold_more(app: Application) -> laravel::Result<()> {
+async fn a_token_of_the_provider_s_holds_what_it_was_issued_for_until_its_hour_ends(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
     let idp = identity_provider();
     let _http = serve(&idp);
     let minh = staff(Role::Editor).await?;
     let bearer = async |jti: &str, scope: &str| {
-        let issued = app
-            .post("/admin/oauth/token")
-            .form(json!({
-                "grant_type": JWT_BEARER,
-                "client_id": CLAUDE,
-                "assertion": id_jag(&idp, jti, "00u-minh", &minh.email, scope),
-            }))
-            .await;
-        issued.assert_ok();
-        issued.json()["access_token"].as_str().unwrap().to_owned()
+        let assertion = id_jag(&idp, jti, "00u-minh", &minh.email, scope);
+        let issued = token(&app, &[("grant_type", JWT_BEARER), ("assertion", &assertion)]).await;
+        issued
+            .assert_ok()
+            .assert_json_path("scope", scope)
+            .assert_json_path("expires_in", 3600);
+        let issued = issued.json();
+        assert!(issued.get("refresh_token").is_none());
+        issued["access_token"].as_str().unwrap().to_owned()
     };
     let wide = bearer("1", "read write:posts").await;
-    call(&app, &minh, &wide).await.assert_ok();
-
     let narrow = bearer("2", "read").await;
-    call(&app, &minh, &wide).await.assert_status(401);
-    bearer("3", "read write:posts").await;
-    call(&app, &minh, &narrow).await.assert_ok();
+    let kit = app.halogen();
+    let newsroom = kit.tenant(&forge);
+    newsroom
+        .mcp(&minh)
+        .token(&wide)
+        .tools()
+        .await
+        .assert_listed([Tool::GetRecord, Tool::UpdateRecord]);
+    newsroom
+        .mcp(&minh)
+        .token(&narrow)
+        .tools()
+        .await
+        .assert_listed([Tool::GetRecord])
+        .assert_not_listed([Tool::UpdateRecord]);
+    token(&app, &[("grant_type", "refresh_token"), ("refresh_token", &wide)])
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+
+    app.travel(61.minutes());
+    for ended in [&wide, &narrow] {
+        call(&app, &minh, ended).await.assert_status(401);
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_identity_provider)]
+async fn the_provider_s_grant_never_widens_what_the_user_s_own_tokens_refresh_to(
+    app: Application,
+) -> laravel::Result<()> {
+    const CALLBACK: &str = "https://claude.ai/api/mcp/auth_callback";
+    // RFC 7636's example verifier, and its `S256` challenge (appendix B).
+    const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let provide = async |jti: &str| {
+        let assertion = id_jag(&idp, jti, "00u-minh", &minh.email, "read write:posts");
+        let provided = token(&app, &[("grant_type", JWT_BEARER), ("assertion", &assertion)]).await;
+        provided.assert_ok().assert_json_path("scope", "read write:posts");
+        let provided = provided.json();
+        assert!(provided.get("refresh_token").is_none());
+        provided["access_token"].as_str().unwrap().to_owned()
+    };
+    provide("1").await;
+
+    // Minh allows Claude to read, on the consent page, which the provider's grant doesn't answer for them.
+    let encoded = |value: &str| value.replace(':', "%3A").replace('/', "%2F");
+    let page = app
+        .get(format!(
+            "/admin/oauth/authorize?response_type=code&client_id={}&redirect_uri={}&code_challenge={CHALLENGE}\
+             &code_challenge_method=S256&state=xyz&resource={}&scope=read+write%3Aposts",
+            encoded(CLAUDE),
+            encoded(CALLBACK),
+            encoded(MCP),
+        ))
+        .acting_as_past_challenge(&minh)
+        .await;
+    let request = page.assert_ok().assert_inertia().page().props["request"].clone();
+    let answer = app
+        .post("/admin/oauth/authorize")
+        .acting_as_past_challenge(&minh)
+        .with_password_confirmed(&minh)
+        .with_cookies_from(&page)
+        .json(json!({ "request": request, "allow": true, "scopes": ["read"], "resources": [], "tenants": [] }))
+        .await;
+    let location = answer.assert_status(303).header("location").unwrap();
+    let code = location.split_once("code=").unwrap().1.split('&').next().unwrap();
+    let own = token(
+        &app,
+        &[
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", CALLBACK),
+            ("code_verifier", VERIFIER),
+        ],
+    )
+    .await;
+    own.assert_ok().assert_json_path("scope", "read");
+    let own = own.json()["refresh_token"].as_str().unwrap().to_owned();
+
+    let provided = provide("2").await;
+    let refresh = [("grant_type", "refresh_token"), ("refresh_token", own.as_str())];
+    token(&app, &[refresh[0], refresh[1], ("scope", "read write:posts")])
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_scope");
+    app.travel(61.minutes());
+    call(&app, &minh, &provided).await.assert_status(401);
+    token(&app, &refresh)
+        .await
+        .assert_ok()
+        .assert_json_path("scope", "read");
     Ok(())
 }
 

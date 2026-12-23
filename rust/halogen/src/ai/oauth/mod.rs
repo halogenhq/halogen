@@ -337,8 +337,7 @@ impl<U: Authenticatable> Oauth<U> {
                 issuer: None,
                 ..
             }) => grant.where_allowed(&own),
-            earlier => {
-                let is_limited_further = earlier.is_some_and(|earlier| !earlier.grant.is_within(&grant));
+            _ => {
                 let consent = Consent {
                     resource: resource.to_owned(),
                     grant: grant.clone(),
@@ -348,10 +347,6 @@ impl<U: Authenticatable> Oauth<U> {
                     .save_consent(user, &client.id, consent)
                     .await
                     .map_err(server_error)?;
-                // As when the user limits the client further themselves.
-                if is_limited_further {
-                    self.revoke_tokens(user, &client.id).await.map_err(server_error)?;
-                }
                 grant
             }
         };
