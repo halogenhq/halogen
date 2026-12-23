@@ -172,11 +172,7 @@ final readonly class Grant
             : $this;
     }
 
-    /**
-     * With the other's scopes, in this one's tenants.
-     *
-     * @internal
-     */
+    /** With the other's scopes too, in this one's tenants. */
     public function with(self $other): self
     {
         return self::of([...$this->abilities, ...$other->abilities], $this->tenants);
