@@ -118,13 +118,14 @@ final readonly class RecordForm
      * @param  Resource<*>  $resource
      * @param  list<Field>  $seen  Those that the user sees.
      * @param  array<mixed>  $sent
+     * @param  array<string, mixed>|null  $stored  What a page's form started with, or null for one that starts from its defaults.
      * @return array<string, mixed>
      *
      * @throws ValidationException
      */
-    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent): array
+    public function input(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?array $stored = null): array
     {
-        $values = $this->validated($resource, $seen, $sent, null);
+        $values = $this->validated($resource, $seen, $sent, null, stored: $stored);
         $asked = self::passwords($seen);
         $this->confirm($asked, $values);
 
@@ -139,15 +140,16 @@ final readonly class RecordForm
      * @param  list<Field>  $seen
      * @param  array<mixed>  $sent
      * @param  list<Layout>  $layouts  Those of the form, whose steps a wizard passes one by one.
+     * @param  array<string, mixed>|null  $stored  What a page's form started with.
      *
      * @throws ValidationException
      */
-    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null): void
+    public function check(Request $request, Resource $resource, array $seen, #[SensitiveParameter] array $sent, array $layouts, ?Model $record = null, ?array $stored = null): void
     {
         $only = $request->headers->get('Precognition-Validate-Only');
         $only = $only === null ? null : array_map(trim(...), explode(',', $only));
         try {
-            $this->validated($resource, $seen, $sent, $record, $only);
+            $this->validated($resource, $seen, $sent, $record, $only, $stored);
         } catch (ValidationException $invalid) {
             $errors = array_filter($invalid->errors(), fn (string $path): bool => self::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
@@ -155,7 +157,7 @@ final readonly class RecordForm
             }
         }
         if ($only !== null) {
-            $this->passStep($resource, $seen, $sent, array_filter($layouts, fn (Layout $layout): bool => $layout instanceof Step), self::operation($record), $only);
+            $this->passStep($resource, $seen, $sent, array_filter($layouts, fn (Layout $layout): bool => $layout instanceof Step), $record === null && $stored === null ? Operation::Create : Operation::Edit, $only);
         }
     }
 
@@ -275,19 +277,21 @@ final readonly class RecordForm
      * @param  list<Field>  $seen  Those that the user sees.
      * @param  array<mixed>  $sent
      * @param  list<string>|null  $only  The paths to check, or null for each.
+     * @param  array<string, mixed>|null  $stored  The values that the fields have, where no record holds them.
      * @return array<string, mixed>
      */
-    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null): array
+    private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null): array
     {
-        $operation = self::operation($record);
+        $isNew = $record === null && $stored === null;
+        $operation = $isNew ? Operation::Create : Operation::Edit;
         $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
-        $stored = $record === null ? [] : $this->values->fields($record, $seen);
+        $stored ??= $record === null ? [] : $this->values->fields($record, $seen);
         /** @var array<string, mixed> $sent */
         $sent = array_intersect_key($sent, $fields);
-        if ($record === null) {
+        if ($isNew) {
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
         foreach ($fields as $name => $field) {
@@ -313,7 +317,7 @@ final readonly class RecordForm
                 continue;
             }
             $isRequired = $field->requiresOn($operation) || in_array($name, $states->required, true);
-            $keepsValue = $record !== null && ! self::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
+            $keepsValue = ! $isNew && ! self::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
             $rules[$name] = [
                 'bail',
                 ...($keepsValue ? ['sometimes'] : []),

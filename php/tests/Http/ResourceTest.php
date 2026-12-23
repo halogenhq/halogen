@@ -114,10 +114,10 @@ it('reads the records of a page with their relations in a fixed number of querie
 
 it('sends the resource once, and again to a user who sees more of it', function () {
     article();
-    $keys = fn (string $role): array => array_keys(wire(actingAs(user($role, "{$role}@example.com"))->get('/admin/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => version()])->json('onceProps')));
-    [$editor] = $keys('editor');
+    $key = fn (string $role): ?string => array_find(array_keys(wire(actingAs(user($role, "{$role}@example.com"))->get('/admin/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => version()])->json('onceProps'))), fn (int|string $key): bool => str_starts_with((string) $key, 'resource:'));
+    $editor = $key('editor');
     Session::flush();
-    [$admin] = $keys('admin');
+    $admin = $key('admin');
 
     expect($editor === $admin)->toBeFalse();
     get('/admin/posts', ['X-Inertia' => 'true', 'X-Inertia-Version' => version(), 'X-Inertia-Except-Once-Props' => $admin])->assertJsonMissingPath('props.resource');

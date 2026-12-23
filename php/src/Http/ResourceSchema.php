@@ -13,6 +13,7 @@ use Halogen\Icons\IconDrawings;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionItem;
+use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
@@ -44,14 +45,15 @@ final readonly class ResourceSchema
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
+     * @param  list<Breadcrumb>  $breadcrumbs  The clusters that hold the resource.
      * @param  ViewedRecord|null  $viewed  What the resource's infolist shows of a record, with the drawings of its values' icons.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar), $viewed);
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar), $viewed, $breadcrumbs);
     }
 
     /**
@@ -64,8 +66,11 @@ final readonly class ResourceSchema
         return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], isChoosing: true));
     }
 
-    /** @param Resource<*> $resource */
-    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null): Schema
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Breadcrumb>  $breadcrumbs
+     */
+    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
     {
         $model = new ($resource->model());
         $infolist = $viewed->infolist ?? Absent::Property;
@@ -78,8 +83,9 @@ final readonly class ResourceSchema
             navigationLabel: $resource->navigationLabel(),
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
-            slug: $resource->slug(),
+            slug: $resource->path(),
             table: $table,
+            breadcrumbs: $breadcrumbs ?: Absent::Property,
             iconNodes: $icons === [] ? Absent::Property : new Map($icons),
             infolist: $infolist,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,

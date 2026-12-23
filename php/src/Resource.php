@@ -18,6 +18,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\I18n\Words;
+use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
 use Halogen\Table\Table;
@@ -32,6 +33,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 abstract class Resource
 {
+    use JoinsCluster;
+
     /** @var class-string<TModel> */
     protected string $model;
 
@@ -234,6 +237,40 @@ abstract class Resource
 
     /** @param TModel $record */
     public function afterDelete(Model $record): void {}
+
+    /**
+     * The list's URL in the panel of the request, under its tenant.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    final public static function indexUrl(array $query = []): string
+    {
+        return self::pageUrl('index', query: $query);
+    }
+
+    /** @param array<string, mixed> $query What the form starts with goes in `fill`, as in `['fill' => ['post_id' => $post->id]]`. */
+    final public static function createUrl(array $query = []): string
+    {
+        return self::pageUrl('create', query: $query);
+    }
+
+    final public static function viewUrl(Model $record): string
+    {
+        return self::pageUrl('show', $record);
+    }
+
+    final public static function editUrl(Model $record): string
+    {
+        return self::pageUrl('edit', $record);
+    }
+
+    /** @param array<string, mixed> $query */
+    private static function pageUrl(string $verb, ?Model $record = null, array $query = []): string
+    {
+        $resources = app(PanelResources::class);
+
+        return $resources->url($resources->get(static::class), $verb, $record, $query, isAbsolute: true);
+    }
 
     /** @return class-string<TModel> */
     final public function model(): string

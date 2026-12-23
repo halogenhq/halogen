@@ -9,10 +9,13 @@ use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
+use Halogen\Action\PageAction;
 use Halogen\Action\UrlAction;
 use Halogen\Entries\ShownInfolist;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
+use Halogen\Navigation\MenuItem;
+use Halogen\Navigation\NavigationItem;
 use Halogen\Resource;
 use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
@@ -35,6 +38,9 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
+        if ($resource instanceof PageResource) {
+            return $this->gate->inspect($resource->abilityFor($ability), $resource->abilityModel() ?? []);
+        }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
         }
@@ -116,16 +122,33 @@ final readonly class ResourceAccess
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
         return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
-            && $this->gate->inspect($ability, $record ?? $resource->model())->allowed();
+            && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
     }
 
     /** @param Resource<*> $resource */
     private function takesRecord(Resource $resource, string $ability): bool
     {
-        $policy = $this->gate->getPolicyFor($resource->model());
+        $policy = $this->gate->getPolicyFor($resource instanceof PageResource ? $resource->abilityModel() ?? $resource->model() : $resource->model());
 
         return is_object($policy) && method_exists($policy, $ability)
             && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
+    }
+
+    /** Whether the user may see an item of the sidebar or of the user menu. */
+    public function allowsItem(NavigationItem|MenuItem $item): bool
+    {
+        return $item->ability === null || $this->gate->inspect($item->ability, $item->abilityModel ?? [])->allowed();
+    }
+
+    /**
+     * What the gate is asked about: the record, the model whose policy answers, or nothing for a gate's own ability.
+     *
+     * @param  Resource<*>  $resource
+     * @return Model|class-string<Model>|array{}
+     */
+    private static function subject(Resource $resource, ?Model $record): Model|string|array
+    {
+        return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
     }
 
     /** @return list<string> */
@@ -145,8 +168,9 @@ final readonly class ResourceAccess
 
         return match (true) {
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
-            $action->handler !== null => $this->gate->inspect($action->handler->ability(), $record ?? $resource->model()),
-            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? $record ?? $resource->model()),
+            $action->handler instanceof PageAction => $this->gate->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
+            $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),
+            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),
             default => $this->inspect($resource, $action->isBuiltin('edit') ? 'update' : $action->name, $record),
         };
@@ -158,7 +182,7 @@ final readonly class ResourceAccess
         return match (true) {
             $ability === null => Response::allow(),
             $record === null && $this->takesRecord($resource, $ability) => Response::deny(),
-            default => $this->gate->inspect($ability, $record ?? $resource->model()),
+            default => $this->gate->inspect($ability, self::subject($resource, $record)),
         };
     }
 

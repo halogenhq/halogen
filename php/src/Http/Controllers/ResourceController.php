@@ -14,6 +14,7 @@ use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
+use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordEntries;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
@@ -78,6 +79,7 @@ final readonly class ResourceController
         private FormChoices $choices,
         private SubNavigation $subNavigation,
         private RecordEntries $entries,
+        private PanelNavigation $navigation,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -93,6 +95,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesIndex->value, [
             'resource' => $this->resource(null, $table),
+            ...$this->navigation->clusterProps($this->resource),
             ...$this->headerProps(Page::Index, null, array_values($pageActions)),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             'footerWidgets' => [],
@@ -121,6 +124,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
             'resource' => $this->resource(null, $this->tables->of($this->resource)),
+            ...$this->navigation->clusterProps($this->resource),
             ...$this->headerProps(Page::Create, null),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($this->form->fields($this->resource, null), null),
@@ -248,7 +252,7 @@ final readonly class ResourceController
      */
     private function resource(?Model $record, ListTable $table): OnceProp
     {
-        return $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant()));
+        return $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource)));
     }
 
     private function once(Schema $schema): OnceProp
@@ -290,7 +294,7 @@ final readonly class ResourceController
             'record' => fn () => $this->values->form($this->resource, $record, $fields, $states->values->entries),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
             ...$this->headerProps($page, $record, entries: $states),
-            'subNavigation' => $this->subNavigation->of($this->resource, $record, $page),
+            ...$this->tabs($record, $page),
             'headerWidgets' => [],
             'footerWidgets' => [],
             'relationManagers' => [],
@@ -311,7 +315,7 @@ final readonly class ResourceController
 
         return [
             ...$this->headerProps(Page::View, $record),
-            'resource' => $this->once($this->schema->of($this->resource, $this->access->form($this->resource, [], $record), $this->tables->of($this->resource), viewed: $viewed)),
+            'resource' => $this->once($this->schema->of($this->resource, $this->access->form($this->resource, [], $record), $this->tables->of($this->resource), viewed: $viewed, breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
             'record' => $this->values->viewed($this->resource, $record, $viewed->states),
             'entryUrls' => $viewed->states->urls,
             // Without a section to load, the page would hold an empty list where the contract has an object.
@@ -319,11 +323,23 @@ final readonly class ResourceController
                 fn (string $section): OptionalProp => Inertia::optional(fn (): EntryStates => $this->entries->section($this->resource, $infolist, $record, $section)),
                 array_combine($viewed->lazy, $viewed->lazy),
             )] : []),
-            'subNavigation' => $this->subNavigation->of($this->resource, $record, Page::View),
+            ...$this->tabs($record, Page::View),
             'headerWidgets' => [],
             'footerWidgets' => [],
             'relationManagers' => [],
         ];
+    }
+
+    /**
+     * The record's pages, or else its cluster's.
+     *
+     * @return array<string, mixed>
+     */
+    private function tabs(Model $record, Page $page): array
+    {
+        return $this->resource->recordSubNavigation() === []
+            ? ['subNavigation' => [], ...$this->navigation->clusterProps($this->resource)]
+            : ['subNavigation' => $this->subNavigation->of($this->resource, $record, $page)];
     }
 
     /** @return Map<RecordActionState> */

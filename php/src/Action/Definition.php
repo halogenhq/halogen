@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * How an action shows, what its modal collects and which records offer it.
  *
- * @template TModel of Model
+ * @template TModel of Model|Input
  * @template TInput of Input
  */
 final class Definition extends Modal
@@ -374,7 +374,7 @@ final class Definition extends Modal
     /**
      * Offers another action beside the modal's submit button, which starts from this modal's validated input and runs instead.
      *
-     * @param  class-string<Action<TModel, *>&FooterAction>  $action
+     * @param  class-string<Action<*, *>&FooterAction>  $action
      */
     public function extraFooterAction(string $action): static
     {

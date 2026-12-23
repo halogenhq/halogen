@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * @template TModel of Model
+ * @template TModel of Model|Input
  * @template TInput of Input
  */
 abstract class HasDefinition

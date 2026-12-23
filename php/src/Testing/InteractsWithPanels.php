@@ -7,19 +7,21 @@ namespace Halogen\Testing;
 use Halogen\Declarations;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
+use Halogen\Navigation\NavigationProblems;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use PHPUnit\Framework\Assert;
 
 trait InteractsWithPanels
 {
-    /** Checks each resource of the panel against its model, its policy and the migrated database. */
+    /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
         $problems = '';
         try {
             $definition = app(Panels::class)->get($panel);
-            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, app(Catalogs::class)->problems($definition));
+            $resources = PanelResources::build($definition, app());
+            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [...app(Catalogs::class)->problems($definition), ...NavigationProblems::of($definition, $resources)]);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

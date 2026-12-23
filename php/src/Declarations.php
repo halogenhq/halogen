@@ -11,9 +11,11 @@ use Halogen\Action\BoundActions;
 use Halogen\Action\FormAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
+use Halogen\Action\InputClass;
 use Halogen\Action\Item;
 use Halogen\Action\NoInput;
-use Halogen\Action\Page;
+use Halogen\Action\Page as HeaderPage;
+use Halogen\Action\PageAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
@@ -34,7 +36,10 @@ use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
 use Halogen\Form\Shown;
+use Halogen\Http\NoRecord;
+use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
+use Halogen\Http\UserMenuPage;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
@@ -45,7 +50,6 @@ use Halogen\Table\Pagination;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
-use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -114,6 +118,8 @@ final class Declarations
      */
     private function run(array $resources, ?string $tenants, array $problems): void
     {
+        $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
+        $resources = array_diff_key($resources, $pages);
         [$this->problems, $this->resources, $this->tenants] = [$problems, $resources, $tenants];
         foreach ($resources as $resource) {
             $this->policy($resource);
@@ -128,9 +134,102 @@ final class Declarations
             $this->subNavigation($resource);
             $this->actions($resource);
         }
+        array_map($this->page(...), $pages);
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
         }
+    }
+
+    private function page(PageResource $resource): void
+    {
+        $page = $resource->page;
+        $at = $page::class;
+        $this->ability("{$at}::ability()", self::gated($resource), $page->ability(), takesRecord: false);
+        $places = $page instanceof UserMenuPage ? 'userMenuItems()' : "{$at}::headerActions()";
+        try {
+            $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
+        } catch (LogicException|TypeError|BindingResolutionException $error) {
+            $bound = [];
+            $this->problems[] = "{$places}: {$error->getMessage()}";
+        }
+        foreach ($bound as $action) {
+            $this->action($resource, "{$places}: [{$action->name}]", $action, in_array($action->kind, [ActionKind::Resource, ActionKind::PageUrl], true));
+        }
+        foreach (self::twice(array_map(fn (BoundAction $action): string => $action->name, $bound)) as $name) {
+            $this->problems[] = "{$places}: two actions are [{$name}]. Give one a name() of its own.";
+        }
+        $this->keys("{$places}: the page's", $bound, $page instanceof FormPage ? ['mod+s' => 'saves the form'] : []);
+        if ($page instanceof CustomPage) {
+            $this->customPage($page);
+        } elseif ($page instanceof Page) {
+            $this->formPage($resource, $page);
+        }
+    }
+
+    private function customPage(CustomPage $page): void
+    {
+        $at = $page::class;
+        if (trim($page->component()) === '' || str_starts_with($page->component(), 'Halogen/')) {
+            $this->problems[] = "{$at}::component() names [{$page->component()}]. Give the name that the host registers its component under, outside `Halogen/`.";
+        }
+        foreach ($page->handlers() as $name => $handler) {
+            if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', (string) $name) !== 1 || $name === 'actions') {
+                $this->problems[] = "{$at}::handlers(): [{$name}] is no place under the page: name it in kebab case, and not `actions`.";
+            }
+            if (! method_exists($handler, '__invoke')) {
+                $this->problems[] = "{$at}::handlers(): {$handler} has no __invoke().";
+            }
+        }
+    }
+
+    /** @param Page<*> $page */
+    private function formPage(PageResource $resource, Page $page): void
+    {
+        $at = $page::class.'::form()';
+        /** @var class-string<Input> $data */
+        $data = $page->data();
+        try {
+            $form = $page->resolveForm();
+        } catch (TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+
+            return;
+        }
+        $isSaved = $page instanceof FormPage;
+        if ($page instanceof FormPage && $page->submitAbility() !== null) {
+            $this->ability($page::class.'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: false);
+        }
+        $this->form($at, $resource, $form, isPage: $isSaved, isModal: true);
+        foreach ($form->fields as $field) {
+            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $data, $form->fields, $field);
+            if (! $isSaved && $field->afterStateUpdated !== null) {
+                $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.";
+            }
+            if ($isSaved && $field->name() === 'version') {
+                $this->problems[] = "{$at}: a page's form keeps [version] for what version() answers. Name the field otherwise.";
+            }
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields)));
+    }
+
+    /**
+     * The model whose policy holds the abilities that the resource's parts ask for.
+     *
+     * @param  Resource<*>  $resource
+     * @return class-string<Model>
+     */
+    private static function gated(Resource $resource): string
+    {
+        return $resource instanceof PageResource ? $resource->abilityModel() ?? NoRecord::class : $resource->model();
+    }
+
+    /**
+     * @param  array<string>  $names
+     * @return list<string>
+     */
+    private static function twice(array $names): array
+    {
+        return array_values(array_unique(array_diff_key($names, array_unique($names))));
     }
 
     /** @param Resource<*> $resource */
@@ -254,7 +353,7 @@ final class Declarations
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $layout->misuses()));
             foreach (array_diff($layout->shown->abilities, $abilities) as $ability) {
                 $isModal
-                    ? $this->ability("{$at}: ".class_basename($layout), $resource->model(), $ability, takesRecord: false)
+                    ? $this->ability("{$at}: ".class_basename($layout), self::gated($resource), $ability, takesRecord: false)
                     : $this->itemAbility("{$at}: ".class_basename($layout), $resource, $ability);
                 $abilities[] = $ability;
             }
@@ -406,7 +505,7 @@ final class Declarations
     private function shownFor(string $at, Resource $resource, array $abilities, bool $isModal): void
     {
         foreach (array_unique($abilities) as $ability) {
-            $isModal ? $this->ability($at, $resource->model(), $ability, takesRecord: false) : $this->itemAbility($at, $resource, $ability);
+            $isModal ? $this->ability($at, self::gated($resource), $ability, takesRecord: false) : $this->itemAbility($at, $resource, $ability);
         }
     }
 
@@ -423,7 +522,11 @@ final class Declarations
         }
         foreach ($form->entries() as $entry) {
             $name = class_basename($entry)." [{$entry->name()}]";
-            if ($isModal) {
+            if ($resource instanceof PageResource) {
+                if ($entry->suffixAction !== null || ! $entry->column instanceof Computed && ! ($entry->column instanceof ModelColumn && $entry->column->isOfAction())) {
+                    $this->problems[] = "{$at}: {$name} shows what the page's data doesn't hold. Take its column from the closure's argument, or compute it.";
+                }
+            } elseif ($isModal) {
                 $this->problems[] = "{$at}: {$name} shows the record among an action's fields: move it to the modal's content().";
             } elseif ($entry->suffixAction !== null || $entry->column instanceof RelatedColumn || $entry->column instanceof Relation || $entry->column instanceof Aggregate) {
                 $this->problems[] = "{$at}: {$name} shows a relation, an aggregate or an action, which an infolist's entry alone does.";
@@ -441,7 +544,7 @@ final class Declarations
             return;
         }
         if (! $isPage) {
-            $this->problems[] = "{$at}: only the form of a resource's create and edit pages runs actions on what it holds. Remove them.";
+            $this->problems[] = "{$at}: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.";
 
             return;
         }
@@ -791,10 +894,10 @@ final class Declarations
         $places = [
             'table() recordActions' => [fn (): BoundActions => $this->actions->ofRows($resource), [ActionKind::Record, ActionKind::Url]],
             'table() toolbarActions' => [fn (): BoundActions => $this->actions->ofToolbar($resource), [ActionKind::Bulk, ActionKind::Resource]],
-            'indexHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::Index), [ActionKind::Resource, ActionKind::PageUrl]],
-            'createHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::Create), [ActionKind::Resource, ActionKind::PageUrl]],
-            'viewHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::View), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
-            'editHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::Edit), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
+            'indexHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, HeaderPage::Index), [ActionKind::Resource, ActionKind::PageUrl]],
+            'createHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, HeaderPage::Create), [ActionKind::Resource, ActionKind::PageUrl]],
+            'viewHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, HeaderPage::View), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
+            'editHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, HeaderPage::Edit), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
         ];
         $bound = [];
         foreach ($places as $place => [$build, $kinds]) {
@@ -853,17 +956,22 @@ final class Declarations
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
         $handler = $action->handler;
         if ($handler !== null) {
-            if ($handler->model() !== $resource->model()) {
-                $this->problems[] = "{$at} runs on a {$handler->model()}, but the resource's model is {$resource->model()}.";
+            $form = $resource instanceof PageResource && $handler instanceof FormAction && $resource->page instanceof Page ? $resource->page->data() : null;
+            if ($handler->model() !== ($form ?? $resource->model())) {
+                $this->problems[] = match (true) {
+                    $form !== null => "{$at} runs on a form of {$handler->model()}, and the page's data is {$form}.",
+                    $resource instanceof PageResource => "{$at} runs on a {$handler->model()}, and a page has no model: extend PageAction.",
+                    default => "{$at} runs on a {$handler->model()}, but the resource's model is {$resource->model()}.",
+                };
             }
             $ability = $handler->ability();
             if ($ability !== null) {
-                $this->ability($at, $resource->model(), $ability, takesRecord: $action->isOnRecords() || $action->kind === ActionKind::Form);
+                $this->ability($at, $handler instanceof PageAction ? $handler->abilityModel() ?? NoRecord::class : self::gated($resource), $ability, takesRecord: ! $resource instanceof PageResource && ($action->isOnRecords() || $action->kind === ActionKind::Form));
             }
         }
         if ($action->definition instanceof UrlAction && $action->definition->ability !== null) {
             $of = $action->definition->abilityModel;
-            $this->ability($at, $of ?? $resource->model(), $action->definition->ability, takesRecord: $of === null && $action->isOnRecords());
+            $this->ability($at, $of ?? self::gated($resource), $action->definition->ability, takesRecord: $of === null && $action->isOnRecords());
         }
         $content = $action->content();
         if ($content !== null) {
@@ -873,7 +981,7 @@ final class Declarations
             $this->form($at, $resource, $action->form, isModal: true);
         }
         foreach ($action->fields as $field) {
-            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $action, $field);
+            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
         }
         foreach ($action->footers as $footer) {
             $this->action($resource, "{$at}: [{$footer->name}]", $footer, $footer->kind === ActionKind::Record);
@@ -889,16 +997,18 @@ final class Declarations
                 $this->problems[] = "{$at} runs on no record, and ".$policy::class."::{$ability}() takes one.";
             }
         } elseif (! $this->gate->has($ability)) {
-            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".(is_object($policy) ? $policy::class.' lacks.' : "no policy of {$model} and no gate has.");
+            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".(is_object($policy) ? $policy::class.' lacks.' : ($model === NoRecord::class ? 'no gate has.' : "no policy of {$model} and no gate has."));
         }
     }
 
     /**
-     * A field of an action's modal.
+     * A field of an action's modal or of a page.
      *
      * @param  Resource<*>  $resource
+     * @param  class-string<Input>  $input
+     * @param  list<Field>  $fields  Those of the form.
      */
-    private function input(Resource $resource, string $at, BoundAction $action, Field $field): void
+    private function input(Resource $resource, string $at, string $input, array $fields, Field $field): void
     {
         $column = $field->column;
         if ($column instanceof RelatedColumn) {
@@ -919,10 +1029,9 @@ final class Declarations
             }
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
-        $input = $action->own()->input ?? NoInput::class;
-        $this->others($at, $action->fields, $input, $field);
+        $this->others($at, $fields, $input, $field);
         foreach (array_unique(array_filter([...$field->abilities, $field->editableAbility])) as $ability) {
-            $this->ability($at, $resource->model(), $ability, takesRecord: false);
+            $this->ability($at, self::gated($resource), $ability, takesRecord: false);
         }
     }
 

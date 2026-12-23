@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen;
+
+use Halogen\Action\Item;
+use Halogen\Action\PageAction;
+use Halogen\I18n\Words;
+use Halogen\Navigation\JoinsCluster;
+use Halogen\Schema\Width;
+use Halogen\Support\Name;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+/** A page beside the resources. Extend `Page`, `FormPage` or `CustomPage`. */
+abstract class PanelPage
+{
+    use JoinsCluster;
+
+    /** The ability that opens the page, as `Gate::define()` or the policy of `abilityModel()` names it. */
+    abstract public function ability(): string;
+
+    /**
+     * The model whose policy holds the page's abilities. A gate's own have none.
+     *
+     * @return class-string<Model>|null
+     */
+    public function abilityModel(): ?string
+    {
+        return null;
+    }
+
+    /** The page's place in the panel's URLs. */
+    public function slug(): string
+    {
+        return $this->name()->id();
+    }
+
+    public function title(): string
+    {
+        return Words::text($this->name()->title());
+    }
+
+    public function navigationLabel(): string
+    {
+        return $this->title();
+    }
+
+    public function maxContentWidth(): ?Width
+    {
+        return null;
+    }
+
+    /** @return list<Item|class-string<PageAction<*>>> */
+    public function headerActions(): array
+    {
+        return [];
+    }
+
+    /**
+     * The page's URL in the panel of the request, under its tenant.
+     *
+     * @param  array<string, mixed>  $query
+     */
+    final public static function url(array $query = []): string
+    {
+        $resources = app(PanelResources::class);
+
+        return $resources->url($resources->get(static::class), 'index', query: $query, isAbsolute: true);
+    }
+
+    private function name(): Name
+    {
+        return new Name(Str::chopEnd(class_basename(static::class), 'Page'));
+    }
+}

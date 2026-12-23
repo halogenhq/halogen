@@ -408,3 +408,16 @@ it("asks another model's records of the tenant alone", function () {
 
     expect([$refuses('uniqueIn', 'Ours'), $refuses('uniqueIn', 'Theirs'), $refuses('existsIn', 'Ours'), $refuses('existsIn', 'Theirs')])->toBe([true, false, false, true]);
 });
+
+it("opens a page and shows a sidebar in the URL's tenant", function () {
+    config(['inertia.testing.ensure_pages_exist' => false]);
+    [$forge, $anvil, $attic] = [publication('forge'), publication('anvil'), publication('attic')];
+    actingAs(editor($forge, $anvil));
+    $page = get('/press/anvil/press/masthead')->assertOk();
+
+    expect($page->inertiaProps('props'))->toBe(['tenant' => $anvil->name, 'url' => 'http://localhost/press/anvil/press/masthead'])
+        ->and(data_get($page->inertiaProps('panel.navigation'), '*.items.*.url'))->toBe(['/desk', '/press/anvil/issues', '/press/anvil/press'])
+        ->and($page->inertiaProps('panel.navigation.1.label'))->toBe('Print');
+    get('/press/anvil/press')->assertRedirect('/press/anvil/press/masthead');
+    get("/press/{$attic->slug}/press/masthead")->assertNotFound();
+});

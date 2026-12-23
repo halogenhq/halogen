@@ -47,7 +47,8 @@ final class HandlePanelRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => $this->shared->auth(...),
-            'panel' => fn () => $this->shared->panel($request),
+            'panel' => fn (): array => $this->shared->panel($request),
+            'navigationBadges' => Inertia::optional($this->shared->navigationBadges(...)),
             // The tenant menu asks for them as it opens.
             ...($request->route('tenant') === null ? [] : ['tenants' => Inertia::optional(fn () => $this->shared->tenants($request))]),
         ];
