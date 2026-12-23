@@ -248,15 +248,15 @@ describe('the policy of the related record', function () {
 
     it('decides on each field by the related record', function () {
         actingAs(user('admin', 'joan@example.com'));
-        $gig = gig(['hall_id' => hall(['door_code' => '1234'])->id]);
+        $gig = gig(['hall_id' => hall(['door_code' => 'door-90417355'])->id]);
         // The model hides the code, so the page shows its field without it.
         expect(data_get(gigPage($gig), 'resource.form.components.1.children.*.name'))->toBe(['name', 'email', 'door_code', 'band_id', 'plan'])
-            ->and((string) json_encode(gigPage($gig)))->not->toContain('1234');
+            ->and((string) json_encode(gigPage($gig)))->not->toContain('door-90417355');
         Event::fake([RecordUpdated::class]);
-        saveGig($gig, ['hall' => ['id' => $gig->hall_id, 'name' => 'Roundhouse', 'email' => 'desk@roundhouse.test', 'door_code' => '9999']])->assertRedirect();
+        saveGig($gig, ['hall' => ['id' => $gig->hall_id, 'name' => 'Roundhouse', 'email' => 'desk@roundhouse.test', 'door_code' => 'door-73550419']])->assertRedirect();
 
-        expect($gig->refresh()->hall?->door_code)->toBe('9999');
-        Event::assertDispatched(RecordUpdated::class, fn (RecordUpdated $event): bool => ! str_contains((string) json_encode($event->changes), '9999'));
+        expect($gig->refresh()->hall?->door_code)->toBe('door-73550419');
+        Event::assertDispatched(RecordUpdated::class, fn (RecordUpdated $event): bool => ! str_contains((string) json_encode($event->changes), 'door-73550419'));
     });
 
     it('keeps one that its resource locks as it is', function () {
