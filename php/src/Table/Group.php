@@ -12,6 +12,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\Moments;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Trash;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Timezone;
 use Halogen\I18n\Words;
@@ -229,7 +230,7 @@ final class Group
     {
         if ($this->column instanceof RelatedColumn) {
             $relation = $this->column->belongsTo();
-            $key === null ? $query->whereDoesntHave($this->column->relation(), fn (Builder $related): mixed => $reach($related)) : $query->where($query->qualifyColumn($relation->getForeignKeyName()), $key);
+            $key === null ? $query->whereDoesntHave(Trash::relation($query, $this->column->relation()), fn (Builder $related): mixed => $reach($related)) : $query->where($query->qualifyColumn($relation->getForeignKeyName()), $key);
 
             return;
         }
