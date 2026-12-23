@@ -28,7 +28,7 @@ class ResetPassword extends AccountPage
     protected function email(Columns $columns): TextInput
     {
         return TextInput::make($columns->email)->label(Catalog::current()->message('auth.login.fields.email'))
-            ->email()->autocomplete(Autocomplete::Username)->readOnly();
+            ->email()->autocomplete(self::emailAutocomplete())->readOnly();
     }
 
     /** @param Columns<ResetPasswordData> $columns */

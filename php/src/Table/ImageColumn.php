@@ -31,6 +31,14 @@ final class ImageColumn extends Column
         return new self($column);
     }
 
+    /** Heads the card that a narrow list shows of each record with the image. */
+    public function cardImage(): self
+    {
+        $this->card = CardRole::Image;
+
+        return $this;
+    }
+
     public function imageHeight(int $pixels): self
     {
         $this->height = $pixels;

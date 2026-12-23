@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Accounts\Impersonation;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
@@ -16,6 +17,7 @@ use Halogen\Action\ExportBulkAction;
 use Halogen\Action\ForceDeleteAction;
 use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\FormAction;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
@@ -39,10 +41,13 @@ use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
+use Halogen\Table\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -58,6 +63,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         if ($resource instanceof PageResource) {
             $asked = $resource->abilityFor($ability);
             $record = $resource->parentRecord();
@@ -119,6 +125,18 @@ final readonly class ResourceAccess
     public function authorize(Resource $resource, string $ability, ?Model $record = null): void
     {
         $this->inspect($resource, $ability, $record)->authorize();
+    }
+
+    /**
+     * The resource's table, without what changes a record for a user whom it is read-only for.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function table(Resource $resource): Table
+    {
+        $table = $resource->resolveTable();
+
+        return $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
     }
 
     /**
@@ -204,6 +222,7 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function takesRecord(Resource $resource, string $ability): bool
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
         $policy = $this->gate->getPolicyFor($resource instanceof PageResource ? $resource->abilityModel() ?? $resource->model() : $resource->model());
 
         return is_object($policy) && method_exists($policy, $ability)
@@ -224,6 +243,10 @@ final readonly class ResourceAccess
      */
     private static function subject(Resource $resource, ?Model $record): Model|string|array
     {
+        if ($resource instanceof SourceResource) {
+            return $resource->page->abilityModel() ?? [];
+        }
+
         return $record ?? ($resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model());
     }
 
@@ -355,6 +378,7 @@ final readonly class ResourceAccess
             $action->handler !== null => $this->answers->inspect($action->handler->ability(), self::subject($resource, $record)),
             $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->answers->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),
+            $shown instanceof ImpersonateAction => app(Impersonation::class)->inspect(request(), Auth::user(), $record instanceof Authenticatable ? $record : null),
             // Each record of a link is asked about as it links.
             $shown instanceof LinkAction => Response::allow(),
             $action->isBuiltin('edit'), $action->isBuiltin('detach'), $action->isBuiltin('dissociate') => $this->inspect($resource, 'update', $record),

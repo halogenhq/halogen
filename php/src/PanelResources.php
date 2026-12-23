@@ -29,7 +29,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'global-search', 'lang', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['auth', 'broadcasting', 'confirm-password', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;

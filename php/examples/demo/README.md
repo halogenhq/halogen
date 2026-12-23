@@ -42,7 +42,7 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 | `lang/vi.json`, `resources/messages` | The magazine's own words in Vietnamese, and what it calls its columns and reworded messages. CI copies both from the Rust Forge |
 | `public/build` | A link to the build of the components and the theme that every Forge shares, from `rust/examples/demo/resources` |
 | `database/migrations`, `database/seeders` | The tables, a seeder for each desk, and the files that the records name, in `media` |
-| `config` | The partners' feed, whose address is `PARTNER_FEED_URL`, and the posts whose links the Redirects plugin keeps |
+| `config` | The partners' feed, whose address is `PARTNER_FEED_URL`, the GitHub login's `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, whose callback is `/admin/auth/github/callback`, and the posts whose links the Redirects plugin keeps |
 | `tests` | The application's tests |
 | `bench` | The [benchmark](#running-the-benchmark), with the servers' configuration |
 

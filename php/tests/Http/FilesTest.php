@@ -22,6 +22,7 @@ use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter as Adapter;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\freezeSecond;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\json;
@@ -61,6 +62,8 @@ function surfaces(): array
 
     return [
         'the list' => fn (int $paper): string => $page('/archive/papers'),
+        'a lens' => fn (): string => $page('/archive/papers/lenses/shelf'),
+        'an opened row' => fn (int $paper): string => (string) getJson("/archive/papers/{$paper}/expansion")->assertOk()->getContent(),
         'the edit page' => fn (int $paper): string => $page("/archive/papers/{$paper}/edit"),
         'the view modal' => fn (int $paper): string => (string) getJson("/archive/papers/{$paper}/record-view")->assertOk()->getContent(),
         'a simple list' => fn (): string => $page('/archive/binders'),
@@ -91,7 +94,7 @@ it('signs a private file on each surface for a user who may view its record', fu
     foreach (array_filter($links, fn (string $link): bool => ! str_contains($link, 'gone.pdf')) as $link) {
         get($link)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     }
-})->with(['the list', 'the edit page', 'the view modal', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select', 'the content of an action', 'the modal of a relation manager', 'the items of an infolist']);
+})->with(['the list', 'a lens', 'an opened row', 'the edit page', 'the view modal', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select', 'the content of an action', 'the modal of a relation manager', 'the items of an infolist']);
 
 it('signs none on any surface for a user who may not', function (string $surface) {
     [$paper, $binder] = archive(isSecret: true);
@@ -100,7 +103,14 @@ it('signs none on any surface for a user who may not', function (string $surface
     $answer = stripslashes(surfaces()[$surface]($paper, $binder));
 
     expect(links($answer))->toBe([])->and($answer)->not->toContain('signature=');
-})->with(['the list', 'the edit page', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select', 'the content of an action', 'the modal of a relation manager', 'the items of an infolist']);
+})->with(['the list', 'a lens', 'an opened row', 'the edit page', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select', 'the content of an action', 'the modal of a relation manager', 'the items of an infolist']);
+
+it('opens a row without the files of a record that its user may not view', function () {
+    [$paper] = archive(isSecret: true);
+    actingAs(user('editor'));
+
+    expect(getJson("/archive/papers/{$paper}/expansion")->assertOk()->json('values'))->toBe(['cover' => null, 'scans' => []]);
+});
 
 it('signs none on the create pages', function () {
     actingAs(user('admin'));
@@ -206,6 +216,7 @@ it('serves a PDF in a page of its own, without a session', function () {
 });
 
 it('serves no link that the panel did not write, or that is over', function () {
+    freezeSecond();
     [$paper] = archive(isSecret: false);
     actingAs(user('editor'));
     $url = shownAt("/archive/papers/{$paper}/edit", 'fileUrls', 'cover', kept('covers', 'a', 'png'));

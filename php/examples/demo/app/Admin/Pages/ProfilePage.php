@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Pages;
 
 use App\Models\User;
+use Halogen\Accounts\EmailChange;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
@@ -17,8 +18,9 @@ use Halogen\Form\TextInput;
 use Halogen\FormPage;
 use Halogen\Notification;
 use Halogen\Schema\Status;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\CurrentUser;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Str;
 
 use function Halogen\Form\field;
 
@@ -49,11 +51,7 @@ final class ProfilePage extends FormPage
         return Form::make([
             Section::make(__('Account'))->aside()->schema([
                 TextInput::make($profile->name)->required()->maxLength(255),
-                TextInput::make($profile->email)
-                    ->email()
-                    ->required()
-                    ->maxLength(255)
-                    ->uniqueInWhere((new Columns(User::class))->email, fn (Builder $query): Builder => $query->where('id', '!=', $this->user?->id)),
+                TextInput::make($profile->email)->email()->required()->maxLength(255),
                 TextInput::make($profile->input('current_password'))
                     ->password()
                     ->currentPassword()
@@ -84,7 +82,12 @@ final class ProfilePage extends FormPage
 
     public function submit(Input $data): Notification
     {
-        $this->user?->forceFill(['name' => $data->name, 'email' => $data->email, 'avatar' => $data->avatar, 'bio' => $data->bio, 'locale' => $data->locale])->save();
+        if ($this->user === null) {
+            throw new AuthorizationException;
+        }
+        // The address logs them in and receives their password resets, so it changes once its owner opens a link.
+        EmailChange::request($this->user, Str::lower($data->email));
+        $this->user->forceFill(['name' => $data->name, 'avatar' => $data->avatar, 'bio' => $data->bio, 'locale' => $data->locale])->save();
 
         return Notification::make(__('Profile saved.'))->status(Status::Success);
     }

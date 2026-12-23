@@ -41,7 +41,7 @@ final readonly class RegistrationController
 
     public function store(Request $request, AccountThrottle $throttle, Hasher $hasher, LoginFlow $flow, EmailVerification $verification): RedirectResponse
     {
-        $throttle->attempt($request, 'register', self::PER_MINUTE, isByLogin: true);
+        $throttle->attempt($request, 'register', self::PER_MINUTE, isByLogin: true, field: $this->panel->accounts->loginField);
         /** @var Registration<Input> $page */
         $page = $this->form->page($this->panel->accounts->registration);
         $sent = $request->request->all();

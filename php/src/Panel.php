@@ -11,6 +11,7 @@ use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Accounts\SocialProvider;
 use Halogen\Action\KeyBinding;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityLogSettings;
@@ -122,13 +123,15 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
     private array $widgets = [];
 
     private readonly NotificationSettings $notifications;
+
+    private bool $savesViews = false;
 
     private readonly GlobalSearchSettings $globalSearch;
 
@@ -413,6 +416,15 @@ final class Panel
         return $this;
     }
 
+    /** The column of the users' table that they log in with. `email`, unless set. Give it a unique index. */
+    public function loginField(string $column): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['loginField'] = $column;
+
+        return $this;
+    }
+
     /** Leaves the login to the application's own page, its `login` route, which has to lead back to the intended URL. */
     public function withoutLogin(): self
     {
@@ -464,6 +476,43 @@ final class Panel
     {
         $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['profile'] = $page;
+
+        return $this;
+    }
+
+    /**
+     * Lets users ask for another email address with `EmailChange::request()`, as from their `profile()`'s `submit()`. The new
+     * address gets a link that makes the change, and the old one a link that keeps it, for 24 hours. The user model implements
+     * `MustVerifyEmail`.
+     */
+    public function emailChangeVerification(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['verifiesEmailChanges'] = true;
+
+        return $this;
+    }
+
+    /**
+     * Logs users in with an account that they have elsewhere, through Laravel Socialite, and the second factor that they set
+     * up here. The user model implements `HasSocialLogin`, which finds the user of an account. A button shows once
+     * `config/services.php` has the client of its provider.
+     *
+     * @param  list<SocialProvider>  $providers
+     */
+    public function socialLogin(array $providers): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['socialProviders'] = $providers !== [] ? $providers : throw new InvalidArgumentException('`socialLogin()` needs a provider, as in `SocialProvider::make(\'github\')`.');
+
+        return $this;
+    }
+
+    /** Lets the users whose `canImpersonate()` allows it open the panel as another, with an `ImpersonateAction` on the resource of its users. */
+    public function impersonation(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['impersonates'] = true;
 
         return $this;
     }
@@ -958,11 +1007,25 @@ final class Panel
         if ($accounts->hasPasskeyLogin && ($accounts->login === null || $accounts->multiFactor?->hasPasskeys !== true)) {
             throw new LogicException("The [{$this->id}] panel's `passkeyLogin()` needs its login page and passkeys: add `multiFactorAuthentication(MultiFactorAuthentication::make()->passkeys())`.");
         }
+        if ($accounts->socialProviders !== [] && $accounts->login === null) {
+            throw new LogicException("The [{$this->id}] panel's `socialLogin()` shows its buttons on the login page: leave out `withoutLogin()`.");
+        }
         if ($accounts->onDeletion !== null && ! $accounts->deletesAccounts) {
             throw new LogicException("The [{$this->id}] panel has `onAccountDeletion()` and deletes no account: add `accountDeletion()` or `accountDeletionFor()`.");
         }
 
         return $accounts;
+    }
+
+    /**
+     * Keeps the views that each user saves of a list, in the table of `php artisan vendor:publish --tag=halogen-saved-views-migrations`.
+     * A policy's `shareViews` lets a user share them.
+     */
+    public function savedViews(): self
+    {
+        $this->savesViews = true;
+
+        return $this;
     }
 
     /**
@@ -1201,6 +1264,7 @@ final class Panel
             globalSearch: $this->globalSearch,
             activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
+            savesViews: $this->savesViews,
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,

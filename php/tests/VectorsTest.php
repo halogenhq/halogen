@@ -16,7 +16,7 @@ use Halogen\Support\AbilityName;
 use Halogen\Support\Name;
 use Halogen\Support\PhoneNumbers;
 use Halogen\Support\StoredName;
-use Halogen\Table\Average;
+use Halogen\Table\DecimalAverage;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Contract\Definitions;
 use Halogen\Tests\Contract\Reader;
@@ -101,7 +101,7 @@ it('hashes the parts of a key', function (array $case) {
 
 it('averages a decimal column', function (array $case) {
     /** @var array{sum: string, count: int, average: string} $case */
-    expect(Average::of($case['sum'], $case['count']))->toBe($case['average']);
+    expect(DecimalAverage::of($case['sum'], $case['count']))->toBe($case['average']);
 })->with(vectorCases('averages', 'cases', 'sum'));
 
 it('compares the periods of a range', function (array $case) {

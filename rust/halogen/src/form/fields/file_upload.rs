@@ -1576,6 +1576,36 @@ fn settle_items<'a>(
     })
 }
 
+/// Empties the file fields of `form` in `values`, and those of its lists' items, and takes the attached images out of
+/// its content.
+pub(crate) async fn detach_files(form: &FormSpec, values: &mut Map<String, Value>) -> laravel::Result<()> {
+    detach_fields(form.fields().collect(), values).await
+}
+
+fn detach_fields<'a>(fields: Vec<&'a Field>, values: &'a mut Map<String, Value>) -> BoxFuture<'a, ()> {
+    Box::pin(async move {
+        for field in fields {
+            let Some(value) = values.get_mut(field.name()) else {
+                continue;
+            };
+            if let Some(upload) = field.upload() {
+                match (&upload.content, &mut *value) {
+                    (Some(content), value) => content.detach(value, upload.base().await?.as_deref()),
+                    (None, Value::Array(paths)) => paths.clear(),
+                    (None, value) => *value = Value::Null,
+                }
+            } else if let Some(items) = field.items() {
+                for entry in items.entries_mut(value) {
+                    if let Some((kind, item)) = items.kind_of_mut(entry) {
+                        detach_fields(kind.form.fields().collect(), item).await?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    })
+}
+
 /// A file that a save of a form stored, which a record holds.
 #[derive(Debug, Clone)]
 pub(crate) struct RecordFile {
@@ -2106,6 +2136,27 @@ mod tests {
         };
         assert_eq!(rules(&read_only, "gallery.image").unwrap_err().status(), 403);
         assert!(rules(&read_only, "body").is_ok());
+    }
+
+    #[test]
+    fn a_copy_leaves_the_files_out_of_the_fields_and_the_items() {
+        let form = Form::<Post>::new().components((
+            TextInput::new(Post::TITLE),
+            FileUpload::new(Post::BODY),
+            Repeater::new(Gallery).schema(|photo| {
+                photo.components((TextInput::new(Photo::CAPTION), FileUpload::new(Photo::IMAGE).image()))
+            }),
+        ));
+        let mut values = json!({
+            "title": "Notes",
+            "body": "posts/a.pdf",
+            "gallery": [{ "caption": "Lan", "image": "photos/lan.png" }],
+        });
+        ready(detach_files(&form.spec, values.as_object_mut().unwrap())).unwrap();
+        assert_eq!(
+            values,
+            json!({ "title": "Notes", "body": null, "gallery": [{ "caption": "Lan", "image": null }] })
+        );
     }
 
     #[test]

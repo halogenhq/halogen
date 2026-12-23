@@ -39,8 +39,8 @@ it('keeps the moderators\' queue, its count and its badge live', function () {
     actAs(Role::Moderator);
     $comments = ['halogen.admin.forge.comments' => ['RecordsChanged']];
 
-    get('/admin/forge/comments')->assertInertia(fn (AssertableInertia $page) => $page->where('resource.table.pollingInterval', 30_000)->where('resource.table.pollingToggle', true)->etc());
-    expect(followed('/admin/forge/comments', 'records'))->toBe($comments)
+    get('/admin/forge/comments?page=1')->assertInertia(fn (AssertableInertia $page) => $page->where('resource.table.pollingInterval', 30_000)->where('resource.table.pollingToggle', true)->etc());
+    expect(followed('/admin/forge/comments?page=1', 'tabCounts'))->toBe($comments)
         ->and(followed('/admin/forge', 'widget:audience-overview'))->toBe($comments)
         ->and(followed('/admin/forge', 'navigationBadges'))->toBe(['halogen-navigation.admin.forge' => ['halogen.navigation-badges']]);
 

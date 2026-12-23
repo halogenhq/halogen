@@ -24,7 +24,6 @@ use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Fixtures\Models\Booking;
 use Halogen\Tests\Parity\Corpus;
-use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\travelTo;
@@ -67,7 +66,7 @@ function errorsOf(array $fields, array $sent): array
 {
     app()->instance(PanelDefinition::class, app(Panels::class)->get('community'));
     try {
-        app(RecordForm::class)->validate(Request::create('/', 'POST', $sent), bookings($fields), null);
+        app(RecordForm::class)->validate($sent, bookings($fields), null);
     } catch (ValidationException $invalid) {
         /** @var array<string, list<string>> */
         return $invalid->errors();

@@ -54,7 +54,7 @@ final class UserMakeCommand extends Command
         // Another guard's panel takes other users.
         $panels = array_filter($panels, fn (PanelDefinition $panel): bool => $this->user($panel)?->getTable() === $user->getTable());
 
-        $values = $this->values($user, $validator);
+        $values = $this->values($user, $panels[0]->accounts->loginField, $validator);
         if ($values === null) {
             return self::FAILURE;
         }
@@ -81,9 +81,8 @@ final class UserMakeCommand extends Command
 
     private function user(PanelDefinition $panel): ?Model
     {
-        $provider = config("auth.guards.{$panel->guard}.provider");
-        $class = is_string($provider) ? config("auth.providers.{$provider}.model") : null;
-        if (! is_string($class) || ! is_a($class, Model::class, true)) {
+        $class = $panel->userModel();
+        if ($class === null || ! is_a($class, Model::class, true)) {
             $this->components->error("The [{$panel->guard}] guard of the [{$panel->id}] panel has no Eloquent model, which this command creates a user with.");
 
             return null;
@@ -93,7 +92,7 @@ final class UserMakeCommand extends Command
     }
 
     /** @return array<string, mixed>|null */
-    private function values(Model $user, Factory $validator): ?array
+    private function values(Model $user, string $login, Factory $validator): ?array
     {
         $columns = $user->getConnection()->getSchemaBuilder()->getColumnListing($user->getTable());
         $given = $this->given($columns);
@@ -103,16 +102,17 @@ final class UserMakeCommand extends Command
         $rules = [
             ...(in_array('name', $columns, true) ? ['name' => ['required', 'string', 'max:255']] : []),
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique($user::class, 'email')],
+            ...($login === 'email' ? [] : [$login => ['required', 'string', 'max:255', Rule::unique($user::class, $login)]]),
             'password' => ['required', 'string', Password::default()],
         ];
         if ($this->textOption('password') !== null) {
             $this->components->warn('Your shell keeps --password in its history, and a process list shows it while the command runs. Leave it out to be asked for it.');
         }
 
-        $values = array_intersect_key(['name' => $this->textOption('name'), 'email' => $this->textOption('email'), 'password' => $this->textOption('password')], $rules);
+        $values = array_intersect_key(['name' => $this->textOption('name'), 'email' => $this->textOption('email'), 'password' => $this->textOption('password'), ...(in_array($login, ['name', 'email'], true) ? [] : [$login => $given[$login] ?? null])], $rules);
         if ($this->input->isInteractive()) {
-            foreach (array_keys(array_filter($values, fn (?string $value): bool => $value === null)) as $name) {
-                $label = 'What is the user\'s '.($name === 'email' ? 'email address' : $name).'?';
+            foreach (array_keys(array_filter($values, fn (mixed $value): bool => $value === null)) as $name) {
+                $label = 'What is the user\'s '.($name === 'email' ? 'email address' : str_replace('_', ' ', $name)).'?';
                 $check = fn (string $value): ?string => $validator->make([$name => $value], array_intersect_key($rules, [$name => true]))->errors()->first($name) ?: null;
                 $values[$name] = $name === 'password' ? password($label, required: true, validate: $check) : text($label, required: true, validate: $check);
             }
@@ -130,7 +130,7 @@ final class UserMakeCommand extends Command
             $values['password'] = Hash::make($this->text($values['password']));
         }
 
-        return [...$values, ...$given, ...($this->option('verified') ? ['email_verified_at' => now()] : [])];
+        return [...$given, ...$values, ...($this->option('verified') ? ['email_verified_at' => now()] : [])];
     }
 
     /**

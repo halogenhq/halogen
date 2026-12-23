@@ -13,6 +13,7 @@ use App\Admin\Actions\PublishSelected;
 use App\Admin\Actions\SubmitForReview;
 use App\Admin\Actions\SyncPartnerFeed;
 use App\Admin\Blocks\MeetupCard;
+use App\Admin\Filters\ReadingTime;
 use App\Admin\Pages\SeoPreviewPage;
 use App\Admin\RelationManagers\PostComments;
 use App\Admin\RelationManagers\PostIssues;
@@ -73,6 +74,7 @@ use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
 use Halogen\Schema\ContainerSize;
+use Halogen\Schema\DateFormat;
 use Halogen\Schema\Derive;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\FontFamily;
@@ -80,25 +82,39 @@ use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\Status;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
+use Halogen\Table\Board;
+use Halogen\Table\CheckboxColumn;
+use Halogen\Table\ColumnGroup;
 use Halogen\Table\DateFilter;
+use Halogen\Table\FiltersGrid;
+use Halogen\Table\FormFilter;
+use Halogen\Table\Group as RecordGroup;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Indicator;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
+use Halogen\Table\Sum;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextInputColumn;
+use Halogen\Table\ToggleColumn;
 use Halogen\Tenancy\CurrentTenant;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 
 use function Halogen\Form\field;
@@ -391,18 +407,25 @@ class PostResource extends Resource
     {
         return Table::make([
             TextColumn::make($post->id)->label(__('ID'))->sortable()->toggleableHiddenByDefault(),
-            TextColumn::make($post->title)->description($post->excerpt)->sortable()->searchable(),
-            TextColumn::make($post->slug)->toggleableHiddenByDefault(),
-            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable(),
-            TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable(),
-            IconColumn::boolean($post->published)->alignment(Alignment::Center),
-            TextColumn::make($post->published_at)->dateTime()->sortable(),
-            TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
+            TextColumn::make($post->title)->description($post->excerpt)->weight(FontWeight::Semibold)->iconUsing(fn (Post $post): ?Icon => $post->featured ? Icon::Pin : null)->sortable()->searchable()->cardTitle(),
+            TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->size(TextSize::Xs)->toggleableHiddenByDefault(),
+            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors(Stage::colors())->toggleable()->cardBadge(),
+            TextColumn::relationship($post->user->name)->label(__('Author'))->urlToRelated()->sortable()->searchable()->cardMeta(),
+            SelectColumn::relationship($post->category->name)->label(__('Category'))->placeholder(__('Uncategorized'))->nullable()->searchableOptions()->visibleFor('filePosts'),
+            ColumnGroup::make(__('Publishing'), [
+                IconColumn::boolean($post->published)->alignment(Alignment::Center),
+                TextColumn::make($post->published_at)->dateTime()->dateTooltip(DateFormat::Since)->sortable()->cardMeta(),
+                TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
+                ToggleColumn::make($post->featured)->onIcon(Icon::Pin)->offIcon(Icon::PinOff)->visibleFor('feature')->toggleableHiddenByDefault(),
+            ]),
+            TextInputColumn::make($post->reading_time)->suffix('min')->visibleFrom(ContainerSize::ThreeXl)->toggleableHiddenByDefault(),
             TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
-            TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            TextColumn::make($post->fee)->money('VND')->default(0)->summarize(Sum::make()->label(__('Fees')))->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
+            // A post that draws abuse closes its comments from the list.
+            CheckboxColumn::make($post->comments_enabled)->label(__('Comments open'))->toggleableHiddenByDefault(),
             // Covers are landscape, as the website crops them.
             ImageColumn::make($post->cover)->alt(__('Cover'))->disk('local')->imageWidth(48)->imageHeight(32)->toggleableHiddenByDefault(),
-            TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
             TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
             TernaryFilter::make($post->published),
@@ -426,6 +449,20 @@ class PostResource extends Resource
             TernaryFilter::query('has_comments')
                 ->label(__('Has comments'))
                 ->queryUsing(fn (Builder $query, bool $isAnswered) => $isAnswered ? $query->has('comments') : $query->doesntHave('comments')),
+            FormFilter::make('reading_time', ReadingTime::class, fn (Columns $minutes): array => [
+                Grid::make()->columnSpanFull()->schema([
+                    TextInput::make($minutes->min)->label(__('From'))->integer()->minValue(1)->suffix('min'),
+                    TextInput::make($minutes->max)->label(__('To'))->integer()->minValue(1)->suffix('min'),
+                ]),
+            ])
+                ->label(__('Reading time'))
+                ->queryUsing(fn (Builder $query, ReadingTime $asked) => $query
+                    ->when($asked->min !== null, fn (Builder $query) => $query->where('reading_time', '>=', $asked->min))
+                    ->when($asked->max !== null, fn (Builder $query) => $query->where('reading_time', '<=', $asked->max)))
+                ->indicatorsUsing(fn (ReadingTime $asked, Columns $minutes): array => [
+                    ...($asked->min === null ? [] : [Indicator::make(__('Reads in :minutes min or more', ['minutes' => $asked->min]))->removing($minutes->min)]),
+                    ...($asked->max === null ? [] : [Indicator::make(__('Reads in :minutes min or less', ['minutes' => $asked->max]))->removing($minutes->max)]),
+                ]),
         ])->tabs([
             Tab::make('all')->label(__('All'))->icon(Icon::List),
             Tab::make('needs_review')
@@ -441,12 +478,26 @@ class PostResource extends Resource
                 ->queryUsing(fn (Builder $query) => $query->where('published_at', '>', now()))
                 ->badgeCount(),
         ])
-            // An editor finds a post by its text, its address or the subject of an issue that led with it.
+            // The editors plan the week with every stage's posts together, and the front page with every section's.
+            ->groups([RecordGroup::enum($post->stage)->collapsible(), RecordGroup::relationship($post->category->name)->label(__('Section'))->collapsed()])
+            // The planning meeting moves a post from an idea to ready, and a writer hands their own draft to it.
+            ->board(Board::enum($post->stage)->canMoveUsing(self::mayMove(...)))
+            // An editor finds a post by its text, its address or the subject of an issue that led with it, the most relevant first.
+            ->searchPlaceholder(__('Search text, author, slug or ID'))
+            ->searchMode(SearchMode::FullText)
+            ->searchLanguage('english_unaccent')
+            ->searchVector($post->search_vector)
             ->searchable([$post->id, $post->slug, $post->excerpt, $post->content, $post->issues->subject])
             // By stage, then the newest published.
             ->defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])
             ->filtersLayout(FiltersLayout::Modal)
-            ->filtersFormColumns(['default' => 1, 'sm' => 2, '3xl' => 3])
+            // The six choices in a row where the modal has the room, and the fields that need more of it below.
+            ->filtersFormSchema([
+                FiltersGrid::make(['published', 'cover', 'stage', 'user', 'category', 'mine'])->columns(['default' => 1, 'sm' => 2, '3xl' => 3, '6xl' => 6]),
+                FiltersGrid::make(['submitted_at', 'has_comments', 'reading_time'])->columns(['default' => 1, '3xl' => 3]),
+            ])
+            // A board member reads the list, and nothing on it writes.
+            ->readOnlyFor('readOnly')
             ->filtersFormWidth(Width::FourXl)
             ->recordActions([
                 Publish::class,
@@ -519,6 +570,19 @@ class PostResource extends Resource
     public function editHeaderActions(Columns $post): array
     {
         return [Publish::class, ChangeAuthor::class, $this->openOriginal(), DeleteAction::make()];
+    }
+
+    private static function mayMove(Post $post, Stage $to): Response
+    {
+        $user = Auth::user();
+
+        return match (true) {
+            $user instanceof User && $user->role->isWriter() => $to === Stage::Ready
+                ? Response::deny(__("The editors review a post before it's ready."))
+                : Gate::inspect('submitForReview', $post),
+            $to === Stage::Ready && blank($post->excerpt) => Response::deny(__('A ready post needs an excerpt.')),
+            default => Response::allow(),
+        };
     }
 
     public function viewHeaderActions(Columns $post): array

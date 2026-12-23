@@ -25,13 +25,16 @@ use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\DiscussionController;
 use Halogen\Http\Controllers\EditorController;
+use Halogen\Http\Controllers\EmailChangeController;
 use Halogen\Http\Controllers\EmailVerificationController;
 use Halogen\Http\Controllers\ExportController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\GlobalSearchController;
 use Halogen\Http\Controllers\HomeController;
+use Halogen\Http\Controllers\ImpersonationController;
 use Halogen\Http\Controllers\ImportController;
+use Halogen\Http\Controllers\ListController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\ManifestController;
@@ -50,7 +53,9 @@ use Halogen\Http\Controllers\RegistrationController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
+use Halogen\Http\Controllers\SavedViewController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\SocialLoginController;
 use Halogen\Http\Controllers\ThemeController;
 use Halogen\Http\Controllers\TransferOptionsController;
 use Halogen\Http\Controllers\UndoController;
@@ -63,6 +68,7 @@ use Halogen\Http\Middleware\BindRelationManager;
 use Halogen\Http\Middleware\CompressResponse;
 use Halogen\Http\Middleware\ConfirmBeforeFactorChange;
 use Halogen\Http\Middleware\EncryptCookies;
+use Halogen\Http\Middleware\EndRefusedImpersonation;
 use Halogen\Http\Middleware\HandlePanelRequests;
 use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
@@ -108,6 +114,7 @@ final readonly class PanelRoutes
         StartSession::class,
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
+        EndRefusedImpersonation::class,
         UseLocale::class,
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.
@@ -162,6 +169,14 @@ final readonly class PanelRoutes
                     });
                     $this->added($router, $panel->extensions->routes);
                     $router->post('logout', LogoutController::class)->name('logout');
+                    if ($panel->accounts->impersonates) {
+                        // Before what the panel asks of the user, whom it may refuse meanwhile.
+                        $router->delete('impersonation', [ImpersonationController::class, 'destroy'])->name('impersonation.destroy');
+                    }
+                    if ($panel->accounts->verifiesEmailChanges) {
+                        // The old address's link, whose reader may have lost their account.
+                        $router->get('email-change/revert', [EmailChangeController::class, 'revert'])->name('email-change.revert');
+                    }
                     if ($panel->accounts->multiFactor !== null) {
                         $router->prefix('multi-factor-authentication/challenge')->name('multi-factor-authentication.challenge')->controller(MultiFactorChallengeController::class)->group(function (Router $router): void {
                             $router->get('', 'show');
@@ -193,6 +208,10 @@ final readonly class PanelRoutes
         if ($panel->accounts->login !== null) {
             $router->get('login', [LoginController::class, 'show'])->name('login');
             $router->post('login', [LoginController::class, 'store'])->name('login.store');
+            if ($panel->accounts->socialProviders !== []) {
+                $router->get('auth/{provider}/redirect', [SocialLoginController::class, 'create'])->name('social-login');
+                $router->get('auth/{provider}/callback', [SocialLoginController::class, 'store'])->name('social-login.store');
+            }
             if ($panel->accounts->hasPasskeyLogin) {
                 $router->get('login/passkey', [PasskeyLoginController::class, 'create'])->name('login.passkey')
                     ->middleware(ThrottleRequests::with(PasskeyLoginController::OPTIONS_PER_MINUTE, prefix: "halogen.{$panel->id}.passkey"));
@@ -276,6 +295,12 @@ final readonly class PanelRoutes
 
     private function inside(Router $router, PanelDefinition $panel): void
     {
+        if ($panel->accounts->verifiesEmailChanges) {
+            $router->get('email-change/verify', [EmailChangeController::class, 'verify'])->name('email-change.verify');
+        }
+        if ($panel->accounts->impersonates) {
+            $router->get('impersonation/{user}', [ImpersonationController::class, 'store'])->name('impersonation.store');
+        }
         if ($panel->tenant === null) {
             $this->pages($router, $panel);
 
@@ -315,7 +340,7 @@ final readonly class PanelRoutes
             }
             match (true) {
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
-                $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
+                $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens(), $panel->savesViews),
                 default => $this->resource($router, $class, $resource, $panel),
             };
         }
@@ -366,12 +391,12 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function lens(Router $router, string $class, Resource $resource, Lens $lens): void
+    private function lens(Router $router, string $class, Resource $resource, Lens $lens, bool $savesViews): void
     {
         $slug = PanelResources::listPath($resource);
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $routes = [
-            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            ...$this->rows($router, $slug, $savesViews),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware([$throttle, HandlePrecognitiveRequests::class]),
             'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
@@ -383,6 +408,26 @@ final readonly class PanelRoutes
     }
 
     /**
+     * The list and what it asks for of its rows, which a lens has at its own path.
+     *
+     * @return array<string, Route>
+     */
+    private function rows(Router $router, string $slug, bool $savesViews): array
+    {
+        return [
+            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            'expansion' => $router->get("{$slug}/{record}/expansion", [ListController::class, 'expansion']),
+            'column-options' => $router->get("{$slug}/columns/{column}/options", [ListController::class, 'columnOptions']),
+            'update-column' => $router->patch("{$slug}/{record}/columns/{column}", [ListController::class, 'updateColumn']),
+            ...($savesViews ? [
+                'saved-views.store' => $router->post("{$slug}/saved-views", [SavedViewController::class, 'store']),
+                'saved-views.update' => $router->patch("{$slug}/saved-views/{view}", [SavedViewController::class, 'update']),
+                'saved-views.destroy' => $router->delete("{$slug}/saved-views/{view}", [SavedViewController::class, 'destroy']),
+            ] : []),
+        ];
+    }
+
+    /**
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
@@ -391,13 +436,14 @@ final readonly class PanelRoutes
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [
-            'index' => $router->get($slug, [ResourceController::class, 'index']),
+            ...$this->rows($router, $slug, $panel->savesViews),
             ...($resource->isSimple() ? [] : [
                 'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
             'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
+            'reorderings' => $router->post("{$slug}/reorderings", [ListController::class, 'reorder']),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
             'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),

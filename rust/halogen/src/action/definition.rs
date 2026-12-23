@@ -715,7 +715,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Leaves `attributes` out of the copy that the built-in [`ReplicateAction`](super::ReplicateAction) makes: a
     /// column's value, which the form's defaults, or [`mutate_record_data_with`](Self::mutate_record_data_with), fill,
     /// and a related value that copies itself, such as a media collection's files, which the copy goes without, as in
-    /// `excluded_attributes((Meetup::slides, Attribute::related_value("photos")))`.
+    /// `excluded_attributes([Attribute::related_value("photos")])`.
     pub fn excluded_attributes(mut self, attributes: impl IntoAttributes<M>) -> Self {
         for attribute in attributes.into_attributes() {
             self.spec.replica.exclude(attribute);

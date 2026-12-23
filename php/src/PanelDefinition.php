@@ -75,6 +75,7 @@ final readonly class PanelDefinition
         public GlobalSearchSettings $globalSearch,
         public ?ActivityLogSettings $activityLog,
         public array $widgets,
+        public bool $savesViews,
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,
@@ -107,6 +108,15 @@ final readonly class PanelDefinition
     public function url(string $path = ''): string
     {
         return url(trim("{$this->path}/{$path}", '/'));
+    }
+
+    /** @return class-string|null Null where the guard's provider names none. */
+    public function userModel(): ?string
+    {
+        $provider = config("auth.guards.{$this->guard}.provider");
+        $model = is_string($provider) ? config("auth.providers.{$provider}.model") : null;
+
+        return is_string($model) && class_exists($model) ? $model : null;
     }
 
     /** Where a guest logs in. A panel without a login page leaves it to the application's, which the panel's own URL leads to. */

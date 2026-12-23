@@ -66,9 +66,22 @@ final readonly class DashboardFilters
     private function sent(Request $request, array $fields): array
     {
         $asked = $request->query->all()['filters'] ?? [];
+
+        return self::typed(is_array($asked) ? $asked : [], $fields);
+    }
+
+    /**
+     * What a form would send for the texts of a query string.
+     *
+     * @param  array<mixed>  $asked
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    public static function typed(array $asked, array $fields): array
+    {
         $sent = [];
         foreach ($fields as $field) {
-            $value = is_array($asked) ? $asked[$field->name()] ?? null : null;
+            $value = $asked[$field->name()] ?? null;
             if ($value !== null && $value !== '') {
                 $isOn = in_array(TakesBoolean::class, class_uses_recursive($field), true) && is_string($value) ? filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null;
                 $sent[$field->name()] = $isOn ?? $value;

@@ -2,13 +2,20 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\RelationManager;
 use Halogen\Resource;
+use Halogen\Table\Group;
+use Halogen\Table\QueryBuilder;
+use Halogen\Table\RelationshipConstraint;
+use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\AcademyTestCase;
@@ -24,6 +31,7 @@ use Illuminate\Support\Facades\Session;
 
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
 
 uses(AcademyTestCase::class);
 
@@ -113,6 +121,55 @@ it('names the record in the trash that another belongs to, where it was shown be
     expect(array_column($rows(), 'companion__title', 'slug'))->toBe(['a' => 'Kept', 'b' => 'Gone'])
         ->and(array_column($rows('&lessons[sort]=companion__title'), 'slug'))->toBe(['b', 'a'])
         ->and(array_column($rows('&lessons[search]=Gone'), 'slug'))->toBe(['b']);
+});
+
+it('groups, sums, filters and finds by the record in the trash that another belongs to', function () {
+    $lesson = new Columns(Lesson::class);
+    app()->instance(LessonResource::class, new /** @extends resource<Lesson> */ class extends Resource
+    {
+        protected string $model = Lesson::class;
+
+        public function parentRelationship(Columns $lesson): Relation
+        {
+            return $lesson->course;
+        }
+
+        public function recordTitle(Columns $lesson): Column
+        {
+            return $lesson->title;
+        }
+
+        public function globalSearch(Columns $lesson): GlobalSearch
+        {
+            return GlobalSearch::make([$lesson->companion->title]);
+        }
+
+        public function form(Columns $lesson): Form
+        {
+            return Form::make([TextInput::make($lesson->title)]);
+        }
+
+        public function table(Columns $lesson): Table
+        {
+            return Table::make([TextColumn::make($lesson->title), TextColumn::make($lesson->position)->summarize(Sum::make())])
+                ->groups([Group::relationship($lesson->companion->title)])->defaultGroup($lesson->companion->title)
+                ->filters([QueryBuilder::make()->constraints([RelationshipConstraint::make($lesson->companion)])]);
+        }
+    });
+    $forge = academy();
+    [$rust, $gone, $kept] = [course($forge), trashed($forge, 'Gone'), course($forge, 'Kept')];
+    foreach ([['kept', $kept, 1], ['alone', null, 2], ['gone', $gone, 4]] as [$slug, $companion, $position]) {
+        lesson($rust, $slug, ['companion_id' => $companion?->id, 'position' => $position]);
+    }
+    $list = fn (string $operator = ''): array => wire(propsOf(get("/academy/forge/courses/{$rust->id}/lessons".($operator === '' ? '' : '?'.http_build_query(['filter' => ['builder' => [['constraint' => 'companion', 'operator' => $operator]]]]))), 'ResourcesIndexProps'));
+
+    /** @var list<array{key: string|null, title: string|null, count: int, summaries: array{position: array{sum: int|string}}}> $groups */
+    $groups = $list()['groups'];
+    $found = array_map(fn (array $group): array => [$group['key'], $group['title'], $group['count'], (int) $group['summaries']['position']['sum']], $groups);
+    expect($found)->toEqualCanonicalizing([[(string) $gone->id, 'Gone', 1, 4], [(string) $kept->id, 'Kept', 1, 1], [null, null, 1, 2]])
+        ->and(data_get($list('is_filled'), 'records.data.*.title'))->toBe(['Gone', 'Kept'])
+        ->and(data_get($list('is_filled.inverse'), 'records.data.*.title'))->toBe(['Alone'])
+        ->and(data_get(getJson('/academy/forge/global-search?search=Gone')->assertOk()->json(), '*.results.*.title'))->toBe(['Gone']);
 });
 
 it('names no record in the trash of another tenant where the tenants share what belongs to it', function () {

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** Keeps the records of a query of the host's own while it is on. */
-final class QueryFilter extends Filter
+final class QueryFilter extends ValueFilter
 {
     private bool $isToggle = false;
 

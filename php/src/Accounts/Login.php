@@ -22,14 +22,16 @@ class Login extends AccountPage
 
     public function form(Columns $columns): Form
     {
-        return Form::make([$this->email($columns), $this->password($columns), $this->remember($columns)])->columns(1);
+        return Form::make([$this->login($columns), $this->password($columns), $this->remember($columns)])->columns(1);
     }
 
     /** @param Columns<LoginData> $columns */
-    protected function email(Columns $columns): TextInput
+    protected function login(Columns $columns): TextInput
     {
-        return TextInput::make($columns->email)->label(Catalog::current()->message('auth.login.fields.email'))
-            ->email()->required()->autocomplete(Autocomplete::Username)->autofocus();
+        $field = self::loginField();
+        $login = TextInput::make($columns->input($field))->required()->autocomplete(Autocomplete::Username)->autofocus();
+
+        return $field === 'email' ? $login->label(Catalog::current()->message('auth.login.fields.email'))->email() : $login;
     }
 
     /** @param Columns<LoginData> $columns */
