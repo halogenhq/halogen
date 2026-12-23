@@ -2,29 +2,27 @@
 
 declare(strict_types=1);
 
-// #region test-and-deploy/test-resources/exports-and-imports-1
 use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Order;
 use App\Models\User;
+use Docs\Exports\OrderResource;
+use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
-use function Pest\Laravel\get;
-use function Pest\Laravel\post;
 
+beforeEach(fn () => servesTransfers(OrderResource::class));
+
+// #region test-and-deploy/test-resources/exports-and-imports-1
 it('exports the pending orders alone', function () {
+    /** @var TestCase $this */
     actingAs(User::query()->where('role', Role::Staff)->firstOrFail());
-    $pending = Order::query()->where('status', OrderStatus::Pending)->firstOrFail();
-    $shipped = Order::query()->where('status', OrderStatus::Shipped)->firstOrFail();
 
-    $link = post('/admin/orders/exports', ['query' => 'tab=pending', 'columns' => ['number']])
-        ->assertRedirect()
-        ->headers->get('Location');
-    $file = get((string) $link)->assertDownload('orders.csv')->streamedContent();
+    $pending = Order::query()->where('status', OrderStatus::Pending)->get()->map(fn (Order $order): string => "#{$order->number}");
 
-    expect($file)->toContain("#{$pending->number}");
-    expect($file)->not->toContain("#{$shipped->number}");
+    $rows = $this->panel()->resource(OrderResource::class)->tab('pending')->exportRows(columns: ['number']);
+
+    expect($rows[0])->toBe(['Number'])
+        ->and(array_column(array_slice($rows, 1), 0))->toEqualCanonicalizing($pending->all());
 });
 // #endregion test-and-deploy/test-resources/exports-and-imports-1
-
-beforeEach(fn () => servesTransfers('Docs\Exports\OrderResource'));

@@ -12,6 +12,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Export\Csv;
 use Halogen\Export\ExportColumn;
 use Halogen\Export\Exporter;
+use Halogen\Export\Format;
 use Halogen\Export\Xlsx;
 use Halogen\Form\DatePicker;
 use Halogen\Form\Form;
@@ -36,6 +37,9 @@ class OrderResource extends Resource
     public static ?Closure $table = null;
 
     protected string $model = Order::class;
+
+    /** @var non-empty-list<Format>|null */
+    public static ?array $formats = null;
 
     public static int $maxRows = 50_000;
 
@@ -98,7 +102,7 @@ class OrderResource extends Resource
             ExportColumn::make($order->tags)->label('Labels')->separator(' | ')->formatUsing(fn (string $tag): string => "#{$tag}"),
             ExportColumn::make($order->is_gift),
             ExportColumn::computed('formula', fn (Order $order): string => "=1+{$order->id}")->withoutFormulaInjectionProtection(),
-        ])->formats(new Csv, new Xlsx)->maxRows(self::$maxRows)->options(ExportOptions::class, fn (Columns $options): array => [
+        ])->formats(...self::$formats ?? [new Csv, new Xlsx])->maxRows(self::$maxRows)->options(ExportOptions::class, fn (Columns $options): array => [
             Toggle::make($options->mask)->label('Mask addresses'),
         ]);
     }

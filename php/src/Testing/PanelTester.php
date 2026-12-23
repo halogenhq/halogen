@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Closure;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
@@ -13,6 +14,7 @@ use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
 use Halogen\Widgets\Widget;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Session;
@@ -28,8 +30,9 @@ final readonly class PanelTester
      * @internal
      *
      * @param  Closure(string, string, array<mixed>, array<string, string>): TestResponse<Response>  $send
+     * @param  Closure(Authenticatable, string): mixed  $signIn
      */
-    public function __construct(private PanelDefinition $panel, private ?Model $tenant, private Closure $send)
+    public function __construct(private PanelDefinition $panel, private ?Model $tenant, private Closure $send, private Closure $signIn)
     {
         if (($panel->tenant === null) !== ($tenant === null)) {
             throw new LogicException("The [{$panel->id}] panel ".($tenant === null ? 'has tenants: name one, as in `panel(tenant: $team)`.' : 'has no tenants.'));
@@ -84,17 +87,67 @@ final readonly class PanelTester
         $page = $this->get($path)->assertWidgetVisible($widget);
         $prop = 'widget:'.HalogenPage::nameOf($widget);
         if (! property_exists($page->props, $prop)) {
-            $page = HalogenPage::from(($this->send)('GET', $this->url($path), [], [
-                'X-Inertia' => 'true',
-                'X-Inertia-Version' => $page->version,
-                'X-Inertia-Partial-Component' => $page->component,
-                'X-Inertia-Partial-Data' => $prop,
-            ]));
+            $page = $this->reload($path, $page, $prop);
         }
         $data = $page->prop($prop);
         Assert::assertIsArray($data, "The widget [{$widget}] answered nothing: its data failed.");
 
         return $data;
+    }
+
+    /** @internal */
+    public function signIn(Authenticatable $user): void
+    {
+        // What another user's pages kept, such as the hash of their password.
+        Session::flush();
+        if ($this->panel->accounts->multiFactor !== null) {
+            Session::put(SecondFactorSession::passed($this->panel->guard, $user));
+        }
+        ($this->signIn)($user, $this->panel->guard);
+    }
+
+    /**
+     * An address that an answer gave.
+     *
+     * @internal
+     *
+     * @return TestResponse<Response>
+     */
+    public function visit(string $url): TestResponse
+    {
+        return ($this->send)('GET', $url, [], ['Accept' => 'text/html']);
+    }
+
+    /**
+     * Checks what a render hook's `propsUsing()` gives its component on the page at a path, which the browser asks for once
+     * the component shows, against the `<name>.schema.json` beside it.
+     *
+     * @return array<mixed>
+     */
+    public function assertRenderHookProps(string $component, string $schema, string $path = ''): array
+    {
+        $page = $this->get($path);
+        $hooks = is_array($shown = $page->prop('panel.renderHooks')) ? $shown : [];
+        $keys = array_filter(array_map(fn (mixed $hook): mixed => data_get($hook, 'component') === $component ? data_get($hook, 'propsKey') : null, $hooks), is_string(...));
+        Assert::assertNotSame([], $keys, "The page renders no hook of [{$component}] with propsUsing(). Check props() with assertCustomProps().");
+        $computed = $this->reload($path, $page, 'renderHookProps')->props->renderHookProps ?? null;
+        $props = array_values(array_filter(array_map(fn (string $key): mixed => data_get($computed, $key), $keys), fn (mixed $props): bool => $props !== null));
+        Assert::assertNotSame([], $props, "The page isn't one of the resources() of [{$component}].");
+        $problems = array_merge(...array_map(fn (mixed $props): array => ContractValidator::describes($schema, $props, "the props of [{$component}]"), $props));
+        Assert::assertSame([], $problems, implode("\n", $problems));
+
+        /** @var array<mixed> */
+        return json_decode((string) json_encode($props[0]), associative: true);
+    }
+
+    private function reload(string $path, HalogenPage $page, string $prop): HalogenPage
+    {
+        return HalogenPage::from(($this->send)('GET', $this->url($path), [], [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $page->version,
+            'X-Inertia-Partial-Component' => $page->component,
+            'X-Inertia-Partial-Data' => $prop,
+        ]));
     }
 
     /**

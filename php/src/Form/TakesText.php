@@ -15,9 +15,6 @@ trait TakesText
 
     private ?int $maxLength = null;
 
-    /** @var list<string> */
-    private array $stripped = [];
-
     // What the browser checks the whole value against.
     /** @var list<string> */
     private array $patterns = [];
@@ -162,21 +159,13 @@ trait TakesText
         return $this;
     }
 
-    /** Drops each of these from the text before the rules read it, such as the separators of a number. */
-    public function stripCharacters(string $character, string ...$others): static
-    {
-        $this->stripped = [...$this->stripped, $character, ...array_values($others)];
-
-        return $this;
-    }
-
     public function clean(mixed $value): mixed
     {
         if (! is_string($value) || $this->isWriteOnly()) {
             return $value;
         }
 
-        return $this->trimmed(str_replace($this->stripped, '', $value));
+        return $this->cleaned($value);
     }
 
     /** @return list<string|Closure> */

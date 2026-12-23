@@ -71,6 +71,11 @@ it("gives a plugin's classes the object of their own panel", function () {
     expect(app()->bound(Redirects::class))->toBeFalse();
 });
 
+it('takes how long a login takes from a plugin, where the panel leaves it', function () {
+    expect(plugged([new Redirects(also: fn (Panel $panel) => $panel->timebox(800))])->accounts->timeboxMilliseconds)->toBe(800)
+        ->and(plugged([new Redirects])->accounts->timeboxMilliseconds)->toBe(500);
+});
+
 it('refuses a plugin that another one, the panel or this Halogen cannot stand beside', function (Closure $boot, string $problem) {
     expect($boot)->toThrow(InvalidDeclarations::class, $problem);
 })->with([
@@ -83,6 +88,7 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'the passkey login' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->passkeyLogin())]), 'sets passkeyLogin(), which only the application may.'],
     'who reads the log' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->activityLogPageFor('anyone'))]), 'sets activityLogPageFor(), which only the application may.'],
     "the panel's palette" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->globalSearchDebounce(100))], fn (Panel $panel) => $panel->globalSearchDebounce(200)), 'plugins(): [redirects] sets globalSearchDebounce(), which the panel sets too. Keep one of them.'],
+    'how long a login takes' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->timebox(800))], fn (Panel $panel) => $panel->timebox(300)), 'plugins(): [redirects] sets timebox(), which the panel sets too. Keep one of them.'],
     'a policy that refuses nothing' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicyReportOnly())]), 'plugins(): [redirects] sets contentSecurityPolicyReportOnly(), which only the application may.'],
     'who embeds the panel' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::FrameAncestors, ['https://example.com']))]), 'sets contentSecurityPolicy(Directive::FrameAncestors), which only the application may.'],
     'no lock on the session' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->withoutSessionLock())]), 'sets withoutSessionLock(), which only the application may.'],

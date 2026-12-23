@@ -24,6 +24,7 @@ final class HarbourPanelProvider extends PanelProvider
                 SocialProvider::make('github')->icon(Icon::GitBranch)->scopes(['read:org']),
                 SocialProvider::make('google'),
                 SocialProvider::make('gitlab')->label('Our GitLab'),
-            ]);
+            ])
+            ->timebox(600);
     }
 }

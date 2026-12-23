@@ -75,7 +75,7 @@ final class WidgetMakeCommand extends GeneratorCommand
             $this->writeComponent($name, 'widget');
         }
         $widget = $this->qualifyClass($this->getNameInput());
-        $this->components->bulletList(["Add [{$widget}::class] to the widgets() of a dashboard, or to the headerWidgets() or the footerWidgets() of a resource."]);
+        $this->components->bulletList(["Add [{$widget}::class] to the widgets() of a dashboard, or to the headerWidgets() or the footerWidgets() of a resource or a page."]);
 
         return null;
     }

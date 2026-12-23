@@ -9,18 +9,25 @@ related:
 api:
   rust: halogen::table::ProgressColumn
   go: halogenhq.dev/halogen/table.ProgressColumn
+  php: Halogen\Table\ProgressColumn
 ---
 
 ## Introduction
 
-A progress column shows a number beside a bar. For example, if a shelf holds 100 units, you may pass the stock to :rust[`ProgressColumn::new`]:go[`table.NewProgressColumn`] and the capacity to :rust[`max_value`]:go[`MaxValue`]:
+A progress column shows a number beside a bar. For example, if a shelf holds 100 units, you may pass the stock to :rust[`ProgressColumn::new`]:go[`table.NewProgressColumn`]:php[`ProgressColumn::make`] and the capacity to :rust[`max_value`]:go[`MaxValue`]:php[`maxValue`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-1]{meta='preview="A sortable Stock column with a quarter-full bar for 25 of 100 and a longer bar for 64 of 100."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/products.go#tables/icon-column/progress-column-1]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-1]{meta='title="app/Admin/ProductResource.php"'}
+
 :::go
 The field must hold a number. If it doesn't, Halogen reports an error when the panel registers.
+:::
+
+:::php
+The column must hold a number. If it doesn't, the panel fails to start.
 :::
 
 The bar stops at either end. If you have 110 units, the bar is full and the text still reads **110 of 100**. [Sorting](columns.md#sorting-and-searching) uses the actual number, even when each row has a different maximum.
@@ -31,33 +38,39 @@ Every progress column needs a maximum. If you use the same number for every row,
 
 ### Using another field
 
-To compare a sale price with the regular price, pass the regular price to :rust[`max`]:go[`Max`]. If there's no sale price, you may show a message using :rust[`placeholder`]:go[`Placeholder`]:
+To compare a sale price with the regular price, pass the regular price to :rust[`max`]:go[`Max`]:php[`max`]. If there's no sale price, you may show a message using :rust[`placeholder`]:go[`Placeholder`]:php[`placeholder`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-3]{meta='preview="A Sale price column with 199 of 249 and Not on sale for the second product."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-3]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-3]{meta='title="app/Admin/ProductResource.php"'}
+
 If the maximum is missing, zero or withheld from the user, the cell shows the value alone.
 
 ### Calculating the maximum
 
-You may use :rust[`max_with`]:go[`MaxFunc`] when the maximum depends on the record. In this example, the warehouse keeps a minimum and a maximum stock level for each product. The function runs on the server and returns the second number:
+You may use :rust[`max_with`]:go[`MaxFunc`]:php[`maxUsing`] when the maximum depends on the record. In this example, the warehouse keeps a minimum and a maximum stock level for each product. The function runs on the server and returns the second number:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-4]{meta='preview="A Stock column showing 25 of 60 for one product and 64 of 120 for another."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-4]{meta='title="admin/products.go"'}
 
-Return :rust[`None`]:go[`0`] if you want to show the number without a bar. Everyone who sees the column also sees the maximum, so don't return a number that only some of them may know.
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-4]{meta='title="app/Admin/ProductResource.php"'}
+
+Return :rust[`None`]:go[`0`]:php[`null`] if you want to show the number without a bar. Everyone who sees the column also sees the maximum, so don't return a number that only some of them may know.
 
 ## Changing the bar's color [#thresholds]
 
-By default, a bar starts in the primary color and changes to the success color when full. You may set the starting color using :rust[`color`]:go[`Color`] and change it at specific percentages using :rust[`thresholds`]:go[`Thresholds`].
+By default, a bar starts in the primary color and changes to the success color when full. You may set the starting color using :rust[`color`]:go[`Color`]:php[`color`] and change it at specific percentages using :rust[`thresholds`]:go[`Thresholds`]:php[`thresholds`].
 
 For example, the bar may start red, turn amber at 20% and turn green at 50%:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-5]{meta='preview="A Stock column with an amber bar beside 25 of 100 and a green bar beside 64 of 100."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-5]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-5]{meta='title="app/Admin/ProductResource.php"'}
 
 Halogen uses the highest threshold the value reaches. If you give the same percentage two colors, the last one wins.
 
@@ -67,47 +80,57 @@ Each `table.ProgressThreshold` pairs a percentage with the color to use from tha
 
 ### Warning when a value gets too high
 
-If a product's cost reaches its selling price, you earn nothing from it. The :rust[`lower_is_better`]:go[`LowerIsBetter`] method uses the warning color from 75% and the danger color from 100%:
+If a product's cost reaches its selling price, you earn nothing from it. The :rust[`lower_is_better`]:go[`LowerIsBetter`]:php[`lowerIsBetter`] method uses the warning color from 75% and the danger color from 100%:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-6]{meta='preview="An amber bar for a cost of 80 out of 100, a full red bar for 110 out of 100 and No cost yet for a missing cost."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-6]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-6]{meta='title="app/Admin/ProductResource.php"'}
+
 If only some users may [see product costs](columns.md#restricting-access-to-a-column), apply the same policy to this column.
 
 ## Explaining a value
 
-You may add a line below the bar using :rust[`description_with`]:go[`DescriptionFunc`]. Here, only products with fewer than 30 units get a reminder:
+You may add a line below the bar using :rust[`description_with`]:go[`DescriptionFunc`]:php[`descriptionUsing`]. Here, only products with fewer than 30 units get a reminder:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-7]{meta='preview="A Stock column with Running low under the bar of 25 of 100, and no text under the bar of 64 of 100."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-7]{meta='title="admin/products.go"'}
 
-To show text on hover or focus, use :rust[`tooltip_with`]:go[`TooltipFunc`]:
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-7]{meta='title="app/Admin/ProductResource.php"'}
+
+To show text on hover or focus, use :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/progress-column/tooltip]
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/progress-column/tooltip]{meta='title="admin/stock.go"'}
 
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/progress-column/tooltip]{meta='title="app/Admin/ProductResource.php"'}
+
 Both functions run on the server for each record. Return :rust[`None`]:go[an empty string] for rows that don't need an explanation.
 
 ## Measuring related records
 
-If your team rewards customers on their tenth order, use :rust[`ProgressColumn::count`]:go[`table.NewCountProgressColumn`] to show how close each customer is:
+If your team rewards customers on their tenth order, use :rust[`ProgressColumn::count`]:go[`table.NewCountProgressColumn`]:php[`ProgressColumn::count`] to show how close each customer is:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-8]{meta='preview="Ethan Carter with a bar for 7 of 10 orders and Poppy Turner with a bar for 1 of 10."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-8]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-8]{meta='title="app/Admin/CustomerResource.php"'}
+
 :::go
 The customer model holds the count in a field named `OrdersCount` and tagged `model:"count"`.
 :::
 
-If the reward depends on how much a customer spends, use :rust[`ProgressColumn::sum`]:go[`table.NewSumProgressColumn`]. Pass the relationship and the field to add up:
+If the reward depends on how much a customer spends, use :rust[`ProgressColumn::sum`]:go[`table.NewSumProgressColumn`]:php[`ProgressColumn::sum`]. Pass the relationship and the field to add up:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/progress_column.rs#tables/icon-column/progress-column-9]{meta='preview="Ethan Carter with a full bar for 1,149 of 1,000 and Poppy Turner with a short bar for 129 of 1,000."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/progress-column/admin/stock.go#tables/icon-column/progress-column-9]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/progress-column.php#tables/icon-column/progress-column-9]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::go
 Here, the model needs a field tagged `model:"sum=orders.total"`.
@@ -131,12 +154,12 @@ error[E0277]: a number modifier or constraint can't apply to a column of type `P
 
 A progress column also has the [methods that columns share](columns.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Value | `ProgressColumn::new` | `NewProgressColumn` | Show a number as a bar. |
-| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | Use a fixed target, a field or a function. |
-| Colors | `color`, `thresholds` | `Color`, `Thresholds`, `ProgressThreshold` | Choose the starting color and when it changes. |
-| Warning | `lower_is_better` | `LowerIsBetter` | Warn at 75% and show danger at 100%. |
-| Missing value | `placeholder` | `Placeholder` | Show text when the number is missing. |
-| Context | `description_with`, `tooltip_with` | `DescriptionFunc`, `TooltipFunc` | Explain the bar below it or on hover and focus. |
-| Related records | `ProgressColumn::count`, `ProgressColumn::sum` | `NewCountProgressColumn`, `NewSumProgressColumn` | Measure a count or sum against a target. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Value | `ProgressColumn::new` | `NewProgressColumn` | `ProgressColumn::make` | Show a number as a bar. |
+| Maximum | `max_value`, `max`, `max_with` | `MaxValue`, `Max`, `MaxFunc` | `maxValue`, `max`, `maxUsing` | Use a fixed target, a field or a function. |
+| Colors | `color`, `thresholds` | `Color`, `Thresholds`, `ProgressThreshold` | `color`, `thresholds` | Choose the starting color and when it changes. |
+| Warning | `lower_is_better` | `LowerIsBetter` | `lowerIsBetter` | Warn at 75% and show danger at 100%. |
+| Missing value | `placeholder` | `Placeholder` | `placeholder` | Show text when the number is missing. |
+| Context | `description_with`, `tooltip_with` | `DescriptionFunc`, `TooltipFunc` | `descriptionUsing`, `tooltipUsing` | Explain the bar below it or on hover and focus. |
+| Related records | `ProgressColumn::count`, `ProgressColumn::sum` | `NewCountProgressColumn`, `NewSumProgressColumn` | `ProgressColumn::count`, `ProgressColumn::sum` | Measure a count or sum against a target. |

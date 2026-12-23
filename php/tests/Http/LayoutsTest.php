@@ -58,7 +58,7 @@ it('keeps a tab that the policy hides from the page, the record and the write', 
 
     $page = wire(propsOf(get("/agenda/talks/{$expert->id}/edit"), 'ResourcesEditProps'));
     expect(shownFields(data_get($page, 'resource.form.components')))->not->toHaveKey('fee')
-        ->and($page['record'] ?? [])->not->toHaveKey('fee')->and((string) json_encode($page))->not->toContain('Money');
+        ->and($page['record'] ?? [])->not->toHaveKey('fee')->and((string) json_encode($page))->not->toContain('"Money"');
     patchJson("/agenda/talks/{$expert->id}", ['title' => 'Go', 'is_remote' => false, 'room' => 'Hall', 'level' => 'expert', 'review' => 'Good', 'fee' => -3, 'sponsor' => 'Mine'])->assertRedirect();
     expect($expert->refresh()->only('title', 'fee', 'sponsor'))->toBe(['title' => 'Go', 'fee' => 90, 'sponsor' => '']);
 

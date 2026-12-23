@@ -121,7 +121,7 @@ For a [lens](../resources/lenses.md), call `lens` with its name before `index`.
 
 ### Testing the global search
 
-The page about [global search](../resources/global-search.md#testing-global-search) has a test that finds a record. Send the search with :rust[`global_search`]:go[`GlobalSearch`] and read the answer with :rust[`assert_global_search`]:go[`AssertGlobalSearch`]. Then check the results:
+The page about [global search](../resources/global-search.md#testing-global-search) has a test that finds a record. :rust[Send the search with `global_search` and read the answer with `assert_global_search`. Then check the results:]:go[Send the search with `GlobalSearch` and read the answer with `AssertGlobalSearch`. Then check the results:]:php[Send the search with `globalSearch`, which returns the groups that the user finds. Then check the results:]
 
 :::rust
 - Check that a resource found something with `assert_global_search_group`, or nothing with `assert_global_search_group_missing`.
@@ -133,6 +133,12 @@ The page about [global search](../resources/global-search.md#testing-global-sear
 - Read what a resource found with `AssertGlobalSearchGroup`, or check that it found nothing with `AssertGlobalSearchGroupMissing`.
 - Check the page that a result opens with `AssertGlobalSearchResultURL`.
 - Check that no result opens a page with `AssertGlobalSearchResultMissing`.
+:::
+
+:::php
+- Read the name of a group from its `label`, and what it found from its `results`.
+- Read the `title`, the `url` and the `details` of a result.
+- If a search must find nothing, check that `globalSearch` returns an empty array.
 :::
 
 ### Testing an editable column
@@ -458,7 +464,9 @@ You may save the fields, columns and actions that a role sees in a file. The tes
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/authorization/tests/schema_test.go#test-and-deploy/test-resources/authorization-2]{meta='title="tests/schema_test.go"'}
 
-The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`] and fails. After a change, the test writes the file again and fails once more. Read the difference before you commit it.
+::include[../../php/examples/shop/tests/Samples/OrderSchemaTest.php#test-and-deploy/test-resources/authorization-2]{meta='title="tests/Feature/OrderSchemaTest.php"'}
+
+The first run writes the file in :rust[`tests/snapshots`]:go[`testdata/snapshots`]:php[`tests/snapshots`] and fails. After a change, the test writes the file again and fails once more. Read the difference before you commit it.
 
 The file describes the form and the table, not the records. It leaves out the choices of a relationship filter, and replaces dates, secrets and defaults that depend on the user with a placeholder. Test the values themselves with a request.
 
@@ -466,7 +474,7 @@ The file describes the form and the table, not the records. It leaves out the ch
 
 ### Testing an export
 
-:rust[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:go[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:php[Send the request of the export dialog. It answers with a link to the file, so open the link and check what the file holds:]
+:rust[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:go[Check the rows of the file, and use an `ExportChoice` for the columns and records that the user picks:]:php[Check the rows of the file, and name the columns and the records that the user picks:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-1]{meta='title="tests/exports.rs"'}
 
@@ -483,13 +491,7 @@ Set the search and the filters with `Query`. If the user picks all rows but a fe
 :::
 
 :::php
-These fields of the request choose what the file holds. Leave one out to keep what the dialog starts with:
-
-- `query` is the query string of the list, with its search, filters, sort and tab.
-- `columns` lists the names of the columns.
-- `keys` lists the selected records by the key in their address. To export all but a few, name those few in `except`.
-- `format` is the ID of the format, such as `xlsx`.
-- `options` holds the answers to the questions of the dialog.
+The search, the filters and the tab of the list also apply to the export. Pass the ticked records as `records`. If the user picks all rows but a few, pass those few as `except`. If the dialog asks for options, pass the answers as `options`. To test the download itself, use `export`, which also takes a `format`.
 :::
 
 ### Testing an export in the queue
@@ -516,13 +518,13 @@ A large export runs [in the queue](../production/queues-and-files.md). Your test
 
 ### Testing a format of your own
 
-If you wrote a plugin that offers its own [file format](../resources/exporting.md#writing-your-own-format), a fake may stand in for it. Create it with an ID and a file extension, as in :rust[`FakeExportFormat::new("json-lines", "jsonl")`]:go[`NewFakeExportFormat("json-lines", "jsonl")`], and add it to the formats of the export.
+If you wrote a plugin that offers its own [file format](../resources/exporting.md#writing-your-own-format), a fake may stand in for it. Create it with an ID and a file extension, as in :rust[`FakeExportFormat::new("json-lines", "jsonl")`]:go[`NewFakeExportFormat("json-lines", "jsonl")`]:php[`FakeExportFormat::make('json-lines', 'jsonl')`], and add it to the formats of the export.
 
-After an export, check the columns and the number of rows with :rust[`assert_wrote`]:go[`AssertWrote`]. If no file must be written, use :rust[`assert_nothing_written`]:go[`AssertNothingWritten`].
+After an export, check the columns and the number of rows with :rust[`assert_wrote`]:go[`AssertWrote`]:php[`assertWrote`]. If no file must be written, use :rust[`assert_nothing_written`]:go[`AssertNothingWritten`]:php[`assertNothingWritten`].
 
 ### Testing an import
 
-:rust[Test one row first, without a file. Include a row that must be refused, and check the reason:]:go[Test one row first, without a file. Include a row that must be refused, and check the reason:]:php[Send a small file with a row that must be refused. Then check the records and the message that the user finds under the bell:]
+:rust[Test one row first, without a file. Include a row that must be refused, and check the reason:]:go[Test one row first, without a file. Include a row that must be refused, and check the reason:]:php[Import a small file with a row that must be refused. Then check the records and the message that the user finds under the bell:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/exports_and_imports.rs#test-and-deploy/test-resources/exports-and-imports-2]{meta='title="tests/imports.rs"'}
 
@@ -543,7 +545,7 @@ With a fake queue, check the import with `AssertImportQueued`.
 :::
 
 :::php
-The `mapping` field holds the file's header for each column of the import. Leave it out if the import finds them by itself. If the dialog asks for options, send them as JSON in `options`.
+The `mapping` holds the file's header for each column of the import. Leave it out if the import finds them by itself. If the dialog asks for options, pass the answers as `options`.
 :::
 
 :::rust
@@ -616,7 +618,7 @@ Open a [record page](../resources/record-pages.md) with `page`, and save it with
 
 ### Testing a render hook
 
-If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]. It compares them with the schema file of the component. :rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers).]
+If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]:php[`assertRenderHookProps`]. It compares them with the schema file of the component. :rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers).]:php[Pass the name of the component, the path of the file and the page to visit, as in `assertRenderHookProps('ProductSales', resource_path('js/halogen/product-sales.schema.json'), "products/{$product->id}/edit")`.]
 
 ## Available methods
 
@@ -628,7 +630,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Page values | `prop`, `equals`, `has`, `has_count`, `missing`, `flash` | `AssertProp`, `AssertPropMissing` | `prop`, `assertProp`, `assertMissingProp` | Check any value of the page. |
 | List query | `search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named`, `query` | The address | `search`, `sort`, `filter`, `tab`, `query` | Search, sort and filter the list. |
 | Lens, parent | `lens`, `under`, `in_cluster` | The address | `lens`, `under` | Open a lens, a nested resource or a cluster. |
-| Global search | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL`, `AssertGlobalSearchResultMissing` | | Search the whole panel. |
+| Global search | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL`, `AssertGlobalSearchResultMissing` | `globalSearch` | Search the whole panel. |
 | Rows | `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records` | `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords`, `AssertCountTableRecords`, `Keys` | `assertCanSeeTableRecords`, `assertCanNotSeeTableRecords`, `assertCountTableRecords`, `recordKeys` | Check the rows on the page. |
 | Columns, filters | `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `AssertTableColumnExists`, `AssertTableFilterExists` | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
 | Late rows | `load_table`, `reload_only` | `LoadTable` | | Load what the page leaves for later. |
@@ -651,12 +653,12 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Related records | `relation_manager` | `NewRelationManager`, `ReadRelationManager` | `relationManager` | Test a relation manager. |
 | Row permissions | `assert_record_allowed`, `assert_record_forbidden` | `AssertRecordAllowed`, `AssertRecordForbidden` | `assertRecordAllowed`, `assertRecordForbidden` | Check what the user may do with a row. |
 | Cell permissions | | `AssertCellEnabled`, `AssertCellDisabled`, `AssertCellLabel` | | Check one cell. |
-| Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | | Compare what a role sees with a file. |
-| Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | The address | Test an export. |
+| Snapshot | `assert_schema_snapshot` | `AssertSchemaSnapshot` | `assertSchemaSnapshot` | Compare what a role sees with a file. |
+| Export | `export`, `export_with`, `export_rows`, `export_rows_with` | `Export`, `ExportRows`, `ReadCSV` | `export`, `exportRows` | Test an export. |
 | Queued export | `assert_export_queued`, `queued_export_plan`, `queued_export` | `AssertExportQueued`, `QueuedExportPlan`, `QueuedExportFinish`, `RunBatchThen`, `RunBatchCatch` | `assertDatabaseNotificationSent` | Test an export in the queue. |
-| Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | | Stand in for your own format. |
-| Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | The address | Test an import. |
+| Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | `FakeExportFormat`, `assertWrote`, `assertNothingWritten` | Stand in for your own format. |
+| Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | `import` | Test an import. |
 | Import workflow | `run_import_workflow` | `RunImportWorkflow` | | Run a durable import, up to its next jobs. |
 | Pages | `page`, `submit`, `record_page`, `submit_record_page` | `Get`, `Patch` | `get`, `page`, `savePage` | Open and save a page. |
 | Widgets | `widget_data`, `assert_widget_visible`, `assert_widget_hidden` | `StatsOverviewData`, `ChartData`, `TableWidgetData`, `CustomWidgetData`, `AssertWidgetVisible`, `AssertWidgetHidden` | | Check a widget. |
-| Render hook | `assert_render_hook_props` | `AssertRenderHookProps` | | Check the values of a render hook. |
+| Render hook | `assert_render_hook_props` | `AssertRenderHookProps` | `assertRenderHookProps` | Check the values of a render hook. |

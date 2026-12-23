@@ -61,26 +61,42 @@ The [text column](text-column.md) page shows the other ways to display a list.
 
 ### Peeking at the related record
 
-While your team packs an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`] method shows more of the related record in a small card, so nobody has to leave the list:
+While your team packs an order, they may need the customer's phone number. The :rust[`peek`]:go[`Peek`]:php[`peek`] method shows more of the related record in a small card, so nobody has to leave the list:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek]{meta='title="src/admin/resources/orders.rs" preview="The Orders list with a card open below Ethan Carter that shows the name, email, phone and country of the customer, and the date they joined."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/peek]{meta='title="app/Admin/OrderResource.php"'}
+
 The name has a dotted line below it. The card opens when the user rests the pointer on the name, focuses it or presses it. If the name is also a link, a button beside it opens the card.
 
 The card shows the [infolist](../infolists/index.md) of the customer's resource, so that resource needs one. It leaves out the sections that [load later](../infolists/entries.md#loading-a-section-later). The user only gets a card if they may view the customer.
 
-To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`] method. They appear in the order you name them:
+To show only a few values, choose them with the :rust[`peek_with`]:go[`PeekFunc`]:php[`peekUsing`] method. They appear in the order you name them:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/peek-with]{meta='title="src/admin/resources/orders.rs" preview="The same card with the email, phone and country of the customer alone."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/peeks.go#tables/relationship-columns/peek-with]{meta='title="admin/orders.go"'}
 
-Each value must be an entry of the infolist, and the card uses the label and the format it has there. For an entry that isn't a field of the customer, use :rust[`relationship` or `named`]:go[`Relationship` or `Named`]:
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/peek-with]{meta='title="app/Admin/OrderResource.php"'}
 
-- :rust[`relationship`]:go[`Relationship`] takes a relationship and a related column.
-- :rust[`named`]:go[`Named`] takes the name of a computed entry or a count, such as `orders_count`.
+Each value must be an entry of the infolist, and the card uses the label and the format it has there. You may also show an entry that isn't a field of the customer.
+
+:::rust
+- `relationship` takes a relationship and a related column.
+- `named` takes the name of a computed entry or a count, such as `orders_count`.
+:::
+
+:::go
+- `Relationship` takes a relationship and a related column.
+- `Named` takes the name of a computed entry or a count, such as `orders_count`.
+:::
+
+:::php
+- For an entry of a related column, add it as `$customer->relationship->column`.
+- For a computed entry or a count, add its name, such as `'orders_count'`.
+:::
 
 A peek needs a relationship that leads to one record. You may also use it on an [entry](../infolists/text-entry.md).
 
@@ -228,7 +244,7 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Related value | `TextColumn::relationship` | `NewRelationshipTextColumn` | `TextColumn::relationship` | Show a column of the related records. |
-| Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | | Show more of the related record in a card. |
+| Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
 | Count | `TextColumn::count` | `NewCountTextColumn` | `TextColumn::count` | Count the related records. |
 | Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | `IconColumn::exists` | Show whether there are any related records. |
 | Sum | `TextColumn::sum` | `NewSumTextColumn` | `TextColumn::sum` | Add up a related column. |

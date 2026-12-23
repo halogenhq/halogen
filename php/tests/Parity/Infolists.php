@@ -13,7 +13,9 @@ use Halogen\Entries\IconEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
+use Halogen\Entries\ProgressEntry;
 use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\SparklineEntry;
 use Halogen\Entries\TableColumn;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\Fieldset;
@@ -30,6 +32,7 @@ use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconPosition;
 use Halogen\Schema\IconSize;
+use Halogen\Schema\Interval;
 use Halogen\Schema\Language;
 use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\TextSize;
@@ -123,6 +126,19 @@ final class Infolists
                     ImageEntry::make($post->gallery)->label('Photos')->alt('The meetup')->openable(),
                 ]),
             ],
+            'progress-entry' => [
+                Infolist::make([
+                    ProgressEntry::make($post->position)->label('Checklist')->maxUsing(fn (Post $post): int => $post->position * 3),
+                    ProgressEntry::make($post->reading_time)->maxValue(20)->color(Color::Info)->thresholds([100 => Color::Gray]),
+                    ProgressEntry::make($post->fee)->max($post->reading_time),
+                ]),
+            ],
+            'sparkline-entry' => [
+                Infolist::make([
+                    SparklineEntry::trend($post->comments->created_at)->label('Comments per week')->per(Interval::Week)->last(4),
+                    SparklineEntry::loaded('views', fn (): array => [])->placeholder('Not measured')->color(Color::Info),
+                ]),
+            ],
             'key-value-entry' => [
                 Infolist::make([KeyValueEntry::make($post->sources)->keyLabel('Outlet')->valueLabel('Link')]),
                 Infolist::make([KeyValueEntry::make($post->links)]),
@@ -163,12 +179,13 @@ final class Infolists
         ];
     }
 
-    /** @return array<string, array<int, Infolist>> Those of a file whose other cases wait. */
+    /** @return array<string, array<int, Infolist>> Those of a file whose other cases are forms or lists. */
     public static function partial(): array
     {
         $post = new Columns(Post::class);
 
         return [
+            'record-peek' => [1 => Infolist::make([TextEntry::relationship($post->author->name)->label('Author')->peek()])],
             'codes' => [
                 2 => Infolist::make([
                     TextEntry::make($post->keywords)->label('Country')->countryName(),

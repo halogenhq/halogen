@@ -10,7 +10,6 @@ use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
-use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,15 +22,15 @@ final readonly class LazyValues
 {
     public function __construct(private ResourceAccess $access, private RecordValues $values) {}
 
-    /** @return list<TextColumn> */
+    /** @return list<Column> */
     public static function columns(ListTable $table): array
     {
-        return array_values(array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isLazy));
+        return array_values(array_filter($table->columns, fn (Column $column): bool => $column->isLazy));
     }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  list<TextColumn>  $columns
+     * @param  list<Column>  $columns
      * @param  list<Model>  $records
      * @return list<array<string, mixed>>
      */
@@ -45,7 +44,7 @@ final readonly class LazyValues
                     continue;
                 }
                 $value = $column->load !== null ? $loaded[$at] : ($column->column instanceof Computed ? $this->values->of($record, $column->column) : null);
-                $rows[$at][$column->name()] = $column->rendersHtml() ? $column->render($value) : $value;
+                $rows[$at][$column->name()] = $column->present($value);
             }
         }
 
@@ -58,7 +57,7 @@ final readonly class LazyValues
      * @param  list<Model>  $records
      * @return list<mixed>
      */
-    public function loaded(TextColumn $column, array $records): array
+    public function loaded(Column $column, array $records): array
     {
         $loaded = $column->load === null || $records === [] ? null : ($column->load)(new Collection($records));
         $loaded = is_iterable($loaded) ? iterator_to_array($loaded) : [];

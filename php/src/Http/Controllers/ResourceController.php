@@ -284,7 +284,7 @@ final readonly class ResourceController
             ...$props,
             ...(isset($props['record']) ? $this->live->ofRecord($this->resource, $found, $props['record']) : []),
             'canView' => $this->access->allows($this->resource, 'view', $found),
-            'formActions' => fn (): Map => $this->resource->formLocked($found) === null ? $this->formActions($found) : new Map,
+            'formActions' => fn (): Map => $this->form->isLocked($this->resource, $found) ? new Map : $this->formActions($found),
         ]);
     }
 
@@ -343,7 +343,7 @@ final readonly class ResourceController
         return new RecordModal(
             ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
             optionLabels: $this->form->optionLabels($fields, $record),
-            lockedForm: $shown->lockReason === null ? Absent::Property : $this->resource->resolveForm()->toSchema($shown),
+            lockedForm: $shown->isLocked ? $this->resource->resolveForm()->toSchema($shown) : Absent::Property,
             record: $values,
         );
     }

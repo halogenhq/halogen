@@ -120,12 +120,12 @@ describe('items in a column', function () {
     });
 
     it('keeps a list with a field that the user may not see as it is', function () {
-        $festival = festival(['contracts' => [['party' => 'Ada', 'fee' => 900]]]);
+        $festival = festival(['contracts' => [['party' => 'Ada', 'fee' => 90417355]]]);
 
         expect(edited($festival)['contracts'])->toBe([['party' => 'Ada']])
-            ->and((string) get("/festival/festivals/{$festival->id}/edit")->getContent())->not->toContain('900');
+            ->and((string) get("/festival/festivals/{$festival->id}/edit")->getContent())->not->toContain('90417355');
         patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Mallory', 'fee' => 1]]]);
-        expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 900]]);
+        expect($festival->refresh()->contracts)->toEqual([['party' => 'Ada', 'fee' => 90417355]]);
 
         switchTo(user('admin', 'admin@example.com'));
         patchJson("/festival/festivals/{$festival->id}", ['contracts' => [['party' => 'Ada', 'fee' => 950]]])->assertRedirect();

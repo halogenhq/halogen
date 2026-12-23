@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\ChangeRole;
+use App\Admin\Actions\RegenerateApiToken;
 use App\Admin\Actions\ResetMultiFactorAuthentication;
 use App\Admin\Pages\ContactDetailsPage;
 use App\Admin\RelationManagers\StaffBeats;
@@ -15,9 +16,11 @@ use App\Models\User;
 use App\Notifications\Invitation;
 use DateTimeZone;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\ClientAction;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ImpersonateAction;
+use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\ActivityLog\ActivityLog;
@@ -156,6 +159,17 @@ final class StaffResource extends Resource
                         TextInput::make($user->input('password_confirmation'))
                             ->label(__('Confirm password'))
                             ->password(),
+                    ])->footerActions([SaveSectionAction::make()]),
+                    // Admins rotate a departing writer's token and hand a new colleague theirs.
+                    Section::make(__('API access'))->description(__("The magazine's API reads the token."))->icon(Icon::Lock)->visibleFor('manageApiTokens')->schema([
+                        TextInput::make($user->api_token)
+                            ->label(__('API token'))
+                            ->nullable()
+                            ->minLength(32)
+                            ->maxLength(255)
+                            ->helperText(__('A regenerated token takes effect once saved.'))
+                            ->suffixAction(RegenerateApiToken::class)
+                            ->suffixAction(ClientAction::copy('Copy', $user->api_token)->label(__('Copy'))->icon(Icon::Copy)),
                     ]),
                     Section::make(__('Multi-factor authentication'))->description(__('Set up on their own profile.'))->icon(Icon::ShieldCheck)->schema([
                         TextEntry::computed('multi_factor_authentication', fn (User $member): string => $member->hasSecondFactor() ? 'on' : 'off')

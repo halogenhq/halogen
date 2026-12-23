@@ -172,7 +172,7 @@ it('keeps a delivered order as it is', function () {
     $orders = $this->panel()->resource(OrderResource::class);
 
     $orders->edit($order)->assertProp('resource.form.locked', true);
-    $orders->update($order, ['number' => '1', 'status' => 'pending'])->assertNotified(Status::Danger, "This order was delivered, so it can't change.");
+    $orders->update($order, ['number' => '1', 'status' => 'pending']);
     expect($order->refresh()->status)->toBe(OrderStatus::Delivered);
 });
 

@@ -7,8 +7,10 @@ use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\CarbonInterval;
 use Docs\Policies\OrderPolicy;
 use Docs\Testing\OrderResource;
+use Docs\Users\Factors;
 use Docs\Users\Login\Acknowledge;
 use Docs\Users\Login\Arrange;
 use Docs\Users\Login\Network;
@@ -21,15 +23,18 @@ use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\NoInput;
 use Halogen\Events\AccountDeleted;
 use Halogen\Panel;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -90,6 +95,13 @@ it('logs in from the networks of the shop alone', function () {
 
     postJson('/admin/login', $input)->assertJsonValidationErrors(['email' => 'Log in from the office or the warehouse.']);
     withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])->post('/admin/login', $input)->assertRedirect('/admin');
+});
+
+it('takes as long to refuse an unknown address', function () {
+    ServesPanel::serve(Snippets::timebox());
+
+    post('/admin/login', ['email' => 'nobody@example.com', 'password' => 'password'])->assertSessionHasErrors('email');
+    Sleep::assertSlept(fn (CarbonInterval $slept): bool => $slept->totalMilliseconds > 500 && $slept->totalMilliseconds <= 800);
 });
 
 it('asks whose account it is', function () {
@@ -309,4 +321,65 @@ it('hands the orders of who leaves to an admin, or keeps the account', function 
     User::query()->whereKey($admin->id)->update(['role' => Role::Admin]);
     delete('/admin/profile')->assertRedirect('/admin/login');
     expect($staff->fresh())->toBeNull()->and($order->refresh()->user_id)->toBe($admin->id);
+});
+
+it('offers the factors of the panel', function (Closure $panel, string $id, array $expected) {
+    /** @var Closure(): Panel $panel */
+    Gate::define('report-lost-fob', fn (User $user): bool => $user->key_fob_serial !== null);
+    ServesPanel::serve($panel());
+    ServesPanel::signIn(Role::Staff);
+    post('/admin/confirm-password', ['password' => 'password'])->assertRedirect();
+
+    $factors = decoded(get($id === 'required' ? '/admin/multi-factor-authentication/set-up' : '/admin/profile')->assertOk()->inertiaProps('multiFactorAuthentication'));
+    expect(array_keys($factors))->toContain(...$expected);
+})->with([
+    [fn (): Panel => Factors\Snippets::app(), 'turn-on', ['app']],
+    [fn (): Panel => Factors\Snippets::required(), 'required', ['app']],
+    [fn (): Panel => Factors\Snippets::brandName(), 'brand-name', ['app']],
+    [fn (): Panel => Factors\Snippets::recoveryCodes(), '4', ['app']],
+    [fn (): Panel => Factors\Snippets::keptCodes(), 'kept', ['app']],
+    [fn (): Panel => Factors\Snippets::email(), 'code-expiry', ['email']],
+    [fn (): Panel => Factors\Snippets::passkeys(), 'passkeys', ['passkeys']],
+    [fn (): Panel => Factors\Snippets::keyFobs(), 'provider', ['app']],
+]);
+
+it('requires a second factor of the admins', function () {
+    Gate::define('require-second-factor', fn (User $user): bool => $user->isAdmin());
+    ServesPanel::serve(Factors\Snippets::requiredForAdmins());
+    ServesPanel::signIn(Role::Admin);
+    get('/admin/profile')->assertRedirect('/admin/multi-factor-authentication/set-up');
+
+    ServesPanel::signIn(Role::Staff);
+    get('/admin/profile')->assertOk();
+});
+
+it('offers a login with a passkey', function () {
+    ServesPanel::serve(Factors\Snippets::passkeyLogin());
+
+    expect(get('/admin/login')->assertOk()->inertiaProps('passkeyLoginUrl'))->toBe(url('/admin/login/passkey'));
+});
+
+it('logs the staff in with the code of their fob, which they report as lost', function () {
+    Http::fake(['fobs.example.com/verify' => Http::response(), 'fobs.example.com/replace' => Http::response()]);
+    Gate::define('report-lost-fob', fn (User $user): bool => $user->key_fob_serial !== null);
+    ServesPanel::serve(Factors\Snippets::keyFobs());
+    $staff = member(Role::Staff);
+    $staff->forceFill(['key_fob_serial' => 'KF-1042'])->save();
+
+    post('/admin/login', ['email' => $staff->email, 'password' => 'password'])->assertRedirect('/admin/multi-factor-authentication/challenge');
+    post('/admin/multi-factor-authentication/challenge', ['provider' => 'key-fob', 'code' => '123456'])->assertRedirect('/admin');
+    Http::assertSent(fn (Request $request): bool => $request['user'] === $staff->email && $request['code'] === '123456');
+
+    (new Factors\ReportLostFob)->handle(new NoInput);
+    Http::assertSent(fn (Request $request): bool => $request->url() === 'https://fobs.example.com/replace');
+});
+
+it('logs a user who lost their phone in with their password alone', function () {
+    ServesPanel::serve(Factors\Snippets::email());
+    $staff = member(Role::Staff);
+    $staff->forceFill(['has_email_authentication' => true])->save();
+
+    (new Factors\ResetSecondFactors)->handle($staff, new NoInput);
+
+    post('/admin/login', ['email' => $staff->email, 'password' => 'password'])->assertRedirect('/admin');
 });

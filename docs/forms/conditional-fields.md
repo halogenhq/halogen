@@ -173,7 +173,7 @@ The server ignores a value sent for a disabled field, so the record keeps its ow
 
 ### Locking the whole form
 
-:rust[You may also call `disabled_when` on the form.]:go[You may also call `DisabledWhen` on the form.]:php[To lock the form of a record, return a reason from the `formLocked` method of the resource, or `null` to leave the form open.] In this example, nobody can edit an order that was delivered or cancelled:
+You may also call :rust[`disabled_when`]:go[`DisabledWhen`]:php[`disabledWhen`] on the form. In this example, nobody can edit an order that was delivered or cancelled:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -181,7 +181,7 @@ The server ignores a value sent for a disabled field, so the record keeps its ow
 
 ::include[../../php/examples/shop/docs/app/Forms/Locked/OrderResource.php#forms/expressions/9]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[This condition]:go[This condition]:php[This method] reads the saved record rather than what someone types, and only on the edit page. While :rust[it holds]:go[it holds]:php[the form is locked], the page has no Save button and the server refuses an update. :rust[If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.]:go[If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.]:php[Your team sees the reason above the fields.]
+This condition reads the saved record rather than what someone types, and only on the edit page. While it holds, the page has no Save button and the server refuses an update. If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.
 
 ## Options that depend on another field [#dependent-options]
 

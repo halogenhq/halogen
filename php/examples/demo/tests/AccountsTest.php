@@ -10,10 +10,13 @@ use Halogen\Accounts\EmailChangeLink;
 use Halogen\Accounts\EmailChangeNotice;
 use Halogen\Accounts\ResetPasswordLink;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialUser;
@@ -197,4 +200,84 @@ it('opens one account for an address, whatever its case', function () {
 
 it('boots the portal', function () {
     TestCase::assertPanelBoots('write');
+});
+
+it('warns the staff once of a password guessed at either login, in their language', function () {
+    $bao = persona(Role::Contributor);
+    $moderator = persona(Role::Moderator);
+    foreach (['/login' => $bao->email, '/admin/login' => $moderator->email] as $login => $email) {
+        foreach (range(1, 5) as $_) {
+            postJson($login, ['email' => $email, 'password' => 'wrong'])->assertJsonValidationErrorFor('email');
+        }
+        // The right password waits too, and a second refusal sends no second warning.
+        foreach (range(1, 2) as $_) {
+            postJson($login, ['email' => Str::upper($email), 'password' => 'password'])->assertJsonValidationErrorFor('email');
+        }
+        assertGuest();
+    }
+
+    foreach ([[$bao, 'Đăng nhập của bạn đã bị tạm chặn'], [$moderator, 'Đăng nhập của bạn đã bị tạm chặn']] as [$member, $title]) {
+        $warnings = $member->notifications()->get()->filter(fn (DatabaseNotification $kept): bool => ($kept->data['title'] ?? null) === $title);
+        expect($warnings)->toHaveCount(1)->and($warnings->first()?->data['body'])->toContain('127.0.0.1');
+    }
+});
+
+it('puts a new API token in an admin\'s form, and writes it with the save', function () {
+    actingAs(persona(Role::Admin));
+    $leaving = persona(Role::Contributor);
+    $leaving->forceFill(['api_token' => $old = Str::random(40)])->save();
+    $url = "/admin/forge/staff/{$leaving->id}";
+    $edit = get("{$url}/edit")->assertOk();
+    expect($edit->inertiaProps('record.api_token'))->toBe($old)->and($edit->inertiaProps('formActions'))->toHaveKey('regenerate-api-token');
+
+    $token = postJson('/admin/forge/staff/form-actions/regenerate-api-token', ['action' => 'update', 'key' => $leaving->id, 'state' => ['api_token' => $old]])->assertOk()->json('state.api_token');
+    assert(is_string($token));
+    expect(strlen($token))->toBe(40)->and($token === $old)->toBeFalse()
+        ->and($leaving->refresh()->api_token)->toBe($old);
+
+    patchJson($url, [...$leaving->only('name', 'email', 'bio', 'timezone'), 'categories' => [], 'api_token' => $token])->assertRedirect();
+    expect($leaving->refresh()->api_token)->toBe($token);
+});
+
+it('keeps the API tokens from everyone but the admins', function () {
+    actingAs(persona(Role::Editor));
+    $writer = persona(Role::Author);
+    $writer->forceFill(['api_token' => $kept = Str::random(40)])->save();
+    $url = "/admin/forge/staff/{$writer->id}";
+    $edit = get("{$url}/edit")->assertOk();
+
+    expect($edit->getContent())->not->toContain($kept)->and($edit->inertiaProps('formActions'))->not->toHaveKey('regenerate-api-token');
+    postJson('/admin/forge/staff/form-actions/regenerate-api-token', ['action' => 'update', 'key' => $writer->id, 'state' => []])->assertNotFound();
+    patchJson($url, [...$writer->only('name', 'email', 'bio', 'timezone'), 'categories' => [], 'api_token' => 'tok_forged'])->assertRedirect();
+    expect($writer->refresh()->api_token)->toBe($kept);
+});
+
+it('saves a changed password without the profile\'s other changes', function () {
+    actingAs(persona(Role::Admin));
+    $member = persona(Role::Author);
+    $name = $member->name;
+    $url = "/admin/forge/staff/{$member->id}";
+    $version = get("{$url}/edit")->inertiaProps('record._version');
+
+    patchJson("{$url}?_section=1", ['password' => 'a new password', 'password_confirmation' => 'a new password', '_version' => $version])->assertRedirectContains("{$url}/edit");
+    expect(Hash::check('a new password', $member->refresh()->password))->toBeTrue()
+        ->and($member->name)->toBe($name);
+});
+
+it('resets the demo of a deployment that names the command, for any visitor', function (array $environment) {
+    Process::fake();
+    actingAs(persona(Role::Viewer));
+    get('/admin/forge/posts')->assertSee('reset-demo');
+
+    postJson('/admin/forge/user-menu/actions/reset-demo')->assertRedirect('/admin');
+    Process::assertRan('php artisan migrate:fresh --seed --force');
+    postJson('/admin/forge/user-menu/actions/reset-demo');
+    Process::assertRanTimes('php artisan migrate:fresh --seed --force', 1);
+})->with([[['DEMO_RESET_COMMAND' => 'php artisan migrate:fresh --seed --force']]]);
+
+it('offers no reset elsewhere', function () {
+    actingAs(persona(Role::Admin));
+
+    get('/admin/forge/posts')->assertDontSee('reset-demo');
+    postJson('/admin/forge/user-menu/actions/reset-demo')->assertNotFound();
 });

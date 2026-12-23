@@ -402,3 +402,40 @@ it('tells whoever saves a live post that the readers see it', function () {
             ->and(session('inertia.flash_data.toasts.0.actions.0.url'))->toEndWith("/admin/forge/posts/{$post->id}");
     }
 });
+
+it("peeks at a comment's post in its own magazine alone, for those who may view it", function () {
+    $peeks = fn (): Collection => collect((array) get('/admin/forge/comments?tab=all')->assertOk()->inertiaProps('records.data'))->pluck('$cells.post__title.peek')->filter();
+    actingAs(persona(Role::Admin));
+    $url = $peeks()->first();
+    assert(is_string($url));
+    expect(parse_url($url, PHP_URL_PATH))->toMatch('#^/admin/forge/posts/\d+/peek$#');
+    getJson($url)->assertOk()->assertJsonCount(3, 'infolist.components')->assertJsonMissingPath('infolist.components.0.suffixAction');
+    $other = Post::query()->whereRelation('publication', 'slug', '!=', 'forge')->firstOrFail();
+    getJson("/admin/forge/posts/{$other->id}/peek")->assertNotFound();
+
+    Session::flush();
+    actingAs(persona(Role::Contributor));
+    expect($peeks())->toBeEmpty();
+    getJson($url)->assertForbidden();
+});
+
+it('files a section under any other but its own branch', function () {
+    actingAs(persona(Role::Editor));
+    $category = fn (string $slug): Category => Category::query()->where('publication_id', 1)->where('slug', $slug)->firstOrFail();
+    $save = fn (string $slug, ?int $parent) => patchJson("/admin/forge/categories/{$slug}", ['name' => $category($slug)->name, 'slug' => $slug, 'parent_id' => $parent]);
+    $news = $category('news');
+    $below = Category::query()->where('parent_id', $news->id)->firstOrFail();
+
+    $offered = array_column((array) getJson('/admin/forge/categories/fields/parent_id/options?record=news')->assertOk()->json(), 'value');
+    expect($offered)->not->toBeEmpty()
+        ->and(in_array((string) $news->id, $offered, true))->toBeFalse();
+    foreach ([$news->id, $below->id, 424_242] as $refused) {
+        $save('news', $refused)->assertJsonValidationErrorFor('parent_id');
+    }
+
+    $other = Category::query()->where('publication_id', 1)->whereNull('parent_id')->whereKeyNot($news->id)->firstOrFail();
+    $save('news', $other->id)->assertRedirect();
+    expect($news->refresh()->parent_id)->toBe($other->id);
+    $save('news', null)->assertRedirect();
+    expect($news->refresh()->parent_id)->toBeNull();
+});
