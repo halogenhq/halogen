@@ -20,7 +20,8 @@ final readonly class AccountThrottle
     /** An IPv6 network is a /64, which one customer has whole. */
     public static function network(Request $request): string
     {
-        return IpUtils::anonymize($request->ip() ?? '::', v4Bytes: 0);
+        // By position, since Symfony 7.4 reads the bytes from its unnamed arguments.
+        return IpUtils::anonymize($request->ip() ?? '::', 0);
     }
 
     /** A database's collation takes `É` for `e`. */
