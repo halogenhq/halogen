@@ -4,6 +4,10 @@ All notable changes to `halogen-settings` are documented in this file. The forma
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/settings` brings settings pages to Halogen for Laravel PHP, over spatie/laravel-settings: a page edits a settings class, never shows an encrypted property, and gives each tenant settings of its own with `PerTenant`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
