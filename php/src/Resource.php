@@ -741,6 +741,18 @@ abstract class Resource
         return $this->tenantOwnershipRelationship(new Columns($this->model)) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
     }
 
+    /**
+     * Whether the resource itself names what holds its tenant, which a nested one leaves to its parent.
+     *
+     * @internal
+     */
+    final public function namesTenant(): bool
+    {
+        $own = $this instanceof ManagedResource ? $this->related : $this;
+
+        return $own->tenantOwnershipRelationship(new Columns($own->model)) !== null;
+    }
+
     /** @return Relation<BelongsTo<*, *>>|null */
     final public function resolveParentRelationship(): ?Relation
     {

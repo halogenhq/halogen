@@ -32,3 +32,10 @@ function servesTransfers(string $resource): void
 {
     ServesPanel::serve(ServesPanel::panel()->databaseNotifications()->resources([$resource]));
 }
+
+// Where the button of the toast that the last request flashed goes.
+function toastButton(): string
+{
+    /** @var string */
+    return data_get(session('inertia.flash_data'), 'toasts.0.actions.0.runUrl');
+}

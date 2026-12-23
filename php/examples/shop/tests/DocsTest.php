@@ -16,15 +16,19 @@ use App\Models\Redemption;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
+use Docs\Appearance\OrderResource;
 use Docs\Authorization;
 use Docs\Hooks;
 use Docs\Installation\AdminPanelProvider;
 use Docs\Labels;
+use Docs\Lenses;
+use Docs\Nested;
 use Docs\Pages;
 use Docs\Policies;
 use Docs\Resources;
 use Docs\Subcategories;
 use Docs\Tenancy;
+use Docs\Trash;
 use Docs\Users\Development\AppServiceProvider;
 use Halogen\Action\NoInput;
 use Halogen\Declarations;
@@ -58,6 +62,8 @@ beforeEach(function () {
     Gate::policy(Customer::class, Policies\CustomerPolicy::class);
     Gate::policy(Order::class, Policies\OrderPolicy::class);
     Gate::policy(Product::class, Policies\ProductPolicy::class);
+    Gate::policy(Docs\Models\Customer::class, Trash\CustomerPolicy::class);
+    Gate::policy(Docs\Models\Product::class, Trash\ProductPolicy::class);
     Gate::policy(User::class, Policies\UserPolicy::class);
     foreach ([Coupon::class, Redemption::class, Supplier::class] as $model) {
         Gate::policy($model, Policies\StorePolicy::class);
@@ -75,6 +81,8 @@ $classes = [
     Hooks\Fill\OrderResource::class,
     Hooks\OrderResource::class,
     Hooks\ProductResource::class,
+    Lenses\ProductResource::class,
+    Trash\ProductResource::class,
     Labels\UserResource::class,
     Pages\Cancel\OrderResource::class,
     Pages\Catalog\ProductResource::class,
@@ -124,8 +132,11 @@ it('builds the page that the preview shows', function (string $class, string $id
             ->and(data_get($schema, 'table.columns'))->toEqual($scene['resource']['table']['columns']);
     }
 })->with([
+    [OrderResource::class, 'resources/pages/5'],
     [Authorization\OrderResource::class, 'users-and-access/authorization/field-authorization-1'],
     [Hooks\Fill\OrderResource::class, 'resources/lifecycle-hooks/4'],
+    [Trash\CustomerResource::class, 'resources/soft-deletes/3'],
+    [Trash\ProductResource::class, 'resources/soft-deletes/trashed-filter-1'],
     [Labels\UserResource::class, 'resources/labels-and-urls/1'],
     [Pages\Cancel\OrderResource::class, 'resources/pages/edit-page-5'],
     [Pages\Catalog\ProductResource::class, 'tables/index/2'],
@@ -138,6 +149,25 @@ it('builds the page that the preview shows', function (string $class, string $id
     [Pages\Tabs\OrderResource::class, 'resources/pages/3'],
     [Pages\Unpaid\OrderResource::class, 'resources/pages/1'],
 ]);
+
+it('builds the list of a lens and of a nested resource that the previews show', function () {
+    actingAs(member(Role::Staff))->get('/admin/orders');
+    $order = Order::query()->firstOrFail();
+    /** @var resource<Model> $orders */
+    $orders = resource(Nested\OrderResource::class);
+    $items = new Nested\OrderItemResource;
+    $items->nestIn($orders);
+    $products = new Lenses\ProductResource;
+    $columns = fn (string $id): mixed => data_get(decoded(json_decode((string) file_get_contents(scene($id)))), 'resource.table.columns');
+    $of = function (Resource $resource): mixed {
+        $form = app(ActionSchema::class)->form($resource, app(RecordForm::class)->fields($resource, null), null);
+
+        return data_get(decoded(app(ResourceSchema::class)->of($resource, $form, app(ListTables::class)->of($resource), app(FormChoices::class)->grant())), 'table.columns');
+    };
+
+    expect($of($products->through($products->resolveLenses()[0])))->toEqual($columns('resources/lenses/1'))
+        ->and($of($items->under($order)))->toEqual($columns('resources/relation-managers/nested-resources-1'));
+});
 
 it('keeps a customer whose order has to ship', function () {
     $customer = Customer::query()->whereRelation('orders', 'status', OrderStatus::Pending)->firstOrFail();
@@ -162,12 +192,13 @@ it('suggests when an order without a time was shipped', function () {
 
 it('emails the customer a confirmation, unless the form says not to', function (bool $isSent) {
     Mail::fake();
-    request()->merge(['send_confirmation' => $isSent]);
-    $order = Order::query()->whereHas('customer')->firstOrFail();
+    $customer = Customer::query()->firstOrFail();
+    $order = Order::query()->firstOrFail()->replicate(['number'])->forceFill(['number' => 'A-1', 'customer_id' => $customer->id]);
+    $order->save();
 
-    (new Hooks\Extra\OrderResource)->afterCreate($order);
+    (new Hooks\Extra\OrderResource)->onInputs($order, ['send_confirmation' => $isSent]);
 
-    $isSent ? Mail::assertQueued(OrderConfirmation::class, $order->customer->email ?? '') : Mail::assertNothingQueued();
+    $isSent ? Mail::assertQueued(OrderConfirmation::class, $customer->email) : Mail::assertNothingQueued();
 })->with([true, false]);
 
 it('waits for the menu to publish, and reloads it', function () {

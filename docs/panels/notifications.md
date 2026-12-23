@@ -344,25 +344,33 @@ A broadcast shows a toast in every tab where the user has the panel open, whiche
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/panel.go#panels/notifications/broadcast-1]{meta='title="admin/panel.go"'}
 
-A user who has closed the panel never sees a broadcast. If the message matters, store it first, then send it with :rust[`broadcast`]:go[`Broadcast`]. The bell's count is updated at the same moment:
+::include[../../php/examples/shop/docs/app/Realtime/Snippets.php#panels/notifications/broadcast-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+A user who has closed the panel never sees a broadcast. If the message matters, store it first, then send it with :rust[`broadcast`]:go[`Broadcast`]:php[`broadcast`]. The bell's count is updated at the same moment:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-2]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/stock.go#panels/notifications/broadcast-2]{meta='title="admin/stock.go"'}
 
+::include[../../php/examples/shop/docs/notifications/LiveStock.php#panels/notifications/broadcast-2]{meta='title="app/Notifications/LiveStock.php"'}
+
 If the broadcast fails, the stored message is still there.
 
-Each broadcast goes to one user, on a channel that nobody else can read. To reach several, send it to each of them:
+Each broadcast goes to one user, on a channel that nobody else can read. To reach several, :rust[send it to each of them]:go[send it to each of them]:php[pass them all]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-4]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/sold_out.go#panels/notifications/broadcast-4]{meta='title="admin/sold_out.go"'}
+
+::include[../../php/examples/shop/docs/notifications/LiveStock.php#panels/notifications/broadcast-4]{meta='title="app/Notifications/LiveStock.php"'}
 
 You may test a broadcast like this:
 
 ::include[../../rust/examples/shop/docs/panels/tests/samples/notifications.rs#panels/notifications/broadcast-6]{meta='title="tests/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/tests/stock_test.go#panels/notifications/broadcast-6]{meta='title="tests/stock_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/LiveSoldOutTest.php#panels/notifications/broadcast-6]{meta='title="tests/Feature/LiveSoldOutTest.php"'}
 
 ## Available methods
 
@@ -379,7 +387,7 @@ These belong to a notification:
 | Actions | `actions` | `Actions` | `actions` | Add links and buttons. |
 | Toast | `send` | `Send` | `send` | Show it on the next page. |
 | Bell | `send_to_database`, `queue_to_database` | `SendToDatabase`, `QueueToDatabase` | `sendToDatabase`, `queueToDatabase` | Store it at once or from the queue. |
-| Open tabs | `broadcast` | `Broadcast` |  | Show it in every open tab of a user. |
+| Open tabs | `broadcast` | `Broadcast` | `broadcast` | Show it in every open tab of a user. |
 
 These belong to an action of a notification:
 

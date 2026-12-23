@@ -12,7 +12,7 @@ related:
 
 ## Introduction
 
-An action changes your data with one click, so test what it changes and who may run it. This page also covers events, :rust[notifications, ]:go[notifications, ]logins and tenants.
+An action changes your data with one click, so test what it changes and who may run it. This page also covers events, notifications, logins and tenants.
 
 This test ships an order, checks the message and the order, then tries to ship it again:
 
@@ -167,19 +167,33 @@ If the action sends the user to another page, check the address with `assertRedi
 
 ### Testing Undo
 
-If your action [can be undone](../actions/results-and-undo.md), get the address of the button with :rust[`undo_url`]:go[`UndoURL`]. Then :rust[call `undo` with it]:go[send a `POST` to it] as the same user, and check the record.
+:::rust
+If your action [can be undone](../actions/results-and-undo.md), get the address of the button with `undo_url`. Then call `undo` with it as the same user, and check the record.
 
-:rust[Use `forget_undo`]:go[Send a `DELETE` to the address] to test a user who closes the message. For any other button in a message, use :rust[`toast_action_url`]:go[`ToastActionURL`]. Check that a button is missing with :rust[`assert_no_toast_action`]:go[`AssertNoToastAction`].
+Use `forget_undo` to test a user who closes the message. For any other button in a message, use `toast_action_url`. Check that a button is missing with `assert_no_toast_action`.
+:::
+
+:::go
+If your action [can be undone](../actions/results-and-undo.md), get the address of the button with `UndoURL`. Then send a `POST` to it as the same user, and check the record.
+
+Send a `DELETE` to the address to test a user who closes the message. For any other button in a message, use `ToastActionURL`. Check that a button is missing with `AssertNoToastAction`.
+:::
+
+:::php
+If your action [can be undone](../actions/results-and-undo.md), read the address of the button from the session, at `inertia.flash_data.toasts.0.actions.0.runUrl`. Then send a `POST` to it as the same user, and check the record.
+:::
 
 ### Testing a queued action
 
-A [queued action](../actions/queued-actions.md) runs later, in the background. Fake the queue, run the action, then run its jobs yourself. The user gets one message at the start and a notification at the end:
+A [queued action](../actions/queued-actions.md) runs later, in the background. :rust[Fake the queue, run the action, then run its jobs yourself.]:go[Fake the queue, run the action, then run its jobs yourself.]:php[Fake the batches to check what waits. Without the fake, the `sync` queue of your tests runs the jobs at once, so you may check the result.] The user gets one message at the start and a notification at the end:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_actions/product_actions.rs#testing/actions-and-accounts/queued-action]{meta='title="tests/products.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/products/tests/archive_test.go#testing/actions-and-accounts/queued-action]{meta='title="tests/archive_test.go"'}
 
-A bulk action has one job for each record, unless it handles the whole selection at once. The last step sends the notification.
+::include[../../php/examples/shop/tests/Samples/ArchiveProductsTest.php#testing/actions-and-accounts/queued-action]{meta='title="tests/Feature/ArchiveProductsTest.php"'}
+
+:rust[A bulk action has one job for each record, unless it handles the whole selection at once.]:go[A bulk action has one job for each record, unless it handles the whole selection at once.]:php[A bulk action has one job for every 100 records, unless it handles the whole selection at once.] The last step sends the notification.
 
 :::rust
 For an action of a page, use `queued_page_run`. For one of a relation manager, use `queued_relation_manager_run`.
@@ -241,7 +255,9 @@ A live message goes straight to the open page. Fake the broadcasts to catch it:
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/tests/stock_test.go#panels/notifications/broadcast-6]{meta='title="tests/stock_test.go"'}
 
-If your lists [update themselves](../panels/realtime.md), check the message about a record with :rust[`assert_record_broadcast`]:go[`AssertRecordBroadcast`].
+::include[../../php/examples/shop/tests/Samples/LiveSoldOutTest.php#panels/notifications/broadcast-6]{meta='title="tests/Feature/LiveSoldOutTest.php"'}
+
+If your lists [update themselves](../panels/realtime.md), check the message about a record with :rust[`assert_record_broadcast`]:go[`AssertRecordBroadcast`]:php[`assertRecordBroadcast`, after `Event::fake([RecordsChanged::class])`].
 
 ### Testing comments and shared editing
 
@@ -425,12 +441,12 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Look of a button | `assert_action_has_label`, `assert_action_has_color` | `AssertActionHasLabel` | | Check the label or the color. |
 | Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | `assertNotified`, `assertNotNotified`, `assertSaved` | Check the message after a request. |
 | Stopped action | `assert_action_halted` | `AssertActionHalted` | | Check that the action stopped. |
-| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | | Test the buttons in a message. |
-| Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | | Run an action's jobs in the test. |
+| Undo | `undo_url`, `undo`, `forget_undo`, `toast_action_url`, `assert_no_toast_action` | `UndoURL`, `ToastActionURL`, `AssertNoToastAction` | The address | Test the buttons in a message. |
+| Queued action | `assert_action_queued`, `assert_bulk_batch`, `queued_run`, `queued_page_run`, `queued_relation_manager_run` | `AssertActionQueued`, `AssertBulkBatch`, `QueuedRun`, `QueuedRelationManagerRun`, `QueuedRunFinish`, `RunBatchFinally`, `AssertQueuedOutcome` | `assertActionQueued` | Run an action's jobs in the test. |
 | Events | `assert_write_event`, `assert_security_event` | `AssertWriteEvent`, `AssertActionEvent`, `AssertSecurityEvent` | `Event::assertDispatched` | Check an event. |
 | Activity log | `assert_activity_logged`, `assert_activity_not_logged` | `AssertActivityLogged`, `AssertActivityNotLogged`, `AssertActivityQueued` | | Check the log of a record. |
-| Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | | Check a stored notification. |
-| Live message | `assert_notification_broadcast`, `assert_record_broadcast` | `AssertNotificationBroadcast`, `AssertRecordBroadcast` | | Check a broadcast. |
+| Bell | `assert_database_notification_sent`, `assert_database_notification_not_sent` | `AssertDatabaseNotificationSent`, `AssertDatabaseNotificationNotSent` | `assertDatabaseNotificationSent`, `assertDatabaseNotificationNotSent` | Check a stored notification. |
+| Live message | `assert_notification_broadcast`, `assert_record_broadcast` | `AssertNotificationBroadcast`, `AssertRecordBroadcast` | `assertNotificationBroadcast`, `assertRecordBroadcast` | Check a broadcast. |
 | Write a comment | `MessageInput`, `reply_to`, `mention`, `mention_key` | `NewMessageInput`, `ReplyTo`, `Mention`, `MentionKey` | | Build a comment. |
 | Send and read comments | `post_message`, `discussion`, `post_page_message`, `page_discussion`, `mention_candidates` | `PostMessage`, `Discussion`, `PostPageMessage`, `PageDiscussion`, `MentionCandidates`, `ReadDiscussionPosted`, `ReadDiscussionThread`, `ReadMentionCandidates` | | Use the discussion of a record or a page. |
 | Who hears of a comment | `assert_discussion_notified`, `assert_discussion_notified_where`, `assert_not_notified`, `assert_discussion_mailed`, `assert_discussion_not_mailed`, `assert_discussion_broadcast`, `deliver_discussion_notification` | `AssertDiscussionNotified`, `AssertDiscussionNotifiedWhere`, `AssertDiscussionNotNotified`, `AssertDiscussionMailed`, `AssertDiscussionNotMailed`, `AssertDiscussionBroadcast`, `DeliverDiscussionNotification` | | Check who is told, and how. |

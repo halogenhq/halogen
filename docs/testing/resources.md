@@ -115,6 +115,10 @@ You may also test a [saved view](../tables/tabs-and-saved-views.md) from start t
 For a [lens](../resources/lenses.md), open its address, such as `/admin/products/lenses/low-stock`.
 :::
 
+:::php
+For a [lens](../resources/lenses.md), call `lens` with its name before `index`.
+:::
+
 ### Testing the global search
 
 The page about [global search](../resources/global-search.md#testing-global-search) has a test that finds a record. Send the search with :rust[`global_search`]:go[`GlobalSearch`] and read the answer with :rust[`assert_global_search`]:go[`AssertGlobalSearch`]. Then check the results:
@@ -344,6 +348,8 @@ A link may open the Create page with some values filled in. Check the customer t
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tests/create_test.go#test-and-deploy/test-resources/8]{meta='title="tests/create_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/NewOrderTest.php#test-and-deploy/test-resources/8]{meta='title="tests/Feature/NewOrderTest.php"'}
+
 ## Testing the View page
 
 Check the values that the page shows, and the buttons in its header:
@@ -426,6 +432,10 @@ For a [nested resource](../resources/nested-resources.md), call `under` with the
 
 :::go
 For a [nested resource](../resources/nested-resources.md), use the full address, such as `/admin/customers/3/orders`. Then try a record of another parent, which must answer `404`.
+:::
+
+:::php
+For a [nested resource](../resources/nested-resources.md), call `under` with the parent record. Then try a record of another parent, which must answer `404`.
 :::
 
 ## Testing permissions
@@ -600,6 +610,10 @@ Read a [record page](../resources/record-pages.md) with `record_page`, and save 
 A [record page](../resources/record-pages.md) also has the record in `record`. You may read a whole page into its type with `ReadPage`.
 :::
 
+:::php
+Open a [record page](../resources/record-pages.md) with `page`, and save it with `savePage`. Both take the page's class and the record.
+:::
+
 ### Testing a render hook
 
 If a [render hook](../customization/render-hooks.md) computes its values on each request, check them with :rust[`assert_render_hook_props`]:go[`AssertRenderHookProps`]. It compares them with the schema file of the component. :rust[This check needs the [`contract-checks` feature](index.md#adding-the-helpers).]
@@ -613,7 +627,7 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Read a page | `resource`, `resource_at`, `schema_page`, `schema_page_at`, `component` | `ReadList`, `ReadFormPage`, `ReadInfolist`, `ReadPage` | `assertComponent` | Check the page by your model's fields. |
 | Page values | `prop`, `equals`, `has`, `has_count`, `missing`, `flash` | `AssertProp`, `AssertPropMissing` | `prop`, `assertProp`, `assertMissingProp` | Check any value of the page. |
 | List query | `search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named`, `query` | The address | `search`, `sort`, `filter`, `tab`, `query` | Search, sort and filter the list. |
-| Lens, parent | `lens`, `under`, `in_cluster` | The address | | Open a lens, a nested resource or a cluster. |
+| Lens, parent | `lens`, `under`, `in_cluster` | The address | `lens`, `under` | Open a lens, a nested resource or a cluster. |
 | Global search | `global_search`, `assert_global_search`, `assert_global_search_group`, `assert_global_search_group_missing`, `assert_global_search_result`, `assert_global_search_result_missing`, `assert_global_search_result_url` | `GlobalSearch`, `AssertGlobalSearch`, `AssertGlobalSearchGroup`, `AssertGlobalSearchGroupMissing`, `AssertGlobalSearchResultURL`, `AssertGlobalSearchResultMissing` | | Search the whole panel. |
 | Rows | `assert_can_see_table_records`, `assert_can_not_see_table_records`, `assert_count_table_records` | `AssertCanSeeTableRecords`, `AssertCanNotSeeTableRecords`, `AssertCountTableRecords`, `Keys` | `assertCanSeeTableRecords`, `assertCanNotSeeTableRecords`, `assertCountTableRecords`, `recordKeys` | Check the rows on the page. |
 | Columns, filters | `assert_table_column_exists`, `assert_computed_column_exists`, `assert_table_filter_exists` | `AssertTableColumnExists`, `AssertTableFilterExists` | `assertTableColumnExists`, `assertTableColumnDoesNotExist`, `assertTableFilterExists`, `assertTableColumnState` | Check what the list has. |
@@ -643,6 +657,6 @@ If a [render hook](../customization/render-hooks.md) computes its values on each
 | Export format | `FakeExportFormat`, `assert_wrote`, `assert_nothing_written` | `NewFakeExportFormat`, `AssertWrote`, `AssertNothingWritten` | | Stand in for your own format. |
 | Import | `import`, `import_row` | `Import`, `ImportWith`, `ImportRow`, `ImportRowWith`, `AssertImportQueued` | The address | Test an import. |
 | Import workflow | `run_import_workflow` | `RunImportWorkflow` | | Run a durable import, up to its next jobs. |
-| Pages | `page`, `submit`, `record_page`, `submit_record_page` | `Get`, `Patch` | `get` | Open and save a page. |
+| Pages | `page`, `submit`, `record_page`, `submit_record_page` | `Get`, `Patch` | `get`, `page`, `savePage` | Open and save a page. |
 | Widgets | `widget_data`, `assert_widget_visible`, `assert_widget_hidden` | `StatsOverviewData`, `ChartData`, `TableWidgetData`, `CustomWidgetData`, `AssertWidgetVisible`, `AssertWidgetHidden` | | Check a widget. |
 | Render hook | `assert_render_hook_props` | `AssertRenderHookProps` | | Check the values of a render hook. |
