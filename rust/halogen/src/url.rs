@@ -19,9 +19,45 @@ pub(crate) fn is_web_url(url: &str) -> bool {
     }
 }
 
+// `APP_URL`'s origin, on `domain` in place of its host if one is given, as a client sends one: without a path, in lower
+// case and without its scheme's default port.
+pub(crate) fn app_origin(domain: Option<&str>) -> String {
+    origin_of(&laravel::config().app.url, domain)
+}
+
+fn origin_of(url: &str, domain: Option<&str>) -> String {
+    let Ok(mut parsed) = Url::parse(url) else {
+        return url.trim_end_matches('/').to_owned();
+    };
+    if domain.is_some_and(|domain| parsed.set_host(Some(domain)).is_err()) {
+        return url.trim_end_matches('/').to_owned();
+    }
+    parsed.origin().ascii_serialization()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_origin_is_written_one_way_without_a_path() {
+        for url in [
+            "https://shop.example.com",
+            "HTTPS://Shop.example.com/",
+            "https://shop.example.com:443/app",
+        ] {
+            assert_eq!(origin_of(url, None), "https://shop.example.com", "{url}");
+            assert_eq!(
+                origin_of(url, Some("Desk.example.com")),
+                "https://desk.example.com",
+                "{url}"
+            );
+        }
+        assert_eq!(
+            origin_of("http://localhost:8001/app", Some("desk.example.com")),
+            "http://desk.example.com:8001"
+        );
+    }
 
     #[test]
     fn relative_urls_and_web_mail_and_phone_schemes_are_safe() {

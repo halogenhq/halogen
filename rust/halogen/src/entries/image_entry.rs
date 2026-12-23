@@ -241,11 +241,15 @@ impl EntrySpec for ImageEntrySpec {
 
     /// Puts the URLs of the images on the entry's disk in place of their paths, without the images
     /// whose files are missing when the entry checks them.
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let Some(storage) = &self.storage else {
                 return Ok(());
             };
+            if !private_files && !storage.is_public() {
+                *state = Value::Null;
+                return Ok(());
+            }
             if self.builtin.openable {
                 *state = openable_images(storage, state.take(), self.checks_file_existence).await?;
                 return Ok(());
@@ -273,6 +277,10 @@ impl EntrySpec for ImageEntrySpec {
             }
             Ok(())
         })
+    }
+
+    fn has_private_files(&self) -> bool {
+        self.storage.as_ref().is_some_and(|storage| !storage.is_public())
     }
 }
 
@@ -340,7 +348,7 @@ mod tests {
             unreachable!()
         };
         let mut state = cover.state(&record(&Post), &attributes).unwrap();
-        ready(cover.resolve(&mut state)).unwrap();
+        ready(cover.resolve(&mut state, true)).unwrap();
         assert_eq!(state, json!("https://example.com/cover.png"));
         assert_eq!(cover.state(&record(&Post), &Map::new()).unwrap(), Value::Null);
     }

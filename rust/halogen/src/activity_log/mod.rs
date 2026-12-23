@@ -71,9 +71,10 @@
 //! the page, a resource's entries without a record to those who may list it, and what another user
 //! changed on the panel's profile page stays between them and the panel. Under tenants, what no
 //! policy decides, the entries of a record that is gone and those without a record, shows under the
-//! tenant that wrote it alone. A record store tells a record that is gone from one that the user may
-//! not see with [`Capability::Exists`](crate::store::Capability::Exists). An entry of a client names
-//! it after its actor, as "Minh Nguyen via Claude".
+//! tenant that wrote it alone, and one of no tenant, such as a login, where its user may access the
+//! tenant. A record store tells a record that is gone from one that the user may not see with
+//! [`Capability::Exists`](crate::store::Capability::Exists). An entry of a client names it after its
+//! actor, as "Minh Nguyen via Claude".
 //!
 //! [`RecordCreated`]: crate::events::RecordCreated
 //! [`RecordUpdated`]: crate::events::RecordUpdated

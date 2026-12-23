@@ -241,10 +241,9 @@ fn nothing(model: &ModelFacts, records: ModelQuery) -> ModelQuery {
     records.filter(model.key_column().is_in(Vec::<Expr>::new()))
 }
 
-// The records without those whose route keys `except` names, which a selection of every matching record leaves out: at
-// most `limit` of them, beyond which none is left out.
-pub(crate) fn without_keys(model: &ModelFacts, records: ModelQuery, except: &[String], limit: u64) -> ModelQuery {
-    let keys = model.parse_route_keys(except.iter().take(limit as usize));
+// The records without those whose route keys `except` names, which a selection of every matching record leaves out.
+pub(crate) fn without_keys(model: &ModelFacts, records: ModelQuery, except: &[String]) -> ModelQuery {
+    let keys = model.parse_route_keys(except);
     if keys.is_empty() {
         records
     } else {
@@ -361,9 +360,9 @@ mod tests {
             Article::query().filter(key().is_in([db::expr(7_i64)])),
         );
         same(
-            without_keys(&model, model.query(), &keys, 100),
+            without_keys(&model, model.query(), &keys),
             Article::query().filter(key().is_not_in([db::expr(7_i64)])),
         );
-        same(without_keys(&model, model.query(), &keys[1..], 100), Article::query());
+        same(without_keys(&model, model.query(), &keys[1..]), Article::query());
     }
 }

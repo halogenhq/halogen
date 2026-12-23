@@ -158,7 +158,9 @@ pub(crate) async fn offer_related<U: PanelUser>(
 ) -> laravel::Result<()> {
     let mut related = Vec::new();
     for (column, _) in resource.schema().relationships() {
-        if let Some(found) = panel.related(Some(user), resource, column).await? {
+        if let Some(found) = panel.related(Some(user), resource, column).await?
+            && panel.refused_offer(found).await?.is_none()
+        {
             related.push((column, found));
         }
     }

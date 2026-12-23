@@ -165,7 +165,7 @@ impl RecordSource for ModelSource<'_> {
         Box::pin(async move {
             let model = self.model;
             let (matching, _) = filtered(engine, table, query).await?;
-            let keys = without_keys(model, matching, except, table.selection_limit())
+            let keys = without_keys(model, matching, except)
                 .order_by(model.key_column().order(laravel::db::Direction::Asc))
                 .limit(limit);
             model.route_keys_of(keys).await

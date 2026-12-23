@@ -361,19 +361,23 @@ impl EntrySpec for RepeatableEntrySpec {
         Ok(())
     }
 
-    fn resolve<'a>(&'a self, state: &'a mut Value) -> BoxFuture<'a, ()> {
+    fn resolve<'a>(&'a self, state: &'a mut Value, private_files: bool) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             let entries = self.item_entries();
             let items = state.as_array_mut().into_iter().flatten();
             for values in items.filter_map(|item| item.get_mut("values")) {
                 for entry in &entries {
                     if let Some(value) = values.get_mut(entry.base().name()) {
-                        entry.resolve(value).await?;
+                        entry.resolve(value, private_files).await?;
                     }
                 }
             }
             Ok(())
         })
+    }
+
+    fn has_private_files(&self) -> bool {
+        self.item_entries().into_iter().any(EntrySpec::has_private_files)
     }
 
     fn relation(&self) -> Option<TypeId> {

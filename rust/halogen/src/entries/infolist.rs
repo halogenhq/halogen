@@ -967,6 +967,11 @@ impl InfolistSpec {
             || self.all_entries().any(|shown| shown.entry.base().has_record_check())
     }
 
+    /// Whether an entry shows files by signed URLs.
+    pub(crate) fn has_private_files(&self) -> bool {
+        self.all_entries().any(|shown| shown.entry.has_private_files())
+    }
+
     /// The drawings of the icons that `values`, a record's by entry name, name in the icon entries.
     pub(crate) fn value_icons(&self, values: &Map<String, Value>) -> schema::IconNodes {
         let mut names = Vec::new();
@@ -996,7 +1001,7 @@ impl InfolistSpec {
             .collect();
         let mut states = entry_states(entries.iter().copied(), Operation::View, record, attributes, access)?;
         translate_states(entries.iter().copied(), record, &mut states).await?;
-        resolve_states(entries, &mut states).await?;
+        resolve_states(entries, &mut states, record.shows_private_files()).await?;
         states.icon_nodes = self.value_icons(&states.values);
         Ok(states)
     }

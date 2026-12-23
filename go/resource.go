@@ -81,7 +81,8 @@ type Policy[M any, U auth.Authenticatable] struct {
 	// Replicate can further restrict a copy of a record, which needs View and
 	// Create.
 	Replicate func(record *M) auth.Ability[U]
-	// ViewActivity can further restrict a record's timeline.
+	// ViewActivity can further restrict a record's timeline and its entries
+	// on the Activity page.
 	ViewActivity func(record *M) auth.Ability[U]
 	// ShareViews lets a user share their views of the list with the team.
 	ShareViews func() auth.Ability[U]
