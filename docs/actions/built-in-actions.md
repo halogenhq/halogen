@@ -101,12 +101,9 @@ To copy a record, a user must be allowed to read it and to create one. If some r
 Some values don't come along:
 
 - Passwords start empty.
+- Uploaded files stay with the original, so the copy starts without them.
 - Fields that the user may not see or change aren't copied.
 - Records in a related [repeater](../forms/repeater.md) stay with the original.
-
-:::php
-Uploaded files stay with the original too, so the copy starts without them.
-:::
 
 :::rust
 A plugin may add a value that copies itself, such as a set of files. To leave it out, pass `Attribute::related_value` with the field's name to `excluded_attributes`.

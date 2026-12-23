@@ -3,11 +3,13 @@ package halogen
 import (
 	"context"
 	"encoding/json/jsontext"
+	"reflect"
 	"slices"
 
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
+	"halogenhq.dev/halogen/internal/upload"
 	"halogenhq.dev/halogen/schema"
 )
 
@@ -43,6 +45,10 @@ func (r *resource) replicate(ctx context.Context, action *bind.Action, record an
 		if input.Writes(schema.OperationCreate) && input.Children == nil && input.Link == nil && input.RelatedValue == nil && !input.Field.Extra && !input.Password && !slices.Contains(action.Excluded, input.Field.Column) {
 			inputs = append(inputs, input)
 		}
+	}
+	// The save takes a path only from the record that holds it, which the copy isn't.
+	if err := upload.Detach(ctx, inputs, reflect.ValueOf(copied)); err != nil {
+		return nil, err
 	}
 	if action.Mutate != nil {
 		values := &bind.FormValues{Written: inputs, Field: func(column string) (bind.Input, bool) {
