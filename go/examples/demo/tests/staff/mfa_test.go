@@ -26,6 +26,7 @@ import (
 	"halogenhq.dev/halogen/accounts"
 	"halogenhq.dev/halogen/halogentest"
 
+	"demo/admin"
 	"demo/models"
 	"demo/tests"
 )
@@ -149,6 +150,50 @@ func TestAnAdminResetsAColleagueWhoThenMustSetUpAFactor(t *testing.T) {
 
 	// Their login stood for the confirmation until they had a factor to confirm with.
 	signed.GetJSON(base + "/app/create").AssertStatus(http.StatusLocked)
+}
+
+func TestTheActivityLogKeepsEveryChangeToAWayIn(t *testing.T) {
+	client := tests.New(t).Freeze()
+	ctx, emails, author := client.Context(), mailtest.New(client), tests.Staff(t, client.Context(), models.RoleAuthor)
+	browser := confirmed(client, author).From(profile)
+	browser.PostJSON(base+"/email/codes", nil).AssertRedirect(profile)
+	code := halogentest.EmailAuthenticationCode(t, emails, author)
+	browser.PostJSON(base+"/email", map[string]string{"code": code}).AssertRedirect(profile)
+	author = tests.Staff(t, ctx, models.RoleAuthor)
+	browser = confirmed(client, author).From(profile)
+	browser.DeleteJSON(base+"/email", nil).AssertRedirect(profile)
+	browser.PatchJSON(profile, map[string]any{
+		"name": "An Pham", "email": "other@example.test", "locale": "en", "avatar": nil, "bio": nil, "current_password": "password",
+	}).AssertRedirect(profile)
+	verify, revert := halogentest.EmailChangeLinks(t, emails, author.Email, "other@example.test")
+	browser.Get(verify).AssertRedirect("/admin")
+	client.Client.NewBrowser().WithoutRedirects().Get(revert).AssertRedirect("/admin/login")
+
+	for event, fields := range map[string][]string{
+		"second_factor_enabled":  {"factor", "ip"},
+		"second_factor_disabled": {"factor", "ip"},
+		"email_change_requested": {"ip"},
+		"email_changed":          {"ip"},
+		"email_change_reverted":  {"ip"},
+	} {
+		entries, err := admin.Activity.List(ctx, halogen.ActivityQuery{Panel: "/admin", WithoutRecord: true, Events: []string{event}, Limit: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 || entries[0].Actor != author.AuthIdentifier() {
+			t.Fatalf("%s: got %+v", event, entries)
+		}
+		var kept []string
+		for _, change := range entries[0].Changes {
+			kept = append(kept, change.Field)
+			if value := string(change.New); strings.Contains(value, code) || strings.Contains(value, "other@example.test") {
+				t.Errorf("%s keeps %s", event, value)
+			}
+		}
+		if !slices.Equal(kept, fields) {
+			t.Errorf("%s keeps %v, not %v", event, kept, fields)
+		}
+	}
 }
 
 func TestTheProfileShowsRecoveryCodesOnlyOnce(t *testing.T) {

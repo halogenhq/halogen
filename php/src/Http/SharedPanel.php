@@ -57,6 +57,9 @@ use LogicException;
  */
 final readonly class SharedPanel implements ProvidesInertiaProperties
 {
+    /** What a page reloads by itself, whatever the page. */
+    public const array RELOADED = ['navigationBadges', 'unreadDatabaseNotificationsCount', 'databaseNotifications', 'queuedRuns', 'renderHookProps'];
+
     public function __construct(
         private PanelDefinition $panel,
         private PanelResources $resources,

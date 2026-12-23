@@ -1,0 +1,7 @@
+parameters:
+    level: 8
+    # Types a column by the model's casts() method.
+    parseModelCastsMethod: true{{ migrations }}
+    paths:
+        - src
+        - tests

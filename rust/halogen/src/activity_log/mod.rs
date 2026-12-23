@@ -43,8 +43,12 @@
 //! slug ([`ResourceActionRan`]), a page's header action under the page's ([`PageActionRan`]), and
 //! one of the panel's own, such as the user menu's, under none ([`PanelActionRan`]).
 //! The security events that have an actor are recorded too, without a record, once they are
-//! dispatched: [`LoggedIn`], [`LoggedOut`], [`PasswordReset`], [`AuthorizationDenied`],
-//! [`ExportDownloaded`], [`ImportStarted`] and [`ImportEnded`].
+//! dispatched: [`LoggedIn`], [`LoggedOut`], [`AuthorizationDenied`], [`ExportDownloaded`],
+//! [`ImportStarted`] and [`ImportEnded`], and those that change a user's own way in:
+//! [`PasswordReset`], [`PasswordChanged`], [`SecondFactorChanged`], [`RecoveryCodesRegenerated`],
+//! [`EmailChangeRequested`], [`EmailChanged`], [`EmailChangeReverted`], [`ImpersonationStarted`],
+//! [`ImpersonationStopped`], [`AccessTokenCreated`], [`AccessTokenRevoked`], [`AiClientAuthorized`],
+//! [`AiClientRevoked`] and [`AiScopeElevated`]. An entry holds no password, code, token or secret.
 //!
 //! Only the panel's own writes dispatch the write events, so a write of the host's own code, or of a
 //! job, isn't recorded. Host code that should leave an entry writes it with the model's
@@ -84,6 +88,19 @@
 //! [`PageActionRan`]: crate::events::PageActionRan
 //! [`PanelActionRan`]: crate::events::PanelActionRan
 //! [`PasswordReset`]: crate::events::PasswordReset
+//! [`PasswordChanged`]: crate::events::PasswordChanged
+//! [`SecondFactorChanged`]: crate::events::SecondFactorChanged
+//! [`RecoveryCodesRegenerated`]: crate::events::RecoveryCodesRegenerated
+//! [`EmailChangeRequested`]: crate::events::EmailChangeRequested
+//! [`EmailChanged`]: crate::events::EmailChanged
+//! [`EmailChangeReverted`]: crate::events::EmailChangeReverted
+//! [`ImpersonationStarted`]: crate::events::ImpersonationStarted
+//! [`ImpersonationStopped`]: crate::events::ImpersonationStopped
+//! [`AccessTokenCreated`]: crate::events::AccessTokenCreated
+//! [`AccessTokenRevoked`]: crate::events::AccessTokenRevoked
+//! [`AiClientAuthorized`]: crate::events::AiClientAuthorized
+//! [`AiClientRevoked`]: crate::events::AiClientRevoked
+//! [`AiScopeElevated`]: crate::events::AiScopeElevated
 //! [`AuthorizationDenied`]: crate::events::AuthorizationDenied
 //! [`ExportDownloaded`]: crate::events::ExportDownloaded
 //! [`ImportEnded`]: crate::events::ImportEnded

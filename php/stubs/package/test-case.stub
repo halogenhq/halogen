@@ -1,0 +1,19 @@
+<?php
+
+namespace {{ namespace }}\Tests;
+
+{{ imports }}
+
+/** Testbench's application with a panel that has the {{ kind }}. */
+abstract class TestCase extends Testbench
+{
+    use InteractsWithPanels, RefreshDatabase;
+
+    /** @return list<class-string<ServiceProvider>> */
+    protected function getPackageProviders($app): array
+    {
+        return [
+{{ providers }}
+        ];
+    }
+}

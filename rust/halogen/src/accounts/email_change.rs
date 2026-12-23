@@ -10,7 +10,7 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
 use crate::accounts::user_param;
-use crate::events::{EmailChangeRequested, dispatch_security};
+use crate::events::{EmailChangeRequested, current_ip, dispatch_security};
 use crate::hash::cache_key;
 use crate::http::throttle;
 use crate::mail::{EmailChangeNotice, EmailChangeVerification, Reader};
@@ -122,6 +122,7 @@ where
     dispatch_security(EmailChangeRequested {
         panel: panel.path.to_string(),
         actor: serde_json::to_value(user.auth_id())?,
+        ip: current_ip(),
     })
     .await;
     Notification::new(panel.trans("auth.email_change.sent", &[("email", &email)]))

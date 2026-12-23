@@ -273,6 +273,7 @@ func (p *panel) updatePassword(r *web.Request) *web.Response {
 	if err := auth.UpdatePassword(r, form.Password); err != nil {
 		return web.Fail(err)
 	}
+	dispatch(r, PasswordChanged{Panel: p.path, Actor: auth.ID(r), IP: r.IP()})
 	NewNotification(p.trans(r, "auth.profile.password.updated", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()

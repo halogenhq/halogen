@@ -11,6 +11,7 @@ use Halogen\Http\PanelNavigation;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
+use Halogen\Http\Reload;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SubNavigation;
@@ -62,6 +63,9 @@ final readonly class RelationPageController
         $related = $this->resources->ofModel($registered->related()) ?? abort(404);
         $this->access->authorize($related, 'viewAny');
         $managed = $this->managerTables->shown($holder, $registered, $owner) ?? abort(404);
+        if (Reload::isOfShared($request, PageComponent::ResourcesRelated->value)) {
+            return Inertia::render(PageComponent::ResourcesRelated->value);
+        }
         $title = $registered->manager->shownTitle($registered->owner);
         $tabs = $this->subNavigation->props($holder, $owner, $registered->manager::class);
         $icons = IconDrawings::in($tabs['subNavigation'], $registered->manager->icon());

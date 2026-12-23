@@ -910,7 +910,7 @@ mod tests {
         let ui = project.read(&format!("{root}/.github/workflows/ui.yml"));
         for line in [
             "run: npm run build",
-            "changed=$(git status --porcelain --ignored --untracked-files=all -- rust go)",
+            "changed=$(git status --porcelain --ignored --untracked-files=all -- rust go php)",
             "run: npx --yes stylelint@18.2.0 --allow-empty-input '**/*.css'",
         ] {
             assert!(ui.contains(line), "{line}\n{ui}");
@@ -971,7 +971,7 @@ mod tests {
         assert_eq!(package["private"], true);
         assert_eq!(
             package["scripts"]["build"],
-            "vite build && npm run copy:rust --if-present && npm run copy:go --if-present"
+            "vite build && npm run copy:rust --if-present && npm run copy:go --if-present && npm run copy:php --if-present"
         );
         assert_eq!(
             package["scripts"]["copy:rust"],

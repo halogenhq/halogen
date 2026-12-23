@@ -7,6 +7,7 @@ use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Meetup;
 use App\Models\Post;
+use App\Models\Publication;
 use App\Models\Subscriber;
 use App\Models\User;
 use App\Models\Venue;
@@ -82,6 +83,22 @@ it('refuses a post at an address that the title has', function () {
 
     postJson('/admin/forge/posts', ['title' => 'TypeScript 6 in practice'])->assertConflict();
     expect(Post::query()->where('title', 'TypeScript 6 in practice')->count())->toBe(1);
+});
+
+it('saves a draft by itself without a toast, and keeps it from overwriting the save of a colleague', function () {
+    /** @var TestCase $this */
+    $post = Post::query()->whereBelongsTo(persona(Role::Author))->where('published', false)->whereNull('cover')->firstOrFail();
+    $posts = $this->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail())->resource(PostResource::class);
+    actingAs(persona(Role::Author));
+    $version = fn (): mixed => get("/admin/forge/posts/{$post->id}/edit")->assertInertia(fn (AssertableInertia $page) => $page->where('resource.autosave', 5000)->where('resource.formActionsAreSticky', true)->etc())->inertiaProps('record.version');
+
+    $posts->autosave($post, ['title' => $post->title, 'excerpt' => 'Half', 'version' => $version()])->assertRedirect("/admin/forge/posts/{$post->id}/edit")->assertNotNotified();
+    $mine = $version();
+    Post::query()->whereKey($post->id)->update(['title' => 'Theirs', 'lock_version' => $post->refresh()->lock_version + 1]);
+    $posts->autosave($post, ['title' => $post->title, 'excerpt' => 'Whole', 'version' => $mine])->assertNotNotified();
+
+    expect(data_get(Session::get('inertia.flash_data'), 'conflict.theirs.title'))->toBe('Theirs')
+        ->and($post->refresh()->excerpt)->toBe('Half');
 });
 
 it('refuses a change of an issue that its readers have', function () {

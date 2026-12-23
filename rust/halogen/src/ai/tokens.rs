@@ -376,12 +376,22 @@ impl<U: Authenticatable> AccessTokens<U> {
     /// A `404` when the user has no such token that isn't revoked yet, or fails when it can't be
     /// written.
     pub async fn revoke(&self, panel: &AnyPanel<U>, actor: &U, user: &U, id: &str) -> laravel::Result<()> {
-        self.store.revoke(user, &panel.channel_path(), id).await?;
+        let place = panel.channel_path();
+        let token = self
+            .store
+            .tokens(user, &place)
+            .await?
+            .into_iter()
+            .find(|token| token.id == id);
+        let name = token.ok_or_else(|| laravel::abort(404))?.name;
+        self.store.revoke(user, &place, id).await?;
         events::dispatch_security(AccessTokenRevoked {
             panel: panel.path.to_string(),
             actor: serde_json::to_value(actor.auth_id())?,
             user: serde_json::to_value(user.auth_id())?,
             token: id.to_owned(),
+            name,
+            ip: events::current_ip(),
         })
         .await;
         Ok(())
@@ -498,6 +508,7 @@ impl<U: Authenticatable> PendingAccessToken<'_, U> {
             name: token.name.clone(),
             grant: token.grant.clone(),
             expires_at: token.expires_at,
+            ip: events::current_ip(),
         })
         .await;
         Ok(NewAccessToken {

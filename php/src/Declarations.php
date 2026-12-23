@@ -157,13 +157,16 @@ final class Declarations
     /** @var class-string<Model&Tenant>|null */
     private ?string $tenants = null;
 
-    /** @var list<array{string, string, bool}> Where each component of the host's shows, its name, and whether it's a page. */
+    /** @var list<array{string, string, bool, array<string, mixed>}> Where each component of the host's shows, its name, whether it's a page, and the props that it always gets. */
     private array $drawn = [];
 
     private bool $hasUploads = false;
 
     /** @var list<string>|null */
     private ?array $colors = null;
+
+    /** @var list<string> */
+    private array $missing = [];
 
     private ?string $impersonated = null;
 
@@ -224,12 +227,15 @@ final class Declarations
         $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
         $resources = array_diff_key($resources, $pages, $lenses, $accounts);
         $this->impersonated = $impersonated;
-        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors] = [$problems, $resources, $pages, $tenants, [], false, [], $colors];
+        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors, $this->missing] = [$problems, $resources, $pages, $tenants, [], false, [], $colors, []];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
             $this->nesting($resource);
             $this->version($resource);
+            if (($resource->autosave() ?? 1) < 1) {
+                $this->problems[] = $resource::class.'::autosave() needs a second at least.';
+            }
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
                 $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: true);
             }
@@ -253,7 +259,7 @@ final class Declarations
         }
         $this->queue($hasBell);
         if ($this->problems !== []) {
-            throw new InvalidDeclarations($this->problems);
+            throw new InvalidDeclarations(array_values(array_unique($this->problems)), $this->missing);
         }
     }
 
@@ -282,11 +288,23 @@ final class Declarations
     /** What a page would show as a placeholder, since no module registers its component. */
     private function unlistedComponents(AssetModules $modules): void
     {
-        foreach (array_unique($this->drawn, SORT_REGULAR) as [$at, $component, $isPage]) {
+        foreach (array_unique(array_map(fn (array $drawn): array => array_slice($drawn, 0, 3), $this->drawn), SORT_REGULAR) as [$at, $component, $isPage]) {
             if (! $modules->lists($component, $isPage)) {
                 $this->problems[] = "{$at} shows the component [{$component}], which no module of assetModules() lists: register it in one, and name it in the module's ".($isPage ? 'pages()' : 'components()').'.';
             }
         }
+    }
+
+    /**
+     * What `props()` gives the components of the resources that the last check read.
+     *
+     * @internal
+     *
+     * @return list<array{at: string, component: string, props: array<string, mixed>}>
+     */
+    public function shownProps(): array
+    {
+        return array_map(fn (array $drawn): array => ['at' => $drawn[0], 'component' => $drawn[1], 'props' => $drawn[3]], array_values(array_filter($this->drawn, fn (array $drawn): bool => ! $drawn[2])));
     }
 
     private function colors(string $at, object $declared): void
@@ -301,7 +319,7 @@ final class Declarations
     {
         foreach ($parts as $part) {
             if ($part instanceof DrawnByHost) {
-                $this->drawn[] = [$at, $part->component, false];
+                $this->drawn[] = [$at, $part->component, false, $part->props];
             }
         }
     }
@@ -418,7 +436,7 @@ final class Declarations
         if (trim($page->component()) === '' || str_starts_with($page->component(), 'Halogen/')) {
             $this->problems[] = "{$at}::component() names [{$page->component()}]. Give the name that the host registers its component under, outside `Halogen/`.";
         } else {
-            $this->drawn[] = ["{$at}::component()", $page->component(), true];
+            $this->drawn[] = ["{$at}::component()", $page->component(), true, []];
         }
         foreach ($page->handlers() as $name => $handler) {
             if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', (string) $name) !== 1 || $name === 'actions') {
@@ -1087,7 +1105,7 @@ final class Declarations
             $this->entries("{$at}: expand()", $resource, $table->expansion, isModal: true);
         }
         if ($table->emptyState !== null) {
-            $this->drawn[] = [$at, $table->emptyState->component, false];
+            $this->drawn[] = [$at, $table->emptyState->component, false, $table->emptyStateProps];
         }
         if ($table->readOnlyAbility !== null) {
             $this->itemAbility("{$at}: readOnlyFor()", $resource, $table->readOnlyAbility);
@@ -2556,7 +2574,9 @@ final class Declarations
         if ($this->tables !== null) {
             $columns = $this->columnsOf($model);
             if (! isset($columns[$name])) {
-                $this->problems[] = "{$at}: the table [{$model->getTable()}] has no column [{$name}].";
+                $this->problems[] = $this->missing[] = $columns === []
+                    ? "The database has no table [{$model->getTable()}], which ".$model::class.' reads: run its migration.'
+                    : "{$at}: the table [{$model->getTable()}] has no column [{$name}].";
 
                 return;
             }

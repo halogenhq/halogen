@@ -41,6 +41,7 @@ final class StudioPanelProvider extends PanelProvider
             ->userMenuItems([MenuItem::action(PurgeCache::class)->color(Color::Danger)])
             ->sidebar(Sidebar::make()->fullyCollapsible()->width('18rem'))
             ->assetModules([AssetModule::make('/build/studio/extensions.js')->components(['Postcard', 'MapPicker', 'StatusWheel', 'Lamp', 'Dial', 'MapThumb', 'Face', 'Bar'])->pages(['Calendar'])->stylesheets(['/build/studio/extensions.css'])])
-            ->subNavigationPosition(SubNavigationPosition::Top);
+            ->subNavigationPosition(SubNavigationPosition::Top)
+            ->withoutUnsavedChangesAlerts();
     }
 }

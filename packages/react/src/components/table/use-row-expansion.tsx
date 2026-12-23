@@ -2,6 +2,7 @@ import { recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import type { RowState } from '@/components/table/data-table-cells';
+import { Skeleton } from '@/components/ui/skeleton';
 import { lazyExport } from '@/lib/lazy';
 
 // A row's expansion, with the entries it shows, loads as it first shows.
@@ -40,7 +41,7 @@ export function useRowExpansion({ resource, base, embedded, renderExpansion }: O
         return {
             // `inline` on a card's first line, which its triggers keep to.
             expandToggle: ({ key, record, expanded }: RowState, inline?: boolean) => (
-                <Suspense>
+                <Suspense fallback={<Skeleton className={inline ? 'size-6' : 'size-control-sm'} />}>
                     <ExpandToggle
                         expanded={expanded}
                         controls={expansionId(key)}

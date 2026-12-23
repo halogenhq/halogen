@@ -16,7 +16,7 @@ return new class extends Migration
         });
 
         Schema::create('product_tag', function (Blueprint $table): void {
-            $table->foreignId('product_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('product_id')->index()->constrained()->cascadeOnDelete();
             $table->foreignId('tag_id')->index()->constrained()->cascadeOnDelete();
             $table->boolean('curated')->default(false);
 

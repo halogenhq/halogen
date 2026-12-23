@@ -6,6 +6,7 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\CurrentPanel;
+use Halogen\Http\Answers;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ServePanel
 {
-    public function __construct(private Panels $panels, private CurrentTenant $tenant) {}
+    public function __construct(private Panels $panels, private CurrentTenant $tenant, private Answers $answers) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next, string $id): Response
@@ -33,6 +34,7 @@ final readonly class ServePanel
         // A test sends many requests to one application, and to more than one panel.
         app()->forgetInstance(PanelResources::class);
         $this->tenant->set(null);
+        $this->answers->begin($request->isMethodSafe());
 
         return $next($request);
     }

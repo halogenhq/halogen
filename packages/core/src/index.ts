@@ -174,6 +174,7 @@ export {
     requestJson,
     isUnauthenticated,
     isConfirmationRequired,
+    isVisitingConfirmation,
     errorMessage,
     fieldErrors,
 } from './writes';

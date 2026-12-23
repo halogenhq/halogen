@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Support\JsonFiles;
+
 /**
  * What Vite built, as its manifest names it.
  *
@@ -19,7 +21,7 @@ final readonly class Manifest
     public static function read(string $path): self
     {
         /** @var array<string, Chunk> $chunks */
-        $chunks = json_decode((string) file_get_contents($path), true, flags: JSON_THROW_ON_ERROR);
+        $chunks = app(JsonFiles::class)->read($path);
 
         return new self($chunks);
     }

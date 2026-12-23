@@ -1,0 +1,8 @@
+      # The PHP package, which an application installs only where it requires a release of Halogen.
+      - name: Check the PHP package
+        run: |
+          composer validate --strict
+          if jq -e 'has("repositories") or (.require["halogen/halogen"] | startswith("dev-"))' composer.json >/dev/null; then
+            echo "::error::composer.json requires a commit of Halogen. Require a release, and drop the repositories."
+            exit 1
+          fi

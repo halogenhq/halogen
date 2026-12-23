@@ -11,6 +11,7 @@ use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\MigratedTables;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -372,6 +373,7 @@ it('writes related records to their owner alone', function () {
 
 it('boots with what its queue needs', function () {
     DepotTestCase::assertPanelBoots('depot');
+    MigratedTables::$paths = [];
     DB::statement('drop table halogen_import_rows');
     DB::statement('drop table job_batches');
     expect(fn () => DepotTestCase::assertPanelBoots('depot'))->toThrow('halogen-migrations');

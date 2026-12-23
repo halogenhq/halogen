@@ -1,0 +1,15 @@
+{
+    "name": "{{ name }}",
+    "version": "0.1.0",
+    "description": "The {{ title }} theme of Halogen panels.",
+    "license": "MIT",{{ repository_json }}
+    "keywords": ["halogen", "halogen-theme"],
+    "files": ["src"],
+    "exports": {
+        "./theme.css": "./src/theme.css"
+    },
+    "scripts": {
+{{ copies }}
+        "build": "npm run copy:rust --if-present && npm run copy:go --if-present && npm run copy:php --if-present"
+    }
+}

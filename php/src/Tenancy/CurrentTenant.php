@@ -67,7 +67,7 @@ final class CurrentTenant
             throw new LogicException("The [{$panel}] panel's tenants are ".($definition->tenant ?? 'none').', and this is a '.$tenant::class.'.');
         }
 
-        return app(PanelSession::class)->within($definition, $tenant, $run);
+        return app(PanelSession::class)->under($definition, $tenant, $run);
     }
 
     /** @internal The jobs that the request dispatches carry it. */

@@ -26,7 +26,7 @@ type HasImpersonation interface{ CanImpersonate() bool }
 type ImpersonationStarted struct{ Panel, Actor, Impersonated, IP string }
 
 // ImpersonationStopped records the return to the original account.
-type ImpersonationStopped struct{ Panel, Actor, Impersonated string }
+type ImpersonationStopped struct{ Panel, Actor, Impersonated, IP string }
 
 // ImpersonateAction opens the panel as a user of its user resource, behind
 // a signed link that lasts a minute.

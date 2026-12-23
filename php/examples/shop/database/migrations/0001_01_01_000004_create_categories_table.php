@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('categories', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('parent_id')->nullable()->constrained('categories')->nullOnDelete();
+            $table->foreignId('parent_id')->nullable()->index()->constrained('categories')->nullOnDelete();
             $table->string('name')->index();
             $table->string('slug')->unique();
             $table->string('color', 32)->nullable();
