@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
@@ -39,7 +40,7 @@ final class KeyValue extends Field
 
     private bool $hasReorderingButtons = false;
 
-    /** @param Column<Model, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>|object> $column */
+    /** @param Column<Model|Input, array<array-key, mixed>|Collection<covariant array-key, covariant mixed>|object> $column */
     public static function make(Column $column): self
     {
         return new self($column);

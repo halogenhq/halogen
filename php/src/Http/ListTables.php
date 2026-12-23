@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
+use Halogen\I18n\Words;
 use Halogen\Resource;
-use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
+use Halogen\Table\Computed;
 use Halogen\Table\Filter;
+use Halogen\Table\Sort;
+use Halogen\Table\Tab;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
-use SortDirection;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** @internal */
 final readonly class ListTables
@@ -23,59 +29,101 @@ final readonly class ListTables
     public function of(Resource $resource): ListTable
     {
         $table = $resource->resolveTable();
-        $columns = $shown = $withheld = [];
-        foreach ($table->columns as $column) {
-            // The policy decides on each row, so the order of the list or its length would tell a value that a row leaves out.
-            $isByRecord = $this->access->decidesByRecord($resource, $column);
-            if (! $isByRecord && ! $this->access->shows($resource, $column, null)) {
-                $withheld[] = $column->name();
+        [$open, $closed] = $this->columns($resource, $table);
+        $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
+        $shown = array_map(fn (Column $column): string => $column->name(), $open);
+        $closed = array_map(fn (Column|Field $item): string => $item->name(), [...$closed, ...array_values($fields)]);
+        $withheld = array_diff($closed, $shown);
+        $isOpen = fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
 
+        $columns = [];
+        foreach ($table->columns as $at => $column) {
+            if ($column->isHidden || ! $this->access->decidesByRecord($resource, $column) && ! $this->access->shows($resource, $column, null)) {
                 continue;
             }
-            $isOpen = ! $isByRecord && ! $this->isHidden($column->column);
-            $columns[] = $isOpen ? $column : $column->withoutQuery();
-            $isOpen ? $shown[] = $column->name() : $withheld[] = $column->name();
+            // A computed column shows what its closure returns, and its order would tell what the columns behind it hold.
+            $isQueried = isset($open[$at]) && (! $column->column instanceof Computed || array_all([...$column->sortColumns(), ...$column->searchColumns()], $isOpen));
+            $column = $isQueried ? $column : $column->withoutQuery();
+            $columns[] = $column instanceof TextColumn && $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
-        $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
-        $withheld = array_diff([...$withheld, ...array_map(fn (Field $field): string => $field->name(), $fields)], $shown);
 
-        $sorted = $table->defaultSort;
-        if ($sorted !== null && (in_array($sorted->name(), $withheld, true) || $this->isHidden($sorted))) {
-            $sorted = null;
-        }
+        $extra = array_values(array_filter($table->searchable, $isOpen));
 
         return new ListTable(
+            $table,
             $columns,
-            array_values(array_filter($table->filters, fn (Filter $filter): bool => ! $this->isHidden($filter->column) && ! $this->tells($filter, $shown, $withheld))),
-            $sorted,
-            $sorted === null ? null : new SortLevel($table->defaultSortDirection === SortDirection::Descending, $sorted->name()),
+            array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null || $isOpen($filter->column))),
+            array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
+            [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
+            $this->searchLabels($columns, $extra),
+            array_values(array_filter($table->defaultSort, fn (Sort $level): bool => $isOpen($level->column))),
         );
     }
 
     /**
-     * Whether the filter tells what the user doesn't see: its column's value, or the record that a foreign key names.
+     * The columns that the user sees on every record, and the others.
      *
-     * @param  list<string>  $shown
+     * @param  \Halogen\Resource<*>  $resource
+     * @return array{array<int, Column>, array<int, Column>}
+     */
+    private function columns(Resource $resource, Table $table): array
+    {
+        $open = $closed = [];
+        foreach ($table->columns as $at => $column) {
+            // Where the policy decides on each row, the order of the list or its length would tell a value that a row leaves
+            // out, and `shows()` without a record says no.
+            $source = $column->column;
+            $isOpen = ! $column->isHidden && $this->access->shows($resource, $column, null) && ($source instanceof Computed || ! $this->isHidden($source));
+            $isOpen ? $open[$at] = $column : $closed[$at] = $column;
+        }
+
+        return [$open, $closed];
+    }
+
+    /**
+     * @param  list<Column>  $columns
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $extra
+     * @return list<string>|null Null where the list shows each column that the search looks in.
+     */
+    private function searchLabels(array $columns, array $extra): ?array
+    {
+        $names = array_map(fn (ModelColumn|RelatedColumn $source): string => $source instanceof RelatedColumn ? "{$source->relation()}__{$source->name()}" : $source->name(), $extra);
+        $unshown = array_diff($names, array_map(fn (Column $column): string => $column->name(), $columns));
+        if ($unshown === []) {
+            return null;
+        }
+        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable));
+
+        return array_values(array_unique([...$labels, ...array_map(fn (string $name): string => Words::column($name), $unshown)]));
+    }
+
+    /**
+     * Whether a query by the column tells what the user doesn't see: its value, or the record that a foreign key names.
+     *
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate  $column
+     * @param  array<string>  $shown
      * @param  array<string>  $withheld
      */
-    private function tells(Filter $filter, array $shown, array $withheld): bool
+    private function tells(ModelColumn|RelatedColumn|Aggregate $column, array $shown, array $withheld): bool
     {
-        $column = $filter->column;
         if (! $column instanceof RelatedColumn) {
             return in_array($column->name(), $withheld, true);
         }
         $title = "{$column->relation()}__{$column->name()}";
+        $key = is_a((string) $column->relationType(), BelongsTo::class, true) ? [$column->belongsTo()->getForeignKeyName()] : [];
 
-        return ! in_array($title, $shown, true) && array_intersect([$title, $column->belongsTo()->getForeignKeyName()], $withheld) !== [];
+        return ! in_array($title, $shown, true) && array_intersect([$title, ...$key], $withheld) !== [];
     }
 
     /**
      * Whether the model keeps the attribute out of its arrays, as it does a password.
      *
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate  $column
      */
-    private function isHidden(ModelColumn|RelatedColumn $column): bool
+    private function isHidden(ModelColumn|RelatedColumn|Aggregate $column): bool
     {
-        return in_array($column->name(), $column->holder()->getHidden(), true);
+        $column = $column instanceof Aggregate ? $column->column() : $column;
+
+        return $column !== null && in_array($column->name(), $column->holder()->getHidden(), true);
     }
 }

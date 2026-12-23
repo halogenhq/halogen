@@ -4,7 +4,7 @@ Use the same store throughout the guide. The [tutorial](../../../docs/tutorial/c
 
 ## Choose a record
 
-Start with the panel in `rust/examples/shop/src/admin/mod.rs` and `go/examples/shop/admin/panel.go`. Read the models, policies and seed before choosing values. The [Rust Shop](../../../rust/examples/shop/README.md) and [Go Shop](../../../go/examples/shop/README.md) describe their registrations and how to run them.
+Start with the panel in `rust/examples/shop/src/admin/mod.rs`, `go/examples/shop/admin/panel.go` and `php/examples/shop/app/Providers/AdminPanelProvider.php`. Read the models, policies and seed before choosing values. The READMEs of [Rust Shop](../../../rust/examples/shop/README.md), [Go Shop](../../../go/examples/shop/README.md) and [PHP Shop](../../../php/examples/shop/README.md) describe their registrations and how to run them.
 
 | Example | Use |
 |---|---|
@@ -17,20 +17,20 @@ Start with the panel in `rust/examples/shop/src/admin/mod.rs` and `go/examples/s
 
 Each seed gives you eight categories, eighteen products, sixty customers and 320 orders. Filter for records you create in tests or compare counts before and after. Avoid assertions that require an empty list.
 
-Use an isolated declaration when a page needs a different form or policy. Add data only for a store task. Change shared migrations, factories and seeds together. Cover a registered resource in `conformance/http/smoke`. Put database examples that both Shops must answer alike in `conformance/http/samples`.
+Use an isolated declaration when a page needs a different form or policy. Add data only for a store task. Change shared migrations, factories and seeds together. Cover a registered resource in `conformance/http/smoke`. Put database examples that every Shop must answer alike in `conformance/http/samples`.
 
 ## Sample files
 
 Keep real code in the application. Put reusable definitions in a module that other examples can import. Mark only what the reader writes, including necessary imports and trailing commas. Leave setup for the example outside its region.
 
-| Sample | Under `rust/examples/shop/` | Under `go/examples/shop/` |
-|---|---|---|
-| Application | `src/`, `database/` or `tests/` | `admin/`, `bootstrap/`, `models/`, `database/` or the relevant package |
-| Alternative declaration | `docs/<group>/src/<page>.rs` | `docs/<section>/<page>/<package>/` |
-| Test shown on a page | `docs/<group>/tests/samples/<page>.rs` or an app test | A `_test.go` file alongside the example |
-| Test of a sample the page leaves out | A test target in the owning crate | `tests/samples/` |
-| Shared database cases | `tests/samples.rs` | `tests/samplecases/` |
-| Preview comparisons | `docs/previews/tests/` | `tests/scenes/` |
+| Sample | Under `rust/examples/shop/` | Under `go/examples/shop/` | Under `php/examples/shop/` |
+|---|---|---|---|
+| Application | `src/`, `database/` or `tests/` | `admin/`, `bootstrap/`, `models/`, `database/` or the relevant package | `app/`, `database/` or `tests/` |
+| Alternative declaration | `docs/<group>/src/<page>.rs` | `docs/<section>/<page>/<package>/` | `docs/<section>/<page>.php` for a field or a column, `docs/app/` for a class |
+| Test shown on a page | `docs/<group>/tests/samples/<page>.rs` or an app test | A `_test.go` file alongside the example | `tests/` |
+| Test of a sample the page leaves out | A test target in the owning crate | `tests/samples/` | `tests/DocsTest.php` |
+| Shared database cases | `tests/samples.rs` | `tests/samplecases/` | `tests/ConformanceTest.php` |
+| Preview comparisons | `docs/previews/tests/` | `tests/scenes/` | `tests/SamplesTest.php` |
 
 ### Rust
 
@@ -44,19 +44,25 @@ Put rejected programs under `tests/compile_fail/` beside their `.stderr` files. 
 
 Match the package name the reader uses. Give incompatible declarations separate directories and put setup in a neighbouring file. Use the seeded client from `tests/tests.go`. Check errors at the point where the compiler, registration or request reports them.
 
+### PHP
+
+A file of `docs/forms` or `docs/tables` is a page's. It returns the form or the table of each sample by its region's ID, and `SamplesTest` compares each with its scene. A sample that is a class goes under `docs/app`, in a namespace of its own, so that two pages may each have a `CustomerResource`. Laravel finds a model's table and policy by the class's short name. Add the class to `DocsTest`, which boots it and checks what the page says of it.
+
+Take a model, a table or a mail that only the samples need from `docs/models`, `docs/database` and `docs/mail`. Put the marker above the first `use`, since Pint sorts the imports below it.
+
 ## Regions
 
-Put `//#region forms/select/grouping` and `//#endregion forms/select/grouping` on lines of their own around the sample in each Shop. [Include both files](SKILL.md#samples) by this ID, which reads `<section>/<page>/<name>` with a descriptive kebab-case name. An ID keeps its name when its sample moves to another page, so it may name an older page.
+Put `//#region forms/select/grouping` and `//#endregion forms/select/grouping` on lines of their own around the sample in each Shop. Pint writes them as `// #region` in PHP. [Include the files](SKILL.md#samples) by this ID, which reads `<section>/<page>/<name>` with a descriptive kebab-case name. An ID keeps its name when its sample moves to another page, so it may name an older page.
 
-A page of any section can include any region. Each Rust region needs a page that includes it, and the Go sample beside it takes the same ID. An upgrade guide can give each language its own IDs. Remove a sample that no page includes, with its region, its scene and its mappings.
+A page of any section can include any region. Each Rust region needs a page that includes it, and the Go and PHP samples beside it take the same ID. An upgrade guide can give each language its own IDs. Remove a sample that no page includes, with its region, its scene and its mappings.
 
-When an ID changes, update both markers, the includes, the scene's filename and both scene maps. Search the whole repository, including `packages/react/src/previews.test.tsx`.
+When an ID changes, update every marker, the includes, the scene's filename and both scene maps. Search the whole repository, including `packages/react/src/previews.test.tsx`.
 
 ## Live previews
 
 A demo is a frozen scene, `conformance/previews/<region>.json`. Write it by hand from the contract and the state that the page describes. The [scene schema](../../../conformance/corpus/case.schema.json) and a neighbouring file show the shape.
 
-1. Pair the ID with its builder in the Rust target's `scenes()` and in the Go map in `tests/scenes`. The [preview tests](../testing-halogen/references/samples-and-previews.md#frozen-previews) list what each comparison covers.
+1. Pair the ID with its builder in the Rust target's `scenes()` and in the Go map in `tests/scenes`. PHP Shop pairs them by the ID alone. The [preview tests](../testing-halogen/references/samples-and-previews.md#frozen-previews) list what each comparison covers.
 2. Keep the sample to the field, column or widget in question, and give it a record that shows the effect. Match a select's value to its option, and a table's rows, groups and counts to its filters and sort.
 3. Open what the reader needs to see. In a form scene, `open` names the field whose list opens. In any scene with `props`, `press` lists the accessible names of the buttons to press in order, such as `["Filters"]` or `["Open actions"]`. An action's scene opens its own modal.
 4. Check a difference against the contract. Never copy a builder's output over a frozen scene.
@@ -72,4 +78,5 @@ Run `npm run test:docs` from the root. Choose the focused check for the change a
 | `rust/` | `cargo test -p halogen-shop --test compile_fail` for compiler errors |
 | `rust/` | `cargo test -p halogen-shop-docs-previews --test forms` for form scenes, substituting the owning target |
 | `go/examples/shop/` | `gofmt -l .`, `go vet` and `go test` on the affected packages. Use `go test ./tests/scenes` for previews. |
+| `php/examples/shop/` | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse` and `vendor/bin/pest` |
 | Repository root | `npm test --workspace @halogenhq/react -- previews` for the rendered scenes |

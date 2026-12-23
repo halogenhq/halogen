@@ -1,0 +1,22 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Docs\Panels\Path;
+
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Halogen\React\React;
+
+final class AdminPanelProvider extends PanelProvider
+{
+    public function panel(): Panel
+    {
+        // #region panels/index/path
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->path('staff');
+        // #endregion panels/index/path
+    }
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Http\Catalog;
@@ -25,7 +26,7 @@ final class ColorPicker extends Field
     /** @var list<string> */
     private array $swatches = [];
 
-    /** @param Column<Model, string> $column */
+    /** @param Column<Model|Input, string> $column */
     public static function make(Column $column): self
     {
         return new self($column);

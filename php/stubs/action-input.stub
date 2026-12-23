@@ -1,0 +1,13 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Action\Input;
+
+/** What the action's modal asks for, one parameter for each field. */
+final readonly class {{ class }} implements Input
+{
+    public function __construct(
+        public ?string $note,
+    ) {}
+}

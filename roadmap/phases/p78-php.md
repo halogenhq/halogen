@@ -7,13 +7,13 @@
 - **Depends on:** P69 (done), and P70's G1 to G12, since PHP ports what Rust and Go both have. PH0 follows P79's T79.3, T79.5, T79.7, T79.8 and T79.9, so that PHP is one entry in each list of languages and one folder beside the shared examples rather than a third branch (D86). It waits for neither P21 nor 1.0. PH14 waits for P71, on hold by the maintainer.
 - **Upstream:** none yet. An ask to `laravel/framework`, `inertiajs/inertia-laravel`, `laravel/ai` or `laravel/mcp` takes an LP number in the roadmap's upstream tables. It follows AGENTS.md's rule: a reproduction in a scratch app, filed by the orchestrator, one at a time (D38).
 - **Priority:** first after 0.6.0 (D91).
-- **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogen/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. `docs/php` has a page for every Rust page that isn't Rust's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
+- **Goal:** Halogen for Laravel PHP at the level of Rust and Go. Every v1 phase is in `halogen/halogen`, in PHP's idiom, over Laravel PHP's public API. Every builder-parity case builds in PHP. Every HTTP case passes against The Forge in PHP, and Shop's smoke cases pass against PHP Shop. The docs render every page in PHP that isn't another language's alone. The browser suite passes with `HALOGEN_LANGUAGE=php`. The package is ready for Packagist at the product's version.
 
 **Binding rules.**
 - **One design, in PHP's idiom (D62, D7).** A PHP name is the concept's name in PHP's form, by `.agents/skills/halogen-components/references/vocabulary.md` and the setter row below. A PHP spelling that differs from the vocabulary is recorded there, with its reason, in the same change.
 - **Rust's order.** PH1 to PH12 port what G1 to G12 ported, in that order, each wave on the last. A frontend-only phase needs no port, since the bundle is the same.
 - **Expected values come from the contract and its rules,** never from Rust's or Go's output. A difference kept on purpose is a `php` entry with its `replace` and its `note`.
-- **Each wave lands whole,** by P70's rule: its parity cases built, its HTTP cases passing, its pages written with PHP Shop's regions, and the `Halogen\Testing` fake and assertion of each queued or broadcast feature (D35). Each removes its rows from `conformance/parity/known-missing.json` (language `php`), `docs/php/known-missing.json` and the lists of The Forge and Shop in `php/examples`.
+- **Each wave lands whole,** by P70's rule: its parity cases built, its HTTP cases passing, its pages written with PHP Shop's regions, and the `Halogen\Testing` fake and assertion of each queued or broadcast feature (D35). Each removes its rows from `conformance/parity/known-missing.json` (language `php`), `docs/known-missing.json` and the lists of The Forge and Shop in `php/examples`.
 - **The Forge is honest in PHP.** It has the domain, seed and personas of the other two, and each feature sits where the coverage map places it. What PHP can't do yet is left out and listed with P78, never faked.
 - **Rust and Go keep PHP green.** Once PH0 lands, a change that alters what PHP has changes PHP in the same change. A change that adds a corpus case, an HTTP case or a page adds its PHP entry, with P78, to the list that the suite reads.
 - **Whole pages.** A page, a README, a skill or AGENTS.md that a task changes is rewritten whole by that task.
@@ -34,7 +34,7 @@
 - The wire types, the builders, the panel's routes, pages, accounts and console commands, and the test kit, `Halogen\Testing`.
 - The three checks of a declaration (below), with a PHPStan extension.
 - The Forge and Shop as Laravel 13 applications.
-- `docs/php`.
+- PHP's blocks, spans and samples in the docs' pages.
 - `php.yml`, the release's split, `php/AGENTS.md` and the skill `writing-halogen-php-packages`.
 
 ## Layout
@@ -179,12 +179,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 ## Docs
 
-- **`docs/php`** mirrors `docs/rust`: the same slugs, titles, H2 and H3 headings and sidebar order (D63). Each sample is a region of PHP Shop under the Rust sample's ID (D69).
-- **`docs/php/known-missing.json`** lists every Rust page with P78 from PH0 on, minus the pages that the outline marks as Rust's alone. Each wave removes the pages it writes.
+- **A page is written once,** in `docs/<section>/<page>.md`, and PHP is a language in it beside Rust and Go (D89, D90): a block `:::php`, a span `:php[…]` and the include of a region of PHP Shop, under the Rust sample's ID (D69).
+- **`docs/known-missing.json`** lists what the docs don't render in PHP yet: a page, or one section of a page by its heading's ID, each with the task that writes it. A listed page or section isn't in PHP's rendering, and a link to it keeps its text. Each wave takes off what it writes.
 - **The docs' checks** in Node read the list of languages (D86, T79.5), with `php`.
-- **PHP's own pages** keep the shared slugs:
+- **PHP's own text** in the shared pages:
   - `getting-started/installation` (`composer require`, `halogen:install`);
-  - `reference/compile-errors` (the three checks' messages);
+  - `reference/error-messages` (the three checks' messages);
   - `getting-started/coming-from-filament`, which maps Filament's PHP API to Halogen's: `make()` in both, `$post->title` against Filament's strings, `xUsing` against Filament's overloads, abilities by name, an Inertia SPA with a prebuilt bundle against Livewire.
 - **The site** lists PHP once it ships (D85), in its language switch, install commands and docs. The site's repository is the maintainer's.
 
@@ -254,51 +254,51 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | done |
 | T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | done but for what the notes leave to other tasks |
-| T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. The select's page says that Debian's and Ubuntu's PHP need `tzdata-legacy` for a time zone's former name. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
+| T78.8 | **The first pages and Shop.** PHP in the pages whose features PHP has; `docs/known-missing.json` with every other page and section; PHP Shop with its resources, regions and tests; `php` in `scripts/docs-pages.mjs` and its test. The select's page says that Debian's and Ubuntu's PHP need `tzdata-legacy` for a time zone's former name. | `docs/**`'s PHP text, `php/examples/shop/**` (created), `scripts/docs-pages*.mjs` | done but for the pages in the notes |
 | T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | done but for what the notes leave to other tasks |
 | T78.10 | **Expressions, field behaviour, validation and Precognition (P7, P27).** See the notes below. | `php/src/Form/**` (state, rules), `conformance/http/{protected-state,precognition}/**` as they run in PHP | done but for what the notes leave to other tasks |
-| T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
-| T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
-| T78.13 | **Actions (P8),** with `make:halogen-action`. | `php/src/Action/**` | todo |
-| T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | todo |
+| T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** See the notes below. | `php/src/Form/**` (the layouts), `src/I18n/**` | done but for what the notes leave to other tasks |
+| T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
+| T78.13 | **Actions (P8),** with `make:halogen-action`. | `php/src/Action/**` | done |
+| T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | done but for what the notes leave to other tasks |
 | T78.15 | **Relation managers and the test kit (P9, P10).** | `php/src/Relation*`, `src/Testing/**` | todo |
-| T78.16 | **PH3's pages and Shop's orders,** as T70.12, with Shop's smoke list emptied. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.16 | **PH3's pages and Shop's orders,** as T70.12, with Shop's smoke list emptied. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.17 | **Uploads and files (P30),** on Laravel's filesystem and temporary signed URLs. | `php/src/Upload*`, `src/Form/FileUpload*` | todo |
 | T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | todo |
 | T78.19 | **Infolists, navigation and pages (P33, P23, P34),** with `make:halogen-page` and `make:halogen-component`. | `php/src/{Entries,Navigation}/**`, `src/Page*` | todo |
-| T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | todo |
 | T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export}/**` | todo |
 | T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | todo |
-| T78.24 | **PH5's pages.** | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
 | T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | todo |
 | T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
-| T78.28 | **PH6's pages.** | `docs/php/**` | todo |
+| T78.28 | **PH6's pages.** | `docs/**`'s PHP text | todo |
 | T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**` | todo |
 | T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
 | T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | todo |
-| T78.32 | **PH7's pages.** | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.32 | **PH7's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. | `php/src/Broadcast*` | todo |
 | T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | todo |
 | T78.35 | **Global search, the activity log, MFA and extension points (P12, P53, P15, P18 T18.4–T18.5).** | `php/src/{GlobalSearch,ActivityLog,Accounts}/**` | todo |
-| T78.36 | **PH8's pages.** | `docs/php/**` | todo |
+| T78.36 | **PH8's pages.** | `docs/**`'s PHP text | todo |
 | T78.37 | **Accounts (P51),** with Socialite. | `php/src/Accounts/**` | todo |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | todo |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
-| T78.40 | **PH9's pages.** | `docs/php/**` | todo |
+| T78.40 | **PH9's pages.** | `docs/**`'s PHP text | todo |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | todo |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. | `php/src/**` | todo |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
-| T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/php/**`, `php/examples/shop/**` | todo |
+| T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | todo |
-| T78.47 | **PH11's pages.** | `docs/php/**` | todo |
+| T78.47 | **PH11's pages.** | `docs/**`'s PHP text | todo |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | todo |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**` | todo |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | todo |
 | T78.51 | **The assistant and its screens (P56).** See the notes below. | `php/src/Assistant/**`, `php/examples/demo/app/Admin/script.json` | todo |
-| T78.52 | **PH12's pages.** | `docs/php/**` | todo |
+| T78.52 | **PH12's pages.** | `docs/**`'s PHP text | todo |
 | T78.53 | **The first release with PHP.** See the notes below. | `release.yml` (the split and its tag), the release check | todo |
 | T78.54 | **The texts,** each rewritten whole in the release's pull request: AGENTS.md's introduction, `php/AGENTS.md`, `php/README.md`, the support policy, the compatibility pages, `getting-started/installation`, `plugins/publish`, `upgrade/index` and the skills. | the listed pages | todo |
 | T78.55 | **The Vue and Svelte renderers in PHP,** after P71, as T70.54: The Forge under each renderer and the browser suite in each. | `php/vue/**`, `php/svelte/**` (created) | todo |
@@ -347,7 +347,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The host's `inertia.ssr` and `inertia.pages` settings** are off for a panel's request: its server renders no page of the panel and has no file of one.
 - **The bundle's hash** reads five files on each request and its manifest on each document, about 9 ms for the whole login page on the maintainer's Mac. T78.27 measures it under load.
 - **`Cache-Control`:** Symfony adds a scope, so a revalidated file goes out as `no-cache, public`. The cases in `conformance/http/assets` accept it under `php`.
-- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the host's translations and the user's locale (T78.11), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
+- **For the tasks that own them:** the host's sources in the policy and its reports (T78.26), the import map (T78.23), the shell and the login form that the page paints before the bundle runs (T78.42), and `halogen:doctor`'s check of a published copy that is out of date (T78.27).
 
 **T78.5 notes**
 - **Done:** the login, the logout, the panel's access, the dashboard's empty page, a resource's index, create, store, show, edit, update and destroy, and the test kit's `HalogenPage`, `HttpCases` and `assertPanelBoots()`. `php/tests/Http` covers them on SQLite, with two cases of `conformance/http/authentication`. The Forge runs the rest (T78.7).
@@ -366,7 +366,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.6 notes, the fields and the generators**
 - **Done:** the parity suite, the setters that its files need, and the three generators.
-- **Parity.** `php/tests/ParityTest.php` builds nine corpus files: `text-input`, `textarea`, `toggle`, `checkbox`, `date-time-picker`, `hidden`, `field-state`, `icon-column` and `icon-column-labels`. A file is built or listed in `known-missing.json`, never both. `text-column` needs relation counts, a list and a description, so it stays listed as T70.10's did, and the suite compares nine of its columns alone. The list files drop the edit, delete and bulk delete actions, which no builder places until T78.13.
+- **Parity.** `php/tests/ParityTest.php` builds the corpus files that `php/tests/Parity/Declarations.php` declares: `text-input`, `textarea`, `toggle`, `checkbox`, `date-time-picker`, `hidden`, `field-state`, `icon-column` and `icon-column-labels` for this task. A file is built or listed in `known-missing.json`, never both.
 - **A write enforces each state.** A field that is hidden, disabled or read-only is neither validated nor written, whatever the request carries, and a `default()` of its own stays on the page: the column's default holds. Rust and Go do the same, as the contract's `disabled` says, and no HTTP case covers it. `RecordForm` evaluates the conditions with `FieldStates`, over the stored values for what an update leaves out.
 - **`nullable()`** is a setter of a text field, since a cast doesn't tell. A blank writes null with it and an empty text without it. The boot check over the tables reports a field that a user can leave blank and whose column takes no null.
 - **`password()`** reaches no page and no conflict, and a blank one keeps the stored value. The boot check refuses it on a column that the model neither hashes nor encrypts.
@@ -390,15 +390,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`Dialect` writes D41's SQL** from the connection's driver. PostgreSQL needs the `unaccent` extension, which `halogen:install` or the host's migration creates. A sort adds an `is null` key where the engine puts the missing values first, even for a column that takes none, since the model doesn't tell. T78.25 measures it against the indexes.
 - **The bulk delete** asks the policy, then runs `RecordWriter::delete()` for each record, in a transaction of its own on the locked row. One that the policy refuses, that another record holds or that left the user's reach stays, and the toast groups them by reason.
 - **Run by hand on PostgreSQL and MariaDB,** with `DB_CONNECTION` before `vendor/bin/pest tests/Http`. CI runs SQLite alone until T78.25. MySQL's SQL is compared as text.
-- **For the tasks that own them:** `searchableIndividually()`, the filters over dates, queries and the user's own conditions, their closures and tabs (T78.14, T78.29); the bulk delete as an action that a host leaves out (T78.13); and the total that a page carries to the next (T78.30).
+- **For the tasks that own them:** `searchableIndividually()` and the filters over the user's own conditions (T78.29); and the total that a page carries to the next (T78.30).
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
 - **The runner** reads `conformance/http` with its known-missing list for PHP, in which every case starts with P78.
 - **Reverb, queues and mail** use Laravel's fakes in the tests, as `Halogen\Testing` wraps them.
-- **Done:** the application, its policies and its seed, the panel with nine resources on T78.5's and T78.6's builders, and the runner. 43 of the 285 cases pass. `tests/known-missing.json` names the task of each other one.
-- **Left for the tasks that own the builders:** the panel's time zone, without which a list shows a time in UTC while a meetup's form picks it in Hanoi's (T78.11); the counts of related records, a default sort on several columns, tabs and cells that write (T78.14); and the navigation's icon, group and order (T78.19).
-- **`walks/posts` waits for T78.14.** It finds a post by its ID on the first page, which the default sort by stage and then date brings there.
+- **Done:** the application, its policies and its seed, the panel with nine resources on T78.5's and T78.6's builders, and the runner. `tests/known-missing.json` names the task of each case that doesn't pass.
+- **Left for the tasks that own the builders:** cells that write (T78.30); and the navigation's icon, group and order (T78.19).
 - **A meetup's stream key is encrypted,** since the boot check refuses a `password()` that the database would hold as typed.
 - **Left out of the schema until the task that reads them:** the second factors, passkeys and GitHub's address (T78.35, T78.37), the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys. The photos' and slides' files come with uploads (T78.17), and the seed holds their paths.
 - **`viewPanel` refuses a member whose address isn't verified,** since the page that asks for it comes with T78.22. Admins and editors log in with their password alone until T78.35.
@@ -425,7 +424,15 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A tree** offers 1000 records. With `ignoreRecord()`, a write refuses a record that stands under the one it edits, past what the user reaches.
 - **A related model needs a resource in the panel.** The boot check asks for it, for each type of a morph select too.
 - **The icon picker's drawings** come from `php/resources/icon-nodes.json`, which CI writes through `scripts/copies.json`. Without the file the picker finds names and draws none, and its test skips.
-- **Left for their tasks:** lists in a text column (T78.13), the related records of a list, an editable relationship column, many-to-many filters and a list's icon drawings (T78.14), and repeaters over join rows (T78.18).
+- **Left for their tasks:** an editable relationship column (T78.30), and repeaters over join rows (T78.18).
+
+**T78.8 notes**
+- **Done:** 28 pages in PHP: the installation, the panel, the resource with its labels and hooks, the users' five, sixteen of the fields' and forms', and the text and icon columns. PHP Shop has six resources, the samples of those pages and the store's tests.
+- **Left:** `forms/{index,fields,text-input,select,checkbox,toggle,date-time-picker}`, `resources/{creating,editing,listing}-records` and `tables/{index,columns,searching,filters}`, which T78.12 writes in PHP, with the select's line on `tzdata-legacy`.
+- **The quickstart** waits for T78.16: its demo shows a column's `description()`. PHP's installation page leads to the resource's instead.
+- **Upgrade guides** have no PHP and no entry until PHP has a release.
+- **A sample's scene.** `SamplesTest` compares each field's and column's sample with the frozen scene of its ID. It found two faults in the package: `lineClamp()` didn't let the text wrap, and a field that a policy locks said `disabled` where the contract has `readOnly`.
+- **The site** reads its own list of languages, so PHP shows there once that repository names it (D85).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.
@@ -438,9 +445,71 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A value that no column holds** is `$user->input('name')`, which a hook reads and the write leaves out.
 - **Laravel's `TrimStrings` and `ConvertEmptyStringsToNull`** are global. The routes that take a form skip the first, since a field trims for itself unless it has `withoutTrim()`.
 - **Not in PHP:** `after_state_hydrated`, since `formatStateUsing()` reads the same JSON value, and a setter that makes a field live without a closure to run.
-- **Parity.** `live-fields` leaves PHP's known-missing list. The suite compares `field-presentation`'s and `conditions`' cases that PHP builds. The rest waits for entries, Callout and Markdown texts.
+- **Parity.** `live-fields` leaves PHP's known-missing list. The suite compares `field-presentation`'s and `conditions`' cases that PHP builds. T78.11 builds the rest.
 - **In The Forge:** each rule that the magazine asks for, and T78.9's fields, on the nine resources. The current password belongs to the profile (T78.22).
-- **Left for their tasks:** the messages in the staff member's language, a panel's defaults for its forms and Markdown in hints and helper texts (T78.11); the live validation of actions (T78.13); `distinct()` and the live fields of an item (T78.18); a locked form and a resource's own rules across fields (T78.19).
+- **Left for their tasks:** `distinct()` and the live fields of an item (T78.18); a locked form and a resource's own rules across fields (T78.19).
+
+**T78.11 notes**
+- **Done, layouts:** `Section`, `Fieldset`, `Grid`, `Group`, `Flex`, `FusedGroup`, `Tabs`, `Wizard`, `Callout`, `EmptyState`, `Text`, `Icon`, `Image` and `UnorderedList`, a form's width and table of contents, and Markdown in hints and helper texts.
+- **Done, languages and zones:** `locale()`, `localeUsing()`, `translations()`, `timezone()`, `timezoneUsing()`, `TextColumn::timezone()` and `formDefaults()`.
+- **A field takes on the conditions of the layouts that hold it** when the form is built. Validation, states, live fields, option forms and writes therefore treat it as they would outside. A hidden tab's fields are neither validated nor written.
+- **A layout whose fields are all hidden from the user** isn't sent. One declared empty is.
+- **The boot check** walks layouts. It also refuses two fields that write one column on the same page, conditions that wait for each other, and two tabs with one key.
+- **A wizard's step** is validated by Precognition with the names of its fields. `afterValidation()` runs when the names are exactly the step's, and its changes answer as a form's state does.
+- **Validation messages** come through a translator of the panel's, given to Laravel's validator alone. The application's own translator and `lang` files are untouched.
+- **A column's name in a language** is `validation.attributes.{column}` of the panel's messages, for its label and its errors. A host's own words stay in `__()`.
+- **A morph select** refuses a type that it doesn't offer once, on the type, as Rust and Go do.
+- **HTML in Markdown** is dropped, where Rust and Go keep what their sanitizer allows. PHP's sanitizer comes with rich text (T78.18).
+- **Markdown** renders with `league/commonmark`, which Laravel requires too.
+- **Parity.** `conditions` and `field-presentation` leave PHP's known-missing list. `layout-options` and `section-actions` leave it too. `form-layouts` stays for its entry. The suite compares their other cases.
+- **A layout's actions.** `headerActions()` and `footerActions()` on a section, and `controlActions()` and `footerActions()` on a callout, take classes that extend `FormAction`. One reads and sets the form through `FormState` and runs for whoever may save the form, or fewer with `ability()`. A policy method that takes a record keeps it off the create page. A layout that the user doesn't see runs nothing. `SaveSectionAction` saves its section alone.
+- **An action's modal is a form.** Its closure returns fields and layouts, so conditions, abilities, hidden fields, form defaults, zones and a wizard's `afterValidation()` work as on a page. The boot check walks it. Only a resource's create and edit pages run form actions.
+- **In The Forge:** six forms take their layouts. The panel is in Hanoi's zone and in the language of the staff member, or of a guest's browser. Meetups and issues show Hanoi time in the list as in the form, whoever reads them.
+- **The Forge's copies.** CI copies its Vietnamese words and its panel messages from the Rust Forge. The messages go to `resources/messages`, since Laravel reads `resources/lang` in place of `lang` where it exists.
+- **Left for their tasks:** an entry and a host's component inside a form (T78.19); the Sections step of an issue (T78.18); the current password and a section that an ability hides, on the profile (T78.22); the user menu's languages, translated fields and how each language writes amounts (T78.39).
+
+**T78.13 notes**
+- **Done:** actions on a record, on a selection, on the resource and by URL, their modals, footers, groups and downloads, the built-in ones with a copy, and `make:halogen-action`. `record-actions`, `toolbar-actions`, `optimistic-actions` and `action-presentation` left PHP's list. `php/tests/Http/{ActionTest,BulkActionTest,TenantActionTest}.php` cover the runs, the last between two tenants.
+- **A class is an action,** and its short name is the one on the wire. `recordActions([Publish::class])` places it, and `Publish::using(fn (Definition $action) => $action->iconButton())` changes how one place shows it. An action that no page places answers 404, the built-in ones included.
+- **A modal's fields bind to a class,** as in Rust and Go: `schema(PublishInput::class, fn (Columns $input) => [...])`, whose constructor takes a value for each field. A closure's `$record` types a relationship select. Analysis checks both.
+- **A run** finds the record in the scope, asks for the action's visibility and its ability, counts the rate limit, validates what the user sees, then locks the row and asks for all of it again in the transaction. The tenant's check comes last. A version that changed answers with a toast.
+- **A refusal keeps its status** (403, 404, 423, 429 and the server's errors), where a save's goes back with a toast. The HTTP cases say so.
+- **A bulk action** asks for each record. One that is hidden, disabled, refused, changed or gone is skipped, one whose handler throws has failed, and the toast groups both by reason. `atomic()` writes them all or none, and `BulkCollectionAction` runs once over those that the user may run it on.
+- **A copy** asks `view` on the source and `create`, then the policy's `replicate` where it has one. It takes the create form's fields that the user sees on the source too, and validates them as a create does.
+- **The input** reaches no event, no log line of Halogen's and no session: a refused form flashes none of it. A download waits in the cache encrypted, for five minutes and one visit of the user who ran it. A query that fails still logs its bindings, as Laravel does for any write.
+- **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
+- **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes no test until the test kit asserts an action (T78.15), and takes no `--page` until pages exist (T78.19).
+- **For the tasks that own them:** `form-actions` (T78.19), `relation-manager-actions` (T78.15), `infolist-section-actions` and a modal's infolist (T78.19), a notification's `runUrl` (T78.21), the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
+- **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
+- **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
+- **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
+- **`unique()` has no column in a modal,** so the boot check asks for `uniqueIn()`.
+- **A record's tabs.** `recordSubNavigation()` lists `SubNavigationPage::view()` and `edit()`, and the default Edit and View leave the header of a record whose tabs lead there. One that the resource declares stays.
+- **`pastLabel()`** is what the activity log says that a run did, in the reader's language. T78.35 reads it.
+- **The toast of a delete** names the record.
+- **The ticked rows.** `accessSelectedRecords(CopyCategoryInput::class, fn (Columns $input) => $input->posts)` gives a record's action the keys of the ticked rows, those that the user reaches alone. The action asks its policy for each of them.
+- **In The Forge:** publishing with a schedule beside it, the review, featuring, a change of author, the partner feed, the moderation of comments and a meetup's copy. `php/examples/demo/tests/ActionsTest.php` covers what the HTTP cases don't. `record-action` waits for its toast's undo (T78.31), `modal-form-state` for the live fields of an item (T78.18), `replicate` for the agenda (T78.15), the slides (T78.17) and the photos, and the undo for T78.31.
+- **Run by hand on PostgreSQL and MariaDB.**
+
+**T78.14 notes**
+- **Done:** columns over a relation's count, existence, sum and average, over what PHP computes and over images; a column's description, link, list, width and header tooltip; filters over a range of dates and over a query; tabs with counts; the filters' layout; page sizes, simple pages and pages by cursor; the selection's limits, `poll()` and the empty state's texts. `text-column`, `column-details`, `image-column`, `custom-colors`, `cell-links`, `table-chrome`, `filters` and `filter-layouts` left PHP's list. `php/tests/Http/{ListStatesTest,TenantListTest}.php` cover them.
+- **Sorts and searches over computed values.** A count sorts, and an existence, a sum and an average don't, as in Go. A computed column names the columns behind it with `sortableBy()` and `searchableBy()`.
+- **What a user doesn't see** also drops the description, the tab, the search column and the order of a computed column that would tell it.
+- **`queryUsing()` only adds conditions.** It runs in parentheses of its own, so an `orWhere()` in it never reaches past the tenant or the resource's query. A tab has no `constraint`: `Tab::filter()` takes a value, several or null, and a query says the rest.
+- **A date filter's days** are those of the zone that the page shows. A column with a `date` cast compares its day.
+- **A cursor** is encrypted and bound to the list and its order, since it holds the last row's values. Any other reads as the first page. Such a list sorts by its own columns and a `BelongsTo`'s, and none that may hold null: Laravel can't continue after one. The boot check reads that from the tables, and refuses a related model whose records a global scope or the open tenant may hide.
+- **A list that the tenants share** shows, counts and searches the related records of the open tenant alone. Rust and Go read every tenant's.
+- **Values.** A sum over no record is 0 and an average null. A decimal's sum is its text. `poll()` takes whole seconds, as Laravel's own intervals do. A page takes no more records than a selection.
+- **For the tasks that own them:** a column's disk and openable image (T78.17), the empty state's action with the test kit's (T78.15), the summaries, groups, layouts, `searchableIndividually()` and form filters (T78.29), rows loaded in PHP (T78.30), the trash's filter (T78.31), and an image's ring, overlap and shape (T78.42).
+- **The icons' drawings** go with the resource, the page's header, each record's actions, a modal and an option's form, since the browser draws no other. `IconDrawings::in()` finds the icons in what a response holds.
+- **`ColorColumn`** shows a CSS color, or a list of them. An `IconColumn` without `icons()` shows the icon that the record names.
+- **`promoted()`** shows a filter beside the search. The boot check takes three at most, in a layout that opens the others.
+- **A default sort on several columns** is `defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])`.
+- **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
+- **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.
+- **A model's own timestamps** sort a list that pages by cursor, though `timestamps()` lets them be null: Eloquent always writes them.
+- **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones. `lists/query-filters` waits for a filter's form (T78.29), `url-to-related` for T78.15, `progress` and `sparkline` for T78.42, `copy-category` for what a closure gives a cell (T78.42) and `select-table-cells` for the cells that write (T78.30).
+- **Run by hand on PostgreSQL and MariaDB.**
 
 **T78.22 notes**
 - **Accounts** run on Laravel PHP's guards, password broker and `MustVerifyEmail`, with `pragmarx/google2fa` and `web-auth/webauthn-lib` where the account pages need them. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
@@ -546,7 +615,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
   - Pint, PHPStan with Larastan and `composer audit` are clean.
 - Every builder-parity case builds in PHP and equals its corpus file.
 - Every HTTP case passes against The Forge in PHP on PostgreSQL, MySQL, MariaDB and SQLite, and under Octane.
-- `docs/php` has a page for every Rust page that isn't Rust's alone, with Rust's headings, and `docs/php/known-missing.json` is empty.
+- The docs render every page in PHP that isn't another language's alone, with every heading, and `docs/known-missing.json` is empty.
 - The Forge in PHP holds every feature in the coverage map's place, and the browser suite passes against it.
 - No PHP code reads a Laravel internal (the binding rules).
 - The release check passes on a release branch, and the maintainer's steps are done.

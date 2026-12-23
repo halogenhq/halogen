@@ -7,6 +7,7 @@ namespace Halogen\Http\Controllers;
 use Halogen\Http\Catalog;
 use Halogen\Http\LoginThrottle;
 use Halogen\Http\PanelGuard;
+use Halogen\Http\PanelValidator;
 use Halogen\PanelDefinition;
 use Halogen\Schema\Autocomplete;
 use Halogen\Schema\Checkbox;
@@ -49,17 +50,18 @@ final class LoginController
         ]);
     }
 
-    public function store(Request $request, PanelDefinition $panel, PanelGuard $guard, LoginThrottle $throttle): RedirectResponse
+    public function store(Request $request, PanelDefinition $panel, PanelGuard $guard, LoginThrottle $throttle, PanelValidator $validator): RedirectResponse
     {
         $catalog = Catalog::current();
-        $request->validate(
+        $validator->make(
+            $request->only(['email', 'password', 'remember']),
             ['email' => 'required|string', 'password' => 'required|string', 'remember' => 'boolean'],
             attributes: array_map(Str::lcfirst(...), [
                 'email' => $catalog->message('auth.login.fields.email'),
                 'password' => $catalog->message('auth.login.fields.password'),
                 'remember' => $catalog->message('auth.login.fields.remember'),
             ]),
-        );
+        )->validate();
         $login = $request->string('email')->trim()->value();
 
         $wait = $throttle->attempt($request, $login);

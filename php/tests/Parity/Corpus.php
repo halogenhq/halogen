@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Parity;
 
+use Halogen\Action\FormAction;
+use Halogen\Action\Item;
 use Halogen\Form\Form;
+use Halogen\Form\ShownForm;
+use Halogen\Http\ActionSchema;
+use Halogen\Schema\FormAction as FormActionSchema;
+use Halogen\Schema\SectionAction;
 use Halogen\Tests\Contract\Contract;
 use stdClass;
 
@@ -57,7 +63,16 @@ final class Corpus
     /** @return array<array-key, mixed> */
     public static function form(Form $form): array
     {
-        return self::decode($form->toSchema($form->fields));
+        return self::decode($form->toSchema(new ShownForm($form->fields, fn (): bool => true, self::actions(...))));
+    }
+
+    /**
+     * @param  list<Item|class-string<FormAction<*>>>  $items
+     * @return list<FormActionSchema|SectionAction>
+     */
+    private static function actions(array $items): array
+    {
+        return app(ActionSchema::class)->drawn(Declarations::posts(), $items);
     }
 
     /**

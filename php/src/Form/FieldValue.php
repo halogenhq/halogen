@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use DateTimeInterface;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Schema\Expr;
@@ -33,7 +34,7 @@ final readonly class FieldValue
     /**
      * @internal
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function __construct(private Column $column) {}
 

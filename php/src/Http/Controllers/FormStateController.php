@@ -4,22 +4,35 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
-use Halogen\Form\Field;
-use Halogen\Form\FormState;
+use Halogen\Action\ActionResult;
+use Halogen\Action\BoundAction;
+use Halogen\Action\FormAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Events\ActionRan;
+use Halogen\Events\ResourceActionRan;
+use Halogen\Http\ActionSchema;
+use Halogen\Http\ActionThrottle;
+use Halogen\Http\LiveForm;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
+use Halogen\Http\SafeUrl;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\FormActionResult;
 use Halogen\Schema\Operation;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use LogicException;
 
 /**
- * Runs what a live field does to the others, for a user who may save the form.
+ * Runs what a live field or a form's action does to the fields, for a user who may save the form.
  *
  * @internal
  */
@@ -28,33 +41,75 @@ final readonly class FormStateController
     /** @var \Halogen\Resource<Model> */
     private Resource $resource;
 
-    public function __construct(PanelResources $resources, private ResourceAccess $access, private RecordForm $form, #[RouteParameter('resource')] string $resource)
-    {
+    public function __construct(
+        PanelResources $resources,
+        private ResourceAccess $access,
+        private RecordForm $form,
+        private LiveForm $live,
+        #[RouteParameter('resource')] string $resource,
+    ) {
         $this->resource = $resources->get($resource);
     }
 
-    public function __invoke(Request $request): JsonResponse
+    public function change(Request $request): JsonResponse
     {
-        $request->validate(['action' => 'required|in:create,update', 'field' => 'required|string', 'state' => 'array']);
+        $record = $this->saved($request);
+
+        return $this->live->answer($request, $this->resource, $this->form->fields($this->resource, $record), self::operation($record));
+    }
+
+    public function run(Request $request, ActionSchema $schema, ResourceActions $actions, ActionThrottle $throttle, PanelDefinition $panel, #[RouteParameter('action')] string $action): JsonResponse
+    {
+        $record = $this->saved($request);
+        $operation = self::operation($record);
+        $seen = $this->form->fields($this->resource, $record);
+        $bound = $actions->ofForm($this->resource, $schema->form($this->resource, $seen, $record), $operation)->find($action);
+        $handler = $bound?->handler;
+        abort_if($bound === null || ! $handler instanceof FormAction, 404);
+        $this->access->authorizeAction($this->resource, $bound, $record);
+        $throttle->attempt($this->resource, $bound, $record);
+
+        $state = $this->live->state($request, $this->resource, $seen, $operation);
+        $result = $handler->handle($state, new Columns($this->resource->model()));
+        $redirect = self::redirect($bound, $result);
+        event($record === null
+            ? new ResourceActionRan($panel->id, $this->resource::class, $bound->name, Auth::id())
+            : new ActionRan($panel->id, $this->resource::class, $record, $bound->name, Auth::id(), []));
+
+        return response()->json(new FormActionResult(
+            $state->patch(),
+            notification: $result?->notification?->toSchema() ?? Absent::Property,
+            redirect: $redirect ?? Absent::Property,
+        ));
+    }
+
+    /** The record of an edit page's form, or null for a create page's, once the user may save it. */
+    private function saved(Request $request): ?Model
+    {
+        $request->validate(['action' => 'required|in:create,update']);
         $isCreate = $request->string('action')->value() === 'create';
         $key = $request->input('key');
         $record = $isCreate ? null : RecordQuery::ofRoute($this->resource, is_scalar($key) ? (string) $key : '')->firstOrFail();
         $this->access->authorize($this->resource, $isCreate ? 'create' : 'update', $record);
 
-        $operation = $isCreate ? Operation::Create : Operation::Edit;
-        $fields = array_filter($this->form->fields($this->resource, $record), fn (Field $field): bool => $field->showsOn($operation));
-        $fields = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
-        $field = $fields[$request->string('field')->value()] ?? null;
-        $hook = $field?->afterStateUpdated;
-        abort_if($field === null || $hook === null, 404);
-        if (! $field->writesOn($operation)) {
-            throw new AuthorizationException;
-        }
-        /** @var array<string, mixed> $values */
-        $values = $request->array('state');
-        $state = new FormState($operation, $this->form, $this->resource, $fields, array_intersect_key($values, $fields));
-        $hook($state);
+        return $record;
+    }
 
-        return response()->json($state->patch());
+    private static function operation(?Model $record): Operation
+    {
+        return $record === null ? Operation::Create : Operation::Edit;
+    }
+
+    private static function redirect(BoundAction $action, ?ActionResult $result): ?string
+    {
+        if ($result?->download !== null || $result?->isExternal || $result?->opensInNewTab) {
+            throw new LogicException("[{$action->name}] runs in a form, whose page can only visit another: answer with redirect().");
+        }
+        $url = $result?->redirect;
+        if ($url !== null && ! SafeUrl::isSafe($url)) {
+            throw new LogicException("[{$action->name}] can't lead to [{$url}]: only to a relative URL, or one whose scheme is http, https, mailto or tel.");
+        }
+
+        return $url;
     }
 }

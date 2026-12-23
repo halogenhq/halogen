@@ -15,6 +15,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Contract\Contract;
+use Halogen\Tests\Fixtures\Admin\PostResource;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Models\User;
@@ -37,10 +38,6 @@ it('builds the filters of the corpus', function (string $file, string $name, Clo
 
     expect(json_decode(json_encode($filter->toSchema(), JSON_THROW_ON_ERROR), true))->toEqual($expected)->and($filter->problems())->toBe([]);
 })->with([
-    'a boolean with a default' => ['filters', 'featured', fn () => TernaryFilter::make(post()->featured)->default(true)],
-    'a nullable column with its labels' => ['filters', 'published', fn () => TernaryFilter::nullable(post()->published_at)->name('published')->label('Published')->placeholder('Any')->trueLabel('Published')->falseLabel('Drafts')],
-    'several options with a default' => ['filters', 'status', fn () => SelectFilter::make(post()->status)->options(['draft' => 'Draft', 'published' => 'Published'])->multiple()->default(Status::Draft)],
-    'a relationship' => ['filters', 'author', fn () => SelectFilter::relationship(post()->author->name)->searchable()->preload()->emptyOption()->emptyOptionLabel('Nobody')],
     'one beside the search' => ['filter-forms', 'status', fn () => SelectFilter::make(post()->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible()],
 ]);
 
@@ -80,7 +77,7 @@ it('starts from the default filters and the default sort until the address asks 
 
 it('orders equal records by their key, the way that the last level goes', function () {
     $table = tableOf(fn (Columns $post) => Table::make([])->defaultSort($post->published_at, SortDirection::Descending));
-    $sorted = ListRecords::sorted(Post::query(), $table, ListQuery::read(Request::create('/'), $table));
+    $sorted = ListRecords::sorted(new PostResource, Post::query(), $table, ListQuery::read(Request::create('/'), $table));
 
     expect($sorted->toSql())->toEndWith('order by "posts"."published_at" collate nocase desc, "posts"."id" desc');
 });
@@ -103,5 +100,5 @@ it('withholds what the model hides', function () {
         }
     });
 
-    expect([$table->searched(), $table->sortOf('password'), $table->filters, $table->defaultSort])->toBe([[], null, [], null]);
+    expect([$table->searched, $table->sortOf('password'), $table->filters, $table->defaultSort()])->toBe([[], [], [], []]);
 });

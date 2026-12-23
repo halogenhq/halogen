@@ -131,7 +131,7 @@ it('shows a field that the policy keeps from the user, and writes nothing of it'
     $components = data_get($props, 'resource.form.components');
     $status = array_find($components, fn (stdClass $field): bool => $field->name === 'status');
 
-    expect($status)->toHaveProperties(['disabled' => true])->and(data_get($props, 'record.status'))->toBe('new');
+    expect($status)->toHaveProperties(['readOnly' => true])->and(data_get($props, 'record.status'))->toBe('new');
     patchJson("/community/bookings/{$booking->id}", ['status' => 'open', 'title' => 'Renamed'])->assertRedirect();
     expect($booking->refresh()->only('status', 'title'))->toBe(['status' => 'new', 'title' => 'Renamed']);
 });
@@ -300,7 +300,7 @@ it('opens nothing from a choice that the user may not change', function () {
     $urls = ["{$base}/options", "{$base}/table", "{$base}/option-form", "{$base}/option-form/{$member->id}"];
     $modals = fn (): array => array_keys(array_intersect_key(
         (array) data_get(shownFields(data_get(wire(propsOf(get('/community/bookings/create'), 'ResourcesCreateProps')), 'resource.form.components')), 'guest_id'),
-        array_flip(['createOptionForm', 'editOptionForm', 'tableSelect', 'disabled']),
+        array_flip(['createOptionForm', 'editOptionForm', 'tableSelect', 'readOnly']),
     ));
 
     array_map(fn (string $url) => getJson($url)->assertOk(), $urls);
@@ -309,7 +309,7 @@ it('opens nothing from a choice that the user may not change', function () {
     actingAs(user('editor', 'grace@example.com'));
     array_map(fn (string $url) => getJson($url)->assertForbidden(), $urls);
     postJson("{$base}/option-form", ['handle' => 'eve'])->assertForbidden();
-    expect($modals())->toBe(['disabled']);
+    expect($modals())->toBe(['readOnly']);
 });
 
 it('reads what a field offers without writing the session', function () {
