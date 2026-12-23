@@ -31,6 +31,7 @@ use Halogen\Http\RecordForm;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
+use Halogen\Http\SafeUrl;
 use Halogen\Http\StaleRecord;
 use Halogen\Http\SubNavigation;
 use Halogen\I18n\Words;
@@ -226,9 +227,9 @@ final readonly class PageController
                 $toast = $page->submit($input);
                 $changed = array_filter(InputClass::values($input), fn (mixed $value, string $name): bool => $mounted === null || $value !== ($held[$name] ?? null), ARRAY_FILTER_USE_BOTH);
 
-                return [$toast, array_keys($changed)];
+                return [$toast, array_keys($changed), $page->redirectUrl($input)];
             };
-            [$toast, $changed] = $holder === null || $record === null
+            [$toast, $changed, $next] = $holder === null || $record === null
                 ? DB::transaction(fn (): array => $run($page))
                 : $writer->submit($save->resource, $holder, $record, fn (PageResource $held): array => $held->page instanceof FormPage ? $run($held->page) : throw new LogicException('The page saves nothing.'));
         } catch (StaleRecord $stale) {
@@ -249,7 +250,7 @@ final readonly class PageController
         }
         ($toast ?? Notification::make(Catalog::current()->message('resources.saved'))->status(Status::Success))->send();
 
-        return $back;
+        return $next === null ? $back : redirect(SafeUrl::check($next));
     }
 
     /** The version of a record's page is what it shows, so that a save of the record's other fields overtakes nothing. */

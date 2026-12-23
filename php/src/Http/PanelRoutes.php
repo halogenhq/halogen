@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
@@ -24,6 +25,7 @@ use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\ImportController;
+use Halogen\Http\Controllers\LocaleController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\ManifestController;
@@ -39,6 +41,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\TenantBillingController;
 use Halogen\Http\Controllers\ThemeController;
 use Halogen\Http\Controllers\TransferOptionsController;
 use Halogen\Http\Controllers\UndoController;
@@ -54,6 +57,7 @@ use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
 use Halogen\Http\Middleware\PreventRequestForgery;
 use Halogen\Http\Middleware\RedirectMember;
+use Halogen\Http\Middleware\RequireTenantSubscription;
 use Halogen\Http\Middleware\RequireVerifiedEmail;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
@@ -74,6 +78,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Routing\RouteRegistrar;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /** @internal */
@@ -102,7 +107,7 @@ final readonly class PanelRoutes
 
     public function group(PanelDefinition $panel): void
     {
-        $this->router->middlewareGroup("halogen.{$panel->id}", [ServePanel::class.":{$panel->id}", ...self::STACK]);
+        $this->router->middlewareGroup("halogen.{$panel->id}", [ServePanel::class.":{$panel->id}", ...self::STACK, ...$panel->serving->middleware]);
     }
 
     public function register(PanelDefinition $panel): void
@@ -111,33 +116,37 @@ final readonly class PanelRoutes
         $this->router->get("vendor/halogen-{$panel->renderer->id}/{file}", BundleController::class)
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
-        $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
         foreach (array_keys($panel->packages()) as $namespace) {
             $this->router->get("vendor/{$namespace}/{file}", PackageFileController::class)->where('file', '.*')->defaults('panel', $panel->id)->defaults('namespace', $namespace);
         }
         if ($panel->look->theme !== null) {
             $this->router->get($panel->look->theme, ThemeController::class)->defaults('panel', $panel->id);
         }
-        if ($panel->look->hasManifest) {
-            // A browser asks for it without the user's cookies.
-            $this->router->get("{$panel->path}/manifest.webmanifest", ManifestController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.manifest");
-        }
-        // Its URL is the permission, which the browser's viewers send without the page's headers.
-        $this->router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
+        // Each tenant's own host answers these too.
+        $this->on($panel->tenancy->domain === null ? $panel->serving->domain : null, function (Router $router) use ($panel): void {
+            $router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
+            if ($panel->look->hasManifest) {
+                // A browser asks for it without the user's cookies.
+                $router->get("{$panel->path}/manifest.webmanifest", ManifestController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.manifest");
+            }
+            // Its URL is the permission, which the browser's viewers send without the page's headers.
+            $router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
+        });
 
-        $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
+        $this->on($panel->host(), fn (Router $router) => $router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {
                 $router->withoutMiddleware(KeepPageOfEndedSession::class)->group(function (Router $router) use ($panel): void {
                     $router->middleware(RedirectMember::class)->group(function (Router $router) use ($panel): void {
                         $this->guests($router, $panel);
                     });
-                    $router->post('logout', LogoutController::class)->name('logout');
+                    $this->visitors($router, $panel);
                     if ($panel->tenant !== null) {
-                        // The renderer logs out under the page's path. A user who left the tenant still may.
-                        $router->post('{tenant}/logout', LogoutController::class)->name('tenant.logout');
+                        // The renderer sends these under the page's path. A user who left the tenant still may log out.
+                        self::underTenant($router, $panel)->name('tenant.')->group(fn (Router $router) => $this->visitors($router, $panel));
                     }
                 });
-                $router->middleware(AdmitMember::class.':'.($panel->accounts->login === null ? 'login' : "halogen.{$panel->id}.login"))->group(function (Router $router) use ($panel): void {
+                $admitted = [AdmitMember::class.':'.($panel->accounts->login === null ? 'login' : "halogen.{$panel->id}.login"), ...$panel->serving->authMiddleware];
+                $router->middleware($admitted)->group(function (Router $router) use ($panel): void {
                     if (! $panel->accounts->verifiesEmail) {
                         $this->members($router, $panel);
 
@@ -148,7 +157,27 @@ final readonly class PanelRoutes
                     $router->get('verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])->name('verify-email.verify');
                     $router->middleware(RequireVerifiedEmail::class)->group(fn (Router $router) => $this->members($router, $panel));
                 });
-            });
+            }));
+    }
+
+    /** @param Closure(Router): mixed $routes */
+    private function on(?string $host, Closure $routes): void
+    {
+        $host === null ? $routes($this->router) : $this->router->domain($host)->group($routes);
+    }
+
+    private static function underTenant(Router $router, PanelDefinition $panel): RouteRegistrar
+    {
+        return $panel->tenancy->domain !== null ? $router->domain($panel->tenancy->domain) : $router->prefix(ltrim($panel->tenancy->path('{tenant}'), '/'));
+    }
+
+    /** What a guest sends too. */
+    private function visitors(Router $router, PanelDefinition $panel): void
+    {
+        $router->post('logout', LogoutController::class)->name('logout');
+        if (count($panel->languages->offered) > 1) {
+            $router->put('locale', LocaleController::class)->name('locale');
+        }
     }
 
     private function guests(Router $router, PanelDefinition $panel): void
@@ -183,22 +212,35 @@ final readonly class PanelRoutes
             // It answers for the user's own channel, and refuses a tenant's.
             $router->post('broadcasting/auth', BroadcastingController::class)->name('user.broadcasting.auth');
         }
-        $router->prefix('{tenant}')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->pages($router, $panel));
+        if ($panel->tenancy->registration !== null) {
+            $this->uploads($router, $panel, 'registration.uploads');
+            $this->page($router, $panel->tenancy->registration, new PageResource($this->container->make($panel->tenancy->registration)), $panel);
+        }
+        $gate = $panel->tenancy->billing === null ? [] : [RequireTenantSubscription::class];
+        self::underTenant($router, $panel)->middleware([IdentifyTenant::class, ...$panel->tenancy->middleware, ...$gate])->group(function (Router $router) use ($panel): void {
+            if ($panel->tenancy->billing !== null) {
+                $router->get($panel->tenancy->billingSlug, TenantBillingController::class)->name('billing')->withoutMiddleware(RequireTenantSubscription::class);
+            }
+            $this->pages($router, $panel);
+        });
     }
 
     private function pages(Router $router, PanelDefinition $panel): void
     {
         if ($panel->accounts->profile !== null) {
-            $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update');
+            $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update')->withoutMiddleware(RequireTenantSubscription::class);
         }
-        $router->post('uploads', UploadController::class)->name('uploads.store')
-            ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
+        $this->uploads($router, $panel, 'uploads');
         $resources = PanelResources::build($panel, $this->container);
         if (! array_any($resources, fn (Resource $resource): bool => $resource->path() === '')) {
             $router->get('/', DashboardController::class)->name('dashboard');
         }
+        // A tenant that hasn't paid still has its profile, its user's and the menus.
+        $open = array_filter([$panel->accounts->profile, $panel->tenancy->profile, PanelActionsPage::class, PanelResources::TENANT_MENU]);
         foreach ($resources as $class => $resource) {
             match (true) {
+                $class === $panel->tenancy->registration => null,
+                in_array($class, $open, true) && $resource instanceof PageResource => $router->withoutMiddleware(RequireTenantSubscription::class)->group(fn (Router $router) => $this->page($router, $class, $resource, $panel)),
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
                 $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
                 default => $this->resource($router, $class, $resource),
@@ -212,15 +254,23 @@ final readonly class PanelRoutes
             $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');
         }
         if ($panel->notifications->isStored) {
-            $router->patch('database-notifications', [DatabaseNotificationController::class, 'readAll'])->name('database-notifications.read-all');
-            $router->delete('database-notifications', [DatabaseNotificationController::class, 'clear'])->name('database-notifications.clear');
-            $router->patch('database-notifications/{notification}', [DatabaseNotificationController::class, 'update'])->name('database-notifications.update');
-            $router->delete('database-notifications/{notification}', [DatabaseNotificationController::class, 'destroy'])->name('database-notifications.destroy');
-            // A queued run tells how it ended under the bell, so a panel without one has none.
-            $router->delete('queued-runs/{run}', [QueuedRunController::class, 'destroy'])->name('queued-runs.destroy');
+            $router->withoutMiddleware(RequireTenantSubscription::class)->group(function (Router $router): void {
+                $router->patch('database-notifications', [DatabaseNotificationController::class, 'readAll'])->name('database-notifications.read-all');
+                $router->delete('database-notifications', [DatabaseNotificationController::class, 'clear'])->name('database-notifications.clear');
+                $router->patch('database-notifications/{notification}', [DatabaseNotificationController::class, 'update'])->name('database-notifications.update');
+                $router->delete('database-notifications/{notification}', [DatabaseNotificationController::class, 'destroy'])->name('database-notifications.destroy');
+                // A queued run tells how it ended under the bell, so a panel without one has none.
+                $router->delete('queued-runs/{run}', [QueuedRunController::class, 'destroy'])->name('queued-runs.destroy');
+            });
         }
         // A page that the panel lacks is a 404 in its own shell.
         $router->fallback(fn () => abort(404))->name('missing');
+    }
+
+    private function uploads(Router $router, PanelDefinition $panel, string $name): void
+    {
+        $router->post('uploads', UploadController::class)->name("{$name}.store")
+            ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
     }
 
     /**

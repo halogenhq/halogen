@@ -25,16 +25,18 @@ final readonly class Membership
     {
         $class = $this->panel->tenant ?? throw new LogicException("The [{$this->panel->id}] panel has no tenants.");
         $model = new $class;
-        $tenant = $model->resolveRouteBindingQuery(RecordQuery::whereKeyIs($model->newQuery(), $model->getRouteKeyName(), $key), $key)->first();
+        $column = $this->panel->tenancy->slugAttribute;
+        $query = RecordQuery::whereKeyIs($model->newQuery(), $column ?? $model->getRouteKeyName(), $key);
+        $tenant = ($column === null ? $model->resolveRouteBindingQuery($query, $key) : $query)->first();
 
         return $tenant instanceof $class && $this->member($user)->canAccessTenant($tenant) ? $tenant : null;
     }
 
     public function home(Authenticatable $user): (Model&Tenant)|null
     {
-        $tenant = $user instanceof HasDefaultTenant ? $user->defaultTenant() : $this->tenants($user)->first();
+        $tenant = ($user instanceof HasDefaultTenant ? $user->defaultTenant() : null) ?? $this->tenants($user)->first();
 
-        return $tenant !== null && $this->member($user)->canAccessTenant($tenant) ? $tenant : null;
+        return $tenant !== null && $this->panel->tenancy->hasAddress($tenant) && $this->member($user)->canAccessTenant($tenant) ? $tenant : null;
     }
 
     /** @return Collection<int, Model&Tenant> */

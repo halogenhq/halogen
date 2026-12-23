@@ -48,7 +48,7 @@ final readonly class ActionDownloads
         return URL::temporarySignedRoute(
             "halogen.{$this->panel->id}.".PanelResources::routeName($resource).'.action-download',
             now()->addMinutes(self::MINUTES),
-            [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...PanelResources::parentParameter($resource, $record), 'record' => $record->getRouteKey(), 'token' => $token],
+            [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), ...PanelResources::parentParameter($resource, $record), 'record' => $record->getRouteKey(), 'token' => $token],
             absolute: false,
         );
     }
@@ -74,7 +74,7 @@ final readonly class ActionDownloads
     /** @param \Halogen\Resource<Model> $resource */
     private function owner(Resource $resource, Model $record): string
     {
-        return hash('sha256', serialize([$this->panel->id, $resource::class, $resource->path(), (string) RecordKey::of($record->getRouteKey()), (string) Auth::id()]));
+        return hash('sha256', serialize([$this->panel->id, $this->tenant->get()?->getKey(), $resource::class, $resource->path(), (string) RecordKey::of($record->getRouteKey()), (string) Auth::id()]));
     }
 
     private static function key(string $token): string

@@ -27,6 +27,7 @@ use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
 use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Http\Request;
+use Illuminate\Log\Context\Events\ContextHydrated;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -47,6 +48,7 @@ final class HalogenServiceProvider extends ServiceProvider
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
         Event::listen(Login::class, RecentLogin::class);
+        Event::listen(ContextHydrated::class, [CarriedPanel::class, 'handle']);
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         // A stored block's empty text isn't null, which its class may refuse.

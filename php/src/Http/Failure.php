@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Accounts\PasswordConfirmationRequired;
 use Halogen\Events\AuthorizationDenied;
+use Halogen\I18n\Words;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
@@ -87,13 +88,13 @@ final readonly class Failure
         }
         if ($request->hasHeader(Header::INERTIA) && ! $request->isMethodSafe()) {
             $retryAfter = $response->headers->get('Retry-After');
-            if (! $isKept) {
+            if (! $isKept && $this->panel->serving->hasErrorNotifications) {
                 $this->toast($status, $exception, $retryAfter);
 
                 return redirect()->back(fallback: $this->panel->url());
             }
             // An action's own limit wrote its toast already.
-            if ($status === Response::HTTP_TOO_MANY_REQUESTS && ! $exception instanceof ThrottleRequestsException) {
+            if ($isKept && $status === Response::HTTP_TOO_MANY_REQUESTS && ! $exception instanceof ThrottleRequestsException) {
                 $this->toast($status, $exception, $retryAfter);
             }
         }
@@ -113,24 +114,37 @@ final readonly class Failure
     private function toast(int $status, Throwable $exception, ?string $retryAfter): void
     {
         $catalog = Catalog::current();
+        [$ownTitle, $ownBody] = $this->panel->serving->errors[$status] ?? [null, null];
+        $written = $this->written($status, $exception);
+        if ($ownTitle !== null && $written === 'This action is unauthorized.') {
+            // Laravel's, where the policy says nothing.
+            $written = '';
+        }
         $title = match (true) {
+            $written !== '' => $written,
+            $ownTitle !== null => Words::text($ownTitle),
             $status === Response::HTTP_NOT_FOUND => $catalog->message('resources.missing'),
             $status === Response::HTTP_TOO_MANY_REQUESTS => $catalog->message('actions.throttled.title'),
             $status >= 500 => $catalog->message('resources.failed'),
             default => $this->message($status, $exception),
         };
         $toast = Notification::make($title)->status(Status::Danger);
-        if ($status === Response::HTTP_TOO_MANY_REQUESTS && $retryAfter !== null) {
+        if ($written === '' && $ownTitle !== null) {
+            $ownBody === null || $toast->body(Words::text($ownBody));
+        } elseif ($status === Response::HTTP_TOO_MANY_REQUESTS && $retryAfter !== null) {
             $toast->body($catalog->message('actions.throttled.body', ['seconds' => $retryAfter]));
         }
         $toast->send();
     }
 
-    // Only what a policy or the panel writes for the user. Laravel's message of a missing record names its model.
     private function message(int $status, Throwable $exception): string
     {
-        $isWritten = in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT, Response::HTTP_GONE], true);
+        return $this->written($status, $exception) ?: Response::$statusTexts[$status] ?? 'Error';
+    }
 
-        return ($isWritten ? $exception->getMessage() : '') ?: Response::$statusTexts[$status] ?? 'Error';
+    // Only what a policy or the panel writes for the user. Laravel's message of a missing record names its model.
+    private function written(int $status, Throwable $exception): string
+    {
+        return in_array($status, [Response::HTTP_FORBIDDEN, Response::HTTP_CONFLICT, Response::HTTP_GONE, Response::HTTP_PAYMENT_REQUIRED], true) ? $exception->getMessage() : '';
     }
 }

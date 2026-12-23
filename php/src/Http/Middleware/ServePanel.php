@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
+use Halogen\CurrentPanel;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -28,6 +29,7 @@ final readonly class ServePanel
         $panel = $this->panels->get($id);
         app()->instance(PanelDefinition::class, $panel);
         Auth::shouldUse($panel->guard);
+        CurrentPanel::carry($panel->id);
         // A test sends many requests to one application, and to more than one panel.
         app()->forgetInstance(PanelResources::class);
         $this->tenant->set(null);

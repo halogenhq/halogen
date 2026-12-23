@@ -192,6 +192,15 @@ abstract class Resource
     }
 
     /**
+     * Whether a tenant has to pay for the resource's pages, in a panel with a billing provider. As the panel's
+     * `requiresTenantSubscription()` says, unless it returns true or false.
+     */
+    public function requiresTenantSubscription(): ?bool
+    {
+        return null;
+    }
+
+    /**
      * Nests the resource under the records of another: the BelongsTo relation to the record whose pages its own go under, as
      * in `/meetups/6/agenda-items/19`. The panel opens them to whoever may view that record, keeps every read and write to
      * what belongs to it, and writes the relation itself, so the form has no field of it.

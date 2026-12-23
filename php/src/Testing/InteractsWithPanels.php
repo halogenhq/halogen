@@ -23,6 +23,8 @@ use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
+use Halogen\Tenancy\TenancyProblems;
+use Halogen\Tenancy\Tenant;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -38,9 +40,9 @@ trait InteractsWithPanels
     /**
      * The panel, to visit its pages and to run its actions: `$this->panel()->resource(PostResource::class)->index()`.
      *
-     * @param  Model|null  $tenant  The one whose pages the test visits, on a panel that has tenants.
+     * @param  (Model&Tenant)|null  $tenant  The one whose pages the test visits, on a panel that has tenants.
      */
-    public function panel(string $id = 'admin', ?Model $tenant = null): PanelTester
+    public function panel(string $id = 'admin', (Model&Tenant)|null $tenant = null): PanelTester
     {
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
     }
@@ -114,6 +116,7 @@ trait InteractsWithPanels
                 ...$modules->problems(),
                 ...$definition->look->fileProblems(),
                 ...app(UserNotifications::class)->problems($definition),
+                ...app()->make(TenancyProblems::class, ['panel' => $definition])->problems(),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),
             ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->look->colors()->registered());

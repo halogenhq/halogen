@@ -13,7 +13,6 @@ use Halogen\Schema\PageComponent;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -58,7 +57,7 @@ final readonly class LoginController
     private function intended(Request $request): string
     {
         $intended = $request->session()->pull('url.intended');
-        $isOwn = is_string($intended) && Str::startsWith(Str::before($intended, '?').'/', rtrim($this->panel->url(), '/').'/');
+        $isOwn = is_string($intended) && $this->panel->has($intended);
 
         return $isOwn ? $intended : $this->panel->url();
     }

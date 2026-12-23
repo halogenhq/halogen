@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\CurrentPanel;
+use Halogen\Http\Middleware\IdentifyTenant;
+use Halogen\PanelDefinition;
+use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
+use Halogen\Tests\Fixtures\Newsroom\Issue;
+use Halogen\Tests\Fixtures\Newsroom\IssueResource;
+use Halogen\Tests\Fixtures\Newsroom\Series;
+use Halogen\Tests\Fixtures\Newsroom\SeriesResource;
+use Halogen\Tests\Fixtures\Newsroom\Tag;
+use Halogen\Tests\Fixtures\Newsroom\TagResource;
+use Halogen\Tests\Fixtures\Newsroom\Venue;
+use Halogen\Tests\Fixtures\Newsroom\VenueResource;
+use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\AssertionFailedError;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+
+uses(NewsroomTestCase::class);
+
+it('reaches nothing of another tenant, by any entry point of a resource', function (bool $isOfBoth) {
+    /** @var NewsroomTestCase $this */
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = $isOfBoth ? editor($forge, $anvil) : editor($forge);
+    actingAs($editor);
+    $issue = issue($anvil, 'Autumn');
+    issue($forge, 'Spring');
+    $venue = Venue::query()->create(['name' => 'Theirs']);
+    $venue->publications()->attach($anvil);
+    $panel = $this->panel('newsroom', $forge);
+
+    $panel->resource(IssueResource::class)->assertTenantIsolation($issue);
+    $panel->resource(ArticleResource::class)->assertTenantIsolation(Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => 'Embargoed']));
+    $panel->resource(TagResource::class)->assertTenantIsolation(Tag::query()->create(['publication_id' => $anvil->id, 'name' => 'Rust']));
+    $panel->resource(VenueResource::class)->assertTenantIsolation($venue);
+    $panel->resource(SeriesResource::class)->assertTenantIsolation(Series::query()->create(['publication_id' => $anvil->id, 'issue_id' => $issue->id, 'title' => 'Alpha']));
+})->with(['a user of one' => false, 'a user of both' => true]);
+
+it("tells a resource that shows another tenant's record", function () {
+    /** @var NewsroomTestCase $this */
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    actingAs(editor($forge, $anvil));
+
+    expect(fn () => $this->panel('newsroom', $forge)->resource(IssueResource::class)->assertTenantIsolation(issue($forge, 'Spring')))
+        ->toThrow(AssertionFailedError::class, 'should leave out the records');
+});
+
+it('gives what a form saves to the tenant, and refuses the records of another', function () {
+    /** @var NewsroomTestCase $this */
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    actingAs($editor);
+    [$own, $theirs] = [issue($forge, 'Spring'), issue($anvil, 'Autumn')];
+    $panel = $this->panel('newsroom', $forge);
+
+    $panel->resource(IssueResource::class)->assertTenantOwns(['title' => 'Summer', 'publication_id' => $anvil->id]);
+    $panel->resource(ArticleResource::class)->assertTenantOwns(
+        ['title' => 'Hello', 'issue_id' => $own->id, 'author_id' => $editor->id],
+        refused: [['title' => 'Hello', 'issue_id' => $theirs->id, 'author_id' => $editor->id]],
+    );
+    expect(Issue::query()->whereBelongsTo($anvil, 'publication')->count())->toBe(1);
+});
+
+it("carries the panel and the tenant to the host's own queued jobs", function () {
+    config(['queue.default' => 'database']);
+    $forge = publication('forge');
+    Route::middleware('halogen.newsroom')->get('/newsroom/{tenant}/report', function () {
+        dispatch(function () {
+            app()->instance('seen', [CurrentPanel::id(), CurrentPanel::is('admin'), app(CurrentTenant::class)->get()?->tenantName(), app(IssueResource::class)->scopedQuery()->pluck('title')->all()]);
+        });
+    })->middleware(IdentifyTenant::class);
+    [$anvil] = [publication('anvil')];
+    issue($forge, 'Spring');
+    issue($anvil, 'Autumn');
+    actingAs(editor($forge, $anvil));
+    get('/newsroom/forge/report')->assertOk();
+
+    app()->forgetInstance(PanelDefinition::class);
+    Context::flush();
+    app()->forgetScopedInstances();
+    expect(CurrentPanel::id())->toBeNull()->and(app(CurrentTenant::class)->get())->toBeNull();
+    app()->forgetScopedInstances();
+    Artisan::call('queue:work', ['--once' => true]);
+    expect(app('seen'))->toBe(['newsroom', false, 'The Forge', ['Spring']]);
+});
+
+it('runs code for a tenant, and forgets it', function () {
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    issue($forge, 'Spring');
+    issue($anvil, 'Autumn');
+    $tenants = app(CurrentTenant::class);
+    $titles = fn (): array => app(IssueResource::class)->scopedQuery()->pluck('title')->all();
+
+    expect($tenants->run('newsroom', $forge, $titles))->toBe(['Spring'])
+        ->and($tenants->run('newsroom', $anvil, fn (): array => [...$titles(), ...$tenants->run('newsroom', $forge, $titles), ...$titles()]))->toBe(['Autumn', 'Spring', 'Autumn'])
+        ->and($titles())->toBe([])
+        ->and($tenants->url($forge, panel: 'newsroom'))->toBe('http://localhost/newsroom/forge');
+    expect(fn () => $tenants->run('admin', $forge, $titles))->toThrow(LogicException::class, "The [admin] panel's tenants are none");
+    expect(fn () => $tenants->url($forge))->toThrow(LogicException::class, 'name the one that has the tenant');
+});

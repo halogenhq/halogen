@@ -103,8 +103,7 @@ final readonly class PasswordConfirmation
     {
         $referrer = (string) $request->headers->get('referer');
         [$page, $query] = [Str::before($referrer, '?'), parse_url($referrer, PHP_URL_QUERY)];
-        $root = rtrim($this->panel->url(), '/');
-        if (! str_starts_with("{$page}/", "{$root}/") || preg_match('#/\.{1,2}(/|$)|\\\\|\#|%2e|//#i', Str::after($page, '://')) === 1) {
+        if (! $this->panel->has($page) || preg_match('#/\.{1,2}(/|$)|\\\\|\#|%2e|//#i', Str::after($page, '://')) === 1) {
             return $this->panel->url();
         }
         parse_str(is_string($query) ? $query : '', $kept);

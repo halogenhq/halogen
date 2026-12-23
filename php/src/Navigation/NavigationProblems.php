@@ -51,7 +51,8 @@ final class NavigationProblems
         }
         $check->items();
         $check->members();
-        $check->userMenu();
+        $check->menu('userMenuItems()', array_merge([], ...$panel->navigation->userMenu));
+        $check->menu('tenantMenuItems()', $panel->tenancy->menuItems);
 
         return $check->problems;
     }
@@ -128,15 +129,16 @@ final class NavigationProblems
         }
     }
 
-    private function userMenu(): void
+    /** @param list<MenuItem> $items */
+    private function menu(string $at, array $items): void
     {
-        foreach (array_merge([], ...$this->panel->navigation->userMenu) as $item) {
+        foreach ($items as $item) {
             $problem = $item->problem();
             if ($problem !== null) {
-                $this->problems[] = "userMenuItems(): {$problem}";
+                $this->problems[] = "{$at}: {$problem}";
             }
-            $this->link("userMenuItems(): the item [{$item->label}]", $item->url);
-            $this->ability("userMenuItems(): the item [{$item->label}]", $item->ability, $item->abilityModel);
+            $this->link("{$at}: the item [{$item->label}]", $item->url);
+            $this->ability("{$at}: the item [{$item->label}]", $item->ability, $item->abilityModel);
         }
     }
 

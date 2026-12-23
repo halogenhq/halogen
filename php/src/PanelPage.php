@@ -58,6 +58,12 @@ abstract class PanelPage
         return [];
     }
 
+    /** Whether a tenant has to pay for the page, in a panel with a billing provider. As the panel says, unless it returns true or false. */
+    public function requiresTenantSubscription(): ?bool
+    {
+        return null;
+    }
+
     /**
      * The page's URL in the panel of the request, under its tenant.
      *

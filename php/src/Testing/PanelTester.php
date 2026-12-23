@@ -7,6 +7,7 @@ namespace Halogen\Testing;
 use Closure;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Session;
@@ -23,7 +24,7 @@ final readonly class PanelTester
      *
      * @param  Closure(string, string, array<mixed>, array<string, string>): TestResponse<Response>  $send
      */
-    public function __construct(private PanelDefinition $panel, private ?Model $tenant, private Closure $send)
+    public function __construct(private PanelDefinition $panel, private (Model&Tenant)|null $tenant, private Closure $send)
     {
         if (($panel->tenant === null) !== ($tenant === null)) {
             throw new LogicException("The [{$panel->id}] panel ".($tenant === null ? 'has tenants: name one, as in `panel(tenant: $team)`.' : 'has no tenants.'));
@@ -126,8 +127,32 @@ final readonly class PanelTester
         return ($this->send)('POST', $this->url($path), $input, ['Accept' => 'application/json']);
     }
 
+    /**
+     * The file of a link that a write answered.
+     *
+     * @internal
+     *
+     * @return TestResponse<Response>
+     */
+    public function download(string $url): TestResponse
+    {
+        return ($this->send)('GET', $url, [], []);
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<class-string, \Halogen\Resource<Model>>
+     */
+    public function resources(): array
+    {
+        return PanelResources::build($this->panel, app());
+    }
+
     private function url(string $path): string
     {
-        return $this->panel->url(rtrim(($this->tenant === null ? '' : WireNames::key($this->tenant).'/').$path, '/'));
+        $path = rtrim($path, '/');
+
+        return $this->tenant === null ? $this->panel->url($path) : $this->panel->tenantUrl($this->tenant, $path);
     }
 }

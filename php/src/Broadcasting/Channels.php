@@ -6,7 +6,6 @@ namespace Halogen\Broadcasting;
 
 use Halogen\PanelDefinition;
 use Halogen\Panels;
-use Halogen\Support\RecordKey;
 use Halogen\Tenancy\Tenant;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -29,7 +28,7 @@ final readonly class Channels
     /** Null where no channel can have the tenant's key in its name. */
     public static function of(PanelDefinition $panel, (Model&Tenant)|null $tenant): ?self
     {
-        return self::under($panel->path, $tenant === null ? null : (string) RecordKey::of($tenant->getRouteKey()));
+        return self::under($panel->address(), $tenant === null ? null : $panel->tenancy->keyOf($tenant));
     }
 
     public static function under(string $path, ?string $tenant): ?self

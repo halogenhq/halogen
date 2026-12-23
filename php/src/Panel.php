@@ -14,6 +14,8 @@ use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
+use Halogen\I18n\LanguageSettings;
+use Halogen\I18n\SetsLanguages;
 use Halogen\I18n\Timezone;
 use Halogen\Icons\IconSet;
 use Halogen\Navigation\MenuItem;
@@ -34,19 +36,22 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\ThemeMode;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
-use Halogen\Tenancy\HasTenants;
-use Halogen\Tenancy\Tenant;
+use Halogen\Tenancy\SetsTenants;
+use Halogen\Tenancy\TenantSettings;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use LogicException;
 
 final class Panel
 {
+    use SetsLanguages;
+    use SetsServing;
+    use SetsTenants;
+
     /** The version of the schema that this Halogen draws. */
     public const int SCHEMA = 1;
 
@@ -61,9 +66,6 @@ final class Panel
     private ?string $access = null;
 
     private int $loginRateLimit = 5;
-
-    /** @var class-string<Model&Tenant>|null */
-    private ?string $tenant = null;
 
     /** @var list<class-string<Resource<*>>> */
     private array $resources = [];
@@ -131,6 +133,9 @@ final class Panel
         $this->notifications = new NotificationSettings;
         $this->plugins = new PanelPlugins;
         $this->look = new Look;
+        $this->serving = new Serving;
+        $this->tenancy = new TenantSettings;
+        $this->languages = new LanguageSettings;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -526,21 +531,6 @@ final class Panel
         return $this;
     }
 
-    /**
-     * The model that the panel's users belong to and work under, such as a publication. The panel's pages answer under
-     * `/{panel}/{tenant}`, and a tenant that the user doesn't belong to is a 404. The users' model implements
-     * {@see HasTenants}.
-     *
-     * @param  class-string<Model&Tenant>  $model
-     */
-    public function tenant(string $model): self
-    {
-        $this->plugins->hostSets(__FUNCTION__);
-        $this->tenant = $model;
-
-        return $this;
-    }
-
     /** @param list<class-string<Resource<*>>> $resources */
     public function resources(array $resources): self
     {
@@ -912,6 +902,9 @@ final class Panel
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
+            serving: $this->serving,
+            tenancy: $this->tenancy,
+            languages: $this->languages,
         );
     }
 

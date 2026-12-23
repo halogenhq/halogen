@@ -12,8 +12,11 @@ use Halogen\Http\Failure;
 use Halogen\Http\SharedPanel;
 use Halogen\PanelDefinition;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Inertia\Support\Header;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @internal */
@@ -32,6 +35,10 @@ final class HandlePanelRequests extends Middleware
         Inertia::encryptHistory();
 
         $response = parent::handle($request, fn (Request $request): Response => $this->failure->answer($request, $next($request)));
+        if ($request->hasHeader(Header::INERTIA) && $response instanceof RedirectResponse && ! $this->isHere($request, $response->getTargetUrl())) {
+            // The browser follows a redirect within a fetch, which another host's page can't answer.
+            $response = Inertia::location($response->getTargetUrl());
+        }
         $response->headers->set('Accept-CH', Appearance::HINT);
         $response->setVary(Appearance::HINT, replace: false);
 
@@ -52,7 +59,14 @@ final class HandlePanelRequests extends Middleware
             'panel' => fn (): array => $this->shared->panel($request),
             $this->shared,
             // The tenant menu asks for them as it opens.
-            ...($request->route('tenant') === null ? [] : ['tenants' => Inertia::optional(fn () => $this->shared->tenants($request))]),
+            ...($this->panel->tenant === null || ! $this->panel->tenancy->hasMenu || ! $this->panel->tenancy->hasSwitcher || $request->route('tenant') === null ? [] : ['tenants' => Inertia::optional(fn () => $this->shared->tenants($request))]),
         ];
+    }
+
+    private function isHere(Request $request, string $url): bool
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        return ! is_string($host) || Str::lower($host) === Str::lower($request->getHost());
     }
 }

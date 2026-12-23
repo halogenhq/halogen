@@ -41,4 +41,14 @@ abstract class FormPage extends Page
     {
         return null;
     }
+
+    /**
+     * Where a save leads, such as to the tenant that it opened. The page stays open, unless this returns a URL.
+     *
+     * @param  TData  $data
+     */
+    public function redirectUrl(Input $data): ?string
+    {
+        return null;
+    }
 }

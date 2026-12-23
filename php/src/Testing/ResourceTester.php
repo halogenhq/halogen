@@ -24,6 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** The pages, the writes and the actions of one resource. */
 final class ResourceTester
 {
+    use AssertsTenantIsolation;
     use QueriesTable;
 
     /**
