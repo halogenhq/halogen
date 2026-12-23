@@ -27,6 +27,9 @@ final class Definition extends Modal
 {
     public private(set) ?string $name = null;
 
+    /** @internal */
+    public private(set) ?string $pastLabel = null;
+
     public private(set) bool $isConfirmed = false;
 
     public private(set) bool $isDestructive = false;
@@ -104,6 +107,14 @@ final class Definition extends Modal
     public function name(string $name): static
     {
         $this->name = $name;
+
+        return $this;
+    }
+
+    /** What the activity log says that a run did, as `Approved` does for an action labelled `Approve`. */
+    public function pastLabel(string $label): static
+    {
+        $this->pastLabel = $label;
 
         return $this;
     }

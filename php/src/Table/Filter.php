@@ -23,6 +23,9 @@ abstract class Filter
 
     private bool $isAlwaysVisible = false;
 
+    /** @internal */
+    public private(set) bool $isPromoted = false;
+
     /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|null $column None for a filter of a query, which has a name. */
     final protected function __construct(public readonly ModelColumn|RelatedColumn|null $column, string $name = '')
     {
@@ -100,8 +103,16 @@ abstract class Filter
         return $this;
     }
 
+    /** Shows the filter as a button of its own beside the search, which applies as it changes. A table promotes three at most. */
+    public function promoted(): static
+    {
+        $this->isPromoted = true;
+
+        return $this;
+    }
+
     protected function base(): FilterBase
     {
-        return new FilterBase($this->label, $this->name, alwaysOn: $this->isAlwaysVisible ?: Absent::Property);
+        return new FilterBase($this->label, $this->name, alwaysOn: $this->isAlwaysVisible ?: Absent::Property, promoted: $this->isPromoted ?: Absent::Property);
     }
 }
