@@ -359,7 +359,7 @@ final class TextColumn extends Column
     {
         $this->lineClamp = $lines;
 
-        return $this;
+        return $this->wrap();
     }
 
     /** Shows each value of a list. */

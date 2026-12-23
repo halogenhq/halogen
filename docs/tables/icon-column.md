@@ -15,11 +15,13 @@ api:
 
 ## Introduction
 
-An icon column shows an icon in place of a value. For example, you may show a clock for an order awaiting payment and a truck for one that has shipped. Pass the field to :rust[`IconColumn::new`]:go[`table.NewIconColumn`], then pass each value and its icon to the :rust[`icons`]:go[`Icons`] method:
+An icon column shows an icon in place of a value. For example, you may show a clock for an order awaiting payment and a truck for one that has shipped. Pass the field to :rust[`IconColumn::new`]:go[`table.NewIconColumn`]:php[`IconColumn::make`], then pass each value and its icon to the :rust[`icons`]:go[`Icons`]:php[`icons`] method:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/3]{meta='preview="A Status column with a truck for Shipped, a package for Processing and a clock for Pending."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/3]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/3]{meta='title="app/Admin/OrderResource.php"'}
 
 :::go
 If your enum has an `Icon` method, you don't need to list the icons again. Pass its constants to `EnumIcons`, as in `EnumIcons(models.OrderStatuses...)`. The `EnumColors` and `EnumLabels` methods do the same for the color and the label.
@@ -35,37 +37,53 @@ Like a [text column](text-column.md), an icon column may have a [heading or a li
 
 ## Showing a yes or no answer
 
-For a boolean value, the :rust[`boolean`]:go[`Boolean`] method shows a green check for true and a gray cross for false:
+For a boolean value, the :rust[`boolean`]:go[`Boolean`]:php[`IconColumn::boolean`] method shows a green check for true and a gray cross for false:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/6]{meta='preview="A Featured column with a green check for the headphones and a gray cross for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/6]{meta='title="admin/products.go"'}
 
-You may replace the check using :rust[`true_icon`]:go[`TrueIcon`]. For example, a star can mark a featured product:
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/6]{meta='title="app/Admin/ProductResource.php"'}
+
+You may replace the check using :rust[`true_icon`]:go[`TrueIcon`]:php[`trueIcon`]. For example, a star can mark a featured product:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/7]{meta='preview="A Featured column with a green star for the headphones and a gray cross for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/7]{meta='title="admin/products.go"'}
 
-To change the cross to a minus sign, use :rust[`false_icon`]:go[`FalseIcon`]:
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/7]{meta='title="app/Admin/ProductResource.php"'}
+
+To change the cross to a minus sign, use :rust[`false_icon`]:go[`FalseIcon`]:php[`falseIcon`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/8]{meta='preview="A Featured column with a green check for the headphones and a gray minus for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/8]{meta='title="admin/products.go"'}
 
-Both methods tell Halogen the value is a boolean, so you may leave out :rust[`boolean`]:go[`Boolean`]. The same applies when you change either color.
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/8]{meta='title="app/Admin/ProductResource.php"'}
 
-Use :rust[`true_color`]:go[`TrueColor`] to draw the check in another color:
+:::rust
+Both methods tell Halogen the value is a boolean, so you may leave out `boolean`. The same applies when you change either color.
+:::
+
+:::go
+Both methods tell Halogen the value is a boolean, so you may leave out `Boolean`. The same applies when you change either color.
+:::
+
+Use :rust[`true_color`]:go[`TrueColor`]:php[`trueColor`] to draw the check in another color:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/9]{meta='preview="A Featured column with an amber check for the headphones and a gray cross for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/9]{meta='title="admin/products.go"'}
 
-Use :rust[`false_color`]:go[`FalseColor`] to change the color of the cross:
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/9]{meta='title="app/Admin/ProductResource.php"'}
+
+Use :rust[`false_color`]:go[`FalseColor`]:php[`falseColor`] to change the color of the cross:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/10]{meta='preview="A Featured column with a green check and a red cross."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/10]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/10]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Showing a stored icon
 
@@ -79,29 +97,35 @@ The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`
 
 ## Naming the icons
 
-Does a check mean a product is featured or in stock? You may say what each icon means using :rust[`labels`]:go[`Labels`]:
+Does a check mean a product is featured or in stock? You may say what each icon means using :rust[`labels`]:go[`Labels`]:php[`labels`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/labels]{meta='preview="A check beside Featured and a cross beside Standard."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/labels]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/labels]{meta='title="app/Admin/ProductResource.php"'}
+
 :::go
 Each `table.ValueLabel` pairs a value with its label.
 :::
 
-The label appears beside the icon and gives screen readers a name to announce. To save space, use :rust[`icon_only`]:go[`IconOnly`]. The label still appears when someone hovers over the icon or focuses it:
+The label appears beside the icon and gives screen readers a name to announce. To save space, use :rust[`icon_only`]:go[`IconOnly`]:php[`iconOnly`]. The label still appears when someone hovers over the icon or focuses it:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/icon-only]{meta='preview="A check and a cross with the labels Featured and Standard available on hover or focus."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/products.go#tables/icon-column/icon-only]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/icon-only]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Choosing colors and sizes
 
-You may pass a color for each status to :rust[`colors`]:go[`Colors`]. If your statuses already have icons and colors, you may use them together:
+You may pass a color for each status to :rust[`colors`]:go[`Colors`]:php[`colors`]. If your statuses already have icons and colors, you may use them together:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/1]{meta='preview="A Status column with a truck in the primary color, a blue package and an amber clock."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/1]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/1]{meta='title="app/Admin/OrderResource.php"'}
 
 :::go
 Here, `orderStatusIcons` and `orderStatusColors` pair each status with its icon and color using `table.ValueIcon` and `table.ValueColor`.
@@ -113,11 +137,19 @@ You may also give just one status a color. Here, only the clock appears in amber
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/4]{meta='title="admin/orders.go"'}
 
-By default, icons are 20 pixels across. To show smaller icons, use the :rust[`size`]:go[`Size`] method:
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/4]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
+By default, icons are 20 pixels across. To show smaller icons, use the `size` method:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/5]{meta='preview="A Status column of small icons in the text color: a truck, a package and a clock."'}
+:::
+
+:::go
+By default, icons are 20 pixels across. To show smaller icons, use the `Size` method:
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/5]{meta='title="admin/orders.go"'}
+:::
 
 ## Using the whole record
 
@@ -173,26 +205,28 @@ See [relationship columns](relationship-columns.md) for other ways to show relat
 
 ## Sorting by the value
 
-You may use :rust[`sortable`]:go[`Sortable`] to let your team sort by the stored status behind each icon:
+You may use :rust[`sortable`]:go[`Sortable`]:php[`sortable`] to let your team sort by the stored status behind each icon:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/14]{meta='preview="A Status column with a sortable header above a truck, a package and a clock."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/orders.go#tables/icon-column/14]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/14]{meta='title="app/Admin/OrderResource.php"'}
+
 ## Available methods
 
 An icon column also has the [methods that columns share](columns.md).
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Value | `IconColumn::new` | `NewIconColumn` | Read a value from the record, or draw the icon it names. |
-| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | Choose an icon for each value. |
-| Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | Choose a color for each value. |
-| Names | `labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | Name each icon and choose when to show the label. |
-| Size | `size` | `Size` | Change the size of the icons. |
-| Boolean | `boolean` | `Boolean` | Show a check or a cross. |
-| Boolean icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | Replace either symbol. |
-| Boolean colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | Change either color. |
-| Record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` | Choose an icon, color or tooltip for each row. |
-| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` | Show an icon for each item and allow wrapping. |
-| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | Show whether any related record exists. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Value | `IconColumn::new` | `NewIconColumn` | `IconColumn::make` | Read a value from the record, or draw the icon it names. |
+| Icons | `icons` | `Icons`, `EnumIcons`, `ValueIcon` | `icons` | Choose an icon for each value. |
+| Colors | `colors` | `Colors`, `EnumColors`, `ValueColor` | `colors` | Choose a color for each value. |
+| Names | `labels`, `icon_only` | `Labels`, `EnumLabels`, `ValueLabel`, `IconOnly` | `labels`, `iconOnly` | Name each icon and choose when to show the label. |
+| Size | `size` | `Size` |  | Change the size of the icons. |
+| Boolean | `boolean` | `Boolean` | `IconColumn::boolean` | Show a check or a cross. |
+| Boolean icons | `true_icon`, `false_icon` | `TrueIcon`, `FalseIcon` | `trueIcon`, `falseIcon` | Replace either symbol. |
+| Boolean colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | `trueColor`, `falseColor` | Change either color. |
+| Record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` |  | Choose an icon, color or tooltip for each row. |
+| List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` |  | Show an icon for each item and allow wrapping. |
+| Relationship | `IconColumn::exists` | `NewExistsIconColumn` |  | Show whether any related record exists. |

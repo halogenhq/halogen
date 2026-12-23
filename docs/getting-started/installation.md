@@ -20,11 +20,15 @@ You install Halogen in an existing Laravel Rust application that has a `User` mo
 You install Halogen in an existing Laravel Go application that has a `models.User` and a database. An application from `laravel new --go` has both, and runs on the version of Laravel that Halogen needs.
 :::
 
+:::php
+You install Halogen in an existing Laravel application that has a `User` model and a database. An application from `laravel new` has both.
+:::
+
 The installer writes the panel for you, and the panel's frontend is already built. Run every command on this page from the root of your application.
 
 ## Requirements
 
-Halogen 0.6 needs:
+:rust[Halogen 0.6 needs:]:go[Halogen 0.6 needs:]:php[Halogen needs:]
 
 :::rust
 - Rust 1.99 or later
@@ -43,9 +47,23 @@ The database features are `database-postgres`, `database-mysql` for MySQL and Ma
 List the driver of your [database](../reference/databases.md) in `laravel.Options.Drivers`. The drivers are `postgres.Driver`, `mysql.Driver` for MySQL and MariaDB, and `sqlite.Driver`. Set `DATABASE_URL` to match, and start it with `mariadb://` for MariaDB.
 :::
 
-Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+:::php
+- PHP 8.4 or later
+- Laravel 13.47 or a later 13 release
+- PostgreSQL, MySQL, MariaDB or SQLite
 
-You don't need Node to run a panel. Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).
+Set the `DB_` variables of your `.env` to match your database.
+:::
+
+:::rust
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+:::
+
+:::go
+Each Halogen minor supports one Laravel minor, so stay on Laravel 0.5 while you use Halogen 0.6. The [support policy](../prologue/support-policy.md) lists the versions that go together.
+:::
+
+You don't need Node to run a panel.:rust[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]:go[ Node 26 or later is only needed to build frontend code of your own, or to [render pages on the server](../production/performance.md#server-rendering).]
 
 In production, serve the panel over HTTPS. Browsers only allow the encryption that protects the panel's history on HTTPS and on `localhost`.
 
@@ -82,6 +100,26 @@ The panel is called `admin`, and you open it at `/admin`. If you would like anot
 Add `admin.Panel()` to `Packages` to make the panel available. This is how it looks in our example store:
 :::
 
+:::php
+Halogen for Laravel PHP isn't released, so you install its development version from the `main` branch:
+
+```sh
+composer require halogen/halogen:dev-main
+```
+
+The package also holds the React renderer, which draws the panel in the browser. Pass its class to the installer:
+
+```sh
+php artisan halogen:install --renderer='Halogen\React\React'
+```
+
+The installer writes the panel in `app/Providers/AdminPanelProvider.php` and a test in `tests/Feature/AdminPanelTest.php`. It also adds the provider to `bootstrap/providers.php`. It doesn't overwrite files that already exist.
+
+The panel is called `admin`, and you open it at `/admin`. If you would like another name, pass it in kebab case, as in `php artisan halogen:install office`. The name becomes the panel's ID and its address.
+
+If you use Larastan, the installer also sets up PHPStan, so that it knows the type of each column that you pass to a field.
+:::
+
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/2]{meta='title="src/app.rs"'}
 
 ::include[../../go/examples/shop/bootstrap/app.go#getting-started/installation/2]{meta='title="bootstrap/app.go"'}
@@ -102,7 +140,13 @@ Read what the command prints. If it couldn't add a line to one of your files, it
 Run `go mod tidy` once more, so that `go.mod` includes what the test needs.
 :::
 
+:::rust
 If the `gh` tool is signed in, the installer may ask you to star the repository. Press Enter to decline, and it won't ask again.
+:::
+
+:::go
+If the `gh` tool is signed in, the installer may ask you to star the repository. Press Enter to decline, and it won't ask again.
+:::
 
 ### Installing optional features
 
@@ -144,22 +188,56 @@ The installer writes the `make:halogen-user` command to match your `User`. It ta
 The `make:halogen-user` command creates a user. It takes your enums as options, such as `--role`, and booleans such as `--is-admin`. Any other field of your `User` keeps its zero value.
 :::
 
+:::php
+The `make:halogen-user` command creates a user. It asks for the role if your model casts it to an enum, and for booleans such as `is_admin`. You may pass any other column with `--set`, as in `--set=role=admin`.
+:::
+
 Run your migrations and create the user you will sign in with. The command asks for a password:
 
+:::rust
 ```sh
 laravel migrate
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
+:::
 
-Leave out :rust[`--name` or `--verified` if your `User` has no `name` or `email_verified_at` column]:go[`--verified` if your users table has no `email_verified_at` column].
+:::go
+```sh
+laravel migrate
+laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
+```
+:::
+
+:::php
+```sh
+php artisan migrate
+php artisan make:halogen-user --name="Olivia Martin" --email=admin@example.com --verified
+```
+:::
+
+Leave out :rust[`--name` or `--verified` if your `User` has no `name` or `email_verified_at` column]:go[`--verified` if your users table has no `email_verified_at` column]:php[`--verified` if your users table has no `email_verified_at` column].
 
 Start your application:
 
+:::rust
 ```sh
 laravel dev
 ```
+:::
 
-Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
+:::go
+```sh
+laravel dev
+```
+:::
+
+:::php
+```sh
+composer run dev
+```
+:::
+
+Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first :rust[[resource](quickstart.md)]:go[[resource](quickstart.md)]:php[[resource](../resources/index.md)].
 
 ## Choosing who may open the panel
 
@@ -168,6 +246,8 @@ The installer writes a rule that lets users in only while you develop and test:
 ::include[../../rust/examples/shop/docs/getting-started/src/installation.rs#getting-started/installation/4]{meta='title="src/policies/admin.rs"'}
 
 ::include[../../go/examples/shop/docs/getting-started/installation/admin/panel.go#getting-started/installation/4]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Installation/Generated/AdminPanelProvider.php#getting-started/installation/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 :::rust
 The rule also asks for a verified email if your `User` has an `email_verified_at` column.
@@ -179,6 +259,8 @@ Before you deploy, replace it with a rule of your own. For example, you may admi
 
 ::include[../../go/examples/shop/docs/getting-started/installation/policies/admin.go#getting-started/installation/5]{meta='title="policies/admin.go"'}
 
+::include[../../php/examples/shop/docs/app/Installation/AdminPanelProvider.php#getting-started/installation/5]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 :::go
 Then pass it to the panel, as in `halogen.NewPanel("admin", policies.ViewPanel)`.
 :::
@@ -187,6 +269,7 @@ You may read more about this rule in [Users](../users/index.md).
 
 ## Fixing a problem [#development]
 
+:::rust
 Halogen comes with a command that checks your panel, your database and your settings:
 
 ```sh
@@ -194,12 +277,33 @@ laravel halogen:doctor
 ```
 
 It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
+:::
 
-- **The application doesn't start.** Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.md).
+:::go
+Halogen comes with a command that checks your panel, your database and your settings:
+
+```sh
+laravel halogen:doctor
+```
+
+It names each problem and what to change. [Health Checks](../production/health-checks.md) explains the findings.
+:::
+
+:::php
+The installer's test checks your panel against your database and names each problem that it finds:
+
+```sh
+php artisan test --filter=AdminPanelTest
+```
+
+With `APP_DEBUG=true`, Halogen also checks the panel on each request.
+:::
+
+- **The application doesn't start.** :rust[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.md).]:go[Halogen checks the panel at boot and prints every problem it finds. You may look a message up in [Error Messages](../reference/error-messages.md).]:php[Read the message, which says what to change in your provider or resource. For example, two resources may have the same address.]
 - **You can't sign in.** Check that `APP_ENV` is `local`:rust[, that the user's email is verified] and that the panel's rule admits the user.
 - **A record answers `404`.** Check the key in the address. If your panel has [tenants](../users/tenancy.md), check that the record belongs to the current one.
-- **Search fails on PostgreSQL.** Install the `unaccent` extension, as [Databases](../reference/databases.md) shows.
-- **Your own theme or script looks out of date.** Build it again after you change its source.
+- **Search fails on PostgreSQL.** Install the `unaccent` extension, :rust[as [Databases](../reference/databases.md) shows.]:go[as [Databases](../reference/databases.md) shows.]:php[with `CREATE EXTENSION unaccent`.]
+- :rust[**Your own theme or script looks out of date.** Build it again after you change its source.]:go[**Your own theme or script looks out of date.** Build it again after you change its source.]:php[**A resource doesn't show in the sidebar.** Check that the `viewAny` method of its policy lets the user in. The policy that Halogen generates refuses everyone.]
 
 :::rust
 If a generator can't find your files, check that each module is exported from the root of your library.

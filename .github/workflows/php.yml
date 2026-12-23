@@ -48,6 +48,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
         working-directory: php/examples/demo
+      - name: Shop
+        if: ${{ !cancelled() }}
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+        working-directory: php/examples/shop
 
   test:
     if: inputs.round == 'test'
@@ -68,6 +72,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: vendor/bin/pest
         working-directory: php/examples/demo
+      - name: Shop
+        if: ${{ !cancelled() }}
+        run: vendor/bin/pest
+        working-directory: php/examples/shop
 
   versions:
     name: versions (${{ matrix.name }})
