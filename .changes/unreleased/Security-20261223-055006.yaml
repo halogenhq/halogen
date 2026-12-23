@@ -1,0 +1,3 @@
+kind: Security
+body: "Under a tenant, the Activity page's filter by user offers only the users who may access the tenant. It offered every user with an entry in the panel."
+time: 2026-12-23T05:50:06.000000+07:00

@@ -1,0 +1,3 @@
+kind: Security
+body: "Under a tenant, the Activity page shows an entry of no record and no tenant, such as a login or a password reset, only if its user may access the tenant. It showed those of every user of the panel."
+time: 2026-12-23T05:50:05.000000+07:00
