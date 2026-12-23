@@ -14,6 +14,8 @@ use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Schema\Operation;
 use Halogen\Table\IconColumn;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,7 +26,7 @@ use ReflectionMethod;
 use ReflectionNamedType;
 
 /**
- * The fields and the columns that a model's table gives its resource.
+ * The fields, the columns and the filters that a model's table gives its resource.
  *
  * @internal
  *
@@ -36,7 +38,7 @@ final class ResourceBody
     private const array UNWRITTEN = ['created_at', 'updated_at', 'deleted_at', 'remember_token', 'email_verified_at'];
 
     private const array NAMED = [
-        DateTimePicker::class, IconColumn::class, Operation::class, Select::class, Textarea::class, TextColumn::class, TextInput::class, Toggle::class,
+        DateTimePicker::class, IconColumn::class, Operation::class, Select::class, SelectFilter::class, TernaryFilter::class, Textarea::class, TextColumn::class, TextInput::class, Toggle::class,
     ];
 
     private const array TITLES = ['name', 'title'];
@@ -46,6 +48,9 @@ final class ResourceBody
 
     /** @var list<string> */
     public private(set) array $columns = [];
+
+    /** @var list<string> */
+    public private(set) array $filters = [];
 
     /** @var list<string> What the resource leaves out, and why. */
     public private(set) array $skipped = [];
@@ -79,7 +84,7 @@ final class ResourceBody
     /** @return list<class-string> */
     public function imports(): array
     {
-        $code = implode("\n", [...$this->fields, ...$this->columns]);
+        $code = implode("\n", [...$this->fields, ...$this->columns, ...$this->filters]);
 
         return array_values(array_filter(self::NAMED, fn (string $class): bool => preg_match('/\b'.class_basename($class).'::/', $code) === 1));
     }
@@ -175,6 +180,8 @@ final class ResourceBody
         }
         $at = self::property($this->variable, $relation->getRelationName())."->{$title}";
 
+        $this->filters[] = $this->call(SelectFilter::class, $at, 'relationship');
+
         return [$this->call(Select::class, $at, 'relationship'), $this->call(TextColumn::class, $at, 'relationship')];
     }
 
@@ -187,6 +194,7 @@ final class ResourceBody
         $name = $column['name'];
         if ($cast !== null && is_a($cast, BackedEnum::class, true)) {
             $this->skipped[] = "[{$name}] is left out of the form: no field offers the cases of an enum.";
+            $this->filters[] = $this->call(SelectFilter::class, $at, 'enum');
 
             return [null, $this->call(TextColumn::class, $at).'->badge()->sortable()'];
         }
@@ -211,6 +219,11 @@ final class ResourceBody
             $this->skip($name, "no field edits a value of its cast. Cast it to 'datetime' in the model");
 
             return [null, null];
+        }
+
+        // A filter of yes and no would leave out the records without a value.
+        if ($kind === ValueKind::Boolean && ! $column['nullable']) {
+            $this->filters[] = $this->call(TernaryFilter::class, $at);
         }
 
         return match ($kind) {
@@ -257,7 +270,7 @@ final class ResourceBody
             $input .= "->maxLength({$length[1]})";
         }
 
-        return [$input, $this->call(TextColumn::class, $at).'->sortable()'];
+        return [$input, $this->call(TextColumn::class, $at).'->searchable()->sortable()'];
     }
 
     /** @return array{null, null} */

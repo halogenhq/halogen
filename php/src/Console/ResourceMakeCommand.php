@@ -25,7 +25,7 @@ final class ResourceMakeCommand extends GeneratorCommand
     {--panel=admin : The ID of the panel whose directory the resource goes to}
     {--f|force : Replace the resource if it exists}';
 
-    protected $description = 'Create a resource with the fields and the columns of its model\'s table';
+    protected $description = 'Create a resource with the fields, the columns and the filters of its model\'s table';
 
     protected $type = 'Resource';
 
@@ -91,6 +91,7 @@ final class ResourceMakeCommand extends GeneratorCommand
             '{{ modelVariable }}' => $variable,
             '{{ fields }}' => $lines(...$body->fields),
             '{{ columns }}' => $lines(...$body->columns),
+            '{{ filters }}' => $body->filters === [] ? '' : "->filters([\n{$lines(...$body->filters)}\n        ])",
             '{{ recordTitle }}' => $body->title === null ? '' : <<<PHP
 
                 public function recordTitle(Columns \${$variable}): Column

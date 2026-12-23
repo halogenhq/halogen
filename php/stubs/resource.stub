@@ -20,6 +20,6 @@ class {{ class }} extends Resource
     {
         return Table::make([
 {{ columns }}
-        ]);
+        ]){{ filters }};
     }
 {{ recordTitle }}}
