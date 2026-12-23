@@ -1,0 +1,1 @@
+import{i as e}from"./react-BpCNb5zB.js";var t={name:`clock-arrow-down`,size:24,node:[[`path`,{d:`M12 6v6l2.422 1.211`,key:`94imp7`}],[`path`,{d:`m18 21-3-3`,key:`1advyl`}],[`path`,{d:`m21 18-3 3v-6`,key:`1mpimd`}],[`path`,{d:`M21.83 13.849a10 10 0 1 0-8.565 8.073`,key:`1v4dlx`}]]};t.node;var n=e(t);export{t as __iconData,n as default};
