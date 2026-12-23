@@ -116,11 +116,14 @@ it('shows the content as sanitized HTML, with its blocks and a signed URL for ea
             .'<div data-type="customBlock" data-id="band-card" data-config="{&quot;name&quot;:&quot;&lt;Ada&gt;&quot;}"></div><div data-type="customBlock" data-id="unknown" data-config="{}"></div>',
         'notes' => "**Doors** at 19:00.\n\n<script>steal()</script>",
     ]);
-    $record = (array) get("/festival/festivals/{$festival->id}")->assertOk()->inertiaProps('record');
+    $shown = get("/festival/festivals/{$festival->id}")->assertOk();
+    $programme = $shown->inertiaProps('record.programme');
+    assert(is_string($programme));
 
-    expect($record['programme'])->toStartWith('<p>Read <strong>this</strong>.</p><img ')->toEndWith('<b>&lt;Ada&gt;</b>')->not->toContain('steal', 'unknown')
-        ->and($record['notes'])->toContain('<strong>Doors</strong>')->not->toContain('steal');
-    preg_match('# src="([^"]+)"#', $record['programme'], $source);
+    expect($programme)->toStartWith('<p>Read <strong>this</strong>.</p><img ')->toEndWith('<b>&lt;Ada&gt;</b>')
+        ->and((string) json_encode($shown->inertiaProps('record.notes')))->toContain('<strong>Doors<\/strong>');
+    $shown->assertDontSee('steal')->assertDontSee('unknown');
+    preg_match('# src="([^"]+)"#', $programme, $source);
     get(html_entity_decode($source[1] ?? ''))->assertOk();
 
     $festival->forceFill(['programme' => '<p></p>'])->save();

@@ -15,6 +15,8 @@ use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
 use Halogen\Form\FormTree;
 use Halogen\Form\MarkdownEditor;
+use Halogen\Form\RelatedRecord;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
 use Halogen\Resource;
 use Halogen\Schema\FileDetails;
@@ -22,6 +24,7 @@ use Halogen\Schema\FileViewer;
 use Halogen\Schema\Map;
 use Halogen\Table\ImageColumn;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 
 /**
  * The URLs of a record's files: those of the paths that the same response shows the user, and no other. A file that isn't
@@ -31,7 +34,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class RecordFiles
 {
-    public function __construct(private FileLinks $links, private ResourceAccess $access) {}
+    public function __construct(private FileLinks $links, private ResourceAccess $access, private RelatedItems $items) {}
 
     /**
      * The files of a form's fields, by field and path.
@@ -43,9 +46,26 @@ final readonly class RecordFiles
      */
     public function ofForm(Resource $resource, ?Model $record, array $fields, array $values): array
     {
-        /** @var array<string, array<string, string>> $urls */
+        [$urls, $downloads, $details] = $this->ofFields($resource, $record, $fields, $values);
+        $isOpenable = array_any(iterator_to_array(FormTree::declared($fields)), fn (Field $field): bool => $field instanceof FileUpload && $field->isOpenable);
+
+        return [
+            'downloadUrls' => new Map(array_map(fn (array $links): Map => new Map($links), $downloads)),
+            'fileUrls' => new Map(array_map(fn (array $links): Map => new Map($links), $urls)),
+            ...($isOpenable ? ['fileDetails' => new Map(array_map(fn (array $files): Map => new Map($files), $details))] : []),
+        ];
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array{array<string, array<string, string>>, array<string, array<string, string>>, array<string, array<string, FileDetails>>} The URLs, those of the downloads and what a viewer opens, by the field's place.
+     */
+    private function ofFields(Resource $resource, ?Model $record, array $fields, array $values): array
+    {
         $urls = $downloads = $details = [];
-        foreach (FormTree::values($fields, $values) as $at) {
+        foreach (FormTree::values(array_values(array_filter($fields, fn (Field $field): bool => ! $field instanceof RelatedRecord)), $values) as $at) {
             $field = $at->field;
             $paths = $record !== null && $field instanceof HoldsFiles ? $field->filesIn($at->value) : [];
             // Markdown keeps the public URLs of its images.
@@ -64,13 +84,22 @@ final readonly class RecordFiles
                 $details[$at->place] = ($details[$at->place] ?? []) + self::each($paths, fn (string $path): FileDetails => $this->links->details($field->storage(), $path, $names[$path] ?? null));
             }
         }
-        $isOpenable = array_any(iterator_to_array(FormTree::declared($fields)), fn (Field $field): bool => $field instanceof FileUpload && $field->isOpenable);
+        foreach ($fields as $field) {
+            $related = $record !== null && $field instanceof RelatedRecord && $field->manager === null ? $this->items->one($record, $field) : null;
+            $held = $values[$field->name()] ?? null;
+            if (! $field instanceof RelatedRecord || $related === null || ! is_array($held)) {
+                continue;
+            }
+            // The related record's own policy says who sees its files.
+            $form = $field->itemForms()[0];
+            [$ownUrls, $ownDownloads, $ownDetails] = $this->ofFields($this->items->resourceOf($field), $related, $form->fields, $form->values($held));
+            $under = $form->schemaPath($field->name());
+            $urls += Arr::prependKeysWith($ownUrls, $under);
+            $downloads += Arr::prependKeysWith($ownDownloads, $under);
+            $details += Arr::prependKeysWith($ownDetails, $under);
+        }
 
-        return [
-            'downloadUrls' => new Map(array_map(fn (array $links): Map => new Map($links), $downloads)),
-            'fileUrls' => new Map(array_map(fn (array $links): Map => new Map($links), $urls)),
-            ...($isOpenable ? ['fileDetails' => new Map(array_map(fn (array $files): Map => new Map($files), $details))] : []),
-        ];
+        return [$urls, $downloads, $details];
     }
 
     /**

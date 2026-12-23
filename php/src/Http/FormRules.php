@@ -131,7 +131,7 @@ final readonly class FormRules
                 $set->labels["{$at}.*"] = $labels[$name];
             }
             if ($field instanceof ListField && is_array($sent[$name] ?? null)) {
-                $sent[$name] = $this->items($set, $form, $field, $sent[$name], $at, $place.$name);
+                $sent[$name] = $field->withItems($this->items($set, $form, $field, $field->itemsIn($sent[$name]), $at, $place.$name));
             }
         }
 
@@ -156,11 +156,15 @@ final readonly class FormRules
             }
             $inner = $itemForm->schemaPath($place);
             $kept = $form->items[$inner] ?? [];
-            $key = $itemForm->key === null ? null : $item[$itemForm->key] ?? null;
+            // The one record of a relation is the same whatever key the browser names.
+            $key = $itemForm->key === null ? null : ($itemForm->isOne ? $kept[0] ?? [] : $item)[$itemForm->key] ?? null;
             // A key that none of the record's own has is a new item's, and so is one that an earlier item has.
-            $own = ! is_scalar($key) || in_array((string) $key, $updated, true) ? null
-                : array_find($kept, fn (array $one): bool => is_scalar($one[$itemForm->key] ?? null) && (string) $one[$itemForm->key] === (string) $key);
-            if ($own !== null) {
+            $own = match (true) {
+                $itemForm->isOne => $kept[0] ?? null,
+                ! is_scalar($key), in_array((string) $key, $updated, true) => null,
+                default => array_find($kept, fn (array $one): bool => is_scalar($one[$itemForm->key] ?? null) && (string) $one[$itemForm->key] === (string) $key),
+            };
+            if ($own !== null && is_scalar($key)) {
                 $updated[] = (string) $key;
             }
             $at = $itemForm->path($path, $index);

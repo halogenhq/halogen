@@ -6,6 +6,7 @@ namespace Halogen\Tests\Parity;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
@@ -80,6 +81,12 @@ final class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return HasOne<OpeningTalk, $this> */
+    public function talk(): HasOne
+    {
+        return $this->hasOne(OpeningTalk::class);
     }
 
     /** @return MorphTo<Model, $this> */

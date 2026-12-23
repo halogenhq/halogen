@@ -8,6 +8,7 @@ use Halogen\Form\Field;
 use Halogen\Form\FormLevel;
 use Halogen\Form\FormState;
 use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -78,11 +79,11 @@ final readonly class LiveForm
             if ($name === $asked) {
                 return [[$field], [$level]];
             }
-            $items = $level->values[$name] ?? null;
-            if (! $field instanceof ListField || ! is_array($items) || ! str_starts_with($asked, "{$name}.")) {
+            if (! $field instanceof ListField || ! str_starts_with($asked, "{$name}.")) {
                 continue;
             }
-            $index = Str::before(substr($asked, strlen($name) + 1), '.');
+            $items = $field->itemsIn($level->values[$name] ?? null);
+            $index = $field instanceof RelatedRecord ? 0 : Str::before(substr($asked, strlen($name) + 1), '.');
             $held = $items[$index] ?? null;
             $form = $field->itemForm($held);
             $under = $form?->path($name, $index) ?? '';

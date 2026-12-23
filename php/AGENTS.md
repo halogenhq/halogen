@@ -61,6 +61,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Run an action through `ActionRunner`,** which asks for its visibility and its ability again on the locked row. Look one up through `ResourceActions`, which finds only what a page places. Mark a parameter that holds what a user typed as `#[SensitiveParameter]`, and keep it out of events.
 - **Reach a related record through its owner.** `BindRelationManager` finds the owner in its own scope and asks its policy first. A related record outside the relation is a 404. `RelationLinks` attaches and associates: it asks the policies of both sides, in one transaction over locked rows.
 - **Read a choice through `FormChoices` and `RelatedRecords`.** The first refuses a field that the user can't choose in, and the second asks the related resource's `viewAny` and query. `RelatedRecords::rule()` checks each key that a write adds.
+- **Read and write the records of a repeater, of a layout over one related record and of a join row through `RelatedItems`.** It scopes them to their own resource, asks its policy before each write and checks the tenant after it.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Read an infolist's values through `RecordEntries`,** on every surface that shows one. It leaves out what the reader may not see, with its label and its icon.

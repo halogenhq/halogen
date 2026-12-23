@@ -22,12 +22,14 @@ final class ItemForm
      * @param  class-string<Model|Input>  $class  What an item's fields name their columns of.
      * @param  string|null  $block  The type of the blocks.
      * @param  string|null  $key  What an item holds its record's key under, beside its fields.
+     * @param  bool  $isOne  Whether the field holds one record in place of a list.
      */
     public function __construct(
         public readonly Form $form,
         public readonly string $class,
         public readonly ?string $block = null,
         public readonly ?string $key = null,
+        public readonly bool $isOne = false,
     ) {
         $this->fields = $form->fields;
     }
@@ -53,7 +55,11 @@ final class ItemForm
     /** Where an item's values are, as in `sections.1.data.` of `sections.1.data.post_id`. */
     public function path(string $list, int|string $index): string
     {
-        return $this->block === null ? "{$list}.{$index}." : "{$list}.{$index}.data.";
+        return match (true) {
+            $this->isOne => "{$list}.",
+            $this->block === null => "{$list}.{$index}.",
+            default => "{$list}.{$index}.data.",
+        };
     }
 
     /**

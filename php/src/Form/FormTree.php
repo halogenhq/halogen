@@ -28,10 +28,10 @@ final class FormTree
             $name = $field->name();
             $value = $values[$name] ?? null;
             yield new FieldAt($field, $value, $path.$name, $place.$name, $values);
-            if (! $field instanceof ListField || ! is_array($value)) {
+            if (! $field instanceof ListField) {
                 continue;
             }
-            foreach ($value as $index => $item) {
+            foreach ($field->itemsIn($value) as $index => $item) {
                 $form = $field->itemForm($item);
                 if ($form !== null && is_array($item)) {
                     foreach (self::values($isWhole ? $form->form->fields : $form->fields, $form->values($item), $isWhole, $form->path($path.$name, $index), $form->schemaPath($place.$name)) as $one) {

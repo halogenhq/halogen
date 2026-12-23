@@ -69,11 +69,10 @@ final readonly class CheckedForm
     {
         $found = [];
         foreach ($fields as $field) {
-            $items = $values[$field->name()] ?? null;
-            if (! $field instanceof ListField || ! is_array($items)) {
+            if (! $field instanceof ListField) {
                 continue;
             }
-            foreach ($items as $item) {
+            foreach ($field->itemsIn($values[$field->name()] ?? null) as $item) {
                 $form = $field->itemForm($item);
                 if ($form === null || ! is_array($item)) {
                     continue;

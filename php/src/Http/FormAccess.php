@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Form\Field;
 use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\Resource;
 use Illuminate\Database\Eloquent\Model;
@@ -33,11 +34,50 @@ final readonly class FormAccess
             if (! $this->access->shows($resource, $field, $record)) {
                 continue;
             }
+            if ($field instanceof RelatedRecord) {
+                $field = $this->related($resource, $field, $record);
+                if ($field !== null) {
+                    $seen[] = $field;
+                }
+
+                continue;
+            }
             $isWritable = ! $field instanceof ListField || $this->narrow($resource, $field, $record);
             $seen[] = $isWritable && $this->access->edits($resource, $field, $record) ? $field : $field->lock();
         }
 
         return $seen;
+    }
+
+    /**
+     * The one related record as its own policy leaves it to the user, or null where they don't see it. The save asks again.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function related(Resource $resource, RelatedRecord $field, ?Model $record): ?RelatedRecord
+    {
+        $form = $field->itemForms()[0];
+        if ($field->manager !== null) {
+            // The row of a join table has no policy.
+            $form->narrow($this->seen($resource, $form->form->fields, null));
+
+            return $form->fields === [] ? null : $field;
+        }
+        $holder = $this->items->resourceOf($field);
+        $held = $record === null ? null : $this->items->one($record, $field);
+        $isLocked = false;
+        if ($held !== null) {
+            $isLocked = ! $this->access->allows($holder, 'update', $held) || $holder->formLocked($held) !== null;
+            if ($isLocked && ! $this->access->allows($holder, 'view', $held)) {
+                return null;
+            }
+        } elseif ($record !== null && RelatedItems::hasOne($record, $field) || ! $this->access->allows($holder, 'create')) {
+            // A save would put another in the place of one that the user can't reach.
+            return null;
+        }
+        $form->narrow($this->seen($holder, $form->form->fields, $held));
+
+        return $form->fields === [] ? null : ($isLocked ? $field->lock() : $field);
     }
 
     /**

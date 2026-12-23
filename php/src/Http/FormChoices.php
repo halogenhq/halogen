@@ -10,6 +10,7 @@ use Halogen\Form\Field;
 use Halogen\Form\FormTree;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -46,7 +47,7 @@ final readonly class FormChoices
                 throw new AuthorizationException;
             }
             // The policy of the related records decides on their fields.
-            if ($field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable) {
+            if ($field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson() && ! $field->isJoinTable) {
                 $resource = $this->items->resourceOf($field);
             }
         }

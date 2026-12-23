@@ -58,6 +58,30 @@ abstract class ListField extends Field
      */
     abstract public function itemForm(mixed $item): ?ItemForm;
 
+    /**
+     * The items that a value of the field holds.
+     *
+     * @internal
+     *
+     * @return array<array-key, mixed>
+     */
+    public function itemsIn(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
+    }
+
+    /**
+     * The value that holds these items.
+     *
+     * @internal
+     *
+     * @param  array<array-key, mixed>  $items
+     */
+    public function withItems(array $items): mixed
+    {
+        return $items;
+    }
+
     public function minItems(int $count): static
     {
         $this->minItems = $count;
@@ -333,7 +357,7 @@ abstract class ListField extends Field
      * @param  Closure(Field, mixed): mixed  $change
      * @return array<string, mixed>
      */
-    private static function each(array $fields, array $values, Closure $change): array
+    protected static function each(array $fields, array $values, Closure $change): array
     {
         $changed = [];
         foreach ($fields as $field) {

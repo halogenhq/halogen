@@ -54,10 +54,12 @@ use Halogen\Form\Layout;
 use Halogen\Form\ListField;
 use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
+use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\Form\RichEditor;
 use Halogen\Form\Select;
 use Halogen\Form\Shown;
+use Halogen\Form\Step;
 use Halogen\Http\AssetModules;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
@@ -271,7 +273,7 @@ final class Declarations
         }
         $this->form($at, $resource, $form, isPage: $isSaved, isModal: true);
         foreach ($form->fields as $field) {
-            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $data, $form->fields, $field);
+            $this->input($resource, "{$at}: ".self::kindOf($field)." [{$field->name()}]", $data, $form->fields, $field);
             if (! $isSaved && $field->afterStateUpdated !== null) {
                 $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.";
             }
@@ -327,7 +329,7 @@ final class Declarations
             if (! $isRefused || $field instanceof RichEditor && ! $field->offers(RichEditorTool::AttachFiles)) {
                 continue;
             }
-            $of = $field === $item ? $at : "{$at}: ".class_basename($field)." [{$field->name()}]";
+            $of = $field === $item ? $at : "{$at}: ".self::kindOf($field)." [{$field->name()}]";
             $this->problems[] = match (true) {
                 $field instanceof FileUpload && $resource instanceof PageResource => "{$of} uploads a file, which a page has no record to keep for. Upload it on a resource's form, or in the modal of one of its actions.",
                 $resource instanceof PageResource => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
@@ -438,7 +440,7 @@ final class Declarations
         }
         $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && $this->isNamed($item)));
         foreach ($items as $item) {
-            $this->item($resource, $at.': '.($item instanceof MorphKey ? 'MorphToSelect' : class_basename($item)), $item);
+            $this->item($resource, $at.': '.self::kindOf($item), $item);
             if ($item instanceof Select && array_diff($item->parentsOfOptions(), $names) !== []) {
                 $this->problems[] = "{$at}: Select [{$item->name()}] finds its options from [".implode('], [', array_diff($item->parentsOfOptions(), $names)).'], which the form has no field of.';
             }
@@ -474,6 +476,11 @@ final class Declarations
         }
         foreach ($isItem ? [] : array_filter($form->fields, fn (Field $field): bool => $field->isDistinct) as $field) {
             $this->problems[] = "{$at}: [{$field->name()}] is `distinct()` among the items of a list, and it's in none.";
+        }
+        if (! $isPage || $resource->isSimple() || $resource instanceof PageResource) {
+            foreach (array_filter($form->fields, fn (Field $field): bool => $field instanceof RelatedRecord) as $field) {
+                $this->problems[] = "{$at}: a layout edits the related record of [{$field->name()}], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.";
+            }
         }
         $this->drawn($at, [...$form->fields, ...$form->layouts(), ...$form->entries()]);
         $abilities = [];
@@ -867,6 +874,9 @@ final class Declarations
         $pivot = $join->getPivotClass();
         if ($form !== null) {
             $this->form("{$at}::joinRowForm()", $resource, $form, isModal: true);
+            if (array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === RelatedRecord::JOIN_ROW)) {
+                $this->problems[] = "{$at}::form(): [".RelatedRecord::JOIN_ROW.'] is where the form edits the row of the join table. Rename the field.';
+            }
         }
         foreach ($form->fields ?? [] as $field) {
             if ($field instanceof ListField || $field instanceof RichEditor || $field instanceof HoldsFiles && $field->takesFiles()) {
@@ -1076,7 +1086,7 @@ final class Declarations
             }
         }
         $before = count($this->problems);
-        $isRelated = $item instanceof Repeater && ! $item->isJson();
+        $isRelated = $item instanceof RelatedRecord || $item instanceof Repeater && ! $item->isJson();
         if (! $isRelated && (! $item instanceof Field || ! $item->isInput())) {
             $this->column($at, $holder, $name, $item->accepts());
         }
@@ -1099,6 +1109,9 @@ final class Declarations
             }
             if ($item instanceof ListField) {
                 $this->items($at, $resource, $item);
+            }
+            if ($item instanceof RelatedRecord) {
+                $this->relatedRecord($at, $resource, $item, $form);
             }
             if ($item instanceof RichEditor) {
                 $this->editor($at, $resource, $item);
@@ -1186,6 +1199,7 @@ final class Declarations
         }
         $needed = match (true) {
             $item instanceof ChoosesRecords && $item->link() !== null => BelongsToMany::class,
+            $item instanceof RelatedRecord && ! $this->isBelongsTo($type) => HasOne::class,
             $item instanceof Repeater => $item->isJoinTable ? BelongsToMany::class : HasMany::class,
             $item instanceof Field || $item instanceof SelectFilter => BelongsTo::class,
             default => null,
@@ -1304,7 +1318,7 @@ final class Declarations
             $this->form($at, $resource, $action->form, isModal: true);
         }
         foreach ($action->fields as $field) {
-            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
+            $this->input($resource, "{$at}: ".self::kindOf($field)." [{$field->name()}]", $action->own()->input ?? NoInput::class, $action->fields, $field);
         }
         foreach ($action->footers as $footer) {
             $this->action($resource, "{$at}: [{$footer->name}]", $footer, $footer->kind === ActionKind::Record);
@@ -1346,6 +1360,9 @@ final class Declarations
     private function input(Resource $resource, string $at, string $input, array $fields, Field $field): void
     {
         $column = $field->column;
+        if ($field instanceof RelatedRecord) {
+            return;
+        }
         if ($field instanceof Repeater && ! $field->isJson()) {
             $this->problems[] = "{$at} writes related records with the record's own form, and an action has none: keep its items in the action's input.";
 
@@ -1395,7 +1412,7 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function items(string $at, Resource $resource, ListField $list): void
     {
-        $isRelated = $list instanceof Repeater && ! $list->isJson() && ! $list->isJoinTable;
+        $isRelated = $list instanceof RelatedRecord || $list instanceof Repeater && ! $list->isJson() && ! $list->isJoinTable;
         $model = $list->itemForms()[0]->class;
         $related = $isRelated ? (is_a($model, Model::class, true) ? $this->resourceOf($model) : null) : $resource;
         if ($related === null) {
@@ -1413,9 +1430,18 @@ final class Declarations
             $here = $item->block === null ? $at : "{$at} [{$item->block}]";
             $this->form($here, $related, $item->form, isItem: true);
             foreach ($item->form->fields as $field) {
-                $of = "{$here}: ".class_basename($field);
+                $of = "{$here}: ".self::kindOf($field);
                 if ($isRelated) {
                     $this->item($related, $of, $field, $item->form->fields);
+                    $refused = match (true) {
+                        RecordForm::isCurrentPassword($field) => 'asks for the current password, which only the form itself does.',
+                        $field instanceof ChoosesRecords && $field->link() !== null => 'links several records, which only a field of the form itself does.',
+                        $field instanceof ChoosesRecords && $field->relatedRecords()?->settings->ignoresRecord && $field->relatedRecords()->model === $related->model() => 'leaves out the record of the page, which isn\'t the one that it is of: drop `ignoreRecord()`.',
+                        default => null,
+                    };
+                    if ($refused !== null) {
+                        $this->problems[] = "{$of} [{$field->name()}] {$refused}";
+                    }
                 } elseif ($list instanceof Repeater && $list->isJoinTable) {
                     $this->joinField($of, $list, $item, $field);
                 } elseif (! $this->isNamed($field)) {
@@ -1428,8 +1454,51 @@ final class Declarations
                 array_push($this->problems, ...array_map(fn (string $problem): string => "{$here}: {$problem}", InputClass::problems($item->class, array_values(array_filter($item->form->fields, $this->isNamed(...))))));
             }
         }
-        if ($isRelated) {
+        if ($isRelated && $list instanceof Repeater) {
             $this->relatedItems($at, $list);
+        }
+    }
+
+    /**
+     * What the one related record of a layout can't hold, beside what no item can.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $beside
+     */
+    private function relatedRecord(string $at, Resource $resource, RelatedRecord $record, array $beside): void
+    {
+        $relation = $record->relation === null ? null : (new ($record->relation->model()))->{$record->relation->relation()}();
+        $form = $record->itemForms()[0]->form;
+        foreach ($form->fields as $field) {
+            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
+            $refused = match (true) {
+                $field->isDistinct => 'is `distinct()` among the items of a list, and one record is none.',
+                $field instanceof MorphKey => 'chooses the model of its record too, which only a field of the form itself does.',
+                $settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable) => 'opens a form or a table of its options, which only a field of the form itself does.',
+                $relation instanceof HasOne && $field->name() === $relation->getForeignKeyName() => 'is the key that the relation sets. Remove the field.',
+                default => null,
+            };
+            if ($refused !== null) {
+                $this->problems[] = "{$at}: [{$field->name()}] {$refused}";
+            }
+        }
+        if (array_any($form->layouts(), fn (Layout $layout): bool => $layout instanceof Step && $layout->afterValidation !== null)) {
+            $this->problems[] = "{$at}: a step runs afterValidation(), which only the form's own wizard does.";
+        }
+        if ($relation instanceof HasOne && $relation->isOneOfMany()) {
+            $this->problems[] = "{$at} picks its record among several: edit it in its own resource, or through a HasOne without ofMany().";
+        }
+        if (! $relation instanceof BelongsTo) {
+            return;
+        }
+        $key = $relation->getForeignKeyName();
+        if (array_any($beside, fn (Field $field): bool => $this->isNamed($field) && $field->name() === $key)) {
+            $this->problems[] = "{$at} edits the related record, and a field writes [{$key}], which relates another. Keep one of the two.";
+        }
+        $column = $this->tables === null ? null : $this->columnsOf(new ($resource->model()))[$key] ?? null;
+        $base = $record->base();
+        if ($column !== null && ! $column['nullable'] && (! $record->showsOn(Operation::Create) || $base->visibleWhen instanceof Expr || $base->hiddenWhen instanceof Expr || $record->abilitiesToSee() !== [])) {
+            $this->problems[] = "{$at} may be hidden on the create page, and [{$key}] takes no null.";
         }
     }
 
@@ -1555,7 +1624,7 @@ final class Declarations
                 $this->problems[] = "{$here}: a layout of a block's form has actions or an ability, which only the resource's own form has.";
             }
             foreach ($form->fields as $field) {
-                $of = "{$here}: ".class_basename($field)." [{$field->name()}]";
+                $of = "{$here}: ".self::kindOf($field)." [{$field->name()}]";
                 $isOwn = ! $field->column instanceof RelatedColumn && $field->column->model() === $block && ! $field instanceof ListField && ! $field instanceof HoldsFiles && ! $field->isWriteOnly() && ! $field->column->isInput
                     && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null) && ! $field instanceof MorphKey && ! ($field instanceof Select && $field->parentsOfOptions() !== [])
                     && $field->abilities === [] && $field->editableAbility === null && $field->afterStateUpdated === null;
@@ -1699,9 +1768,18 @@ final class Declarations
     }
 
     // A field of a relation that the model lacks, or of another kind, can't tell its name.
+    private static function kindOf(Field|Column|Filter $item): string
+    {
+        return match (true) {
+            $item instanceof MorphKey => 'MorphToSelect',
+            $item instanceof RelatedRecord => 'Related record',
+            default => class_basename($item),
+        };
+    }
+
     private function isNamed(Field $field): bool
     {
-        return ! $field->column instanceof RelatedColumn || $field instanceof Repeater || is_a($field->column->relationType() ?? '', BelongsTo::class, true);
+        return ! $field->column instanceof RelatedColumn || $field instanceof Repeater || $field instanceof RelatedRecord || is_a($field->column->relationType() ?? '', BelongsTo::class, true);
     }
 
     /** @param list<ValueKind> $accepted */

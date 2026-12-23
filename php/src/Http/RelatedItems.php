@@ -7,15 +7,18 @@ namespace Halogen\Http;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\ItemForm;
+use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use LogicException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -29,16 +32,16 @@ final readonly class RelatedItems
     public function __construct(private PanelResources $resources, private ResourceAccess $access, private TenantOwnership $tenant) {}
 
     /**
-     * The repeaters whose items no column of the record holds, by name.
+     * The fields whose items no column of the record holds, by name.
      *
      * @param  list<Field>  $fields
-     * @return array<string, Repeater<*>>
+     * @return array<string, Repeater<*>|RelatedRecord>
      */
     public static function of(array $fields): array
     {
-        $lists = array_filter($fields, fn (Field $field): bool => $field instanceof Repeater && ! $field->isJson());
+        $lists = array_filter($fields, fn (Field $field): bool => $field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson());
 
-        return array_combine(array_map(fn (Repeater $list): string => $list->name(), $lists), $lists);
+        return array_combine(array_map(fn (Repeater|RelatedRecord $list): string => $list->name(), $lists), $lists);
     }
 
     /**
@@ -51,8 +54,8 @@ final readonly class RelatedItems
     {
         $values = [];
         foreach ($fields as $field) {
-            if ($field instanceof Repeater && ! $field->isJson()) {
-                $values[$field->name()] = array_map(fn (Model $row): array => $this->stored($row, $field->itemForms()[0]->form->fields), $this->rows($record, $field));
+            if ($field instanceof RelatedRecord || $field instanceof Repeater && ! $field->isJson()) {
+                $values[$field->name()] = $field->withItems(array_map(fn (Model $row): array => $this->stored($row, $field->itemForms()[0]->form->fields), $this->rows($record, $field)));
 
                 continue;
             }
@@ -69,15 +72,20 @@ final readonly class RelatedItems
     /**
      * The records that the items are of, in the order of the form: a related record, or the row of a join table.
      *
-     * @param  Repeater<*>  $list
+     * @param  Repeater<*>|RelatedRecord  $list
      * @return list<Model>
      */
-    public function rows(Model $record, Repeater $list, bool $isLocked = false): array
+    public function rows(Model $record, Repeater|RelatedRecord $list, bool $isLocked = false): array
     {
         if (! $record->exists) {
             return [];
         }
-        if ($list->isJoinTable) {
+        if ($list instanceof RelatedRecord && $list->manager !== null) {
+            $row = $list->manager->joinRow($record, $isLocked);
+
+            return $row === null ? [] : [$row];
+        }
+        if ($list instanceof Repeater && $list->isJoinTable) {
             $relation = $this->joinTable($record, $list);
             $related = $relation->orderBy($relation->getQualifiedRelatedKeyName())->get();
 
@@ -91,16 +99,84 @@ final readonly class RelatedItems
                 return $row->syncOriginal();
             })->all());
         }
-        $relation = $this->hasMany($record, $list);
+        $relation = self::relation($record, $list);
         $query = $this->resourceOf($list)->scopedQuery();
         $key = $query->getModel()->getQualifiedKeyName();
         // A record that the user can't reach is no item, and no save deletes it.
         $query->whereIn($key, $relation->getQuery()->select($key)->toBase());
-        if ($list->order() !== null) {
+        if ($list instanceof RelatedRecord) {
+            $query->limit(1);
+        } elseif ($list->order() !== null) {
             $query->orderBy($query->qualifyColumn($list->order()));
         }
 
         return array_values($query->orderBy($key)->when($isLocked, fn ($query) => $query->lockForUpdate())->get()->all());
+    }
+
+    public function one(Model $record, RelatedRecord $field, bool $isLocked = false): ?Model
+    {
+        return $this->rows($record, $field, $isLocked)[0] ?? null;
+    }
+
+    /** Whether the record has a related one, be it in the trash or out of the user's reach. */
+    public static function hasOne(Model $record, RelatedRecord $field): bool
+    {
+        return self::relation($record, $field)->getQuery()->withoutGlobalScopes()->exists();
+    }
+
+    /**
+     * Refuses to create a record that can't do without a related one, which the user may not create.
+     *
+     * @param  resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes  What the record is created with, where that is known.
+     *
+     * @throws AuthorizationException
+     */
+    public function authorizeNew(Resource $resource, array $attributes = []): void
+    {
+        $model = new ($resource->model());
+        foreach (self::of($resource->resolveForm()->fields) as $name => $field) {
+            if (! $field instanceof RelatedRecord || ! $field->isBelongsTo() || ! $field->showsOn(Operation::Create) || isset($attributes[$name]) || $this->access->allows($related = $this->resourceOf($field), 'create')) {
+                continue;
+            }
+            $key = $field->foreignKey();
+            $column = isset($attributes[$key]) ? null : array_find($model->getConnection()->getSchemaBuilder()->getColumns($model->getTable()), fn (array $column): bool => $column['name'] === $key);
+            if ($column !== null && ! $column['nullable']) {
+                $this->access->authorize($related, 'create');
+            }
+        }
+    }
+
+    /**
+     * Writes the one related record, or creates it where there is none. That of a relation that the record's own key makes
+     * comes before the record, and any other in the transaction of the record's own write, once it is saved.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>|null What the record's key of a new related record is, or null where nothing changed.
+     *
+     * @throws AuthorizationException
+     */
+    public function saveOne(Model $record, RelatedRecord $field, array $item): ?array
+    {
+        $form = $field->itemForms()[0];
+        [$columns, $lists] = $this->split($form, $item);
+        $row = $this->one($record, $field, isLocked: true);
+        if ($field->manager !== null) {
+            // The owner's policy and the related record's decide on the row, which has none.
+            return $row !== null && $row->forceFill($columns)->isDirty() && $row->save() ? [] : null;
+        }
+        $isNew = $row === null;
+        $resource = $this->resourceOf($field);
+        $row ??= $this->create($resource, $field, $record, $columns);
+        $hasChanged = $isNew || $this->update($resource, $field, $row, $columns);
+        foreach ($lists as $name => $nested) {
+            $list = self::of($form->form->fields)[$name];
+            $hasChanged = $list instanceof Repeater && $this->save($row, $list, $nested) || $hasChanged;
+        }
+        $record->unsetRelation((string) $field->relation?->relation());
+        $relation = $isNew ? self::relation($record, $field) : null;
+
+        return $relation instanceof BelongsTo ? [$relation->getForeignKeyName() => $row->getAttribute($relation->getOwnerKeyName())] : ($hasChanged ? [] : null);
     }
 
     /**
@@ -143,7 +219,8 @@ final readonly class RelatedItems
                 $hasChanged = $this->update($resource, $list, $row, $columns) || $hasChanged;
             }
             foreach ($lists as $name => $nested) {
-                $hasChanged = $this->save($row, self::of($form->form->fields)[$name], $nested) || $hasChanged;
+                $under = self::of($form->form->fields)[$name];
+                $hasChanged = $under instanceof Repeater && $this->save($row, $under, $nested) || $hasChanged;
             }
         }
         foreach ($list->keepsDeleted() ? [] : $left as $row) {
@@ -157,15 +234,15 @@ final readonly class RelatedItems
 
     /**
      * @param  resource<Model>  $resource
-     * @param  Repeater<*>  $list
+     * @param  Repeater<*>|RelatedRecord  $list
      * @param  array<string, mixed>  $columns
      */
-    private function create(Resource $resource, Repeater $list, Model $record, array $columns): Model
+    private function create(Resource $resource, Repeater|RelatedRecord $list, Model $record, array $columns): Model
     {
         $this->access->authorize($resource, 'create');
-        $relation = $this->hasMany($record, $list);
+        $relation = self::relation($record, $list);
         // The relation's own key comes last, whatever a field of the item writes.
-        $row = $relation->make()->forceFill([...$columns, $relation->getForeignKeyName() => $relation->getParentKey()]);
+        $row = ($relation instanceof BelongsTo ? $relation->getQuery()->make() : $relation->make())->forceFill([...$columns, ...($relation instanceof HasOneOrMany ? [$relation->getForeignKeyName() => $relation->getParentKey()] : [])]);
         $this->tenant->fill($resource, $row);
         $row->saveOrFail();
         $this->tenant->attach($resource, $row);
@@ -177,10 +254,10 @@ final readonly class RelatedItems
 
     /**
      * @param  resource<Model>  $resource
-     * @param  Repeater<*>  $list
+     * @param  Repeater<*>|RelatedRecord  $list
      * @param  array<string, mixed>  $columns
      */
-    private function update(Resource $resource, Repeater $list, Model $row, array $columns): bool
+    private function update(Resource $resource, Repeater|RelatedRecord $list, Model $row, array $columns): bool
     {
         $changed = (clone $row)->forceFill($columns);
         if (! $changed->isDirty()) {
@@ -188,6 +265,7 @@ final readonly class RelatedItems
         }
         // The policy reads the record as it is, before the change.
         $this->access->authorize($resource, 'update', $row);
+        $this->access->refuseLocked($resource, $row);
         $row->forceFill($columns)->saveOrFail();
         $this->run($list, 'afterSave', $row);
         $this->tenant->check($resource, $row);
@@ -203,7 +281,10 @@ final readonly class RelatedItems
     {
         $this->access->authorize($resource, 'delete', $row);
         foreach (self::of($list->itemForms()[0]->form->fields) as $nested) {
-            foreach ($nested->isJoinTable ? [] : $this->rows($row, $nested, isLocked: true) as $under) {
+            if (! $nested instanceof Repeater || $nested->isJoinTable) {
+                continue;
+            }
+            foreach ($this->rows($row, $nested, isLocked: true) as $under) {
                 $nested->keepsDeleted() ? throw new AuthorizationException : $this->delete($this->resourceOf($nested), $nested, $under);
             }
         }
@@ -248,10 +329,10 @@ final readonly class RelatedItems
         return [array_diff_key($item, $lists), $lists];
     }
 
-    /** @param Repeater<*> $list */
-    private function run(Repeater $list, string $hook, Model $row): void
+    /** @param Repeater<*>|RelatedRecord $list */
+    private function run(Repeater|RelatedRecord $list, string $hook, Model $row): void
     {
-        $hook = $list->hooks[$hook] ?? null;
+        $hook = $list instanceof Repeater ? $list->hooks[$hook] ?? null : null;
         if ($hook !== null) {
             $hook($row);
         }
@@ -260,25 +341,25 @@ final readonly class RelatedItems
     /**
      * The resource whose policy decides the writes of the related records.
      *
-     * @param  Repeater<*>  $list
+     * @param  Repeater<*>|RelatedRecord  $list
      * @return resource<Model>
      */
-    public function resourceOf(Repeater $list): Resource
+    public function resourceOf(Repeater|RelatedRecord $list): Resource
     {
         $model = $list->itemForms()[0]->class;
 
         return (is_a($model, Model::class, true) ? $this->resources->ofModel($model) : null)
-            ?? throw new LogicException("The repeater [{$list->name()}] writes records of {$model}, which no resource of the panel lists.");
+            ?? throw new LogicException("[{$list->name()}] writes records of {$model}, which no resource of the panel lists.");
     }
 
     /**
-     * @param  Repeater<*>  $list
-     * @return HasMany<Model, Model>
+     * @param  Repeater<*>|RelatedRecord  $list
+     * @return HasOneOrMany<Model, Model, *>|BelongsTo<Model, Model>
      */
-    private function hasMany(Model $record, Repeater $list): HasMany
+    private static function relation(Model $record, Repeater|RelatedRecord $list): HasOneOrMany|BelongsTo
     {
         $relation = $record->{(string) $list->relation?->relation()}();
-        assert($relation instanceof HasMany);
+        assert($relation instanceof HasOneOrMany || $relation instanceof BelongsTo);
 
         return $relation;
     }
@@ -298,7 +379,29 @@ final readonly class RelatedItems
         return $relation->withPivot(array_values(array_diff($names, [$relation->getRelatedKeyName()])));
     }
 
-    private static function text(mixed $key): string
+    /**
+     * The values of an event, without what the items' models hide.
+     *
+     * @param  Repeater<*>|RelatedRecord  $list
+     * @param  array<array-key, mixed>  $items
+     * @return array<array-key, mixed>
+     */
+    public static function told(Repeater|RelatedRecord $list, array $items): array
+    {
+        return $list->map($items, function (array $values, ItemForm $form): array {
+            $hidden = is_a($form->class, Model::class, true) ? (new ($form->class))->getHidden() : [];
+            $values = array_diff_key($values, array_flip($hidden));
+            foreach (self::of($form->form->fields) as $name => $nested) {
+                if (is_array($values[$name] ?? null)) {
+                    $values[$name] = self::told($nested, $values[$name]);
+                }
+            }
+
+            return $values;
+        });
+    }
+
+    public static function text(mixed $key): string
     {
         return is_scalar($key) ? (string) $key : '';
     }

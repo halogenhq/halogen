@@ -28,7 +28,9 @@ use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\ColorPicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\Fieldset;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\Group;
 use Halogen\Form\IconPicker;
 use Halogen\Form\Image;
@@ -42,6 +44,7 @@ use Halogen\Form\RichEditor;
 use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
+use Halogen\Form\Step;
 use Halogen\Form\Tab;
 use Halogen\Form\Tabs;
 use Halogen\Form\TagsInput;
@@ -81,6 +84,7 @@ use Halogen\Tests\Fixtures\Newsroom\StaffResource;
 use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
+use Halogen\Tests\Parity\Actions\ShortenTitle;
 use Halogen\Tests\TestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -765,6 +769,56 @@ it('reports what the items of a list cannot hold', function () {
     ]);
 });
 
+it('reports what a layout over one related record cannot hold', function () {
+    $gigs = new /** @extends Halogen\Resource<Festival\Gig> */ class extends Resource
+    {
+        protected string $model = Festival\Gig::class;
+
+        public function form(Columns $gig): Form
+        {
+            return Form::make([
+                TextInput::make($gig->title)->required(),
+                TextInput::make($gig->promoter_id)->integer()->nullable(),
+                Group::belongsTo($gig->hall, fn (Columns $hall): array => [
+                    TextInput::make($hall->name)->required()->distinct()->suffixAction(ShortenTitle::class),
+                    Select::records($hall->band_id, Festival\Band::class, fn (Columns $band) => $band->name)->ignoreRecord()->createOptionForm(),
+                    TextInput::make($hall->email)->currentPassword(),
+                    TextInput::make($hall->plan)->visibleFor('sing'),
+                    Group::belongsTo($hall->band, fn (Columns $band): array => [TextInput::make($band->name)->required()]),
+                ])->hiddenOn(Operation::Create),
+                Fieldset::belongsTo($gig->promoter, fn (Columns $promoter): array => [
+                    Wizard::make([Step::make('Name')->schema([TextInput::make($promoter->name)->required()])->afterValidation(fn (FormState $state): FormState => $state)]),
+                ]),
+                Fieldset::hasOne($gig->rider, fn (Columns $rider): array => [TextInput::make($rider->gig_id)->integer()->required(), TextInput::make($rider->contact)]),
+                Fieldset::hasOne($gig->latestRider, fn (Columns $rider): array => [TextInput::make($rider->contact)->required()]),
+            ]);
+        }
+
+        public function table(Columns $gig): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$gigs, new Festival\HallResource, new Festival\RiderResource, new Festival\BandResource, new Festival\FestivalResource, new Festival\SlotResource, new Festival\CueResource], filesDisk: 'local'));
+
+    expect(array_map(fn (string $problem): string => str_replace('Halogen\Tests\Fixtures\Festival\\', '', substr($problem, (int) strpos($problem, '(): ') + 4)), $problems))->toBe([
+        "Related record [hall]: a layout edits the related record of [band], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.",
+        "Related record [hall]: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
+        "Related record [hall]: Select [band_id] offers records of Band, which the form doesn't edit: drop `ignoreRecord()`.",
+        'Related record [hall]: TextInput [email] takes the current password without masking it: call `password()` too.',
+        'Related record [hall]: TextInput [email] asks for the current password, which only the form itself does.',
+        'Related record [hall]: TextInput [plan] asks for the ability [sing], which HallPolicy lacks.',
+        'Related record [hall]: Related record [band] edits the related record, and a field writes [band_id], which relates another. Keep one of the two.',
+        'Related record [hall]: [name] is `distinct()` among the items of a list, and one record is none.',
+        'Related record [hall]: [band_id] opens a form or a table of its options, which only a field of the form itself does.',
+        'Related record [hall] may be hidden on the create page, and [hall_id] takes no null.',
+        "Related record [promoter]: a step runs afterValidation(), which only the form's own wizard does.",
+        'Related record [promoter] edits the related record, and a field writes [promoter_id], which relates another. Keep one of the two.',
+        'Related record [rider]: [gig_id] is the key that the relation sets. Remove the field.',
+        'Related record [latestRider] picks its record among several: edit it in its own resource, or through a HasOne without ofMany().',
+    ]);
+});
+
 it('reports what an infolist shows and cannot, on a page, in a modal and in a form', function () {
     $resource = new /** @extends resource<Post> */ class extends Resource
     {
@@ -788,7 +842,7 @@ it('reports what an infolist shows and cannot, on a page, in a modal and in a fo
                 KeyValueEntry::make(new Column(Post::class, 'status')),
                 TextEntry::make($post->fee)->suffixAction(Desk\Retitle::class),
                 TextEntry::relationship($post->author->name)->html()->fileAttachmentsDisk('local'),
-                TextEntry::make($post->body)->markdown()->customBlocks(Festival\BandCard::class),
+                TextEntry::make(new Column(Post::class, 'body'))->markdown()->customBlocks(Festival\BandCard::class),
                 Section::make('Comments')->headerActions([Desk\Publish::class, UrlAction::make('Read')])->footerActions([Agenda\Praise::class])->schema([
                     RepeatableEntry::relationship($post->comments)->schema(Post::class, fn (Columns $item): array => [TextEntry::count($item->comments)])->table([]),
                     RepeatableEntry::make($post->settings)->schema(Comment::class, fn (Columns $item): array => [TextEntry::make($item->body), TextEntry::make($item->id)])->table([TableColumn::make('Text')]),

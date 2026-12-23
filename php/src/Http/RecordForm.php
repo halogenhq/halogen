@@ -18,6 +18,7 @@ use Halogen\Form\FormTree;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
 use Halogen\Form\Layout;
+use Halogen\Form\RelatedRecord;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\Step;
@@ -285,6 +286,8 @@ final readonly class RecordForm
         /** @var array<string, mixed> $sent */
         $sent = array_intersect_key($sent, $fields);
         if ($isNew) {
+            // A new record's related one is created too, whatever the browser leaves out of it.
+            $sent = array_filter($sent, fn (mixed $value, string $name): bool => $value !== null || ! $fields[$name] instanceof RelatedRecord, ARRAY_FILTER_USE_BOTH);
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
         foreach ($fields as $name => $field) {

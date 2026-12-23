@@ -218,6 +218,30 @@ it('attaches and detaches through the join table', function () {
     expect(Tag::query()->where('name', 'PHP')->sole()->publication_id)->toBe($forge->id)->and($rows())->toHaveCount(1);
 });
 
+it('edits the row of the join table beside the related record', function () {
+    [$issue, , , $forge] = twoIssues();
+    [$alpha, $beta] = [series($issue, 'Alpha'), series($issue, 'Beta')];
+    $tag = Tag::query()->create(['name' => 'Rust', 'publication_id' => $forge->id]);
+    foreach ([$alpha, $beta] as $series) {
+        DB::table('series_tag')->insert(['series_id' => $series->id, 'tag_id' => $tag->id, 'source' => 'desk']);
+    }
+    $path = "series/{$alpha->id}/relations/tags/{$tag->id}";
+    $sources = fn (): array => DB::table('series_tag')->orderBy('series_id')->pluck('source')->all();
+    $save = fn (mixed $row, string $name = 'Rust', mixed $version = null): TestResponse => relate($path, ['name' => $name, 'version' => $version, 'join_row' => $row], 'patch');
+
+    $components = data_get(manager("/newsroom/forge/series/{$alpha->id}/edit?relation=filed-under", 'tags'), 'resource.form.components');
+    expect(data_get($components, '1.relationship.name'))->toBe('join_row')->and(data_get($components, '1.children.*.name'))->toBe(['source']);
+    $shown = getJson("/newsroom/forge/{$path}")->assertOk()->assertJsonPath('record.join_row', ['source' => 'desk']);
+
+    $save(['source' => ''])->assertSessionHasErrors(['join_row.source']);
+    $save(['source' => 'reader', 'series_id' => $beta->id, 'tag_id' => 99])->assertRedirect('/newsroom/forge/issues')->assertSessionHasNoErrors();
+    expect($sources())->toBe(['reader', 'desk']);
+
+    $save(['source' => 'late'], version: $shown->json('record.version'))->assertSessionHas('inertia.flash_data.conflict.theirs.join_row.source', 'reader');
+    $save(null, 'Rust lang')->assertSessionHasNoErrors();
+    expect($sources())->toBe(['reader', 'desk'])->and($tag->refresh()->name)->toBe('Rust lang');
+});
+
 it('picks from the table of the related resource', function () {
     [$issue, , , $forge] = twoIssues();
     $series = series($issue, 'Alpha');

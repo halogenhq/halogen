@@ -11,15 +11,26 @@ use Halogen\Support\Responsive;
 /** Groups fields under a label, in two columns unless `columns()` says otherwise. */
 final class Fieldset extends Layout
 {
-    use HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
+    use EditsRelatedRecord, HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
 
     private false|Absent $contained = Absent::Property;
 
-    private function __construct(private readonly string $label) {}
+    private string $label = '';
+
+    private function __construct() {}
 
     public static function make(string $label): self
     {
-        return new self($label);
+        return (new self)->label($label);
+    }
+
+    /** The legend, which names the related record too. One over a related record has the name of its relation unless set. */
+    public function label(string $label): self
+    {
+        $this->label = $label;
+        $this->record?->label($label);
+
+        return $this;
     }
 
     public function withoutBorder(): self
@@ -33,7 +44,7 @@ final class Fieldset extends Layout
     {
         return new Schema(
             children: $children,
-            label: $this->label,
+            label: $this->record?->resolvedLabel() ?? $this->label,
             visibility: $this->shown->toSchema(),
             columnOrder: $this->columnOrder,
             columnSpan: $this->columnSpan,
@@ -41,6 +52,7 @@ final class Fieldset extends Layout
             columns: $this->columns ?? Responsive::columns(2),
             contained: $this->contained,
             inlineLabel: $this->inlineLabel,
+            relationship: $this->relationship(),
         );
     }
 }

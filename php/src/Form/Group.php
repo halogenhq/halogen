@@ -10,7 +10,7 @@ use Halogen\Schema\Group as Schema;
 /** Shows, hides and places fields together, with nothing drawn around them. */
 final class Group extends Layout
 {
-    use HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
+    use EditsRelatedRecord, HoldsComponents, TakesInlineLabel, TakesLayoutColumns, TakesPlace;
 
     private false|Absent $grow = Absent::Property;
 
@@ -19,6 +19,14 @@ final class Group extends Layout
     public static function make(): self
     {
         return new self;
+    }
+
+    /** Names the related record where the panel speaks of it, as in a conflict of two saves. Its relation's name does unless set. */
+    public function label(string $label): self
+    {
+        $this->record?->label($label);
+
+        return $this;
     }
 
     /** Keeps it as wide as its content in a Flex, beside what takes the rest. */
@@ -40,6 +48,7 @@ final class Group extends Layout
             columns: $this->columns ?? Absent::Property,
             grow: $this->grow,
             inlineLabel: $this->inlineLabel,
+            relationship: $this->relationship(),
         );
     }
 }
