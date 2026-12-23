@@ -23,8 +23,8 @@ AI agents write much of the code, the tests and this documentation. The maintain
 
 Changes land through pull requests, which anyone can read. Each one runs the lints and tests of the areas it touches:
 
-- Rust and Go answer the same HTTP requests in the tests, and their builders are compared with the same [stored output](https://github.com/halogenhq/halogen/tree/main/conformance).
-- The code samples on these pages come from [two example stores](../getting-started/index.md#example-apps), which are built and tested too.
+- Every language answers the same HTTP requests in the tests, and their builders are compared with the same [stored output](https://github.com/halogenhq/halogen/tree/main/conformance).
+- The code samples on these pages come from an [example store](../getting-started/index.md#example-apps) in each language, which is built and tested too.
 - The browser suite, with its accessibility checks, runs before a release. A pull request runs it only on request.
 
 Most pull requests merge once their checks pass. The maintainer may also merge sooner, and does so at times. The checks then run on the merged code.
@@ -37,7 +37,7 @@ A release has to pass more: every supported database, the browser suite, and a f
 
 The project reviews its own security, and the [notes of those reviews](https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p36-release-hardening.md) are public. The repository has no report from an outside auditor.
 
-There are twelve [published advisories](https://github.com/halogenhq/halogen/security/advisories), nine rated moderate and three low. Those fixed before 0.6.0 concern the Rust packages alone:
+There are twelve [published advisories](https://github.com/halogenhq/halogen/security/advisories), nine rated moderate and three low. They concern the released packages of Rust and Go, and those fixed before 0.6.0 concern Rust alone:
 
 | What went wrong | Advisories | Fixed in |
 |---|---|---|
@@ -69,9 +69,19 @@ A few features do reach other servers, and only if you use them. The [assistant]
 
 ## What isn't there yet
 
+:::php
+- **A release for Laravel PHP.** You install the [development version](../getting-started/installation.md), which may change from one day to the next. Don't build a product on it yet.
+:::
+
 - **Version 1.0.** Until then, a minor release may break your code. Its [upgrade guide](upgrade/index.md) tells you what to change.
 - **Many users.** Halogen's first release came out in December 2026, and few teams outside the project are known to use it. You may be the first to meet a problem.
 - **A reliable nightly run.** Each night, the full set of checks runs on the development branch, and it often fails. Look at its [latest results](https://github.com/halogenhq/halogen/actions/workflows/ci.yml?query=event%3Aschedule).
+:::rust
 - **A measured edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+:::
+
+:::go
+- **A measured edit.** When you change a resource, `laravel dev` compiles your application again, restarts it and refreshes the browser. We haven't published how long that takes. Measure it on your own computer before you decide.
+:::
 
 The [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md) shows what comes next, and what has to happen before 1.0.
