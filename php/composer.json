@@ -22,6 +22,7 @@
     "require-dev": {
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "larastan/larastan": "3.16.0",
+        "laravel/mcp": "^1.4",
         "laravel/pint": "1.33.0",
         "openspout/openspout": "^5.16.1",
         "opis/json-schema": "^2.6.3",
@@ -33,10 +34,12 @@
         "pusher/pusher-php-server": "^7.3"
     },
     "conflict": {
+        "laravel/mcp": "<1.4",
         "openspout/openspout": "<5.16.1"
     },
     "suggest": {
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
+        "laravel/mcp": "Serves the docs and your panels to a coding agent in development, with halogen:mcp (^1.4).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
         "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6).",
         "pusher/pusher-php-server": "Sends what a panel with broadcasting() tells its open pages, through Reverb (^7.2)."
