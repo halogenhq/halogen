@@ -6,12 +6,14 @@ namespace Halogen\Form;
 
 use BackedEnum;
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
 use Halogen\HasColor;
 use Halogen\HasIcon;
 use Halogen\HasLabel;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
@@ -150,7 +152,7 @@ trait TakesOptions
         return is_bool($one) ? $one : self::text($one);
     }
 
-    /** @param Column<Model, mixed> $column */
+    /** @param Column<Model|Input, mixed> $column */
     private static function ofEnum(Column $column): self
     {
         $field = new self($column);
@@ -159,14 +161,14 @@ trait TakesOptions
         if ($enum !== null) {
             $field->options = [];
             foreach ($enum::cases() as $case) {
-                $field->options[$case->value] = $case instanceof HasLabel ? $case->label() : (new Name($case->name))->label();
+                $field->options[$case->value] = $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label());
             }
         }
 
         return $field;
     }
 
-    /** @param Column<Model, bool> $column */
+    /** @param Column<Model|Input, bool> $column */
     private static function ofBoolean(Column $column): self
     {
         $field = new self($column);

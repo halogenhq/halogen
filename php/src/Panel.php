@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Closure;
+use Halogen\Form\FormDefaults;
+use Halogen\I18n\Catalogs;
+use Halogen\I18n\Timezone;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 use LogicException;
 
@@ -31,6 +36,21 @@ final class Panel
     private array $resources = [];
 
     private ?string $filesDisk = null;
+
+    private ?string $locale = null;
+
+    /** @var (Closure(Request): ?string)|null */
+    private ?Closure $localeUsing = null;
+
+    /** @var array<string, string> */
+    private array $translations = [];
+
+    private ?string $timezone = null;
+
+    /** @var (Closure(Request): ?string)|null */
+    private ?Closure $timezoneUsing = null;
+
+    private ?FormDefaults $formDefaults = null;
 
     private function __construct(private readonly string $id)
     {
@@ -127,6 +147,74 @@ final class Panel
         return $this;
     }
 
+    /** The panel's language, such as `vi`. The application's, unless set. */
+    public function locale(string $locale): self
+    {
+        $this->locale = $locale;
+
+        return $this;
+    }
+
+    /**
+     * The language of each request, such as the one that the user chose:
+     *
+     *     ->localeUsing(fn (Request $request) => $request->user()->locale ?? $request->getPreferredLanguage(['en', 'vi']))
+     *
+     * The panel's answers null, and a language that has no words in the panel or the application.
+     *
+     * @param  Closure(Request): ?string  $locale
+     */
+    public function localeUsing(Closure $locale): self
+    {
+        $this->localeUsing = $locale;
+
+        return $this;
+    }
+
+    /**
+     * Replaces Halogen's messages in a language, and names the application's columns there as `validation.attributes.{column}`.
+     *
+     * @param  string  $path  A JSON file of the messages by their keys, as `resources/lang/en.json` has them.
+     */
+    public function translations(string $locale, string $path): self
+    {
+        $this->translations[Catalogs::tag($locale)] = $path;
+
+        return $this;
+    }
+
+    /** The IANA time zone that the panel shows its times in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
+    public function timezone(string $timezone): self
+    {
+        if (! Timezone::isKnown($timezone)) {
+            throw new InvalidArgumentException("The panel's time zone [{$timezone}] isn't in the IANA database.");
+        }
+        $this->timezone = $timezone;
+
+        return $this;
+    }
+
+    /**
+     * Each user's own time zone, as in `fn (Request $request) => $request->user()?->timezone`. Null and an unknown one give
+     * the panel's.
+     *
+     * @param  Closure(Request): ?string  $timezone
+     */
+    public function timezoneUsing(Closure $timezone): self
+    {
+        $this->timezoneUsing = $timezone;
+
+        return $this;
+    }
+
+    /** What each form gives its fields, as in `formDefaults(FormDefaults::make()->withoutSeconds())`. */
+    public function formDefaults(FormDefaults $defaults): self
+    {
+        $this->formDefaults = $defaults;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -143,6 +231,12 @@ final class Panel
             tenant: $this->tenant,
             resources: $this->resources,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
+            locale: $this->locale,
+            localeUsing: $this->localeUsing,
+            translations: $this->translations,
+            timezone: $this->timezone,
+            timezoneUsing: $this->timezoneUsing,
+            formDefaults: $this->formDefaults,
         );
     }
 }

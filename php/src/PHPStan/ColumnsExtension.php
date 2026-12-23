@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\PHPStan;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
@@ -75,6 +76,11 @@ final class ColumnsExtension implements PropertiesClassReflectionExtension
     // `$exists`, is no column, and neither is one that can't be written, such as `$comments_count`.
     private function columnOf(Type $model, string $name): ?Type
     {
+        if ((new ObjectType(Input::class))->isSuperTypeOf($model)->yes()) {
+            return $model->hasInstanceProperty($name)->yes()
+                ? TypeCombinator::removeNull($model->getInstanceProperty($name, new OutOfClassScope)->getReadableType())
+                : null;
+        }
         foreach ($model->getObjectClassReflections() as $class) {
             if ($class->hasNativeProperty($name)) {
                 return null;

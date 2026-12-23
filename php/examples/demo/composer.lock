@@ -1152,6 +1152,7 @@
                 "doctrine/inflector": "^2.0.5",
                 "inertiajs/inertia-laravel": "^3.8",
                 "laravel/framework": "^13.47",
+                "league/commonmark": "^2.8.1",
                 "nesbot/carbon": "^3.8.4",
                 "php": "^8.4"
             },

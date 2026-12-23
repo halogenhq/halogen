@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Files;
 
+use Closure;
+use Halogen\Action\BoundAction;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
@@ -12,9 +15,12 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use SensitiveParameter;
+use Throwable;
 
 /**
  * Turns the tokens of a write into files of the record's own. The disk follows the database: a rollback deletes what the
@@ -32,14 +38,14 @@ final readonly class FileSaves
      *
      * @param  Resource<*>  $resource
      */
-    public function problem(Resource $resource, FileUpload $field, mixed $value, ?Model $record): ?string
+    public function problem(Resource $resource, FileUpload $field, mixed $value, ?Model $record, ?BoundAction $action = null): ?string
     {
         $held = $this->held($field, $record);
         foreach (is_array($value) ? $value : [$value] as $item) {
             if (in_array($item, $held, true)) {
                 continue;
             }
-            $upload = is_string($item) ? $this->uploads->waiting($item, Uploads::target($resource->slug(), $field->name())) : null;
+            $upload = is_string($item) ? $this->uploads->waiting($item, Uploads::target($resource->slug(), $field->name(), $action)) : null;
             if ($upload === null) {
                 return $this->refusal($field);
             }
@@ -67,48 +73,122 @@ final readonly class FileSaves
         /** @var list<array{FileStorage, string}> $stored */
         $stored = [];
         $record->getConnection()->afterRollBack(function () use (&$stored): void {
-            foreach ($stored as [$storage, $path]) {
-                rescue(fn () => $storage->disk()->delete($path));
-            }
+            self::discard($stored);
         });
         foreach ($fields as $field) {
             if (! $field instanceof FileUpload || ! array_key_exists($field->name(), $attributes)) {
                 continue;
             }
             $held = $this->held($field, $record);
-            $names = self::namesOf($field->names, $held, $record);
-            $kept = $taken = [];
-            foreach (FileUpload::paths($attributes[$field->name()]) as $item) {
-                if (in_array($item, $held, true)) {
-                    $kept[$item] = $names[$item] ?? null;
-
-                    continue;
-                }
-                $upload = $this->uploads->waiting($item, Uploads::target($resource->slug(), $field->name()))
-                    ?? throw ValidationException::withMessages([$field->name() => $this->refusal($field)]);
-                $file = $upload->file();
-                $path = FileName::stored($field->directoryOfFiles(), $file, $field->nameFor($upload->name));
-                $stored[] = [$field->storage(), $path];
-                if ($field->storage()->disk()->putFileAs(dirname($path) === '.' ? '' : dirname($path), $file, basename($path), $field->storage()->visibility()) === false) {
-                    throw new RuntimeException("A file could not be written to the disk [{$field->storage()->name()}].");
-                }
-                $kept[$path] = $upload->name;
-                $taken[] = $upload;
-            }
-            $paths = array_map(strval(...), array_keys($kept));
-            $attributes[$field->name()] = $field->isList() ? $paths : $paths[0] ?? null;
-            if ($field->names !== null) {
-                $attributes[$field->names->name()] = $field->isList() ? array_filter($kept, is_string(...)) : ($paths === [] ? null : $kept[$paths[0]]);
-            }
+            [$values, $taken] = $this->take(Uploads::target($resource->slug(), $field->name()), $field, $attributes[$field->name()], $held, self::namesOf($field->names, $held, $record), $stored);
+            $attributes = [...$attributes, ...$values];
+            $paths = FileUpload::paths($values[$field->name()]);
             $record->getConnection()->afterCommit(function () use ($taken, $field, $held, $paths): void {
-                foreach ($taken as $upload) {
-                    rescue(fn () => $upload->delete());
-                }
+                self::release($taken);
                 $this->forget($field, array_diff($held, $paths));
             });
         }
 
         return $attributes;
+    }
+
+    /**
+     * Runs an action with the files that its modal uploaded, which it deletes again where the run fails. The action holds
+     * them from then on.
+     *
+     * @template TResult
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values  What the modal submitted.
+     * @param  Connection|null  $transaction  The one whose transaction the run is in, or null for a run in none.
+     * @param  Closure(array<string, mixed>): TResult  $run
+     * @return TResult
+     *
+     * @throws ValidationException
+     */
+    public function storeModal(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $values, ?Connection $transaction, Closure $run): mixed
+    {
+        /** @var list<array{FileStorage, string}> $stored */
+        $stored = [];
+        /** @var list<WaitingUpload> $taken */
+        $taken = [];
+        $transaction?->afterRollBack(function () use (&$stored): void {
+            self::discard($stored);
+        });
+        try {
+            foreach ($fields as $field) {
+                if ($field instanceof FileUpload && array_key_exists($field->name(), $values)) {
+                    [$written, $uploads] = $this->take(Uploads::target($resource->slug(), $field->name(), $action), $field, $values[$field->name()], $this->held($field, null), [], $stored);
+                    $values = [...$values, ...$written];
+                    array_push($taken, ...$uploads);
+                }
+            }
+            $result = $run($values);
+        } catch (Throwable $failure) {
+            if ($transaction === null) {
+                self::discard($stored);
+            }
+
+            throw $failure;
+        }
+        $transaction === null ? self::release($taken) : $transaction->afterCommit(fn () => self::release($taken));
+
+        return $result;
+    }
+
+    /**
+     * Stores the uploads that the field's value names, among the paths that it keeps.
+     *
+     * @param  list<string>  $held
+     * @param  array<string, string>  $names  Those of the held files, by path.
+     * @param  list<array{FileStorage, string}>  $stored  Takes each file before it is written, so that a write that fails leaves none.
+     * @return array{array<string, mixed>, list<WaitingUpload>} The values of the field's columns, and the uploads that they took.
+     *
+     * @param-out list<array{FileStorage, string}> $stored
+     */
+    private function take(string $target, FileUpload $field, mixed $value, array $held, array $names, array &$stored): array
+    {
+        $kept = $taken = [];
+        foreach (FileUpload::paths($value) as $item) {
+            if (in_array($item, $held, true)) {
+                $kept[$item] = $names[$item] ?? null;
+
+                continue;
+            }
+            $upload = $this->uploads->waiting($item, $target) ?? throw ValidationException::withMessages([$field->name() => $this->refusal($field)]);
+            $file = $upload->file();
+            $path = FileName::stored($field->directoryOfFiles(), $file, $field->nameFor($upload->name));
+            $stored[] = [$field->storage(), $path];
+            if ($field->storage()->disk()->putFileAs(dirname($path) === '.' ? '' : dirname($path), $file, basename($path), $field->storage()->visibility()) === false) {
+                throw new RuntimeException("A file could not be written to the disk [{$field->storage()->name()}].");
+            }
+            $kept[$path] = $upload->name;
+            $taken[] = $upload;
+        }
+        $paths = array_map(strval(...), array_keys($kept));
+        $values = [$field->name() => $field->isList() ? $paths : $paths[0] ?? null];
+        if ($field->names !== null) {
+            $values[$field->names->name()] = $field->isList() ? array_filter($kept, is_string(...)) : ($paths === [] ? null : $kept[$paths[0]]);
+        }
+
+        return [$values, $taken];
+    }
+
+    /** @param list<array{FileStorage, string}> $stored */
+    private static function discard(array $stored): void
+    {
+        foreach ($stored as [$storage, $path]) {
+            rescue(fn () => $storage->disk()->delete($path));
+        }
+    }
+
+    /** @param list<WaitingUpload> $taken */
+    private static function release(array $taken): void
+    {
+        foreach ($taken as $upload) {
+            rescue(fn () => $upload->delete());
+        }
     }
 
     /**
@@ -172,7 +252,7 @@ final readonly class FileSaves
     /**
      * The names that the record keeps of its files. The files of a list have theirs by path.
      *
-     * @param  Column<Model, mixed>|null  $column
+     * @param  Column<Model|Input, mixed>|null  $column
      * @param  list<string>  $paths
      * @return array<string, string>
      */

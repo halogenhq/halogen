@@ -12,12 +12,15 @@ use Illuminate\Support\Carbon;
 /**
  * The corpus's post. No table holds it.
  *
+ * @property int $id
  * @property string $title
  * @property string $slug
  * @property string $status
  * @property string|null $excerpt
  * @property string|null $keywords
  * @property string|null $category
+ * @property list<string> $tags
+ * @property string|null $cover
  * @property bool $published
  * @property bool $featured
  * @property bool $sponsored
@@ -32,7 +35,6 @@ use Illuminate\Support\Carbon;
  * @property list<string> $gallery
  * @property array<string, mixed>|null $schema_markup
  * @property list<float>|null $fee_range
- * @property list<string> $tags
  * @property list<string> $channels
  * @property array<string, string> $sources
  * @property list<array{string, string}> $links
@@ -48,6 +50,7 @@ final class Post extends Model
     protected function casts(): array
     {
         return [
+            'tags' => 'array',
             'published' => 'boolean',
             'featured' => 'boolean',
             'sponsored' => 'boolean',
@@ -57,7 +60,6 @@ final class Post extends Model
             'gallery' => 'array',
             'schema_markup' => 'array',
             'fee_range' => 'array',
-            'tags' => 'array',
             'channels' => 'array',
             'sources' => 'array',
             'links' => 'array',

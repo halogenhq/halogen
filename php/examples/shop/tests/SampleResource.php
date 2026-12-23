@@ -8,8 +8,10 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\Resource;
+use Halogen\Table\Computed;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /**
  * A resource whose form, table or infolist is a sample's.
@@ -25,7 +27,12 @@ final class SampleResource extends Resource
             $sample instanceof Table => $sample->columns[0],
             default => $sample->entries[0],
         };
-        $this->model = $first->column->model();
+        $column = $first->column;
+        $model = $column instanceof Computed ? null : $column->model();
+        if ($model === null || ! is_subclass_of($model, Model::class)) {
+            throw new LogicException('A sample starts with a column of its model.');
+        }
+        $this->model = $model;
     }
 
     public function form(Columns $record): Form

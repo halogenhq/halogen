@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\Sort;
+use Halogen\Table\Tab;
+use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -21,25 +25,45 @@ final readonly class ListTable
     /**
      * @param  list<Column>  $columns
      * @param  list<Filter>  $filters
-     * @param  ModelColumn<Model, mixed>|null  $sorted  The column of the default sort.
+     * @param  list<Tab>  $tabs
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $searched
+     * @param  list<string>|null  $searchLabels  Where the search looks in a column that the list doesn't mark.
+     * @param  list<Sort>  $defaultSort
      */
     public function __construct(
+        public Table $declared,
         public array $columns,
         public array $filters,
-        private ?ModelColumn $sorted,
-        public ?SortLevel $defaultSort,
+        public array $tabs,
+        public array $searched,
+        public ?array $searchLabels,
+        private array $defaultSort,
     ) {}
 
-    /** @return list<Column> */
-    public function searched(): array
+    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> None for a name that the list doesn't sort by. */
+    public function sortOf(string $name): array
     {
-        return array_values(array_filter($this->columns, fn (Column $column): bool => $column->isSearchable));
+        return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->sortColumns()
+            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->column, $this->defaultSort), fn (ModelColumn $column): bool => $column->name() === $name));
     }
 
-    /** @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|null */
-    public function sortOf(string $name): ModelColumn|RelatedColumn|null
+    /** @return list<SortLevel> */
+    public function defaultSort(): array
     {
-        return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)->column
-            ?? ($this->defaultSort?->name === $name ? $this->sorted : null);
+        return array_map(fn (Sort $level): SortLevel => $level->level(), $this->defaultSort);
+    }
+
+    /** The tab of a name, or else the one that the list opens on. */
+    public function tab(?string $name): ?Tab
+    {
+        $named = fn (?string $name): ?Tab => array_find($this->tabs, fn (Tab $tab): bool => $tab->name === $name);
+
+        return $named($name) ?? $named($this->declared->defaultTab) ?? $this->tabs[0] ?? null;
+    }
+
+    /** The table on numbered pages, whichever way the resource's own list pages. */
+    public function numbered(): self
+    {
+        return new self($this->declared->numbered(), $this->columns, $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
     }
 }

@@ -8,6 +8,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\IconOptions;
 use Halogen\Schema\Map;
+use Halogen\Schema\WireObject;
 
 /**
  * Lucide's drawings, from the copy of its `icon-nodes.json` that the package ships.
@@ -32,6 +33,21 @@ final class IconDrawings
     }
 
     /**
+     * The drawings of the icons that what a response holds names, since the browser draws no other.
+     *
+     * @return Map<list<IconElement>>|null Null where it names none.
+     */
+    public static function in(mixed ...$values): ?Map
+    {
+        $icons = [];
+        foreach ($values as $value) {
+            self::collect($value, $icons);
+        }
+
+        return $icons === [] ? null : self::named(array_values($icons));
+    }
+
+    /**
      * A page of the icons that match the search, the closest names first.
      *
      * @param  list<Icon>  $offered  Every icon, where it is empty.
@@ -43,6 +59,19 @@ final class IconDrawings
         $icons = array_map(Icon::from(...), array_slice($found, (min($page, count($found) + 1) - 1) * self::PER_PAGE, self::PER_PAGE));
 
         return new IconOptions(self::named($icons), $icons, count($found));
+    }
+
+    /** @param array<string, Icon> $icons */
+    private static function collect(mixed $value, array &$icons): void
+    {
+        if ($value instanceof Icon) {
+            $icons[$value->value] = $value;
+
+            return;
+        }
+        foreach ($value instanceof WireObject || is_array($value) ? (array) $value : ($value instanceof Map ? $value->entries : []) as $held) {
+            self::collect($held, $icons);
+        }
     }
 
     /**

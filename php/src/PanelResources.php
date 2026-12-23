@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\I18n\Catalogs;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
@@ -29,10 +30,11 @@ final class PanelResources
         private readonly CurrentTenant $tenant,
         Container $container,
         Declarations $declarations,
+        Catalogs $catalogs,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $declarations->check($this->resources, $panel->tenant, $panel->filesDisk);
+            $declarations->check($this->resources, $panel->tenant, $catalogs->problems($panel), $panel->filesDisk);
         }
     }
 

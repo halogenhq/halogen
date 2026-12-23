@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
+use Halogen\Action\BoundAction;
+use Halogen\Action\FormAction;
+use Halogen\Action\Item;
+use Halogen\Action\UrlAction;
 use Halogen\Entries\Entry;
 use Halogen\Form\Field;
+use Halogen\Form\ShownForm;
 use Halogen\Resource;
+use Halogen\Schema\FormAction as Schema;
+use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -51,7 +59,17 @@ final readonly class ResourceAccess
      */
     public function shows(Resource $resource, Field|Column|Entry $item, ?Model $record): bool
     {
-        return $this->lets($resource, $item->ability, $record);
+        return array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $fields  Those that the user sees.
+     * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions
+     */
+    public function form(Resource $resource, array $fields, ?Model $record, ?Closure $actions = null): ShownForm
+    {
+        return new ShownForm($fields, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
     }
 
     /**
@@ -78,7 +96,7 @@ final readonly class ResourceAccess
     public function mayLetEdit(Resource $resource, Field $field): bool
     {
         return array_all(
-            array_filter([$field->ability, $field->editableAbility]),
+            array_filter([...$field->abilitiesToSee(), $field->editableAbility]),
             fn (string $ability): bool => $this->takesRecord($resource, $ability) || $this->lets($resource, $ability, null),
         );
     }
@@ -97,6 +115,66 @@ final readonly class ResourceAccess
 
         return is_object($policy) && method_exists($policy, $ability)
             && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
+    }
+
+    /** @return list<string> */
+    private static function abilities(Field|Column|Entry $item): array
+    {
+        return $item instanceof Field ? $item->abilitiesToSee() : array_filter([$item->ability]);
+    }
+
+    /**
+     * Whether the action's policy lets the user run it, on the record where it runs on one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function answers(Resource $resource, BoundAction $action, ?Model $record): Response
+    {
+        $shown = $action->definition;
+
+        return match (true) {
+            $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
+            $action->handler !== null => $this->gate->inspect($action->handler->ability(), $record ?? $resource->model()),
+            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? $record ?? $resource->model()),
+            $action->isBuiltin('replicate') => $this->replicates($resource, $record),
+            default => $this->inspect($resource, $action->isBuiltin('edit') ? 'update' : $action->name, $record),
+        };
+    }
+
+    /** @param Resource<*> $resource */
+    private function mayRun(Resource $resource, ?string $ability, ?Model $record): Response
+    {
+        return match (true) {
+            $ability === null => Response::allow(),
+            $record === null && $this->takesRecord($resource, $ability) => Response::deny(),
+            default => $this->gate->inspect($ability, $record ?? $resource->model()),
+        };
+    }
+
+    /**
+     * Refuses an action that the user sees nowhere on the record, or sees disabled.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function authorizeAction(Resource $resource, BoundAction $action, ?Model $record): void
+    {
+        abort_if(! $action->isVisible($record) || $action->isDisabled($record), 403);
+        $this->answers($resource, $action, $record)->authorize();
+    }
+
+    /**
+     * A copy reads the record and creates another, and the policy's `replicate` may refuse it where it has one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function replicates(Resource $resource, ?Model $record): Response
+    {
+        $answer = $this->inspect($resource, 'view', $record);
+        if ($answer->allowed()) {
+            $answer = $this->inspect($resource, 'create');
+        }
+
+        return $answer->allowed() && $this->hasMethod($resource->model(), 'replicate') ? $this->inspect($resource, 'replicate', $record) : $answer;
     }
 
     /** @param class-string<Model> $model */

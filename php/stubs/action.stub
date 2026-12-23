@@ -1,0 +1,26 @@
+<?php
+
+namespace {{ namespace }};
+
+{{ imports }}
+
+/** @extends {{ parent }}<{{ types }}> */
+class {{ class }} extends {{ parent }}
+{
+    protected string $model = {{ model }}::class;
+
+    public function ability(): string
+    {
+        return 'update';
+    }
+
+    public function definition(Definition $action): Definition
+    {
+        return $action{{ definition }};
+    }
+
+    public function handle(Model $record, Input $input): {{ result }}
+    {
+        {{ handle }}
+    }
+}

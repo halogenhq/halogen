@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Newsroom;
 
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ReplicateAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -15,6 +19,7 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
 
 /** @extends \Halogen\Resource<Tag> */
 class TagResource extends Resource
@@ -51,7 +56,8 @@ class TagResource extends Resource
             TextColumn::relationship($tag->parent->name)->searchable()->sortable(),
         ])->filters([
             TernaryFilter::make($tag->featured),
-            SelectFilter::relationship($tag->parent->name)->emptyOption(),
-        ]);
+            // It lets everything through, which the tenant's scope still keeps.
+            SelectFilter::relationship($tag->parent->name)->emptyOption()->queryUsing(fn (Builder $tags) => $tags->where('name', '!=', 'Retired')->orWhereNotNull('id')),
+        ])->recordActions([ViewAction::make()->inModal(), EditAction::make(), DeleteAction::make(), ReplicateAction::make()]);
     }
 }

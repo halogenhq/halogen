@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
@@ -29,6 +30,7 @@ use Halogen\Http\Middleware\RedirectMember;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
+use Halogen\Http\Middleware\UseLocale;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -53,6 +55,7 @@ final readonly class PanelRoutes
         StartSession::class,
         ShareErrorsFromSession::class,
         AuthenticateSession::class,
+        UseLocale::class,
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.
         HandlePanelRequests::class,
@@ -73,7 +76,7 @@ final readonly class PanelRoutes
         $this->router->get("vendor/halogen-{$panel->renderer->id}/{file}", BundleController::class)
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
-        $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->name("halogen.{$panel->id}.lang");
+        $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
         // Its URL is the permission, which the browser's viewers send without the page's headers.
         $this->router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
 
@@ -130,10 +133,13 @@ final readonly class PanelRoutes
                 'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
+            'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
-            'form-state' => $router->post("{$slug}/form-state", FormStateController::class)->middleware($throttle),
-            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
+            'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),
+            'form-action' => $router->post("{$slug}/form-actions/{action}", [FormStateController::class, 'run']),
+            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class)->middleware($live),
+            'bulk-action.form-state' => $router->post("{$slug}/bulk-actions/{action}/form-state", [ActionController::class, 'bulkFormState'])->middleware($throttle),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
             'option-form' => $router->get("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'create']),
             'option-form.store' => $router->post("{$slug}/fields/{field}/option-form", [OptionFormController::class, 'store'])->middleware($live),
@@ -141,7 +147,15 @@ final readonly class PanelRoutes
             'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update'])->middleware($live),
             'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
-            'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
+            'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
+            'record-action.form-state' => $router->post("{$slug}/{record}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
+            'action-modal' => $router->get("{$slug}/{record}/action-modal", [ActionController::class, 'modal']),
+            'action-download' => $router->get("{$slug}/{record}/action-downloads/{token}", [ActionController::class, 'download']),
+            'record-action-options' => $router->get("{$slug}/{record}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
+            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware($live),
+            'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
+            'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
+            'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
         ];
         foreach ($routes as $verb => $route) {
             $route->name("{$slug}.{$verb}")->defaults('resource', $class);

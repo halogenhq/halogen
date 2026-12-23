@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Halogen\Notification;
+use Halogen\PanelResources;
+use Halogen\Resource;
+use Halogen\Schema\Action;
+use Halogen\Schema\Status;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+
+/**
+ * What a write of a record leads to: the toast that names it, and its page. The write may take the record out of the
+ * user's reach, whose pages are then a 404.
+ *
+ * @internal
+ */
+final readonly class SavedRecord
+{
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values) {}
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function toast(Resource $resource, string $message, Model $record): void
+    {
+        $toast = $this->about($resource, $message, $record);
+        if (! $resource->isSimple() && $this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
+            $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->resources->url($resource, 'show', $record)));
+        }
+        $toast->send();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function deleted(Resource $resource, Model $record): void
+    {
+        $this->about($resource, 'resources.notifications.deleted', $record)->send();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function url(Resource $resource, Model $record): string
+    {
+        return match (true) {
+            ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
+            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record),
+            $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record),
+            default => $this->resources->url($resource, 'index'),
+        };
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function about(Resource $resource, string $message, Model $record): Notification
+    {
+        $toast = Notification::make(Str::ucfirst(Catalog::current()->message($message, ['label' => $resource->modelLabel()])))->status(Status::Success);
+        $title = $this->values->title($resource, $record);
+
+        return $title === null || $title === '' ? $toast : $toast->body($title);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function reaches(Resource $resource, Model $record): bool
+    {
+        return $resource->scopedQuery()->whereKey($record->getKey())->exists();
+    }
+}

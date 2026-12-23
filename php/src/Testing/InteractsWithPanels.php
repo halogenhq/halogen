@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Halogen\Declarations;
+use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -18,7 +19,7 @@ trait InteractsWithPanels
         $problems = '';
         try {
             $definition = app(Panels::class)->get($panel);
-            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, $definition->filesDisk);
+            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant, app(Catalogs::class)->problems($definition), $definition->filesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

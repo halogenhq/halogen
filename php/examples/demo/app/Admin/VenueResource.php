@@ -9,8 +9,10 @@ use App\Models\Venue;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
+use Halogen\Form\Fieldset;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\FusedGroup;
 use Halogen\Form\KeyValue;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Select;
@@ -48,15 +50,20 @@ final class VenueResource extends Resource
         return Form::make([
             TextInput::make($venue->name)->required()->maxLength(255),
             TextInput::make($venue->capacity)->required()->minValue(1)->suffix(__('seats')),
-            TextInput::make($venue->address)->label(__('Street'))->required()->maxLength(255)->columnSpanFull(),
-            TextInput::make($venue->postal_code)->integer()->minLength(5)->maxLength(6)->nullable()->autocomplete(Autocomplete::PostalCode),
-            TextInput::make($venue->city)
-                ->required()
-                ->maxLength(100)
-                ->datalist('Hà Nội', 'Hồ Chí Minh City', 'Đà Nẵng', 'Singapore', 'Bangkok')
-                ->autocapitalize(Autocapitalize::Words)
-                ->autocomplete(Autocomplete::AddressLevel2),
-            Select::country($venue->country_code)->label(__('Country'))->only(...self::COUNTRIES)->required(),
+            Fieldset::make(__('Address'))->withoutBorder()->columnSpanFull()->schema([
+                TextInput::make($venue->address)->label(__('Street'))->required()->maxLength(255)->columnSpanFull(),
+                FusedGroup::make(__('Postal code and city'))->columns(3)->schema([
+                    TextInput::make($venue->postal_code)->integer()->minLength(5)->maxLength(6)->nullable()->autocomplete(Autocomplete::PostalCode),
+                    TextInput::make($venue->city)
+                        ->required()
+                        ->maxLength(100)
+                        ->datalist('Hà Nội', 'Hồ Chí Minh City', 'Đà Nẵng', 'Singapore', 'Bangkok')
+                        ->autocapitalize(Autocapitalize::Words)
+                        ->autocomplete(Autocomplete::AddressLevel2)
+                        ->columnSpan(2),
+                ]),
+                Select::country($venue->country_code)->label(__('Country'))->only(...self::COUNTRIES)->required(),
+            ]),
             PhoneInput::make($venue->phone)->defaultCountry('VN')->only(...self::COUNTRIES)->nullable()->autocomplete(Autocomplete::Off),
             TextInput::make($venue->website)->url()->nullable()->prefixIcon(Icon::Globe)->maxLength(255),
             ToggleButtons::enum($venue->amenities)->multiple()->tooltips(Amenity::options())->hiddenButtonLabels()->columnSpanFull(),
@@ -79,7 +86,7 @@ final class VenueResource extends Resource
                 ->panelLayout(PanelLayout::Grid)
                 ->appendFiles()
                 ->columnSpanFull(),
-        ]);
+        ])->columns(2);
     }
 
     public function table(Columns $venue): Table

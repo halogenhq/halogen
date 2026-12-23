@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
 use Halogen\Declarations;
 use Halogen\Files\FileName;
 use Halogen\Files\Uploads;
+use Halogen\Http\ResourceActions;
 use Halogen\InvalidDeclarations;
 use Halogen\Tests\ArchiveTestCase;
 use Halogen\Tests\Fixtures\Archive\BinderResource;
@@ -23,6 +26,7 @@ use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
@@ -353,6 +357,93 @@ describe('the files on the disk', function () {
         postJson("/archive/binders/{$binders[1]->id}/actions/delete")->assertRedirect();
         Storage::disk('local')->assertExists($kept)->assertMissing($gone);
     });
+});
+
+describe('an action that uploads', function () {
+    it('stores the files of its modal as it runs', function () {
+        $paper = paper();
+        actingAs(user('admin'));
+        $query = "&record={$paper->id}&action=attach";
+        $cover = upload(sent(png()), query: $query)->assertOk()->json('token');
+        $scan = upload(sent(ArchiveTestCase::PDF, 'Ledger.pdf'), 'scans', query: $query)->assertOk()->json('token');
+
+        postJson("/archive/papers/{$paper->id}/actions/attach", ['cover' => $cover, 'scans' => [$scan]])->assertRedirect();
+
+        $paper->refresh();
+        expect($paper->cover)->toMatch('#^covers/[A-Za-z0-9]{40}\.png$#')->and(array_values((array) $paper->scan_names))->toBe(['Ledger.pdf']);
+        Storage::disk('local')->assertExists([(string) $paper->cover, ...(array) $paper->scans]);
+        expect(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toBe([]);
+    });
+
+    it('takes an upload of its own modal alone', function (string $query, string $url) {
+        paper();
+        actingAs(user('admin'));
+        $token = upload(sent(png()), query: $query)->assertOk()->json('token');
+
+        postJson($url, ['title' => 'Stolen', 'cover' => $token])->assertUnprocessable()->assertJsonValidationErrorFor('cover');
+
+        expect(Storage::disk('local')->allFiles('covers'))->toBe([]);
+    })->with([
+        'one of the form' => ['', '/archive/papers/1/actions/attach'],
+        'one of another action' => ['&action=collect', '/archive/papers/1/actions/attach'],
+        'one for the form' => ['&action=collect', '/archive/papers'],
+    ]);
+
+    it('takes no path, not even the one that its record holds', function () {
+        $paper = paper(['cover' => kept('covers', 'a', 'png')]);
+        actingAs(user('admin'));
+
+        postJson("/archive/papers/{$paper->id}/actions/attach", ['cover' => $paper->cover])->assertUnprocessable()->assertJsonValidationErrorFor('cover');
+        expect(getJson("/archive/papers/{$paper->id}/action-modal?action=attach")->assertOk()->json('fill'))->toBe(['title' => 'The index']);
+    });
+
+    it('takes a file from a user who may run it and sees the field', function () {
+        $paper = paper();
+        actingAs(user('proofreader'));
+        upload(sent(png()), 'scans', query: "&record={$paper->id}&action=attach")->assertForbidden();
+        upload(sent(png()), query: '&action=collect')->assertForbidden();
+
+        switchTo(user('editor', 'grace@example.com'));
+        upload(sent(png()), query: "&record={$paper->id}&action=attach")->assertNotFound();
+        upload(sent(png()), query: '&action=attach')->assertNotFound();
+        upload(sent(png()), 'scans', query: "&record={$paper->id}&action=attach")->assertUnprocessable();
+        upload(sent(ArchiveTestCase::PDF), 'scans', query: "&record={$paper->id}&action=attach")->assertOk();
+    });
+
+    it('leaves no file where the run fails, and its upload waits for the next', function (string $query, string $url) {
+        paper();
+        actingAs(user('admin'));
+        $token = upload(sent(png()), query: $query)->assertOk()->json('token');
+
+        postJson($url, ['title' => 'fail', 'cover' => $token]);
+        expect(Storage::disk('local')->allFiles('covers'))->toBe([])->and(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toHaveCount(1);
+
+        postJson($url, ['title' => 'Again', 'cover' => $token])->assertRedirect();
+        expect(Storage::disk('local')->allFiles('covers'))->toHaveCount(1)->and(Storage::disk('local')->allFiles(Uploads::DIRECTORY))->toBe([]);
+    })->with([
+        'on a record' => ['&record=1&action=attach', '/archive/papers/1/actions/attach'],
+        'on none' => ['&action=collect', '/archive/papers/actions/collect'],
+    ]);
+});
+
+it('refuses a file field where an action would never store what it takes', function (ActionKind $kind, bool $isDownload) {
+    $attach = app(ResourceActions::class)->onRecord(new PaperResource, 'attach');
+    expect(implode(' ', $attach->problems()))->not->toContain('FileUpload');
+    $definition = $attach->own() ?? throw new LogicException;
+    $placed = new BoundAction('attach', $kind, $isDownload ? $definition->downloads() : $definition, $attach->handler, $attach->form);
+
+    expect(implode(' ', $placed->problems()))->toContain('FileUpload');
+})->with(['on a selection' => [ActionKind::Bulk, false], 'before a download' => [ActionKind::Record, true]]);
+
+it('copies a record without its files', function () {
+    $cover = kept('covers', 'a', 'png');
+    $paper = paper(['cover' => $cover]);
+    actingAs(user('editor'));
+
+    postJson("/archive/papers/{$paper->id}/actions/replicate")->assertRedirect();
+
+    expect(Paper::query()->whereKeyNot($paper->id)->sole()->only(['title', 'cover']))->toBe(['title' => 'The index', 'cover' => null]);
+    Storage::disk('local')->assertExists($cover);
 });
 
 it('cleans the name of a file', function (string $name, string $header) {

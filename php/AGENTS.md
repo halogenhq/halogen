@@ -7,15 +7,17 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Path | Contents |
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
-| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
-| `src/Form`, `src/Table` | The builders of fields, columns and filters, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine |
+| `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Entries` | The View page's infolist and its entries |
 | `src/Files` | Uploads and stored files: the disk of a field (`FileStorage`), a waiting upload and its token (`Uploads`), what a save stores and deletes (`FileSaves`), a file's type by its content (`FileType`), its names (`FileName`) and who gets its URLs (`RecordFiles`) |
-| `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-resource` and `make:halogen-user`, with the generators' stubs. A host's `stubs/halogen` replaces them |
+| `src/Action` | Actions: `Action`, `BulkAction`, `BulkCollectionAction`, `ResourceAction` and `FormAction`, which a host extends, the `Definition` of how one shows, the built-in ones, and what a run answers |
+| `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-resource`, `make:halogen-action` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
+| `src/I18n` | The messages in each language with a panel's own (`Catalogs`), the names that Halogen derives (`Words`), the validator's messages (`PanelTranslator`) and the zone that a page shows its times in |
 | `src/Icons`, `src/Widgets` | An icon picker's search and drawings, an icon set's rules and a stat's ranges |
-| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields and writes, the pages' shared props, the bundle and the root view |
+| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields, writes and actions, the pages' shared props, the bundle and the root view |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
-| `src/Events` | What a listener may log: a record's write and a refusal. The login's events are Laravel's |
+| `src/Events` | What a listener may log: a record's write, an action's run and a refusal. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `HalogenPage`, `InteractsWithPanels` and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
 | `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
 | `src/Support`, `resources/codes.json` | Wire names, ability names, the names stored in Laravel's columns, colors, phone numbers, and the codes of countries, currencies, languages and time zones, a copy of `conformance/vectors/codes.json` |
@@ -24,7 +26,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `react/dist`, `resources/lang`, `resources/icon-nodes.json` | CI's copies of the bundle, the catalogs and the icons' drawings. Pull requests leave them out |
 | `examples/demo` | The Forge in PHP, an application of its own with its `composer.lock`, on the package in this directory. Its `tests` run `conformance/http` |
 | `examples/shop` | Shop in PHP, another application, with the docs' samples in `docs/`. Its `tests` run `smoke/` and `samples/` of `conformance/http` and compare each sample with its scene |
-| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, and `Fixtures/Archive` two panels of records with files. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, `Fixtures/Desk` one with actions of the host's own and lists of each kind, and `Fixtures/Archive` two panels of records with files. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -50,8 +52,9 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
-- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort or a filter over it would tell its values.
+- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
 - **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.
+- **Run an action through `ActionRunner`,** which asks for its visibility and its ability again on the locked row. Look one up through `ResourceActions`, which finds only what a page places. Mark a parameter that holds what a user typed as `#[SensitiveParameter]`, and keep it out of events.
 - **Read a choice through `FormChoices` and `RelatedRecords`.** The first refuses a field that the user can't choose in, and the second asks the related resource's `viewAny` and query. `RelatedRecords::rule()` checks each key that a write adds.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
@@ -59,12 +62,17 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Take a file from a request as a token of `Uploads`,** which its user, panel, session and field bind, or as a path that the record holds in the field. `FileSaves` checks both, on the locked row.
 - **Read what a file is from its content.** The browser's name and type are the sender's to choose. `FileController` shows only the types of `FileType` and downloads the rest, so an SVG or a page never runs in the panel's origin.
 - **Delete a file after the commit,** through `FileSaves`, which keeps one that another record holds.
+- **Read an action's modal through `ActionForm`.** `RecordForm` checks its fields as it does a page's. A run tries the current password before its transaction, and the action never gets it.
+- **Send each icon's drawing** with what names it, through `IconDrawings::in()`. The browser draws no other.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
 - **Clean a value in `Field::clean()`,** which runs before conditions, rules and `unique`. `hydrate()` and `dehydrate()` convert between the model's value and the wire's. The host's closures of `HasState` run around them, and read and return JSON's values.
-- **Validate and authorize a write in `RecordSave`, or in `OptionSave` for an option form,** which the container resolves before the controller. A Precognition request ends there, so whatever writes or counts stays out of it.
+- **Validate and authorize a write in `RecordSave`, in `OptionSave` for an option form, or in `ActionRequest` and `BulkActionRequest` for an action,** which the container resolves before the controller. A Precognition request ends there, so whatever writes or counts stays out of it.
 - **Read a submitted form through `SubmittedForm`** in a rule that compares fields. A message may show another field's value only where the user sees that field.
 - **Read a form's texts as they were typed.** `TakesText` trims them, and Laravel's `TrimStrings` skips the routes that take a form, which `HalogenServiceProvider` names. Otherwise `withoutTrim()` would do nothing.
+- **Read a form's fields from `Form::$fields`,** which holds those inside its layouts. Each has its layouts' conditions and abilities already, so a check of a field needs no look at what holds it.
+- **Give each reader a `ShownForm`** from `ResourceAccess::form()`. It leaves out a field or a layout that the user may not see.
+- **Take the page's zone from `Timezone::current()`,** and a message of Halogen's from `Catalog::current()`. The panel leaves the application's own locale as it was once the request ends.
 - **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the definition's name and the wire's property names. `tests/Contract` compares each with its definition.
   - A property that may be absent takes `Absent`. An object whose keys are data is a `Map`.
   - `TAGS` holds the constants that every value writes, such as `component`. `SPREADS` names the properties whose own properties the wire holds in their place, such as a field's `fieldBase`.

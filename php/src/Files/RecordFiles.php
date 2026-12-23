@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Files;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
@@ -101,7 +102,7 @@ final readonly class RecordFiles
     }
 
     /**
-     * @param  Column<Model, mixed>|null  $column
+     * @param  Column<Model|Input, mixed>|null  $column
      * @param  list<string>  $paths
      * @return array<string, string>
      */

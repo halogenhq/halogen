@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\BuiltinComponent;
 use Halogen\Schema\Color;
@@ -21,10 +23,7 @@ use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Schema\FieldSlot;
 use Halogen\Schema\Icon;
-use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
-use Halogen\Support\Name;
-use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -32,9 +31,13 @@ use function Illuminate\Support\enum_value;
 
 abstract class Field
 {
-    use HasRules, HasState;
+    use HasRules, HasState, TakesPlace;
 
-    public private(set) ?string $ability = null;
+    /** @var list<string> What the policy must let a user do before they see the field. */
+    public private(set) array $abilities = [];
+
+    /** @var list<string> What the layouts around it ask for. */
+    private array $layoutAbilities = [];
 
     public private(set) ?string $editableAbility = null;
 
@@ -74,9 +77,9 @@ abstract class Field
 
     private ?string $placeholder = null;
 
-    private ?string $helperText = null;
+    private string|Markdown|null $helperText = null;
 
-    private ?string $hint = null;
+    private string|Markdown|null $hint = null;
 
     private Icon|CustomIcon|null $hintIcon = null;
 
@@ -94,18 +97,9 @@ abstract class Field
 
     private bool $hasRequiredMark = true;
 
-    private bool $isLivelyValidated = false;
+    private ?bool $isLivelyValidated = null;
 
     private bool $hasAutofocus = false;
-
-    /** @var Map<'full'|int>|null */
-    private ?Map $columnSpan = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnStart = null;
-
-    /** @var Map<int>|null */
-    private ?Map $columnOrder = null;
 
     private ?DeriveFrom $deriveFrom = null;
 
@@ -114,7 +108,7 @@ abstract class Field
     /** @var (Closure(): mixed)|null */
     private ?Closure $defaultUsing = null;
 
-    /** @param Column<Model, mixed>|RelatedColumn<*, mixed> $column */
+    /** @param Column<Model|Input, mixed>|RelatedColumn<*, mixed> $column */
     final protected function __construct(public readonly Column|RelatedColumn $column) {}
 
     /** @return list<ValueKind> */
@@ -200,14 +194,14 @@ abstract class Field
         return $this;
     }
 
-    public function helperText(string $text): static
+    public function helperText(string|Markdown $text): static
     {
         $this->helperText = $text;
 
         return $this;
     }
 
-    public function hint(string $hint): static
+    public function hint(string|Markdown $hint): static
     {
         $this->hint = $hint;
 
@@ -319,6 +313,18 @@ abstract class Field
         return $this;
     }
 
+    /**
+     * Read-only for a user whom the policy refuses the change. The label still marks what the column needs.
+     *
+     * @internal
+     */
+    public function lock(): static
+    {
+        $this->isLocked = true;
+
+        return $this;
+    }
+
     public function hiddenOn(Operation ...$operations): static
     {
         $this->hiddenOn = self::add($this->hiddenOn, $operations);
@@ -358,7 +364,7 @@ abstract class Field
 
     public function visibleFor(string $ability): static
     {
-        $this->ability = $ability;
+        $this->abilities[] = $ability;
 
         return $this;
     }
@@ -371,40 +377,10 @@ abstract class Field
         return $this;
     }
 
-    public function columnSpan(int $columns): static
-    {
-        $this->columnSpan = Responsive::counts($columns);
-
-        return $this;
-    }
-
-    public function columnSpanFull(): static
-    {
-        $this->columnSpan = new Map(['default' => 'full']);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $start One column, or one by the container's size, as in `['default' => 1, 'xl' => 2]`. */
-    public function columnStart(int|array $start): static
-    {
-        $this->columnStart = Responsive::counts($start);
-
-        return $this;
-    }
-
-    /** @param int|array<string, int> $order One place, or one by the container's size, as in `['default' => 0, 'xl' => -1]`. */
-    public function columnOrder(int|array $order): static
-    {
-        $this->columnOrder = Responsive::counts($order);
-
-        return $this;
-    }
-
     /**
      * Follows another field's value until the user edits this one.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function deriveFrom(Column $column, Derive $using): static
     {
@@ -416,8 +392,8 @@ abstract class Field
     /**
      * Fills in a template from other fields, as `deriveFromTemplate('{} {}', $user->first_name, $user->last_name)` does.
      *
-     * @param  Column<Model, mixed>  $first
-     * @param  Column<Model, mixed>  ...$others
+     * @param  Column<Model|Input, mixed>  $first
+     * @param  Column<Model|Input, mixed>  ...$others
      */
     public function deriveFromTemplate(string $template, Column $first, Column ...$others): static
     {
@@ -447,7 +423,7 @@ abstract class Field
     /** @internal */
     public function resolvedLabel(): string
     {
-        return $this->label ?? (new Name($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()))->label();
+        return $this->label ?? Words::column($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name());
     }
 
     /**
@@ -524,27 +500,42 @@ abstract class Field
         return $value;
     }
 
-    /** @internal */
-    public function writesOn(Operation $operation): bool
+    /**
+     * @internal
+     *
+     * @return list<string> Those that the policy must all allow before a user sees the field.
+     */
+    public function abilitiesToSee(): array
     {
-        return ! $this->isLocked && $this->isWritableOn($operation);
-    }
-
-    private function isWritableOn(Operation $operation): bool
-    {
-        return ! $this->isDisabled && ! $this->isReadOnly && $this->showsOn($operation) && ! in_array($operation, $this->disabledOn, true);
+        return [...$this->abilities, ...$this->layoutAbilities];
     }
 
     /**
-     * Makes the field read-only for this request's user, whose page still marks what the form asks for.
+     * Shows the field only where the layout around it shows. While the layout is hidden, the field submits nothing.
      *
      * @internal
      */
-    public function lock(): static
+    public function hideWithin(Shown $outer): void
     {
-        $this->isLocked = true;
+        $this->layoutAbilities = $outer->abilities;
+        $this->hiddenOn(...$outer->hiddenOn);
+        if ($outer->visibleWhen !== null) {
+            $this->visibleWhen = $this->visibleWhen?->and($outer->visibleWhen) ?? $outer->visibleWhen;
+        }
+        if ($outer->hiddenWhen !== null) {
+            $this->hiddenWhen = $this->hiddenWhen?->or($outer->hiddenWhen) ?? $outer->hiddenWhen;
+        }
+    }
 
-        return $this;
+    /** @internal */
+    public function writesOn(Operation $operation): bool
+    {
+        return ! $this->isLocked && $this->takesOn($operation);
+    }
+
+    private function takesOn(Operation $operation): bool
+    {
+        return ! $this->isDisabled && ! $this->isReadOnly && $this->showsOn($operation) && ! in_array($operation, $this->disabledOn, true);
     }
 
     /** @internal */
@@ -571,6 +562,19 @@ abstract class Field
 
         return ($this->blank() === null || $this->isWriteOnly()) && ! $this->hasDefault() && $this->requiredWhen === null
             && array_any($operations, fn (Operation $operation): bool => $this->writesOn($operation) && ! $this->requiresOn($operation));
+    }
+
+    /**
+     * Whether a modal may give the action no value of the field.
+     *
+     * @internal
+     */
+    public function mayBeMissing(): bool
+    {
+        $isAsked = $this->requiresOn(Operation::Create) || $this->defaults() !== [] || $this->blank() !== null;
+
+        return ! $isAsked || ! $this->writesOn(Operation::Create) || $this->abilitiesToSee() !== [] || $this->editableAbility !== null
+            || $this->visibleWhen !== null || $this->hiddenWhen !== null || $this->disabledWhen !== null;
     }
 
     /**
@@ -612,7 +616,7 @@ abstract class Field
     {
         $default = $this->defaults();
         $isChosen = $default === [] && $this->requiredWhen === null && $this->needsChoice();
-        $requiredOn = array_values(array_filter([Operation::Create, Operation::Edit], fn (Operation $operation): bool => $this->requiresOn($operation) || $isChosen && $this->isWritableOn($operation)));
+        $requiredOn = array_values(array_filter([Operation::Create, Operation::Edit], fn (Operation $operation): bool => $this->requiresOn($operation) || $isChosen && $this->takesOn($operation)));
         $isRequired = count($requiredOn) === 2;
         $hiddenOn = $this->hiddenOperations();
         $flag = fn (bool $isSet): bool|Absent => $isSet ? true : Absent::Property;
@@ -624,31 +628,33 @@ abstract class Field
             afterLabel: self::slots($this->afterLabel),
             autofocus: $flag($this->hasAutofocus),
             belowContent: self::slots($this->belowContent),
-            columnOrder: $this->columnOrder ?? Absent::Property,
-            columnSpan: $this->columnSpan ?? Absent::Property,
-            columnStart: $this->columnStart ?? Absent::Property,
+            columnOrder: $this->columnOrder,
+            columnSpan: $this->columnSpan,
+            columnStart: $this->columnStart,
             default: $default === [] ? Absent::Property : $this->encode($default[$this->name()]),
             dehydratedWhenHidden: $flag($this->isDehydratedWhenHidden),
             deriveFrom: $this->deriveFrom ?? Absent::Property,
             disabled: $flag($this->isDisabled),
             disabledOn: $this->disabledOn === [] || $this->isDisabled ? Absent::Property : $this->disabledOn,
             disabledWhen: $this->disabledWhen ?? Absent::Property,
-            helperText: $this->helperText ?? Absent::Property,
+            helperText: is_string($this->helperText) ? $this->helperText : Absent::Property,
+            helperTextHtml: $this->helperText instanceof Markdown ? $this->helperText->toHtml() : Absent::Property,
             hiddenLabel: $flag($this->hasHiddenLabel),
             hiddenOn: $hiddenOn === [] ? Absent::Property : $hiddenOn,
             hiddenWhen: $this->hiddenWhen ?? Absent::Property,
-            hint: $this->hint ?? Absent::Property,
+            hint: is_string($this->hint) ? $this->hint : Absent::Property,
+            hintHtml: $this->hint instanceof Markdown ? $this->hint->toHtml() : Absent::Property,
             hintColor: $this->hintColor ?? Absent::Property,
             hintIcon: $this->hintIcon ?? Absent::Property,
             hintIconTooltip: $this->hintIconTooltip ?? Absent::Property,
             inlineLabel: $flag($this->hasInlineLabel),
             live: $this->liveField(),
-            liveValidation: $this->isLivelyValidated ?: Absent::Property,
+            liveValidation: ($this->isLivelyValidated ?? FormDefaults::current()->isLivelyValidated) ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
             readOnly: $flag($this->isReadOnly || $this->isLocked),
             requiredOn: $isRequired || $requiredOn === [] ? Absent::Property : $requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
-            visibleTo: $flag($this->ability !== null),
+            visibleTo: $flag($this->abilities !== []),
             visibleWhen: $this->visibleWhen ?? Absent::Property,
             withoutRequiredMark: $flag(! $this->hasRequiredMark),
         );
@@ -673,7 +679,7 @@ abstract class Field
     /** @internal Whether the form takes the value and no record holds it. */
     public function isInput(): bool
     {
-        return $this->column instanceof Column && $this->column->isInput;
+        return $this->column instanceof Column && ($this->column->isInput || $this->column->isOfAction());
     }
 
     protected function setDefault(mixed $value): static
@@ -702,7 +708,7 @@ abstract class Field
 
     protected function cast(): ?string
     {
-        return ModelCast::of(new ($this->column->model()), $this->column->name());
+        return $this->column instanceof Column ? $this->column->cast() : ModelCast::of(new ($this->column->model()), $this->column->name());
     }
 
     protected function kind(): ?ValueKind

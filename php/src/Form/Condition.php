@@ -55,6 +55,21 @@ final class Condition
         };
     }
 
+    /** @return list<string> The fields that it reads. */
+    public static function fields(Expr $condition): array
+    {
+        return match (true) {
+            $condition instanceof ExprAnd, $condition instanceof ExprOr => array_merge([], ...array_map(self::fields(...), $condition->exprs)),
+            $condition instanceof ExprNot => self::fields($condition->expr),
+            $condition instanceof ExprGt, $condition instanceof ExprGte, $condition instanceof ExprLt, $condition instanceof ExprLte => $condition->than instanceof OperandField
+                ? [$condition->field, $condition->than->field]
+                : [$condition->field],
+            $condition instanceof ExprIsTrue, $condition instanceof ExprEq, $condition instanceof ExprIsIn, $condition instanceof ExprFilled,
+            $condition instanceof ExprContains, $condition instanceof ExprStartsWith, $condition instanceof ExprCountGt => [$condition->field],
+            default => throw new InvalidArgumentException($condition::class.' is no expression of the contract.'),
+        };
+    }
+
     public static function equals(mixed $a, mixed $b): bool
     {
         [$a, $b] = [$a instanceof stdClass ? (array) $a : $a, $b instanceof stdClass ? (array) $b : $b];

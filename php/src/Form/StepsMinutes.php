@@ -14,12 +14,20 @@ trait StepsMinutes
 
     private bool $isNative = false;
 
-    private bool $hasSeconds = true;
+    private ?bool $hasSeconds = null;
 
     /** Lists the minutes in steps from the hour, as 0, 15, 30 and 45 for 15. */
     public function minutesStep(int $minutes): self
     {
         $this->minutesStep = $minutes;
+
+        return $this;
+    }
+
+    /** Shows the seconds, where the panel's form defaults leave them out. */
+    public function seconds(): self
+    {
+        $this->hasSeconds = true;
 
         return $this;
     }
@@ -37,6 +45,11 @@ trait StepsMinutes
         $this->isNative = true;
 
         return $this;
+    }
+
+    private function leavesOutSeconds(): bool
+    {
+        return $this->minutesStep !== null || ! ($this->hasSeconds ?? FormDefaults::current()->hasSeconds);
     }
 
     private function stepRefusal(CarbonInterface $time): ?string

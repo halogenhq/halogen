@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Table;
 
 use BackedEnum;
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
@@ -43,7 +46,7 @@ final class IconColumn extends Column
     private bool $isIconOnly = false;
 
     /**
-     * Shows the icon that `icons()` gives a value.
+     * Shows the icon that `icons()` gives a value, or that the value names, as `graduation-cap` does.
      *
      * @param  ModelColumn<Model, string|int|bool|BackedEnum>  $column
      */
@@ -60,6 +63,19 @@ final class IconColumn extends Column
     public static function boolean(ModelColumn $column): self
     {
         $icon = new self($column);
+        $icon->isBoolean = true;
+
+        return $icon;
+    }
+
+    /**
+     * Shows whether the relation relates any record.
+     *
+     * @param  Relation<*>  $relation
+     */
+    public static function exists(Relation $relation): self
+    {
+        $icon = new self(new Aggregate(AggregateFunction::Exists, $relation));
         $icon->isBoolean = true;
 
         return $icon;
@@ -123,6 +139,12 @@ final class IconColumn extends Column
         $this->isIconOnly = true;
 
         return $this;
+    }
+
+    /** @internal Whether the record's value is the name of its icon. */
+    public function namesIcon(): bool
+    {
+        return ! $this->isBoolean && $this->icons === [];
     }
 
     public function accepts(): array
