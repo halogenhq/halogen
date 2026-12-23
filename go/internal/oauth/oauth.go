@@ -54,8 +54,13 @@ type Server struct {
 func New(declared *ai.OAuthServer) *Server {
 	settings := declared.BindOAuthServer()
 
-	return &Server{store: store{settings.TablePrefix}, Registration: settings.Registration}
+	return &Server{store: store{prefix: settings.TablePrefix}, Registration: settings.Registration}
 }
+
+// Among sets how the server tells the rows of another panel, which may keep
+// them in the same tables: by whether elsewhere holds for the URL of the
+// server that a consent, a code or a token is for.
+func (s *Server) Among(elsewhere func(resource string) bool) { s.store.elsewhere = elsewhere }
 
 // HashOf returns the SHA-256 of secret, in lowercase hex.
 func HashOf(secret string) string {
@@ -365,6 +370,8 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, invalidGrant("the refresh token is invalid")
 	case token.Client != client.ID:
 		return nil, invalidGrant("the refresh token was issued to another client")
+	case s.store.isElsewhere(token.Resource):
+		return nil, invalidGrant("the refresh token was issued by another panel")
 	case token.RevokedAt != nil:
 		return nil, s.replayed(ctx, token)
 	case !token.isRefreshable(now(ctx)):
@@ -439,6 +446,12 @@ func (s *Server) IssueFor(ctx context.Context, user string, client *Client, gran
 	if earlier == nil || earlier.Issuer != nil {
 		if err := s.store.saveConsent(ctx, user, client.ID, resource, grant, &issuer); err != nil {
 			return nil, err
+		}
+		// As when the user limits the client further themselves.
+		if earlier != nil && !earlier.Scopes.V.IsWithin(grant) {
+			if err := s.store.revokeTokens(ctx, user, client.ID); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		// The tenants that the user limited the client to hold, whoever grants it access.

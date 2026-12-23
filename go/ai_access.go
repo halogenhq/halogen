@@ -623,6 +623,7 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 	if p.ai.oauth == nil {
 		return nil
 	}
+	p.ai.oauth.Among(p.isServedElsewhere)
 	provider, err := oauth.ReadIdentityProvider(app.Env())
 	if err != nil {
 		return fmt.Errorf("halogen: the %s panel's OAuth server: %w", p.id, err)
