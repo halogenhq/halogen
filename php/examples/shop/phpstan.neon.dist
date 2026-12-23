@@ -8,7 +8,8 @@ parameters:
     configDirectories:
         - docs/app/Integrations/Assistant/config
         - docs/maintenance-banner/config
-        - docs/plugins/config
+        - config
+        - docs/app/Plugins/Services/config
     paths:
         - app
         - database

@@ -33,7 +33,7 @@ It skips a component without a schema file.
 :::
 
 :::php
-If the plugin has components of its own, pass the directory of these files too, such as `resource_path('js/halogen')`. The test fails if a component has no file there.
+The second value is the directory of these files. Leave it out if the plugin has no components of its own. The test fails if a component has no file there.
 :::
 
 ## Testing a plugin
@@ -142,20 +142,20 @@ For a [theme](../customization/themes.md#testing-the-theme), use :rust[`assert_t
 
 ### Replacing a service
 
-Some plugins bring a service that Halogen calls. Each has a fake, which you add to the panel of your test. :go[For a panel that needs no real screen, use `NewFixtureRenderer`.]
+Some plugins bring a service that Halogen calls. Each has a fake, :rust[which you add to the panel of your test]:go[which you add to the panel of your test]:php[which takes the place of the real one in your test]. :go[For a panel that needs no real screen, use `NewFixtureRenderer`.]
 
-**A search of your own.** Create it with an ID and a label, as in :rust[`FakeGlobalSearchProvider::new("help", "Help")`]:go[`NewFakeGlobalSearchProvider[models.User]("help", "Help")`]. Then:
+**A search of your own.** Create it with an ID and a label, as in :rust[`FakeGlobalSearchProvider::new("help", "Help")`]:go[`NewFakeGlobalSearchProvider[models.User]("help", "Help")`]:php[`FakeGlobalSearchProvider::make('help', 'Help')`]. Then:
 
-- Add what every search finds with :rust[`result`]:go[`Result`], which takes a title and an address.
-- Search the panel, and check the titles with :rust[`assert_global_search_provider_results`]:go[`AssertGlobalSearchProviderResults`].
-- Check what was searched with :rust[`assert_searched`]:go[`AssertSearched`] or :rust[`assert_nothing_searched`]:go[`AssertNothingSearched`]. To read every search, use :rust[`searches`]:go[`Searches`].
+- Add what every search finds with :rust[`result`]:go[`Result`]:php[`result`], which takes a title and an address.:php[ Give the fake to Laravel with `$this->swap(HelpCenter::class, $help)`, where `HelpCenter` is the class that your panel names.]
+- Search the panel:php[ with `$this->panel()->globalSearch('refund')`], and check the titles with :rust[`assert_global_search_provider_results`]:go[`AssertGlobalSearchProviderResults`]:php[`assertGlobalSearchProviderResults`].
+- Check what was searched with :rust[`assert_searched`]:go[`AssertSearched`]:php[`assertSearched`] or :rust[`assert_nothing_searched`]:go[`AssertNothingSearched`]:php[`assertNothingSearched`]. To read every search, use :rust[`searches`]:go[`Searches`]:php[`searches`].
 
-**The store of translated values.** Create :rust[`FakeTranslations::new()`]:go[`NewFakeTranslations()`] and name the translated columns with :rust[`translates`]:go[`Translates`]. If a value is missing in one language, :rust[`fallback`]:go[`Fallback`] names the language to show instead.
+**The store of translated values.** Create :rust[`FakeTranslations::new()`]:go[`NewFakeTranslations()`]:php[`FakeTranslations::make()`] and name the translated columns with :rust[`translates`]:go[`Translates`]:php[`translates`]. If a value is missing in one language, :rust[`fallback`]:go[`Fallback`]:php[`fallback`] names the language to show instead.:php[ Give it to Laravel in the same way, in place of the class that you passed to `translationDriver`. Cast each column to an `array` on the model.]
 
-**The company login of an AI client.** :rust[This one needs the `testing` feature. ]Create :rust[`FakeIdentityProvider::new`]:go[`NewFakeIdentityProvider`] with the address of the company login and the ID of its key. Then:
+**The company login of an AI client.** :rust[This one needs the `testing` feature. ]Create :rust[`FakeIdentityProvider::new`]:go[`NewFakeIdentityProvider`]:php[`FakeIdentityProvider::make`] with the address of the company login and the ID of its key. Then:
 
-1. Fake Laravel's HTTP client, and answer the address of the company's keys with :rust[`jwk_set`]:go[`JWKSet`].
-2. Sign the user's details with :rust[`id_jag`]:go[`IDJAG`], and send the result to the panel as the client would.
+1. :rust[Fake Laravel's HTTP client, and answer the address of the company's keys with `jwk_set`.]:go[Fake Laravel's HTTP client, and answer the address of the company's keys with `JWKSet`.]:php[Call `publishKeys` with the address of the company's keys. Laravel's HTTP client then answers it with the fake's own keys, which `jwkSet` returns.]
+2. Sign the user's details with :rust[`id_jag`]:go[`IDJAG`]:php[`idJag`], and send the result to the panel as the client would.
 
 ## Testing the MCP server [#mcp]
 

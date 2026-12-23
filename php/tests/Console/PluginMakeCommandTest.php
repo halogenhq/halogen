@@ -55,7 +55,7 @@ it('writes the repository of a plugin', function () {
     $root = base_path('packages/acme-halogen-redirects');
     $composer = File::json("{$root}/composer.json");
     expect(filesUnder('packages/acme-halogen-redirects'))->toBe([
-        '.gitattributes', '.github/dependabot.yml', '.github/workflows/php.yml', '.github/workflows/release.yml', '.github/workflows/ui.yml', '.github/workflows/zizmor.yml', '.gitignore',
+        '.gitattributes', '.github/dependabot.yml', '.github/workflows/compatibility.yml', '.github/workflows/php.yml', '.github/workflows/release.yml', '.github/workflows/ui.yml', '.github/workflows/zizmor.yml', '.gitignore',
         'CHANGELOG.md', 'LICENSE', 'README.md', 'composer.json',
         'php/README.md', 'php/config/acme-halogen-redirects.php', 'php/database/migrations/2026_12_23_100000_create_redirects_table.php', 'php/dist/redirects-notice.js', 'php/dist/redirects.js',
         'php/phpstan.neon.dist', 'php/phpunit.xml.dist', 'php/resources/js/halogen/redirects-notice.schema.json', 'php/src/Redirects.php', 'php/src/RedirectsServiceProvider.php',
@@ -72,6 +72,7 @@ it('writes the repository of a plugin', function () {
         // The browser gets the same files from each language's package.
         ->and(File::hash("{$root}/php/dist/redirects-notice.js"))->toBe(File::hash("{$root}/ui/src/redirects-notice.js"))
         ->and(File::get("{$root}/php/src/RedirectsServiceProvider.php"))->toContain('loadMigrationsFrom')
+        ->and(File::get("{$root}/.github/workflows/compatibility.yml"))->toContain('checks the plugin as')->toEndWith("      language: php\n      package: acme/halogen-redirects\n      plugin: Acme\Redirects\Redirects::make\n")
         ->and(File::json("{$root}/ui/package.json")['scripts'] ?? [])->toHaveKey('copy:php', 'rm -rf ../php/dist ../php/resources/js && cp -R src ../php/dist && cp -R resources/js ../php/resources/js');
     foreach (File::allFiles($root, hidden: true) as $file) {
         // GitHub's own expressions have a dollar sign.
@@ -88,6 +89,7 @@ it('pins the commit of a checkout, in the package and in its workflow', function
     expect(File::json("{$root}/composer.json"))->toMatchArray(['name' => 'halogen/tags', 'repositories' => [['type' => 'path', 'url' => '.halogen/php', 'options' => ['reference' => 'none', 'versions' => ['halogen/halogen' => 'dev-main']]]]])
         ->and(substr_count(File::get("{$root}/.github/workflows/php.yml"), 'ref: '.str_repeat('a', 40)))->toBe(2)
         ->and(File::get("{$root}/ui/vite.config.ts"))->not->toContain('{{')
+        ->and(File::get("{$root}/.github/workflows/compatibility.yml"))->toEndWith("      plugin: Halogen\Tags\Tags::make\n      renderers: plain\n")
         ->and(File::exists("{$root}/php/resources/js/halogen/.gitkeep"))->toBeTrue()
         ->and(File::exists("{$root}/php/database"))->toBeFalse();
 });

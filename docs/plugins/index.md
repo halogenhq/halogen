@@ -91,7 +91,7 @@ The plugin brings its own JavaScript and CSS, so there is nothing to build. :rus
 
 There are two places for settings, and the plugin decides which one a setting belongs to.
 
-Settings about one panel are methods of the plugin. :rust[Create the plugin yourself and add it with `plugin_with`.]:go[Call them before you pass the plugin to `Plugins`.]:php[Call them as you add the plugin.] :rust[Here, the count is above the links of the sidebar and not below them:]:go[Here, the count is above the links of the sidebar and not below them:]:php[Here, the count takes one column of the dashboard and not its whole width:]
+Settings about one panel are methods of the plugin. :rust[Create the plugin yourself and add it with `plugin_with`.]:go[Call them before you pass the plugin to `Plugins`.]:php[Call them as you add the plugin.] Here, the count is above the links of the sidebar and not below them:
 
 ::include[../../rust/examples/shop/docs/extending/src/plugins.rs#extending/plugins/install-2]{meta='title="src/admin/mod.rs"'}
 
@@ -117,7 +117,7 @@ You may also change such a setting in your code. Edit the plugin's configuration
 
 A plugin with pages often lets you choose where they appear in the sidebar. By convention, :rust[`navigation_group`]:go[`NavigationGroup`]:php[`navigationGroup`] puts them in a [group](../panels/navigation.md#declare-navigation-groups), and :rust[`cluster`]:go[`Cluster`]:php[`cluster`] puts them in a [cluster](../panels/navigation.md#clusters).
 
-You may also [change the texts](../panels/languages.md#translate-a-plugins-catalog) that a plugin shows, :rust[or [hide one of its widgets](build-a-plugin.md#adding-a-widget) from a dashboard]:go[or [hide one of its widgets](build-a-plugin.md#adding-a-widget) from a dashboard]:php[or hide one of its widgets by returning its class from the `withoutPanelWidgets` method of your dashboard].
+You may also [change the texts](../panels/languages.md#translate-a-plugins-catalog) that a plugin shows, or [hide one of its widgets](build-a-plugin.md#adding-a-widget) from a dashboard.
 
 ## Finding problems
 
@@ -183,7 +183,7 @@ A plugin that Composer installs from a directory has no published version, so th
 To see which plugins your panels use, with their versions, run `php artisan halogen:doctor`.
 :::
 
-After you install a plugin, log in as users with different roles. Check that each one sees only what they should. With Stock alerts, an admin sees the number of products:rust[ and may download the list]:go[ and may download the list]. The rest of the team sees no number:rust[, and gets a `403` at the address of the download]:go[, and gets a `403` at the address of the download].
+After you install a plugin, log in as users with different roles. Check that each one sees only what they should. With Stock alerts, an admin sees the number of products and may download the list. The rest of the team sees no number, and gets a `403` at the address of the download.
 
 ## Available methods
 
