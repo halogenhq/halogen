@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Policies;
 
 use App\Enums\Role;
+use App\Models\Meetup;
 use App\Models\User;
 use App\Models\Venue;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 
 final class VenuePolicy
 {
@@ -39,6 +41,12 @@ final class VenuePolicy
     public function viewDetails(User $user): bool
     {
         return $user->role === Role::Admin || $user->role === Role::Moderator;
+    }
+
+    /** The meetup that they plan there is the organiser's to create. */
+    public function scheduleMeetup(User $user, Venue $venue): Response
+    {
+        return Gate::forUser($user)->inspect('create', Meetup::class);
     }
 
     private function books(User $user): Response

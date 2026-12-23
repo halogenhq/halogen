@@ -46,6 +46,12 @@ final class AdminPolicy
         return $user->role === Role::Admin || $user->role === Role::Viewer;
     }
 
+    /** The house style, which writers and their editors follow. */
+    public function viewStyleGuide(User $user): bool
+    {
+        return $user->role === Role::Editor || $user->role === Role::Author || $user->role === Role::Contributor;
+    }
+
     public function viewSettings(User $user): Response
     {
         return $user->role->canEdit() || $user->role === Role::Viewer || $user->role === Role::Author

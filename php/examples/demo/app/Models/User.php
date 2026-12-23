@@ -180,6 +180,8 @@ final class User extends Authenticatable implements HasDefaultTenant, HasImperso
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            // The activity log masks what a model encrypts.
+            'api_token' => 'encrypted',
             'role' => Role::class,
         ];
     }

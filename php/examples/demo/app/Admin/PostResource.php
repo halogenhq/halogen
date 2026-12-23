@@ -519,6 +519,8 @@ class PostResource extends Resource
             ])
             // A board member reads the list, and nothing on it writes.
             ->readOnlyFor('readOnly')
+            // "Copy category to selected" reads the selection from a row, for whom no bulk action takes.
+            ->selectable()
             ->filtersFormWidth(Width::FourXl)
             ->recordActions([
                 Publish::class,

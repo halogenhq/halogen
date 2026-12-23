@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\ChangeRole;
+use App\Admin\Actions\DownloadFeeStatement;
 use App\Admin\Actions\RegenerateApiToken;
 use App\Admin\Actions\ResetMultiFactorAuthentication;
 use App\Admin\Pages\ContactDetailsPage;
@@ -204,6 +205,19 @@ final class StaffResource extends Resource
             TextColumn::make($user->name)->sortable()->searchable(),
             TextColumn::make($user->email)->sortable()->searchable()->toggleable(),
             TextColumn::make($user->role)->badge()->labels(Role::options()),
+            TextColumn::count($user->posts)->label(__('Posts'))->numeric(0)->sortable(),
+            TextColumn::sum($user->posts->fee)
+                ->label(__('Fees'))
+                ->money('VND')
+                ->headerTooltip(__('What the magazine paid for their posts'))
+                ->visibleFor('viewFees'),
+            TextColumn::avg($user->posts->reading_time)
+                ->label(__('Average reading time'))
+                ->wrapHeader()
+                ->numeric(1)
+                ->suffix(' '.__('min'))
+                ->tooltip(__('Counted from the content of their posts'))
+                ->toggleable(),
         ])->filters([
             TernaryFilter::nullable($user->email_verified_at)->name('verified')->label(__('Email verified')),
             SelectFilter::query('time_zone')
@@ -219,7 +233,7 @@ final class StaffResource extends Resource
                 ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
-        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])]);
+        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, DownloadFeeStatement::class, ResetMultiFactorAuthentication::class, ImpersonateAction::make(), DeleteAction::make()])]);
     }
 
     /** What a colleague changed, as the editor-in-chief reads it before their review. */
@@ -246,6 +260,7 @@ final class StaffResource extends Resource
                     TextColumn::make($user->name)->searchable(),
                     TextColumn::make($user->role)->badge()->labels(Role::options()),
                     TextColumn::count($user->postsThisQuarter)->label(__('Posts this quarter'))->numeric(0),
+                    TextColumn::sum($user->postsThisQuarter->fee)->label(__('Fees this quarter'))->money('VND')->visibleFor('viewFees'),
                 ])->defaultSortBy([Sort::count($user->postsThisQuarter)])->emptyStateHeading(__('No posts this quarter yet')))
                 ->queryUsing(fn (Builder $query) => $query->has('postsThisQuarter')),
         ];

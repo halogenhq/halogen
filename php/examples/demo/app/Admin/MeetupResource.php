@@ -8,6 +8,7 @@ use App\Admin\Actions\AddSpeakers;
 use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
+use App\Admin\Actions\UploadSlides;
 use App\Admin\Components\MapPicker;
 use App\Admin\Filters\Near;
 use App\Admin\Items\Speaker;
@@ -63,6 +64,7 @@ use Halogen\Schema\Color;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
+use Halogen\Schema\IconSize;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
@@ -345,6 +347,19 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                 ->cardMeta(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
             TextColumn::make($meetup->languages)->languageName()->list()->limitList(2)->toggleableHiddenByDefault(),
+            IconColumn::exists($meetup->agendaItems)->label(__('Agenda')),
+            IconColumn::make($meetup->audiences)
+                ->icons([
+                    Audience::Beginners->value => Icon::Sprout,
+                    Audience::Experts->value => Icon::Award,
+                    Audience::Students->value => Icon::GraduationCap,
+                    Audience::Teams->value => Icon::Users,
+                ])
+                ->labels(Audience::options())
+                ->size(IconSize::Sm)
+                ->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->hashtags)->bulleted()->limitList(2)->expandableLimitedList()->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->keywords)->separator(',')->badge()->toggleableHiddenByDefault(),
         ])
             ->filters([
                 QueryFilter::make('upcoming')->label(__('Upcoming'))->toggle()->default()->queryUsing(fn (Builder $query) => $query->where('starts_at', '>=', now())),
@@ -371,7 +386,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])
-            ->recordActions([AddSpeakers::class, ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])])
+            ->recordActions([AddSpeakers::class, UploadSlides::class, ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])])
             ->toolbarActions([AddSpeakersToSelected::class, DeleteBulkAction::make()]);
     }
 

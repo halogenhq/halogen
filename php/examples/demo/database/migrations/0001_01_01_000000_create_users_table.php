@@ -22,7 +22,7 @@ return new class extends Migration
             // A writer reads the portal in Vietnamese, or in what they chose there.
             $table->string('portal_locale', 5)->nullable();
             $table->string('timezone')->nullable();
-            $table->string('api_token')->nullable();
+            $table->text('api_token')->nullable();
             $table->text('app_authentication_secret')->nullable();
             $table->unsignedBigInteger('app_authentication_last_step')->nullable();
             $table->text('app_authentication_recovery_codes')->nullable();
