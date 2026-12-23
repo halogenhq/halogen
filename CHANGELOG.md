@@ -4,6 +4,10 @@ All notable changes to `halogen-health` are documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/health` brings the Health page, **Run checks** and the home dashboard's card to Halogen for Laravel PHP, over spatie/laravel-health. The application's gate says who sees the checks and who runs them.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
