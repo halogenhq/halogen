@@ -7,6 +7,8 @@ namespace App\Providers;
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\CategoryResource;
 use App\Admin\CommentResource;
+use App\Admin\Dashboards\AdminDashboard;
+use App\Admin\Dashboards\AudienceDashboard;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
 use App\Admin\MeetupResource;
@@ -56,7 +58,8 @@ final class AdminPanelProvider extends PanelProvider
                 IssueResource::class,
                 StaffResource::class,
             ])
-            ->pages([SettingsPage::class])
+            ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
+            ->databaseNotifications()
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
                 NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
@@ -82,7 +85,7 @@ final class AdminPanelProvider extends PanelProvider
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
             ->assetModules([
-                AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry']),
+                AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
             ]);
     }
 }

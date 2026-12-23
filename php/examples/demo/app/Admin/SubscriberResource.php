@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Widgets\AudienceGrowth;
+use App\Admin\Widgets\SubscribersByStatus;
 use App\Enums\SubscriberStatus;
 use App\Models\Subscriber;
+use Halogen\Action\Page;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -105,6 +108,11 @@ final class SubscriberResource extends Resource
             SelectFilter::enum($subscriber->status)->default(SubscriberStatus::Subscribed)->alwaysVisible(),
             TernaryFilter::nullable($subscriber->confirmed_at)->label(__('Confirmed'))->default(true),
         ]);
+    }
+
+    public function headerWidgets(): array
+    {
+        return [AudienceGrowth::make()->on(Page::Index), SubscribersByStatus::make()->on(Page::Index)];
     }
 
     /** @return list<string> */

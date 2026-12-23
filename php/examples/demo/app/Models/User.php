@@ -7,6 +7,7 @@ namespace App\Models;
 use App\Enums\Role;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -21,9 +22,14 @@ use Illuminate\Support\Collection;
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasTenants
+final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants
 {
     use Notifiable;
+
+    public function preferredLocale(): string
+    {
+        return $this->locale;
+    }
 
     public function isAdmin(): bool
     {

@@ -6,7 +6,9 @@ namespace App\Providers;
 
 use App\Models\Meetup;
 use App\Models\Post;
+use App\Models\User;
 use App\Policies\AdminPolicy;
+use App\Policies\CategoryPolicy;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -15,8 +17,9 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        Relation::enforceMorphMap(['post' => Post::class, 'meetup' => Meetup::class]);
+        Relation::enforceMorphMap(['post' => Post::class, 'meetup' => Meetup::class, 'user' => User::class]);
         Gate::define('view-panel', [AdminPolicy::class, 'viewPanel']);
+        Gate::define('view-sections', [CategoryPolicy::class, 'viewAny']);
         Gate::define('view-analytics', [AdminPolicy::class, 'viewAnalytics']);
         Gate::define('view-settings', [AdminPolicy::class, 'viewSettings']);
         Gate::define('update-settings', [AdminPolicy::class, 'updateSettings']);
