@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::PanelId;
-use crate::activity_log::page::{ActivityRow, ActivitySource, table};
+use crate::activity_log::page::{ActivityRow, ActivitySource, TenantMembers, table};
 use crate::icon_nodes;
 use crate::resource::TableQuery;
 use crate::schema::{self, PageComponent, Version};
@@ -24,14 +24,16 @@ pub(crate) async fn index<U: PanelUser, I: PanelId>(
         .ok_or_else(|| laravel::abort(404))?;
     let ability = log.page.as_ref().ok_or_else(|| laravel::abort(404))?;
     ability.check(&user).await?.authorize()?;
-    let table = table(&panel, &*log.store, &user).await?;
+    let query_string = request.uri().query().unwrap_or_default().to_owned();
+    let members = TenantMembers::new(request);
+    let table = table(&panel, &*log.store, &members, &user).await?;
     let schema_table = table.to_schema();
-    let query_string = request.uri().query().unwrap_or_default();
-    let query = TableQuery::parse(query_string).apply_defaults(&schema_table, query_string);
+    let query = TableQuery::parse(&query_string).apply_defaults(&schema_table, &query_string);
     let asked = SourceQuery::new(&table, ActivityRow::KEY, &query);
     let source = ActivitySource {
         panel: panel.erased(),
         store: log.store.clone(),
+        members,
     };
     let page = source.records(&asked, &user).await?;
     let full = page.rows.len() as u64 >= asked.per_page;
