@@ -15,5 +15,20 @@ final class ViewsProduct
     {
         return $user->isAdmin() || $product->status !== ProductStatus::Archived;
     }
+
+    public function viewActivity(User $user, Product $product): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function restore(User $user, Product $product): bool
+    {
+        return $user->isAdmin();
+    }
+
+    public function forceDelete(User $user, Product $product): bool
+    {
+        return false;
+    }
     // #endregion users-and-access/policies/records
 }

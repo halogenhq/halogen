@@ -149,7 +149,9 @@ A cell saves without opening the form, so test who may change it. In Shop, staff
 
 ::include[../../go/examples/shop/docs/tables/editable-cells/tests/products_test.go#tables/editable-cells/5]{meta='title="tests/products_test.go"'}
 
-If the cell sends the version of its record, pass it with :rust[`versions`]:go[the last argument, which `TableRecordVersion` reads from the list]. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`] with the keys in their order.
+::include[../../php/examples/shop/tests/Samples/FeatureAProductTest.php#tables/editable-cells/5]{meta='title="tests/Feature/FeatureAProductTest.php"'}
+
+If the cell sends the version of its record, pass it :rust[with `versions`]:go[with the last argument, which `TableRecordVersion` reads from the list]:php[as the last argument]. To test [reordering](../tables/reordering.md), call :rust[`reorder`]:go[`Reorder`]:php[`reorder`] with the keys in their order.
 
 ### Testing rows from another source
 
@@ -158,6 +160,8 @@ If your table reads its rows from [another source](../tables/custom-data.md), th
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/tables.rs#test-and-deploy/test-resources/tables-3]{meta='title="tests/late_parcels.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-resources/tables/tests/shipping_rates_test.go#test-and-deploy/test-resources/tables-3]{meta='title="tests/shipping_rates_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/ShippingRatesTest.php#test-and-deploy/test-resources/tables-3]{meta='title="tests/Feature/ShippingRatesTest.php"'}
 
 ## Testing a form [#forms]
 

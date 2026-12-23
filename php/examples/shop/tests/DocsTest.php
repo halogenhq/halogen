@@ -30,6 +30,7 @@ use Docs\Resources;
 use Docs\Stores\PhotoResource;
 use Docs\Stores\ProductPhotoPolicy;
 use Docs\Subcategories;
+use Docs\Tables;
 use Docs\Tenancy;
 use Docs\Trash;
 use Docs\Users\Development\AppServiceProvider;
@@ -105,6 +106,14 @@ $classes = [
     Pages\Version\OrderResource::class,
     Resources\CustomerResource::class,
     PhotoResource::class,
+    Tables\Board\OrderResource::class,
+    Tables\Calendar\ProductResource::class,
+    Tables\ClientSide\CategoryResource::class,
+    Tables\Editable\ProductResource::class,
+    Tables\EmptyList\ProductResource::class,
+    Tables\Reordering\CategoryResource::class,
+    Tables\Reordering\HookedCategoryResource::class,
+    Tables\Tabs\OrderResource::class,
 ];
 
 it('declares what a panel can serve', function (string $class) {

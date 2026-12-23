@@ -189,6 +189,15 @@ describe('the order', function () {
     });
 });
 
+it('orders no board that leaves out some of the cases', function () {
+    $repair = new Columns(Repair::class);
+    $problems = fn (Board $board): array => Table::make([])->withoutPagination()->defaultSort($repair->position)->reorderable($repair->position)->board($board)->problems();
+
+    expect($problems(Board::enum($repair->stage)))->toBe([])
+        ->and($problems(Board::enum($repair->stage)->only(...Stage::cases())))->toBe([])
+        ->and($problems(Board::enum($repair->stage)->only(Stage::Waiting)))->toBe(['reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().']);
+});
+
 it('names what a layout or a cell can not write', function () {
     expect(tableProblems(fn (Columns $repair): Table => Table::make([
         TextInputColumn::make($repair->notes),
