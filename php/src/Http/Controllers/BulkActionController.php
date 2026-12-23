@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\ActionResult;
 use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionAnswer;
@@ -40,6 +41,7 @@ final readonly class BulkActionController
         private ActionAnswer $answer,
         private ActionForm $form,
         private ListTables $tables,
+        private PasswordConfirmation $confirmation,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -48,6 +50,7 @@ final readonly class BulkActionController
     public function __invoke(Request $request, BulkActionRequest $asked): Response
     {
         $bound = $asked->action;
+        $this->confirmation->checkAction($request, $bound);
         $keys = $this->selected($request);
         if ($keys === null) {
             return $this->refused('bulk_actions.stale_list');

@@ -121,7 +121,7 @@ it('keeps a colleague who still writes', function () {
 it('lets no member in before they verify their address', function () {
     actingAs(User::query()->where('email', 'invited@example.com')->firstOrFail());
 
-    get('/admin/forge')->assertForbidden();
+    get('/admin/forge')->assertRedirect('/admin/verify-email');
 });
 
 it('keeps a meetup on Hanoi time, and its stream key out of the page and the database', function () {

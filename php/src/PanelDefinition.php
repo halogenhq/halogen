@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Accounts\AccountSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
@@ -32,6 +33,7 @@ final readonly class PanelDefinition
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
      * @param  string  $filesDisk  Where an upload waits for its save.
+     * @param  int  $exportsRetention  In days.
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
@@ -52,12 +54,14 @@ final readonly class PanelDefinition
         public array $assetModules,
         public array $shell,
         public string $filesDisk,
+        public int $exportsRetention,
         public ?string $locale,
         public ?Closure $localeUsing,
         public array $translations,
         public ?string $timezone,
         public ?Closure $timezoneUsing,
         public ?FormDefaults $formDefaults,
+        public AccountSettings $accounts,
         public NotificationSettings $notifications,
         public array $widgets,
     ) {}
@@ -65,5 +69,11 @@ final readonly class PanelDefinition
     public function url(string $path = ''): string
     {
         return url(trim("{$this->path}/{$path}", '/'));
+    }
+
+    /** Where a guest logs in. A panel without a login page leaves it to the application's, which the panel's own URL leads to. */
+    public function loginUrl(): string
+    {
+        return $this->url($this->accounts->login === null ? '' : 'login');
     }
 }

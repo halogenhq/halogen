@@ -2,16 +2,25 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use Halogen\Accounts\Registration;
 use Halogen\Cluster;
+use Halogen\FormPage;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
+use Halogen\PanelProvider;
 use Halogen\Panels;
 use Halogen\Schema\Icon;
 use Halogen\Tests\Console\ScratchTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+
+use function Pest\Laravel\assertAuthenticatedAs;
+use function Pest\Laravel\patchJson;
+use function Pest\Laravel\postJson;
 
 uses(ScratchTestCase::class);
 
@@ -76,4 +85,41 @@ it('writes a cluster', function () {
 
     $cluster = new (ScratchTestCase::written('App\Admin\Clusters\WebsiteCluster', Cluster::class));
     expect([$cluster->slug(), $cluster->title(), $cluster->navigationIcon()])->toBe(['website', 'Website', Icon::LayoutGrid]);
+});
+
+it('writes the profile and the registration, which the panel serves', function () {
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Profile', '--profile' => true])->expectsOutputToContain('Call profile(ProfilePage::class)')->assertSuccessful();
+    ScratchTestCase::command('make:halogen-page', ['name' => 'SignUp', '--registration' => true])->expectsOutputToContain('Call registration(SignUpPage::class)')->assertSuccessful();
+    /** @var class-string<FormPage<*>> $profile */
+    $profile = ScratchTestCase::written('App\Admin\Pages\ProfilePage', FormPage::class);
+    /** @var class-string<Registration<*>> $registration */
+    $registration = ScratchTestCase::written('App\Admin\Pages\SignUpPage', Registration::class);
+    Gate::define('open-admin', fn (): bool => true);
+    app()->register(new class(app(), $profile, $registration) extends PanelProvider
+    {
+        /**
+         * @param  class-string<FormPage<*>>  $profile
+         * @param  class-string<Registration<*>>  $registration
+         */
+        public function __construct(Application $app, private readonly string $profile, private readonly string $registration)
+        {
+            parent::__construct($app);
+        }
+
+        public function panel(): Panel
+        {
+            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->profile($this->profile)->registration($this->registration);
+        }
+    });
+    ScratchTestCase::assertPanelBoots();
+
+    $account = ['name' => 'Ada', 'email' => 'ada@example.com', 'password' => 'correct horse battery', 'password_confirmation' => 'correct horse battery'];
+    postJson('/admin/register', $account)->assertRedirect();
+    $user = User::query()->sole();
+    assertAuthenticatedAs($user);
+    // As the next request would find it.
+    app()->forgetScopedInstances();
+    patchJson('/admin/profile', ['name' => 'Ada L.', 'email' => 'new@example.com'])->assertJsonValidationErrors('current_password');
+    patchJson('/admin/profile', ['name' => 'Ada L.', 'email' => 'new@example.com', 'current_password' => 'correct horse battery'])->assertRedirect();
+    expect($user->refresh()->only('name', 'email'))->toBe(['name' => 'Ada L.', 'email' => 'new@example.com']);
 });

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Accounts\AccountProblems;
+use Halogen\Accounts\AccountResource;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\UserMenuPage;
@@ -12,6 +14,7 @@ use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Transfers\TransferProblems;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -26,7 +29,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['database-notifications', 'lang', 'login', 'logout', 'uploads', 'user-menu'];
+    private const array RESERVED = ['confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -41,11 +44,12 @@ final class PanelResources
         Container $container,
         Declarations $declarations,
         Catalogs $catalogs,
+        TransferProblems $transfers,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk);
         }
     }
 
@@ -61,7 +65,7 @@ final class PanelResources
             $resources[$class] = $resource;
         }
         $hasHome = false;
-        foreach ($panel->pages as $class) {
+        foreach (array_filter([...$panel->pages, $panel->accounts->profile]) as $class) {
             /** @var PanelPage $page */
             $page = $container->make($class);
             $isHome = $page instanceof Dashboard && $page->isHome();

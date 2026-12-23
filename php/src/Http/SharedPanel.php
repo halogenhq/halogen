@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Accounts\EmailVerification;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -35,6 +36,7 @@ use Inertia\Inertia;
 use Inertia\OnceProp;
 use Inertia\ProvidesInertiaProperties;
 use Inertia\RenderContext;
+use LogicException;
 
 /**
  * The props of every page.
@@ -52,6 +54,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private AssetModules $modules,
         private CurrentTenant $tenant,
         private Membership $membership,
+        private EmailVerification $verification,
         private UserNotifications $notifications,
     ) {}
 
@@ -86,7 +89,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
-            loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
+            loginUrl: $user === null ? $this->panel->loginUrl() : Absent::Property,
             databaseNotifications: $isMember && $settings->isStored ? $settings->toSchema($this->panel->shell) : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
@@ -168,7 +171,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
     private function isMember(?Authenticatable $user): bool
     {
-        return $this->access->admits($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+        return $this->access->admits($user) && ! $this->verification->holds($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     private static function kept(string $name, Closure $of): OnceProp
@@ -196,11 +199,17 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         $id = RecordKey::of($user->getAuthIdentifier());
         $attribute = fn (string $name): ?string => $user instanceof Model && is_string($value = $user->getAttribute($name)) ? $value : null;
 
+        $accounts = $this->panel->accounts;
+        $avatar = $accounts->userAvatar === null ? null : ($accounts->userAvatar)($user);
+        if ($avatar !== null && ! SafeUrl::isSafe($avatar)) {
+            throw new LogicException('userAvatarUsing() can give only a relative URL, or one whose scheme is http or https.');
+        }
+
         return new PanelUser(
-            avatarUrl: null,
+            avatarUrl: $avatar,
             email: $attribute('email'),
             id: $id,
-            name: $attribute('name') ?? $attribute('email') ?? (string) $id,
+            name: $accounts->userName !== null ? ($accounts->userName)($user) : $attribute('name') ?? $attribute('email') ?? (string) $id,
         );
     }
 

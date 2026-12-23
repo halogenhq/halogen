@@ -63,6 +63,22 @@ final readonly class ListTables
     }
 
     /**
+     * The names of the columns and the fields that the policy keeps from the user, on some records at least.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<string>
+     */
+    public function withheld(Resource $resource): array
+    {
+        $items = [...$resource->resolveTable()->columns, ...$resource->resolveForm()->fields];
+
+        return array_values(array_map(
+            fn (Column|Field $item): string => $item->name(),
+            array_filter($items, fn (Column|Field $item): bool => ! $this->access->shows($resource, $item, null)),
+        ));
+    }
+
+    /**
      * The columns that the user sees on every record, and the others.
      *
      * @param  \Halogen\Resource<*>  $resource

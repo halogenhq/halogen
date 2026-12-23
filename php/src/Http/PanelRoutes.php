@@ -13,21 +13,29 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\ClusterController;
+use Halogen\Http\Controllers\ConfirmPasswordController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\EditorController;
+use Halogen\Http\Controllers\EmailVerificationController;
+use Halogen\Http\Controllers\ExportController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
+use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\PageController;
+use Halogen\Http\Controllers\PasswordResetController;
+use Halogen\Http\Controllers\ProfileController;
+use Halogen\Http\Controllers\RegistrationController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\TransferOptionsController;
 use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
@@ -39,6 +47,7 @@ use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
 use Halogen\Http\Middleware\PreventRequestForgery;
 use Halogen\Http\Middleware\RedirectMember;
+use Halogen\Http\Middleware\RequireVerifiedEmail;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
@@ -98,9 +107,8 @@ final readonly class PanelRoutes
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {
                 $router->withoutMiddleware(KeepPageOfEndedSession::class)->group(function (Router $router) use ($panel): void {
-                    $router->middleware(RedirectMember::class)->group(function (Router $router): void {
-                        $router->get('login', [LoginController::class, 'show'])->name('login');
-                        $router->post('login', [LoginController::class, 'store'])->name('login.store');
+                    $router->middleware(RedirectMember::class)->group(function (Router $router) use ($panel): void {
+                        $this->guests($router, $panel);
                     });
                     $router->post('logout', LogoutController::class)->name('logout');
                     if ($panel->tenant !== null) {
@@ -108,20 +116,56 @@ final readonly class PanelRoutes
                         $router->post('{tenant}/logout', LogoutController::class)->name('tenant.logout');
                     }
                 });
-                $router->middleware(AdmitMember::class.":halogen.{$panel->id}.login")->group(function (Router $router) use ($panel): void {
-                    if ($panel->tenant === null) {
-                        $this->pages($router, $panel);
+                $router->middleware(AdmitMember::class.':'.($panel->accounts->login === null ? 'login' : "halogen.{$panel->id}.login"))->group(function (Router $router) use ($panel): void {
+                    if (! $panel->accounts->verifiesEmail) {
+                        $this->members($router, $panel);
 
                         return;
                     }
-                    $router->get('/', HomeController::class)->name('home');
-                    $router->prefix('{tenant}')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->pages($router, $panel));
+                    $router->get('verify-email', [EmailVerificationController::class, 'show'])->name('verify-email');
+                    $router->post('verify-email', [EmailVerificationController::class, 'store'])->name('verify-email.store');
+                    $router->get('verify-email/{id}/{hash}', [EmailVerificationController::class, 'verify'])->name('verify-email.verify');
+                    $router->middleware(RequireVerifiedEmail::class)->group(fn (Router $router) => $this->members($router, $panel));
                 });
             });
     }
 
+    private function guests(Router $router, PanelDefinition $panel): void
+    {
+        if ($panel->accounts->login !== null) {
+            $router->get('login', [LoginController::class, 'show'])->name('login');
+            $router->post('login', [LoginController::class, 'store'])->name('login.store');
+        }
+        if ($panel->accounts->resetsPasswords()) {
+            $router->get('forgot-password', [PasswordResetController::class, 'create'])->name('forgot-password');
+            $router->post('forgot-password', [PasswordResetController::class, 'store'])->name('forgot-password.store');
+            $router->get('reset-password/{token}', [PasswordResetController::class, 'edit'])->name('reset-password');
+            $router->post('reset-password', [PasswordResetController::class, 'update'])->name('reset-password.update');
+        }
+        if ($panel->accounts->registration !== null) {
+            $router->get('register', [RegistrationController::class, 'create'])->name('register');
+            $router->post('register', [RegistrationController::class, 'store'])->name('register.store');
+        }
+    }
+
+    private function members(Router $router, PanelDefinition $panel): void
+    {
+        $router->get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('confirm-password');
+        $router->post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('confirm-password.store');
+        if ($panel->tenant === null) {
+            $this->pages($router, $panel);
+
+            return;
+        }
+        $router->get('/', HomeController::class)->name('home');
+        $router->prefix('{tenant}')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->pages($router, $panel));
+    }
+
     private function pages(Router $router, PanelDefinition $panel): void
     {
+        if ($panel->accounts->profile !== null) {
+            $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update');
+        }
         $router->post('uploads', UploadController::class)->name('uploads.store')
             ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
         $resources = PanelResources::build($panel, $this->container);
@@ -129,7 +173,7 @@ final readonly class PanelRoutes
             $router->get('/', DashboardController::class)->name('dashboard');
         }
         foreach ($resources as $class => $resource) {
-            $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource);
+            $resource instanceof PageResource ? $this->page($router, $class, $resource, $panel) : $this->resource($router, $class, $resource);
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
             $slug = Cluster::of($cluster)->slug();
@@ -192,7 +236,7 @@ final readonly class PanelRoutes
         foreach ($this->managers->pages($resource) as $manager) {
             $routes["relation.{$manager->slug()}"] = $router->get("{$slug}/{record}/{$manager->slug()}", RelationPageController::class)->defaults('relation', $manager->name);
         }
-        self::name($routes, $class, $resource);
+        self::name([...$routes, ...self::transfers($router, "{$slug}/")], $class, $resource);
         if ($this->managers->of($resource) !== []) {
             $router->prefix("{$slug}/{owner}/relations/{relation}")->name(PanelResources::routeName($resource).'.relations.')->middleware(BindRelationManager::class)
                 ->group(fn (Router $router) => $this->relations($router, $class));
@@ -200,7 +244,7 @@ final readonly class PanelRoutes
     }
 
     /** @param class-string $class */
-    private function page(Router $router, string $class, PageResource $resource): void
+    private function page(Router $router, string $class, PageResource $resource, PanelDefinition $panel): void
     {
         $slug = $resource->path();
         $page = $resource->page;
@@ -226,6 +270,9 @@ final readonly class PanelRoutes
                 'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             ];
         }
+        if ($class === $panel->accounts->profile && $panel->accounts->deletesAccounts) {
+            $routes['destroy'] = $router->delete($slug, [ProfileController::class, 'destroy']);
+        }
         if ($page instanceof Dashboard) {
             $routes += [
                 'index' => $router->get($slug, [PageController::class, 'dashboard']),
@@ -242,6 +289,31 @@ final readonly class PanelRoutes
             $route->middleware(AuthorizePage::class.":{$class}");
         }
         self::name($routes, $class, $resource);
+    }
+
+    /**
+     * Those of a list's export and import.
+     *
+     * @return array<string, Route>
+     */
+    private static function transfers(Router $router, string $list = ''): array
+    {
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $ulid = '[0-9A-Za-z]{26}';
+        $routes = [
+            'exports.store' => $router->post("{$list}exports", [ExportController::class, 'store']),
+            'exports.stream' => $router->get("{$list}exports/streams/{token}", [ExportController::class, 'stream']),
+            'exports.show' => $router->get("{$list}exports/{file}", [ExportController::class, 'show'])->where('file', $ulid.'\.[a-z0-9]+'),
+            'imports.store' => $router->post("{$list}imports", [ImportController::class, 'store']),
+            'imports.example' => $router->get("{$list}imports/example", [ImportController::class, 'example']),
+            'imports.failures' => $router->get("{$list}imports/{import}/failures", [ImportController::class, 'failures'])->where('import', $ulid),
+        ];
+        foreach (['export', 'import'] as $transfer) {
+            $routes["{$transfer}s.form-state"] = $router->post("{$list}{$transfer}s/form-state", [TransferOptionsController::class, 'formState'])->middleware($throttle)->defaults('transfer', $transfer);
+            $routes["{$transfer}s.options"] = $router->get("{$list}{$transfer}s/fields/{field}/options", [TransferOptionsController::class, 'options'])->defaults('transfer', $transfer);
+        }
+
+        return $routes;
     }
 
     /**
@@ -289,7 +361,7 @@ final readonly class PanelRoutes
             'record-action.form-state' => $router->post('{record}/actions/{action}/form-state', [ActionController::class, 'formState'])->middleware($throttle),
             'record-action-options' => $router->get('{record}/actions/{action}/fields/{field}/options', [ActionController::class, 'options']),
         ];
-        foreach ($routes as $verb => $route) {
+        foreach ([...$routes, ...self::transfers($router)] as $verb => $route) {
             $route->name($verb)->defaults('resource', $class);
         }
     }

@@ -16,9 +16,11 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
+use Halogen\Export\Exporter;
 use Halogen\Form\Form;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
+use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Support\Name;
@@ -50,6 +52,26 @@ abstract class Resource
 
     /** @param Columns<TModel> $columns */
     abstract public function table(Columns $columns): Table;
+
+    /**
+     * What the user downloads of the list. `Exporter::make()` holds the list's own columns.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function export(Columns $columns): ?Exporter
+    {
+        return null;
+    }
+
+    /**
+     * What a file of the user's writes.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function import(Columns $columns): ?Importer
+    {
+        return null;
+    }
 
     /**
      * What the View page shows of a record, in place of its form.
@@ -326,6 +348,18 @@ abstract class Resource
     final public function resolveTable(): Table
     {
         return $this->table(new Columns($this->model));
+    }
+
+    /** @internal */
+    final public function resolveExporter(): ?Exporter
+    {
+        return $this->export(new Columns($this->model));
+    }
+
+    /** @internal */
+    final public function resolveImporter(): ?Importer
+    {
+        return $this->import(new Columns($this->model));
     }
 
     /**

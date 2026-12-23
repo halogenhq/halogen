@@ -112,17 +112,18 @@ final readonly class RecordWriter
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, Request $request): Model
+    public function update(Resource $resource, Model $found, Request $request, array $imported = []): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request): array {
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request, $imported): array {
             $record = $this->lock($resource, $found);
             $this->access->authorizeSave($resource, $record);
             $this->refuseOvertaken($resource, $record, $request);
-            $attributes = $this->form->validate($request, $resource, $record);
+            $attributes = $this->form->validate($request, $resource, $record, imported: $imported);
             $this->refuseStale($resource, $record, $request);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));

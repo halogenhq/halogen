@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Transfers;
+
+use Closure;
+use Halogen\Accounts\EmailVerification;
+use Halogen\Http\PanelAccess;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Halogen\Panels;
+use Halogen\Relations\ManagerAccess;
+use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\Membership;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Traits\Localizable;
+
+/**
+ * What the panel's middleware sets up for a request, for a job of the user's.
+ *
+ * @internal
+ */
+final readonly class PanelSession
+{
+    use Localizable;
+
+    public function __construct(private Application $app, private Panels $panels, private CurrentTenant $tenant) {}
+
+    /**
+     * Runs a part of the user's transfer once the panel, the tenant and the owner of related records still admit them.
+     *
+     * @template TResult
+     *
+     * @param  Closure(\Halogen\Resource<Model>, Authenticatable): TResult  $run
+     * @return TResult
+     *
+     * @throws AuthorizationException
+     */
+    public function resume(Origin $at, Closure $run): mixed
+    {
+        return $this->asUser($at, function (Authenticatable $user) use ($at, $run): mixed {
+            $this->app->make(PanelAccess::class)->inspect($user)->authorize();
+            if ($this->app->make(EmailVerification::class)->holds($user)) {
+                throw new AuthorizationException;
+            }
+            if ($at->tenant !== null) {
+                $this->tenant->set($this->app->make(Membership::class)->find($user, $at->tenant) ?? throw new AuthorizationException);
+            }
+            $resource = $at->relation === null || $at->owner === null
+                ? $this->app->make(PanelResources::class)->get($at->resource)
+                : $this->app->make(ManagerAccess::class)->open($at->resource, $at->owner, $at->relation);
+
+            return $run($resource, $user);
+        });
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(Authenticatable): TResult  $run
+     * @return TResult
+     *
+     * @throws AuthorizationException Where the user is gone.
+     */
+    public function asUser(Origin $at, Closure $run): mixed
+    {
+        $panel = $this->panels->get($at->panel);
+        $before = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
+        [$guard, $tenant] = [Auth::getDefaultDriver(), $this->tenant->get()];
+        $this->app->instance(PanelDefinition::class, $panel);
+        Auth::shouldUse($panel->guard);
+        $own = Auth::guard($panel->guard);
+        $member = $own->hasUser() ? $own->user() : null;
+        $this->tenant->set(null);
+        $this->app->forgetInstance(PanelResources::class);
+        try {
+            $user = Auth::createUserProvider(config()->string("auth.guards.{$panel->guard}.provider"))?->retrieveById($at->user) ?? throw new AuthorizationException;
+            $own->setUser($user);
+
+            return $this->withLocale($at->locale, fn () => $run($user));
+        } finally {
+            // A worker runs the next job in the same application, and the `sync` connection the rest of the request.
+            $member === null ? Auth::forgetGuards() : $own->setUser($member);
+            Auth::shouldUse($guard);
+            $this->tenant->set($tenant);
+            $before === null ? $this->app->forgetInstance(PanelDefinition::class) : $this->app->instance(PanelDefinition::class, $before);
+            $this->app->forgetInstance(PanelResources::class);
+        }
+    }
+}

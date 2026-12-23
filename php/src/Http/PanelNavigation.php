@@ -21,6 +21,7 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Breadcrumb;
+use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\MenuItem as MenuItemSchema;
 use Halogen\Schema\NavigationBadge;
@@ -162,11 +163,28 @@ final readonly class PanelNavigation
             $menu->userMenu,
         )));
 
+        $profile = $this->profile();
+        if ($profile !== null) {
+            $groups[0] = [$profile, ...$groups[0] ?? []];
+        }
+
         return new UserMenu(
             groups: $groups === [] ? Absent::Property : $groups,
             iconNodes: IconDrawings::in($groups) ?? Absent::Property,
             position: $menu->userMenuPosition ?? Absent::Property,
         );
+    }
+
+    private function profile(): ?MenuItemSchema
+    {
+        $class = $this->panel->accounts->profile;
+        if ($class === null || ! $this->opens($class)) {
+            return null;
+        }
+        $page = $this->resources->get($class);
+        assert($page instanceof PageResource);
+
+        return new MenuItemSchema($page->page->navigationLabel(), icon: $page->page->navigationIcon() ?? Icon::User, url: $this->resources->url($page, 'index'));
     }
 
     /** @param \Halogen\Resource<Model>|null $page What the menu's actions run on. */
@@ -326,7 +344,7 @@ final readonly class PanelNavigation
     /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. */
     private function members(): array
     {
-        return array_map(PageResource::declared(...), [...$this->resources->all(), ...$this->resources->pages()]);
+        return array_map(PageResource::declared(...), [...$this->resources->all(), ...array_diff_key($this->resources->pages(), [(string) $this->panel->accounts->profile => true])]);
     }
 
     private static function link(string|Closure|null $url, Authenticatable $user, string $label): ?string

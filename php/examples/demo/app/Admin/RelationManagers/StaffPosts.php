@@ -14,6 +14,7 @@ use Halogen\Action\EditAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Export\Exporter;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
@@ -82,5 +83,11 @@ final class StaffPosts extends RelationManager
             TextColumn::make($post->published_at)->date()->sortable(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee'),
         ])->simplePaginate()->recordActions([EditAction::make(), Publish::class, DeleteAction::make()])->toolbarActions([]);
+    }
+
+    /** The fee is among its columns for those who see it. */
+    public function export(Columns $post): Exporter
+    {
+        return Exporter::make();
     }
 }

@@ -1157,10 +1157,14 @@
                 "php": "^8.4",
                 "symfony/html-sanitizer": "^8.2.2"
             },
+            "conflict": {
+                "openspout/openspout": "<5.16.1"
+            },
             "require-dev": {
                 "giggsey/libphonenumber-for-php-lite": "^9.0.40",
                 "larastan/larastan": "3.16.0",
                 "laravel/pint": "1.33.0",
+                "openspout/openspout": "^5.16.1",
                 "opis/json-schema": "^2.6.3",
                 "orchestra/testbench": "^11.4",
                 "pestphp/pest": "^5.4",
@@ -1170,6 +1174,7 @@
             },
             "suggest": {
                 "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
+                "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",
                 "opis/json-schema": "Checks the panel's pages against Halogen's contract in your tests (^2.6)."
             },
             "type": "library",

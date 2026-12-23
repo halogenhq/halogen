@@ -6,14 +6,18 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Action\Action;
+use Halogen\Action\ActionGroup;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\ClientAction;
+use Halogen\Action\ExportAction;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\SaveSectionAction;
+use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
 use Halogen\Form\Field;
 use Halogen\Form\Layout;
@@ -47,7 +51,9 @@ final readonly class ResourceActions
     /** @param \Halogen\Resource<*> $resource */
     public function ofHeader(Resource $resource, Page $page): BoundActions
     {
-        return BoundActions::of($resource->resolveHeaderActions($page), $resource->model(), $this->container, isOfRecords: $page === Page::View || $page === Page::Edit);
+        $actions = $resource->resolveHeaderActions($page);
+
+        return BoundActions::of($page === Page::Index ? [...$actions, ...self::transfers($resource, $actions)] : $actions, $resource->model(), $this->container, isOfRecords: $page === Page::View || $page === Page::Edit);
     }
 
     /**
@@ -150,12 +156,28 @@ final readonly class ResourceActions
         ];
     }
 
+    /**
+     * The resource's import and export, for one that nothing else over the list places.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  list<Item|class-string<HasDefinition<*, *>>>  $header
+     * @return list<TransferAction>
+     */
+    private static function transfers(Resource $resource, array $header): array
+    {
+        $placed = array_map(fn (TransferAction $action): string => $action->builtin(), ActionGroup::within([...$header, ...$resource->resolveTable()->toolbarActions], TransferAction::class));
+        $transfers = array_filter([$resource->resolveImporter() === null ? null : ImportAction::make(), $resource->resolveExporter() === null ? null : ExportAction::make()]);
+
+        return array_values(array_filter($transfers, fn (TransferAction $action): bool => ! in_array($action->builtin(), $placed, true)));
+    }
+
     /** @param list<Closure(): BoundActions> $places */
     private function first(string $name, ActionKind $kind, array $places): BoundAction
     {
         foreach ($places as $place) {
             $action = $place()->find($name);
-            if ($action?->kind === $kind) {
+            // An export and an import run from their dialogs.
+            if ($action?->kind === $kind && ! $action->definition instanceof TransferAction) {
                 return $action;
             }
         }

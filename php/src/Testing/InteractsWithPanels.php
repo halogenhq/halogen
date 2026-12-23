@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Accounts\AccountProblems;
+use Halogen\Accounts\AccountResource;
 use Halogen\Declarations;
 use Halogen\Http\AssetModules;
 use Halogen\Http\UserNotifications;
@@ -13,6 +15,7 @@ use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Transfers\TransferProblems;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -49,11 +52,14 @@ trait InteractsWithPanels
             $definition = app(Panels::class)->get($panel);
             $resources = PanelResources::build($definition, app());
             $modules = new AssetModules($definition);
-            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [
+            app(Declarations::class)->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
+                ...AccountProblems::of($definition),
                 ...app(Catalogs::class)->problems($definition),
                 ...NavigationProblems::of($definition, $resources),
                 ...$modules->problems(),
                 ...app(UserNotifications::class)->problems($definition),
+                ...app(TransferProblems::class)->declared($definition, $resources),
+                ...app(TransferProblems::class)->migrated($definition, $resources),
             ], $modules, $definition->filesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();

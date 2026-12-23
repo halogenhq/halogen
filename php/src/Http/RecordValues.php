@@ -48,22 +48,14 @@ final readonly class RecordValues
      */
     public function row(Resource $resource, Model $record, array $columns, array $links = []): ResourceRecord
     {
-        $names = [];
+        $sources = $descriptions = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            $names[] = $column->column instanceof ModelColumn && ! ManagedResource::isOfJoinRow($column->column) ? $column->name() : null;
-            $names[] = $column->description?->name();
+            $sources[$column->name()] = $column->column;
+            $descriptions[] = $column->description?->name();
         }
-        $values = $this->attributes($record, array_values(array_filter($names, is_string(...))));
+        $values = $this->read($record, $sources, array_values(array_filter($descriptions, is_string(...))));
         foreach ($columns as $column) {
-            $source = $column->column;
-            if ($source instanceof ModelColumn) {
-                if (ManagedResource::isOfJoinRow($source)) {
-                    $values[$column->name()] = $this->ofJoinRow($record, $source->name());
-                }
-            } else {
-                $values[$column->name()] = $this->of($record, $source);
-            }
             $url = $column instanceof TextColumn && $column->url !== null ? ($column->url)($record) : null;
             if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
                 $cells[$column->name()] = new CellState(url: $url);
@@ -78,6 +70,24 @@ final readonly class RecordValues
         }
 
         return $this->record($resource, $record, $values, $cells);
+    }
+
+    /**
+     * What the sources hold of the record, by the name that each goes by, after its own attributes of the names.
+     *
+     * @param  array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed>  $sources
+     * @param  list<string>  $names
+     * @return array<string, mixed>
+     */
+    public function read(Model $record, array $sources, array $names = []): array
+    {
+        $own = array_filter($sources, fn (ModelColumn|RelatedColumn|Aggregate|Computed $source): bool => $source instanceof ModelColumn && ! ManagedResource::isOfJoinRow($source));
+        $values = $this->attributes($record, [...array_keys($own), ...$names]);
+        foreach (array_diff_key($sources, $own) as $name => $source) {
+            $values[$name] = $source instanceof ModelColumn ? $this->ofJoinRow($record, $source->name()) : $this->of($record, $source);
+        }
+
+        return $values;
     }
 
     /**

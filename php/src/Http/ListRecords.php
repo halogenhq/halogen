@@ -9,6 +9,8 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
+use Halogen\Table\Column;
+use Halogen\Table\Computed;
 use Halogen\Table\Tab;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,8 +66,22 @@ final class ListRecords
      */
     public static function loaded(Resource $resource, Builder $query, ListTable $table): Builder
     {
-        foreach ($table->columns as $column) {
-            $source = $column->column;
+        return self::load($resource, $query, array_map(fn (Column $column) => $column->column, $table->columns));
+    }
+
+    /**
+     * The query with what the sources read of other tables.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     * @param  iterable<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed>  $sources
+     * @return Builder<TModel>
+     */
+    public static function load(Resource $resource, Builder $query, iterable $sources): Builder
+    {
+        foreach ($sources as $source) {
             if ($source instanceof RelatedColumn) {
                 $query->with([$source->relation() => fn (Relation $related) => self::scoped($resource, $related)]);
             } elseif ($source instanceof Aggregate) {
