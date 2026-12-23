@@ -13,7 +13,9 @@ use Halogen\Schema\MessageChunk;
 use Halogen\Screens\ScreenTool;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -26,6 +28,9 @@ final readonly class Answering
 {
     // When to ask again for a slot, which comes free as an answer ends.
     private const int BUSY_SECONDS = 10;
+
+    // Long past one count, for the lock of a worker that died.
+    private const int COUNT_SECONDS = 5;
 
     public function __construct(
         private Toolboxes $toolboxes,
@@ -111,7 +116,13 @@ final readonly class Answering
     private function limit(Authenticatable $user): void
     {
         $key = "halogen.{$this->panel->id}.assistant:".json_encode($user->getAuthIdentifier());
-        if ($this->limiter->hit($key) > ($this->panel->assistant->rateLimit ?? 0)) {
+        try {
+            // The limiter's first counts of a minute reset one another when they come at once.
+            $sent = Cache::lock("{$key}:count", self::COUNT_SECONDS)->block(self::COUNT_SECONDS, fn (): int => $this->limiter->hit($key));
+        } catch (LockTimeoutException) {
+            $this->refuseBusy();
+        }
+        if ($sent > ($this->panel->assistant->rateLimit ?? 0)) {
             $this->refuse(max(1, $this->limiter->availableIn($key)), 'errors.descriptions.too_many_requests');
         }
         if ($this->budget->isSpent()) {
