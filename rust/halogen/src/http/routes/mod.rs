@@ -1121,6 +1121,10 @@ fn collection_routes<U: PanelUser, I: PanelId>(
             rich_content::stored_block_preview::<U, I>,
         );
         route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
+        route.get(
+            "/{resource}/filters/{filter}/fields/{field}/options",
+            filter_options::fields::index::<U, I>,
+        );
         route.get("/{resource}/columns/{column}/options", column_updates::options::<U, I>);
     });
 }
@@ -1275,6 +1279,10 @@ fn record_routes<U: PanelUser, I: PanelId>(route: &mut Router, import_uploads: L
         route.get(
             "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
             relation_managers::links::index::<U, I>,
+        );
+        route.get(
+            "/{resource}/{key}/relations/{relation}/filters/{filter}/fields/{field}/options",
+            filter_options::relation_managers::index::<U, I>,
         );
         route.get(
             "/{resource}/{key}/relations/{relation}/fields/{field}/options",

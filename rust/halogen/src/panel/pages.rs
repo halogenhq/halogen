@@ -534,6 +534,11 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             if let Some(shown) = resource.lens(lens.name()) {
                 problems.extend(unlinked(panel, &lens.owner(&owner), shown.schema().related_links()));
                 problems.extend(unpeekable(panel, &lens.owner(&owner), shown.schema().peeks()));
+                problems.extend(unrelated_filters(
+                    panel,
+                    &lens.owner(&owner),
+                    &shown.schema().filter_forms(),
+                ));
             }
         }
         let items = item_form_fields(resource.schema().form_fields());
@@ -557,6 +562,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             }
         }
         problems.extend(unrelated_modals(panel, &owner, &resource.actions().modal_forms()));
+        problems.extend(unrelated_filters(panel, &owner, &resource.schema().filter_forms()));
         for field in resource.schema().form_fields() {
             let Some(options) = field.relationship() else {
                 continue;
@@ -605,6 +611,7 @@ pub(crate) fn problems<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             }
             let owner = format!("{owner}'s relation manager of `{}`", manager.relationship());
             problems.extend(unrelated_modals(panel, &owner, &manager.modal_forms()));
+            problems.extend(unrelated_filters(panel, &owner, &manager.filter_forms()));
             problems.extend(unlinked(panel, &owner, manager.related_links()));
             problems.extend(unpeekable(panel, &owner, manager.peeks()));
         }
@@ -635,6 +642,21 @@ fn unrelated_modals<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&s
             // An action in several places is one problem.
             if !problems.contains(&problem) {
                 problems.push(problem);
+            }
+        }
+    }
+    problems
+}
+
+fn unrelated_filters<U: PanelUser>(panel: &AnyPanel<U>, owner: &str, forms: &[(&str, &FormSpec)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (filter, form) in forms {
+        for (field, model) in related_models(form) {
+            if panel.resource_of(model).is_none() {
+                problems.push(format!(
+                    "{owner}'s filter `{filter}` relates its `{field}` to a model that the panel has no resource for: \
+                     add that model's resource, whose query scope and policy bound the records it offers"
+                ));
             }
         }
     }

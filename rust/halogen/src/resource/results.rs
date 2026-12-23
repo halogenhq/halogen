@@ -51,6 +51,9 @@ pub struct IndexRecords {
     /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
     /// give them.
     pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,
+    /// What the forms of the filters that the query sets hold, by filter name, with the labels of the
+    /// records that they choose.
+    pub filter_forms: BTreeMap<String, schema::FilterForm>,
     /// The cursors of the page before and after this one, for a table that loads its pages as the
     /// list scrolls, whose records the list page sends as an infinite scroll prop.
     pub scroll: Option<laravel::inertia::ScrollMetadata>,

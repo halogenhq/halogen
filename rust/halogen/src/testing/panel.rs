@@ -679,6 +679,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.list_url::<R>(&format!("/filters/{filter}/options")))
     }
 
+    /// Fetches the options of the field named `field` of the form of the filter named `filter`, filtered
+    /// by the [`search`](Self::search).
+    #[track_caller]
+    pub fn filter_field_options<R: Resource<U> + Default>(&self, filter: &str, field: &str) -> TestRequest {
+        self.app
+            .get(self.list_url::<R>(&format!("/filters/{filter}/fields/{field}/options")))
+    }
+
     /// Fetches a page of the related records that the relationship select column of `column` offers,
     /// filtered by the [`search`](Self::search), as its cell loads them.
     #[track_caller]

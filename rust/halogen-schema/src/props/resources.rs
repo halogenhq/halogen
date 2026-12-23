@@ -7,9 +7,9 @@ use serde_json::{Map, Value};
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterForm, FilterIndicator, Form, Icon, IconNodes,
-    Infolist, NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity,
-    Widget,
+    ActionItem, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterForm, FilterIndicator, Form, Icon,
+    IconNodes, Infolist, NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem,
+    TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.

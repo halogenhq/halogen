@@ -163,6 +163,22 @@ pub(crate) fn icon_labels<'a>(
     labels
 }
 
+/// Why a form of filters, which no record keeps, can't serve what `field` chooses from.
+pub(crate) fn unserved_choice(field: &Field) -> Option<&'static str> {
+    if field.is_unique() {
+        Some("a `unique` rule needs a table")
+    } else if field.relationship().is_some_and(|options| options.model().is_none()) {
+        Some("its related model is unknown, so no resource can serve its options")
+    } else if field.record_options().any(RecordOptions::opens_modals) {
+        Some(
+            "filters serve no option form and no table to choose from: drop `create_option_form`, `edit_option_form` \
+             and `table_select`",
+        )
+    } else {
+        None
+    }
+}
+
 /// Whether what `form` holds has labels or drawings that its page preloads.
 pub(crate) fn has_option_labels(form: &FormSpec) -> bool {
     let items = item_form_fields(form.fields());

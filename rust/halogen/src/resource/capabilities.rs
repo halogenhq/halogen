@@ -479,6 +479,12 @@ pub trait ResourceSchema<U>: Send + Sync + Sealed {
         false
     }
 
+    /// The forms of the table's filters that collect their value with one, by filter name. None by
+    /// default.
+    fn filter_forms(&self) -> Vec<(&str, &FormSpec)> {
+        Vec::new()
+    }
+
     /// Offers the records that `user` may see in the relationship filters of `table`, the schema of
     /// the resource's table: for a filter whose relation is in `related`, those of the related
     /// model's resource, and the options that a select filter's `options_with` gives `user`. A guest
