@@ -7,6 +7,7 @@ namespace App\Providers;
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\AgendaItemResource;
 use App\Admin\CategoryResource;
+use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
@@ -32,6 +33,7 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Redirects\Redirects;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
@@ -112,6 +114,8 @@ final class AdminPanelProvider extends PanelProvider
                     ->group(Desk::Administration->value)
                     ->visibleFor('view-analytics'),
             ])
+            // The plugin keeps the old links of the posts. Its pages join the website's settings.
+            ->plugins([Redirects::make()->cluster(WebsiteCluster::class)])
             ->userMenuItems([MenuItem::action(ClearMyDrafts::class)])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)

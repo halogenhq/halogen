@@ -14,6 +14,8 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Tag;
 use App\Models\User;
+use Halogen\Redirects\Redirect;
+use Halogen\Redirects\Status;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -182,6 +184,12 @@ final class NewsroomSeeder extends Seeder
             }
         }
         $this->comments(150, collect($published));
+
+        // Three published posts were retitled once they ran, and the website's feed moved.
+        foreach (array_slice($published, 0, 3) as $post) {
+            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "/posts/{$post->slug}-first-look", 'to_path' => "/posts/{$post->slug}"]);
+        }
+        Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed', 'status' => Status::PermanentRedirect]);
 
         // The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
         $this->anvil($editor, $admin);

@@ -365,6 +365,6 @@ it('groups the desks in the sidebar, and counts what waits at them', function ()
         ['Newsroom', 'Posts', 'New post', 'Comments'],
         ['Events', 'Meetups', 'Venues'],
         ['Audience', 'Overview', 'Subscribers', 'Issues'],
-        ['Administration', 'Staff', 'Website', 'Analytics'],
+        ['Administration', 'Staff', 'Website', 'Analytics', 'Search Console'],
     ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories');
 });

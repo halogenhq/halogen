@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6688088d8766dc0f86e1657cd53f91a8",
+    "content-hash": "153e95be2d805a5daf7aa057971f8926",
     "packages": [
         {
             "name": "brick/math",
@@ -1220,6 +1220,38 @@
                 "issues": "https://github.com/halogenhq/halogen/issues",
                 "source": "https://github.com/halogenhq/halogen"
             },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
+            "name": "halogen/redirects",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "plugins/redirects"
+            },
+            "require": {
+                "halogen/halogen": "dev-main",
+                "php": "^8.4"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Halogen\\Redirects\\RedirectsServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Halogen\\Redirects\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Redirects for Halogen panels: a renamed post keeps its old link.",
             "transport-options": {
                 "relative": true
             }
@@ -10018,7 +10050,8 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "halogen/halogen": 20
+        "halogen/halogen": 20,
+        "halogen/redirects": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
