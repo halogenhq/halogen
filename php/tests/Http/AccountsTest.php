@@ -106,6 +106,7 @@ describe('a password reset', function () {
         $page = get($url)->assertOk();
         propsOf($page, 'AuthResetPasswordProps');
         expect($page->inertiaProps('isExpired'))->toBeFalse()->and($page->inertiaProps('email'))->toBe('ada@example.com');
+        expect($page->inertiaProps('form.components.0'))->toMatchArray(['name' => 'email', 'readOnly' => true, 'required' => false]);
 
         $input = ['token' => $mail->token, 'email' => 'ada@example.com', 'password' => 'a-new-password', 'password_confirmation' => 'a-new-password'];
         visits('reset-password', $input)->assertRedirect('/lounge/login');
