@@ -71,7 +71,7 @@ const PREVIEW = /(?:^|\s)(preview="[^"]*")/;
 // `markdown`, the page at `file`, as `language` reads it: its blocks and spans without their markers and
 // no other language's, its includes of this language's files and of files that every language shows, and its links to
 // another language's page turned to this language's. Another language's include of a region that has a preview gives
-// this language's include of that region the same preview. A section that `missing` lists for this language goes, and a
+// this language's include of that region the same preview, once, after the last file of the region. A section that `missing` lists for this language goes, and a
 // link to it or to a page that waits keeps its text alone.
 export function render(markdown, language, file, missing = knownMissing) {
     const { matter, body, edits } = plan(markdown, language, file, missing);
@@ -109,9 +109,13 @@ function plan(markdown, language, file, missing = knownMissing) {
     const edits = [];
 
     const previews = new Map();
+    const last = new Map();
     walk(tree, (node) => {
-        const preview = isInclude(node) && PREVIEW.exec(node.attributes?.meta ?? '');
-        if (preview) previews.set(includeTarget(node).region, preview[1]);
+        if (!isInclude(node)) return;
+        const { path, region } = includeTarget(node);
+        const preview = PREVIEW.exec(node.attributes?.meta ?? '');
+        if (preview) previews.set(region, preview[1]);
+        if (languageOfFile(path) === language) last.set(region, node);
     });
 
     const absent = missingSections(tree, language, file, missing);
@@ -151,7 +155,7 @@ function plan(markdown, language, file, missing = knownMissing) {
         const sample = languageOfFile(target.path);
         if (sample !== undefined && sample !== language) {
             edits.push(lines.remove(node));
-        } else if (previews.has(target.region) && !PREVIEW.test(node.attributes?.meta ?? '')) {
+        } else if (previews.has(target.region) && last.get(target.region) === node && !PREVIEW.test(node.attributes?.meta ?? '')) {
             const meta = [node.attributes?.meta, previews.get(target.region)].filter(Boolean).join(' ');
             edits.push(span(node, node, include(target.specifier, { ...node.attributes, meta })));
         }
