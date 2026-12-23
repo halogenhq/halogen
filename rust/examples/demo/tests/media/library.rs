@@ -99,7 +99,7 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
     by_name
         .component("Halogen/Resources/Index")
         .equals("records.total", 3)
-        .equals("resource.table.columns.1.numeric.divideBy", 1000);
+        .equals("resource.table.columns.2.numeric.divideBy", 1000);
     assert_eq!(
         names(&by_name),
         ["hanoi-room-copy.jpg", "hanoi-room.jpg", "saigon-stage.jpg"],

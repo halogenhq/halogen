@@ -160,7 +160,7 @@ If your team uses a test version of the panel, it's easy to mistake it for the r
 
 ::include[../../php/examples/shop/docs/app/Appearance/Snippets.php#panels/branding/environment-indicator]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The badge is amber on staging and blue on any other environment. In production it doesn't appear.
+The badge is amber on staging and blue on any other environment. In production it doesn't appear. On a phone the badge is in the sidebar, and the line stays at the top.
 
 You may decide this yourself using :rust[`environment_indicator_with`]:go[`EnvironmentIndicatorFunc`]:php[`environmentIndicatorUsing`]. Here, the live store has a red badge, and local copies have none:
 

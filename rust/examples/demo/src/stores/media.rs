@@ -37,6 +37,8 @@ pub struct MediaFile {
     /// editor names it for what it shows.
     #[row(key)]
     pub name: String,
+    /// The file's path on the disk, which the library shows as the picture.
+    pub image: String,
     /// The file's size, in bytes.
     pub size: i64,
     /// When the file was last written.
@@ -148,6 +150,7 @@ async fn image(disk: &Disk, name: &str) -> laravel::Result<Option<MediaFile>> {
     };
     Ok(Some(MediaFile {
         name: name.to_owned(),
+        image: path(name),
         size: i64::try_from(metadata.size)?,
         modified_at,
     }))

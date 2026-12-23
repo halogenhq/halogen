@@ -22,14 +22,15 @@ export function EnvironmentLine() {
     );
 }
 
-export function EnvironmentBadge({ className }: { className?: string }) {
+// `chip` styles the badge that the eye reads, so that one hidden from it still names the environment to a screen reader.
+export function EnvironmentBadge({ className, chip }: { className?: string; chip?: string }) {
     const { environment } = usePanel();
     const t = useTranslator();
     if (!environment) return null;
     return (
         <span data-halogen-environment="badge" className={cn('flex max-w-40 min-w-0', className)}>
             <span className="sr-only">{t('layout.environment', { name: environment.label })}</span>
-            <span aria-hidden="true" className="flex min-w-0">
+            <span aria-hidden="true" className={cn('flex min-w-0', chip)}>
                 <StatusBadge color={environment.color}>{environment.label}</StatusBadge>
             </span>
         </span>

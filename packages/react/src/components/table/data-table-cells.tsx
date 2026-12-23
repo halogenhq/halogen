@@ -298,7 +298,7 @@ function leadsToRecord(record: ResourceRecord, column: Column, panelPath: string
 function CellLink({ url, newTab, children }: { url: string; newTab: boolean; children: ReactNode }) {
     const rows = use(RowsContext)!;
     const className =
-        'relative hit-area rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+        'relative hit-area rounded-sm pointer-coarse:z-1 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
     if (newTab)
         return (
             <a href={url} target="_blank" rel="noopener noreferrer" className={className}>
@@ -360,10 +360,13 @@ export function forwardToRowLink(event: ReactMouseEvent<HTMLElement>) {
     event.currentTarget.querySelector('a[data-row-link]')?.dispatchEvent(new MouseEvent(event.type, event.nativeEvent));
 }
 
+// A table's row takes the clicks of its columns' cells, and a card, which has no other cells, those of its blank space
+// too. A menu or a dialog opened from either bubbles its clicks here from outside it.
 export function isRowClick(event: ReactMouseEvent<HTMLElement>) {
     const row = event.currentTarget;
     const target = event.target as Element;
-    const cell = target.closest('[data-column]');
+    if (!row.contains(target)) return false;
+    const cell = target.closest('[data-column]') ?? (row.matches('tr') ? null : row);
     const control = target.closest(CONTROLS);
     if (!cell || !row.contains(cell) || (control && cell.contains(control))) return false;
     if (target.closest('[data-without-click]')) return false;
