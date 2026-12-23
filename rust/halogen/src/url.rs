@@ -11,6 +11,14 @@ pub(crate) fn is_safe_url(url: &str) -> bool {
     }
 }
 
+// One that a client requests in the background: a relative URL, or one over HTTP.
+pub(crate) fn is_web_url(url: &str) -> bool {
+    match Url::parse(url) {
+        Ok(url) => matches!(url.scheme(), "http" | "https"),
+        Err(error) => error == ParseError::RelativeUrlWithoutBase,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -30,6 +38,21 @@ mod tests {
             "tel:+15550100",
         ] {
             assert!(is_safe_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_web_url_is_relative_or_over_http() {
+        for url in ["/actions/1", "?page=2", "https://example.com", "HTTP://example.com"] {
+            assert!(is_web_url(url), "{url}");
+        }
+        for url in [
+            "mailto:ann@example.com",
+            "tel:+15550100",
+            "javascript:x",
+            "data:text/html,x",
+        ] {
+            assert!(!is_web_url(url), "{url}");
         }
     }
 

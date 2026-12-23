@@ -619,7 +619,7 @@ impl halogen::ResourceHooks for MeetupResource {
                         .modal_description(
                             "The copy starts a month later, without this meetup's slides, photos and agenda.",
                         )
-                        .excluded_attributes((Meetup::slides, Meetup::slide_names, Attribute::related_value("photos")))
+                        .excluded_attributes([Attribute::related_value("photos")])
                         .mutate_record_data_with(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());
                             data.insert(Meetup::starts_at, next_month(meetup.starts_at));

@@ -110,7 +110,7 @@ pub(super) async fn list<U: PanelUser>(
         &user,
         &resource,
         Location::Index(Box::new(query.clone())),
-        query_string,
+        request,
     )
     .await?;
     let filters = filters_prop(panel, &user, &resource, &table);
@@ -974,7 +974,7 @@ async fn record_page<U: PanelUser>(
         Operation::View => Location::Record(WidgetPage::View, key.to_owned()),
         _ => Location::Record(WidgetPage::Edit, key.to_owned()),
     };
-    let widgets = boxed(|| resource_props(panel, user, resource, location, query_string)).await?;
+    let widgets = boxed(|| resource_props(panel, user, resource, location, request)).await?;
     let icon_nodes = if resource.navigation().sub_navigation().is_empty() {
         if let Some(cluster_navigation) = boxed(|| cluster_navigation_props(panel, user, resource, true)).await? {
             props.extend(cluster_navigation);

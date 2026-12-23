@@ -553,7 +553,7 @@ func (b *toolbox) resolveWidget(r *web.Request, part schema.ScreenWidget) resolv
 		resolved.faults.Add("filters", fault)
 		return resolved
 	}
-	run := bind.WidgetRun{Filters: filters, Query: url.Values{}, Scope: p.scopeWidgetQuery}
+	run := bind.WidgetRun{Filters: filters, Path: r.URL.Path, Query: url.Values{}, Scope: p.scopeWidgetQuery}
 	resolved.view.Component = new(widget.Component)
 	if resolved.view.Heading == nil {
 		if heading := widget.Heading(r, run); heading != "" {
