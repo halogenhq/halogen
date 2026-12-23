@@ -636,7 +636,7 @@ func (p *panel) registerAI(app *laravel.Registrar) error {
 	}
 	p.ai.endpoints = &oauth.Endpoints{
 		Server: p.ai.oauth, Provider: provider, Users: p.users,
-		Issuer: p.rootURL, MCP: p.mcpURL, ConsentOf: p.consentURLOf,
+		Issuer: p.rootURL, Canonical: p.canonicalURL, MCP: tokenServerMCP.path(), ConsentOf: p.consentURLOf,
 		Admit: p.admits, Dispatch: p.dispatchAI,
 	}
 

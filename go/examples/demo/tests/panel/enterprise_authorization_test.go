@@ -53,6 +53,8 @@ func managed(t testing.TB) *enterprise {
 func managedOf(t testing.TB, options laravel.Options) *enterprise {
 	t.Helper()
 	app := tests.NewOf(t, options, laraveltest.Env(map[string]string{
+		// The host of the tests' requests, since an assertion is for the panel at APP_URL.
+		"APP_URL":                    "http://example.com",
 		"HALOGEN_MCP_IDP_ISSUER":     idpIssuer,
 		"HALOGEN_MCP_IDP_JWKS_URI":   idpKeys,
 		"HALOGEN_MCP_IDP_ALGORITHMS": "ES256",
@@ -177,6 +179,42 @@ func TestAnAssertionForAnotherPanelOrPresentedTwiceIsRefused(t *testing.T) {
 	newsroom.present("once", "00u-minh", minh.Email, "read").AssertOK()
 	newsroom.present("once", "00u-minh", minh.Email, "read").AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
 	newsroom.app.AssertDatabaseCount("halogen_oauth_tokens", 1)
+}
+
+// The application also answers on the subdomains of APP_URL's host, where another server may be a client of the same
+// identity provider.
+func TestAnAssertionIsForThePanelAtTheApplicationsURLWhateverTheRequestsHost(t *testing.T) {
+	newsroom := managed(t)
+	minh := tests.Staff(t, newsroom.app.Context(), models.RoleEditor)
+	const other = "http://staging.example.com"
+	at := func(jti string, changes map[string]any) *webtest.Response {
+		now := date.Now(newsroom.app.Context())
+		claims := map[string]any{
+			"jti": jti, "sub": "00u-minh", "email": minh.Email, "email_verified": true, "aud": "http://example.com/admin",
+			"client_id": claudeURL, "exp": now.Add(5 * time.Minute).Unix(), "iat": now.Unix(), "scope": "read write",
+		}
+		maps.Copy(claims, changes)
+
+		return newsroom.app.NewBrowser().Post(other+"/admin/oauth/token", url.Values{
+			"grant_type": {jwtBearer}, "client_id": {claudeURL}, "assertion": {newsroom.idp.IDJAG(t, claims)},
+		})
+	}
+
+	at("1", map[string]any{"aud": other + "/admin", "resource": other + "/admin/mcp"}).
+		AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+	at("2", map[string]any{"resource": other + "/admin/mcp"}).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+	newsroom.app.AssertDatabaseEmpty("halogen_oauth_tokens")
+
+	// The panel's own assertion works there, for the panel's own server.
+	issued := at("3", nil).AssertOK().JSON[map[string]any]()
+	callMCP(t, newsroom.app, "admin", "/admin/forge/mcp", issued["access_token"].(string)).AssertOK()
+
+	// Its metadata offers the grant only where an assertion for that very server works.
+	const metadata, grants = "/.well-known/oauth-authorization-server/admin", "grant_types_supported"
+	newsroom.app.NewBrowser().Get("http://example.com"+metadata).AssertJSONPath("issuer", "http://example.com/admin").
+		AssertJSONPath(grants, []any{"authorization_code", "refresh_token", jwtBearer})
+	newsroom.app.NewBrowser().Get(other+metadata).AssertJSONPath("issuer", other+"/admin").
+		AssertJSONPath(grants, []any{"authorization_code", "refresh_token"})
 }
 
 func TestAPanelGivesAnAssertionOfSomeoneWhomItDeniesNoToken(t *testing.T) {
