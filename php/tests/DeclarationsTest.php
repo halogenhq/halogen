@@ -645,13 +645,12 @@ it('refuses an action of a page that a simple resource lacks', function () {
 
         public function recordSubNavigation(): array
         {
-            return [SubNavigationPage::view()];
+            return [SubNavigationPage::view(), SubNavigationPage::edit()];
         }
     };
 
     expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
-        'It::recordSubNavigation(): a simple resource has no page of a record.',
-        'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
+        'It::recordSubNavigation(): a simple resource has no edit page.',
         'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
     ]);
 });

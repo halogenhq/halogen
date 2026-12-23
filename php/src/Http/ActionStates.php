@@ -105,7 +105,7 @@ final readonly class ActionStates
         $patch = $action->own()?->optimisticOf;
 
         return $this->styled($action, $record, [
-            ...($record !== null && ($action->isBuiltin('edit') || $action->isBuiltin('view') && ! $resource->isSimple())
+            ...($record !== null && ($action->isBuiltin('edit') || $action->isBuiltin('view'))
                 ? ['url' => $this->resources->url($resource, $action->name === 'edit' ? 'edit' : 'show', $record)]
                 : []),
             ...($record !== null && $action->isVersioned() ? ['version' => RecordVersion::of($resource, $record)] : []),

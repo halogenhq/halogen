@@ -85,7 +85,7 @@ final readonly class ResourceActions
         if ($named === null || $named->definition instanceof UrlAction) {
             return $named;
         }
-        $placed = [...$this->ofRows($resource)->all(), ...($resource->isSimple() ? [] : $this->ofHeader($resource, Page::View)->all())];
+        $placed = [...$this->ofRows($resource)->all(), ...$this->ofHeader($resource, Page::View)->all()];
 
         return array_find($placed, fn (BoundAction $action): bool => $action->isOnRecords()
             && ($action->handler === null ? $action->name === $named->name : $named->handler !== null && $action->handler::class === $named->handler::class));
@@ -120,8 +120,8 @@ final readonly class ResourceActions
      */
     private function recordPages(Resource $resource): array
     {
-        return $resource->isSimple() ? [] : [
-            fn (): BoundActions => $this->ofHeader($resource, Page::Edit),
+        return [
+            ...($resource->isSimple() ? [] : [fn (): BoundActions => $this->ofHeader($resource, Page::Edit)]),
             fn (): BoundActions => $this->ofHeader($resource, Page::View),
         ];
     }

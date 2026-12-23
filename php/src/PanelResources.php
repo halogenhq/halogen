@@ -129,7 +129,6 @@ final class PanelResources
         // A simple resource's list opens the modal that its query names.
         [$verb, $parameters] = match (true) {
             $resource instanceof PageResource => [$verb, []],
-            $resource->isSimple() && $verb === 'show' => ['index', []],
             $resource->isSimple() && $verb === 'create' => ['index', ['create' => 1]],
             $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
             default => [$verb, $key === null ? [] : ['record' => $key]],

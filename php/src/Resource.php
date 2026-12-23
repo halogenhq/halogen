@@ -98,7 +98,7 @@ abstract class Resource
         return null;
     }
 
-    /** Whether the list creates and edits the records in a modal, and they have no pages of their own. */
+    /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
     public function isSimple(): bool
     {
         return false;

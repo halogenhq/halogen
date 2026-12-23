@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\ClientAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Input;
@@ -18,7 +19,6 @@ use Halogen\Action\Page as HeaderPage;
 use Halogen\Action\PageAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
-use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
@@ -131,7 +131,7 @@ final class Declarations
             $this->tenant($resource);
             $this->version($resource);
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
-                $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: ! $resource->isSimple());
+                $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: true);
             }
             $this->infolist($resource);
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
@@ -573,6 +573,11 @@ final class Declarations
     private function formActions(string $at, Resource $resource, Form $form, bool $isPage): void
     {
         $items = array_merge([], ...array_map(fn (Field|Layout $part): array => $part->actions(), [...$form->fields, ...$form->layouts()]));
+        // The browser alone runs a client action, which the modal of a simple resource's list shows too.
+        if ($isPage && $resource->isSimple() && ! $resource instanceof PageResource) {
+            $items = array_values(array_filter($items, fn (Item|string $item): bool => ! $item instanceof ClientAction));
+            $isPage = false;
+        }
         if ($items === []) {
             return;
         }
@@ -674,8 +679,8 @@ final class Declarations
         foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
             $this->problems[] = "{$at} lists the page [{$page}] twice.";
         }
-        if ($pages !== [] && $resource->isSimple()) {
-            $this->problems[] = "{$at}: a simple resource has no page of a record.";
+        if (in_array(HeaderPage::Edit->name, $pages, true) && $resource->isSimple()) {
+            $this->problems[] = "{$at}: a simple resource has no edit page.";
         }
     }
 
@@ -936,7 +941,7 @@ final class Declarations
         $bound = [];
         foreach ($places as $place => [$build, $kinds]) {
             $at = $resource::class."::{$place}";
-            $isPage = in_array($place, ['createHeaderActions()', 'viewHeaderActions()', 'editHeaderActions()'], true);
+            $isPage = in_array($place, ['createHeaderActions()', 'editHeaderActions()'], true);
             if ($resource->isSimple() && $isPage) {
                 if ((new ReflectionMethod($resource, rtrim($place, '()')))->getDeclaringClass()->getName() !== Resource::class) {
                     $this->problems[] = "{$at}: a simple resource has no such page. Place its actions on the table or in indexHeaderActions().";
@@ -983,9 +988,6 @@ final class Declarations
                 ActionKind::Form => 'a form as the user fills it in, so place it in one of its sections or callouts.',
                 default => 'no selection, so place it on the rows or in a page\'s header.',
             };
-        }
-        if ($action->isBuiltin('view') && $resource->isSimple() && ! ($action->definition instanceof ViewAction && $action->definition->isInModal)) {
-            $this->problems[] = "{$at} opens a page that a simple resource hasn't. Call inModal().";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
         $handler = $action->handler;

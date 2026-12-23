@@ -137,9 +137,9 @@ final readonly class PanelRoutes
             'index' => $router->get($slug, [ResourceController::class, 'index']),
             ...($resource->isSimple() ? [] : [
                 'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
-                'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
+            'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),

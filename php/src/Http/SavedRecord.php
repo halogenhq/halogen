@@ -26,7 +26,7 @@ final readonly class SavedRecord
     public function toast(Resource $resource, string $message, Model $record): void
     {
         $toast = $this->about($resource, $message, $record);
-        if (! $resource->isSimple() && $this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
+        if ($this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
             $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->resources->url($resource, 'show', $record)));
         }
         $toast->send();
