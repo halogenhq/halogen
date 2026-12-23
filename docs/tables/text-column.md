@@ -11,6 +11,7 @@ filament: TextColumn
 api:
   rust: halogen::table::TextColumn
   go: halogenhq.dev/halogen/table.TextColumn
+  php: Halogen\Table\TextColumn
 ---
 
 ## Introduction
@@ -25,7 +26,7 @@ A text column shows a value from each record. For example, to show the order num
 
 You may change how the value looks without changing what you store. For example, a status can appear as a badge and a total as an amount in dollars.
 
-See [columns](columns.md) for headings, visibility and links. You may also show [related or calculated values](relationship-columns.md):rust[ and [summarize a column](grouping.md) in the table footer]:go[ and [summarize a column](grouping.md) in the table footer].
+See [columns](columns.md) for headings, visibility and links. You may also show [related or calculated values](relationship-columns.md):rust[ and [summarize a column](grouping.md) in the table footer]:go[ and [summarize a column](grouping.md) in the table footer]:php[ and [summarize a column](grouping.md) in the table footer].
 
 ## Adding a second line
 
@@ -39,17 +40,13 @@ You may show another field below the value using :rust[`description`]:go[`Descri
 
 If a user can't see that field, Halogen leaves out the description.
 
-:::rust
-Sometimes the second line depends on several fields. You may pass a function to `description_with`. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
+Sometimes the second line depends on several fields. You may pass a function to :rust[`description_with`]:go[`DescriptionFunc`]:php[`descriptionUsing`]. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/28]{meta='preview="Order 10263 with Shipped to United States below it and 10264 without a second line."'}
-:::
-
-:::go
-Sometimes the second line depends on several fields. You may pass a function to `DescriptionFunc`. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/28]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/28]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Adding text before or after a value
 
@@ -127,17 +124,13 @@ You may also give each value its own color using :rust[`colors`]:go[`Colors`]:ph
 The `EnumLabels` and `EnumColors` methods read the `Label` and `Color` methods of each constant. For a single value, pass `table.ValueColor(models.OrderStatusPending, schema.ColorWarning)` to `Colors`.
 :::
 
-:::rust
-A value without a color uses the column's color. To choose a color from the whole record, use `color_with`. In this example, zero appears in red and quantities from one to nine appear in amber:
+A value without a color uses the column's color. To choose a color from the whole record, use :rust[`color_with`]:go[`ColorFunc`]:php[`colorUsing`]. In this example, zero appears in red and quantities from one to nine appear in amber:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/30]{meta='preview="Three products with a stock of 0 in red, 7 in amber and 64 in the usual text color."'}
-:::
-
-:::go
-A value without a color uses the column's color. To choose a color from the whole record, use `ColorFunc`. In this example, zero appears in red and quantities from one to nine appear in amber:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/30]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/30]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Adding an icon
 
@@ -149,17 +142,13 @@ You may put an icon before each value using :rust[`icon`]:go[`Icon`]:php[`icon`]
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/21]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-If the icon depends on the record, return it from `icon_with`:
+If the icon depends on the record, return it from :rust[`icon_with`]:go[`IconFunc`]:php[`iconUsing`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/31]{meta='preview="A truck beside shipped, a package beside processing and a clock beside pending."'}
-:::
-
-:::go
-If the icon depends on the record, return it from `IconFunc`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/31]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/31]{meta='title="app/Admin/OrderResource.php"'}
 
 To show the icon on its own, use an [icon column](icon-column.md).
 
@@ -181,39 +170,41 @@ For money, pass a three-letter ISO 4217 currency code to :rust[`money`]:go[`Mone
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-14]{meta='title="app/Admin/ProductResource.php"'}
 
-:::rust
-By default, Halogen uses the currency's decimal places. To show prices in whole dollars, pass zero to `numeric`:
+By default, Halogen uses the currency's decimal places. To show prices in whole dollars, pass zero to :rust[`numeric`]:go[`Numeric`]:php[`numeric`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-1]{meta='preview="A Price column showing $249 and $129 without cents."'}
-:::
-
-:::go
-By default, Halogen uses the currency's decimal places. To show prices in whole dollars, pass zero to `Numeric`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-1]{meta='title="admin/products.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-1]{meta='title="app/Admin/ProductResource.php"'}
 
 ### Changing the unit [#divide_by]
 
-The :rust[`divide_by`]:go[`DivideBy`] method divides the number before formatting it. If you store prices in cents, divide by 100. Here, the shop counts units by the dozen:
+The :rust[`divide_by`]:go[`DivideBy`]:php[`divideBy`] method divides the number before formatting it. If you store prices in cents, divide by 100. Here, the shop counts units by the dozen:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-15]{meta='preview="A Stock column counted in dozens: 2.1 dozen for the headphones and 5.3 dozen for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-15]{meta='title="admin/products.go"'}
 
-The divisor must be greater than zero. To shorten large numbers, use :rust[`compact`]:go[`Compact`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-15]{meta='title="app/Admin/ProductResource.php"'}
+
+The divisor must be greater than zero. To shorten large numbers, use :rust[`compact`]:go[`Compact`]:php[`compact`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-17]{meta='preview="A Stock column with 12,000 and 25,000 shortened to 12K and 25K."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-17]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-17]{meta='title="app/Admin/ProductResource.php"'}
+
 ### Choosing a locale
 
-By default, numbers follow the panel's locale. You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`] to use a different format. Here, the totals are in euros and use German punctuation:
+By default, numbers follow the panel's locale. You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`] to use a different format. Here, the totals are in euros and use German punctuation:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-16]{meta='preview="Three orders with their totals in euros written the German way: 378,00 €, 129,00 € and 64,50 €."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-16]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-16]{meta='title="app/Admin/OrderResource.php"'}
 
 Changing the currency or locale doesn't convert an amount between currencies.
 
@@ -489,17 +480,21 @@ To let users reveal the remaining items and hide them again, use :rust[`expandab
 
 ## Showing formatted text
 
-If your notes are written in Markdown, the :rust[`markdown`]:go[`Markdown`] method turns them into HTML on the server:
+If your notes are written in Markdown, the :rust[`markdown`]:go[`Markdown`]:php[`markdown`] method turns them into HTML on the server:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-23]{meta='preview="Delivery notes with front desk in bold and twice in italics."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-23]{meta='title="admin/orders.go"'}
 
-If the field already holds HTML, use :rust[`html`]:go[`HTML`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-23]{meta='title="app/Admin/OrderResource.php"'}
+
+If the field already holds HTML, use :rust[`html`]:go[`HTML`]:php[`html`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-24]{meta='preview="A Description column with each product’s formatted text: active noise cancelling in bold and two bullet points for the headphones, one sentence for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-24]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-24]{meta='title="app/Admin/ProductResource.php"'}
 
 In both cases, the server keeps only the HTML allowed by the rich editor before sending it to the browser.
 
@@ -525,29 +520,21 @@ By default, the search [ignores case and accents](searching.md#accents-and-capit
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/6]{meta='title="admin/columns.go"'}
 :::
 
-:::rust
-To give a column a search box of its own, use `searchable_individually`. The column still takes part in the table's search:
+To give a column a search box of its own, use :rust[`searchable_individually`]:go[`SearchableIndividually`]:php[`searchableIndividually`]. The column still takes part in the table's search:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/7]{meta='preview="An Email column with both customers’ addresses under the list’s search box and a Search Email box of its own."'}
-:::
-
-:::go
-To give a column a search box of its own, use `SearchableIndividually`. The column still takes part in the table's search:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/7]{meta='title="admin/columns.go"'}
-:::
 
-:::rust
-If you want to search a phone number only from its own box, add `without_global_search`:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/7]{meta='title="app/Admin/CustomerResource.php"'}
+
+If you want to search a phone number only from its own box, add :rust[`without_global_search`]:go[`WithoutGlobalSearch`]:php[`withoutListSearch`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/8]{meta='preview="A Phone column with +1 415 555 0142 and a dash, under a Search Phone box of its own and no list search."'}
-:::
-
-:::go
-If you want to search a phone number only from its own box, add `WithoutGlobalSearch`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/8]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/8]{meta='title="app/Admin/CustomerResource.php"'}
 
 ### Sorting codes
 
@@ -559,13 +546,15 @@ By default, text sorts alphabetically, with upper and lower case together. To di
 
 ### Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
+Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects above the table:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/translated]{meta='preview="A Summary column with a Spanish translation and an English fallback marked en."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/translated]{meta='title="admin/columns.go"'}
 
-Configure the panel's content locales and a translation driver that handles the field. Halogen checks both when the panel registers. If the driver falls back to another language, the cell names that language.
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/translated]{meta='title="app/Admin/ProductResource.php"'}
+
+Configure the panel's content locales and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If the driver falls back to another language, the cell names that language.
 
 If you enable sorting, Halogen sorts by the selected language. A search checks both the selected language and the fallback.
 
@@ -579,17 +568,13 @@ To explain what a total includes, you may give every cell the same :rust[`toolti
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/23]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-If the explanation varies by order, use `tooltip_with`. Here, an order without a note has no tooltip:
+If the explanation varies by order, use :rust[`tooltip_with`]:go[`TooltipFunc`]:php[`tooltipUsing`]. Here, an order without a note has no tooltip:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/29]
-:::
-
-:::go
-If the explanation varies by order, use `TooltipFunc`. Here, an order without a note has no tooltip:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/29]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/29]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Copying a value
 
@@ -601,27 +586,25 @@ The :rust[`copyable`]:go[`Copyable`]:php[`copyable`] method puts a copy button b
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/22]{meta='title="app/Admin/ProductResource.php"'}
 
-:::rust
-To let someone select the text without opening the record, use `without_click`:
+To let someone select the text without opening the record, use :rust[`without_click`]:go[`WithoutClick`]:php[`withoutClick`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/33]
-:::
-
-:::go
-To let someone select the text without opening the record, use `WithoutClick`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/33]{meta='title="admin/columns.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/33]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Running an action from a cell
 
-The :rust[`action`]:go[`Action`] method lets a click on a cell run a [record action](../actions/index.md). Here, clicking the status lets a member of staff mark an order as shipped:
+The :rust[`action`]:go[`Action`]:php[`action`] method lets a click on a cell run a [record action](../actions/index.md). Here, clicking the status lets a member of staff mark an order as shipped:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/32]
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/32]{meta='title="admin/columns.go"'}
 
-The action must also be one of the resource's :rust[`record_actions`]:go[`RecordActions`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/32]{meta='title="app/Admin/OrderResource.php"'}
+
+The action must also be one of the :rust[resource's `record_actions`:]:go[resource's `RecordActions`:]:php[table's `recordActions`, as above.]
 
 ::include[../../rust/examples/shop/src/admin/resources/orders.rs#getting-started/tutorial-actions/3]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -636,16 +619,16 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Value | `TextColumn::new` | `NewTextColumn` | `TextColumn::make` | Read a field from the record. |
-| Second line | `description`, `description_with` | `Description`, `DescriptionFunc` | `description` | Show another field or a description for this row. |
+| Second line | `description`, `description_with` | `Description`, `DescriptionFunc` | `description`, `descriptionUsing` | Show another field or a description for this row. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after a value. |
 | Missing values | `placeholder`, `default` | `Placeholder`, `Default` | `placeholder`, `default` | Show muted text or format a fallback. |
 | Badge | `badge` | `Badge` | `badge` | Put a badge around the value. |
 | Labels | `labels` | `Labels`, `EnumLabels`, `ValueLabel` | `labels` | Name the stored values. |
-| Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors` | Use one color, a color per value or a function. |
-| Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | `icon` | Show an icon before the text. |
+| Colors | `color`, `colors`, `color_with` | `Color`, `Colors`, `EnumColors`, `ValueColor`, `ColorFunc` | `color`, `colors`, `colorUsing` | Use one color, a color per value or a function. |
+| Icon | `icon`, `icon_with` | `Icon`, `IconFunc` | `icon`, `iconUsing` | Show an icon before the text. |
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
-| Scale | `divide_by`, `compact` | `DivideBy`, `Compact` |  | Change units or shorten large numbers. |
-| Locale | `locale` | `Locale` |  | Choose a number format by language tag. |
+| Scale | `divide_by`, `compact` | `DivideBy`, `Compact` | `divideBy`, `compact` | Change units or shorten large numbers. |
+| Locale | `locale` | `Locale` | `locale` | Choose a number format by language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, time, both or a relative time. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of each part. |
 | Time on hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show a second format on hover or focus. |
@@ -657,10 +640,10 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Type | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | `size`, `weight`, `fontFamily` | Choose the size, weight and font. |
 | Items | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | `list`, `bulleted`, `separator` | Put items on separate lines, add bullets or split text. |
 | Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | `limitList`, `expandableLimitedList` | Count the remaining items or let users reveal them. |
-| Rich text | `markdown`, `html` | `Markdown`, `HTML` |  | Show sanitized Markdown or HTML. |
-| Search | `without_search_folding`, `searchable_individually`, `without_global_search` | `WithoutSearchFolding`, `SearchableIndividually`, `WithoutGlobalSearch` | `searchable` | Keep case and accents or use a separate search box. |
-| Order | `sort_collation` | `SortCollation` |  | Choose how the database compares text. |
-| Translation | `translatable` | `Translatable` |  | Read a translation in the selected language. |
-| Help | `tooltip`, `tooltip_with` | `Tooltip`, `TooltipFunc` | `tooltip` | Explain a value on hover or focus. |
+| Rich text | `markdown`, `html` | `Markdown`, `HTML` | `markdown`, `html` | Show sanitized Markdown or HTML. |
+| Search | `without_search_folding`, `searchable_individually`, `without_global_search` | `WithoutSearchFolding`, `SearchableIndividually`, `WithoutGlobalSearch` | `searchableIndividually`, `withoutListSearch` | Keep case and accents or use a separate search box. |
+| Order | `sort_collation` | `SortCollation` | | Choose how the database compares text. |
+| Translation | `translatable` | `Translatable` | `translatable` | Read a translation in the selected language. |
+| Help | `tooltip`, `tooltip_with` | `Tooltip`, `TooltipFunc` | `tooltip`, `tooltipUsing` | Explain a value on hover or focus. |
 | Clipboard | `copyable` | `Copyable` | `copyable` | Add a copy button. |
-| Click | `action`, `without_click` | `Action`, `WithoutClick` |  | Run an action or leave the click to the browser. |
+| Click | `action`, `without_click` | `Action`, `WithoutClick` | `action`, `withoutClick` | Run an action or leave the click to the browser. |

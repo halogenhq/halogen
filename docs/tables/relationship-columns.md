@@ -165,13 +165,7 @@ For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]:php[`T
 
 Your team can't sort or search by an existence check, a sum or an average.
 
-:::rust
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
-:::
-
-:::go
-To compare a total with a goal, you may show it as a [bar](progress-column.md).
-:::
 
 ## Showing a value from the link
 
@@ -209,25 +203,31 @@ The columns you pass in one call must have the same type. Call the method again 
 
 ### Loading a slow value later [#lazy]
 
-If the value takes long to work out, the whole list waits for it. The :rust[`lazy`]:go[`Lazy`] method shows the rows first and fills in the value afterwards:
+If the value takes long to work out, the whole list waits for it. The :rust[`lazy`]:go[`Lazy`]:php[`lazy`] method shows the rows first and fills in the value afterwards:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/8]{meta='title="src/admin/resources/orders.rs" preview="A Fraud risk column reading Low, Medium and Review."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/fraud_risk.go#tables/relationship-columns/8]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/8]{meta='title="app/Admin/OrderResource.php"'}
+
 The cell shows a placeholder while it waits. In a relation manager or a [table widget](../widgets/index.md), the value still arrives with the rows.
 
 ### Loading a page of values together [#textcolumnloaded]
 
-A value may live in another service. For example, a carrier may provide the delivery status of each order. Asking once for each row would be slow. Use :rust[`TextColumn::loaded`]:go[`table.NewLoadedTextColumn`] to ask once for the whole page:
+A value may live in another service. For example, a carrier may provide the delivery status of each order. Asking once for each row would be slow. Use :rust[`TextColumn::loaded`]:go[`table.NewLoadedTextColumn`]:php[`TextColumn::loaded`] to ask once for the whole page:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/10]{meta='title="src/admin/resources/orders.rs" preview="A Delivery column reading Out for delivery for one order and Not with the carrier for two others."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/deliveries.go#tables/relationship-columns/10]{meta='title="admin/orders.go"'}
 
-The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.
+::include[../../php/examples/shop/docs/app/Tables/Tracking.php#tables/relationship-columns/10]{meta='title="app/Admin/Tracking.php"'}
 
-A record missing from the map shows the placeholder. The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]. It can't be sorted or searched, and it stays empty in relation managers and table widgets.
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/10]{meta='title="app/Admin/OrderResource.php"'}
+
+:rust[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:go[The first function returns the key of a record, which is the order's number here. The second function receives every key on the page. It returns a map from each key to its value.]:php[The function receives the records of the page. It returns an array of values by the ID of each record.]
+
+A record missing from the :rust[map]:go[map]:php[array] shows the placeholder. The column loads after the rows, so you don't need :rust[`lazy`]:go[`Lazy`]:php[`lazy`]. It can't be sorted or searched:rust[, and it stays empty in relation managers and table widgets]:go[, and it stays empty in relation managers and table widgets]. :php[In a relation manager or a table widget, it loads with the rows.]
 
 ### Reusing a loader
 
@@ -255,6 +255,6 @@ The methods you may use on a [text column](text-column.md) and on [every column]
 | Computed | `TextColumn::computed` | `NewComputedTextColumn` | `TextColumn::computed` | Show the result of your function. |
 | Sorting | `sortable_by` | `SortableBy` | `sortableBy` | Choose the columns behind a sort. |
 | Search | `searchable_by` | `SearchableBy` | `searchableBy` | Choose the columns behind a search. |
-| Later | `lazy` | `Lazy` | | Show the rows before the value. |
-| Together | `TextColumn::loaded` | `NewLoadedTextColumn` | | Load the values of a page in one call. |
+| Later | `lazy` | `Lazy` | `lazy` | Show the rows before the value. |
+| Together | `TextColumn::loaded` | `NewLoadedTextColumn` | `TextColumn::loaded` | Load the values of a page in one call. |
 | Your own value | `TextColumn::related` | `NewRelatedTextColumn` | | Load a related value you wrote. |

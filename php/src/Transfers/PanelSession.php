@@ -7,6 +7,7 @@ namespace Halogen\Transfers;
 use Closure;
 use Halogen\Accounts\EmailVerification;
 use Halogen\Accounts\MultiFactor\SecondFactors;
+use Halogen\CurrentPanel;
 use Halogen\Http\Answers;
 use Halogen\Http\NestedResources;
 use Halogen\Http\PanelAccess;
@@ -16,6 +17,7 @@ use Halogen\Panels;
 use Halogen\Relations\ManagerAccess;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
+use Halogen\Tenancy\Tenant;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Foundation\Application;
@@ -98,22 +100,43 @@ final readonly class PanelSession
      */
     public function within(PanelDefinition $panel, string $locale, Closure $run): mixed
     {
-        $before = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
-        [$guard, $tenant] = [Auth::getDefaultDriver(), $this->tenant->get()];
-        $this->app->instance(PanelDefinition::class, $panel);
+        $guard = Auth::getDefaultDriver();
         Auth::shouldUse($panel->guard);
         $own = Auth::guard($panel->guard);
         $member = $own->hasUser() ? $own->user() : null;
-        $this->tenant->set(null);
-        $this->answers->begin(isRead: false);
-        $this->app->forgetInstance(PanelResources::class);
         try {
-            return $this->withLocale($locale, $run);
+            return $this->under($panel, null, fn () => $this->withLocale($locale, $run));
         } finally {
             // A worker runs the next job in the same application, and the `sync` connection the rest of the request.
             $member === null ? Auth::forgetGuards() : $own->setUser($member);
             Auth::shouldUse($guard);
-            $this->tenant->set($tenant);
+        }
+    }
+
+    /**
+     * Runs code of the same user in the panel and under the tenant, and leaves both as they were.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $run
+     * @return TResult
+     */
+    public function under(PanelDefinition $panel, (Model&Tenant)|null $tenant, Closure $run): mixed
+    {
+        $before = $this->app->bound(PanelDefinition::class) ? $this->app->make(PanelDefinition::class) : null;
+        $member = $this->tenant->get();
+        $this->app->instance(PanelDefinition::class, $panel);
+        CurrentPanel::carry($panel->id);
+        $this->tenant->set($tenant);
+        // A policy may answer by the tenant.
+        $this->answers->begin(isRead: false);
+        $this->app->forgetInstance(PanelResources::class);
+        try {
+            return $run();
+        } finally {
+            $this->tenant->set($member);
+            CurrentPanel::carry($before?->id);
+            $this->answers->begin(isRead: false);
             $before === null ? $this->app->forgetInstance(PanelDefinition::class) : $this->app->instance(PanelDefinition::class, $before);
             $this->app->forgetInstance(PanelResources::class);
         }

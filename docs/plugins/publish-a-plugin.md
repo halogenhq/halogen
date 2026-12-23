@@ -67,6 +67,8 @@ Maintenance banner reads its message from the environment, and shows it with a c
 
 ::include[../../php/examples/shop/docs/maintenance-banner/src/MaintenanceBanner.php#extending/publish-a-plugin/6]{meta='title="php/src/MaintenanceBanner.php"'}
 
+::include[../../php/examples/shop/docs/maintenance-banner/src/MaintenanceBannerServiceProvider.php#extending/publish-a-plugin/6]{meta='title="php/src/MaintenanceBannerServiceProvider.php"'}
+
 The application sets the message in `MAINTENANCE_BANNER_MESSAGE`. If it is :rust[missing]:go[empty]:php[missing], there is no banner.
 
 :::rust

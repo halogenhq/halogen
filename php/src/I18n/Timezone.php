@@ -9,8 +9,6 @@ use Halogen\PanelDefinition;
 
 /**
  * The time zone that the panel shows its times in.
- *
- * @internal
  */
 final class Timezone
 {

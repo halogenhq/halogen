@@ -3,6 +3,7 @@ import {
     navigationItems,
     navigationPlace,
     pathOf,
+    recordCrumb,
     watchSlowVisits,
     type BreadcrumbItem,
     type SubNavigationItem,
@@ -90,6 +91,8 @@ function Shell({
         ? breadcrumbs.map((crumb) => (crumb.href ? { ...crumb, href: keptList(crumb.href) } : crumb))
         : [{ title }];
     const { subNavigation: tabs } = page.props as { subNavigation?: SubNavigationItem[] };
+    // Named above the heading below `sm`, where no breadcrumbs name it.
+    const record = panel.withoutBreadcrumbs ? undefined : recordCrumb(crumbs, tabs);
     const width = maxContentWidth ?? panel.maxContentWidth;
     const heading = useRef<HTMLElement | null>(null);
     // Transfer focus from the placeholder only if the user left it there.
@@ -158,7 +161,16 @@ function Shell({
                 )
             }
             filters={guarded(headerFilters)}
-            beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
+            beforeHeading={
+                <>
+                    {record && !title.includes(record.title) && (
+                        <p className="line-clamp-2 text-sm wrap-break-word text-muted-foreground sm:hidden">
+                            {record.title}
+                        </p>
+                    )}
+                    <RenderHook hook="pageHeaderHeadingBefore" />
+                </>
+            }
             afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
             headingProps={{ id: CONTENT_ID, ref: headingRef, tabIndex: -1 }}
         />

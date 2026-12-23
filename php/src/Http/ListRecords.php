@@ -7,12 +7,15 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Sql;
 use Halogen\Eloquent\Trash;
 use Halogen\Resource;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\SortLevel;
+use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\FieldsFilter;
@@ -80,6 +83,26 @@ final class ListRecords
     }
 
     /**
+     * The route keys of all that the list matches but some, and one more than the limit where there are too many.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $except
+     * @return list<string>
+     */
+    public static function keys(Resource $resource, ListTable $table, ListQuery $asked, array $except, int $most): array
+    {
+        $query = self::matching($resource, self::listed($resource, $table, $asked), $table, $asked);
+        $key = $query->getModel()->getRouteKeyName();
+        $selected = $query->whereNotIn($query->qualifyColumn($key), array_filter($except, fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one)))
+            ->orderBy($query->getModel()->getQualifiedKeyName())
+            ->limit($most + 1)
+            // One model at a time, as a queued run takes many.
+            ->cursor();
+
+        return array_values(iterator_to_array($selected->map(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()))));
+    }
+
+    /**
      * The query with what the columns show of other tables.
      *
      * @template TModel of Model
@@ -143,7 +166,7 @@ final class ListRecords
             Dialect::orderByRelevance($query, ListSearch::indexed($table->searched), $words, $table->declared->searchLanguage, $table->declared->searchVector?->name());
         }
         foreach ($levels as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
             }
         }
@@ -168,7 +191,7 @@ final class ListRecords
         $group = $table->group($asked->group?->name)?->column;
         $levels = $group === null ? [] : [[$group, $asked->group?->descending ? 'desc' : 'asc']];
         foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
+            foreach ($table->sortOf($level->name, $asked->locale) as $column) {
                 $levels[] = [$column, $level->descending ? 'desc' : 'asc'];
             }
         }
@@ -321,6 +344,8 @@ final class ListRecords
         match (true) {
             $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
             $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column->relation(), $column->name()), $name),
+            // A comparison reads the text of a translated value as the order does.
+            str_contains($column->name(), '->') => $query->addSelect(new Sql(Dialect::comparable($query, $column->name())." as {$name}")),
             default => $query->addSelect("{$query->qualifyColumn($column->name())} as {$name}"),
         };
     }

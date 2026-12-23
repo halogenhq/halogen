@@ -18,12 +18,14 @@ use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActivityEntry;
 use Halogen\Schema\ActivityKind;
+use Halogen\Schema\ActivityOriginKind;
 use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\HasTenants;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -59,9 +61,10 @@ final class ActivityListing
         private readonly ResourceSchema $schema,
         private readonly SharedPanel $shared,
         private readonly CurrentTenant $tenant,
+        Subscription $subscription,
     ) {
         $places = $actions = [];
-        foreach ([...$resources->all(), ...$resources->pages()] as $resource) {
+        foreach ($subscription->opened([...$resources->all(), ...$resources->pages()]) as $resource) {
             if ($resource->declaredPath() !== '' && $recorder->keeps($resource) && $access->allows($resource, 'viewAny')) {
                 $places[$resource->declaredPath()] = $resource;
                 $actions[$resource->declaredPath()] = $reader->actionsOf($resource);
@@ -239,7 +242,7 @@ final class ActivityListing
         return new ResourceRecord([
             'id' => $entry->id,
             'created_at' => $read->createdAt,
-            'actor' => $read->actor === Absent::Property ? null : $read->actor->name,
+            'actor' => self::actor($read),
             'user_id' => $entry->user_id === null ? null : RecordKey::of($entry->user_id),
             'resource' => $entry->resource,
             'resource_label' => $read->resourceLabel === Absent::Property ? null : $read->resourceLabel,
@@ -252,7 +255,18 @@ final class ActivityListing
 
     private static function labelled(ActivityEntry $read, string $label): ActivityEntry
     {
-        return new ActivityEntry($read->changes, $read->createdAt, $read->event, $read->id, $read->kind, $label, $read->actor, $read->batchSize);
+        return new ActivityEntry($read->changes, $read->createdAt, $read->event, $read->id, $read->kind, $label, $read->actor, $read->batchSize, $read->origin);
+    }
+
+    private static function actor(ActivityEntry $read): ?string
+    {
+        $name = $read->actor instanceof Absent ? null : $read->actor->name;
+
+        return match (true) {
+            $name === null, $read->origin instanceof Absent => $name,
+            $read->origin->kind === ActivityOriginKind::Api => Catalog::current()->message('activity.via_api', ['name' => $name]),
+            default => Catalog::current()->message('activity.via', ['name' => $name, 'client' => $read->origin->client instanceof Absent ? '' : $read->origin->client]),
+        };
     }
 
     /** @return array<string, string> */

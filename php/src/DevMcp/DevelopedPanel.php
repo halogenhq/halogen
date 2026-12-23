@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\DevMcp;
 
+use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
+use Halogen\Ai\AiAccess;
+use Halogen\Ai\ProgramOperation;
+use Halogen\Ai\Server;
+use Halogen\Ai\Tools\FieldSchemas;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListTables;
@@ -21,12 +26,16 @@ use Halogen\Http\ViewedRecord;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Plugin;
+use Halogen\Records\Exposed;
+use Halogen\Records\JsonSchemas;
+use Halogen\Records\ProgramActions;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Schema\EntryAction;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Support\PackageVersion;
 use Halogen\Tenancy\CurrentTenant;
@@ -59,6 +68,8 @@ final readonly class DevelopedPanel
         private PolicyMethods $methods,
         private RelatedItems $items,
         private CurrentTenant $tenant,
+        private ProgramActions $programs,
+        private FieldSchemas $schemas,
     ) {}
 
     /** @return array<string, mixed> */
@@ -67,7 +78,7 @@ final readonly class DevelopedPanel
         return [
             'id' => $this->panel->id,
             'path' => '/'.trim($this->panel->path, '/'),
-            'renderer' => $this->panel->renderer->id,
+            ...($this->panel->renderer === null ? [] : ['renderer' => $this->panel->renderer->id]),
             'tenancy' => $this->panel->tenant !== null,
             'plugins' => array_map(fn (Plugin $plugin): array => ['id' => $plugin->id(), 'name' => class_basename($plugin), 'version' => PackageVersion::holding($plugin)], array_values($this->panel->plugins->all)),
             'resources' => array_map($this->resourceSummary(...), array_values($this->resources->all())),
@@ -89,6 +100,10 @@ final readonly class DevelopedPanel
      */
     public function pages(Resource $resource): array
     {
+        if (! $resource->hasPages()) {
+            return [];
+        }
+
         return array_keys(array_filter([
             'index' => true,
             'create' => ! $resource->isSimple() && $resource->hasCreatePage(),
@@ -113,6 +128,7 @@ final readonly class DevelopedPanel
                 ...array_map(fn (Placement $placed): array => $widget($placed, 'footer'), WidgetProps::placed($resource->footerWidgets())),
             ],
             'abilities' => $this->methods->ofComponents($resource, $this->items),
+            'jsonSchemas' => $this->jsonSchemas($resource),
         ]);
     }
 
@@ -180,6 +196,54 @@ final readonly class DevelopedPanel
             ...($parent === null ? [] : ['parent' => $parent->slug()]),
             'relationManagers' => array_map(fn (RegisteredManager $manager): array => ['name' => $manager->name, 'label' => $manager->tab()->label], $this->managers->of($resource)),
             'policy' => $this->methods->ofResource($resource),
+            ...array_filter(['aiAccess' => $this->accessOf($resource, Server::Mcp), 'apiAccess' => $this->accessOf($resource, Server::Api)]),
+        ];
+    }
+
+    /**
+     * What the resource opens to the server's programs, or null for nothing.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, list<string>>|null
+     */
+    private function accessOf(Resource $resource, Server $server): ?array
+    {
+        $access = $server->access($resource);
+        if (! $access->isOpen()) {
+            return null;
+        }
+        $operations = ['read' => ProgramOperation::ViewAny, 'create' => ProgramOperation::Create, 'update' => ProgramOperation::Update, 'delete' => ProgramOperation::Delete];
+        $actions = $this->programs->opened(new Exposed($resource, $access));
+        $named = fn (bool $isBulk): array => array_keys(array_filter($actions, fn (BoundAction $action): bool => ($action->kind === ActionKind::Bulk) === $isBulk));
+
+        return [
+            'operations' => array_keys(array_filter($operations, $access->opens(...))),
+            'actions' => $named(false),
+            'bulkActions' => $named(true),
+            'relationManagers' => array_values(array_map(fn (RegisteredManager $manager): string => $manager->name, array_filter($this->managers->of($resource), fn (RegisteredManager $manager): bool => in_array($manager->manager::class, $access->relationManagers, true)))),
+            'excludedFields' => $access->withheld,
+        ];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    private function jsonSchemas(Resource $resource): array
+    {
+        $at = new Exposed($resource, AiAccess::none());
+        $inputs = ['actions' => [], 'bulkActions' => []];
+        foreach ($this->actions->all($resource) as $action) {
+            if ($action->fields !== []) {
+                $inputs[$action->kind === ActionKind::Bulk ? 'bulkActions' : 'actions'][$action->name] ??= JsonSchemas::ofFields($action->fields);
+            }
+        }
+
+        return [
+            'create' => JsonSchemas::input($at, Operation::Create),
+            'update' => JsonSchemas::input($at, Operation::Edit),
+            'filters' => $this->schemas->filters($this->tables->of($resource)),
+            ...array_map(fn (array $schemas): object => (object) $schemas, $inputs),
         ];
     }
 

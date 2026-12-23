@@ -90,10 +90,10 @@ The list has no total or page numbers then. This works only with [columns that c
 
 ### Searching through an index
 
-By default, a search reads every row. The :rust[`search_mode`]:go[`SearchMode`] method chooses a search that can use an index:
+By default, a search reads every row. The :rust[`search_mode`]:go[`SearchMode`]:php[`searchMode`] method chooses a search that can use an index:
 
 - [Trigram](../tables/searching.md#trigram) finds part of a number or an email address. It needs PostgreSQL with the `pg_trgm` and `unaccent` extensions, and an index on each column. On other databases, it searches like the default mode.
-- [Full text](../tables/searching.md#fulltext) finds words, on every database. It needs one index over the columns you search. On SQLite, this is an FTS5 table.
+- [Full text](../tables/searching.md#fulltext) finds words:rust[, on every database]:go[, on every database]. It needs one index over the columns you search. On SQLite, :rust[this is an FTS5 table]:go[this is an FTS5 table]:php[it searches like the default mode].
 
 Create the index in a migration, as the page on searching shows. Without it, the mode alone makes nothing faster. A user who may not see a searched column also gets the default mode in a full-text search.
 
@@ -107,9 +107,11 @@ If a query stays slow, you may show the page first and load the records after it
 
 ::include[../../go/examples/shop/docs/test-and-deploy/performance/large-tables/admin/customers.go#test-and-deploy/performance/large-tables-5]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/tables/performance.php#test-and-deploy/performance/large-tables-5]{meta='title="app/Admin/CustomerResource.php"'}
+
 You can't combine this with infinite scroll, or use it in a relation manager, which already loads its records when its tab opens.
 
-A test may check both steps. Check first that the page has no records, because :rust[`load_table`]:go[`LoadTable`] also accepts a page that already has them:
+:rust[A test may check both steps. Check first that the page has no records, because `load_table` also accepts a page that already has them:]:go[A test may check both steps. Check first that the page has no records, because `LoadTable` also accepts a page that already has them:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/performance.rs#test-and-deploy/performance/large-tables-8]{meta='title="tests/customers.rs"'}
 
@@ -119,7 +121,7 @@ A test may check both steps. Check first that the page has no records, because :
 
 These settings also make a page lighter. Each link leads to the page that explains one:
 
-:rust[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `lazy`.]:go[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `Lazy`.]
+:rust[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `lazy`.]:go[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `Lazy`.]:php[- An expensive column may [load after the rest](../tables/relationship-columns.md#lazy) using `lazy`.]
 - A relationship select loads 50 options at a time, [as your team searches](../forms/relationship-select.md#loading-the-options). Change this number with :rust[`options_limit`]:go[`OptionsLimit`]:php[`optionsLimit`]. If you call :rust[`preload`]:go[`Preload`]:php[`preload`], they come with the page.
 - A bulk action runs on 1,000 records at most. You may [lower this](../tables/sorting-and-pagination.md#limiting-bulk-selection) with :rust[`max_selectable_records`]:go[`MaxSelectableRecords`]:php[`maxSelectableRecords`].
 - An [export](../resources/exporting.md#exporting-in-the-background) above 50,000 rows runs on the queue, if the panel has database notifications. Without them, your team has to narrow the list. Change the limit with :rust[`max_rows`]:go[`MaxRows`]:php[`maxRows`], or queue every export with :rust[`queued`]:go[`Queued`]:php[`queued`].

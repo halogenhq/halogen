@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
-use Halogen\Http\Answers;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
 use Illuminate\Http\Request;
@@ -16,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** @internal */
 final readonly class IdentifyTenant
 {
-    public function __construct(private Membership $membership, private CurrentTenant $current, private Answers $answers) {}
+    public function __construct(private Membership $membership, private CurrentTenant $current) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
@@ -25,8 +24,6 @@ final readonly class IdentifyTenant
         $user = Auth::user();
         abort_unless($route instanceof Route && $user !== null, Response::HTTP_NOT_FOUND);
         $this->current->set($this->membership->find($user, (string) $route->originalParameter('tenant')) ?? abort(Response::HTTP_NOT_FOUND));
-        // The panel's access may have asked an ability that depends on the tenant.
-        $this->answers->begin($request->isMethodSafe());
         // Laravel passes a route's parameters to a controller by their order, and a page takes its record's alone.
         $route->forgetParameter('tenant');
 

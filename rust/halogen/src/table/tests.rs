@@ -1260,6 +1260,27 @@ fn a_layout_and_a_group_keep_only_the_columns_that_the_user_sees() {
     assert!(reader.column_groups.is_empty());
 }
 
+#[laravel::test(app = crate::i18n::tests::localized)]
+fn a_table_reads_its_groups_and_its_filters_sections_in_each_requests_locale(_app: laravel::Application) {
+    let table = Table::<Post>::new()
+        .column_group(ColumnGroup::new("Calendar", (TextColumn::new(Post::VIEWS),)))
+        .filters([TernaryFilter::new(Post::PUBLISHED)])
+        .filters_form_schema([FiltersSection::new("Calendar")
+            .description("Starts at")
+            .filters(["published"])]);
+    let words = || {
+        let schema = serde_json::to_value(table.to_schema()).unwrap();
+        json!([
+            schema["columnGroups"][0]["label"],
+            schema["filtersFormSchema"][0]["heading"],
+            schema["filtersFormSchema"][0]["description"],
+        ])
+    };
+    assert_eq!(words(), json!(["Calendar", "Calendar", "Starts at"]));
+    crate::i18n::set_locale("vi");
+    assert_eq!(words(), json!(["Lịch", "Lịch", "Bắt đầu"]));
+}
+
 #[test]
 fn a_table_is_read_only_for_the_users_its_ability_allows() {
     let table = Table::<Post>::new()

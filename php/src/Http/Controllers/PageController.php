@@ -11,6 +11,8 @@ use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
 use Halogen\ActivityLog\ActivityRecorder;
+use Halogen\Ai\AccountAccess;
+use Halogen\Ai\TokenOffer;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Discussions\DiscussionAccess;
@@ -18,7 +20,10 @@ use Halogen\Discussions\DiscussionProp;
 use Halogen\Events\PageSaved;
 use Halogen\Files\FileSaves;
 use Halogen\Files\RecordFiles;
+use Halogen\Form\AiAccess;
 use Halogen\Form\Field;
+use Halogen\Form\Layout;
+use Halogen\Form\ShownForm;
 use Halogen\FormPage;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
@@ -36,6 +41,7 @@ use Halogen\Http\RecordWriter;
 use Halogen\Http\Reload;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
+use Halogen\Http\SafeUrl;
 use Halogen\Http\StaleRecord;
 use Halogen\Http\SubNavigation;
 use Halogen\I18n\Words;
@@ -47,6 +53,7 @@ use Halogen\PanelResources;
 use Halogen\Schema\Absent;
 use Halogen\Schema\AccountDeletionState;
 use Halogen\Schema\ActionItem;
+use Halogen\Schema\AiAccessState;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Dashboard as DashboardSchema;
@@ -64,6 +71,7 @@ use Halogen\Widgets\WidgetProps;
 use Halogen\Widgets\WidgetTables;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,7 +101,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, WidgetProps $widgets, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, FactorState $state): Response
+    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, WidgetProps $widgets, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, DiscussionAccess $discussions, DiscussionProp $discussion, FactorState $state, Container $container): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -147,6 +155,7 @@ final readonly class PageController
             'isProfile' => $isProfile,
             ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
+            ...$this->aiAccess($shown, $panel, $container),
             ...$widgets->ofPage($request, $page, $this->resource->parentResource(), $this->resource->parentRecord()),
             'entryUrls' => $states->urls,
             ...$discussion->of($discussions->ofPage($this->resource)),
@@ -251,9 +260,9 @@ final readonly class PageController
                     $log->savedPage($save->resource, $fields, $held, InputClass::values($input));
                 }
 
-                return [$toast, array_keys($changed)];
+                return [$toast, array_keys($changed), $page->redirectUrl($input)];
             };
-            [$toast, $changed] = $holder === null || $record === null
+            [$toast, $changed, $next] = $holder === null || $record === null
                 ? DB::transaction(fn (): array => $run($page))
                 : $writer->submit($save->resource, $holder, $record, fn (PageResource $held): array => $held->page instanceof FormPage ? $run($held->page) : throw new LogicException('The page saves nothing.'));
         } catch (StaleRecord $stale) {
@@ -274,13 +283,23 @@ final readonly class PageController
         }
         ($toast ?? Notification::make(Catalog::current()->message('resources.saved'))->status(Status::Success))->send();
 
-        return $back;
+        return $next === null ? $back : redirect(SafeUrl::check($next));
     }
 
     /** The version of a record's page is what it shows, so that a save of the record's other fields overtakes nothing. */
     private static function versionOf(?Input $mounted): string
     {
         return substr(hash_hmac('sha256', serialize($mounted === null ? [] : InputClass::values($mounted)), config()->string('app.key')), 0, 16);
+    }
+
+    /** @return array<string, mixed> Of a page whose form places it where the user sees it. */
+    private function aiAccess(ShownForm $shown, PanelDefinition $panel, Container $container): array
+    {
+        $user = Auth::user();
+
+        return $user instanceof Model && $panel->programs->keepAccess() && array_any($this->resource->resolveForm()->layouts(), fn (Layout $layout): bool => $layout instanceof AiAccess && $layout->isSeen($shown))
+            ? ['aiAccess' => fn (): AiAccessState => $container->make(AccountAccess::class)->own($user, $container->make(TokenOffer::class))]
+            : [];
     }
 
     private function accountDeletion(AccountDeletion $deletion): AccountDeletionState

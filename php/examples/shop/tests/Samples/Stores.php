@@ -21,6 +21,7 @@ final class Stores
 {
     public static function open(): void
     {
+        config(['auth.providers.users.model' => User::class]);
         Gate::policy(Coupon::class, StorePolicy::class);
         Gate::before(fn (User $user): bool => true);
         ServesPanel::serve(new AdminPanelProvider(app())->panel()->resources([CouponResource::class]));

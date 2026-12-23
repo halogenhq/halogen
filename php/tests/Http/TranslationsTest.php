@@ -1,0 +1,327 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
+use Halogen\Form\Form;
+use Halogen\Form\Textarea;
+use Halogen\Form\TextInput;
+use Halogen\GlobalSearch\GlobalSearch;
+use Halogen\InvalidDeclarations;
+use Halogen\Panel;
+use Halogen\PanelDefinition;
+use Halogen\PanelProvider;
+use Halogen\PanelResources;
+use Halogen\Panels;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+use Halogen\Tests\DepotTestCase;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Lexicon\Term;
+use Halogen\Tests\Fixtures\Lexicon\TermResource;
+use Halogen\Tests\Fixtures\Lexicon\TermTranslations;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
+
+use function Pest\Laravel\from;
+use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\patchJson;
+use function Pest\Laravel\postJson;
+
+uses(DepotTestCase::class);
+
+/**
+ * @param  (Closure(Panel): mixed)|null  $set
+ * @param  class-string<\Halogen\Resource<*>>  $resource
+ */
+function lexicon(?Closure $set = null, string $resource = TermResource::class, string $id = 'lexicon'): void
+{
+    $set ??= fn (Panel $panel) => $panel->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->translationDriver(TermTranslations::class);
+    app()->register(new class(app(), $set, $resource, $id) extends PanelProvider
+    {
+        /** @param class-string<\Halogen\Resource<*>> $resource */
+        public function __construct(Application $app, private readonly Closure $set, private readonly string $resource, private readonly string $id)
+        {
+            parent::__construct($app);
+        }
+
+        public function panel(): Panel
+        {
+            $panel = Panel::make($this->id)->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([$this->resource]);
+            ($this->set)($panel);
+
+            return $panel;
+        }
+    }, force: true);
+    Route::getRoutes()->refreshNameLookups();
+}
+
+/** @param array<string, string> $summary */
+function newTerm(string $name, array $summary): Term
+{
+    return Term::query()->create(['name' => $name, 'summary' => $summary]);
+}
+
+/** @return TestResponse<Response> */
+function translate(Term $term, mixed $summary): TestResponse
+{
+    return patchJson("/lexicon/terms/{$term->id}", ['summary' => $summary]);
+}
+
+/** @return list<string> */
+function termsOf(string $query): array
+{
+    /** @var list<string> */
+    return data_get(wire(propsOf(get("/lexicon/terms?{$query}"), 'ResourcesIndexProps')), 'records.data.*.name');
+}
+
+/**
+ * The boot check's words for a panel.
+ *
+ * @param  class-string<\Halogen\Resource<*>>  $resource
+ */
+function lexiconFaults(?Closure $set, string $id, string $resource = TermResource::class): string
+{
+    lexicon($set, $resource, $id);
+    config(['app.debug' => true]);
+    app()->instance(PanelDefinition::class, app(Panels::class)->get($id));
+    app()->forgetScopedInstances();
+    try {
+        app(PanelResources::class);
+
+        return '';
+    } catch (InvalidDeclarations $faults) {
+        return $faults->getMessage();
+    } finally {
+        config(['app.debug' => false]);
+    }
+}
+
+beforeEach(function () {
+    depot();
+});
+
+it('writes the languages that a form sends, and keeps the others', function () {
+    lexicon();
+    $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu', 'fr' => 'Un trait']);
+
+    translate($term, ['vi' => 'Dấu gạch'])->assertRedirect();
+    expect($term->refresh()->summary)->toEqual(['en' => 'A mark', 'vi' => 'Dấu gạch', 'fr' => 'Un trait']);
+    // A blank one goes, and one that the panel doesn't list is nobody's to write.
+    translate($term, ['vi' => ' ', 'fr' => 'Faux'])->assertRedirect();
+    expect($term->refresh()->summary)->toEqual(['en' => 'A mark', 'fr' => 'Un trait']);
+
+    postJson('/lexicon/terms', ['name' => 'Colon', 'summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true])->assertValid();
+    expect(Term::query()->where('name', 'Colon')->sole()->only('summary', 'is_featured'))->toEqual(['summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true]);
+});
+
+it('finds a term by its text in the language of the page or in the main one', function () {
+    $searched = new class extends TermResource
+    {
+        public function globalSearch(Columns $term): GlobalSearch
+        {
+            return GlobalSearch::make([$term->summary]);
+        }
+    };
+    lexicon(resource: $searched::class);
+    newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu', 'fr' => 'Un trait']);
+    $found = fn (string $search, string $locale): mixed => data_get(getJson('/lexicon/global-search?'.http_build_query(['search' => $search, 'locale' => $locale]))->assertOk()->json(), '*.results.*.title');
+
+    expect($found('mark', 'en'))->toBe(['Dash'])->and($found('Dấu', 'vi'))->toBe(['Dash'])->and($found('mark', 'vi'))->toBe(['Dash'])
+        ->and($found('Dấu', 'en'))->toBe([])
+        // One that the panel doesn't list, and the names of the languages.
+        ->and($found('trait', 'fr'))->toBe([])->and($found('vi', 'en'))->toBe([]);
+});
+
+it('makes the HTML of a translation safe, and searches its own column in the language', function () {
+    $marked = new class extends TermResource
+    {
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->name), TextColumn::make($term->summary)->translatable()->html()->searchableIndividually()]);
+        }
+
+        public function infolist(Columns $term): Infolist
+        {
+            return Infolist::make([TextEntry::make($term->summary)->translatable()->html()]);
+        }
+    };
+    lexicon(resource: $marked::class);
+    $term = newTerm('Dash', ['en' => '<b>A mark</b><script>alert(1)</script>', 'vi' => 'Dấu<img src=x onerror=alert(1)>']);
+
+    foreach (['en', 'vi'] as $locale) {
+        $row = data_get(wire(propsOf(get("/lexicon/terms?locale={$locale}"), 'ResourcesIndexProps')), 'records.data.0.summary');
+        $page = data_get(wire(propsOf(get("/lexicon/terms/{$term->id}?locale={$locale}"), 'ResourcesViewProps')), 'record.summary');
+        $html = json_encode([$row, $page], JSON_THROW_ON_ERROR);
+        expect($html)->toContain($locale === 'en' ? 'A mark' : 'D')->and($html)->not->toContain('script')->and($html)->not->toContain('onerror');
+    }
+    expect(termsOf('locale=vi&search_columns[summary]='.urlencode('Dấu')))->toBe(['Dash'])->and(termsOf('locale=en&search_columns[summary]='.urlencode('Dấu')))->toBe([]);
+});
+
+it('checks each language under its own name', function () {
+    lexicon();
+    $term = newTerm('Dash', ['en' => 'A mark']);
+
+    postJson('/lexicon/terms', ['name' => 'Colon'])->assertStatus(422)->assertExactJsonStructure(['message', 'errors' => ['summary.en']])
+        ->assertJsonPath('errors', ['summary.en' => ['The summary (English) field is required.']]);
+    postJson('/lexicon/terms', ['name' => 'Colon', 'summary' => ['vi' => str_repeat('a', 21)]])
+        ->assertJsonPath('errors', ['summary.en' => ['The summary (English) field is required.'], 'summary.vi' => ['The summary (Vietnamese) field must not be greater than 20 characters.']]);
+    translate($term, ['en' => ''])->assertJsonPath('errors', ['summary.en' => ['The summary (English) field is required.']]);
+    translate($term, ['vi' => ['x']])->assertStatus(422)->assertJsonValidationErrors(['summary.vi']);
+    translate($term, 'A mark')->assertStatus(422)->assertJsonValidationErrors(['summary']);
+    expect($term->refresh()->summary)->toEqual(['en' => 'A mark']);
+
+    $headers = ['Precognition' => 'true', 'Precognition-Validate-Only' => 'summary.vi'];
+    postJson('/lexicon/terms', ['summary' => ['vi' => str_repeat('a', 21)]], $headers)->assertJsonPath('errors', ['summary.vi' => ['The summary (Vietnamese) field must not be greater than 20 characters.']]);
+    postJson('/lexicon/terms', ['summary' => ['vi' => 'Dấu']], $headers)->assertNoContent();
+});
+
+it('reads the first language in a condition', function () {
+    lexicon();
+    // The switch of a term without an English summary is hidden, so its value isn't written.
+    $term = newTerm('Dash', ['en' => 'A mark']);
+    patchJson("/lexicon/terms/{$term->id}", ['summary' => ['vi' => 'Dấu'], 'is_featured' => true])->assertRedirect();
+    expect($term->refresh()->is_featured)->toBeTrue();
+    $blank = newTerm('Colon', ['vi' => 'Hai chấm']);
+    patchJson("/lexicon/terms/{$blank->id}", ['is_featured' => true])->assertRedirect();
+    expect($blank->refresh()->is_featured)->toBeFalse();
+});
+
+it('starts a form with every language of the panel', function () {
+    lexicon();
+    $term = newTerm('Dash', ['vi' => 'Dấu', 'fr' => 'Un trait']);
+    $props = wire(propsOf(get("/lexicon/terms/{$term->id}/edit"), 'ResourcesEditProps'));
+
+    expect(data_get($props, 'record.summary'))->toBe(['vi' => 'Dấu'])
+        ->and(data_get($props, 'resource.form.locales'))->toBe(['available' => [['code' => 'en', 'label' => 'English'], ['code' => 'vi', 'label' => 'Vietnamese']], 'active' => 'en'])
+        ->and(data_get($props, 'resource.form.components.1.translatable'))->toBeTrue();
+});
+
+it('shows, sorts, searches and filters by the language of the page', function () {
+    lexicon();
+    newTerm('A', ['en' => 'zebra', 'vi' => 'Bút']);
+    newTerm('B', ['en' => 'apple', 'vi' => 'an']);
+    newTerm('C', ['en' => 'mango']);
+
+    expect(termsOf('sort=summary'))->toBe(['B', 'C', 'A'])
+        ->and(termsOf('sort=summary&locale=vi'))->toBe(['B', 'A', 'C'])
+        ->and(termsOf('sort=-summary&locale=vi'))->toBe(['A', 'B', 'C'])
+        ->and(termsOf('search=MANGO&locale=vi'))->toBe(['C'])
+        ->and(termsOf('search=an&locale=en'))->toBe(['C'])
+        ->and(termsOf('search=bút'))->toBe([])
+        ->and(termsOf('filter[summary]=vi'))->toBe(['C'])
+        ->and(termsOf('filter[summary]=xx'))->toHaveCount(3);
+
+    $props = wire(propsOf(get('/lexicon/terms?locale=vi&sort=summary'), 'ResourcesIndexProps'));
+    expect(data_get($props, 'query.locale'))->toBe('vi')
+        ->and(data_get($props, 'resource.table.locales.active'))->toBe('en')
+        ->and(data_get($props, 'records.data.*.summary'))->toBe(['an', 'Bút', 'mango'])
+        ->and(data_get($props, 'records.data.2.$locales'))->toBe(['summary' => 'en'])
+        ->and(data_get($props, 'records.data.0'))->not->toHaveKey('$locales')
+        ->and(data_get($props, 'resource.table.filters.0.options'))->toBe(['en' => 'English', 'vi' => 'Vietnamese']);
+});
+
+it('shows an entry in the language of the page', function () {
+    lexicon();
+    $term = newTerm('Dash', ['en' => 'A mark']);
+    $props = wire(propsOf(get("/lexicon/terms/{$term->id}?locale=vi"), 'ResourcesViewProps'));
+
+    expect(data_get($props, 'record.summary'))->toBe('A mark')
+        ->and(data_get($props, 'record.$locales'))->toBe(['summary' => 'en'])
+        ->and(data_get($props, 'resource.infolist.locales.active'))->toBe('en');
+});
+
+it('exports and imports a column for each language', function () {
+    lexicon();
+    $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu', 'fr' => 'Un trait']);
+    newTerm('Colon', ['vi' => 'Hai chấm']);
+    $headers = ['X-Inertia' => 'true', 'X-Inertia-Version' => version('lexicon')];
+    $answer = from('http://localhost/lexicon/terms')->post('/lexicon/terms/exports', ['query' => 'search=chấm&locale=vi'], $headers);
+    expect(streamed($answer))->toBe([['Name', 'Summary (English)', 'Summary (Vietnamese)'], ['Colon', '', 'Hai chấm']]);
+
+    $columns = data_get(wire(propsOf(get('/lexicon/terms'), 'ResourcesIndexProps')), 'resource.table.importer.columns');
+    expect($columns)->toBe([
+        ['label' => 'Name', 'name' => 'name', 'requiredMapping' => true],
+        ['label' => 'Summary (English)', 'name' => 'summary_en', 'example' => 'A mark', 'requiredMapping' => true],
+        ['label' => 'Summary (Vietnamese)', 'name' => 'summary_vi'],
+    ]);
+    $file = UploadedFile::fake()->createWithContent('terms.csv', "name,summary_en,summary_vi\nDash,A line,\nComma,A tail,Phẩy\nSlash,,Gạch\n");
+    from('http://localhost/lexicon/terms')->post('/lexicon/terms/imports', ['file' => $file], $headers)->assertSessionHasNoErrors();
+    work();
+    expect($term->refresh()->summary)->toEqual(['en' => 'A line', 'fr' => 'Un trait'])
+        ->and(Term::query()->where('name', 'Comma')->sole()->summary)->toEqual(['en' => 'A tail', 'vi' => 'Phẩy'])
+        ->and(Term::query()->where('name', 'Slash')->exists())->toBeFalse();
+});
+
+it('copies every language of a record', function () {
+    lexicon();
+    $term = newTerm('Dash', ['en' => 'A mark', 'vi' => 'Dấu']);
+    postJson("/lexicon/terms/{$term->id}/actions/replicate")->assertValid();
+    expect(Term::query()->latest('id')->firstOrFail()->summary)->toEqual(['en' => 'A mark', 'vi' => 'Dấu']);
+});
+
+it('refuses translated fields that nothing reads', function () {
+    expect(lexiconFaults(fn () => null, 'mute'))->toContain('form() [summary] is translated, and the panel names no language of its records.')->toContain('Add `translationDriver()` to the panel.');
+    $wrong = new class extends TermResource
+    {
+        public function form(Columns $term): Form
+        {
+            return Form::make([
+                TextInput::make($term->name)->requiredLocales('en'),
+                Textarea::make($term->summary)->translatable()->requiredLocales('en', 'fr')->unique(),
+                TextInput::make($term->body)->translatable(),
+            ]);
+        }
+    };
+    expect(lexiconFaults(null, 'wrong', $wrong::class))->toContain('requires the language [fr], which isn\'t one of the panel\'s.')
+        ->toContain('form() [body] is translated, and TermTranslations doesn\'t know the column.')
+        ->toContain('has requiredLocales() without translatable().')
+        ->toContain("unique() and exists() can't compare a value across its languages.");
+});
+
+it('advises no index for the order of a translated column', function () {
+    lexicon();
+    Artisan::call('halogen:doctor', ['--json' => true]);
+
+    $report = Artisan::output();
+    expect($report)->toContain('"lexicon"')->and($report)->not->toContain('terms.summary');
+});
+
+it('orders a translated column whatever the case, as the pages beside a record do', function () {
+    lexicon();
+    $terms = array_map(fn (string $summary): Term => newTerm($summary, ['en' => $summary]), ['Zebra', 'apple', 'Mango', 'banana']);
+
+    expect(termsOf('sort=summary&locale=en'))->toBe(['apple', 'banana', 'Mango', 'Zebra'])
+        ->and(termsOf('sort=-summary&locale=en'))->toBe(['Zebra', 'Mango', 'banana', 'apple']);
+    $beside = get("/lexicon/terms/{$terms[2]->id}/edit?list=".urlencode('sort=summary&locale=en'), [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => version('lexicon'),
+        'X-Inertia-Partial-Component' => 'Halogen/Resources/Edit',
+        'X-Inertia-Partial-Data' => 'recordNavigation',
+    ])->assertOk()->json('props.recordNavigation');
+    expect(data_get($beside, 'position'))->toBe(3)
+        ->and(data_get($beside, 'previous'))->toBe((string) $terms[3]->id)
+        ->and(data_get($beside, 'next'))->toBe((string) $terms[0]->id);
+});
+
+it('refuses to page by cursor in the order of a translated column', function () {
+    $resource = new class extends TermResource
+    {
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->name)->translatable()->sortable()])->defaultSort($term->name)->cursorPaginate();
+        }
+    };
+    app()->bind($resource::class, fn () => $resource);
+
+    expect(lexiconFaults(null, 'lexicon', $resource::class))
+        ->toContain("table(): [name] may hold null, which a list that pages by cursor can't sort by.")
+        ->toContain("table(): defaultSort() may hold null, which a list that pages by cursor can't sort by.");
+});

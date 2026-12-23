@@ -367,7 +367,12 @@ final class Declarations
         if ($holder !== null) {
             $this->recordSegment($at, $holder, $resource->slug());
         }
-        $places = $page instanceof PanelActionsPage ? ($page->slug() === 'user-menu' ? 'userMenuItems()' : 'a multi-factor authentication provider') : "{$at}::headerActions()";
+        $places = match (true) {
+            ! $page instanceof PanelActionsPage => "{$at}::headerActions()",
+            $page->slug() === 'user-menu' => 'userMenuItems()',
+            $page->slug() === 'tenant-menu' => 'tenantMenuItems()',
+            default => 'a multi-factor authentication provider',
+        };
         try {
             $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
         } catch (LogicException|TypeError|BindingResolutionException $error) {
@@ -1702,13 +1707,14 @@ final class Declarations
         foreach ($table->columns as $column) {
             $sorts += ["[{$column->name()}]" => $column->sortColumns()];
         }
+        $translated = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable));
         foreach ($sorts as $place => $columns) {
             foreach ($columns as $column) {
                 $isRelated = $column instanceof RelatedColumn;
                 if ($column instanceof Aggregate || $isRelated && ! $this->isBelongsTo($column->relationType())) {
                     $this->problems[] = "{$at}: {$place} can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.";
                 } elseif ($isRelated && (in_array($column->holder()::class, $scoped, true) || $column->holder()->getGlobalScopes() !== [])
-                    || $this->isNullable($column->holder(), $column->name()) || $isRelated && $this->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
+                    || ! $isRelated && in_array($column->name(), $translated, true) || $this->isNullable($column->holder(), $column->name()) || $isRelated && $this->isNullable(new ($column->model()), $column->belongsTo()->getForeignKeyName())) {
                     $this->problems[] = "{$at}: {$place} may hold null, which a list that pages by cursor can't sort by.";
                 }
             }
@@ -2077,7 +2083,7 @@ final class Declarations
         if ($own !== null && $own->isQueued) {
             $this->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
             if ($resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
-                $this->problems[] = "{$at} runs on the queue, which an action of the user menu can't.";
+                $this->problems[] = "{$at} runs on the queue, which an action of a menu can't.";
             }
         }
         $handler = $action->handler;
@@ -2315,6 +2321,9 @@ final class Declarations
         }
         foreach ($list->itemForms() as $item) {
             $here = $item->block === null ? $at : "{$at} [{$item->block}]";
+            foreach (array_filter($item->form->fields, fn (Field $field): bool => $field->isTranslatable()) as $field) {
+                $this->problems[] = "{$here}: [{$field->name()}] is translatable(), which only a field of the form itself is.";
+            }
             $this->form($here, $related, $item->form, isItem: true);
             foreach ($item->form->fields as $field) {
                 $of = "{$here}: ".self::kindOf($field);
@@ -2696,7 +2705,7 @@ final class Declarations
     private function nullability(string $at, Model $model, Field $field): void
     {
         $column = $this->tables === null ? null : $this->columnsOf($model)[$field->name()] ?? null;
-        if ($column !== null && ! $column['nullable'] && $field->mayWriteNull()) {
+        if ($column !== null && ! $column['nullable'] && ! $field->isTranslatable() && $field->mayWriteNull()) {
             $this->problems[] = "{$at} may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.";
         }
     }

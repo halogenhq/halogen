@@ -19,6 +19,8 @@ return new class extends Migration
             $table->text('bio')->nullable();
             $table->string('avatar')->nullable();
             $table->string('locale', 5)->default('en');
+            // A writer reads the portal in Vietnamese, or in what they chose there.
+            $table->string('portal_locale', 5)->nullable();
             $table->string('timezone')->nullable();
             $table->string('api_token')->nullable();
             $table->text('app_authentication_secret')->nullable();

@@ -37,14 +37,19 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 		WithoutCreatePage().
 		WithoutViewPage().
 		Form(func(f *stores.MediaFile) *form.Form {
-			return form.New(form.NewTextInput(&f.Name).
-				Label("File name").
-				HelperText("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.").
-				Required().
-				MaxLength(255))
+			return form.New(
+				// The picture itself, which the editor of an article alone uploads and only Delete deletes.
+				form.NewFileUpload(&f.Image).Label("Image").Image().Disk("local").PanelLayout(schema.PanelLayoutGrid).Openable().Disabled().WithoutDeletingFilesWithRecord(),
+				form.NewTextInput(&f.Name).
+					Label("File name").
+					HelperText("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.").
+					Required().
+					MaxLength(255),
+			)
 		}).
 		Table(func(f *stores.MediaFile) *table.Table {
 			return table.New(
+				table.NewImageColumn(&f.Image).Decorative().Disk("local").ImageWidth(72).ImageHeight(48).Openable(),
 				table.NewTextColumn(&f.Name).Label("File name").Searchable().Sortable(),
 				// In kilobytes of 1,000 bytes, as a photo is weighed for the web.
 				// An editor clearing the library reads what the files that her

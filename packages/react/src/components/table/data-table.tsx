@@ -282,16 +282,23 @@ export function ListTable({
         toolbar && !reordering && (resource.table.toolbarActions.length > 0 || resource.table.selectable)
             ? slot
             : undefined;
-    const focusCaption = () => elements.tableElement.current?.caption?.focus();
+    // A board has no caption, so one of its cards takes the focus.
+    const focusList = (key?: string) => {
+        const cards = [...(list.current?.querySelectorAll('[data-record-row]') ?? [])];
+        const card = cards.find((card) => card.getAttribute('data-record-row') === key) ?? cards[0];
+        const place = elements.tableElement.current?.caption ?? card?.querySelector<HTMLElement>('button, a[href]');
+        place?.focus();
+    };
     // The focus stays where it is, but in the bar, which goes with the selection.
     const clearSelection = (fromBar: boolean) => {
         if (!isSelecting(selection.getSnapshot())) return;
+        const [selected] = selection.getSnapshot().keys;
         selection.clear();
         announce(t('table.selection.cleared'));
         if (!fromBar) return;
         const checkbox = list.current?.querySelector<HTMLElement>('[data-select-page]');
         if (checkbox) checkbox.focus();
-        else focusCaption();
+        else focusList(selected);
     };
     useClearOnEscape(list, !!bar, () => clearSelection(!!bar?.getSnapshot()?.contains(document.activeElement)));
     const narrowed =
@@ -385,8 +392,8 @@ export function ListTable({
                 cards={shownRows.map(stateOf)}
                 shownColumns={shownColumns}
                 linkColumn={linkColumns[0]}
-                selectable={selectable}
                 loading={loading}
+                narrow={narrow}
                 ordered={!!resource.table.reorderable && inTableOrder}
                 onVisit={session.visit}
             />
@@ -421,17 +428,19 @@ export function ListTable({
     const content =
         toolbar && (cards || calendar) ? (
             <>
+                {board && body}
                 <SelectionStrip
                     selection={selection}
                     bar={bar}
                     selectPage={
-                        cards && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
+                        cards && !board && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
                             <SelectPageCheckbox />
                         ) : undefined
                     }
                     sticky={!embedded?.choosing}
+                    below={!!board}
                 />
-                {body}
+                {!board && body}
             </>
         ) : (
             body
@@ -466,7 +475,7 @@ export function ListTable({
                     bulkActions={bulkActions}
                     bar={bar}
                     onClear={() => clearSelection(true)}
-                    onDeselected={focusCaption}
+                    onDeselected={() => focusList()}
                     reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
                     filters={listed.props}
                     beside={beside}

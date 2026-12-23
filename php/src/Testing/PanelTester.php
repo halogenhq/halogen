@@ -13,6 +13,7 @@ use Halogen\Schema\GlobalSearchResult;
 use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
+use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use PHPUnit\Framework\Assert;
+use SensitiveParameter;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Sends the requests of the panel's pages as the browser does, as the user whom `actingAs()` names. */
@@ -32,7 +34,7 @@ final readonly class PanelTester
      * @param  Closure(string, string, array<mixed>, array<string, string>): TestResponse<Response>  $send
      * @param  Closure(Authenticatable, string): mixed  $signIn
      */
-    public function __construct(private PanelDefinition $panel, private ?Model $tenant, private Closure $send, private Closure $signIn)
+    public function __construct(private PanelDefinition $panel, private (Model&Tenant)|null $tenant, private Closure $send, private Closure $signIn)
     {
         if (($panel->tenant === null) !== ($tenant === null)) {
             throw new LogicException("The [{$panel->id}] panel ".($tenant === null ? 'has tenants: name one, as in `panel(tenant: $team)`.' : 'has no tenants.'));
@@ -47,10 +49,38 @@ final readonly class PanelTester
         return new ResourceTester($this, $found);
     }
 
+    /** An AI client that connects to the panel's MCP server with the token, which `AccessTokens::create()` makes. */
+    public function mcp(#[SensitiveParameter] string $token): McpTester
+    {
+        return new McpTester($this->send, $this->url('mcp'), $token);
+    }
+
     /** A page by its path under the panel, and under the tenant where it has one. */
     public function get(string $path = ''): HalogenPage
     {
         return HalogenPage::from(($this->send)('GET', $this->url($path), [], ['Accept' => 'text/html']));
+    }
+
+    /**
+     * A list, with the table that a `lazyLoaded()` one asks for after the page.
+     *
+     * @internal
+     */
+    public function list(string $path): HalogenPage
+    {
+        $page = $this->get($path);
+
+        return property_exists($page->props, 'records') ? $page : $page->with($this->reload($path, $page, 'records', 'query', 'groups', 'can', 'recordActions', 'recordIconNodes', 'recordUrls', 'bulkActions', 'recordVersions', 'pageSummaries', 'boardColumns', 'searchCapped'));
+    }
+
+    private function reload(string $path, HalogenPage $page, string ...$props): HalogenPage
+    {
+        return HalogenPage::from(($this->send)('GET', $this->url($path), [], [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $page->version,
+            'X-Inertia-Partial-Component' => $page->component,
+            'X-Inertia-Partial-Data' => implode(',', $props),
+        ]));
     }
 
     /**
@@ -140,16 +170,6 @@ final readonly class PanelTester
         return json_decode((string) json_encode($props[0]), associative: true);
     }
 
-    private function reload(string $path, HalogenPage $page, string $prop): HalogenPage
-    {
-        return HalogenPage::from(($this->send)('GET', $this->url($path), [], [
-            'X-Inertia' => 'true',
-            'X-Inertia-Version' => $page->version,
-            'X-Inertia-Partial-Component' => $page->component,
-            'X-Inertia-Partial-Data' => $prop,
-        ]));
-    }
-
     /**
      * What a modal or a select fetches.
      *
@@ -208,8 +228,32 @@ final readonly class PanelTester
         return ($this->send)('POST', $this->url($path), $input, ['Accept' => 'application/json']);
     }
 
+    /**
+     * The file of a link that a write answered.
+     *
+     * @internal
+     *
+     * @return TestResponse<Response>
+     */
+    public function download(string $url): TestResponse
+    {
+        return ($this->send)('GET', $url, [], []);
+    }
+
+    /**
+     * @internal
+     *
+     * @return array<class-string, \Halogen\Resource<Model>>
+     */
+    public function resources(): array
+    {
+        return PanelResources::build($this->panel, app());
+    }
+
     private function url(string $path): string
     {
-        return $this->panel->url(rtrim(($this->tenant === null ? '' : WireNames::key($this->tenant).'/').$path, '/'));
+        $path = rtrim($path, '/');
+
+        return $this->tenant === null ? $this->panel->url($path) : $this->panel->tenantUrl($this->tenant, $path);
     }
 }

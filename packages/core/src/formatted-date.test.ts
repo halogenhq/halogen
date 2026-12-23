@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate } from './formatted-date';
+import { formatDate, formatDay } from './formatted-date';
 
 describe('formatDate', () => {
     it('writes a date in the locale it is given, whatever the browser’s', () => {
@@ -86,5 +86,22 @@ describe('formatDate', () => {
 
     it('formats nothing that isn’t a date', () => {
         expect(formatDate('soon', { format: 'dateTime' })).toBeNull();
+    });
+});
+
+describe('formatDay', () => {
+    const zone = { locale: 'en', timeZone: 'Asia/Ho_Chi_Minh', now: Date.parse('2026-06-01T00:00:00Z') };
+
+    it('writes the year only when it is another one, on the day that the zone or the value names', () => {
+        expect(formatDay('2026-12-13T20:00:00Z', zone)?.text).toBe('Dec 14');
+        expect(formatDay('2026-12-13', zone)?.text).toBe('Dec 13');
+        expect(formatDay('2026-12-13T23:30:00', zone)?.text).toBe('Dec 13');
+        expect(formatDay('2027-01-02', zone)?.text).toBe('Jan 2, 2027');
+        expect(formatDay('2026-12-31T20:00:00Z', zone)?.text).toBe('Jan 1, 2027');
+    });
+
+    it('has none for a time of day', () => {
+        expect(formatDay('18:30:00', zone)).toBeNull();
+        expect(formatDay('soon', zone)).toBeNull();
     });
 });

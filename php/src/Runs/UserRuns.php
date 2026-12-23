@@ -90,10 +90,12 @@ final readonly class UserRuns
         // The first job of an import that fails cancels its batch, whose other jobs then end without a write.
         $hasFailed = $isImport && $batch->hasFailures();
         $isCancelled = $batch->cancelled() && ($isOver || ! $hasFailed);
-        $ran = $isImport && ! $isOver ? $this->receipts->count($run['id']) / max(1, $run['records']) : self::ran($batch) / max(1, $batch->totalJobs);
+        $ran = $isImport && ! $isOver ? $this->receipts->count($run['id']) / max(1, $run['records']) : self::progress($batch);
+
+        $tenant = $this->tenant->get();
 
         return new QueuedRun(
-            route("halogen.{$this->panel->id}.queued-runs.destroy", [...array_filter(['tenant' => $this->tenant->get()?->getRouteKey()]), 'run' => $run['id']], absolute: false),
+            route("halogen.{$this->panel->id}.queued-runs.destroy", [...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]), 'run' => $run['id']], absolute: false),
             $run['id'],
             $isCancelled,
             $isOver && ! $isCancelled,
@@ -105,14 +107,15 @@ final readonly class UserRuns
     }
 
     /** Whether each job has run. Laravel marks a batch as finished only where none of them failed. */
-    private static function isOver(Batch $batch): bool
+    public static function isOver(Batch $batch): bool
     {
         return $batch->pendingJobs <= $batch->failedJobs;
     }
 
-    private static function ran(Batch $batch): int
+    /** The part of the jobs that ran. */
+    public static function progress(Batch $batch): float|int
     {
-        return $batch->totalJobs - $batch->pendingJobs + $batch->failedJobs;
+        return ($batch->totalJobs - $batch->pendingJobs + $batch->failedJobs) / max(1, $batch->totalJobs);
     }
 
     /** @return list<Followed> */
@@ -138,8 +141,8 @@ final readonly class UserRuns
 
     private function key(): string
     {
-        $tenant = $this->tenant->get()?->getRouteKey();
+        $tenant = $this->tenant->get();
 
-        return StoredName::key('halogen.queued-runs', $this->panel->id, is_scalar($tenant) ? (string) $tenant : '', (string) Auth::id());
+        return StoredName::key('halogen.queued-runs', $this->panel->id, $tenant === null ? '' : $this->panel->tenancy->keyOf($tenant), (string) Auth::id());
     }
 }

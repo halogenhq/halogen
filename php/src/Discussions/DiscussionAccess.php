@@ -69,11 +69,11 @@ final readonly class DiscussionAccess
         $key = RecordKey::of($record->getKey());
 
         return new DiscussionContext(
-            '/'.$this->panel->path,
+            $this->panel->address(),
             $resource->path(),
             (string) $key,
             $this->values->title($resource, $record) ?? (string) RecordKey::of($record->getRouteKey()),
-            $this->resources->url($resource, $verb, $record),
+            $this->resources->url($resource, $verb, $record, isAbsolute: $this->panel->host() !== null),
             $this->resources->url($resource, 'discussion.index', $record),
             $this->channels()?->record($resource->path(), $key),
             $this->access->discusses($resource, $record),
@@ -90,11 +90,11 @@ final readonly class DiscussionAccess
         $tenant = $this->tenant->get();
 
         return new DiscussionContext(
-            '/'.$this->panel->path,
+            $this->panel->address(),
             $page->path(),
             $tenant === null ? '' : (string) RecordKey::of($tenant->getKey()),
             $page->page->title(),
-            $this->resources->url($page, 'index'),
+            $this->resources->url($page, 'index', isAbsolute: $this->panel->host() !== null),
             $this->resources->url($page, 'discussion.index'),
             $this->channels()?->resource($page->path()),
             true,
@@ -122,10 +122,9 @@ final readonly class DiscussionAccess
     public function admits(Authenticatable $user): bool
     {
         $tenant = $this->tenant->get();
-        $key = $tenant?->getRouteKey();
 
         return $this->admission->admits($user) && ! $this->verification->holds($user)
-            && ($this->panel->tenant === null || is_scalar($key) && $this->membership->find($user, (string) $key) !== null);
+            && ($this->panel->tenant === null || $tenant !== null && $this->membership->find($user, $this->panel->tenancy->keyOf($tenant)) !== null);
     }
 
     /**

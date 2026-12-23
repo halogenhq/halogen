@@ -15,6 +15,7 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\ExportBulkAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Page;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -254,6 +255,12 @@ final class SubscriberResource extends Resource
                     ->label(__('Send the confirmation email'))
                     ->helperText(__('Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it.')),
             ]);
+    }
+
+    // Readers' personal data stays out of AI clients, whoever connects them.
+    public function ai(Columns $subscriber): AiAccess
+    {
+        return AiAccess::none();
     }
 
     public function headerWidgets(): array

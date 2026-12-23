@@ -136,11 +136,13 @@ By default, Halogen uses the currency's own decimal places. You may change them 
 
 ### Choosing a locale
 
-By default, a number follows the [language of the viewer](../panels/languages.md). You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`] to fix its format. Here, the total is in euros and uses German punctuation:
+By default, a number follows the [language of the viewer](../panels/languages.md). You may pass a BCP 47 language tag to :rust[`locale`]:go[`Locale`]:php[`locale`] to fix its format. Here, the total is in euros and uses German punctuation:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/26]{meta='title="src/admin/resources/orders.rs" preview="A total of 378,00 € in the German format."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/orders.go#infolists/text-entry/26]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/26]{meta='title="app/Admin/OrderResource.php"'}
 
 A currency or a locale only changes how the number looks. Halogen doesn't convert the amount.
 
@@ -456,13 +458,15 @@ If the rich editor has [custom blocks](../forms/rich-editor.md#showing-blocks-on
 
 ## Showing translated text
 
-Use :rust[`translatable`]:go[`Translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
+Use :rust[`translatable`]:go[`Translatable`]:php[`translatable`] to show a [translated field](../forms/translatable-fields.md) in the content language your team selects on the page:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/translated]{meta='title="src/admin/resources/products.rs" preview="A product summary in Spanish."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/products.go#infolists/text-entry/translated]{meta='title="admin/products.go"'}
 
-Configure the panel's content languages and a translation driver that handles the field. Halogen checks both when the panel registers. If a translation is missing and the driver falls back to another language, the entry names that language.
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/translated]{meta='title="app/Admin/ProductResource.php"'}
+
+Configure the panel's content languages and a translation driver that handles the field. Halogen checks both :rust[when the panel registers]:go[when the panel registers]:php[in the panel's test]. If a translation is missing and the driver falls back to another language, the entry names that language.
 
 ## Reading related records
 
@@ -589,7 +593,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Badge | `badge` | `Badge` | `badge` | Put each value in a badge. |
 | Names and colors | `labels`, `colors`, `color` | `Labels`, `EnumLabels`, `Colors`, `EnumColors`, `Color` | `labels`, `colors`, `color` | Name and color each value, or color them all. |
 | Icon | `icon`, `icon_color`, `icon_position` | `Icon`, `IconColor`, `IconPosition` | `icon`, `iconColor`, `iconPosition` | Show an icon on either side. |
-| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money` | Set decimal places, a currency or a language tag. |
+| Numbers | `numeric`, `money`, `locale` | `Numeric`, `Money`, `Locale` | `numeric`, `money`, `locale` | Set decimal places, a currency or a language tag. |
 | Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, a time, both or the age. |
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show another format on hover and focus. |

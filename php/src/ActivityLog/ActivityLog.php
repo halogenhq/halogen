@@ -56,7 +56,7 @@ final readonly class ActivityLog
         $keys = array_map(fn (Authenticatable $user): string => ActivityReader::text($user->getAuthIdentifier()), array_values($users));
 
         return route("halogen.{$panel->id}.activity.index", [
-            ...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]),
+            ...($tenant === null ? [] : ['tenant' => $panel->tenancy->keyOf($tenant)]),
             ...($keys === [] ? [] : ['filter' => ['user_id' => $keys]]),
         ]);
     }

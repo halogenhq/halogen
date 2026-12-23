@@ -31,7 +31,7 @@ final class IconColumn extends Column
     /**
      * Shows the icon that `icons()` gives a value, or that the value names, as `graduation-cap` does.
      *
-     * @param  ModelColumn<Model, string|int|bool|BackedEnum|array<mixed>|Collection<array-key, mixed>>  $column
+     * @param  ModelColumn<Model, string|int|bool|BackedEnum|array<mixed>|Collection<covariant array-key, covariant mixed>>  $column
      */
     public static function make(ModelColumn $column): self
     {

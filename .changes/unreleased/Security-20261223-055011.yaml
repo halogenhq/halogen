@@ -1,3 +1,0 @@
-kind: Security
-body: "The docs say how long an identity provider's grant lasts: a token keeps its scopes until it ends, within the hour, even if the provider allows less since. **Revoke** on the profile page stops it at once. This affects panels that set `HALOGEN_MCP_IDP_ISSUER`."
-time: 2026-12-23T05:50:11.000000+07:00

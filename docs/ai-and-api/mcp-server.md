@@ -13,15 +13,22 @@ prerequisites:
 api:
   rust: halogen::ai::Mcp
   go: halogenhq.dev/halogen/mcp.MCP
+  php: Halogen\Mcp\Mcp
 ---
 
 ## Introduction
 
-MCP is the protocol that AI apps use to work with other software. If your panel has an MCP server, your team may connect an app such as Claude and ask it about your records. You turn it on using the :rust[`mcp`]:go[`MCP`] method:
+MCP is the protocol that AI apps use to work with other software. If your panel has an MCP server, your team may connect an app such as Claude and ask it about your records. You turn it on using the :rust[`mcp`]:go[`MCP`]:php[`mcp`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/mcp-server/admin/panel.go#integrations/mcp-server/1]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+:::php
+It runs on Laravel's own MCP package, which you install with `composer require laravel/mcp`.
+:::
 
 The server is then at `/admin/mcp`. It uses the Streamable HTTP transport, which most apps call a remote server. An app works as the user who connected it, so your [policies](../users/authorization.md) apply to everything it does.
 
@@ -52,11 +59,13 @@ In a [panel with tenants](../users/tenancy.md), use the address of a tenant, suc
 
 ### Limiting how often apps may call
 
-By default, each user may make 120 calls per minute, and 30 of those may write or run an action. All of a user's apps share this. You may change both numbers using the :rust[`rate_limit`]:go[`RateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`] methods:
+By default, each user may make 120 calls per minute, and 30 of those may write or run an action. All of a user's apps share this. You may change both numbers using the :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`] methods:
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/mcp-server/admin/server.go#integrations/mcp-server/4]{meta='title="admin/server.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 An app that calls too often gets the error `rate_limited` and the number of seconds to wait. Asking which tools exist doesn't count.
 
@@ -64,11 +73,13 @@ There is also a fixed limit of 600 requests per minute for each network, and a r
 
 ### Accepting calls from another website
 
-Most apps call your server from their own servers. If one calls it from a page in the browser, the browser sends the website's address along. By default, only your panel's own address is accepted, and any other gets a `403`. You may accept more using the :rust[`allowed_origins`]:go[`AllowedOrigins`] method:
+Most apps call your server from their own servers. If one calls it from a page in the browser, the browser sends the website's address along. By default, only your panel's own address is accepted, and any other gets a `403`. You may accept more using the :rust[`allowed_origins`]:go[`AllowedOrigins`]:php[`allowedOrigins`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/mcp_server.rs#integrations/mcp-server/origins]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/mcp-server/admin/origins.go#integrations/mcp-server/origins]{meta='title="admin/server.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/mcp-server/origins]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 :::rust
 Pass every address in one call, because a second call replaces the first.
@@ -78,13 +89,17 @@ Pass every address in one call, because a second call replaces the first.
 You may call the method again to add more addresses.
 :::
 
+:::php
+Pass several addresses in one call, or call the method again to add more.
+:::
+
 ### Running an action of a page or the panel
 
-The actions of a resource are opened on the [resource](resource-access.md). For an action of a page or of the whole panel, use the server's :rust[`action`]:go[`Action`] method, as shown under [actions outside a resource](resource-access.md#open-an-action-outside-a-resource). Such an action needs a token that may run actions on every resource.
+The actions of a resource are opened on the [resource](resource-access.md). For an action of a page or of the whole panel, use the server's :rust[`action`]:go[`Action`]:php[`action`] method, as shown under [actions outside a resource](resource-access.md#open-an-action-outside-a-resource). Such an action needs a token that may run actions on every resource.
 
 ### Serving a panel without pages
 
-If only apps use a panel, you may leave out its pages with :rust[`without_ui`]:go[`WithoutUI`]. The [HTTP API page](http-api.md#serve-a-panel-without-pages) shows how.
+If only apps use a panel, you may leave out its pages with :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`]. The [HTTP API page](http-api.md#serve-a-panel-without-pages) shows how.
 
 ## What an app can do [#ai-tools]
 
@@ -213,12 +228,12 @@ You may check all of this in a [test](../testing/plugins-and-apis.md).
 
 ## Available methods
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Server | `Panel::mcp`, `Mcp::new` | `Panel.MCP`, `mcp.New` | Adds the MCP server to the panel. |
-| Calls | `rate_limit` | `RateLimit` | Limits the calls of each user, 120 per minute by default. |
-| Writes | `write_rate_limit` | `WriteRateLimit` | Limits writes and actions, 30 per minute by default. |
-| Websites | `allowed_origins` | `AllowedOrigins` | Accepts calls from the pages of other websites. |
-| Actions | `action` | `Action` | Opens an action of a page or the panel. |
-| Tokens | `token_prefix`, `max_token_lifetime` | On `ai.NewAccessTokens` | See [Access Tokens](access-tokens.md). |
-| No pages | `Panel::without_ui` | `Panel.WithoutUI` | Serves the panel to programs only. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Server | `Panel::mcp`, `Mcp::new` | `Panel.MCP`, `mcp.New` | `Panel::mcp`, `Mcp::make` | Adds the MCP server to the panel. |
+| Calls | `rate_limit` | `RateLimit` | `rateLimit` | Limits the calls of each user, 120 per minute by default. |
+| Writes | `write_rate_limit` | `WriteRateLimit` | `writeRateLimit` | Limits writes and actions, 30 per minute by default. |
+| Websites | `allowed_origins` | `AllowedOrigins` | `allowedOrigins` | Accepts calls from the pages of other websites. |
+| Actions | `action` | `Action` | `action` | Opens an action of a page or the panel. |
+| Tokens | `token_prefix`, `max_token_lifetime` | On `ai.NewAccessTokens` | `Panel::maxTokenLifetime` | See [Access Tokens](access-tokens.md). |
+| No pages | `Panel::without_ui` | `Panel.WithoutUI` | `Panel::withoutUi` | Serves the panel to programs only. |

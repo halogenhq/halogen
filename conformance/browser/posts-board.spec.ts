@@ -97,6 +97,62 @@ test.describe('the desk', () => {
         }
     });
 
+    test("moves a card from its menu, and selects the board's cards from one of them", async ({ page }) => {
+        await page.goto(BOARD);
+        const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
+        const title = 'The case for TypeScript 6';
+        for (const [from, to, name] of [
+            [pitches, drafts, 'Draft'],
+            [drafts, pitches, 'Pitch'],
+        ] as const) {
+            const saved = written(page);
+            await card(from, title)
+                .getByRole('button', { name: `Open actions for ${title}` })
+                .press('Enter');
+            await page.getByRole('menuitem', { name: 'Move to' }).press('ArrowRight');
+            await page.getByRole('menuitemradio', { name }).press('Enter');
+            await saved;
+            await expect(card(to, title).getByRole('button', { name: `Open actions for ${title}` })).toBeFocused();
+        }
+
+        await card(pitches, title).getByRole('checkbox').click();
+        const bar = page.getByRole('region', { name: /^Selected/ });
+        await bar.getByRole('button', { name: /^Select the/ }).click();
+        await expect(bar.getByRole('button', { name: /^Select all/ })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(bar).toBeHidden();
+    });
+
+    test('leaves out the columns that the filter of its value leaves out', async ({ page }) => {
+        await page.goto(`${BOARD}&filter[stage][]=draft`);
+        await expect(stage(page, 'Draft')).toBeVisible();
+        await expect(stage(page, 'Pitch')).toBeHidden();
+
+        const title = 'The case for zero-downtime deploys';
+        const moveTo = async (from: string, to: string) => {
+            const saved = written(page);
+            await card(stage(page, from), title)
+                .getByRole('button', { name: `Open actions for ${title}` })
+                .click();
+            await page.getByRole('menuitem', { name: 'Move to' }).click();
+            await page.getByRole('menuitemradio', { name: to }).click();
+            await saved;
+        };
+        const drafts = stage(page, 'Draft').getByRole('listitem');
+        const place = (await drafts.allInnerTexts()).findIndex((text) => text.includes(title));
+        try {
+            await moveTo('Draft', 'In review');
+            await expect(toast(page, `${title} moved to In review`)).toBeVisible();
+            await expect(card(stage(page, 'Draft'), title)).toBeHidden();
+            await expect(drafts.nth(place).getByRole('link').first()).toBeFocused();
+        } finally {
+            await page.goto(BOARD);
+            await expect(stage(page, 'Draft')).toBeVisible();
+            if (await card(stage(page, 'In review'), title).isVisible()) await moveTo('In review', 'Draft');
+        }
+        await expect(card(stage(page, 'Draft'), title)).toBeVisible();
+    });
+
     test('loads more of a column as it scrolls', async ({ page }) => {
         await page.goto(`${BOARD}&per_page=10`);
         const ready = stage(page, 'Ready');
@@ -151,6 +207,26 @@ test.describe('a contributor', () => {
 
 test.describe('a phone', () => {
     test.use({ storageState: staff('admin'), hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('moves a card from a sheet, where the columns take the place of the actions', async ({ page }) => {
+        await page.goto(BOARD);
+        const [pitches, drafts] = [stage(page, 'Pitch'), stage(page, 'Draft')];
+        const title = 'The case for TypeScript 6';
+        for (const [from, to, name] of [
+            [pitches, drafts, 'Draft'],
+            [drafts, pitches, 'Pitch'],
+        ] as const) {
+            const saved = written(page);
+            await card(from, title)
+                .getByRole('button', { name: `Open actions for ${title}` })
+                .tap();
+            await page.getByRole('menuitem', { name: 'Move to' }).tap();
+            await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeHidden();
+            await page.getByRole('menuitemradio', { name }).tap();
+            await saved;
+            await expect(card(to, title)).toBeVisible();
+        }
+    });
 
     test('scrolls to the last column as a finger holds a card at the edge', async ({ page, browserName }) => {
         test.skip(browserName !== 'chromium', "Only Chromium's protocol sends a finger's drag.");

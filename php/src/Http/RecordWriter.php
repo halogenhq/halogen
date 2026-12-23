@@ -19,6 +19,7 @@ use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
+use Halogen\I18n\Translations;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -75,6 +76,7 @@ final readonly class RecordWriter
             [$columns, $links, $lists] = $this->split($resource, $attributes);
             $this->items->authorizeNew($resource, [...$columns, ...$lists]);
             [$keys] = $this->precede($resource, $record, $lists);
+            $columns = Translations::current()->write($record, [...$resource->resolveForm()->fields, ...$form->fields ?? []], $columns);
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
@@ -162,7 +164,7 @@ final readonly class RecordWriter
             [$columns, $links, $lists] = $this->split($resource, $attributes);
             [$keys, $related] = $this->precede($resource, $record, $lists);
             $stored = $record->getRawOriginal();
-            $record->forceFill([...$columns, ...$keys]);
+            $record->forceFill([...Translations::current()->write($record, $resource->resolveForm()->fields, $columns), ...$keys]);
             $cell?->check($record, $seen);
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);

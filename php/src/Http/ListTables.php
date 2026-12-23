@@ -119,7 +119,7 @@ final readonly class ListTables
                         }
                     });
             }
-            if ($filter->column === null || $isOpen($filter->column)) {
+            if ($filter->column === null ? ! in_array($filter->name, $resource->withheld(), true) : $isOpen($filter->column)) {
                 $filters[] = $filter;
             }
         }
@@ -169,7 +169,8 @@ final readonly class ListTables
         }
         $withheld = array_diff($closed, $shown);
 
-        return fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
+        return fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld)
+            && ! $resource->withholds($column instanceof RelatedColumn ? "{$column->relation()}__{$column->name()}" : $column->name(), $column);
     }
 
     /**

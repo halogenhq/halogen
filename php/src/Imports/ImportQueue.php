@@ -13,6 +13,7 @@ use Halogen\Http\Catalog;
 use Halogen\Http\ResourceAccess;
 use Halogen\Notification;
 use Halogen\NotificationAction;
+use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
@@ -161,8 +162,9 @@ final readonly class ImportQueue
             if ($errors !== []) {
                 $files->put(ImportRun::failures($run->origin, $run->id), $this->failures($run, $files, $errors));
                 [$name, $parameters] = $run->origin->route($run->slug, 'imports.failures', ['import' => $run->id]);
+                $isAbsolute = $this->app->make(PanelDefinition::class)->tenancy->domain !== null;
                 $body .= ' '.$catalog->choice('imports.completed.failed', count($errors));
-                $message->actions([NotificationAction::make(fn (): string => Catalog::current()->message('imports.completed.download_failures'))->url(route($name, $parameters, absolute: false))->openUrlInNewTab()->markAsRead()]);
+                $message->actions([NotificationAction::make(fn (): string => Catalog::current()->message('imports.completed.download_failures'))->url(route($name, $parameters, absolute: $isAbsolute))->openUrlInNewTab()->markAsRead()]);
             }
             $this->tell($user, $message->body($body));
             $this->clear($run);

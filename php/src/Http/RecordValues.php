@@ -15,6 +15,7 @@ use Halogen\Form\Link;
 use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\Repeater;
+use Halogen\I18n\Translations;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -62,6 +63,8 @@ final readonly class RecordValues
             $descriptions[] = $column->description?->name();
         }
         $values = [...$this->read($record, $sources, [...$carried, ...array_values(array_filter($descriptions, is_string(...)))]), ...$loaded];
+        // Before the HTML of a value is made safe, so that a translation's is too.
+        [$values, $locales] = $this->translated($record, array_values(array_map(fn (Column $column): string => $column->name(), array_filter($columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable))), $values);
         foreach ($columns as $column) {
             if ($column instanceof TextColumn && $column->rendersHtml() && ! $column->isLazy) {
                 $values[$column->name()] = $column->render($values[$column->name()] ?? null);
@@ -87,7 +90,30 @@ final readonly class RecordValues
             }
         }
 
-        return $this->record($resource, $record, $values, $cells, $color, array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null));
+        return $this->record($resource, $record, $values, $cells, $color, $locales, array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null));
+    }
+
+    /**
+     * The values with those of the names in the language that the page shows, and the language of each that fell back to
+     * another.
+     *
+     * @param  list<string>  $names
+     * @param  array<string, mixed>  $values
+     * @return array{array<string, mixed>, array<string, string>}
+     */
+    public function translated(Model $record, array $names, array $values): array
+    {
+        $translations = Translations::current();
+        $locales = [];
+        foreach ($names as $name) {
+            $found = $translations->text($record, $name);
+            $values[$name] = $found?->value;
+            if ($found !== null && $found->locale !== $translations->shown()) {
+                $locales[$name] = $found->locale;
+            }
+        }
+
+        return [$values, $locales];
     }
 
     /**
@@ -168,32 +194,59 @@ final readonly class RecordValues
      */
     public function viewed(Resource $resource, Model $record, EntryStates $states): ResourceRecord
     {
-        return $this->record($resource, $record, [...$this->attributes($record, array_filter([(string) $resource->resolveRecordTitle()?->name()])), ...$states->values->entries]);
+        /** @var array<string, string> $locales */
+        $locales = $states->values->entries['$locales'] ?? [];
+
+        return $this->record($resource, $record, [...$this->attributes($record, array_filter([(string) $resource->resolveRecordTitle()?->name()])), ...array_diff_key($states->values->entries, ['$locales' => true])], locales: $locales);
     }
 
     /** @param \Halogen\Resource<Model> $resource */
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = $resource->recordTitleUsing($record) ?? ($name === null ? null : ($this->attributes($record, [$name])[$name] ?? null));
+        $title = self::titleUsing($resource, $record) ?? match (true) {
+            $name === null || in_array($name, $resource->withheld(), true) => null,
+            Translations::current()->translates($record, $name) => Translations::current()->text($record, $name)?->value,
+            default => $this->attributes($record, [$name])[$name] ?? null,
+        };
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
+    }
+
+    /**
+     * A closure may read a column that the resource withholds.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function titleUsing(Resource $resource, Model $record): ?string
+    {
+        return $resource->withheld() === [] ? $resource->recordTitleUsing($record) : null;
     }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<mixed>  $values
      * @param  array<string, CellState>  $cells
+     * @param  array<string, string>  $locales  Of the values that fell back to another language.
      * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $maximums = []): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = [], array $maximums = []): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
-        $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
-        $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
+        $name = (string) $resource->resolveRecordTitle()?->name();
+        // The form of a translated title holds one for each language.
+        $isShown = array_key_exists($name, $attributes) && ! is_object($attributes[$name]) && ! is_array($attributes[$name]);
+        $title = self::titleUsing($resource, $record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), maxValues: $maximums === [] ? Absent::Property : new Map($maximums), color: $color ?? Absent::Property);
+        return new ResourceRecord(
+            $attributes,
+            title: $title ?? Absent::Property,
+            cells: $cells === [] ? Absent::Property : new Map($cells),
+            maxValues: $maximums === [] ? Absent::Property : new Map($maximums),
+            color: $color ?? Absent::Property,
+            locales: $locales === [] ? Absent::Property : new Map($locales),
+        );
     }
 
     /**
@@ -204,8 +257,11 @@ final readonly class RecordValues
     {
         [$links, $lists] = [Links::of($fields), RelatedItems::of($fields)];
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
+        $translated = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($fields, fn (Field $field): bool => $field->isTranslatable())));
+        $names = array_diff($names, $translated);
 
         return [
+            ...array_combine($translated, array_map(fn (string $name): array => Translations::current()->all($record, $name), $translated)),
             ...$this->attributes($record, array_values(array_diff($names, array_keys($links), array_keys($lists)))),
             ...array_map(fn (Link $link): array => Links::keys($record, $link), $links),
             ...array_map(fn (Repeater|RelatedRecord $list): mixed => $list->withItems($this->items($record, $list)), $lists),

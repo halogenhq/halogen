@@ -7,10 +7,12 @@ use Halogen\Broadcasting\QueuedRunMoved;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
 use Halogen\Notification;
+use Halogen\Panels;
 use Halogen\Schema\Status;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
+use Halogen\Tests\Fixtures\Newsroom\Paywall;
 use Halogen\Tests\Fixtures\Radio\ParcelResource;
 use Halogen\Tests\RadioTestCase;
 use Illuminate\Broadcasting\Channel;
@@ -111,6 +113,23 @@ it('refuses a list to a user who may not see it, and a tenant to one who is not 
     subscribe("private-halogen-user.{$editor->id}", '/radio')->assertOk();
     subscribe('private-halogen-navigation.radio.forge', '/radio')->assertForbidden();
     subscribe('private-halogen.radio.forge.parcels', '/radio')->assertForbidden();
+});
+
+it("refuses a tenant that hasn't paid the channels of what it has to pay for", function () {
+    [$publication] = depot();
+    $order = order($publication, 'F-1');
+    $settings = app(Panels::class)->get('radio')->tenancy;
+    [$settings->billing, $settings->requiresSubscription] = [Paywall::class, true];
+    $channels = ['private-halogen.radio.forge.parcels', "private-halogen.radio.forge.parcels.{$order->id}", "presence-halogen.radio.forge.parcels.{$order->id}", 'private-parcels.forge'];
+
+    foreach ($channels as $channel) {
+        subscribe($channel)->assertOk();
+    }
+    $publication->forceFill(['slug' => 'anvil'])->save();
+    foreach ($channels as $channel) {
+        subscribe(str_replace('forge', 'anvil', $channel), '/radio/anvil')->assertForbidden();
+    }
+    subscribe('private-halogen-navigation.radio.anvil', '/radio/anvil')->assertOk();
 });
 
 it('answers nobody without an account in the panel', function () {

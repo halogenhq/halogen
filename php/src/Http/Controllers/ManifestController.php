@@ -13,7 +13,7 @@ final class ManifestController
     public function __invoke(Panels $panels, string $panel): JsonResponse
     {
         $panel = $panels->get($panel);
-        $name = $panel->brandName ?? config()->string('app.name');
+        $name = $panel->brand();
         $path = "/{$panel->path}";
         $look = $panel->look;
 

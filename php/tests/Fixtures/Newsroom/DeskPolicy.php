@@ -19,6 +19,11 @@ final class DeskPolicy
         return $user->role === 'chief';
     }
 
+    public function revokeAiAccess(Editor $user, Editor $member): bool
+    {
+        return $user->role === 'chief';
+    }
+
     public function create(Editor $user): Response
     {
         return $this->update($user);
@@ -32,5 +37,10 @@ final class DeskPolicy
     public function delete(Editor $user, Model $record): Response
     {
         return $this->update($user);
+    }
+
+    public function reorder(): bool
+    {
+        return true;
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\I18n\Timezone;
+use Halogen\I18n\Translations;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CalendarView;
 use Halogen\Schema\FilterValue;
@@ -22,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\ValidationException;
 
 /**
  * What a query string asks of a list, without what the user's table doesn't offer.
@@ -33,6 +35,8 @@ final readonly class ListQuery
     private const int MAX_SEARCH = 1000;
 
     private const int MAX_SORTS = 5;
+
+    private const int MAX_OF_PROGRAM = 50;
 
     // As deep as five levels of a query builder's rules nest.
     private const int MAX_DEPTH = 16;
@@ -59,6 +63,7 @@ final readonly class ListQuery
         public ?Cursor $cursor,
         private ?string $sealed,
         private string $order,
+        public ?string $locale,
         public ?SortLevel $group = null,
         public array $searchColumns = [],
         public array $fields = [],
@@ -93,6 +98,9 @@ final readonly class ListQuery
         $isByRelevance = $table->searchMode === SearchMode::FullText && $search !== null && $group === null && $sort === [];
         $sort = $sort === [] && ! $isByRelevance ? $table->defaultSort() : $sort;
         $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$sort]));
+        // The tables of a page share its language.
+        $locale = $table->isTranslatable() ? Translations::current()->shown($request->query->all()['locale'] ?? '') : null;
+        $order .= $locale === null ? '' : "@{$locale}";
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
 
@@ -106,6 +114,7 @@ final readonly class ListQuery
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            locale: $locale,
             group: $group,
             searchColumns: self::searchColumns($table, $asked['search_columns'] ?? null),
             fields: self::fields($table, $asked['filter'] ?? null),
@@ -118,10 +127,97 @@ final readonly class ListQuery
         );
     }
 
+    /**
+     * What a program asks of a list. No default applies, and it hears of each part that the list doesn't offer it.
+     *
+     * @param  array<string, mixed>  $asked  With the tab's name as `read`, the filters as `filter` and the rest as a page's URL has it.
+     * @param  string  $list  What the cursor is for, beside its order.
+     *
+     * @throws ValidationException Under the name of each part, a filter's as `filters.status`.
+     */
+    public static function ofProgram(array $asked, ListTable $table, string $list): self
+    {
+        $refused = [];
+        $filters = [];
+        $values = $asked['filter'] ?? [];
+        foreach (is_array($values) ? $values : [] as $name => $value) {
+            $value = self::written($value);
+            $filter = array_find($table->filters, fn (Filter $filter): bool => $filter->name === (string) $name);
+            if ($filter === null) {
+                $refused["filters.{$name}"] = "`{$name}` isn't a filter of these records.";
+            } elseif (! self::readsFilter($table, $filter->name, $value)) {
+                $refused["filters.{$name}"] = "The filter `{$name}` doesn't take this value.";
+            } elseif ($filter instanceof ValueFilter) {
+                $filters[$filter->name] = self::filter($filter, $value);
+            }
+        }
+        $read = self::text($asked['read'] ?? null);
+        $tab = $read === null ? null : array_find($table->tabs, fn (Tab $tab): bool => $tab->name === $read);
+        $search = self::text($asked['search'] ?? null);
+        $sort = self::text($asked['sort'] ?? null);
+        $wantedGroup = self::text($asked['group'] ?? null);
+        $group = self::group($table, $wantedGroup);
+        $levels = self::sort($table, $sort ?? '', $refused);
+        $isByRelevance = $table->searchMode === SearchMode::FullText && $search !== null && $group === null && $levels === [];
+        $levels = $levels === [] && ! $isByRelevance ? $table->defaultSort() : $levels;
+        $isByCursor = $table->declared->pagination->isByCursor();
+        $order = "{$list}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$levels]));
+        $locale = $table->isTranslatable() ? Translations::current()->shown() : null;
+        $order .= $locale === null ? '' : "@{$locale}";
+        $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
+        $cursor = $sealed === null ? null : self::open($sealed, $order);
+        $refused += array_filter([
+            'filters' => is_array($values) ? null : 'The filters are an object of values by name.',
+            'read' => $read !== null && $tab === null ? "`{$read}` is neither a tab nor a lens of these records' list." : null,
+            'search' => match (true) {
+                $search === null => null,
+                $table->searched === [] => "These records can't be searched.",
+                mb_strlen($search) > self::MAX_SEARCH => 'A search has at most '.self::MAX_SEARCH.' characters.',
+                default => null,
+            },
+            'group' => $wantedGroup !== null && $group === null ? "These records can't be grouped by `{$wantedGroup}`." : null,
+            'cursor' => $sealed !== null && $cursor === null ? 'The cursor reads on another list, or in another order.' : null,
+        ], is_string(...));
+        if ($refused !== []) {
+            throw ValidationException::withMessages($refused);
+        }
+        $wanted = min(self::MAX_OF_PROGRAM, self::whole($asked['per_page'] ?? null) ?? $table->declared->defaultPageSize());
+        $offered = $table->declared->pageSizes();
+        $sizes = array_filter($offered, fn (int $size): bool => $size <= $wanted);
+
+        /** @var array<string, string|list<string>> $filters */
+        return new self(
+            page: $isByCursor ? null : self::whole($asked['page'] ?? null),
+            perPage: $sizes === [] ? min(self::MAX_OF_PROGRAM, ...$offered) : max($sizes),
+            search: $search,
+            filters: $filters,
+            sort: $levels,
+            tab: $tab,
+            cursor: $cursor,
+            sealed: $cursor === null ? null : $sealed,
+            order: $order,
+            locale: $locale,
+            group: $group,
+            fields: self::fields($table, $values),
+            isByRelevance: $isByRelevance,
+        );
+    }
+
+    /** A filter's value in JSON, as a URL would have it. */
+    private static function written(mixed $value): mixed
+    {
+        return match (true) {
+            is_bool($value) => $value ? 'true' : 'false',
+            is_int($value), is_float($value) => (string) $value,
+            is_array($value) => array_map(self::written(...), $value),
+            default => $value,
+        };
+    }
+
     /** The first page alone. */
     public function first(): self
     {
-        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->locale, $this->group, $this->searchColumns, $this->fields, $this->layout, $this->calendar, $this->date, $this->limits, isByRelevance: $this->isByRelevance);
     }
 
     /**
@@ -210,6 +306,7 @@ final readonly class ListQuery
             date: $this->date ?? Absent::Property,
             layout: $this->layout ?? Absent::Property,
             limits: $this->limits === [] ? Absent::Property : new Map($this->limits),
+            locale: $this->locale ?? Absent::Property,
         );
     }
 
@@ -397,8 +494,11 @@ final readonly class ListQuery
         return $table->group($name) === null ? null : new SortLevel(str_starts_with((string) $asked, '-'), $name);
     }
 
-    /** @return list<SortLevel> */
-    private static function sort(ListTable $table, string $asked): array
+    /**
+     * @param  array<string, string>|null  $refused  Takes each name that the list doesn't sort by.
+     * @return list<SortLevel>
+     */
+    private static function sort(ListTable $table, string $asked, ?array &$refused = null): array
     {
         $levels = [];
         foreach (explode(',', $asked) as $level) {
@@ -406,6 +506,8 @@ final readonly class ListQuery
             $name = ltrim($level, '-');
             if ($table->sortOf($name) !== []) {
                 $levels[$name] ??= new SortLevel(str_starts_with($level, '-'), $name);
+            } elseif ($name !== '' && $refused !== null) {
+                $refused['sort'] ??= "These records can't be sorted by `{$name}`.";
             }
         }
 

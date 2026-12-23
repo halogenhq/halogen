@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\ActivityLog;
 
 use Halogen\Eloquent\ModelCast;
+use Halogen\Events\Origin;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\ItemForm;
@@ -258,6 +259,7 @@ final readonly class ActivityRecorder
             'event' => $event,
             'batch' => $batch,
             'tenant' => $tenant,
+            'origin' => Origin::current()?->toArray(),
             'changes' => $changes,
             'restored_from' => $restoredFrom,
         ]);

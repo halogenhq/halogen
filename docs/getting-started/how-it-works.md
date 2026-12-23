@@ -54,7 +54,7 @@ The first page arrives as HTML. After that, [Inertia](https://inertiajs.com) ask
 
 A panel has its own middleware for sessions, cookies and CSRF protection. It doesn't use the middleware of your website, so a change to one doesn't affect the other.
 
-To run something on every panel request, use :rust[`middleware`]:go[`Middleware`]. To run it once the panel has let the user in, use :rust[`auth_middleware`]:go[`AuthMiddleware`]. This happens before the email and second factor are checked. If your panel lets guests read some pages, it runs for them too. [Panels](../panels/index.md) shows both.
+To run something on every panel request, use :rust[`middleware`]:go[`Middleware`]:php[`middleware`]. To run it once the panel has let the user in, use :rust[`auth_middleware`]:go[`AuthMiddleware`]:php[`authMiddleware`]. This happens before the email and second factor are checked. If your panel lets guests read some pages, it runs for them too. [Panels](../panels/index.md) shows both.
 
 ## Drawing the page [#schema-and-renderers]
 

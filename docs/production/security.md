@@ -92,11 +92,11 @@ If two people edit one record, the second save [shows what changed](../resources
 
 An [access token](../ai-and-api/access-tokens.md) works in the panel that created it. Any other panel answers `401`, even if both have the same users.
 
-A token reaches every tenant its owner belongs to, including those they join later. To limit it to some, use :rust[`only_tenants`]:go[`OnlyTenants`] when you create the token. Another tenant then answers `404`.
+A token reaches every tenant its owner belongs to, including those they join later. To limit it to some, use :rust[`only_tenants`]:go[`OnlyTenants`]:php[`onlyTenants`] when you create the token. Another tenant then answers `404`.
 
 The token remembers the tenant itself, not its address. If another store takes over the address of a deleted one, the token doesn't work there. On the MCP server, the address without a tenant answers `403`.
 
-If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. A token without a panel doesn't work.
+:rust[If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. ]:go[If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. ]A token without a panel doesn't work.
 
 ## Limiting the assistant
 
@@ -237,5 +237,5 @@ These go on a resource, the assistant, a token's grant and a resource's AI acces
 | Whole records | `without_projection` | `WithoutProjection` | | Send every column of a record. |
 | Overwriting | `without_version_check` | `WithoutVersionCheck` | | Let the last save win. |
 | Provider | `provider`, `provider_with` | `Provider`, `ProviderFunc` | | Choose the assistant's AI provider for everyone or for each user. |
-| Tenants of a token | `only_tenants` | `OnlyTenants` | | Limit a token to some tenants. |
+| Tenants of a token | `only_tenants` | `OnlyTenants` | `onlyTenants` | Limit a token to some tenants. |
 | Fields kept from AI | `without_fields` | `WithoutFields` | | Hide fields from every AI client. |

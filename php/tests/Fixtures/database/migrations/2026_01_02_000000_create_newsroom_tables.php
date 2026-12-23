@@ -33,6 +33,7 @@ return new class extends Migration
             $table->string('title');
             $table->string('section')->default('news');
             $table->string('status')->default('draft');
+            $table->unsignedInteger('position')->default(0);
             $table->boolean('featured')->default(false);
             $table->timestamp('printed_at')->nullable();
             $table->timestamps();

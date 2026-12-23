@@ -19,17 +19,36 @@ With OAuth, a user connects an app to your panel in their browser. The app sends
 
 ::include[../../go/examples/shop/docs/integrations/oauth/admin/panel.go#integrations/oauth/1]{meta='title="admin/panel.go"'}
 
-You only add the panel's :rust[`oauth`]:go[`OAuth`] method. The page that asks the user, the tokens and their renewal are built in. The panel must also have an [MCP server](mcp-server.md) or an [HTTP API](http-api.md), or there would be nothing to connect to and it doesn't start.
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/oauth/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+You only add the panel's :rust[`oauth`]:go[`OAuth`]:php[`oauth`] method. The page that asks the user, the tokens and their renewal are built in. The panel must also have an [MCP server](mcp-server.md) or an [HTTP API](http-api.md), or there would be nothing to connect to and it doesn't start.
 
 For a script that runs without a person, an [access token](access-tokens.md) is easier. You may offer both.
 
 ## Setting up the tables
 
-If you already added [access tokens](access-tokens.md), the tables are there. If not, this command writes them:
+If you already added [access tokens](access-tokens.md), the tables are there. If not, :rust[this command writes them]:go[this command writes them]:php[these commands create them]:
 
+:::rust
 ```sh
 laravel halogen:install --ai
 ```
+:::
+
+:::go
+```sh
+laravel halogen:install --ai
+```
+:::
+
+:::php
+```sh
+php artisan vendor:publish --tag=halogen-ai-migrations
+php artisan migrate
+```
+
+Set `APP_URL` to the public address of your panel, because apps compare every address in OAuth with it. PHP also needs its `curl` extension, to read what apps publish about themselves.
+:::
 
 :::rust
 Run `laravel migrate`, then pass the client model to the panel's `oauth` method:
@@ -75,11 +94,13 @@ To do the same in code, use `Oauth::<User>::of::<OauthClient>()`. Its `connected
 
 Your panel must know an app before a user can connect it. Most apps publish a page about themselves at an address of their own, and use that address as their name. Your panel reads it, so you have nothing to do.
 
-Some older apps have no such page, and ask to register with your panel instead. This is off by default. You may turn it on using the :rust[`dynamic_client_registration`]:go[`DynamicClientRegistration`] method:
+Some older apps have no such page, and ask to register with your panel instead. This is off by default. You may turn it on using the :rust[`dynamic_client_registration`]:go[`DynamicClientRegistration`]:php[`dynamicClientRegistration`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/oauth.rs#integrations/oauth/dynamic-registration]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/oauth/admin/registration.go#integrations/oauth/dynamic-registration]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/oauth/dynamic-registration]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 :::warning
 Anyone on the internet can then register an app under any name. A user must still allow it, so ask your team to check the address on the page before they do.
@@ -141,12 +162,13 @@ If your app sends an old refresh token again, the panel treats it as stolen. It 
 
 To end access yourself, send a token to `POST /admin/oauth/revoke`.
 
-Both addresses accept 60 requests per minute from one network, and registration accepts 10. The token address also accepts 60 per minute from one app. After a `429`, wait for the seconds in `Retry-After`.
+Both addresses accept 60 requests per minute from one network, and registration accepts 10. The token address also accepts 60 per minute from :rust[one app]:go[one app]:php[one user of an app when it renews access]. After a `429`, wait for the seconds in `Retry-After`.
 
 ## Connecting apps for a whole company [#enterprise]
 
 If your company uses an identity provider, it can allow an AI app for everyone at once. Your team then doesn't see the page that asks. This works for the MCP server only, and the provider and the app must both support it.
 
+:::rust
 You turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
 
 ```ini {title=".env"}
@@ -161,6 +183,33 @@ HALOGEN_MCP_IDP_TENANT=acme
 | `HALOGEN_MCP_IDP_JWKS_URI` | The address of the provider's public keys. Required, and it must use HTTPS. |
 | `HALOGEN_MCP_IDP_TENANT` | Your company's name at the provider. |
 | `HALOGEN_MCP_IDP_ALGORITHMS` | The signatures you accept, separated by commas. The default is `RS256,ES256`. |
+:::
+
+:::go
+You turn it on in your `.env` file. `APP_URL` must be the panel's public address, because the provider's tokens name it:
+
+```ini {title=".env"}
+HALOGEN_MCP_IDP_ISSUER=https://login.example.com
+HALOGEN_MCP_IDP_JWKS_URI=https://login.example.com/.well-known/jwks.json
+HALOGEN_MCP_IDP_TENANT=acme
+```
+
+| Setting | Holds |
+|---|---|
+| `HALOGEN_MCP_IDP_ISSUER` | The address of your provider. It turns the feature on. |
+| `HALOGEN_MCP_IDP_JWKS_URI` | The address of the provider's public keys. Required, and it must use HTTPS. |
+| `HALOGEN_MCP_IDP_TENANT` | Your company's name at the provider. |
+| `HALOGEN_MCP_IDP_ALGORITHMS` | The signatures you accept, separated by commas. The default is `RS256,ES256`. |
+:::
+
+:::php
+You turn it on with the `identityProvider` method of `OAuthServer`. It takes an `IdentityProvider::make` with two addresses: the one your provider names as its `iss`, and the one of its public keys, which must use HTTPS. Then set what you need:
+
+- `tenant` names your company at the provider.
+- `algorithms` replaces the signatures you accept, which are `RS256` and `ES256`.
+
+This needs the `firebase/php-jwt` package. Your user model must implement Laravel's `MustVerifyEmail`.
+:::
 
 :::warning
 If your provider serves many companies from one address, set the tenant. Without it, the panel accepts the users of all of them.
@@ -195,8 +244,9 @@ The app gets a token for one hour and no refresh token. It asks the provider aga
 
 ## Available methods
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| OAuth | `Panel::oauth` | `Panel.OAuth`, `ai.NewOAuthServer` | Lets users connect apps, and sets where they are kept. |
-| Connected apps | `Oauth::of`, `connected_clients`, `revoke_client` | None | Lists and disconnects the apps of a user in code. |
-| Registration | `Panel::dynamic_client_registration` | `OAuthServer.DynamicClientRegistration` | Lets apps register themselves. Off by default. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| OAuth | `Panel::oauth` | `Panel.OAuth`, `ai.NewOAuthServer` | `Panel::oauth`, `OAuthServer::make` | Lets users connect apps, and sets where they are kept. |
+| Connected apps | `Oauth::of`, `connected_clients`, `revoke_client` | None | None | Lists and disconnects the apps of a user in code. |
+| Registration | `Panel::dynamic_client_registration` | `OAuthServer.DynamicClientRegistration` | `OAuthServer::dynamicClientRegistration` | Lets apps register themselves. Off by default. |
+| Company login | `EnterpriseAuthorization` | The `HALOGEN_MCP_IDP_` settings | `OAuthServer::identityProvider`, `IdentityProvider::make` | Connects apps for everyone at a company. |

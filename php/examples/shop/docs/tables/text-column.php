@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\Actions\MarkAsShipped;
 use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
@@ -23,7 +24,14 @@ $customer = new Columns(Customer::class);
 $product = new Columns(Product::class);
 $user = new Columns(User::class);
 
+// #region tables/text-column/32
+$shippable = Table::make([
+    TextColumn::make($order->status)->badge()->action(MarkAsShipped::class),
+])->recordActions([MarkAsShipped::class]);
+// #endregion tables/text-column/32
+
 return [
+    'tables/text-column/32' => $shippable,
     'tables/text-column/1' => Table::make([
         // #region tables/text-column/1
         TextColumn::make($order->number),
@@ -245,5 +253,85 @@ return [
         // #region tables/text-column/text-formatting-21
         TextColumn::make($product->images)->list()->limitList(2)->expandableLimitedList(),
         // #endregion tables/text-column/text-formatting-21
+    ]),
+    'tables/text-column/translated' => Table::make([
+        // #region tables/text-column/translated
+        TextColumn::make($product->summary)->translatable(),
+        // #endregion tables/text-column/translated
+    ]),
+    'tables/text-column/text-formatting-16' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/text-column/text-formatting-16
+        TextColumn::make($order->total)->money('EUR')->locale('de-DE'),
+        // #endregion tables/text-column/text-formatting-16
+    ]),
+    'tables/text-column/text-formatting-15' => Table::make([
+        TextColumn::make($product->name),
+        // #region tables/text-column/text-formatting-15
+        TextColumn::make($product->stock)->numeric(1)->divideBy(12)->suffix(' dozen'),
+        // #endregion tables/text-column/text-formatting-15
+    ]),
+    'tables/text-column/text-formatting-17' => Table::make([
+        TextColumn::make($product->name),
+        // #region tables/text-column/text-formatting-17
+        TextColumn::make($product->stock)->numeric(0)->compact(),
+        // #endregion tables/text-column/text-formatting-17
+    ]),
+    'tables/text-column/text-formatting-23' => Table::make([
+        // #region tables/text-column/text-formatting-23
+        TextColumn::make($order->notes)->markdown()->lineClamp(2),
+        // #endregion tables/text-column/text-formatting-23
+    ]),
+    'tables/text-column/text-formatting-24' => Table::make([
+        // #region tables/text-column/text-formatting-24
+        TextColumn::make($product->description)->html()->lineClamp(3),
+        // #endregion tables/text-column/text-formatting-24
+    ]),
+    'tables/text-column/28' => Table::make([
+        // #region tables/text-column/28
+        TextColumn::make($order->number)
+            ->descriptionUsing(fn (Order $order): ?string => $order->shipped_at === null ? null : "Shipped to {$order->shipping_country}"),
+        // #endregion tables/text-column/28
+    ]),
+    'tables/text-column/30' => Table::make([
+        // #region tables/text-column/30
+        TextColumn::make($product->name),
+        TextColumn::make($product->stock)->numeric(0)->colorUsing(fn (Product $product): ?Color => match (true) {
+            $product->stock === 0 => Color::Danger,
+            $product->stock < 10 => Color::Warning,
+            default => null,
+        }),
+        // #endregion tables/text-column/30
+    ]),
+    'tables/text-column/31' => Table::make([
+        // #region tables/text-column/31
+        TextColumn::make($order->status)->iconUsing(fn (Order $order): Icon => OrderStatus::icons()[$order->status->value]),
+        // #endregion tables/text-column/31
+    ]),
+    'tables/text-column/text-formatting-1' => Table::make([
+        // #region tables/text-column/text-formatting-1
+        TextColumn::make($product->name),
+        TextColumn::make($product->price)->money('USD')->numeric(0),
+        // #endregion tables/text-column/text-formatting-1
+    ]),
+    'tables/text-column/29' => Table::make([
+        // #region tables/text-column/29
+        TextColumn::make($order->number)->tooltipUsing(fn (Order $order): ?string => $order->notes),
+        // #endregion tables/text-column/29
+    ]),
+    'tables/text-column/33' => Table::make([
+        // #region tables/text-column/33
+        TextColumn::make($product->sku)->withoutClick(),
+        // #endregion tables/text-column/33
+    ]),
+    'tables/text-column/7' => Table::make([
+        // #region tables/text-column/7
+        TextColumn::make($customer->email)->searchableIndividually(),
+        // #endregion tables/text-column/7
+    ]),
+    'tables/text-column/8' => Table::make([
+        // #region tables/text-column/8
+        TextColumn::make($customer->phone)->searchableIndividually()->withoutListSearch(),
+        // #endregion tables/text-column/8
     ]),
 ];

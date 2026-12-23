@@ -16,6 +16,8 @@ use App\Models\Meetup;
 use App\Models\Post;
 use Halogen\Action\EditAction;
 use Halogen\Action\Page;
+use Halogen\Ai\AiAccess;
+use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -47,6 +49,7 @@ use Halogen\Schema\Status;
 use Halogen\Table\ProgressColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\UntranslatedFilter;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder as Query;
 use Illuminate\Database\Eloquent\Model;
@@ -99,6 +102,17 @@ final class IssueResource extends Resource
         return $issue->status === IssueStatus::Sent ? Lang::string("This issue has been sent, so it can't change.") : null;
     }
 
+    public function ai(Columns $issue): AiAccess
+    {
+        return AiAccess::read()->action(SendIssue::class);
+    }
+
+    /** The newsletter's scheduler sends the week's issue. */
+    public function api(Columns $issue): ApiAccess
+    {
+        return ApiAccess::read()->action(SendIssue::class);
+    }
+
     public function form(Columns $issue): Form
     {
         return Form::make([
@@ -106,6 +120,10 @@ final class IssueResource extends Resource
                 Step::make(__('Compose'))->key('compose')->description(__("The subject line and the editor's note."))->icon(Icon::PenLine)->schema([
                     TextInput::make($issue->number)->required()->minValue(1)->unique()->disabledOn(Operation::Edit),
                     TextInput::make($issue->subject)->required()->maxLength(150),
+                    TextInput::make($issue->preheader)
+                        ->translatable()
+                        ->maxLength(150)
+                        ->helperText(__("The line that email clients show after the subject, in each reader's language.")),
                     MorphToSelect::make($issue->lead, [
                         MorphType::make(Post::class, fn (Columns $post) => $post->title)->label(__('Post'))->tableSelect(),
                         MorphType::make(Meetup::class, fn (Columns $meetup) => $meetup->title)
@@ -217,6 +235,7 @@ final class IssueResource extends Resource
         return Table::make([
             TextColumn::make($issue->number)->prefix('#')->sortable(),
             TextColumn::make($issue->subject)->searchable()->limit(60),
+            TextColumn::make($issue->preheader)->translatable()->limit(60)->placeholder(__('No preheader'))->toggleableHiddenByDefault(),
             TextColumn::make($issue->status)->badge()->labels(IssueStatus::options())->colors([
                 IssueStatus::Scheduled->value => Color::Warning,
                 IssueStatus::Sent->value => Color::Success,
@@ -225,6 +244,8 @@ final class IssueResource extends Resource
             TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
             ProgressColumn::make($issue->reached)->label(__('Readers reached'))->max($issue->readers)->cardMeta(),
         ])
+            // What the desk translates before an issue is scheduled.
+            ->filters([UntranslatedFilter::make($issue->preheader)->label(__('Preheader not translated into'))])
             ->defaultSort($issue->number, SortDirection::Descending)
             // The desk watches a send reach its readers.
             ->liveOnChannel(IssueReachedReaders::class, 'issues.{tenant}')

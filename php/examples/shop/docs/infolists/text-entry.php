@@ -271,6 +271,16 @@ return [
             ->visibleFor('viewCost'),
         // #endregion infolists/text-entry/35
     ]),
+    'infolists/text-entry/translated' => Infolist::make([
+        // #region infolists/text-entry/translated
+        TextEntry::make($product->summary)->translatable(),
+        // #endregion infolists/text-entry/translated
+    ]),
+    'infolists/text-entry/26' => Infolist::make([
+        // #region infolists/text-entry/26
+        TextEntry::make($order->total)->money('EUR')->locale('de-DE'),
+        // #endregion infolists/text-entry/26
+    ]),
     'infolists/text-entry/peek' => Infolist::make([
         // #region infolists/text-entry/peek
         TextEntry::relationship($order->customer->name)->label('Customer')->peek(),

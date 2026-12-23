@@ -6,9 +6,16 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Tables\Filters\PriceRange;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\TextInput;
 use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\Width;
 use Halogen\Table\DateFilter;
+use Halogen\Table\FiltersGrid;
+use Halogen\Table\FiltersSection;
+use Halogen\Table\FormFilter;
+use Halogen\Table\Indicator;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
@@ -86,6 +93,64 @@ $responsive = Table::make([TextColumn::make($order->number)])
     ->filtersLayout(FiltersLayout::AboveContent)
     ->filtersFormColumns(['default' => 1, 'sm' => 2, 'lg' => 3]);
 // #endregion tables/filters/filter-layout-4
+
+// #region tables/filters/filter-layout-5
+$inWideModal = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+        TernaryFilter::nullable($order->shipped_at)->label('Shipped'),
+    ])
+    ->filtersLayout(FiltersLayout::Modal)
+    ->filtersFormWidth(Width::ThreeXl)
+    ->filtersFormMaxHeight('70vh');
+// #endregion tables/filters/filter-layout-5
+
+// #region tables/filters/filter-layout-6
+$grouped = Table::make([TextColumn::make($product->name)])
+    ->filters([
+        SelectFilter::enum($product->status),
+        TernaryFilter::make($product->featured),
+        TernaryFilter::nullable($product->sale_price)->label('On sale'),
+        TernaryFilter::nullable($product->manual)->label('Has a manual'),
+    ])
+    ->filtersLayout(FiltersLayout::Modal)
+    ->filtersFormSchema([
+        FiltersGrid::make(['status', 'featured'])->columns(2),
+        FiltersSection::make('Store page', ['sale_price', 'manual'])
+            ->description('What customers see beside the photos.')
+            ->columns(2)
+            ->collapsible(),
+    ]);
+// #endregion tables/filters/filter-layout-6
+
+// #region tables/filters/without-deferred-filters
+$immediate = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+    ])
+    ->withoutDeferredFilters();
+// #endregion tables/filters/without-deferred-filters
+
+// #region tables/filters/filter-layout-3
+$applied = Table::make([TextColumn::make($order->number)])
+    ->filters([
+        SelectFilter::enum($order->status),
+        DateFilter::make($order->placed_at)->label('Placed'),
+    ])
+    ->filtersLayout(FiltersLayout::AboveContent)
+    ->deferFilters();
+// #endregion tables/filters/filter-layout-3
+
+// #region tables/filters/query-filter-5
+$price = FormFilter::make('price', PriceRange::class, fn (Columns $range): array => [
+    TextInput::make($range->min)->label('From')->prefix('$')->numeric()->nullable(),
+    TextInput::make($range->max)->label('To')->prefix('$')->numeric()->nullable(),
+])->queryUsing(fn (Builder $query, PriceRange $range) => $query
+    ->when($range->min !== null, fn (Builder $query) => $query->where('price', '>=', $range->min))
+    ->when($range->max !== null, fn (Builder $query) => $query->where('price', '<=', $range->max)));
+// #endregion tables/filters/query-filter-5
 
 return [
     'tables/filters/select-filter-3' => Table::make([TextColumn::make($order->number)])->filters([
@@ -231,4 +296,24 @@ return [
     'tables/filters/filter-layout-2' => $aboveOrders,
     'tables/filters/form-columns' => $inColumns,
     'tables/filters/filter-layout-4' => $responsive,
+    'tables/filters/filter-layout-5' => $inWideModal,
+    'tables/filters/filter-layout-6' => $grouped,
+    'tables/filters/without-deferred-filters' => $immediate,
+    'tables/filters/filter-layout-3' => $applied,
+    'tables/filters/query-filter-5' => Table::make([TextColumn::make($product->name)])->filters([$price]),
+    'tables/filters/indicators' => Table::make([TextColumn::make($product->name)])->filters([
+        (clone $price)
+            // #region tables/filters/indicators
+            ->indicatorsUsing(fn (PriceRange $range, Columns $columns): array => array_values(array_filter([
+                $range->min === null ? null : Indicator::make("From \${$range->min}")->removing($columns->min),
+                $range->max === null ? null : Indicator::make("Up to \${$range->max}")->removing($columns->max),
+            ]))),
+        // #endregion tables/filters/indicators
+    ]),
+    'tables/filters/indicator-removable' => Table::make([TextColumn::make($product->name)])->filters([
+        (clone $price)
+            // #region tables/filters/indicator-removable
+            ->indicatorsUsing(fn (): array => [Indicator::make('In the price range')->removable()]),
+        // #endregion tables/filters/indicator-removable
+    ]),
 ];

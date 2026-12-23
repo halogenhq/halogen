@@ -24,6 +24,7 @@ use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\ActivityLog\ActivityLog;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\TextEntry;
@@ -116,6 +117,11 @@ final class StaffResource extends Resource
     public function navigationIcon(): Icon
     {
         return Icon::Users;
+    }
+
+    public function ai(Columns $user): AiAccess
+    {
+        return AiAccess::read()->withoutFields([$user->api_token]);
     }
 
     public function globalSearch(Columns $user): GlobalSearch

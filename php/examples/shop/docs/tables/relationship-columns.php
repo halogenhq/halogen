@@ -4,12 +4,27 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Order;
+use Docs\Tables\Tracking;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
 $customer = new Columns(Customer::class);
 $order = new Columns(Order::class);
+
+// #region tables/relationship-columns/8
+// The store's fraud rules, which take a while to run over an order.
+$fraudRisk = fn (Order $order): string => match (true) {
+    in_array($order->shipping_country, ['US', 'CA'], true) => 'Low',
+    $order->gift_wrap => 'Review',
+    default => 'Medium',
+};
+
+$checked = Table::make([
+    TextColumn::make($order->number),
+    TextColumn::computed('fraud_risk', $fraudRisk)->label('Fraud risk')->lazy(),
+]);
+// #endregion tables/relationship-columns/8
 
 return [
     'tables/relationship-columns/1' => Table::make([
@@ -70,5 +85,12 @@ return [
                 $customer->country,
             ]),
         // #endregion tables/relationship-columns/peek-with
+    ]),
+    'tables/relationship-columns/8' => $checked,
+    'tables/relationship-columns/10' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/relationship-columns/10
+        TextColumn::loaded('delivery', Tracking::deliveries(...))->placeholder('Not with the carrier'),
+        // #endregion tables/relationship-columns/10
     ]),
 ];

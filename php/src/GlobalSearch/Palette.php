@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\GlobalSearch;
 
+use Closure;
 use Halogen\Action\BoundActions;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Conditions;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ListSearch;
+use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedCells;
@@ -26,6 +28,7 @@ use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
 use Halogen\Support\RecordKey;
+use Halogen\Tenancy\Subscription;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Container\Container;
@@ -54,6 +57,7 @@ final readonly class Palette
         private RelatedCells $urls,
         private ActionStates $states,
         private TenantOwnership $tenants,
+        private Subscription $subscription,
         private Container $container,
     ) {}
 
@@ -70,24 +74,44 @@ final readonly class Palette
     /** @return list<GlobalSearchResultGroup> Those with a result. */
     public function find(string $search, Authenticatable $user): array
     {
-        $search = trim(mb_substr(trim($search), 0, self::MAX_SEARCH));
+        $search = self::text($search);
         if ($search === '') {
             return [];
         }
-        $sources = [];
-        foreach ($this->searched() as [$resource, $declared]) {
-            $sources[$resource->slug()] = fn (): GlobalSearchResultGroup => new GlobalSearchResultGroup(
-                Words::text($resource->navigationLabel()),
-                $this->ofResource($resource, $declared, $search),
-                resource: $resource->slug(),
-            );
-        }
+        $sources = $this->sources($this->searched(), $search);
         foreach ($this->panel->globalSearch->providers as $class) {
             /** @var GlobalSearchProvider $provider */
             $provider = $this->container->make($class);
             $sources[$class] = fn (): GlobalSearchResultGroup => new GlobalSearchResultGroup($provider->label(), $this->safe($class, $provider->results($search, $user)), provider: $provider->id());
         }
-        $groups = [];
+
+        return self::found($this->timed($sources));
+    }
+
+    /**
+     * What some of the resources find.
+     *
+     * @param  list<array{\Halogen\Resource<Model>, GlobalSearch}>  $searched
+     * @return list<GlobalSearchResultGroup> Those with a result.
+     */
+    public function among(array $searched, string $search): array
+    {
+        $search = self::text($search);
+
+        return $search === '' ? [] : self::found($this->timed($this->sources($searched, $search)));
+    }
+
+    /**
+     * What each source finds, until they have taken too long together.
+     *
+     * @template TFound
+     *
+     * @param  array<string, Closure(): TFound>  $sources  By the name that the log gives it.
+     * @return list<TFound>
+     */
+    public function timed(array $sources): array
+    {
+        $answers = [];
         $started = microtime(true);
         foreach ($sources as $name => $find) {
             // Someone waits for it as they type, so a slow source costs them the rest and not the whole answer.
@@ -96,17 +120,49 @@ final readonly class Palette
 
                 break;
             }
-            $groups[] = $find();
+            $answers[] = $find();
         }
 
+        return $answers;
+    }
+
+    private static function text(string $search): string
+    {
+        return trim(mb_substr(trim($search), 0, self::MAX_SEARCH));
+    }
+
+    /**
+     * @param  list<array{\Halogen\Resource<Model>, GlobalSearch}>  $searched
+     * @return array<string, Closure(): GlobalSearchResultGroup>
+     */
+    private function sources(array $searched, string $search): array
+    {
+        $sources = [];
+        foreach ($searched as [$resource, $declared]) {
+            $sources[$resource->slug()] = fn (): GlobalSearchResultGroup => new GlobalSearchResultGroup(
+                Words::text($resource->navigationLabel()),
+                array_values(array_filter(array_map(fn (Model $record): ?GlobalSearchResult => $this->result($resource, $declared, $record), $this->records($resource, $declared, $search)))),
+                resource: $resource->slug(),
+            );
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @param  list<GlobalSearchResultGroup>  $groups
+     * @return list<GlobalSearchResultGroup>
+     */
+    private static function found(array $groups): array
+    {
         return array_values(array_filter($groups, fn (GlobalSearchResultGroup $group): bool => $group->results !== []));
     }
 
     /** @return list<array{\Halogen\Resource<Model>, GlobalSearch}> In the order of their groups. */
-    private function searched(): array
+    public function searched(): array
     {
         $searched = [];
-        $all = $this->resources->all();
+        $all = $this->subscription->opened($this->resources->all());
         foreach ($all as $resource) {
             $declared = $resource->resolveGlobalSearch();
             // One that extends another and inherits its search would find the other's records a second time.
@@ -122,16 +178,18 @@ final readonly class Palette
     }
 
     /**
+     * The records whose columns that the user sees hold the words, whichever of the records they may open.
+     *
      * @param  \Halogen\Resource<Model>  $resource
-     * @return list<GlobalSearchResult>
+     * @return list<Model>
      */
-    private function ofResource(Resource $resource, GlobalSearch $declared, string $search): array
+    public function records(Resource $resource, GlobalSearch $declared, string $search): array
     {
         if (! $this->access->allows($resource, 'viewAny')) {
             return [];
         }
         // That a search finds a record tells what the column holds.
-        $columns = $this->tables->open($resource, $declared->columns);
+        $columns = ListTable::inLanguages($this->tables->open($resource, $declared->columns), $resource);
         $terms = $declared->splitsTerms ?? $this->panel->globalSearch->splitsTerms ? ListSearch::terms($search) : array_filter([trim(str_replace('"', '', $search))]);
         if ($columns === [] || $terms === []) {
             return [];
@@ -141,10 +199,9 @@ final readonly class Palette
             // The tenant's condition comes last, past what the closure can loosen.
             $query = $this->tenants->scope($resource, Conditions::grouped(($declared->query)($query, $search)));
         }
-        $records = ListSearch::within($resource, $query, $columns, $terms)
-            ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get();
 
-        return array_values(array_filter($records->map(fn (Model $record): ?GlobalSearchResult => $this->result($resource, $declared, $record))->all()));
+        return array_values(ListSearch::within($resource, $query, $columns, $terms)
+            ->orderByDesc($query->getModel()->getQualifiedKeyName())->limit($declared->limit)->get()->all());
     }
 
     /** @param \Halogen\Resource<Model> $resource */

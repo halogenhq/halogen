@@ -794,6 +794,8 @@ abstract class Field
             prefixActions: $this->drawnActions['prefix'] ?? Absent::Property,
             readOnly: $flag($this->isReadOnly || $this->isLocked),
             suffixActions: $this->drawnActions['suffix'] ?? Absent::Property,
+            translatable: $flag($this->isTranslatable()),
+            requiredLocales: $this->neededLocales() ?: Absent::Property,
             requiredOn: $isRequired || $requiredOn === [] ? Absent::Property : $requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
             visibleTo: $flag($this->abilities !== []),
@@ -816,6 +818,24 @@ abstract class Field
 
         // `ID` stays as it is.
         return Str::isMatch('/^.\p{Lu}/u', $label) ? $label : Str::lcfirst($label);
+    }
+
+    /** @internal Whether it keeps a value for each language that the panel's records are written in. */
+    public function isTranslatable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * The languages that need a value, in place of the first.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function neededLocales(): array
+    {
+        return [];
     }
 
     /** @internal Whether the form takes the value and no record holds it. */

@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\ActivityLog;
 
+use Halogen\Events\AccessTokenCreated;
+use Halogen\Events\AccessTokenRevoked;
 use Halogen\Events\AccountDeleted;
+use Halogen\Events\AiClientAuthorized;
+use Halogen\Events\AiClientRevoked;
+use Halogen\Events\AiScopeElevated;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Events\EmailChanged;
 use Halogen\Events\EmailChangeRequested;
@@ -36,6 +41,7 @@ use Illuminate\Contracts\Foundation\Application;
 final readonly class LogSecurityEvents
 {
     public const array EVENTS = [
+        AccessTokenCreated::class, AccessTokenRevoked::class, AiClientAuthorized::class, AiClientRevoked::class, AiScopeElevated::class,
         AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
         ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
         Login::class, Logout::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class,
@@ -43,12 +49,12 @@ final readonly class LogSecurityEvents
 
     public function __construct(private Application $app, private Panels $panels, private ActivityRecorder $recorder) {}
 
-    public function handle(AccountDeleted|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
+    public function handle(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
     {
         rescue(fn () => $this->log($event));
     }
 
-    private function log(AccountDeleted|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
+    private function log(AccessTokenCreated|AccessTokenRevoked|AccountDeleted|AiClientAuthorized|AiClientRevoked|AiScopeElevated|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
     {
         if ($event instanceof Login || $event instanceof Logout || $event instanceof PasswordReset) {
             $this->account($event);
@@ -60,6 +66,11 @@ final readonly class LogSecurityEvents
             return;
         }
         match (true) {
+            $event instanceof AccessTokenCreated => $this->recorder->security($panel, LoggedEvent::AccessTokenCreated, $event->actor, self::known(['token' => $event->name, 'scopes' => implode(' ', $event->abilities), 'ip' => $event->ip])),
+            $event instanceof AccessTokenRevoked => $this->recorder->security($panel, LoggedEvent::AccessTokenRevoked, $event->actor, self::known(['token' => $event->name, 'account' => $event->user === $event->actor ? null : $event->user, 'ip' => $event->ip])),
+            $event instanceof AiClientAuthorized => $this->recorder->security($panel, LoggedEvent::AiClientAuthorized, $event->actor, self::known([...self::client($event), 'scopes' => implode(' ', $event->abilities), 'issuer' => $event->issuer, 'ip' => $event->ip])),
+            $event instanceof AiClientRevoked => $this->recorder->security($panel, LoggedEvent::AiClientRevoked, $event->actor, self::known([...self::client($event), 'account' => $event->user === $event->actor ? null : $event->user, 'ip' => $event->ip])),
+            $event instanceof AiScopeElevated => $this->recorder->security($panel, LoggedEvent::AiScopeElevated, $event->actor, self::known([...self::client($event), 'scopes' => implode(' ', $event->added), 'ip' => $event->ip])),
             $event instanceof AccountDeleted => $this->recorder->security($panel, LoggedEvent::AccountDeleted, $event->actor, ['account' => (string) $event->actor, 'ip' => $event->ip]),
             $event instanceof AuthorizationDenied => $this->recorder->security($panel, LoggedEvent::AuthorizationDenied, $event->actor, ['method' => $event->method, 'path' => '/'.ltrim($event->path, '/')]),
             $event instanceof EmailChanged => $this->recorder->security($panel, LoggedEvent::EmailChanged, $event->actor, ['ip' => $event->ip]),
@@ -78,6 +89,25 @@ final readonly class LogSecurityEvents
                 ImportEnd::Cancelled => LoggedEvent::ImportCancelled,
             }, $event, ['written' => $event->written, 'refused' => $event->failed], $event->tenant),
         };
+    }
+
+    /**
+     * An app names itself, so its ID stands beside the name.
+     *
+     * @return array{client: string, client_id: string}
+     */
+    private static function client(AiClientAuthorized|AiClientRevoked|AiScopeElevated $event): array
+    {
+        return ['client' => $event->name, 'client_id' => $event->client];
+    }
+
+    /**
+     * @param  array<string, string|null>  $details
+     * @return array<string, string>
+     */
+    private static function known(array $details): array
+    {
+        return array_filter($details, fn (?string $detail): bool => $detail !== null);
     }
 
     private function factor(PanelDefinition $panel, SecondFactorChanged $event): void

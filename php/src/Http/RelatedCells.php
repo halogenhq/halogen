@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class RelatedCells
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related, private RecordPeeks $peeks) {}
+    public function __construct(private PanelDefinition $panel, private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related, private RecordPeeks $peeks) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $of
@@ -36,6 +37,9 @@ final readonly class RelatedCells
     public function of(Resource $of, array $columns, array $records): array
     {
         $cells = [];
+        if ($this->panel->renderer === null) {
+            return $cells;
+        }
         foreach ($columns as $column) {
             $source = $column->column;
             if ($column instanceof SelectColumn && $column->choosesRecords()) {
@@ -105,7 +109,7 @@ final readonly class RelatedCells
     public function page(Resource $resource, Model $record): ?string
     {
         return match (true) {
-            ! $this->access->reachesParent($resource, $record) => null,
+            $this->panel->renderer === null || ! $resource->hasPages() || ! $this->access->reachesParent($resource, $record) => null,
             ! $resource->isSimple() && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, isAbsolute: true),
             $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, isAbsolute: true),
             default => null,

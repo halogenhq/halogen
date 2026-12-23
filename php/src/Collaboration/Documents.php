@@ -34,7 +34,7 @@ final readonly class Documents
             && ! $resource instanceof PageResource && ! $resource instanceof ManagedResource;
 
         return $isShared && $record?->exists === true
-            ? new Document('/'.$this->panel->path, $resource->path(), (string) RecordKey::of($record->getKey()), $place)
+            ? new Document($this->panel->address(), $resource->path(), (string) RecordKey::of($record->getKey()), $place)
             : null;
     }
 }

@@ -13,7 +13,7 @@ use Halogen\PanelPage;
  *
  * @internal
  */
-final class PanelActionsPage extends PanelPage
+class PanelActionsPage extends PanelPage
 {
     /** @param list<Item|class-string<PageAction<*>>> $actions */
     public function __construct(private readonly string $slug, private readonly string $ability, private readonly array $actions) {}

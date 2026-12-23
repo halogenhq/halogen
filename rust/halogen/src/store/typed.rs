@@ -266,11 +266,10 @@ impl<R: StoreResource> TypedResource<R::User> for StoreTyped<R> {
                     .authorize(resource.allows(Some(user), record, RecordAbility::Update))
                     .await?
                     .authorize()?;
-                let can_view = self.pages.view
-                    && trace
-                        .authorize(resource.allows(Some(user), record, RecordAbility::View))
-                        .await?
-                        .allowed();
+                let can_view = trace
+                    .authorize(resource.allows(Some(user), record, RecordAbility::View))
+                    .await?
+                    .allowed();
                 self.form_record(resource, user, &read, Operation::Edit, can_view).await
             })
             .await

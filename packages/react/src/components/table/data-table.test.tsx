@@ -368,6 +368,18 @@ describe('cards', () => {
         expect(open.closest('.float-end')!.className.split(' ')).toContain('pointer-coarse:gap-2.5');
     });
 
+    it("opens a card's record from its blank space, and leaves its controls alone", async () => {
+        onPhone();
+        renderTable();
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const followed = vi.fn((event: Event) => event.preventDefault());
+        card.querySelector('a[data-row-link]')!.addEventListener('click', followed);
+        fireEvent.click(within(card).getByRole('checkbox', { name: /^Select / }));
+        expect(followed).not.toHaveBeenCalled();
+        fireEvent.click(card);
+        expect(followed).toHaveBeenCalledOnce();
+    });
+
     it('leads a card with its image, whose box stays in place where the image fails or the record has none', async () => {
         onPhone();
         renderTable(
@@ -1647,11 +1659,25 @@ describe('the selection bar', () => {
         );
         await screen.findByText('Draft');
         expect(screen.getByRole('heading', { name: /Draft/, level: 2 })).toBeTruthy();
-        const checkbox = screen.getByRole('checkbox', { name: t('table.selection.select_page') });
+        const checkbox = screen.getByRole('checkbox', { name: 'Select Draft: async traits' });
         fireEvent.click(checkbox);
         await screen.findByRole('region', { name: 'Selected posts' });
         fireEvent.keyDown(checkbox, { key: 'Escape' });
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+    });
+
+    it("offers the board's cards from its bar, which no checkbox selects at once", async () => {
+        const boardColumns = ['draft', 'published'].map((value) => ({ value, label: value, total: 1 }));
+        renderTable(
+            undefined,
+            { board: { column: 'status' }, selectable: true },
+            { query: { ...query, layout: 'board' }, boardColumns },
+        );
+        fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Draft: async traits' }));
+        expect(screen.queryByRole('checkbox', { name: t('table.selection.select_page') })).toBeNull();
+        const bar = await screen.findByRole('region', { name: 'Selected posts' });
+        fireEvent.click(within(bar).getByRole('button', { name: 'Select the 2 shown' }));
+        expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
     });
 
     // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.

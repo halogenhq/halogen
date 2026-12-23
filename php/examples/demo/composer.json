@@ -21,14 +21,16 @@
         "halogen/halogen": "dev-main",
         "halogen/redirects": "dev-main",
         "laravel/framework": "^13.47",
+        "laravel/mcp": "^1.4",
         "laravel/reverb": "^1.15",
+        "laravel/sanctum": "^4.5",
         "laravel/socialite": "^5.33",
         "openspout/openspout": "^5.16.1",
+        "spatie/laravel-translatable": "^6.15.1",
         "web-auth/webauthn-lib": "^5.3.18"
     },
     "require-dev": {
         "larastan/larastan": "3.16.0",
-        "laravel/mcp": "^1.4",
         "laravel/octane": "^2.28",
         "laravel/pint": "1.33.0",
         "opis/json-schema": "^2.6.3",

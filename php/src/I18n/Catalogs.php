@@ -103,6 +103,15 @@ final class Catalogs
         if ($panel->locale !== null && $this->find($panel, self::tag($panel->locale)) === null && $this->find($panel, self::language($panel->locale)) === null) {
             $problems[] = "The [{$panel->id}] panel's locale [{$panel->locale}] has no messages: translate Halogen's in `lang/{$panel->locale}.json`, or give them with `translations()`.";
         }
+        $own = self::tag($panel->locale ?? config()->string('app.locale'));
+        if ($panel->languages->offered !== [] && ! in_array($own, $panel->languages->offered, true)) {
+            $problems[] = "The [{$panel->id}] panel's locales() leave out its own language [{$own}].";
+        }
+        foreach ($panel->languages->offered as $locale) {
+            if ($this->find($panel, $locale) === null && $this->find($panel, self::language($locale)) === null) {
+                $problems[] = "The [{$panel->id}] panel offers the language [{$locale}], which has no messages: translate Halogen's in `lang/{$locale}.json`, or give them with `translations()`.";
+            }
+        }
 
         return $problems;
     }

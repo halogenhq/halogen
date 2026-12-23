@@ -95,6 +95,12 @@ final class RecordList
     /** @return array<string, mixed> */
     public function records(): array
     {
+        return [...$this->pagination(), 'data' => $this->rows()];
+    }
+
+    /** @return array<string, mixed> The page's place in the list, around its records. */
+    public function pagination(): array
+    {
         $paginator = $this->read();
         /** @var array<string, mixed> $page */
         $page = $paginator->toArray();
@@ -102,7 +108,7 @@ final class RecordList
             $page = [...$page, ...$this->links('next', $paginator->nextCursor()), ...$this->links('prev', $paginator->previousCursor())];
         }
 
-        return [...$page, 'data' => $this->rows()];
+        return $page;
     }
 
     /** @return list<ResourceRecord> */
@@ -214,7 +220,7 @@ final class RecordList
     }
 
     /** @return list<RecordGroup>|null The groups of the page's records, or null for a list that the query doesn't group. */
-    public function groups(): ?array
+    public function groups(bool $withSummaries = true): ?array
     {
         $group = $this->table->group($this->asked->group?->name);
         if ($group === null) {
@@ -231,7 +237,7 @@ final class RecordList
             }
         }
 
-        $summaries = $runs === [] ? null : $this->summaries()?->ofGroups($this->matching(), $group, array_column($runs, 0), function (Builder $related): void {
+        $summaries = $runs === [] || ! $withSummaries ? null : $this->summaries()?->ofGroups($this->matching(), $group, array_column($runs, 0), function (Builder $related): void {
             app(TenantOwnership::class)->scopeRelated($this->resource, $related);
         });
 

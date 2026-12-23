@@ -23,7 +23,7 @@ final class Textarea extends Field
 
     private bool $allowsGrammarly = true;
 
-    /** @param Column<Model|Input, string> $column */
+    /** @param Column<Model|Input, string|array<string, string>> $column A list of texts by language is for translatable() alone. */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -67,7 +67,7 @@ final class Textarea extends Field
 
     public function accepts(): array
     {
-        return [ValueKind::Text];
+        return $this->isTranslatable ? [ValueKind::Json] : [ValueKind::Text];
     }
 
     public function toSchema(): Schema
@@ -96,7 +96,7 @@ final class Textarea extends Field
 
     public function problems(): array
     {
-        return $this->patternProblems();
+        return [...$this->patternProblems(), ...$this->translationProblems()];
     }
 
     protected function isScalar(mixed $value): bool

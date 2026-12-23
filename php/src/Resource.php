@@ -12,8 +12,12 @@ use Halogen\Action\Item;
 use Halogen\Action\Page;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
+use Halogen\Api\ApiAccess;
+use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
@@ -27,11 +31,13 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Schema\Width;
 use Halogen\Support\Name;
+use Halogen\Table\Computed;
 use Halogen\Table\Lens;
 use Halogen\Table\Table;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
+use Halogen\Widgets\RelatedTrend;
 use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -60,6 +66,9 @@ abstract class Resource
     private ?Model $parentRecord = null;
 
     private ?Lens $lens = null;
+
+    /** @var list<string> */
+    private array $withheld = [];
 
     /** @param Columns<TModel> $columns */
     abstract public function form(Columns $columns): Form;
@@ -225,6 +234,15 @@ abstract class Resource
     }
 
     /**
+     * Whether a tenant has to pay for the resource's pages, in a panel with a billing provider. As the panel's
+     * `requiresTenantSubscription()` says, unless it returns true or false.
+     */
+    public function requiresTenantSubscription(): ?bool
+    {
+        return null;
+    }
+
+    /**
      * Nests the resource under the records of another: the BelongsTo relation to the record whose pages its own go under, as
      * in `/meetups/6/agenda-items/19`. The panel opens them to whoever may view that record, keeps every read and write to
      * what belongs to it, and writes the relation itself, so the form has no field of it.
@@ -333,32 +351,33 @@ abstract class Resource
      *
      * @param  array<string, mixed>  $query
      * @param  Model|null  $parent  The record whose pages a nested resource's go under.
+     * @param  string|null  $panel  The ID of another panel that has the resource.
      */
-    final public static function indexUrl(array $query = [], ?Model $parent = null): string
+    final public static function indexUrl(array $query = [], ?Model $parent = null, ?string $panel = null): string
     {
-        return self::pageUrl('index', query: $query, parent: $parent);
+        return self::pageUrl('index', query: $query, parent: $parent, panel: $panel);
     }
 
     /** @param array<string, mixed> $query What the form starts with goes in `fill`, as in `['fill' => ['post_id' => $post->id]]`. */
-    final public static function createUrl(array $query = [], ?Model $parent = null): string
+    final public static function createUrl(array $query = [], ?Model $parent = null, ?string $panel = null): string
     {
-        return self::pageUrl('create', query: $query, parent: $parent);
+        return self::pageUrl('create', query: $query, parent: $parent, panel: $panel);
     }
 
-    final public static function viewUrl(Model $record): string
+    final public static function viewUrl(Model $record, ?string $panel = null): string
     {
-        return self::pageUrl('show', $record);
+        return self::pageUrl('show', $record, panel: $panel);
     }
 
-    final public static function editUrl(Model $record): string
+    final public static function editUrl(Model $record, ?string $panel = null): string
     {
-        return self::pageUrl('edit', $record);
+        return self::pageUrl('edit', $record, panel: $panel);
     }
 
     /** @param array<string, mixed> $query */
-    private static function pageUrl(string $verb, ?Model $record = null, array $query = [], ?Model $parent = null): string
+    private static function pageUrl(string $verb, ?Model $record = null, array $query = [], ?Model $parent = null, ?string $panel = null): string
     {
-        $resources = app(PanelResources::class);
+        $resources = PanelResources::of($panel);
         $resource = $resources->get(static::class);
 
         return $resources->url($parent === null ? $resource : $resource->under($parent), $verb, $record, $query, isAbsolute: true);
@@ -434,7 +453,7 @@ abstract class Resource
      */
     final public function isPlaced(): bool
     {
-        return $this->parentResource === null || $this->parentRecord !== null;
+        return $this->hasPages() && ($this->parentResource === null || $this->parentRecord !== null);
     }
 
     /**
@@ -529,6 +548,93 @@ abstract class Resource
         }
 
         return $this->parentResource === null ? $this->clusteredPath() : "{$this->parentResource->path()}/{$this->slug()}";
+    }
+
+    /**
+     * What the resource opens to AI clients, through the panel's MCP server. They read it unless it says otherwise, and
+     * `AiAccess::none()` closes it. A call runs as the user of its token, under the policy, the tenant and the form's rules.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function ai(Columns $columns): AiAccess
+    {
+        return AiAccess::read();
+    }
+
+    /** @internal */
+    final public function resolveAi(): AiAccess
+    {
+        return $this->ai(new Columns($this->model));
+    }
+
+    /**
+     * What the resource opens in the panel's HTTP API, which is nothing unless it says so. A call runs as the user of its
+     * token, under the policy, the tenant and the form's rules.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function api(Columns $columns): ApiAccess
+    {
+        return ApiAccess::none();
+    }
+
+    /** @internal */
+    final public function resolveApi(): ApiAccess
+    {
+        return $this->api(new Columns($this->model));
+    }
+
+    /** @internal */
+    public function hasPages(): bool
+    {
+        return true;
+    }
+
+    /**
+     * The resource without some of its columns, which a program may not have whoever its user is.
+     *
+     * @internal
+     *
+     * @param  list<string>  $names
+     */
+    final public function withholding(array $names): static
+    {
+        $kept = clone $this;
+        $kept->withheld = $names;
+
+        return $kept;
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<string>
+     */
+    final public function withheld(): array
+    {
+        return $this->withheld;
+    }
+
+    /**
+     * Whether it withholds what the source reads. Without a foreign key, what its relation leads to goes too.
+     *
+     * @internal
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed|RelatedTrend  $source
+     */
+    final public function withholds(string $name, Column|RelatedColumn|Relation|Aggregate|Computed|RelatedTrend $source): bool
+    {
+        if ($this->withheld === []) {
+            return false;
+        }
+        $relation = match (true) {
+            $source instanceof RelatedColumn => $source->relation(),
+            $source instanceof Relation => $source->name(),
+            default => null,
+        };
+        $link = $relation === null || ! method_exists($this->model, $relation) ? null : (new $this->model)->{$relation}();
+
+        return array_intersect([$name, ...($link instanceof BelongsTo ? [$link->getForeignKeyName()] : [])], $this->withheld) !== [];
     }
 
     /** @return class-string<TModel> */

@@ -42,12 +42,15 @@ use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
 use Halogen\Table\Table;
+use Halogen\Tenancy\CurrentTenant;
+use Halogen\Tenancy\Subscription;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -59,7 +62,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final readonly class ResourceAccess
 {
     /** @param bool $isOpen Whether what the policy decides for each record shows without one. */
-    public function __construct(private Gate $gate, private Answers $answers, private bool $isOpen = false) {}
+    public function __construct(private Gate $gate, private Answers $answers, private ?Subscription $subscription, private bool $isOpen = false) {}
 
     /** What the code declares, before any policy narrows it. */
     public static function open(Gate $gate): self
@@ -67,7 +70,7 @@ final readonly class ResourceAccess
         $open = $gate->forUser(null);
         $open->before(fn (?Authenticatable $user): bool => true);
 
-        return new self($open, new Answers($open), isOpen: true);
+        return new self($open, new Answers($open, app(CurrentTenant::class)), null, isOpen: true);
     }
 
     /** @param Resource<*> $resource */
@@ -116,6 +119,27 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether another page may show the resource's records: the user lists them, and the tenant has paid for them.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function shares(Resource $resource): bool
+    {
+        return $this->allows($resource, 'viewAny') && ($this->subscription?->opens($resource) ?? true);
+    }
+
+    /**
+     * Refuses what `shares()` does.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function authorizeShared(Resource $resource): void
+    {
+        $this->authorize($resource, 'viewAny');
+        $this->subscription?->authorize($resource);
+    }
+
+    /**
      * Whether the user may view the record that a nested resource's is under, as each of its pages asks. Any other has none.
      *
      * @param  \Halogen\Resource<Model>  $resource
@@ -156,7 +180,7 @@ final readonly class ResourceAccess
      */
     public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
     {
-        return array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
+        return ! $resource->withholds($item->name(), $item->column) && array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
 
     /**
@@ -469,6 +493,22 @@ final readonly class ResourceAccess
     {
         abort_if(! $action->isVisible($record) || $action->isDisabled($record), 403);
         $this->answers($resource, $action, $record)->authorize();
+    }
+
+    /**
+     * Whether the user runs the action, or perhaps on a record that the policy decides on.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function mayRunAction(Resource $resource, BoundAction $action): bool
+    {
+        if ($action->handler === null) {
+            $ability = $action->isBuiltin('edit') ? 'update' : Str::camel($action->name);
+
+            return ! $this->hasMethod($resource->model(), $ability) || $this->takesRecord($resource, $ability) || $this->allows($resource, $ability);
+        }
+
+        return $this->takesRecord($resource, $action->handler->ability() ?? '') || $this->answers($resource, $action, null)->allowed();
     }
 
     /**
