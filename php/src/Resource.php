@@ -18,12 +18,14 @@ use Halogen\Eloquent\Relation;
 use Halogen\Entries\Infolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Form;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Http\ResourceActions;
 use Halogen\I18n\Words;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
+use Halogen\Schema\Width;
 use Halogen\Support\Name;
 use Halogen\Table\Lens;
 use Halogen\Table\Table;
@@ -80,6 +82,16 @@ abstract class Resource
      * @param  Columns<TModel>  $columns
      */
     public function import(Columns $columns): ?Importer
+    {
+        return null;
+    }
+
+    /**
+     * How the command palette finds a record. Null leaves the resource out of it.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function globalSearch(Columns $columns): ?GlobalSearch
     {
         return null;
     }
@@ -160,8 +172,29 @@ abstract class Resource
         return null;
     }
 
+    /** Whether the panel's activity log keeps the records' writes, which the View page shows. */
+    public function hasActivityLog(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Whether a user who reads a record's timeline, and may update the record, can put back the earlier values of a change.
+     * The restore goes through the form, as a save does.
+     */
+    public function isRestorable(): bool
+    {
+        return false;
+    }
+
     /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
     public function isSimple(): bool
+    {
+        return false;
+    }
+
+    /** Whether each record has a discussion on its View and edit pages, which the panel's `discussions()` keeps. */
+    public function hasDiscussions(): bool
     {
         return false;
     }
@@ -513,6 +546,12 @@ abstract class Resource
         return RedirectPage::Edit;
     }
 
+    /** How wide the content of the resource's pages is at most, or null for the panel's width. */
+    public function maxContentWidth(): ?Width
+    {
+        return null;
+    }
+
     /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */
     public function hasRecordNavigation(): bool
     {
@@ -689,6 +728,12 @@ abstract class Resource
     }
 
     /** @internal */
+    final public function resolveGlobalSearch(): ?GlobalSearch
+    {
+        return $this->globalSearch(new Columns($this->model));
+    }
+
+    /** @internal */
     final public function resolveExporter(): ?Exporter
     {
         return $this->export(new Columns($this->model));
@@ -732,6 +777,18 @@ abstract class Resource
     {
         // A nested record is of its parent's tenant.
         return $this->tenantOwnershipRelationship(new Columns($this->model)) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
+    }
+
+    /**
+     * Whether the resource itself names what holds its tenant, which a nested one leaves to its parent.
+     *
+     * @internal
+     */
+    final public function namesTenant(): bool
+    {
+        $own = $this instanceof ManagedResource ? $this->related : $this;
+
+        return $own->tenantOwnershipRelationship(new Columns($own->model)) !== null;
     }
 
     /** @return Relation<BelongsTo<*, *>>|null */

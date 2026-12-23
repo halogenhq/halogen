@@ -28,11 +28,6 @@ abstract class DepotTestCase extends PanelTestCase
         config(['auth.providers.users.model' => Editor::class, 'inertia.testing.ensure_pages_exist' => false, 'queue.batching.database' => config('database.default'), 'queue.connections.database.connection' => config('database.default')]);
     }
 
-    protected function migrations(): array
-    {
-        return [...parent::migrations(), dirname(__DIR__).'/database/migrations'];
-    }
-
     protected function getPackageProviders($app): array
     {
         return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, DepotPanelProvider::class];

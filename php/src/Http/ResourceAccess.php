@@ -28,9 +28,11 @@ use Halogen\Entries\ShownInfolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
+use Halogen\HookComponent;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
+use Halogen\Page;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\EntryAction;
@@ -95,6 +97,22 @@ final readonly class ResourceAccess
     public function allows(Resource $resource, string $ability, ?Model $record = null): bool
     {
         return $this->inspect($resource, $ability, $record)->allowed();
+    }
+
+    /**
+     * Whether the user may view the record that a nested resource's is under, as each of its pages asks. Any other has none.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function reachesParent(Resource $resource, Model $record): bool
+    {
+        $parents = $resource->parentResource();
+        if ($parents === null) {
+            return true;
+        }
+        $parent = $resource->parentOf($record);
+
+        return $parent !== null && $this->allows($parents, 'view', $parent);
     }
 
     /** @param Resource<*> $resource */
@@ -192,8 +210,8 @@ final readonly class ResourceAccess
             && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
     }
 
-    /** Whether the user may see an item of the sidebar or of the user menu. */
-    public function allowsItem(NavigationItem|MenuItem $item): bool
+    /** Whether the user may see an item of the sidebar or of the user menu, or a render hook's component. */
+    public function allowsItem(NavigationItem|MenuItem|HookComponent $item): bool
     {
         return $item->ability === null || $this->gate->inspect($item->ability, $item->abilityModel ?? [])->allowed();
     }
@@ -242,6 +260,17 @@ final readonly class ResourceAccess
         return array_all($fields, fn (Field $field): bool => $record === null
             ? $this->mayLetEdit($resource, $field)
             : $this->shows($resource, $field, $record) && $this->edits($resource, $field, $record));
+    }
+
+    /**
+     * Whether the user may read what the log holds of a record that they view, which its policy's `viewActivity()` decides,
+     * where it has one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function readsActivity(Resource $resource, Model $record): bool
+    {
+        return $this->allows($resource, 'view', $record) && (! $this->hasMethod($resource->model(), 'viewActivity') || $this->allows($resource, 'viewActivity', $record));
     }
 
     /**
@@ -421,6 +450,33 @@ final readonly class ResourceAccess
         }
 
         return $answer->allowed() && $this->hasMethod($resource->model(), 'replicate') ? $this->inspect($resource, 'replicate', $record) : $answer;
+    }
+
+    /**
+     * Whether the user posts in the discussion of a record that they read. The policy's `discuss()` decides, where it has one.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function discusses(Resource $resource, Model $record): bool
+    {
+        return ! $this->hasMethod($resource->model(), 'discuss') || $this->allows($resource, 'discuss', $record);
+    }
+
+    /**
+     * Whether the user edits and deletes the others' messages: the policy's `moderateDiscussion()`, or the ability that a
+     * page names. Nobody does without it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function moderates(Resource $resource, ?Model $record = null): bool
+    {
+        if ($resource instanceof PageResource) {
+            $ability = $resource->page instanceof Page ? $resource->page->moderateDiscussionAbility() : null;
+
+            return $ability !== null && $this->allows($resource, $ability);
+        }
+
+        return $record !== null && $this->hasMethod($resource->model(), 'moderateDiscussion') && $this->allows($resource, 'moderateDiscussion', $record);
     }
 
     /** @param class-string<Model> $model */

@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\ActivityLog;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Who did what to which record. The keys are text, whatever the models' own are, and outlive what they name.
+ *
+ * @property string $id
+ * @property string|null $user_id
+ * @property string $panel
+ * @property string|null $resource The slug of the record's resource, or the path of a page.
+ * @property string|null $record_key
+ * @property string $event
+ * @property string|null $batch
+ * @property string|null $tenant
+ * @property list<array{field: string, old: mixed, new: mixed, masked?: true}> $changes
+ * @property string|null $restored_from
+ * @property CarbonImmutable $created_at
+ */
+#[Table('halogen_activity_log')]
+class ActivityLogEntry extends Model
+{
+    use HasUlids;
+
+    public const null UPDATED_AT = null;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['changes' => 'array', 'created_at' => 'immutable_datetime'];
+    }
+
+    /**
+     * Whether the write changed the field.
+     *
+     * @api
+     */
+    public function changed(string $field): bool
+    {
+        return array_any($this->changes, fn (array $change): bool => $change['field'] === $field);
+    }
+}

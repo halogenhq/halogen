@@ -51,11 +51,11 @@ final readonly class Xlsx implements Format
         return false;
     }
 
-    public function write(mixed $to, array $header, iterable $rows): void
+    public function write(mixed $to, array $columns, iterable $rows): void
     {
         $writer = new Writer(new Options);
         $writer->openToStream($to);
-        $titles = Row::fromValuesWithStyle(self::values($header), new Style(fontBold: true), detectFormulas: false);
+        $titles = Row::fromValuesWithStyle(array_map(fn (ExportedColumn $column): string => mb_substr($column->label, 0, self::MAX_CHARACTERS), $columns), new Style(fontBold: true), detectFormulas: false);
         $writer->getCurrentSheet()->setSheetView(self::frozen());
         $writer->addRow($titles);
         $written = 1;

@@ -14,8 +14,11 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Tag;
 use App\Models\User;
+use Halogen\Redirects\Redirect;
+use Halogen\Redirects\Status;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final class NewsroomSeeder extends Seeder
@@ -182,6 +185,13 @@ final class NewsroomSeeder extends Seeder
             }
         }
         $this->comments(150, collect($published));
+        $this->thread(Post::query()->where('title', 'WebAssembly components in practice')->sole(), $editor, $admin);
+
+        // Three published posts were retitled once they ran, and the website's feed moved.
+        foreach (array_slice($published, 0, 3) as $post) {
+            Redirect::query()->create(['post_id' => $post->id, 'from_path' => "/posts/{$post->slug}-first-look", 'to_path' => "/posts/{$post->slug}"]);
+        }
+        Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed', 'status' => Status::PermanentRedirect]);
 
         // The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
         $this->anvil($editor, $admin);
@@ -290,6 +300,32 @@ final class NewsroomSeeder extends Seeder
             'canonical_url' => $index % 15 === 7 ? 'https://example.org/'.Str::slug($title) : null,
             'created_at' => $this->at(-$daysAgo, 3),
         ]);
+    }
+
+    /** Bao, his reviewer and the editor-in-chief talk his draft over. */
+    private function thread(Post $post, User $editor, User $admin): void
+    {
+        $asked = null;
+        foreach ([
+            [$this->member('contributor@example.com'), 5, "@{$editor->name}, the benchmarks run long. Can I cut the cold-start numbers and keep the table?", [$editor->id]],
+            [$editor, 7, "Keep the cold starts, readers ask for them every time. @{$admin->name}, shall we cut the intro instead?", [$admin->id]],
+            [$admin, 9, 'Cut the intro. The table carries the piece.', []],
+        ] as [$author, $hour, $body, $mentions]) {
+            $at = $this->at(-111, $hour);
+            $id = (string) Str::ulid($at);
+            DB::table('halogen_discussion_messages')->insert([
+                'id' => $id,
+                'panel' => '/admin',
+                'context_type' => 'posts',
+                'context_key' => (string) $post->id,
+                'parent_id' => $asked,
+                'user_id' => $author->id,
+                'body' => $body,
+                'mentions' => json_encode($mentions, JSON_THROW_ON_ERROR),
+                'created_at' => $at,
+            ]);
+            $asked ??= $id;
+        }
     }
 
     /** @param list<string> $tags */

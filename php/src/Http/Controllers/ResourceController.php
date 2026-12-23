@@ -8,7 +8,10 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\ActivityLog\ActivityReader;
 use Halogen\Broadcasting\LivePages;
+use Halogen\Discussions\DiscussionAccess;
+use Halogen\Discussions\DiscussionProp;
 use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
@@ -95,6 +98,9 @@ final readonly class ResourceController
         private PanelNavigation $navigation,
         private RelatedItems $items,
         private LivePages $live,
+        private DiscussionAccess $discussions,
+        private DiscussionProp $discussion,
+        private ActivityReader $activity,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -153,11 +159,15 @@ final readonly class ResourceController
         $this->access->authorize($this->resource, 'create');
         $this->items->authorizeNew($this->resource);
         $fields = $this->form->starting($this->resource, $request->query->all()['fill'] ?? null);
+        $tabs = $this->navigation->clusterProps($this->resource);
+        $header = $this->headerProps(Page::Create, null);
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs['subNavigation'] ?? []);
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
             'resource' => $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, null), $this->tables->of($this->resource), $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Create, null),
+            ...$tabs,
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);
@@ -182,6 +192,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesView->value, [
             ...$this->viewProps($request, $found),
+            ...$this->activity->props($request, $this->resource, $found),
             'canView' => true,
         ]);
     }
@@ -385,6 +396,7 @@ final readonly class ResourceController
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)),
             ...$managers,
             'entryUrls' => $entries->urls,
+            ...$this->discussion->of($this->discussions->ofRecord($this->resource, $record)),
             ...$this->neighbours($request, $record, $page),
         ];
     }

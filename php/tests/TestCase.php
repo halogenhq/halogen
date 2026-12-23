@@ -12,6 +12,6 @@ abstract class TestCase extends Testbench
 
     protected function migrations(): array
     {
-        return [__DIR__.'/Fixtures/database/migrations'];
+        return [__DIR__.'/Fixtures/database/migrations', dirname(__DIR__).'/database/migrations'];
     }
 }

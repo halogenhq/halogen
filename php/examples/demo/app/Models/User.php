@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Role;
+use Halogen\Accounts\MultiFactorAuthenticatable;
+use Halogen\Redirects\KeepsLinks;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -24,8 +26,9 @@ use Illuminate\Support\Facades\Storage;
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, MustVerifyEmail
+final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, KeepsLinks, MustVerifyEmail
 {
+    use MultiFactorAuthenticatable;
     use Notifiable;
 
     private const int MAX_DRAFTS = 20;
@@ -49,9 +52,24 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
         return $this->locale;
     }
 
+    public function hasSecondFactor(): bool
+    {
+        return $this->app_authentication_secret !== null || $this->has_email_authentication || $this->passkeys !== null;
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
+    }
+
+    public function canKeepLinks(): bool
+    {
+        return $this->role->canEdit();
+    }
+
+    public function canReadLinks(): bool
+    {
+        return $this->role->canEdit() || $this->role === Role::Viewer;
     }
 
     public function panelTenants(): Collection

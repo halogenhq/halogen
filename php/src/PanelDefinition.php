@@ -6,10 +6,16 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountSettings;
+use Halogen\ActivityLog\ActivityLogSettings;
+use Halogen\Appearance\Look;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
+use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
+use Halogen\Plugins\PanelPlugins;
 use Halogen\Security\ContentSecurityPolicy;
 use Halogen\Security\SessionLock;
 use Halogen\Tenancy\Tenant;
@@ -39,6 +45,8 @@ final readonly class PanelDefinition
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
+     * @param  int|null  $collaborationDrafts  How long one stays that nobody edits, in days. Null keeps none.
+     * @param  list<DiscussionReason>  $discussionMail
      */
     public function __construct(
         public string $id,
@@ -54,6 +62,7 @@ final readonly class PanelDefinition
         public Navigation $navigation,
         public Sidebar $sidebar,
         public array $assetModules,
+        public PanelExtensions $extensions,
         public array $shell,
         public string $filesDisk,
         public int $exportsRetention,
@@ -65,14 +74,39 @@ final readonly class PanelDefinition
         public ?FormDefaults $formDefaults,
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
+        public GlobalSearchSettings $globalSearch,
+        public ?ActivityLogSettings $activityLog,
         public array $widgets,
+        public PanelPlugins $plugins,
+        public Look $look,
         public bool $isBroadcasting,
+        public ?int $collaborationDrafts,
+        public ?DiscussionSettings $discussions,
+        public array $discussionMail,
         public ContentSecurityPolicy $contentSecurityPolicy,
         public ?SessionLock $sessionLock,
         public bool $encryptsHistory,
         public bool $allowsPublicFilesDisk,
         public ?int $maxPendingUploadBytes,
     ) {}
+
+    public function info(): PanelInfo
+    {
+        return new PanelInfo($this->id, $this->path, $this->guard, $this->tenant, $this->resources, $this->pages);
+    }
+
+    /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */
+    public function packages(): array
+    {
+        $packages = array_map(fn (Theme $theme): string => $theme->directory, $this->look->presets);
+        foreach ($this->assetModules as $module) {
+            if ($module->directory !== null) {
+                $packages[$module->namespace()] = $module->directory;
+            }
+        }
+
+        return $packages;
+    }
 
     public function url(string $path = ''): string
     {

@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /** @extends \Halogen\Resource<Order> */
-final class OrderResource extends Resource
+class OrderResource extends Resource
 {
     protected string $model = Order::class;
 
@@ -91,7 +91,7 @@ final class OrderResource extends Resource
     {
         return Exporter::make([
             ExportColumn::make($order->email)->stateUsing(fn (Order $order, ExportOptions $options): string => $options->mask ? Str::mask($order->email, '*', 1) : $order->email),
-            ExportColumn::make($order->tags)->label('Labels')->separator(' | '),
+            ExportColumn::make($order->tags)->label('Labels')->separator(' | ')->formatUsing(fn (string $tag): string => "#{$tag}"),
             ExportColumn::make($order->is_gift),
             ExportColumn::computed('formula', fn (Order $order): string => "=1+{$order->id}")->withoutFormulaInjectionProtection(),
         ])->formats(new Csv, new Xlsx)->maxRows(self::$maxRows)->options(ExportOptions::class, fn (Columns $options): array => [

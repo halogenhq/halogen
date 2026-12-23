@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Accounts;
 
+use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Action\BoundAction;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Stringable;
 
 /**
  * Whether the user showed lately that it's them, and where they go on once they did.
@@ -20,9 +22,11 @@ final readonly class PasswordConfirmation
 {
     private const string CONFIRMED = 'halogen.password_confirmed';
 
+    private const string LOGGED_IN = 'halogen.logged_in';
+
     private const string RETURN = 'halogen.password_confirmation_return';
 
-    public function __construct(private PanelDefinition $panel) {}
+    public function __construct(private PanelDefinition $panel, private SecondFactors $factors) {}
 
     public function url(): string
     {
@@ -31,8 +35,32 @@ final readonly class PasswordConfirmation
 
     public function isRecent(Request $request): bool
     {
-        $confirmed = $request->session()->get(self::CONFIRMED);
-        if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== $this->user() || ! is_int($confirmed['at'] ?? null)) {
+        return $this->isWithinTimeout($request, self::CONFIRMED) || $this->hasNothingToShow() && $this->isWithinTimeout($request, self::LOGGED_IN);
+    }
+
+    /**
+     * Whether a user whom the panel sends to set up their first second factor may go on from their login alone. Anywhere else, a
+     * stolen session could turn a factor of its own on and confirm with that.
+     */
+    public function isRecentForSetUp(Request $request): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && ($this->isRecent($request) || $this->factors->awaitsSetUp($user) && $this->isWithinTimeout($request, self::LOGGED_IN));
+    }
+
+    /** A user with neither a password nor a second factor has only their login to show. */
+    private function hasNothingToShow(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && (string) $user->getAuthPassword() === '' && ! $this->factors->isEnabled($user);
+    }
+
+    private function isWithinTimeout(Request $request, string $key): bool
+    {
+        $confirmed = $request->session()->get($key);
+        if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== self::user($this->panel->guard, Auth::id()) || ! is_int($confirmed['at'] ?? null)) {
             return false;
         }
         $age = now()->getTimestamp() - $confirmed['at'];
@@ -42,7 +70,17 @@ final readonly class PasswordConfirmation
 
     public function confirm(Request $request): void
     {
-        $request->session()->put(self::CONFIRMED, ['user' => $this->user(), 'at' => now()->getTimestamp()]);
+        self::record($request, self::CONFIRMED, $this->panel->guard, Auth::id());
+    }
+
+    public static function recordLogin(Request $request, string $guard, mixed $id): void
+    {
+        self::record($request, self::LOGGED_IN, $guard, $id);
+    }
+
+    private static function record(Request $request, string $key, string $guard, mixed $id): void
+    {
+        $request->session()->put($key, ['user' => self::user($guard, $id), 'at' => now()->getTimestamp()]);
     }
 
     /**
@@ -65,10 +103,15 @@ final readonly class PasswordConfirmation
      */
     public function check(Request $request, array $resume = [], ?string $run = null): void
     {
-        if ($this->isRecent($request)) {
-            return;
+        if (! $this->isRecent($request)) {
+            throw $this->required($request, $resume, $run);
         }
-        throw new PasswordConfirmationRequired($this->page($request, $resume, $run), Catalog::current()->message('auth.password_confirmation.required'));
+    }
+
+    /** @param array<string, string> $resume */
+    public function required(Request $request, array $resume = [], ?string $run = null): PasswordConfirmationRequired
+    {
+        return new PasswordConfirmationRequired($this->page($request, $resume, $run), Catalog::current()->message('auth.password_confirmation.required'));
     }
 
     public function keep(Request $request, string $page): void
@@ -109,8 +152,8 @@ final readonly class PasswordConfirmation
         return $kept === [] ? $page : "{$page}?".http_build_query($kept, encoding_type: PHP_QUERY_RFC3986);
     }
 
-    private function user(): string
+    private static function user(string $guard, mixed $id): string
     {
-        return "{$this->panel->guard}:".Auth::id();
+        return "{$guard}:".(is_scalar($id) || $id instanceof Stringable ? $id : '');
     }
 }

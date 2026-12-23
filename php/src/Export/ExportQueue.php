@@ -82,7 +82,7 @@ final readonly class ExportQueue
             $written = 0;
             $file = TransferFiles::temporary();
             $format = $exporter->format($run->format) ?? throw new AuthorizationException;
-            $format->write($file, $sheet->header(), $this->parts($run, $sheet, $files, $written));
+            $format->write($file, $sheet->exported(), $this->parts($run, $sheet, $files, $written));
             rewind($file);
             $files->put($run->file(), $file);
             [$name, $parameters] = $run->origin->route($run->slug, 'exports.show', ['file' => basename($run->file())]);

@@ -150,11 +150,27 @@ If the `gh` tool is signed in, the installer may ask you to star the repository.
 
 ### Installing optional features
 
-Some features keep their data in your database. Pass their flags to the installer, and it writes the migrations they need:
+Some features keep their data in your database. :rust[Pass their flags to the installer, and it writes the migrations they need:]:go[Pass their flags to the installer, and it writes the migrations they need:]:php[Pass `--notifications` to the installer for a [bell](../panels/notifications.md) that keeps each user's messages:]
 
+:::rust
 ```sh
 laravel halogen:install --notifications --saved-views
 ```
+:::
+
+:::go
+```sh
+laravel halogen:install --notifications --saved-views
+```
+:::
+
+:::php
+```sh
+php artisan halogen:install --renderer='Halogen\React\React' --notifications
+```
+
+It writes the migration of the `notifications` table, so run `php artisan migrate`. The installer never changes a panel that you already have. Add `databaseNotifications` to that one yourself.
+:::
 
 :::rust
 Then run `laravel migrate`, and add the lines that the installer prints to your panel.
@@ -164,6 +180,7 @@ Then run `laravel migrate`, and add the lines that the installer prints to your 
 Add each migration to `All` in `database/migrations/migrations.go`, as the installer tells you, and run `laravel migrate`. If your panel existed already, also add the calls that the installer prints.
 :::
 
+:::rust
 You may run the installer again at any time to add another feature.
 
 | Flag | Adds |
@@ -177,6 +194,23 @@ You may run the installer again at any time to add another feature.
 | `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
 | `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. |
 | `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+:::
+
+:::go
+You may run the installer again at any time to add another feature.
+
+| Flag | Adds |
+|---|---|
+| `--notifications` | A [bell](../panels/notifications.md) that keeps each user's messages. |
+| `--saved-views` | [Views](../tables/tabs-and-saved-views.md) that keep a list's filters and columns. |
+| `--activity-log` | A [history](../resources/activity-log.md) of who changed a record. |
+| `--discussions` | Messages that your team writes on a record. |
+| `--collaboration` | Drafts that several people [edit together](../panels/collaboration.md). |
+| `--imports` | [Imports](../resources/importing.md) that run in the background. |
+| `--ai` | Access for [AI clients](../ai-and-api/index.md) and API tokens. |
+| `--assistant` | An [assistant](../ai-and-api/assistant.md) inside the panel. |
+| `--agents` | A skill for your [coding agent](ai-coding-agents.md). It needs no migration. |
+:::
 
 ## Creating a user
 

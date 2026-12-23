@@ -14,6 +14,6 @@ final class DepotPanelProvider extends PanelProvider
     public function panel(): Panel
     {
         return Panel::make('depot')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->exportsRetention(2)
-            ->resources([OrderResource::class, DepotIssueResource::class, PackerResource::class])->pages([StockDashboard::class])->databaseNotifications();
+            ->resources([OrderResource::class, DepotIssueResource::class, PackerResource::class])->pages([StockDashboard::class])->databaseNotifications()->activityLog()->activityLogPageFor('open-admin');
     }
 }

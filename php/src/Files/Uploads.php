@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Halogen\Files;
 
 use Halogen\Action\BoundAction;
+use Halogen\Collaboration\Document;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\Schema\UploadToken;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -19,10 +21,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Where a file waits for its form's save. The token that stands for it is encrypted, and only the user who sent the file
- * can save it: in the same panel and session, in the same field of the same form or modal, within a day.
+ * can save it: in the same panel and session, in the same field of the same form or modal, within a day. Whoever writes a
+ * collaborative document may save the files that the others attach to it.
  *
  * @internal
  */
@@ -50,24 +54,29 @@ final readonly class Uploads
         return "resource:{$resource}:".($action === null ? '' : "action:{$action->path()}:")."field:{$field}";
     }
 
-    public function keep(UploadedFile $file, string $target): UploadToken
+    /** @param Document|null $document The one that the file goes in, whose editors may each save it. */
+    public function keep(UploadedFile $file, string $target, ?Document $document = null): UploadToken
     {
         if ($this->storage->isPublic() && ! $this->panel->allowsPublicFilesDisk) {
             throw new LogicException("The uploads of the [{$this->panel->id}] panel wait on [{$this->storage->name()}], a public disk, where anyone with their URL reads them. Name a private one with `filesDisk()`.");
         }
         $max = $this->panel->maxPendingUploadBytes;
         // The user's uploads take turns, so that two at once don't each count without the other.
-        $path = $max === null ? $this->write($file) : Cache::lock('halogen.uploads:'.$this->directory(), self::TURN_SECONDS)->block(self::TURN_SECONDS, function () use ($file, $max): string {
-            if ($this->waitingBytes() + $file->getSize() > $max) {
-                throw ValidationException::withMessages(['file' => Catalog::current()->message('uploads.quota')]);
-            }
+        try {
+            $path = $max === null ? $this->write($file) : Cache::lock('halogen.uploads:'.$this->directory(), self::TURN_SECONDS)->block(self::TURN_SECONDS, function () use ($file, $max): string {
+                if ($this->waitingBytes() + $file->getSize() > $max) {
+                    throw ValidationException::withMessages(['file' => Catalog::current()->message('uploads.quota')]);
+                }
 
-            return $this->write($file);
-        });
+                return $this->write($file);
+            });
+        } catch (LockTimeoutException) {
+            abort(Response::HTTP_LOCKED, Catalog::current()->message('errors.descriptions.locked'), ['Retry-After' => 1]);
+        }
 
         return new UploadToken(Crypt::encryptString(json_encode([
             'purpose' => self::PURPOSE,
-            'holder' => $this->holder(),
+            'holder' => $document === null ? $this->holder() : self::editorsOf($document),
             'target' => $target,
             'disk' => $this->storage->name(),
             'path' => $path,
@@ -101,14 +110,15 @@ final readonly class Uploads
     }
 
     /** The upload that the token stands for, or null for one that this save can't take. */
-    public function waiting(string $token, string $target): ?WaitingUpload
+    public function waiting(string $token, string $target, ?Document $document = null): ?WaitingUpload
     {
         try {
             $claims = json_decode(Crypt::decryptString($token), true);
         } catch (DecryptException) {
             return null;
         }
-        if (! is_array($claims) || ($claims['purpose'] ?? null) !== self::PURPOSE || ($claims['holder'] ?? null) !== $this->holder()
+        $holders = [$this->holder(), ...($document === null ? [] : [self::editorsOf($document)])];
+        if (! is_array($claims) || ($claims['purpose'] ?? null) !== self::PURPOSE || ! in_array($claims['holder'] ?? null, $holders, true)
             || ($claims['target'] ?? null) !== $target || ! is_int($claims['expires'] ?? null) || $claims['expires'] <= now()->getTimestamp()
             || ! is_string($claims['disk'] ?? null) || ! is_string($claims['path'] ?? null) || ! is_string($claims['name'] ?? null)) {
             return null;
@@ -132,6 +142,12 @@ final readonly class Uploads
     private function holder(): array
     {
         return [$this->panel->id, ...$this->user(), session()->token()];
+    }
+
+    /** @return array{document: array<string, string>} */
+    private static function editorsOf(Document $document): array
+    {
+        return ['document' => $document->columns()];
     }
 
     /** @return array{string, string} */

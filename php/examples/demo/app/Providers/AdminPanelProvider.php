@@ -8,6 +8,7 @@ use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
 use App\Admin\CategoryResource;
+use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
@@ -24,7 +25,13 @@ use App\Admin\VenueResource;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
+use Halogen\Accounts\AppAuthentication;
+use Halogen\Accounts\EmailAuthentication;
+use Halogen\Accounts\MultiFactorAuthentication;
+use Halogen\ActivityLog\ActivityLog;
 use Halogen\AssetModule;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
@@ -32,10 +39,14 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
+use Halogen\Redirects\Redirects;
 use Halogen\Schema\Icon;
+use Halogen\Schema\IconAlias;
 use Halogen\Schema\SubNavigationPosition;
 use Halogen\Security\Directive;
+use Halogen\ThemeColor;
 use Illuminate\Http\Request;
+use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
 {
@@ -45,12 +56,33 @@ final class AdminPanelProvider extends PanelProvider
             ->renderer(React::class)
             ->accessFor('view-panel')
             ->tenant(Publication::class)
+            ->brandLogo('/logo.svg')
+            ->darkModeBrandLogo('/logo-dark.svg')
+            ->brandLogoHeight('2rem')
+            // The anvil alone, where the sidebar collapsed to its icons has no room for the wordmark.
+            ->brandLogoCollapsed('/logo-mark.svg')
+            ->favicon('/favicon.ico')
+            // Staff add the panel to their phones' home screens, where it opens as an app in the page's colors.
+            ->touchIcon('/apple-touch-icon.png')
+            ->manifest()
+            ->themeColor(ThemeColor::make('#fafaf9')->dark('#10110f'))
+            // Staff tell a laptop's newsroom from the public deployment, the one that runs in production, where a visitor
+            // reads that it's the demo.
+            ->environmentIndicatorUsing(fn (string $environment): EnvironmentIndicator => $environment === 'production' ? EnvironmentIndicator::make('Demo') : EnvironmentIndicator::of($environment))
+            // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
+            ->icon(IconAlias::DashboardNavigationItem, Icon::Anvil)
             ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->label()})")
             ->userAvatarUsing(fn (User $user): ?string => $user->avatarUrl())
             ->passwordReset()
             ->emailVerification()
             ->profile(ProfilePage::class)
             ->accountDeletionFor('delete-own-account')
+            ->multiFactorAuthentication(MultiFactorAuthentication::make()
+                ->app(AppAuthentication::make()->recoverable())
+                ->email(EmailAuthentication::make())
+                ->passkeys()
+                ->requiredFor('requires-multi-factor-authentication'))
+            ->passkeyLogin()
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')
@@ -79,8 +111,16 @@ final class AdminPanelProvider extends PanelProvider
             ->contentSecurityPolicy(Directive::ImgSrc, ['https://tile.openstreetmap.org'])
             ->contentSecurityPolicyReportToPanel()
             ->broadcasting()
+            ->discussions('name', 'email')
+            // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
+            ->discussionMail(DiscussionReason::Mention)
+            ->collaborationDrafts()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
+            ->activityLog()
+            ->activityLogPageFor('view-activity')
+            // The annual review looks back one year.
+            ->activityLogRetention(365)
             // Each role works at one or two desks, and few open Administration.
             ->navigationGroups([
                 NavigationGroup::make(Desk::Newsroom->value)->icon(Icon::Newspaper)->collapsible(),
@@ -101,10 +141,20 @@ final class AdminPanelProvider extends PanelProvider
                     ->icon(Icon::ChartLine)
                     ->group(Desk::Administration->value)
                     ->visibleFor('view-analytics'),
+                NavigationItem::make('Activity')
+                    ->urlUsing(fn (): string => ActivityLog::url())
+                    ->icon(Icon::Activity)
+                    ->group(Desk::Administration->value)
+                    ->visibleFor('view-activity'),
             ])
+            // The plugin keeps the old links of the posts. Its pages join the website's settings.
+            ->plugins([Redirects::make(PostResource::class)->cluster(WebsiteCluster::class)])
             ->userMenuItems([MenuItem::action(ClearMyDrafts::class)])
             // It leaves an editor's form and its aside the window's width beside the sidebar.
             ->subNavigationPosition(SubNavigationPosition::Top)
+            // The month grid and the map need utilities that no component of the renderer uses.
+            ->theme('/build/halogen/theme.css')
+            ->themePreset(ForgeTheme::make())
             ->assetModules([
                 AssetModule::make('/build/halogen-extensions/extensions.js')->components(['MapPicker', 'LocationColumn', 'LocationEntry', 'NextMeetup']),
             ]);

@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 use Halogen\Declarations;
+use Halogen\Events\ImportEnd;
+use Halogen\Events\ImportEnded;
+use Halogen\Events\SecondFactorChanged;
+use Halogen\Events\SecondFactorFailed;
 use Halogen\Http\Middleware\RefuseCutForm;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
@@ -14,9 +18,12 @@ use Halogen\Tests\Fixtures\Archive\BinderResource;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Archive\PaperResource;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +35,7 @@ use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\withCookie;
+use function Pest\Laravel\withCredentials;
 
 uses(ArchiveTestCase::class);
 
@@ -209,6 +217,21 @@ describe('the uploads that wait', function () {
         upload(sent(png()), panel: 'vault')->assertOk();
     });
 
+    it('wait their turn, and one that waited too long may be sent again', function () {
+        vault(fn (Panel $panel) => $panel->maxPendingUploadBytes(1_000_000));
+        actingAs(user('editor'));
+        Sleep::fake(syncWithCarbon: true);
+        $turn = 'halogen.uploads:halogen-tmp/'.hash('xxh128', serialize(['web', (string) Auth::id()]));
+        $other = Cache::lock($turn, 60);
+        expect($other->get())->toBeTrue();
+
+        upload(sent(png()), panel: 'vault')->assertStatus(423)->assertHeader('Retry-After', '1')->assertJson(['message' => 'Another of your requests is still running, so this one waited too long. Try again in a moment.']);
+        expect(Storage::disk('local')->allFiles('halogen-tmp'))->toBe([]);
+
+        $other->release();
+        upload(sent(png()), panel: 'vault')->assertOk();
+    });
+
     it('may be on a public disk where the panel says so', function () {
         config(['filesystems.disks.public.visibility' => 'public']);
         $check = fn (bool $allows) => app(Declarations::class)->check([new PaperResource, new BinderResource], filesDisk: 'public', allowsPublicDisk: $allows);
@@ -220,6 +243,16 @@ describe('the uploads that wait', function () {
         upload(sent(png()), panel: 'vault')->assertOk();
     });
 });
+
+/** Holds the session as a save beside the request does. */
+function holdSession(): void
+{
+    withCookie(config()->string('session.cookie'), $id = Str::random(40));
+    // Laravel's JSON helpers send no cookie otherwise.
+    withCredentials();
+    Cache::lock("session:{$id}", 600)->get();
+    Sleep::fake(syncWithCarbon: true);
+}
 
 it('encrypts the history of the browser, unless the panel says otherwise', function () {
     vault(fn (Panel $panel) => $panel->withoutHistoryEncryption());
@@ -239,4 +272,18 @@ it('logs who came and who was refused, and never a password', function () {
     $log->shouldHaveReceived('warning')->once()->with('Panel login failed', ['panel' => 'archive', 'login' => 'ada@example.com', 'ip' => '127.0.0.1']);
     $log->shouldHaveReceived('info')->with('Panel login', ['panel' => 'archive', 'actor' => $ada->getKey(), 'ip' => '127.0.0.1']);
     $log->shouldHaveReceived('info')->with('Panel logout', ['panel' => 'archive', 'actor' => $ada->getKey()]);
+});
+
+it('logs a second factor that failed or was turned off, and an import that stopped, as a warning', function () {
+    $log = Log::spy();
+
+    event(new SecondFactorFailed('archive', 1, 'app', '192.0.2.1'));
+    event(new SecondFactorChanged('archive', 1, 'app', false, '192.0.2.1'));
+    event(new SecondFactorChanged('archive', 1, 'email', true, '192.0.2.1'));
+    event(new ImportEnded('archive', PaperResource::class, 1, 40, 2, ImportEnd::Failed));
+
+    $log->shouldHaveReceived('warning')->with('Panel second factor failed', ['panel' => 'archive', 'actor' => 1, 'factor' => 'app', 'ip' => '192.0.2.1']);
+    $log->shouldHaveReceived('log')->with('warning', 'Panel second factor disabled', ['panel' => 'archive', 'actor' => 1, 'factor' => 'app', 'isEnabled' => false, 'ip' => '192.0.2.1']);
+    $log->shouldHaveReceived('log')->with('info', 'Panel second factor enabled', ['panel' => 'archive', 'actor' => 1, 'factor' => 'email', 'isEnabled' => true, 'ip' => '192.0.2.1']);
+    $log->shouldHaveReceived('log')->with('warning', 'Panel import failed', ['panel' => 'archive', 'resource' => PaperResource::class, 'actor' => 1, 'written' => 40, 'failed' => 2, 'tenant' => null]);
 });

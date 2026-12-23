@@ -6,12 +6,18 @@ namespace Halogen;
 
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
+use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Action\Input;
+use Halogen\ActivityLog\ActivityProblems;
+use Halogen\Collaboration\CollaborationProblems;
+use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
-use Halogen\Http\UserMenuPage;
+use Halogen\Http\PanelActionsPage;
+use Halogen\Http\PanelStylesheets;
+use Halogen\Http\RenderHooks;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
@@ -34,7 +40,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'forgot-password', 'global-search', 'lang', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -50,11 +56,12 @@ final class PanelResources
         Declarations $declarations,
         Catalogs $catalogs,
         TransferProblems $transfers,
+        ActivityProblems $activity,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered());
         }
     }
 
@@ -63,7 +70,11 @@ final class PanelResources
     {
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */
         $resources = [];
+        $panel->plugins->bind($container, $container->make(Panels::class)->all());
         $slugs = array_fill_keys(self::RESERVED, 'the panel');
+        if ($panel->activityLog?->ability !== null) {
+            $slugs['activity'] = 'the panel';
+        }
         foreach ($panel->resources as $class) {
             /** @var \Halogen\Resource<Model> $resource */
             $resource = $container->make($class);
@@ -126,7 +137,14 @@ final class PanelResources
         }
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
-            $resources[UserMenuPage::class] = new PageResource(new UserMenuPage($panel->access, $actions));
+            $resources[PanelActionsPage::class] = new PageResource(new PanelActionsPage('user-menu', $panel->access, $actions));
+        }
+        foreach ($panel->accounts->multiFactor->order ?? [] as $factor) {
+            if (is_a($factor, MultiFactorAuthenticationProvider::class, true)) {
+                /** @var MultiFactorAuthenticationProvider $provider */
+                $provider = $container->make($factor);
+                $resources[$factor] = new PageResource(new PanelActionsPage("multi-factor-authentication/{$provider->id()}", $panel->access, $provider->actions()));
+            }
         }
 
         return $resources;
@@ -215,7 +233,13 @@ final class PanelResources
     /** @return array<class-string, PageResource> */
     public function pages(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->page instanceof UserMenuPage);
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->page instanceof PanelActionsPage);
+    }
+
+    /** @return array<class-string, PageResource> What holds the panel's own actions, such as the user menu's. */
+    public function menus(): array
+    {
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->isPanelsOwn());
     }
 
     /** @return array<class-string, PageResource> Those of a resource's records. */
@@ -228,6 +252,19 @@ final class PanelResources
     public function get(string $class): Resource
     {
         return $this->resources[$class] ?? $this->bound[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+    }
+
+    /**
+     * What the panel lists the resource as, whatever class the container builds for it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return class-string<\Halogen\Resource<Model>|PanelPage>
+     */
+    public function listed(Resource $resource): string
+    {
+        /** @var class-string<\Halogen\Resource<Model>|PanelPage> */
+        return array_find_key($this->resources, fn (Resource $listed): bool => $listed->lens() === null && $listed->declaredPath() === $resource->declaredPath())
+            ?? throw new LogicException("The [{$this->panel->id}] panel has no resource at [{$resource->declaredPath()}].");
     }
 
     /**
@@ -275,7 +312,10 @@ final class PanelResources
         if ($lens !== null) {
             $verb = "lenses.{$lens->name}.index";
         }
-        $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
+        $isMenu = $resource instanceof PageResource && $resource->page instanceof PanelActionsPage;
+        if ($isMenu && $this->panel->tenant !== null && $this->tenant->get() === null) {
+            return $this->panel->url();
+        }
 
         $isHome = $verb === 'index' && $resource->path() === '';
 

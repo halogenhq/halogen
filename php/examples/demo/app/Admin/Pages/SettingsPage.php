@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin\Pages;
 
+use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\SendTestEmail;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Models\PublicationSettings;
@@ -47,6 +48,11 @@ final class SettingsPage extends FormPage
     public function navigationSort(): int
     {
         return 1;
+    }
+
+    public function headerActions(): array
+    {
+        return [PurgeCache::class];
     }
 
     public function form(Columns $settings): Form

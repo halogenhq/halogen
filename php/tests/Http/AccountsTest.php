@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Carbon\CarbonInterval;
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
 use Halogen\Events\AccountDeleted;
@@ -25,11 +24,13 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Sleep;
+use Illuminate\Support\Timebox;
 use Illuminate\Support\Uri;
 use Illuminate\Testing\TestResponse;
+use Mockery\MockInterface;
 use Symfony\Component\HttpFoundation\Response;
 
 use function Pest\Laravel\actingAs;
@@ -42,12 +43,14 @@ use function Pest\Laravel\deleteJson;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\getJson;
+use function Pest\Laravel\partialMock;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 use function Pest\Laravel\putJson;
 use function Pest\Laravel\travel;
+use function Pest\Laravel\withCookie;
 
 uses(LoungeTestCase::class);
 
@@ -67,9 +70,25 @@ function linkIn(MailMessage|Mailable $mail): string
     return $mail->actionUrl;
 }
 
+/** @return TestResponse<Response> Of the application's own login, which asks for no password. */
+function social(): TestResponse
+{
+    $ada = Patron::join();
+    // The model would hash an empty one.
+    Patron::query()->update(['password' => '']);
+    Route::middleware('web')->get('/social', fn () => Auth::loginUsingId($ada->id, remember: true) === false ? 'out' : 'in');
+
+    return get('/social')->assertContent('in');
+}
+
 describe('a password reset', function () {
     it('answers the same whether an account has the address', function () {
         Notification::fake();
+        // A box of one length that nobody leaves early. The time it sleeps depends on the machine.
+        partialMock(Timebox::class, function (MockInterface $timebox): void {
+            $timebox->shouldReceive('call')->times(4)->with(Mockery::type(Closure::class), 500_000)->passthru();
+            $timebox->shouldNotReceive('returnEarly');
+        });
         $ada = Patron::join();
         Patron::join('barred@example.com')->forceFill(['role' => 'barred'])->save();
 
@@ -81,7 +100,6 @@ describe('a password reset', function () {
         // The broker sends one a minute.
         Notification::assertCount(1);
         Notification::assertSentTo($ada, ResetPasswordLink::class);
-        Sleep::assertSlept(fn (CarbonInterval $time): bool => $time->totalMilliseconds > 250, times: 4);
     });
 
     it('says nothing of a mail that fails', function () {
@@ -374,6 +392,25 @@ describe('a password confirmation', function () {
         actingAs($ada->refresh());
         postJson('/lounge/door/actions/greet')->assertForbidden();
         expect(Greet::$runs)->toBe(0);
+    });
+
+    it('is the login of a user without a password', function () {
+        social();
+        post('/lounge/door/actions/greet')->assertInertiaFlash('toasts.0.title', 'Hello.');
+
+        travel(3)->hours();
+        postJson('/lounge/door/actions/greet')->assertStatus(423);
+        expect(get('/lounge/confirm-password')->inertiaProps('hasPassword'))->toBeFalse();
+    });
+
+    it('is no login that a cookie remembered', function () {
+        $name = Auth::guard()->getRecallerName();
+        withCookie($name, (string) social()->getCookie($name)?->getValue());
+        Session::flush();
+        Auth::forgetGuards();
+
+        get('/lounge/patrons')->assertOk();
+        post('/lounge/door/actions/greet')->assertRedirect('/lounge/confirm-password');
     });
 
     it('is another user\'s no more', function () {

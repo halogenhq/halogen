@@ -32,6 +32,7 @@ use Halogen\Action\ReplicateAction;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
+use Halogen\Appearance\CustomColors;
 use Halogen\Broadcasting\Channels;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
@@ -73,9 +74,9 @@ use Halogen\Http\FieldOptions;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
+use Halogen\Http\PanelActionsPage;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
-use Halogen\Http\UserMenuPage;
 use Halogen\Imports\Importer;
 use Halogen\Imports\Imports;
 use Halogen\Navigation\SubNavigationPage;
@@ -148,6 +149,9 @@ final class Declarations
 
     private bool $hasUploads = false;
 
+    /** @var list<string>|null */
+    private ?array $colors = null;
+
     /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
     private array $queued = [];
 
@@ -161,13 +165,14 @@ final class Declarations
      * @param  list<string>  $problems  Those of the panel's own settings.
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
      * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
+     * @param  list<string>|null  $colors  The names of those that the panel registers.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors);
     }
 
     /**
@@ -178,28 +183,30 @@ final class Declarations
      * @param  list<string>  $problems  Those of the panel's own settings.
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
      * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
+     * @param  list<string>|null  $colors  The names of those that the panel registers.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors);
     }
 
     /**
      * @param  array<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems
+     * @param  list<string>|null  $colors
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, bool $allowsPublicDisk): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, bool $allowsPublicDisk, ?array $colors): void
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
         $lenses = array_filter($resources, fn (Resource $resource): bool => $resource->lens() !== null);
         $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
         $resources = array_diff_key($resources, $pages, $lenses, $accounts);
-        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued] = [$problems, $resources, $pages, $tenants, [], false, []];
+        [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors] = [$problems, $resources, $pages, $tenants, [], false, [], $colors];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -264,6 +271,13 @@ final class Declarations
         }
     }
 
+    private function colors(string $at, object $declared): void
+    {
+        foreach ($this->colors === null ? [] : array_diff(CustomColors::in($declared), $this->colors) as $name) {
+            $this->problems[] = "{$at} names the color [{$name}], which the panel doesn't have. Add it to its colors() with `register('{$name}', '#0d9488')`.";
+        }
+    }
+
     /** @param list<object> $parts */
     private function drawn(string $at, array $parts): void
     {
@@ -313,7 +327,7 @@ final class Declarations
         if ($holder !== null) {
             $this->recordSegment($at, $holder, $resource->slug());
         }
-        $places = $page instanceof UserMenuPage ? 'userMenuItems()' : "{$at}::headerActions()";
+        $places = $page instanceof PanelActionsPage ? ($page->slug() === 'user-menu' ? 'userMenuItems()' : 'a multi-factor authentication provider') : "{$at}::headerActions()";
         try {
             $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
         } catch (LogicException|TypeError|BindingResolutionException $error) {
@@ -568,7 +582,7 @@ final class Declarations
 
             return;
         }
-        if ($owner !== null && $this->tenants === null) {
+        if ($this->tenants === null && $resource->namesTenant()) {
             $this->problems[] = "{$at}: its records belong to a tenant through {$owner}(), and the panel has no tenants. Name them with `tenant()`.";
         }
         if ($owner !== null && ! $resource->isScopedToTenant()) {
@@ -714,6 +728,7 @@ final class Declarations
                 $this->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
+        $this->colors($at, $form);
         $this->drawn($at, [...$form->fields, ...$form->layouts(), ...$form->entries()]);
         $abilities = [];
         foreach ($form->layouts() as $layout) {
@@ -746,6 +761,7 @@ final class Declarations
             if ($infolist === null) {
                 return;
             }
+            $this->colors($at, $infolist);
             $this->entries($at, $resource, $infolist);
             foreach ($infolist->entries as $entry) {
                 if ($entry->suffixAction !== null) {
@@ -999,6 +1015,7 @@ final class Declarations
             return;
         }
         $at = self::at($resource).'::table()';
+        $this->colors($at, $table);
         $names = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
         foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
             $this->problems[] = "{$at}: two filters are [{$name}]. Give one a name() of its own.";
@@ -1055,6 +1072,14 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function transfers(Resource $resource): void
     {
+        $at = self::at($resource).'::globalSearch()';
+        try {
+            foreach ($resource->resolveGlobalSearch()->columns ?? [] as $column) {
+                $this->named($resource, $at, $column, isSearched: true);
+            }
+        } catch (LogicException|TypeError $error) {
+            $this->problems[] = "{$at}: {$error->getMessage()}";
+        }
         foreach (['export' => $resource->resolveExporter(...), 'import' => $resource->resolveImporter(...)] as $transfer => $resolve) {
             $at = self::at($resource)."::{$transfer}()";
             try {
@@ -1694,6 +1719,7 @@ final class Declarations
                 default => 'no selection, so place it on the rows or in a page\'s header.',
             };
         }
+        $this->colors($at, $action->definition);
         if ($action->definition instanceof BuiltinAction) {
             $this->builtin($resource, $at, $action->definition);
         } elseif ($resource instanceof ManagedResource && $action->own()?->isDownload) {
@@ -1703,7 +1729,7 @@ final class Declarations
         $own = $action->own();
         if ($own !== null && $own->isQueued) {
             $this->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
-            if ($resource instanceof PageResource && $resource->page instanceof UserMenuPage) {
+            if ($resource instanceof PageResource && $resource->page instanceof PanelActionsPage) {
                 $this->problems[] = "{$at} runs on the queue, which an action of the user menu can't.";
             }
         }

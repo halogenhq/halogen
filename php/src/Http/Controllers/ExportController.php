@@ -114,13 +114,14 @@ final readonly class ExportController
         $format = Exports::format($exporter, $asked);
         $sheet = $this->sheets->of($this->resource, $exporter)->choose($asked->columns);
         $keys = $this->exports->keys($this->resource, $asked, $exporter->maxRows);
-        $this->downloaded();
+        $name = "{$this->fileName()}.{$format->extension()}";
+        $this->downloaded($name);
 
         // The panel's own locale ends with its middleware, before the browser reads the file.
         return response()->streamDownload(fn () => $this->withLocale($origin->locale, function () use ($exporter, $format, $sheet, $asked, $keys, $origin): void {
             set_time_limit($exporter->timeout);
-            $format->write(fopen('php://output', 'w') ?: throw new RuntimeException('PHP has no output to write the file to.'), $sheet->header(), $this->exports->rows($this->resource, $exporter, $sheet, $asked, $keys, $origin->timezone));
-        }), "{$this->fileName()}.{$format->extension()}", ['Content-Type' => $format->contentType(), 'Cache-Control' => 'no-store, private']);
+            $format->write(fopen('php://output', 'w') ?: throw new RuntimeException('PHP has no output to write the file to.'), $sheet->exported(), $this->exports->rows($this->resource, $exporter, $sheet, $asked, $keys, $origin->timezone));
+        }), $name, ['Content-Type' => $format->contentType(), 'Cache-Control' => 'no-store, private']);
     }
 
     /** A file that the queue wrote, for the user who asked for it alone. */
@@ -133,9 +134,10 @@ final readonly class ExportController
         $files = (new TransferFiles($this->panel, $exporter->fileDisk))->disk();
         $path = Origin::of($this->panel, $this->resource, $this->tenant)->directory()."/{$file}";
         abort_unless($files->exists($path), 404);
-        $this->downloaded();
+        $name = "{$this->fileName()}.{$extension}";
+        $this->downloaded($name);
 
-        return $files->download($path, "{$this->fileName()}.{$extension}", ['Content-Type' => $format->contentType(), 'Cache-Control' => 'no-store, private']);
+        return $files->download($path, $name, ['Content-Type' => $format->contentType(), 'Cache-Control' => 'no-store, private']);
     }
 
     private function exporter(): Exporter
@@ -203,8 +205,8 @@ final readonly class ExportController
         return $answer->back($this->resource);
     }
 
-    private function downloaded(): void
+    private function downloaded(string $file): void
     {
-        event(new ExportDownloaded($this->panel->id, ManagedResource::classOf($this->resource), Auth::id()));
+        event(new ExportDownloaded($this->panel->id, ManagedResource::classOf($this->resource), Auth::id(), $file));
     }
 }
