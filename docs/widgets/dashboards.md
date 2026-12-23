@@ -313,7 +313,7 @@ A widget above a list doesn't follow the search or the tab by itself. It reloads
 
 ::include[../../php/examples/shop/docs/app/Widgets/OnResources/OrderValue.php#widgets/dashboards/table-query]{meta='title="app/Admin/Widgets/OrderValue.php"'}
 
-You also receive the search, the filters and the sort.:rust[ On a [nested resource](../resources/nested-resources.md), the scope already keeps to the records of the parent.]:go[ On a [nested resource](../resources/nested-resources.md), the scope already keeps to the records of the parent.]
+You also receive the search, the filters and the sort. On a [nested resource](../resources/nested-resources.md), the scope already keeps to the records of the parent.
 
 If a widget may be on several pages, :rust[`context.page()`]:go[`c.Page()`]:php[`$context->page`] tells you which one it is on. On a dashboard, :rust[it returns `None`]:go[its second value is `false`]:php[it is `null`].
 
