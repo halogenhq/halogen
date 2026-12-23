@@ -56,7 +56,7 @@ final readonly class RecordTools
         $at = $this->reach->target($asked, ProgramOperation::ViewAny);
         $query = $this->query($asked, $at->resource->path());
         try {
-            $listed = $this->records->listed($at, $query, $at->resource->path());
+            $listed = $this->records->listed($at, [...$query, 'summaries' => $asked->isOn('summaries')], $at->resource->path());
         } catch (ValidationException $invalid) {
             throw ToolError::ofInput($invalid, 'filters');
         }
@@ -75,6 +75,8 @@ final readonly class RecordTools
             ];
         }
         $page = $listed->pagination;
+        $limit = $listed->table->declared->countLimit;
+        $isCapped = $limit !== null && ($page['total'] ?? 0) > $limit;
         $next = match (true) {
             isset($page['next_cursor']) => ['cursor' => $page['next_cursor']],
             isset($page['next_page_url']) => ['page' => (is_int($page['current_page'] ?? null) ? $page['current_page'] : 1) + 1],
@@ -84,11 +86,11 @@ final readonly class RecordTools
         return ToolReply::of("a page of the records of `{$at->resource->slug()}`", [
             'resource' => $at->resource->slug(),
             'records' => $records,
-            'count' => $page['total'] ?? null,
-            'countIsCapped' => false,
+            'count' => $isCapped ? $limit : $page['total'] ?? null,
+            'countIsCapped' => $isCapped,
             'next' => $next === null ? null : $this->seals->seal('cursor', ['list' => $at->resource->path(), 'query' => [...array_diff_key($query, ['page' => true, 'cursor' => true]), ...$next]], self::CURSOR_SECONDS),
-            'groups' => null,
-            'summaries' => null,
+            'groups' => $listed->groups,
+            'summaries' => $listed->summaries,
         ]);
     }
 
@@ -204,10 +206,11 @@ final readonly class RecordTools
                 'search' => $asked->text('search'),
                 'filter' => $asked->map('filters'),
                 'sort' => $asked->text('sort'),
+                'group' => $asked->text('group'),
                 'per_page' => $asked->text('per_page'),
             ], fn (mixed $part): bool => $part !== null && $part !== []);
         }
-        if (array_diff($asked->names(), ['resource', 'parent', 'cursor']) !== []) {
+        if (array_diff($asked->names(), ['resource', 'parent', 'cursor', 'summaries']) !== []) {
             throw new ToolError('invalid', 'The input isn\'t valid: cursor.', ['fields' => ['cursor' => ['A cursor reads on the list it came from: send it alone.']]]);
         }
         $held = $this->seals->open('cursor', $cursor);

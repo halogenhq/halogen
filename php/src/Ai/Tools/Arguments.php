@@ -60,6 +60,11 @@ final readonly class Arguments
         return $this->text($name) ?? throw ToolError::invalidArguments("`{$name}` is missing.");
     }
 
+    public function isOn(string $name): bool
+    {
+        return ($this->sent[$name] ?? null) === true;
+    }
+
     /** @return list<string> Each once. */
     public function keys(): array
     {

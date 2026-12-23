@@ -22,6 +22,7 @@ use Halogen\Records\ProgramRelations;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
+use Halogen\Table\Group;
 use Halogen\Table\Lens;
 use Halogen\Table\Tab;
 use Illuminate\Database\Eloquent\Model;
@@ -152,7 +153,7 @@ final readonly class Descriptions
         return [
             'filters' => $this->schemas->filters($table),
             'sorts' => array_values(array_map(fn (Column $column): string => $column->name(), $sorts)),
-            'groups' => [],
+            'groups' => array_map(fn (Group $group): array => ['name' => $group->name(), 'label' => $group->toSchema()->label], $table->groups),
             'search' => [
                 'searchable' => $table->searched !== [],
                 'columns' => array_map(fn (ModelColumn|RelatedColumn|Aggregate $column): string => $column->name(), $table->searched),

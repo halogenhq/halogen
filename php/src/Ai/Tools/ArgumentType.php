@@ -17,6 +17,7 @@ enum ArgumentType
     case Keys;
     /** Values by name. */
     case Map;
+    case Flag;
     case PageSize;
     case Selection;
 
@@ -35,6 +36,7 @@ enum ArgumentType
             self::Key => self::KEY,
             self::Keys => ['type' => 'array', 'items' => self::KEY],
             self::Map => ['type' => 'object', 'additionalProperties' => true],
+            self::Flag => ['type' => 'boolean'],
             self::PageSize => ['type' => 'integer', 'minimum' => 1, 'maximum' => self::LARGEST_PAGE],
             self::Selection => ['type' => 'object', 'properties' => [
                 'keys' => ['type' => 'array', 'items' => self::KEY],
@@ -62,6 +64,7 @@ enum ArgumentType
             self::Key => [$takes($isKey, 'is text or an integer.')],
             self::Keys => [$takes(fn (mixed $value): bool => is_array($value) && array_is_list($value) && count($value) <= Selection::MOST_KEYS && array_all($value, $isKey), 'is a list of keys, each text or an integer.')],
             self::Map => [$takes(fn (mixed $value): bool => is_array($value) && ($value === [] || ! array_is_list($value)), 'is an object of values by name.')],
+            self::Flag => [$takes(is_bool(...), 'is true or false.')],
             self::PageSize => ['integer:strict', 'min:1', 'max:'.self::LARGEST_PAGE],
             self::Selection => [function (string $attribute, mixed $value, Closure $fail): void {
                 try {

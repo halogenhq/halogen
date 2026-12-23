@@ -19,14 +19,16 @@ use Halogen\Records\JsonSchemas;
 use Halogen\Records\ProgramRecords;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinFilter;
 use Halogen\Schema\DateFilter;
+use Halogen\Schema\Filter as ShownFilter;
 use Halogen\Schema\Operation;
 use Halogen\Schema\QueryFilter;
 use Halogen\Schema\SelectFilter;
 use Halogen\Schema\TernaryFilter;
 use Halogen\Schema\TrashedFilter;
+use Halogen\Table\CustomFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -187,8 +189,8 @@ final readonly class FieldSchemas
         ];
     }
 
-    /** @return JsonSchema|null */
-    private function filter(Filter $filter, BuiltinFilter $shown): ?array
+    /** @return JsonSchema|null Null for a query builder, whose rules nest. */
+    private function filter(Filter $filter, ShownFilter $shown): ?array
     {
         $either = fn (string|Absent $on, string|Absent $off): array => ['oneOf' => [self::choice(true, $on), self::choice(false, $off)]];
 
@@ -201,6 +203,8 @@ final readonly class FieldSchemas
                 'pattern' => sprintf('^(?:(?:%1$s)?\.\.(?:%1$s)?)$', '[0-9]{4}-[0-9]{2}-[0-9]{2}'.($shown->time === true ? '(?:T[0-9]{2}:[0-9]{2})?' : '')),
                 'description' => 'The range `from..until`, inclusive, either end of which may be left out.',
             ],
+            $filter instanceof FormFilter => $this->object($filter->shownFields(), ShownComponents::in($shown, array_map(fn (Field $field): string => $field->name(), $filter->shownFields())), true, Operation::Create),
+            $filter instanceof CustomFilter => JsonSchemas::ofInput($filter->inputClass()),
             $shown instanceof QueryFilter => ['const' => true],
             default => null,
         };

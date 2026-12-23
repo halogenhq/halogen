@@ -42,7 +42,7 @@ enum Tool: string
     {
         return match ($this) {
             self::DescribeResources => 'Describes the admin panel\'s resources that you may reach, or the one you name: what each holds, its fields with the JSON Schema of their values and their options, the filters, sorts and search of its list, the JSON Schemas of what create-record and update-record take, its actions, and the tools that apply to it. Call it before you list, read or write a resource\'s records.',
-            self::ListRecords => 'Lists a page of a resource\'s records, as its list in the admin panel does: in one of its tabs or lenses, searched, filtered and sorted by what describe-resources says the list offers, each with its key, its title and its attributes. To count the records that match, ask for one with `per_page` 1 and read `count`. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` back as `cursor`, alone, for the next page.',
+            self::ListRecords => 'Lists a page of a resource\'s records, as its list in the admin panel does: in one of its tabs or lenses, searched, filtered, sorted and grouped by what describe-resources says the list offers, each with its key, its title and its attributes, and with `summaries`, its columns\' summaries of the page and of every record that matches. To count the records that match, ask for one with `per_page` 1 and read `count`. Long texts come cut, with their length: get-record with `field` reads one whole. Pass `next` back as `cursor`, alone, for the next page.',
             self::GetRecord => 'Reads one record of a resource as the admin panel\'s View page shows it, with its `version`, which update-record takes, and the related records that get-record reads in turn. Long texts come cut, with their length: name one attribute in `field` to read it whole.',
             self::SearchRecords => 'Searches the records of every resource that you may search, as the admin panel\'s global search does, and gives each record found with its resource and key, which get-record reads.',
             self::CreateRecord => 'Creates a record of a resource from `values`, by field name, as the JSON Schema of the resource\'s `create` in describe-resources describes them. Invalid values answer each field\'s error, and nothing is written.',
@@ -93,6 +93,8 @@ enum Tool: string
                 'search' => new Argument(ArgumentType::Text, 'Words that each record matches.', bounds: ['maxLength' => 1000]),
                 'filters' => new Argument(ArgumentType::Map, 'Values by filter name, following the schemas in describe-resources.'),
                 'sort' => new Argument(ArgumentType::Text, 'Comma-separated columns. Prefix a column with - for descending order.'),
+                'group' => new Argument(ArgumentType::Text, 'A group name. Prefix it with - for descending order.'),
+                'summaries' => new Argument(ArgumentType::Flag, 'Include column summaries.'),
                 'per_page' => new Argument(ArgumentType::PageSize, ''),
                 'cursor' => new Argument(ArgumentType::Text, "The previous page's next value. Omit the other list options."),
             ],

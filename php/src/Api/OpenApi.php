@@ -209,6 +209,8 @@ final readonly class OpenApi
                 self::parameter('query', 'cursor', 'The cursor of a cursor paginator\'s page.', $text),
                 self::parameter('query', 'per_page', 'The page\'s size.', $whole),
                 self::parameter('query', 'read', 'One of the list\'s tabs or lenses, by name.', $text),
+                self::parameter('query', 'group', 'One of the list\'s groups, prefixed with `-` for the groups from the highest value down.', $text),
+                self::parameter('query', 'summaries', '`true` for the summaries of the columns that the list sums up.', ['type' => 'boolean']),
                 [...self::parameter('query', 'filter', 'Each filter\'s value by its name, as `filter[status]=published`.', ['type' => 'object']), 'style' => 'deepObject', 'explode' => true],
             ],
             'responses' => self::responses([200 => self::json('The page of records.', [
