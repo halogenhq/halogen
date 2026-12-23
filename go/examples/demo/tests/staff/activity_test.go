@@ -1,13 +1,18 @@
 package staff
 
 import (
+	"context"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/cache"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/webtest"
@@ -136,7 +141,7 @@ func TestAPruneLeavesTheEntriesToARunThatIsStillGoing(t *testing.T) {
 func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 	c := tests.New(t)
 	for range 130 {
-		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Event: "indexed"}); err != nil {
+		if err := admin.Activity.Record(c.Context(), halogen.Activity{Panel: "/admin", Event: "indexed", Tenant: "1"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -156,6 +161,78 @@ func TestTheActivityPageReadsPastItsFirstHundredEntries(t *testing.T) {
 	slices.Sort(ids)
 	if distinct := len(slices.Compact(ids)); distinct != 130 {
 		t.Errorf("the pages list %d of the 130 entries", distinct)
+	}
+}
+
+func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
+	var asked atomic.Int32
+	c := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		options.QueryListener = func(_ context.Context, query db.ExecutedQuery) {
+			if strings.Contains(query.SQL, "publication_user") {
+				asked.Add(1)
+			}
+		}
+	}))
+	ctx := c.Context()
+	// The editor serves both titles, and the author The Forge alone.
+	editor, author := tests.Staff(t, ctx, models.RoleEditor), tests.Staff(t, ctx, models.RoleAuthor)
+	login := func(actor string, times int) {
+		for range times {
+			if err := admin.Activity.Record(ctx, halogen.Activity{Actor: actor, Panel: "/admin", Event: "logged_in"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	login(editor.AuthIdentifier(), 26)
+	login(author.AuthIdentifier(), 30)
+	// The entry of an account that is gone.
+	login("", 1)
+	chief := tests.As(t, c, models.RoleAdmin)
+
+	for title, want := range map[string]struct {
+		sizes  []int
+		actors []string
+	}{
+		"forge": {[]int{25, 25, 6}, []string{editor.AuthIdentifier(), author.AuthIdentifier()}},
+		"anvil": {[]int{25, 1, 0}, []string{editor.AuthIdentifier()}},
+	} {
+		var actors []string
+		for i, size := range want.sizes {
+			asked.Store(0)
+			page := chief.Get(fmt.Sprintf("/admin/%s/activity?page=%d", title, i+1)).AssertOK()
+			if count := asked.Load(); count != 2 {
+				t.Errorf("page %d of %s asks for the titles of its 2 users %d times", i+1, title, count)
+			}
+			rows := page.Prop[[]map[string]any]("records.data")
+			if len(rows) != size {
+				t.Errorf("page %d of %s has %d entries, not %d", i+1, title, len(rows), size)
+			}
+			if next := page.Prop[*string]("records.next_page_url"); (next != nil) != (i+1 < len(want.sizes) && want.sizes[i+1] > 0) {
+				t.Errorf("page %d of %s leads to %v", i+1, title, next)
+			}
+			for _, row := range rows {
+				actors = append(actors, row["user_id"].(string))
+			}
+			var offered []string
+			for _, filter := range page.Prop[[]struct {
+				Name    string                `json:"name"`
+				Options []schema.SelectOption `json:"options"`
+			}]("resource.table.filters") {
+				if filter.Name != "user_id" {
+					continue
+				}
+				for _, option := range filter.Options {
+					offered = append(offered, option.Value)
+				}
+			}
+			if !slices.Equal(offered, want.actors) {
+				t.Errorf("%s offers the users %q, not %q", title, offered, want.actors)
+			}
+		}
+		slices.Sort(actors)
+		if actors = slices.Compact(actors); !slices.Equal(actors, want.actors) {
+			t.Errorf("%s shows the logins of %q, not %q", title, actors, want.actors)
+		}
 	}
 }
 
