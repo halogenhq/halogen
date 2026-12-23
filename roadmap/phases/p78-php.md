@@ -359,7 +359,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A record's version** is a keyed hash of the form's columns and `updated_at`, since Laravel stores its timestamps to the second.
 - **What a model hides** reaches no page and no event.
 - **T78.6's fields and columns, the least that the pages need:** `required()`, `maxLength()`, the schemas, the rules and the defaults of the three fields and the two columns that T78.3 made.
-- **For T78.6:** search, sort, filters, bulk delete and a select's options. A `Select` has nothing to choose from until its endpoint is there.
+- **For T78.6:** the builder parity suite, whose files `known-missing.json` lists for PHP; search, sort, filters, bulk delete and a select's options. A `Select` has nothing to choose from until its endpoint is there.
 - **For the tasks that own them:** the login's field, which is `email`, and the other account pages (T78.37); live validation past an answer with no content (T78.10); and the runner's `passkey` and `stream` steps, which fail a case until their phases.
 
 **T78.7 notes**
