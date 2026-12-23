@@ -32,12 +32,18 @@ pub struct OauthClient {
 }
 
 impl OauthClient {
-    pub(crate) fn host(&self) -> String {
-        if self.is_registered {
-            self.redirect_uris.first().map(|uri| host_of(uri)).unwrap_or_default()
+    // Where the user knows the client from. A registered client's hosts are its redirect URIs', of which a consent goes to
+    // `redirect_uri`.
+    pub(crate) fn host_at(&self, redirect_uri: &str) -> String {
+        host_of(if self.is_registered {
+            redirect_uri
         } else {
-            host_of(&self.client_id)
-        }
+            &self.client_id
+        })
+    }
+
+    pub(crate) fn host(&self) -> String {
+        self.host_at(self.redirect_uris.first().map_or("", String::as_str))
     }
 }
 

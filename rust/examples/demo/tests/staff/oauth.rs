@@ -9,7 +9,7 @@ use app::admin::profile::ProfilePage;
 use app::admin::resources::PostResource;
 use std::time::Duration;
 
-use app::models::{OauthClient, OauthToken, Publication, Role, User};
+use app::models::{OauthClient, OauthConsent, OauthToken, Publication, Role, User};
 use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OauthTokenRow};
 use halogen::ai::{Grant, Oauth, Scope, Tool};
 use halogen::events::{
@@ -18,6 +18,7 @@ use halogen::events::{
 use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{McpResponse, app_authentication_code, assert_security_event, assert_write_event};
+use laravel::db::Json;
 use laravel::event;
 use laravel::http::client;
 use laravel::testing::TestResponse;
@@ -416,6 +417,77 @@ async fn a_client_that_linh_keeps_in_the_forge_stays_there_as_it_refreshes_and_s
         status_in(&app, &linh, text(&narrower, "access_token"), &anvil).await,
         404
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_consent_that_loses_a_scope_stops_the_tokens_that_hold_it(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+    let visit = async |scope: &str| {
+        app.get(authorize_url(&client_id, scope))
+            .acting_as_past_challenge(&linh)
+            .await
+    };
+    let (in_forge, in_both) = ([forge.id.to_string()], [forge.id.to_string(), anvil.id.to_string()]);
+    let code = code_of(&allow_in(&app, &linh, &visit("read delete").await, &["read", "delete"], &in_forge).await);
+    let first = exchange(&app, &client_id, &code, VERIFIER).await.json();
+    assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &forge).await, 200);
+
+    // The answer for further titles leaves Delete, which its page doesn't show, out of the consent.
+    code_of(&allow_in(&app, &linh, &visit("read write").await, &["read", "write"], &in_both).await);
+    assert_eq!(status_in(&app, &linh, text(&first, "access_token"), &forge).await, 401);
+    refresh(&app, &client_id, &first)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    Ok(())
+}
+
+async fn refresh(app: &Application, client_id: &str, tokens: &Value) -> TestResponse {
+    app.post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": "refresh_token", "client_id": client_id, "refresh_token": tokens["refresh_token"],
+            "resource": MCP,
+        }))
+        .await
+}
+
+#[laravel::test]
+async fn a_refresh_token_keeps_no_scope_that_the_consent_lacks(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let (client_id, tokens) = connect(&app, &linh, "read delete").await;
+    let mut consent = OauthConsent::query()
+        .filter(OauthConsent::user_id.eq(linh.id))
+        .first_or_fail()
+        .await?;
+    consent.update().scopes(Json("read".parse::<Grant>().unwrap())).await?;
+
+    refresh(&app, &client_id, &tokens)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_consent_page_names_the_host_that_the_code_goes_to(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let registered = app
+        .post("/admin/oauth/register")
+        .json(json!({
+            "client_name": "Claude",
+            "redirect_uris": ["https://claude.ai/api/mcp/auth_callback", CALLBACK],
+        }))
+        .await
+        .json();
+    app.get(authorize_url(text(&registered, "client_id"), "read"))
+        .acting_as_past_challenge(&linh)
+        .await
+        .assert_halogen()
+        .equals("client.host", "127.0.0.1")
+        .equals("redirectUri", CALLBACK);
     Ok(())
 }
 
