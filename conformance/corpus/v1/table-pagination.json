@@ -433,7 +433,7 @@
                     "name": {
                         "message": "table.selection.select_all",
                         "replace": {
-                            "records": "120 posts"
+                            "count": "120"
                         }
                     }
                 },

@@ -454,7 +454,7 @@ describe('RecordActions', () => {
         render(<ActionGroupMenu group={{ group: [destroy] }} states={{ delete: {} }} onRun={onRun} bulk />);
         await openMenu(screen.getByRole('button', { name: 'Bulk actions' }));
         const [item] = await screen.findAllByRole('menuitem');
-        expect(item.textContent).toBe('Delete selected');
+        expect(item.textContent).toBe('Delete');
         fireEvent.click(item);
         expect(onRun).toHaveBeenCalledWith(destroy, expect.anything());
     });
