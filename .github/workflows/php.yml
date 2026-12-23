@@ -43,6 +43,11 @@ jobs:
         run: vendor/bin/phpstan analyse --no-progress
       - if: ${{ !cancelled() }}
         run: composer audit
+      # Pint reads the whole of php/ above.
+      - name: The Forge
+        if: ${{ !cancelled() }}
+        run: composer validate --strict && vendor/bin/phpstan analyse --no-progress && composer audit
+        working-directory: php/examples/demo
 
   test:
     if: inputs.round == 'test'
@@ -59,6 +64,10 @@ jobs:
           name: ${{ inputs.copies }}
       - uses: ./.github/actions/setup-php
       - run: vendor/bin/pest
+      - name: The Forge
+        if: ${{ !cancelled() }}
+        run: vendor/bin/pest
+        working-directory: php/examples/demo
 
   versions:
     name: versions (${{ matrix.name }})
