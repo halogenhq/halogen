@@ -1,3 +1,0 @@
-kind: Security
-body: "Some AI apps must connect once more. This affects a panel with a tenant domain and no domain of its own, if `APP_URL` has a path, capitals in its host or its scheme's default port."
-time: 2026-12-23T05:50:15.000000+07:00

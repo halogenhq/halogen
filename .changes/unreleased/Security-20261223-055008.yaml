@@ -1,3 +1,0 @@
-kind: Security
-body: "The outcome of a bulk action that runs through the HTTP API or an AI client has a record's title only if the user may view that record. It had the title of every record on their list. In Rust, a run on the queue also named the records to a token without the `read` scope. This affects resources that open a bulk action to the API or to AI and whose policy lets a user list a record but not view it."
-time: 2026-12-23T05:50:08.000000+07:00

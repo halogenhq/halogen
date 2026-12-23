@@ -1,3 +1,0 @@
-kind: Security
-body: "A panel that trusts an identity provider only takes the provider's grants for the panel at `APP_URL`'s scheme, host and port, with the panel's domain in place of the host if it has one. It took those for whichever of the application's hosts the request named. This affects panels that set `HALOGEN_MCP_IDP_ISSUER`, whose `APP_URL` must be the panel's public address."
-time: 2026-12-23T05:50:07.000000+07:00

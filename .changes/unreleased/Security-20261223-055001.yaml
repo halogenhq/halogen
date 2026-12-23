@@ -1,3 +1,0 @@
-kind: Security
-body: "A private image in a row's expansion and in an action's modal shows only to a user whom the policy lets `view` the record, as in an image column. It covers an `ImageEntry` and the images of a `TextEntry` with `file_attachments_disk` (`FileAttachmentsDisk`), inside a `RepeatableEntry` too."
-time: 2026-12-23T05:50:01.000000+07:00
