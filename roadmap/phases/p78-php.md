@@ -275,8 +275,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | done |
 | T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
 | T78.28 | **PH6's pages.** | `docs/**`'s PHP text | in part, see the notes |
-| T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**` | todo |
-| T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
+| T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**`, `src/SavedViews/**` | done but for what the notes leave to other tasks |
+| T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Eloquent/Dialect.php`, `src/Http/List*` | done but for what the notes leave to other tasks |
 | T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | done |
 | T78.32 | **PH7's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. See the notes below. | `php/src/Broadcasting/**` | done |
@@ -390,14 +390,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`Dialect` writes D41's SQL** from the connection's driver. PostgreSQL needs the `unaccent` extension, which `halogen:install` or the host's migration creates. T78.25 has what a sort costs.
 - **The bulk delete** asks the policy, then runs `RecordWriter::delete()` for each record, in a transaction of its own on the locked row. One that the policy refuses, that another record holds or that left the user's reach stays, and the toast groups them by reason.
 - **Run by hand on PostgreSQL and MariaDB,** with `DB_CONNECTION` before `vendor/bin/pest tests/Http`. T78.25 runs every engine.
-- **For the tasks that own them:** `searchableIndividually()` and the filters over the user's own conditions (T78.29); and the total that a page carries to the next (T78.30).
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
 - **The runner** reads `conformance/http` with its known-missing list for PHP, in which every case starts with P78.
 - **Reverb, queues and mail** use Laravel's fakes in the tests, as `Halogen\Testing` wraps them.
 - **Done:** the application, its policies and its seed, the panel with nine resources on T78.5's and T78.6's builders, and the runner. `tests/known-missing.json` names the task of each case that doesn't pass.
-- **Left for the tasks that own the builders:** cells that write (T78.30).
 - **A meetup's stream key is encrypted,** since the boot check refuses a `password()` that the database would hold as typed.
 - **Left out of the schema until the task that reads them:** the portal's language (T78.39) and the search indexes (T78.25). A task adds its columns with its seed, and keeps the keys.
 - **`viewPanel` refuses a member whose address isn't verified,** whom the panel sends to the page that asks for it. Admins and editors set up an authenticator app before they work.
@@ -424,7 +422,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A tree** offers 1000 records. With `ignoreRecord()`, a write refuses a record that stands under the one it edits, past what the user reaches.
 - **A related model needs a resource in the panel.** The boot check asks for it, for each type of a morph select too.
 - **The icon picker's drawings** come from `php/resources/icon-nodes.json`, which CI writes through `scripts/copies.json`. Without the file the picker finds names and draws none, and its test skips.
-- **Left for their tasks:** an editable relationship column (T78.30).
 
 **T78.8 notes**
 - **Done:** 46 pages in PHP: the installation, the panel, the resource with its labels, hooks, list and Create and Edit pages, the users' five, the forms' introduction, fields and rules, the table with its columns, search and filters, and the images and files. The last two sets came before the rest of their sections, for T78.16 and T78.20.
@@ -457,9 +454,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A write of the host's own:** `saveRecord()` and `deleteRecord()` on a resource or a relation manager, and `createUsing()`, `saveUsing()` and `deleteUsing()` on one button. `RecordWriter` keeps the policy, the lock, the version, the hooks, the event and the tenant check around each. A delete that keeps the row counts a version and is checked for its tenant.
 - **The log of such a write** holds what the database does after it, since the host may write past the model. A delete that keeps the row is logged as an update with its changes, and in bulk by the action's name with its changes. `RecordDeleted` still tells of it, as in Rust and Go, and its toast offers a restore only where the trash holds the record.
 - **`saveUsing()` runs where Edit opens a modal.** The boot check refuses it where Edit opens a page, whose form saves through the resource. It also refuses Delete buttons of one resource with different `deleteUsing()`, since they share one URL.
-- **`ResourceRelationManager`** lists a nested resource on its parent's pages, with uploads, option forms and Replicate, whose routes the nested resource serves. The trash stays on the nested list.
+- **`ResourceRelationManager`** lists a nested resource on its parent's pages, with uploads, option forms and Replicate, whose routes the nested resource serves. The trash, the board, the calendar, the order and the cells that write stay on the nested list.
 - **After a save:** `resourceCreatePageRedirect()` and `resourceEditPageRedirect()` on the panel, `editPageRedirect()`, `createdNotification()` and `savedNotification()` on a resource. A section's own save stays on the Edit page.
-- **A belongs-to names a record in the trash** in a list, its search, its sort and an entry, still in the related resource's query and tenant. A relationship declared with `withoutTrashed()` keeps its own word.
+- **A belongs-to names a record in the trash** in a list, its search, its sort, its groups with their summaries, a query builder's rule, the global search and an entry, still in the related resource's query and tenant. A relationship declared with `withoutTrashed()` keeps its own word.
 - **Also:** a record page's `heading()` and `url()`, a list's `pollingToggle()`, the `FilesNotDeleted` event, and `undoUrl()`, `toastActionUrl()` and `assertNoToastAction()` in the test kit.
 
 **T78.23 notes**
@@ -489,7 +486,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An action on one record or on none takes uploads,** each for its own modal. The run stores them, and deletes them again where it fails. Its modal starts without files and takes no path. The boot check refuses a file field in a bulk action, whose records would share the file, and in one that downloads, which runs on a later request.
 - **A copy of a record has none of its files,** since each belongs to one record.
 - **An image column of a related record needs a public disk,** since the related record's policy decides on its files.
-- **Left for the tasks that own the rest:** a CDN's origin in the panel's policy, a public `filesDisk()` and a quota of waiting uploads (T78.26); `cardImage()`, with the other card places (T78.29); the row expansion's files, which go through `RecordFiles` (T78.14).
+- **Left for the tasks that own the rest:** a CDN's origin in the panel's policy, a public `filesDisk()` and a quota of waiting uploads (T78.26).
 
 **T78.10 notes**
 - **Precognition** runs on `HandlePrecognitiveRequests` with the panel's rules, and a passed form still runs Halogen's own checks, as Go's routes do. The `precognition/**` cases hold all three languages to one answer.
@@ -557,7 +554,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A cursor** is encrypted and bound to the list and its order, since it holds the last row's values. Any other reads as the first page. Such a list sorts by its own columns and a `BelongsTo`'s, and none that may hold null: Laravel can't continue after one. The boot check reads that from the tables, and refuses a related model whose records a global scope or the open tenant may hide.
 - **A list that the tenants share** shows, counts and searches the related records of the open tenant alone. Rust and Go read every tenant's.
 - **Values.** A sum over no record is 0 and an average null. A decimal's sum is its text. `poll()` takes whole seconds, as Laravel's own intervals do. A page takes no more records than a selection.
-- **For the tasks that own them:** a column's disk and openable image (T78.17), the summaries, groups, layouts, `searchableIndividually()` and form filters (T78.29), rows loaded in PHP (T78.30), and an image's ring, overlap and shape (T78.42).
+- **For the tasks that own them:** a column's disk and openable image (T78.17), and an image's ring, overlap and shape (T78.42).
 - **The icons' drawings** go with the resource, the page's header, each record's actions, a modal and an option's form, since the browser draws no other. `IconDrawings::in()` finds the icons in what a response holds.
 - **`ColorColumn`** shows a CSS color, or a list of them. An `IconColumn` without `icons()` shows the icon that the record names.
 - **`promoted()`** shows a filter beside the search. The boot check takes three at most, in a layout that opens the others.
@@ -565,7 +562,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
 - **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.
 - **A model's own timestamps** sort a list that pages by cursor, though `timestamps()` lets them be null: Eloquent always writes them.
-- **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones. `lists/query-filters` waits for a filter's form (T78.29), `url-to-related` for T78.30, `progress` and `sparkline` for T78.42, `copy-category` for what a closure gives a cell (T78.42) and `select-table-cells` for the cells that write (T78.30).
+- **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones. `progress` and `sparkline` wait for T78.42.
 - **Run by hand on PostgreSQL and MariaDB.**
 
 **T78.18 notes**
@@ -599,7 +596,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The index's rebuild waits for T78.36. Invite staff has its repeater and isn't placed.
-- **For the tasks that own them:** a host's field that uploads (T78.42, with the values kept in another table); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
+- **For the tasks that own them:** a host's field that uploads (T78.42, with the values kept in another table); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -608,7 +605,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A manager is a class** that extends `RelationManager<Owner, Related>`. `relationship()` names the relation from the owner's columns, so analysis checks it.
 - **The boot check** refuses what a manager can't run: `ReplicateAction`, a download and a select's option form.
 - **The test kit** starts at `$this->panel('admin', $tenant)`. `resource()` and `relationManager()` visit pages, validate, write and run actions, and what a page shows is asserted on it. A failed assertion says what the page has. Fields' conditions are read as the browser reads them.
-- **The Forge's cases elsewhere:** `owner-scope`, `has-many-through` and `lists/url-to-related` (T78.30).
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.
 
@@ -628,7 +624,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A URL fills** only what the user may write on a create. It never fills a password, a file, an input that no column holds or a related record.
 - **`createRecord()` may return another record.** The writer links it, checks its tenant and dispatches no `RecordCreated` for it.
 - **In The Forge:** the comments' trash and undo, the agenda under its meetup with its figures and the venue's programme, a post's SEO preview, a colleague's contact details, Top writers, Archived posts, the double opt-in of a reader, and a post's reused tag.
-- **For the tasks that own them:** the cell that writes under a parent, and the undo that reports what changed since (T78.30); views saved for each parent (T78.29); the roles that Top writers shows (T78.45).
+- **For the tasks that own them:** the roles that Top writers shows (T78.45).
 
 **T78.21 notes**
 - **Done, widgets:** stats, charts, tables and custom widgets; counts, sums, averages and extremes with a comparison, ranges and targets; trends from the minute to the year; partitions by a column or a relation; dashboards with filters, the panel's home among them; widgets on a resource's list and its record's pages; `eager()`, `poll()`, `cache()`, `visibleFor()`; `make:halogen-widget`, `make:halogen-dashboard`; and the test kit.
@@ -640,7 +636,35 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The bell** shows a user their own notifications of the type `halogen`, whichever tenant they were about. They stay until the user removes them. A host prunes the table on its own schedule.
 - **`runUrl()` isn't signed.** The run authorizes, limits and locks as a press on the page does. It refuses an action with a form.
 - **A morph map** that a host enforces names its user model too, since a notification stores the user's type.
-- **Left for their tasks:** a table widget's summaries (T78.30).
+
+**T78.29 and T78.30 notes**
+- **Done, layouts:** cards with a place for each column, column groups, `Split`, `Stack` and `Panel` on a grid, groups by a value, a relation or a day, a board, a calendar, an expanded row, and a row's color, density, stripes and click.
+- **Done, queries:** `FormFilter`, `CustomFilter` and `QueryBuilder`, the filters' layouts and sections, `searchableIndividually()`, summaries of the page, the group and the list, and saved views.
+- **Done, cells and order:** `SelectColumn`, `ToggleColumn`, `CheckboxColumn` and `TextInputColumn`, `reorderable()`, and `readOnlyFor()`, which the server holds too.
+- **Done, large tables:** full-text and trigram searches, `searchEngine()`, `searchUsing()`, infinite scrolling, `countLimit()`, a total that a page carries to the next, columns that load after the page, and `clientSide()`.
+- **A cell writes as the form does.** `RecordWriter` locks the row, asks the policy's `update`, and runs the form's field with its rules. It refuses a cell whose field the user may not write, and a save over a newer version. A board's rule and a calendar's order of dates come after the form's rules.
+- **A refused cell or order keeps its status,** so that the list puts the value back under a toast.
+- **Under a parent,** a cell, a card and an order lock the parent and ask its `view` again. A record of another parent is a 404.
+- **In the trash,** a record takes a cell and a card as its edit page takes a save. An order holds the records outside the trash alone.
+- **A cell, a card and an order save through `saveRecord()`** where the resource has one of its own, and count the version. Without one, an order writes past the model: no model event runs and `updated_at` stays, as in Rust and Go.
+- **The activity log** has an update for each cell and card, and a `reorder` for each record that an order moved, under one batch. An order that moves none logs nothing.
+- **An undo keeps a record** whose cell somebody wrote after the run. A cell itself offers no undo, as in Go.
+- **A lens** has the list's rows, cells, expansion and searches over its own records, and its own saved views. A nested resource shares its views across its parents. `reorderable()` in a lens is refused at boot, since a lens has some of the records.
+- **A relation manager** has no cell that writes, no board, no calendar and no order, which the boot check refuses. A nested resource's list among them shows its cells as values.
+- **Exports and queued runs** read the list's query with its filters, group and search, so they reach the records that the list shows. A file calls a `loaded()` column's closure once for each batch.
+- **An open list** loads its board and its rows' URLs again with its records, and an order tells of its records together.
+- **The neighbours of a record** in a list grouped by another value than a day, sorted by a closure or ordered by relevance are among its first 1,000 keys. A record that left such a list has none.
+- **A private file's link** asks the policy's `view` of its record on every surface: a list, a lens, an expanded row, an edit page and a modal. The value is null without it, though `viewAny` alone opens the list and the row.
+- **A column that the user doesn't see** gives no group, search, layout, constraint or summary. A request that names one reads as if it named none. A query builder's tree that names one is dropped whole.
+- **A query builder** takes at most 100 rules on 5 levels.
+- **`searchUsing()` and an engine's keys only narrow the list.** The host's closure runs in a nested `where()`, and at most 1,000 keys filter the scoped query. When a searched column is withheld, the others are searched by what they contain.
+- **A carried total is only a page count.** A page past the end counts again and answers with the last one.
+- **`TableSource` feeds a page's table from anywhere,** such as an API. The page's ability opens it, and the columns answer to the page's abilities. The source leaves out the rows that the user may not see, orders them with a key at the end, applies each filter it declares and returns at most `limit()` rows. Its rows take no actions, cells that write, groups or files, which the boot check refuses.
+- **A nested input** fills a filter's or a modal's input, such as the place of `filter[near][place][lat]`.
+- **A list sends its resource's infolist,** as in Rust and Go.
+- **In The Forge:** the posts' board and full-text search, the comments by day, the subscribers' segments, the meetups' calendar and places, the venues' cards, the sections' order and two saved views. Each has its row in the coverage map.
+- **Laravel PHP writes a moment with its microseconds,** which `lists/calendar` accepts.
+- **Left for their tasks:** the pages (T78.32), and a record store's own views (T78.39).
 
 **T78.22 notes**
 - **Done, accounts:** the login page, the password reset, the registration, the verified address, the profile with its password form, the password confirmation and the account's deletion, each with its page to extend; a page's `FileUpload`; and `make:halogen-page --profile` and `--registration`.
@@ -659,7 +683,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An import that fails** for another reason than a row's own tries each chunk three times, then says "Import stopped". The written rows stay, and the user may try the rest again.
 - **The files** are on a private disk, under a path hashed from the panel, the user, the list, the tenant and the owner. `exportsRetention()` keeps them seven days.
 - **In The Forge:** both profiles, the writers' portal with its sign-up at `/write`, Change role behind a confirmed password, the mailing list's export and import, the partners' feed, and the export of the posts and of a writer's posts.
-- **Left for their tasks:** a translated column of a file (T78.39); and `relation-managers/owner-scope`, which writes a cell (T78.30).
+- **Left for its task:** a translated column of a file (T78.39).
 
 **T78.35 notes**
 - **Fortify isn't used.** It owns its routes and one guard, keeps recovery codes readable, sends no email codes and knows no panel or tenant. `laravel/passkeys` is before 1.0, registers its own `/passkeys` routes and has one model and guard for the application. `pragmarx/google2fa` checks the codes. `web-auth/webauthn-lib` checks the passkeys, and a host with passkeys requires it itself.
@@ -683,7 +707,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A resource that extends another** and inherits its search isn't searched, since its records would come twice.
 - **A plugin** adds stylesheets, routes, render hooks, boot hooks and search providers. The factors, the passkeys, the log and who reads it are the application's alone.
 - **The second factor,** and its set-up where a role requires one, stand before every page, upload, channel and route of the panel, and before each queued job.
-- **Left for their tasks:** a cell's write in the log (T78.30); an action that names what it changed (T78.45); and a write's origin (T78.49 to T78.51).
+- **Left for their tasks:** an action that names what it changed (T78.45); and a write's origin (T78.49 to T78.51).
 
 **T78.25 notes**
 - **CI:** SQLite and PostgreSQL 19 on a pull request. The full round adds PostgreSQL 15, MySQL 8.4 and 9.7, and MariaDB 10.11 and 12.3, each with the package's suite, The Forge's and Shop's HTTP cases.
@@ -692,6 +716,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **MySQL and MariaDB compare a `like` character by character.** The term is composed first, so a letter typed with a separate mark finds its own, and `strasse` doesn't find `Straße` there.
 - **A sort leaves the index of use.** On 50,000 rows and a page of 25, the `is null` level that every column had made PostgreSQL 18 sort the table where a column that takes no null goes down (22 ms, against 1.5 ms by its index), and MariaDB 12.3 and SQLite where it goes up. MySQL 8.4 finds the index behind it. `TableColumns` reads from the schema what takes null and what is text, and keeps it a minute in the cache.
 - **A column that takes null** needs an index on `(column is null, column)` for the direction that puts nulls first, on PostgreSQL, MySQL and SQLite. MariaDB has none that serves it.
+- **A full-text search and an engine** get a term whose letters and marks are one character, since a copied term may hold them apart. PostgreSQL's `english` tells accents apart, so The Forge's configuration takes them off.
 - **NOCASE** is on SQLite's text columns alone, since a date's index doesn't serve it.
 
 **T78.26 notes**
@@ -712,6 +737,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | `confirm-password`, the password and the account on the profile | The user | Their own account | 5 a minute by user, and 20 in ten minutes from every network |
 | Lists, pages, options, modals | `viewAny`, `view`, `create` or `update` | Tenant, parent, `query()` | |
 | Saves, live fields, validation | `create` or `update`, then each field's ability | Tenant, parent, `query()`, the lock on the form | 60 live requests a minute by user |
+| An opened row, a cell's options | `viewAny`, `view` of each file's record, and the field's ability for the options | Tenant, parent, `query()` | |
+| Cells, cards, the calendar, the order | `update` and the field's ability on the locked row, or `reorder` | Tenant, parent, `query()`, the record's version | |
+| Saved views | `viewAny`, and `shareViews` to share | The user's own, by panel, tenant and list | |
 | Actions, bulk actions, undo, restore | The action's ability on each record | The same, and one token for one user and one run | The action's `rateLimit()` |
 | Uploads | Who may write the field | A token for one user, session and field | 60 a minute, and `maxPendingUploadBytes()` |
 | Exports, imports | The transfer's ability, `viewAny` and `create` or `update` | The same, and the file's own user | `TransferThrottle` |
@@ -744,7 +772,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`halogen.navigation-badges`** arrives with `[]` where the contract has `{}`: Laravel PHP broadcasts an array. The page reads no payload of it.
 - **On the `sync` queue** an import tells of its records one by one, since their events wait for the batch's transaction.
 - **In The Forge:** a send that the desk watches, the moderators' queue, and the toast of a published post. `CommentPosted` waits for the website's comments. Collaborative text (T78.38) and discussions bring their own channels.
-- **Left for their tasks:** a list's reorder calls `WriteAnnouncer::gather()` (T78.29).
 
 **T78.34 notes**
 - **A queued action** is a batch of Laravel PHP's: a job for each 100 records of a selection, or one job for an atomic action, a collection, a record or a page. `queued()`, `queue()`, `timeout()` and `withoutOverlapping()` set it up, and the panel needs `databaseNotifications()`.

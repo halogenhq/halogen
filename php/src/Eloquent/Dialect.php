@@ -19,6 +19,11 @@ use SortDirection;
  */
 final class Dialect
 {
+    // `INFORMATION_SCHEMA.INNODB_FT_DEFAULT_STOPWORD`, which a search can't require.
+    private const array INNODB_STOPWORDS = [
+        'a', 'about', 'an', 'are', 'as', 'at', 'be', 'by', 'com', 'de', 'en', 'for', 'from', 'how', 'i', 'in', 'is', 'it', 'la', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was', 'what', 'when', 'where', 'who', 'will', 'with', 'und', 'www',
+    ];
+
     // A backslash is an escape of MySQL's own string literals.
     private const string ESCAPE = '!';
 
@@ -30,23 +35,163 @@ final class Dialect
      *
      * @param  Builder<TModel>  $query
      */
-    public static function whereContains(Builder $query, string $column, string $term, string $boolean = 'and'): void
+    public static function whereContains(Builder $query, string $column, string $term, string $boolean = 'and', bool $byTrigrams = false): void
+    {
+        self::whereLike($query, $column, $term, $boolean, byTrigrams: $byTrigrams);
+    }
+
+    /**
+     * As `whereContains()`, where the text starts with the term, or ends with it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function whereLike(Builder $query, string $column, string $term, string $boolean = 'and', bool $startsWith = false, bool $endsWith = false, bool $byTrigrams = false): void
     {
         $text = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
         $engine = self::engine($query);
         $fold = $engine === 'sqlite' ? SearchFolding::on($query->getModel()->getConnection()) : null;
         $like = match ($engine) {
-            'pgsql' => "unaccent(cast({$text} as text)) ilike unaccent(?)",
+            // An index holds no `unaccent()`, which PostgreSQL has as stable. The host's migration wraps it in an immutable one.
+            'pgsql' => $byTrigrams ? "immutable_unaccent({$text}) ilike immutable_unaccent(?)" : "unaccent(cast({$text} as text)) ilike unaccent(?)",
             'mysql' => "convert({$text} using utf8mb4) collate utf8mb4_0900_ai_ci like ?",
             'mariadb' => "convert({$text} using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?",
             default => $fold === null ? "{$text} like ?" : "{$fold}({$text}) like ?",
         };
-        // A `like` of MySQL compares character by character, so a letter and its mark must come as one.
-        $composed = Normalizer::normalize($term);
-        $term = $fold === null ? (is_string($composed) ? $composed : $term) : SearchFolding::fold($term);
-        $pattern = '%'.strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']).'%';
+        $term = $fold === null ? self::composed($term) : SearchFolding::fold($term);
+        $pattern = ($startsWith ? '' : '%').strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']).($endsWith ? '' : '%');
 
         $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), [$pattern], $boolean);
+    }
+
+    /** A term whose letters and marks are one character, as text is stored and as an index or a `like` of MySQL compares it. */
+    public static function composed(string $term): string
+    {
+        $composed = Normalizer::normalize($term);
+
+        return is_string($composed) ? $composed : $term;
+    }
+
+    public static function hasFullText(Model $model): bool
+    {
+        return in_array(self::engine($model->newQuery()), ['pgsql', 'mysql', 'mariadb'], true);
+    }
+
+    /** Whether a null in one column hides the record from an index over several. */
+    public static function losesNulls(Model $model): bool
+    {
+        return self::engine($model->newQuery()) === 'pgsql';
+    }
+
+    /**
+     * The words that a full-text index finds, and those that it holds none of, which the text has to contain instead.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $words
+     * @return array{list<string>, list<string>}
+     */
+    public static function fullTextWords(Builder $query, array $words): array
+    {
+        $words = array_map(self::composed(...), $words);
+        if (self::engine($query) === 'pgsql') {
+            return [$words, []];
+        }
+        $parts = fn (string $word): array => preg_split('/[^\\p{L}\\p{N}_]+/u', mb_strtolower($word), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+        $isStopped = fn (string $part): bool => in_array($part, self::INNODB_STOPWORDS, true);
+        $found = array_values(array_filter($words, fn (string $word): bool => array_any($parts($word), fn (string $part): bool => mb_strlen($part) >= 3 && mb_strlen($part) <= 84 && ! $isStopped($part))));
+        $left = array_values(array_diff($words, $found));
+        $unindexed = array_values(array_filter($left, fn (string $word): bool => $parts($word) === [] || ! array_all($parts($word), $isStopped)));
+
+        // Beside other words, one that says nothing is left out, as PostgreSQL does.
+        return [$found, $found === [] && $unindexed === [] ? $left : $unindexed];
+    }
+
+    /**
+     * Keeps the rows that hold each of the words, by the index that `fullText()` of a migration creates.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $columns  Those of the index, in its order.
+     * @param  list<string>  $words  Those that the index finds.
+     * @param  string|null  $vector  The column that keeps PostgreSQL's `tsvector` of the others.
+     * @param  list<string>  $beside  All the words of a search that looks for each on its own. One that PostgreSQL leaves out keeps every row, unless it leaves out all.
+     */
+    public static function whereFullText(Builder $query, array $columns, array $words, ?string $language, ?string $vector, array $beside = []): void
+    {
+        [$document, $search, $terms] = self::fullText($query, $columns, $words, $language, $vector);
+        if (self::engine($query) !== 'pgsql') {
+            $query->whereRaw(new Sql("{$document} {$search}"), [$terms]);
+
+            return;
+        }
+        $query->whereRaw(new Sql("{$document} @@ {$search}"), [$terms]);
+        if ($beside !== []) {
+            [, , $all] = self::fullText($query, $columns, $beside, $language, $vector);
+            $query->whereRaw(new Sql("numnode({$search}) = 0 and numnode({$search}) > 0"), [$terms, $all], 'or');
+        }
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $columns
+     * @param  list<string>  $words
+     */
+    public static function orderByRelevance(Builder $query, array $columns, array $words, ?string $language, ?string $vector): void
+    {
+        if ($words === []) {
+            return;
+        }
+        [$document, $search, $terms] = self::fullText($query, $columns, $words, $language, $vector);
+        $score = self::engine($query) === 'pgsql' ? "coalesce(ts_rank({$document}, {$search}), 0)" : "{$document} {$search}";
+        $query->orderBy(new Sql($score), SortDirection::Descending)->getQuery()->addBinding([$terms], 'order');
+    }
+
+    /**
+     * What a full-text search reads, how it searches, and the words that it takes.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $columns
+     * @param  list<string>  $words
+     * @return array{string, string, string}
+     */
+    private static function fullText(Builder $query, array $columns, array $words, ?string $language, ?string $vector): array
+    {
+        $names = array_map(fn (string $column): string => $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column)), $vector !== null && self::engine($query) === 'pgsql' ? [$vector] : $columns);
+        $quoted = array_map(fn (string $word): string => '"'.$word.'"', $words);
+        if (self::engine($query) !== 'pgsql') {
+            return ['match ('.implode(', ', $names).')', 'against (? in boolean mode)', implode(' ', array_map(fn (string $word): string => "+{$word}", $quoted))];
+        }
+        $language ??= 'english';
+        $document = $vector === null ? implode(' || ', array_map(fn (string $name): string => "to_tsvector('{$language}', {$name})", $names)) : $names[0];
+
+        return ["({$document})", "websearch_to_tsquery('{$language}', ?)", implode(' ', $quoted)];
+    }
+
+    /**
+     * Compares a number that its digits write, which may be past what the column's type holds.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  '>='|'<='|'='  $operator
+     */
+    public static function whereNumber(Builder $query, string $column, string $operator, string $number): void
+    {
+        $name = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        $value = match (self::engine($query)) {
+            'pgsql' => 'cast(? as numeric)',
+            'mysql', 'mariadb' => 'cast(? as decimal(65, 30))',
+            default => 'cast(? as numeric)',
+        };
+        $query->whereRaw(new Sql("{$name} {$operator} {$value}"), [$number]);
     }
 
     /**
@@ -113,6 +258,40 @@ final class Dialect
     public static function caseless(Builder $query, string $sql): string
     {
         return self::engine($query) === 'sqlite' ? "{$sql} collate nocase" : $sql;
+    }
+
+    /**
+     * Orders by the place of the value in the list. The values outside it follow, and then the rows without one.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $values
+     */
+    public static function orderByPlace(Builder $query, string $sql, array $values, SortDirection $direction): void
+    {
+        if ($values === []) {
+            return;
+        }
+        $isDescending = $direction === SortDirection::Descending;
+        $places = implode(' ', array_map(fn (int $at): string => 'when ? then '.($isDescending ? -$at : $at), array_keys($values)));
+        $query->orderBy(new Sql("case when {$sql} is null then ".(count($values) + 1)." else case {$sql} {$places} else ".count($values).' end end'))
+            ->getQuery()->addBinding($values, 'order');
+    }
+
+    /**
+     * Orders two texts that the engine's collation reads alike.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function orderExactly(Builder $query, string $sql, SortDirection $direction): void
+    {
+        $query->orderBy(new Sql(match (self::engine($query)) {
+            'mysql', 'mariadb' => "cast({$sql} as binary)",
+            default => $sql,
+        }), $direction);
     }
 
     /**

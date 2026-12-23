@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace Halogen\Tests;
 
-use Halogen\Tests\Fixtures\Plugins\WorkshopPanelProvider;
+use Halogen\HalogenServiceProvider;
+use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
+use Halogen\Tests\Fixtures\Workshop\RepairResource;
+use Halogen\Tests\Fixtures\Workshop\WorkshopPanelProvider;
+use Inertia\ServiceProvider;
 
+/** A panel whose form holds each kind of list and editor. */
 abstract class WorkshopTestCase extends PanelTestCase
 {
-    protected function defineEnvironment($app): void
+    protected function setUp(): void
     {
-        parent::defineEnvironment($app);
-        config(['inertia.testing.ensure_pages_exist' => false]);
+        parent::setUp();
+        RepairResource::$table = null;
     }
 
     protected function getPackageProviders($app): array
     {
-        return [...parent::getPackageProviders($app), WorkshopPanelProvider::class];
+        return [ServiceProvider::class, HalogenServiceProvider::class, AppServiceProvider::class, WorkshopPanelProvider::class];
     }
 }

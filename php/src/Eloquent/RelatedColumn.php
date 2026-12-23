@@ -49,12 +49,6 @@ final readonly class RelatedColumn
         return $this->name;
     }
 
-    /** @internal Whether the record belongs to the related one, which it names in the trash too. */
-    public function isOfParent(): bool
-    {
-        return is_a((string) $this->relationType, BelongsTo::class, true) && ! is_a((string) $this->relationType, MorphTo::class, true);
-    }
-
     /** @internal The model that has the column. */
     public function holder(): Model
     {
@@ -84,6 +78,26 @@ final readonly class RelatedColumn
         assert($relation instanceof BelongsTo);
 
         return $relation;
+    }
+
+    /**
+     * The model's own column that names the related record, or the relation's name for one that no column of the model does.
+     *
+     * @internal
+     *
+     * @return Column<Model, mixed>
+     */
+    public function foreignKey(): Column
+    {
+        $relation = $this->loader();
+
+        return new Column($this->model, $relation instanceof BelongsTo ? $relation->getForeignKeyName() : $this->relation);
+    }
+
+    /** @internal Whether the model belongs to one record of one kind. */
+    public function isBelongsTo(): bool
+    {
+        return is_a((string) $this->relationType, BelongsTo::class, true) && ! is_a((string) $this->relationType, MorphTo::class, true);
     }
 
     /** @return EloquentRelation<*, *, *> */

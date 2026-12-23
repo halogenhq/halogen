@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\ExportBulkAction;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
 use Halogen\Tests\Fixtures\Depot\Order;
@@ -10,6 +14,7 @@ use Halogen\Tests\Fixtures\Depot\OrderResource;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -288,4 +293,22 @@ it('exports related records within their owner', function () {
     export([], $list)->assertSessionHasErrors('columns');
     $other = DepotIssue::query()->create(['publication_id' => publication('mill')->id, 'title' => 'June']);
     export([], "forge/issues/{$other->id}/relations/orders")->assertNotFound();
+});
+
+it('loads the values of a column in one call for the batch', function () {
+    $calls = 0;
+    $order = new Columns(Order::class);
+    OrderResource::$table = function () use ($order, &$calls): Table {
+        return Table::make([TextColumn::make($order->reference), TextColumn::loaded('stock', function (Collection $orders) use (&$calls): array {
+            $calls++;
+
+            return array_fill_keys($orders->modelKeys(), 7);
+        })])->defaultSort($order->reference)->toolbarActions([ExportBulkAction::make()]);
+    };
+    [$publication] = depot();
+    order($publication, 'F-1');
+    order($publication, 'F-2');
+
+    $rows = streamed(export(['format' => 'csv', 'columns' => ['reference', 'stock']]));
+    expect(array_slice($rows, 1))->toBe([['F-1', '7'], ['F-2', '7']])->and($calls)->toBe(1);
 });

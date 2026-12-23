@@ -35,4 +35,11 @@ return new class extends Migration
             $table->timestamps();
         });
     }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('riders');
+        Schema::dropIfExists('gigs');
+        Schema::dropIfExists('halls');
+    }
 };

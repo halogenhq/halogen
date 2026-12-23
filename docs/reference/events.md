@@ -67,7 +67,7 @@ Halogen dispatches these events after a change to your data:
 | Event | Sent when |
 |---|---|
 | `RecordCreated` | Someone creates a record. :rust[Its changes hold every field, with `null` as the old value.]:go[Its changes hold every field, with `null` as the old value.]:php[Its changes hold every attribute.] |
-| `RecordUpdated` | A save on the edit page or a record page changes the record. :rust[Restoring and reordering a record send it too.]:go[Restoring and reordering a record send it too.]:php[Restoring a record sends it too.] |
+| `RecordUpdated` | A save on the edit page or a record page changes the record. Restoring and reordering a record send it too. |
 | `RecordDeleted` | Someone deletes a record, for good or into the trash. |
 | `ActionRan` | Someone runs an action on a record. |
 | `BulkActionRan` | A bulk action runs on a record. Each selected record sends its own event, except the skipped ones. |

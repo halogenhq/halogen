@@ -5,33 +5,43 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Form\ChoosesRecords;
+use Halogen\Form\Field;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\CellState;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The page of a related record that a cell links to: its View page where the user may open it, or else its edit page.
+ * What a cell shows of a related record: its page, which is its View page where the user may open it or else its edit page,
+ * and the title of the one that a select chose.
  *
  * @internal
  */
-final readonly class RelatedUrls
+final readonly class RelatedCells
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access) {}
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related) {}
 
     /**
+     * @param  \Halogen\Resource<Model>  $of
      * @param  list<Column>  $columns
      * @param  list<Model>  $records
      * @return array<int, array<string, CellState>> By the record's place, then by column.
      */
-    public function of(array $columns, array $records): array
+    public function of(Resource $of, array $columns, array $records): array
     {
         $cells = [];
         foreach ($columns as $column) {
             $source = $column->column;
+            if ($column instanceof SelectColumn && $column->choosesRecords()) {
+                foreach ($this->titles($of, $column->name(), $records) as $at => $title) {
+                    $cells[$at][$column->name()] = new CellState(label: $title);
+                }
+            }
             if (! $column instanceof TextColumn || ! $column->linksToRelated || ! $source instanceof RelatedColumn) {
                 continue;
             }
@@ -59,6 +69,24 @@ final readonly class RelatedUrls
         $urls = array_map(fn (Model $one): ?string => $this->page($resource, $one), $reached);
 
         return array_filter(array_map(fn (int|string $key): ?string => $urls[$key] ?? null, $keys));
+    }
+
+    /**
+     * The titles of the chosen records that the user lists.
+     *
+     * @param  \Halogen\Resource<Model>  $of
+     * @param  list<Model>  $records
+     * @return array<int, string>
+     */
+    private function titles(Resource $of, string $name, array $records): array
+    {
+        $field = array_find($of->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name);
+        $offered = $field instanceof ChoosesRecords ? $field->relatedRecords() : null;
+        $keys = array_filter(array_map(fn (Model $record): mixed => $record->getAttribute($name), $records), fn (mixed $key): bool => is_int($key) || is_string($key));
+        $keys = array_map(strval(...), $keys);
+        $titles = $offered === null || $keys === [] ? [] : array_column($this->related->chosen($offered, array_values(array_unique($keys))), 'label', 'value');
+
+        return array_filter(array_map(fn (string $key): ?string => $titles[$key] ?? null, $keys), is_string(...));
     }
 
     /**
