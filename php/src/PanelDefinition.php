@@ -8,7 +8,11 @@ use Closure;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
+use Halogen\Notifications\NotificationSettings;
 use Halogen\Tenancy\Tenant;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
@@ -25,6 +29,7 @@ final readonly class PanelDefinition
      * @param  list<class-string<Resource<*>>>  $resources
      * @param  list<class-string<PanelPage>>  $pages
      * @param  list<AssetModule>  $assetModules
+     * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
      * @param  string  $filesDisk  Where an upload waits for its save.
      * @param  (Closure(Request): ?string)|null  $localeUsing
@@ -53,6 +58,8 @@ final readonly class PanelDefinition
         public ?string $timezone,
         public ?Closure $timezoneUsing,
         public ?FormDefaults $formDefaults,
+        public NotificationSettings $notifications,
+        public array $widgets,
     ) {}
 
     public function url(string $path = ''): string

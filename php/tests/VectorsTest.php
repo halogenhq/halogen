@@ -106,19 +106,19 @@ it('averages a decimal column', function (array $case) {
 
 it('compares the periods of a range', function (array $case) {
     /** @var array{now: string, range: string} $case */
-    $range = new StatRange($case['range'], CarbonImmutable::parse($case['now']));
+    [$range, $now] = [StatRange::of($case['range']), CarbonImmutable::parse($case['now'])];
 
     expect([
         'now' => $case['now'],
         'range' => $case['range'],
-        'previous' => moments(...$range->previous()),
-        'current' => moments(...$range->current()),
-        'days' => $range->days(),
+        'previous' => moments(...$range->previous($now)),
+        'current' => moments(...$range->current($now)),
+        'days' => $range->length($now),
     ])->toBe($case);
 })->with(vectorCases('stat-ranges', 'cases', 'range'));
 
 it('refuses a range that the contract lacks', function (string $range) {
-    new StatRange($range, CarbonImmutable::now());
+    StatRange::of($range);
 })->with(['0d', '07d', '7', '7d ', "7d\n", 'week'])->throws(InvalidArgumentException::class);
 
 it('evaluates an expression', function (array $case) {

@@ -26,7 +26,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout', 'uploads', 'user-menu'];
+    private const array RESERVED = ['database-notifications', 'lang', 'login', 'logout', 'uploads', 'user-menu'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -60,16 +60,32 @@ final class PanelResources
             $resource = $container->make($class);
             $resources[$class] = $resource;
         }
+        $hasHome = false;
         foreach ($panel->pages as $class) {
             /** @var PanelPage $page */
             $page = $container->make($class);
-            $resources[$class] = new PageResource($page);
+            $isHome = $page instanceof Dashboard && $page->isHome();
+            $hasHome = $hasHome || $isHome;
+            $resources[$class] = new PageResource($page, $isHome ? $panel->widgets : []);
+        }
+        if ($panel->widgets !== [] && ! $hasHome) {
+            throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
         }
         foreach ($resources as $class => $resource) {
             $cluster = ($resource instanceof PageResource ? $resource->page : $resource)->cluster();
             if ($cluster !== null) {
                 self::requireKebab(Cluster::of($cluster)->slug(), $cluster);
                 self::claim($slugs, Cluster::of($cluster)->slug(), $cluster);
+            }
+            if ($resource instanceof PageResource && $resource->page instanceof Dashboard && $resource->page->isHome()) {
+                if ($cluster !== null) {
+                    throw new LogicException("{$class} is the panel's home, which joins no cluster. Give it a `slug()`.");
+                }
+                foreach (['', 'actions', 'fields'] as $slug) {
+                    self::claim($slugs, $slug, $class);
+                }
+
+                continue;
             }
             self::requireKebab($resource->slug(), $class);
             self::claim($slugs, $resource->path(), $class);
@@ -155,7 +171,9 @@ final class PanelResources
         };
         $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
 
-        return $this->route($isMenu ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...$parameters], $isAbsolute);
+        $isHome = $verb === 'index' && $resource->path() === '';
+
+        return $this->route($isMenu || $isHome ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...$parameters], $isAbsolute);
     }
 
     public function clusterUrl(Cluster $cluster): string
@@ -166,7 +184,7 @@ final class PanelResources
     /** @param \Halogen\Resource<Model> $resource */
     public static function routeName(Resource $resource): string
     {
-        return str_replace('/', '.', $resource->path());
+        return $resource->path() === '' ? 'dashboard' : str_replace('/', '.', $resource->path());
     }
 
     /** @param array<string, mixed> $parameters */

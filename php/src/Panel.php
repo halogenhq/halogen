@@ -14,11 +14,17 @@ use Halogen\Navigation\NavigationBuilder;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\Sidebar;
+use Halogen\Notifications\NotificationSettings;
+use Halogen\Schema\DatabaseNotificationsPosition;
+use Halogen\Schema\NotificationsPosition;
 use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -86,9 +92,15 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
+    /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    private array $widgets = [];
+
+    private readonly NotificationSettings $notifications;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
+        $this->notifications = new NotificationSettings;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -177,6 +189,18 @@ final class Panel
     public function pages(array $pages): self
     {
         $this->pages = [...$this->pages, ...$pages];
+
+        return $this;
+    }
+
+    /**
+     * Widgets that the home dashboard shows after its own, such as a plugin's.
+     *
+     * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
+     */
+    public function widgets(array $widgets): self
+    {
+        $this->widgets = [...$this->widgets, ...$widgets];
 
         return $this;
     }
@@ -364,6 +388,47 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Shows a bell with the messages that `Notification::sendToDatabase()` keeps for the user in the table of
+     * `php artisan make:notifications-table`.
+     */
+    public function databaseNotifications(): self
+    {
+        $this->notifications->isStored = true;
+
+        return $this;
+    }
+
+    /** How often an open page counts the unread ones. Every 30 seconds, unless set. */
+    public function databaseNotificationsPollingInterval(int $seconds): self
+    {
+        $this->notifications->pollingInterval = $seconds > 0 ? $seconds : throw new InvalidArgumentException('A page polls at most every second. One that never does is `withoutDatabaseNotificationsPolling()`.');
+
+        return $this;
+    }
+
+    public function withoutDatabaseNotificationsPolling(): self
+    {
+        $this->notifications->pollingInterval = null;
+
+        return $this;
+    }
+
+    public function databaseNotificationsPosition(DatabaseNotificationsPosition $position): self
+    {
+        $this->notifications->bell = $position;
+
+        return $this;
+    }
+
+    /** Where the toasts show. */
+    public function notificationsPosition(NotificationsPosition $position): self
+    {
+        $this->notifications->toasts = $position;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -391,6 +456,8 @@ final class Panel
             timezone: $this->timezone,
             timezoneUsing: $this->timezoneUsing,
             formDefaults: $this->formDefaults,
+            notifications: $this->notifications,
+            widgets: $this->widgets,
         );
     }
 }

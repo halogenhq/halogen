@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Halogen\Eloquent;
 
+use Halogen\Schema\Interval;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\MySqlConnection;
+use LogicException;
 use SortDirection;
 
 /**
- * The SQL of a search and of a sort, by the engine of the query's connection.
+ * The SQL of a search, of a sort and of a period, by the engine of the query's connection.
  *
  * @internal
  */
@@ -58,6 +60,33 @@ final class Dialect
             $query->orderBy(new Sql("{$sql} is null"))->getQuery()->addBinding($bindings, 'order');
         }
         $query->orderBy(new Sql($engine === 'sqlite' ? "{$sql} collate nocase" : $sql), $direction)->getQuery()->addBinding($bindings, 'order');
+    }
+
+    /**
+     * The minute, the hour, the day, the month or the year of the column `halogen_at`, as `Y-m-d H:i` writes it up to there.
+     * A week reads as its days, since the engines disagree on its first one.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return literal-string
+     */
+    public static function bucket(Builder $query, Interval $interval): string
+    {
+        [$pgsql, $sqlite, $mysql] = match ($interval) {
+            Interval::Minute => ["to_char(halogen_at, 'YYYY-MM-DD HH24:MI')", "strftime('%Y-%m-%d %H:%M', halogen_at)", "date_format(halogen_at, '%Y-%m-%d %H:%i')"],
+            Interval::Hour => ["to_char(halogen_at, 'YYYY-MM-DD HH24')", "strftime('%Y-%m-%d %H', halogen_at)", "date_format(halogen_at, '%Y-%m-%d %H')"],
+            Interval::Day, Interval::Week => ["to_char(halogen_at, 'YYYY-MM-DD')", "strftime('%Y-%m-%d', halogen_at)", "date_format(halogen_at, '%Y-%m-%d')"],
+            Interval::Month => ["to_char(halogen_at, 'YYYY-MM')", "strftime('%Y-%m', halogen_at)", "date_format(halogen_at, '%Y-%m')"],
+            Interval::Year => ["to_char(halogen_at, 'YYYY')", "strftime('%Y', halogen_at)", "date_format(halogen_at, '%Y')"],
+        };
+
+        return match (self::engine($query)) {
+            'pgsql' => $pgsql,
+            'sqlite' => $sqlite,
+            'mysql', 'mariadb' => $mysql,
+            default => throw new LogicException('A trend groups its rows on PostgreSQL, MySQL, MariaDB or SQLite.'),
+        };
     }
 
     /**

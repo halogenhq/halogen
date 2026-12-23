@@ -1,0 +1,20 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Dashboard;
+
+class {{ class }} extends Dashboard
+{
+{{ slug }}    public function ability(): string
+    {
+        return '{{ ability }}';
+    }
+
+    public function widgets(): array
+    {
+        return [
+            //
+        ];
+    }
+}

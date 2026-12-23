@@ -7,10 +7,12 @@ namespace Halogen\Testing;
 use Closure;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use LogicException;
+use PHPUnit\Framework\Assert;
 use Symfony\Component\HttpFoundation\Response;
 
 /** Sends the requests of the panel's pages as the browser does, as the user whom `actingAs()` names. */
@@ -40,6 +42,30 @@ final readonly class PanelTester
     public function get(string $path = ''): HalogenPage
     {
         return HalogenPage::from(($this->send)('GET', $this->url($path), [], ['Accept' => 'text/html']));
+    }
+
+    /**
+     * What a widget shows on the page at a path, which the browser asks for after the page unless the widget is eager.
+     *
+     * @param  class-string<Widget<*>>  $widget
+     * @return array<mixed>
+     */
+    public function widgetData(string $widget, string $path = ''): array
+    {
+        $page = $this->get($path)->assertWidgetVisible($widget);
+        $prop = 'widget:'.HalogenPage::nameOf($widget);
+        if (! property_exists($page->props, $prop)) {
+            $page = HalogenPage::from(($this->send)('GET', $this->url($path), [], [
+                'X-Inertia' => 'true',
+                'X-Inertia-Version' => $page->version,
+                'X-Inertia-Partial-Component' => $page->component,
+                'X-Inertia-Partial-Data' => $prop,
+            ]));
+        }
+        $data = $page->prop($prop);
+        Assert::assertIsArray($data, "The widget [{$widget}] answered nothing: its data failed.");
+
+        return $data;
     }
 
     /**

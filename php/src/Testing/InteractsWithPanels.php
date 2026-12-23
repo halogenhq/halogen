@@ -6,12 +6,15 @@ namespace Halogen\Testing;
 
 use Halogen\Declarations;
 use Halogen\Http\AssetModules;
+use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\NavigationProblems;
+use Halogen\Notifications\StoredNotification;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 
@@ -27,6 +30,17 @@ trait InteractsWithPanels
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
     }
 
+    /** Asserts that `Notification::fake()` kept a message of the title for the user's bell. */
+    public static function assertDatabaseNotificationSent(Model $user, string $title): void
+    {
+        Notification::assertSentTo($user, StoredNotification::class, fn (StoredNotification $sent): bool => ($sent->message['title'] ?? null) === $title);
+    }
+
+    public static function assertDatabaseNotificationNotSent(Model $user): void
+    {
+        Notification::assertNotSentTo($user, StoredNotification::class);
+    }
+
     /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
@@ -35,7 +49,12 @@ trait InteractsWithPanels
             $definition = app(Panels::class)->get($panel);
             $resources = PanelResources::build($definition, app());
             $modules = new AssetModules($definition);
-            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [...app(Catalogs::class)->problems($definition), ...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules, $definition->filesDisk);
+            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [
+                ...app(Catalogs::class)->problems($definition),
+                ...NavigationProblems::of($definition, $resources),
+                ...$modules->problems(),
+                ...app(UserNotifications::class)->problems($definition),
+            ], $modules, $definition->filesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Admin\Plural;
 use App\Enums\CommentStatus;
 use App\Enums\Role;
 use App\Enums\Stage;
@@ -144,6 +145,12 @@ it("clears a writer's drafts of the title, and nobody else's", function () {
 
     actAs(Role::Editor);
     postJson('/admin/forge/user-menu/actions/clear-my-drafts')->assertForbidden();
+});
+
+it('counts in the language of the reader', function () {
+    expect(Plural::of(1, 'Deleted :count draft.', 'Deleted :count drafts.'))->toBe('Deleted 1 draft.');
+    app()->setLocale('vi');
+    expect(Plural::of(3, 'Deleted :count draft.', 'Deleted :count drafts.'))->toBe('Đã xóa 3 bản nháp.');
 });
 
 it('pins a venue where OpenStreetMap finds its address', function () {

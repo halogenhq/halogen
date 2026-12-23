@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Admin\Widgets\AudienceGrowth;
+use App\Admin\Widgets\AudienceOverview;
+use App\Admin\Widgets\NewSubscribers;
+use App\Admin\Widgets\NextMeetup;
+use App\Admin\Widgets\PendingComments;
+use App\Admin\Widgets\PostsByCategory;
+use App\Admin\Widgets\PostsPerWeek;
+use App\Admin\Widgets\SubscribersByStatus;
+use App\Admin\Widgets\VenueActivity;
+use App\Admin\Widgets\WriterFees;
+use App\Enums\Role;
+use App\Enums\SubscriberStatus;
+use App\Models\Category;
+use App\Models\Meetup;
+use App\Models\Post;
+use App\Models\Publication;
+use App\Models\Subscriber;
+use Illuminate\Support\Arr;
+use Tests\TestCase;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\from;
+use function Pest\Laravel\get;
+use function Pest\Laravel\travelTo;
+
+function title(): Publication
+{
+    return Publication::query()->where('slug', 'forge')->firstOrFail();
+}
+
+it('opens on the figures that each role may read', function () {
+    /** @var TestCase $this */
+    actingAs(member(Role::Admin));
+    $this->panel(tenant: title())->get()
+        ->assertWidgetVisible(AudienceOverview::class)->assertWidgetVisible(WriterFees::class)->assertWidgetVisible(NewSubscribers::class);
+    Post::query()->update(['published' => false]);
+    Post::query()->whereBelongsTo(title())->oldest('id')->firstOrFail()->forceFill(['published' => true, 'published_at' => now(), 'fee' => 1_500_000])->save();
+    expect(array_column((array) $this->panel(tenant: title())->widgetData(WriterFees::class)['stats'], 'value'))->toBe([1_500_000, 1_500_000]);
+
+    actingAs(member(Role::Contributor));
+    $home = $this->panel(tenant: title());
+    $home->get()->assertWidgetHidden(WriterFees::class)->assertWidgetHidden(NewSubscribers::class)->assertWidgetVisible(PendingComments::class);
+    expect($home->widgetData(AudienceOverview::class)['stats'])->toHaveCount(2)
+        ->and((array) data_get($home->get()->prop('dashboard'), 'filters.components.*.name'))->not()->toContain('category_id');
+});
+
+it('counts the posts by section, and by the subsections of one', function () {
+    /** @var TestCase $this */
+    actingAs(member(Role::Editor));
+    $home = $this->panel(tenant: title());
+    $section = Category::query()->whereBelongsTo(title())->whereNull('parent_id')->oldest('id')->firstOrFail();
+    $published = Post::query()->whereBelongsTo(title())->where('published', true);
+
+    expect(array_sum((array) data_get($home->widgetData(PostsByCategory::class), 'datasets.0.data')))->toBe($published->count())
+        ->and(array_sum((array) data_get($home->widgetData(PostsByCategory::class, "?filters[category_id]={$section->id}"), 'datasets.0.data')))->toBe($published->clone()->where('category_id', $section->id)->count())
+        ->and(data_get($home->widgetData(NewSubscribers::class, '?filters[from]=2026-12-01&filters[to]=2026-12-07'), 'datasets.0.data'))->toHaveCount(7);
+});
+
+it('shows the next meetup on its venue\'s map', function () {
+    /** @var TestCase $this */
+    actingAs(member(Role::Editor));
+    $home = $this->panel(tenant: title());
+    $last = Meetup::query()->latest('starts_at')->firstOrFail();
+    travelTo($last->starts_at->subHour());
+
+    expect($home->widgetData(NextMeetup::class))->toMatchArray(['title' => $last->title, 'startsAt' => $last->starts_at->toIso8601ZuluString()]);
+    travelTo(now()->addDay());
+    expect($home->widgetData(NextMeetup::class))->toMatchArray(['title' => null, 'calendarUrl' => null]);
+});
+
+it('keeps the audience\'s page to those who may read it, and removes the bounced readers of one title', function () {
+    /** @var TestCase $this */
+    Subscriber::query()->update(['status' => SubscriberStatus::Bounced]);
+    $others = Subscriber::query()->whereNot('publication_id', title()->id)->count();
+    actingAs(member(Role::Author));
+    get('/admin/forge/audience')->assertForbidden();
+    from('/admin/forge')->post('/admin/forge/audience/actions/remove-bounced-readers')->assertForbidden();
+
+    actingAs(member(Role::Moderator));
+    $this->panel(tenant: title())->get('audience')->assertWidgetVisible(NewSubscribers::class)->assertProp('dashboard.filtersInModal', true);
+    from('/admin/forge/audience')->post('/admin/forge/audience/actions/remove-bounced-readers')->assertRedirect();
+    expect(Subscriber::query()->count())->toBe($others)->and($others)->toBeGreaterThan(0);
+});
+
+it('draws charts above the posts and the subscribers', function () {
+    /** @var TestCase $this */
+    actingAs($editor = member(Role::Editor));
+    $panel = $this->panel(tenant: title());
+    $total = fn (string $path): int|float => array_sum(Arr::flatten((array) data_get($panel->widgetData(PostsPerWeek::class, $path), 'datasets.*.data')));
+    $mine = Post::query()->whereBelongsTo($editor)->whereBelongsTo(title())->where('published', true)->where('published_at', '>', now()->startOfWeek()->subWeeks(7))->count();
+
+    expect($total('posts?filter[mine]=true'))->toBe($mine)->and($total('posts'))->toBeGreaterThan($mine)
+        ->and($panel->widgetData(AudienceGrowth::class, 'subscribers')['labels'])->toHaveCount(12)
+        ->and($panel->widgetData(AudienceGrowth::class, 'subscribers?audience-growth[filter]=yearly')['labels'])->toHaveCount(10)
+        ->and($panel->widgetData(SubscribersByStatus::class, 'subscribers')['labels'])->toHaveCount(count(SubscriberStatus::cases()));
+});
+
+it('sums up what a venue has hosted, or offers to plan its first meetup', function () {
+    /** @var TestCase $this */
+    actingAs(member(Role::Editor));
+    $panel = $this->panel(tenant: title());
+    $venue = Meetup::query()->where('starts_at', '<', now())->whereNotNull('venue_id')->firstOrFail()->venue_id;
+    expect($panel->widgetData(VenueActivity::class, "venues/{$venue}")['stats'])->toHaveCount(2);
+
+    Meetup::query()->where('venue_id', $venue)->update(['venue_id' => null]);
+    expect($panel->widgetData(VenueActivity::class, "venues/{$venue}"))->toHaveKey('emptyState.action.url')->toHaveKey('stats', []);
+    actingAs(member(Role::Viewer));
+    expect($this->panel(tenant: title())->widgetData(VenueActivity::class, "venues/{$venue}"))->not()->toHaveKey('emptyState.action');
+});
