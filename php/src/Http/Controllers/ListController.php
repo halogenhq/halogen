@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Http\Catalog;
@@ -92,7 +93,7 @@ final readonly class ListController
         return response()->json($related->page($offered, ListQuery::text($request->query('search')), ListQuery::whole($request->query('page')) ?? 1)->withQueryString());
     }
 
-    public function reorder(Request $request, RecordWriter $writer): RedirectResponse
+    public function reorder(Request $request, RecordWriter $writer, WriteAnnouncer $announcer): RedirectResponse
     {
         Failure::keepsStatus($request);
         $this->access->authorize($this->resource, 'reorder');
@@ -103,7 +104,7 @@ final readonly class ListController
         /** @var array{keys: list<string>} $sent */
         $sent = $request->validate(['keys' => ['required', 'list', "max:{$table->declared->maxSelectableRecords}"], 'keys.*' => ['string', 'distinct:strict']]);
         $isDescending = $table->declared->defaultSort[0]->direction === SortDirection::Descending;
-        if (! $writer->reorder($this->resource, $position->name(), $sent['keys'], $isDescending)) {
+        if (! $announcer->gather(fn (): bool => $writer->reorder($this->resource, $position->name(), $sent['keys'], $isDescending))) {
             Notification::make(Catalog::current()->message('table.reorder.changed'))->status(Status::Danger)->send();
         }
 
