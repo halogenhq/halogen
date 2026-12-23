@@ -31,4 +31,12 @@ final class Conditions
 
         return $query;
     }
+
+    /** Whether the column can hold the key: text is none of a numeric key's. */
+    public static function takesKey(Model $model, string $column, int|string $key): bool
+    {
+        $isNumber = $column === $model->getKeyName() && in_array($model->getKeyType(), ['int', 'integer'], true);
+
+        return ! $isNumber || filter_var($key, FILTER_VALIDATE_INT) !== false;
+    }
 }

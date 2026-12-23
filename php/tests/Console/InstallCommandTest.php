@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Halogen\Panels;
+use Halogen\Tests\Console\ScratchTestCase;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\ServiceProvider;
+
+use function Pest\Laravel\actingAs;
+use function Pest\Laravel\get;
+
+uses(ScratchTestCase::class);
+
+it('writes a panel that serves its login, and that every user enters in development alone', function () {
+    /** @var ScratchTestCase $this */
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
+        ->expectsOutputToContain('[app/Providers/AdminPanelProvider.php] created.')
+        ->expectsOutputToContain('Admin is at [/admin].')
+        ->expectsOutputToContain('open-admin')
+        ->assertSuccessful();
+    expect(require base_path('bootstrap/providers.php'))->toBe(['App\Providers\AdminPanelProvider']);
+
+    app()->register(ScratchTestCase::written('App\Providers\AdminPanelProvider', ServiceProvider::class));
+    get('/admin/login')->assertOk();
+    $this->assertPanelBoots();
+
+    actingAs(User::query()->forceCreate(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password']));
+    get('/admin')->assertOk();
+    app()->detectEnvironment(fn (): string => 'production');
+    get('/admin')->assertForbidden();
+    app()->detectEnvironment(fn (): string => 'testing');
+});
+
+it('writes a second panel, with its test and the setting that analysis needs', function () {
+    ScratchTestCase::command('halogen:install', ['panel' => 'back-office', '--renderer' => '\\'.PlainRenderer::class])->assertSuccessful();
+
+    expect(File::get(app_path('Providers/BackOfficePanelProvider.php')))
+        ->toContain('class BackOfficePanelProvider extends PanelProvider', "Panel::make('back-office')", "->accessFor('open-back-office')")
+        ->and(File::get(base_path('tests/Feature/BackOfficePanelTest.php')))->toContain('class BackOfficePanelTest extends TestCase', "assertPanelBoots('back-office')")
+        ->and(File::get(base_path('phpstan.neon')))->toContain('parseModelCastsMethod: true');
+});
+
+it('keeps the files that exist', function () {
+    File::ensureDirectoryExists(app_path('Providers'));
+    File::put(app_path('Providers/AdminPanelProvider.php'), 'mine');
+    File::put(base_path('phpstan.neon.dist'), "parameters:\n    level: 5\n");
+
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])
+        ->expectsOutputToContain('[app/Providers/AdminPanelProvider.php] exists, and stays as it is.')
+        ->expectsOutputToContain('Set [parseModelCastsMethod: true]')
+        ->assertSuccessful();
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toBe('mine')
+        ->and(File::exists(base_path('phpstan.neon')))->toBeFalse();
+});
+
+it('asks for the renderer, and refuses what is none', function () {
+    ScratchTestCase::command('halogen:install')->expectsQuestion('Which class draws the panel?', PlainRenderer::class)->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['--renderer' => Panels::class])->expectsOutputToContain('is no class that implements')->assertFailed();
+    ScratchTestCase::command('halogen:install', ['--no-interaction' => true])->expectsOutputToContain('with --renderer')->assertFailed();
+    ScratchTestCase::command('halogen:install', ['panel' => 'Back Office', '--renderer' => PlainRenderer::class])->expectsOutputToContain('kebab case')->assertFailed();
+});
+
+it('writes from the application\'s own stubs', function () {
+    File::ensureDirectoryExists(base_path('stubs/halogen'));
+    File::put(base_path('stubs/halogen/panel-provider.stub'), 'ours: {{ id }}');
+
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toBe('ours: admin');
+});

@@ -332,5 +332,7 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
+| A column that takes null | Its type, `Option<String>` | `nullable()` on a text field. A cast doesn't tell |
+| Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
 | Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

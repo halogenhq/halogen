@@ -13,6 +13,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[UsePolicy(DeskPolicy::class)]
 class Tag extends Model
 {
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return ['featured' => 'boolean'];
+    }
+
     /** @return BelongsTo<Publication, $this> */
     public function publication(): BelongsTo
     {

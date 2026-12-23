@@ -1,0 +1,18 @@
+<?php
+
+namespace Tests\Feature;
+
+use Halogen\Testing\InteractsWithPanels;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class {{ class }} extends TestCase
+{
+    use InteractsWithPanels, RefreshDatabase;
+
+    // Each field and column against its model, its policy and the migrated tables.
+    public function test_the_panel_boots(): void
+    {
+        $this->assertPanelBoots('{{ id }}');
+    }
+}

@@ -12,7 +12,9 @@ use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
 use Halogen\Table\IconColumn;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
@@ -52,11 +54,17 @@ final class PostResource extends Resource
     public function table(Columns $post): Table
     {
         return Table::make([
-            TextColumn::make($post->title),
-            TextColumn::relationship($post->author->name),
-            TextColumn::make($post->published_at),
-            TextColumn::make($post->fee)->visibleFor('viewFee'),
+            TextColumn::make($post->title)->searchable()->sortable(),
+            TextColumn::relationship($post->author->name)->searchable()->sortable(),
+            TextColumn::make($post->published_at)->sortable(),
+            TextColumn::make($post->fee)->searchable()->sortable()->visibleFor('viewFee'),
             IconColumn::boolean($post->featured),
+        ])->filters([
+            TernaryFilter::make($post->featured),
+            TernaryFilter::nullable($post->published_at)->name('published')->label('Published')->trueLabel('Published')->falseLabel('Drafts')->placeholder('Any'),
+            TernaryFilter::nullable($post->fee)->name('paid'),
+            SelectFilter::enum($post->status)->multiple(),
+            SelectFilter::relationship($post->author->name)->emptyOption(),
         ]);
     }
 }

@@ -30,22 +30,34 @@ return new class extends Migration
             $table->foreignId('issue_id')->constrained();
             $table->foreignId('author_id')->constrained('users');
             $table->string('title');
+            $table->string('section')->default('news');
+            $table->string('status')->default('draft');
+            $table->boolean('featured')->default(false);
+            $table->timestamp('printed_at')->nullable();
             $table->timestamps();
         });
         Schema::create('tags', function (Blueprint $table) {
             $table->id();
             $table->foreignId('publication_id')->constrained();
+            $table->foreignId('parent_id')->nullable()->constrained('tags');
             $table->string('name');
+            $table->boolean('featured')->default(false);
             $table->timestamps();
         });
         Schema::create('venues', function (Blueprint $table) {
             $table->id();
             $table->string('name');
             $table->timestamps();
+            $table->softDeletes();
         });
         Schema::create('publication_venue', function (Blueprint $table) {
             $table->foreignId('publication_id')->constrained();
             $table->foreignId('venue_id')->constrained();
         });
+    }
+
+    public function down(): void
+    {
+        array_map(Schema::dropIfExists(...), ['publication_venue', 'venues', 'tags', 'articles', 'issues', 'publication_user', 'publications']);
     }
 };

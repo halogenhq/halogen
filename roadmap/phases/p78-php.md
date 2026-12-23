@@ -252,7 +252,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.3 | **The declarations' spike.** See the notes below. | `roadmap/spike/s7-php.md` (created), `php/extension.neon`, `php/src/PHPStan/**` | done |
 | T78.4 | **The bundle, the root view and the panel's stack.** See the notes below. | `php/src/Http/**`, `php/resources/views/**`, `php/react/src/**` | done |
 | T78.5 | **The panel, its pages and the security defaults (G1's scope).** As T70.1, over Laravel PHP's routing, sessions, guards and policies. | `php/src/**` (the panel, the resource, the pages), `php/src/Testing/**` (the page and HTTP case assertions) | done |
-| T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | todo |
+| T78.6 | **Core fields, columns, filters and lists, and the first generators.** As T70.2: `halogen:install`, `make:halogen-resource` and `make:halogen-user`. | `php/src/{Form,Table,Console}/**`, `php/stubs/**`, the parity tests | done but for what the notes leave to other tasks |
 | T78.7 | **The Forge in PHP: its domain, its seed and its runner.** See the notes below. | `php/examples/demo/**` (created), `conformance/browser/forge.ts` (`php`, unused until T78.43) | in progress |
 | T78.8 | **The first pages and Shop.** PH1's pages from their Rust pages; `docs/php/known-missing.json` with every other page; PHP Shop with its first resources and regions; the docs check reads `php`. | `docs/php/**` (created), `php/examples/shop/**` (created), the docs check | todo |
 | T78.9 | **Fields and choices (P6, P28).** | `php/src/Form/**` (the fields), `src/Schema/**` (their types) | todo |
@@ -356,16 +356,41 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Ownership fails closed.** The boot check runs with `app.debug` alone. Without it, a resource that declares nothing throws in a panel with tenants, an owned one outside a tenant reaches nothing, and a relationship field reaches no record of a model that the panel has no resource of.
 - **A write checks its record last,** after the hooks and the observers, and a record that left the tenant rolls back with a 403.
 - **P50's simple resources:** `isSimple()` leaves out the create, View and edit pages, and the list's `recordModal` starts the modal. T78.31 has the rest.
-- **For whoever adds `unique()`:** the rule keeps to the tenant with `TenantOwnership::scope()`, which `tenancy/forged-tenant-key` checks.
 - **`accessFor()` names an ability of Laravel's gate** and has no default. A panel without one fails at boot, and an ability that no one defined lets nobody in.
 - **A policy answers for each page and each write.** Laravel's gate denies what a policy leaves out. `view` falls back to `update` where the policy has no `view`. An ability that takes the record is asked for each row, and a row without it leaves the value out.
 - **A write runs in a transaction** on the locked row, which it reads again through `query()` and the policy. It takes only the fields that the user sees.
 - **`query()` keeps its conditions in parentheses,** so a host's `orWhere()` can't reach past a condition that Halogen adds.
 - **A record's version** is the column that the resource's `version()` names, which each save counts up. Without one it is a keyed hash of the form's columns and `updated_at`, since Laravel stores its timestamps to the second.
 - **What a model hides** reaches no page and no event.
-- **T78.6's fields and columns, the least that the pages need:** `required()`, `maxLength()`, the schemas, the rules and the defaults of the three fields and the two columns that T78.3 made.
-- **For T78.6:** the builder parity suite, whose files `known-missing.json` lists for PHP; search, sort, filters, bulk delete and a select's options. A `Select` has nothing to choose from until its endpoint is there.
 - **For the tasks that own them:** the login's field, which is `email`, and the other account pages (T78.37); live validation past an answer with no content (T78.10); and the runner's `passkey` and `stream` steps, which fail a case until their phases.
+
+**T78.6 notes, the fields and the generators**
+- **Done:** the parity suite, the setters that its files need, and the three generators.
+- **Parity.** `php/tests/ParityTest.php` builds nine corpus files: `text-input`, `textarea`, `toggle`, `checkbox`, `date-time-picker`, `hidden`, `field-state`, `icon-column` and `icon-column-labels`. A file is built or listed in `known-missing.json`, never both. `text-column` needs relation counts, a list and a description, so it stays listed as T70.10's did, and the suite compares nine of its columns alone. The list files drop the edit, delete and bulk delete actions, which no builder places until T78.13.
+- **A write enforces each state.** A field that is hidden, disabled or read-only is neither validated nor written, whatever the request carries, and a `default()` of its own stays on the page: the column's default holds. Rust and Go do the same, as the contract's `disabled` says, and no HTTP case covers it. `RecordForm` evaluates the conditions with `FieldStates`, over the stored values for what an update leaves out.
+- **`nullable()`** is a setter of a text field, since a cast doesn't tell. A blank writes null with it and an empty text without it. The boot check over the tables reports a field that a user can leave blank and whose column takes no null.
+- **`password()`** reaches no page and no conflict, and a blank one keeps the stored value. The boot check refuses it on a column that the model neither hashes nor encrypts.
+- **Dates.** The browser sends UTC and Eloquent stores the digits of `app.timezone`, so the picker converts. A `date` cast goes over the wire as its day, in a list too. An uncast date column is a problem of the boot check.
+- **A decimal cast** stays a text input with `inputMode`, as in Go.
+- **The boot check** asks for every method of a policy, even with a `before()`: Laravel's gate denies a missing method without calling it.
+- **`make:halogen-resource`** reads the migrated table. It writes `searchable()` on a text column, and a filter for a relationship, an enum and a boolean that is never null. It leaves out what it can't edit safely and says why: an uncast date or boolean, JSON, an enum's field, an encrypted or a hidden column, a polymorphic relation's. It writes a policy where the model has none, which denies everything.
+- **`make:halogen-user`** asks for the password without showing it. `--password` works for scripts and warns that the shell keeps it. A user whom no panel lets in isn't created without `--force`.
+- **`halogen:install`** takes the renderer's class, since nothing under `php/src` or `php/stubs` names a UI framework. Its gate opens the panel to every user in local development and in tests, and to nobody elsewhere.
+- **Checked** in a scratch Laravel 13.49 application on SQLite. No other engine ran the generators.
+- **`unique()` keeps to the tenant,** through `TenantOwnership::scope()`, for a record owned through a parent or a join table too. Rust and Go refuse it at boot for a parent. It counts the records in the trash, as Laravel's rule does, since a unique index does too. A unique index over the whole table still refuses another tenant's value, as a failed query: make it one with the tenant's key.
+- **Left for their tasks:** `confirmed()`, which has no second input, and the other comparisons of an expression (T78.10); an enum's field (T78.9); the resources that `make:halogen-resource` adds to the panel, which the host lists by hand.
+
+**T78.6 notes, the lists**
+- **Done:** a list's search, sort and pages, `TernaryFilter`, `SelectFilter` over options, an enum or a relationship, `defaultSort()`, the bulk delete, and the options of a select and of a filter. `php/tests/Http/{ListTest,BulkDeleteTest,TenantListTest}.php` cover them, the last between two tenants.
+- **A named constructor says what a filter keeps:** `TernaryFilter::make($post->featured)` for a boolean, `TernaryFilter::nullable($post->published_at)` for a column with or without a value, `SelectFilter::make()`, `SelectFilter::enum()` and `SelectFilter::relationship()`. Analysis checks each one's column. Rust and Go read the column's type instead, which a cast alone doesn't tell in PHP.
+- **`HasLabel`** gives an enum's case a label of its own. Without it, `InReview` is "In review". T78.9's selects read it too.
+- **What a user doesn't see can't be searched, sorted or filtered by.** That holds for a column that the policy decides on each record as well, whose matches would tell the values that the rows leave out, and for what the model hides.
+- **The `query` prop holds what the list applied.** An unknown name, a value that a filter doesn't offer and text for a numeric key are left out of it. A bulk delete of every match reads the same query, so a filter that the server ignores widens it, as in Rust and Go. No HTTP case covers that.
+- **A relationship offers what the user lists in the related model's resource.** Without that resource the boot check fails, as Go's does. Without its `viewAny`, the options answer 403 and no key passes validation, except the one that the record holds.
+- **`Dialect` writes D41's SQL** from the connection's driver. PostgreSQL needs the `unaccent` extension, which `halogen:install` or the host's migration creates. A sort adds an `is null` key where the engine puts the missing values first, even for a column that takes none, since the model doesn't tell. T78.25 measures it against the indexes.
+- **The bulk delete** asks the policy, then runs `RecordWriter::delete()` for each record, in a transaction of its own on the locked row. One that the policy refuses, that another record holds or that left the user's reach stays, and the toast groups them by reason.
+- **Run by hand on PostgreSQL and MariaDB,** with `DB_CONNECTION` before `vendor/bin/pest tests/Http`. CI runs SQLite alone until T78.25. MySQL's SQL is compared as text.
+- **For the tasks that own them:** `searchableIndividually()`, the filters over dates, queries and the user's own conditions, their closures and tabs (T78.14, T78.29); the bulk delete as an action that a host leaves out (T78.13); and the total that a page carries to the next (T78.30).
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.

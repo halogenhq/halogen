@@ -10,11 +10,16 @@ use Halogen\Eloquent\ValueKind;
 use Halogen\Form\Field;
 use Halogen\Form\Select;
 use Halogen\Table\Column;
+use Halogen\Table\Filter;
+use Halogen\Table\SelectFilter;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
 use TypeError;
@@ -24,7 +29,7 @@ final class Declarations
     /** @var list<string> */
     private array $problems = [];
 
-    /** @var array<string, array<string, array{type_name: string, type: string}>>|null */
+    /** @var array<string, array<string, array{type_name: string, type: string, nullable: bool}>>|null */
     private ?array $tables = null;
 
     /** @var array<Resource<*>> */
@@ -75,7 +80,8 @@ final class Declarations
             $this->tenant($resource);
             $this->version($resource);
             $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
-            $this->each($resource, 'table', fn (): array => $resource->resolveTable()->columns);
+            $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
+            $this->list($resource);
         }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
@@ -91,9 +97,9 @@ final class Declarations
 
             return;
         }
-        // Laravel denies what a policy leaves out, unless its `before()` answers.
+        // Laravel denies what a policy leaves out, without asking its `before()`.
         $missing = array_filter(['viewAny', 'create', 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
-        if ($missing !== [] && ! is_callable([$policy, 'before'])) {
+        if ($missing !== []) {
             $this->problems[] = $resource::class.': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
     }
@@ -148,14 +154,12 @@ final class Declarations
         $holder = $owner === null ? null : (new ($resource->model()))->{$owner}();
         if ($holder instanceof BelongsTo && $holder->getRelated()::class === $this->tenants && $holder->getForeignKeyName() === $field->name()) {
             $this->problems[] = "{$at} writes the record's tenant, which the panel takes from the URL. Remove the field.";
-        } elseif ($field instanceof Select && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $field->belongsTo()->getRelated()::class)) {
-            $this->problems[] = "{$at} chooses a ".$field->belongsTo()->getRelated()::class.', and no resource of the panel says which tenant owns each. Add one.';
         }
     }
 
     /**
      * @param  Resource<*>  $resource
-     * @param  Closure(): list<Field|Column>  $build
+     * @param  Closure(): list<Field|Column|Filter>  $build
      */
     private function each(Resource $resource, string $part, Closure $build): void
     {
@@ -174,7 +178,26 @@ final class Declarations
     }
 
     /** @param Resource<*> $resource */
-    private function item(Resource $resource, string $at, Field|Column $item): void
+    private function list(Resource $resource): void
+    {
+        try {
+            $table = $resource->resolveTable();
+        } catch (TypeError) {
+            return;
+        }
+        $at = $resource::class.'::table()';
+        $names = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
+        foreach (array_unique(array_diff_key($names, array_unique($names))) as $name) {
+            $this->problems[] = "{$at}: two filters are [{$name}]. Give one a name() of its own.";
+        }
+        $sorted = $table->defaultSort;
+        if ($sorted !== null) {
+            $this->column("{$at}: defaultSort() [{$sorted->name()}]", $sorted->holder(), $sorted->name(), ValueKind::cases());
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function item(Resource $resource, string $at, Field|Column|Filter $item): void
     {
         $column = $item->column;
         $name = $column->name();
@@ -196,7 +219,8 @@ final class Declarations
 
                 return;
             }
-            if ($item instanceof Select && ! is_a($type, BelongsTo::class, true)) {
+            $isToOne = is_a($type, BelongsTo::class, true) && ! is_a($type, MorphTo::class, true);
+            if (! $isToOne && ($item instanceof Select || $item instanceof SelectFilter)) {
                 $this->problems[] = "{$at} needs a BelongsTo relation, and {$relation}() is a ".class_basename($type).'.';
 
                 return;
@@ -204,10 +228,32 @@ final class Declarations
             $related = $model->{$relation}();
             assert($related instanceof Relation);
             $holder = $related->getRelated();
+            if (! $item instanceof Column && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
+                $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
+            }
+            if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a($type, HasOne::class, true) && ! is_a($type, MorphOne::class, true)) {
+                $this->problems[] = "{$at} can't be sortable(), since {$relation}() is a ".class_basename($type).'.';
+            }
+            if ($item instanceof Column && $item->isSearchable && is_a($type, MorphTo::class, true)) {
+                $this->problems[] = "{$at} can't be searchable(), since {$relation}() is a MorphTo.";
+            }
         }
+        $before = count($this->problems);
         $this->column($at, $holder, $name, $item->accepts());
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
+        }
+        if ($item instanceof Field && count($this->problems) === $before) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
+            $this->nullability($at, $model, $item);
+        }
+        if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
+            $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
+        }
+        if ($item instanceof Filter) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}.", $item->problems()));
+
+            return;
         }
 
         if ($item->ability !== null) {
@@ -239,7 +285,15 @@ final class Declarations
         }
     }
 
-    /** @return array<string, array{type_name: string, type: string}> */
+    private function nullability(string $at, Model $model, Field $field): void
+    {
+        $column = $this->tables === null ? null : $this->columnsOf($model)[$field->name()] ?? null;
+        if ($column !== null && ! $column['nullable'] && $field->mayWriteNull()) {
+            $this->problems[] = "{$at} may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.";
+        }
+    }
+
+    /** @return array<string, array{type_name: string, type: string, nullable: bool}> */
     private function columnsOf(Model $model): array
     {
         $key = $model->getConnection()->getName().':'.$model->getTable();

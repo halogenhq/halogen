@@ -31,9 +31,9 @@ beforeEach(function () {
     Sleep::fake();
 });
 
-function user(string $role = 'editor', string $email = 'ada@example.com'): User
+function user(string $role = 'editor', string $email = 'ada@example.com', string $name = 'Ada Lovelace'): User
 {
-    return User::query()->create(['name' => 'Ada Lovelace', 'email' => $email, 'password' => 'secret-password', 'role' => $role]);
+    return User::query()->create(['name' => $name, 'email' => $email, 'password' => 'secret-password', 'role' => $role]);
 }
 
 /** @return TestResponse<Response> */

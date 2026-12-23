@@ -7,7 +7,6 @@ namespace Halogen;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -78,23 +77,6 @@ final class PanelResources
     public function ofModel(string $model): ?Resource
     {
         return array_find($this->resources, fn (Resource $resource): bool => $resource->model() === $model);
-    }
-
-    /**
-     * The records of a related model that the user reaches, which its own resource says.
-     *
-     * @return Builder<Model>
-     */
-    public function recordsOf(Model $related): Builder
-    {
-        $resource = $this->ofModel($related::class);
-
-        return match (true) {
-            $resource !== null => $resource->scopedQuery(),
-            $this->panel->tenant === null => $related->newQuery(),
-            // Nothing says which tenant owns each.
-            default => $related->newQuery()->whereRaw('1 = 0'),
-        };
     }
 
     /** @param \Halogen\Resource<Model> $resource */

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use DateTimeInterface;
+use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Resource;
@@ -13,6 +15,7 @@ use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Date;
 
 /**
  * The values of a record that the browser gets: those of the fields or the columns that its page declares, and no other.
@@ -47,11 +50,18 @@ final readonly class RecordValues
      */
     public function form(Resource $resource, Model $record, array $fields): ResourceRecord
     {
-        $names = array_map(fn (Field $field): string => $field->name(), $fields);
-        // What the hook adds for a field that the user doesn't see stays out too.
-        $values = array_intersect_key($resource->mutateBeforeFill($record, $this->attributes($record, $names)), array_flip($names));
+        $values = $resource->mutateBeforeFill($record, $this->attributes($record, $this->names($fields)));
 
-        return $this->record($resource, $record, [...$values, 'version' => RecordVersion::of($resource, $record)]);
+        return $this->record($resource, $record, [...$this->hydrate($fields, $values), 'version' => RecordVersion::of($resource, $record)]);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return array<string, mixed>
+     */
+    public function fields(Model $record, array $fields): array
+    {
+        return $this->hydrate($fields, $this->attributes($record, $this->names($fields)));
     }
 
     /**
@@ -64,6 +74,15 @@ final readonly class RecordValues
 
         /** @var array<string, mixed> $attributes */
         $attributes = $names === [] ? [] : $shown->attributesToArray();
+
+        // Laravel writes a date in UTC, where the application's midnight may be the day before, or in the cast's own format.
+        foreach ($attributes as $name => $value) {
+            $cast = ModelCast::of($record, $name);
+            $date = $value === null || $cast === null || ! ModelCast::isDate($cast) ? null : $record->getAttribute($name);
+            if ($date instanceof DateTimeInterface) {
+                $attributes[$name] = ModelCast::isDay($cast) ? $date->format('Y-m-d') : Date::instance($date)->toJSON();
+            }
+        }
 
         return array_map(fn (mixed $value): mixed => is_int($value) ? RecordKey::of($value) : $value, $attributes);
     }
@@ -87,6 +106,34 @@ final readonly class RecordValues
             [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values],
             title: $this->title($resource, $record) ?? Absent::Property,
         );
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @return list<string>
+     */
+    private function names(array $fields): array
+    {
+        return array_map(fn (Field $field): string => $field->name(), $fields);
+    }
+
+    /**
+     * What the browser may have of the values, where a hook may have added one for a field that the user doesn't see.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    private function hydrate(array $fields, array $values): array
+    {
+        $hydrated = [];
+        foreach ($fields as $field) {
+            if (! $field->isWriteOnly() && array_key_exists($field->name(), $values)) {
+                $hydrated[$field->name()] = $field->hydrate($values[$field->name()]);
+            }
+        }
+
+        return $hydrated;
     }
 
     /** @param RelatedColumn<*, mixed> $column */

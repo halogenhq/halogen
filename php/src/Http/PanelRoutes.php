@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
@@ -117,6 +119,9 @@ final readonly class PanelRoutes
             ]),
             'store' => $router->post($slug, [ResourceController::class, 'store']),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
+            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
+            'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+            'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
         ];
         foreach ($routes as $verb => $route) {

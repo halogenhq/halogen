@@ -18,6 +18,7 @@ use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\StaffResource;
+use Halogen\Tests\Fixtures\Newsroom\Tag;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
@@ -217,6 +218,35 @@ it('rolls back a write whose record leaves the tenant', function () {
     assertDatabaseCount('articles', 1);
 });
 
+it("checks that a value is unique among the tenant's records alone", function () {
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    [$own, $other] = [issue($forge, 'Spring'), issue($anvil, 'Autumn')];
+    foreach ([[$own, 'Ours'], [$other, 'Theirs']] as [$issue, $title]) {
+        Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => $title]);
+        Tag::query()->create(['publication_id' => $issue->publication_id, 'name' => $title]);
+        Venue::query()->create(['name' => $title])->publications()->attach($issue->publication_id);
+    }
+    actingAs($editor);
+    $write = fn (string $slug, string $value, string $record = '') => postJson("/newsroom/forge/{$slug}{$record}", [
+        ...($record === '' ? [] : ['_method' => 'PATCH']), 'name' => $value, 'title' => $value, 'issue_id' => $own->id, 'author_id' => $editor->id,
+    ]);
+
+    foreach (['articles' => 'title', 'tags' => 'name', 'venues' => 'name'] as $slug => $field) {
+        $write($slug, 'Ours')->assertStatus(422)->assertOnlyJsonValidationErrors([$field]);
+        $write($slug, 'Theirs')->assertStatus(302);
+        $write($slug, 'Ours', '/1')->assertStatus(302);
+        $write($slug, 'Theirs', '/1')->assertStatus(422)->assertOnlyJsonValidationErrors([$field]);
+    }
+
+    // A record in the trash comes back with its value.
+    Venue::query()->where('name', 'Ours')->sole()->delete();
+    $write('venues', 'Ours')->assertStatus(422);
+    Venue::query()->whereAttachedTo($anvil, 'publications')->sole()->delete();
+    Venue::query()->where('name', 'Theirs')->sole()->update(['name' => 'Hall']);
+    $write('venues', 'Theirs')->assertStatus(302);
+});
+
 it("lists the user's other tenants once the menu asks, on the page that each has too", function (string $page, string $component, string $there) {
     [$forge, $anvil] = [publication('forge'), publication('anvil')];
     publication('gazette');
@@ -237,7 +267,7 @@ it('reaches nothing where no tenant is known', function () {
 
     expect(new IssueResource()->scopedQuery()->count())->toBe(0)
         ->and(new ArticleResource()->scopedQuery()->count())->toBe(0)
-        ->and(new StaffResource()->scopedQuery()->toRawSql())->toBe('select * from "users"')
+        ->and(new StaffResource()->scopedQuery()->toRawSql())->toBe(Editor::query()->toRawSql())
         ->and(app(CurrentTenant::class)->get())->toBeNull();
 });
 
@@ -286,7 +316,7 @@ it("refuses resources that don't say whose their records are", function () {
         ->and(faults([$chosen]))->toContain("[publication_id] writes the record's tenant")
         ->and(faults([new IssueResource], null))->toContain('the panel has no tenants')
         ->and(faults([new ArticleResource, new StaffResource]))->toContain('no resource of the panel says which tenant owns a '.Issue::class)
-        ->and(faults([new ArticleResource, new IssueResource]))->toContain('[author.name] chooses a '.Editor::class)
+        ->and(faults([new ArticleResource, new IssueResource]))->toContain('[author.name]: the panel has no resource of '.Editor::class)
         ->and(faults([new ArticleResource, new IssueResource, new StaffResource]))->toBe('');
 });
 

@@ -1107,7 +1107,10 @@
                 "psr-4": {
                     "Halogen\\": "src/",
                     "Halogen\\React\\": "react/src/"
-                }
+                },
+                "files": [
+                    "src/Form/functions.php"
+                ]
             },
             "autoload-dev": {
                 "psr-4": {
