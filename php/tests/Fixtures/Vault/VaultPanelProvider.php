@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Tests\Fixtures\Vault;
+
+use Halogen\Accounts\AppAuthentication;
+use Halogen\Accounts\EmailAuthentication;
+use Halogen\Accounts\MultiFactorAuthentication;
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+
+final class VaultPanelProvider extends PanelProvider
+{
+    public function panel(): Panel
+    {
+        return Panel::make('vault')->renderer(PlainRenderer::class)->accessFor('open-vault')->profile(ProfilePage::class)
+            ->multiFactorAuthentication(MultiFactorAuthentication::make()
+                ->app(AppAuthentication::make()->recoverable())
+                ->email(EmailAuthentication::make())
+                ->passkeys()
+                ->provider(Riddle::class)
+                ->requiredFor('hold-the-key'))
+            ->passkeyLogin();
+    }
+}

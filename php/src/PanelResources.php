@@ -6,9 +6,10 @@ namespace Halogen;
 
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
+use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
-use Halogen\Http\UserMenuPage;
+use Halogen\Http\PanelActionsPage;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
@@ -29,7 +30,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -96,7 +97,14 @@ final class PanelResources
         }
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
-            $resources[UserMenuPage::class] = new PageResource(new UserMenuPage($panel->access, $actions));
+            $resources[PanelActionsPage::class] = new PageResource(new PanelActionsPage('user-menu', $panel->access, $actions));
+        }
+        foreach ($panel->accounts->multiFactor->order ?? [] as $factor) {
+            if (is_a($factor, MultiFactorAuthenticationProvider::class, true)) {
+                /** @var MultiFactorAuthenticationProvider $provider */
+                $provider = $container->make($factor);
+                $resources[$factor] = new PageResource(new PanelActionsPage("multi-factor-authentication/{$provider->id()}", $panel->access, $provider->actions()));
+            }
         }
 
         return $resources;
@@ -127,7 +135,7 @@ final class PanelResources
     /** @return array<class-string, PageResource> */
     public function pages(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && ! $resource->page instanceof UserMenuPage);
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && ! $resource->page instanceof PanelActionsPage);
     }
 
     /** @return \Halogen\Resource<Model> */
@@ -173,7 +181,10 @@ final class PanelResources
             $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
             default => [$verb, $key === null ? [] : ['record' => $key]],
         };
-        $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
+        $isMenu = $resource instanceof PageResource && $resource->page instanceof PanelActionsPage;
+        if ($isMenu && $this->panel->tenant !== null && $this->tenant->get() === null) {
+            return $this->panel->url();
+        }
 
         $isHome = $verb === 'index' && $resource->path() === '';
 

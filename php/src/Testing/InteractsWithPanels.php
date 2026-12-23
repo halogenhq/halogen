@@ -6,6 +6,8 @@ namespace Halogen\Testing;
 
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
+use Halogen\Accounts\MultiFactor\AppFactor;
+use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Action\HasDefinition;
 use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
@@ -25,6 +27,7 @@ use Halogen\Runs\ActionRun;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
@@ -42,6 +45,22 @@ trait InteractsWithPanels
     public function panel(string $id = 'admin', ?Model $tenant = null): PanelTester
     {
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
+    }
+
+    /**
+     * Has the browser pass the second factor of the user whom `actingAs()` logs in.
+     *
+     * @return $this
+     */
+    public function withSecondFactorPassed(Authenticatable $user, ?string $guard = null): static
+    {
+        return $this->withSession(SecondFactorSession::passed($guard ?? Auth::getDefaultDriver(), $user));
+    }
+
+    /** The code that the user's authenticator app shows. */
+    public static function appAuthenticationCode(Authenticatable $user, string $panel = 'admin'): string
+    {
+        return app(AppFactor::class, ['panel' => app(Panels::class)->get($panel)])->current($user);
     }
 
     /** Asserts that `Notification::fake()` kept a message of the title for the user's bell. */

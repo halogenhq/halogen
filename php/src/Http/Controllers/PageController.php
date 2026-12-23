@@ -6,6 +6,7 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Accounts\AccountDeletion;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\MultiFactor\FactorState;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
@@ -82,7 +83,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel): Response
+    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel, FactorState $state): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -99,6 +100,8 @@ final readonly class PageController
         $held = $mounted === null ? null : InputClass::values($mounted);
         $values = $mounted === null ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields)) : $data->shown($fields, $mounted);
         $isProfile = $page::class === $panel->accounts->profile;
+        $user = Auth::user();
+        $factors = $isProfile && $user !== null ? $state->of($user) : null;
         $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...($version === null ? [] : ['version' => $version])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $this->resource->operation())->all(), null) : new Map;
         $header = $this->header();
@@ -115,7 +118,7 @@ final readonly class PageController
         );
         unset($header['headerActions']);
         $drawn = $states->iconNodes;
-        $icons = [...IconDrawings::in($schema, $formActions, $header['actionStates'])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
+        $icons = [...IconDrawings::in($schema, $factors, $formActions, $header['actionStates'])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return Inertia::render(PageComponent::PagesShow->value, [
             'page' => $schema,
@@ -123,6 +126,7 @@ final readonly class PageController
             'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null) : $form->labels($fields, $data->stored($fields, $mounted)),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
+            ...($isProfile && $panel->accounts->multiFactor !== null ? ['multiFactorAuthentication' => $factors] : []),
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
             'headerWidgets' => [],
             'footerWidgets' => [],

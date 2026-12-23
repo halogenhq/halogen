@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
@@ -25,9 +26,12 @@ use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\MultiFactorAuthenticationController;
+use Halogen\Http\Controllers\MultiFactorChallengeController;
 use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\PageController;
+use Halogen\Http\Controllers\PasskeyLoginController;
 use Halogen\Http\Controllers\PasswordResetController;
 use Halogen\Http\Controllers\ProfileController;
 use Halogen\Http\Controllers\QueuedRunController;
@@ -42,12 +46,15 @@ use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\AuthorizePage;
 use Halogen\Http\Middleware\BindRelationManager;
+use Halogen\Http\Middleware\ConfirmBeforeFactorChange;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\HandlePanelRequests;
 use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
 use Halogen\Http\Middleware\PreventRequestForgery;
 use Halogen\Http\Middleware\RedirectMember;
+use Halogen\Http\Middleware\RequireSecondFactor;
+use Halogen\Http\Middleware\RequireSecondFactorSetUp;
 use Halogen\Http\Middleware\RequireVerifiedEmail;
 use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
@@ -88,6 +95,8 @@ final readonly class PanelRoutes
         SubstituteBindings::class,
     ];
 
+    private const string PASSKEY_ENDPOINTS = 'halogen.passkey-endpoints';
+
     public function __construct(private Router $router, private Container $container, private RelationManagers $managers) {}
 
     public function group(PanelDefinition $panel): void
@@ -105,6 +114,11 @@ final readonly class PanelRoutes
         // Its URL is the permission, which the browser's viewers send without the page's headers.
         $this->router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
 
+        if ($panel->accounts->hasPasskeyLogin && ! $this->router->has(self::PASSKEY_ENDPOINTS)) {
+            // A host has one, which its first panel with a passkey login answers.
+            $this->router->get('.well-known/passkey-endpoints', [PasskeyLoginController::class, 'endpoints'])->defaults('panel', $panel->id)->name(self::PASSKEY_ENDPOINTS)
+                ->middleware(ThrottleRequests::with(PasskeyLoginController::OPTIONS_PER_MINUTE, prefix: 'halogen.passkey-endpoints'));
+        }
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {
                 $router->withoutMiddleware(KeepPageOfEndedSession::class)->group(function (Router $router) use ($panel): void {
@@ -112,6 +126,13 @@ final readonly class PanelRoutes
                         $this->guests($router, $panel);
                     });
                     $router->post('logout', LogoutController::class)->name('logout');
+                    if ($panel->accounts->multiFactor !== null) {
+                        $router->prefix('multi-factor-authentication/challenge')->name('multi-factor-authentication.challenge')->controller(MultiFactorChallengeController::class)->group(function (Router $router): void {
+                            $router->get('', 'show');
+                            $router->post('', 'store')->name('.store');
+                            $router->post('codes', 'resend')->name('.codes');
+                        });
+                    }
                     if ($panel->tenant !== null) {
                         // The renderer logs out under the page's path. A user who left the tenant still may.
                         $router->post('{tenant}/logout', LogoutController::class)->name('tenant.logout');
@@ -136,6 +157,11 @@ final readonly class PanelRoutes
         if ($panel->accounts->login !== null) {
             $router->get('login', [LoginController::class, 'show'])->name('login');
             $router->post('login', [LoginController::class, 'store'])->name('login.store');
+            if ($panel->accounts->hasPasskeyLogin) {
+                $router->get('login/passkey', [PasskeyLoginController::class, 'create'])->name('login.passkey')
+                    ->middleware(ThrottleRequests::with(PasskeyLoginController::OPTIONS_PER_MINUTE, prefix: "halogen.{$panel->id}.passkey"));
+                $router->post('login/passkey', [PasskeyLoginController::class, 'store'])->name('login.passkey.store');
+            }
         }
         if ($panel->accounts->resetsPasswords()) {
             $router->get('forgot-password', [PasswordResetController::class, 'create'])->name('forgot-password');
@@ -151,8 +177,69 @@ final readonly class PanelRoutes
 
     private function members(Router $router, PanelDefinition $panel): void
     {
+        if ($panel->accounts->multiFactor === null) {
+            $this->confirmation($router);
+            $this->inside($router, $panel);
+
+            return;
+        }
+        $router->middleware(RequireSecondFactor::class)->group(function (Router $router) use ($panel): void {
+            $this->confirmation($router);
+            $router->post('confirm-password/codes', [ConfirmPasswordController::class, 'resend'])->name('confirm-password.codes');
+            $router->get('multi-factor-authentication/set-up', [MultiFactorAuthenticationController::class, 'show'])->name('multi-factor-authentication.set-up');
+            $this->factors($router, $panel);
+            if ($panel->tenant !== null) {
+                // The profile posts under its page's path, which is the tenant's.
+                $router->prefix('{tenant}')->name('tenant.')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->factors($router, $panel));
+            }
+            $router->middleware(RequireSecondFactorSetUp::class)->group(fn (Router $router) => $this->inside($router, $panel));
+        });
+    }
+
+    private function confirmation(Router $router): void
+    {
         $router->get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('confirm-password');
         $router->post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('confirm-password.store');
+    }
+
+    /** What changes a user's second factors, once they confirmed that it's them. */
+    private function factors(Router $router, PanelDefinition $panel): void
+    {
+        $settings = $panel->accounts->multiFactor;
+        $router->prefix('multi-factor-authentication')->name('multi-factor-authentication.')->middleware(ConfirmBeforeFactorChange::class)
+            ->controller(MultiFactorAuthenticationController::class)->group(function (Router $router) use ($settings): void {
+                if ($settings?->app !== null) {
+                    $router->get('app/create', 'createApp')->name('app.create');
+                    $router->post('app', 'storeApp')->name('app.store');
+                    $router->delete('app', 'destroyApp')->name('app.destroy');
+                    $router->post('app/recovery-codes', 'storeRecoveryCodes')->name('app.recovery-codes');
+                }
+                if ($settings?->email !== null) {
+                    $router->post('email/codes', 'sendEmailCode')->name('email.codes');
+                    $router->post('email', 'storeEmail')->name('email.store');
+                    $router->delete('email', 'destroyEmail')->name('email.destroy');
+                }
+                if ($settings?->hasPasskeys) {
+                    $router->get('passkeys/create', 'createPasskey')->name('passkeys.create');
+                    $router->post('passkeys', 'storePasskey')->name('passkeys.store');
+                    $router->delete('passkeys/{passkey}', 'destroyPasskey')->name('passkeys.destroy');
+                }
+            });
+        foreach ($this->actionsOf($panel) as $class => $resource) {
+            if (is_a($class, MultiFactorAuthenticationProvider::class, true)) {
+                $this->page($router, $class, $resource, $panel);
+            }
+        }
+    }
+
+    /** @return array<class-string, PageResource> */
+    private function actionsOf(PanelDefinition $panel): array
+    {
+        return array_filter(PanelResources::build($panel, $this->container), fn (Resource $resource): bool => $resource instanceof PageResource);
+    }
+
+    private function inside(Router $router, PanelDefinition $panel): void
+    {
         if ($panel->tenant === null) {
             $this->pages($router, $panel);
 
@@ -178,6 +265,9 @@ final readonly class PanelRoutes
             $router->get('/', DashboardController::class)->name('dashboard');
         }
         foreach ($resources as $class => $resource) {
+            if (is_a($class, MultiFactorAuthenticationProvider::class, true)) {
+                continue;
+            }
             $resource instanceof PageResource ? $this->page($router, $class, $resource, $panel) : $this->resource($router, $class, $resource);
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
@@ -257,7 +347,7 @@ final readonly class PanelRoutes
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [
-            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware($live),
+            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware([...$live, ...(is_a($class, MultiFactorAuthenticationProvider::class, true) ? [ConfirmBeforeFactorChange::class] : [])]),
             'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
         ];

@@ -115,7 +115,7 @@ final class PageResource extends Resource
     public static function ran(string $panel, Resource $resource, string $action): ResourceActionRan|PageActionRan
     {
         return $resource instanceof self
-            ? new PageActionRan($panel, $resource->page instanceof UserMenuPage ? null : $resource->page::class, $action, Auth::id())
+            ? new PageActionRan($panel, $resource->page instanceof PanelActionsPage ? null : $resource->page::class, $action, Auth::id())
             : new ResourceActionRan($panel, ManagedResource::classOf($resource), $action, Auth::id());
     }
 

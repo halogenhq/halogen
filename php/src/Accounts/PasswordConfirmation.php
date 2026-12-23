@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Accounts;
 
+use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Action\BoundAction;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
@@ -20,9 +21,11 @@ final readonly class PasswordConfirmation
 {
     private const string CONFIRMED = 'halogen.password_confirmed';
 
+    private const string LOGGED_IN = 'halogen.logged_in';
+
     private const string RETURN = 'halogen.password_confirmation_return';
 
-    public function __construct(private PanelDefinition $panel) {}
+    public function __construct(private PanelDefinition $panel, private SecondFactors $factors) {}
 
     public function url(): string
     {
@@ -31,7 +34,31 @@ final readonly class PasswordConfirmation
 
     public function isRecent(Request $request): bool
     {
-        $confirmed = $request->session()->get(self::CONFIRMED);
+        return $this->isWithinTimeout($request, self::CONFIRMED) || $this->hasNothingToShow() && $this->isWithinTimeout($request, self::LOGGED_IN);
+    }
+
+    /**
+     * Whether a user whom the panel sends to set up their first second factor may go on from their login alone. Anywhere else, a
+     * stolen session could turn a factor of its own on and confirm with that.
+     */
+    public function isRecentForSetUp(Request $request): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && ($this->isRecent($request) || $this->factors->awaitsSetUp($user) && $this->isWithinTimeout($request, self::LOGGED_IN));
+    }
+
+    /** A user with neither a password nor a second factor has only their login to show. */
+    private function hasNothingToShow(): bool
+    {
+        $user = Auth::user();
+
+        return $user !== null && (string) $user->getAuthPassword() === '' && ! $this->factors->isEnabled($user);
+    }
+
+    private function isWithinTimeout(Request $request, string $key): bool
+    {
+        $confirmed = $request->session()->get($key);
         if (! is_array($confirmed) || ($confirmed['user'] ?? null) !== $this->user() || ! is_int($confirmed['at'] ?? null)) {
             return false;
         }
@@ -43,6 +70,11 @@ final readonly class PasswordConfirmation
     public function confirm(Request $request): void
     {
         $request->session()->put(self::CONFIRMED, ['user' => $this->user(), 'at' => now()->getTimestamp()]);
+    }
+
+    public function recordLogin(Request $request): void
+    {
+        $request->session()->put(self::LOGGED_IN, ['user' => $this->user(), 'at' => now()->getTimestamp()]);
     }
 
     /**
@@ -65,10 +97,15 @@ final readonly class PasswordConfirmation
      */
     public function check(Request $request, array $resume = [], ?string $run = null): void
     {
-        if ($this->isRecent($request)) {
-            return;
+        if (! $this->isRecent($request)) {
+            throw $this->required($request, $resume, $run);
         }
-        throw new PasswordConfirmationRequired($this->page($request, $resume, $run), Catalog::current()->message('auth.password_confirmation.required'));
+    }
+
+    /** @param array<string, string> $resume */
+    public function required(Request $request, array $resume = [], ?string $run = null): PasswordConfirmationRequired
+    {
+        return new PasswordConfirmationRequired($this->page($request, $resume, $run), Catalog::current()->message('auth.password_confirmation.required'));
     }
 
     public function keep(Request $request, string $page): void

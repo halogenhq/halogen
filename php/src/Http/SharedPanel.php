@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Accounts\MultiFactor\SecondFactors;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
 use Halogen\I18n\Timezone;
@@ -62,6 +63,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private UserNotifications $notifications,
         private UserRuns $runs,
         private LivePages $live,
+        private SecondFactors $factors,
     ) {}
 
     public function auth(): Auth
@@ -81,7 +83,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $catalog = Catalog::current();
         $user = Guard::user();
-        $isMember = $user !== null && $this->isMember($user);
+        $isMember = $user !== null && $this->isMember($request, $user);
         $settings = $this->panel->notifications;
 
         $panel = new Panel(
@@ -123,7 +125,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     public function toInertiaProperties(RenderContext $context): array
     {
         $user = Guard::user();
-        $isMember = $user !== null && $this->isMember($user);
+        $isMember = $user !== null && $this->isMember($context->request, $user);
 
         return [
             'navigationBadges' => LivePages::live(Inertia::optional($this->navigationBadges(...)), $isMember ? $this->live->ofNavigation() : []),
@@ -178,12 +180,12 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     {
         $user = Guard::user();
 
-        return $user !== null && $this->isMember($user) ? $this->navigation->badges($user) : new Map;
+        return $user !== null && $this->isMember(request(), $user) ? $this->navigation->badges($user) : new Map;
     }
 
-    private function isMember(?Authenticatable $user): bool
+    private function isMember(Request $request, Authenticatable $user): bool
     {
-        return $this->access->admits($user) && ! $this->verification->holds($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
+        return $this->access->admits($user) && ! $this->verification->holds($user) && ! $this->factors->awaitsChallenge($request, $user) && ! $this->factors->awaitsSetUp($user) && ($this->panel->tenant === null || $this->tenant->get() !== null);
     }
 
     private static function kept(string $name, Closure $of): OnceProp

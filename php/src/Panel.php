@@ -7,6 +7,7 @@ namespace Halogen;
 use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\Accounts\Login;
+use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
@@ -99,7 +100,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure} */
+    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
@@ -218,6 +219,25 @@ final class Panel
     public function profile(string $page): self
     {
         $this->accounts['profile'] = $page;
+
+        return $this;
+    }
+
+    /** Asks for a second factor besides the password, which users add on their `profile()`. */
+    public function multiFactorAuthentication(MultiFactorAuthentication $factors): self
+    {
+        $this->accounts['multiFactor'] = $factors;
+
+        return $this;
+    }
+
+    /**
+     * Offers "Log in with a passkey" on the login page and in its field's autofill. A passkey that the user added on their
+     * profile logs them in without a password, past the second factor, since it proves the device and its fingerprint or PIN.
+     */
+    public function passkeyLogin(): self
+    {
+        $this->accounts['hasPasskeyLogin'] = true;
 
         return $this;
     }
@@ -551,6 +571,15 @@ final class Panel
         $accounts = new AccountSettings(...$this->accounts);
         if ($accounts->profile === null && ($accounts->deletesAccounts || $accounts->onDeletion !== null)) {
             throw new LogicException("The [{$this->id}] panel deletes accounts from its profile: name one with `profile()`.");
+        }
+        if ($accounts->profile === null && $accounts->multiFactor !== null) {
+            throw new LogicException("The [{$this->id}] panel's users manage their second factors on their profile: name one with `profile()`.");
+        }
+        if ($accounts->multiFactor?->order === []) {
+            throw new LogicException("The [{$this->id}] panel has multi-factor authentication without a factor: add `app()`, `email()`, `passkeys()` or a `provider()`.");
+        }
+        if ($accounts->hasPasskeyLogin && ($accounts->login === null || $accounts->multiFactor?->hasPasskeys !== true)) {
+            throw new LogicException("The [{$this->id}] panel's `passkeyLogin()` needs its login page and passkeys: add `multiFactorAuthentication(MultiFactorAuthentication::make()->passkeys())`.");
         }
         if ($accounts->onDeletion !== null && ! $accounts->deletesAccounts) {
             throw new LogicException("The [{$this->id}] panel has `onAccountDeletion()` and deletes no account: add `accountDeletion()` or `accountDeletionFor()`.");
