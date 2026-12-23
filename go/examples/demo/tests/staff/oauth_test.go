@@ -298,6 +298,48 @@ func TestAClientThatLinhKeepsInTheForgeStaysThereAsItRefreshesAndStepsUp(t *test
 	assertAnswers(narrower.AccessToken, "/anvil", http.StatusNotFound)
 }
 
+func TestAConsentThatLosesAScopeStopsTheTokensThatHoldIt(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	forge, anvil := publicationKey(t, client, "forge"), publicationKey(t, client, "anvil")
+
+	first := claude.exchange(claude.answer(claude.allowIn(claude.ask("read delete").AssertOK(), []string{forge}, "read", "delete")).Get("code")).
+		AssertOK().JSON[issued]()
+	assertAccepted(t, client, first.AccessToken, true)
+
+	// The answer for further titles leaves Delete, which its page doesn't show, out of the consent.
+	claude.answer(claude.allowIn(claude.ask("read write").AssertOK(), []string{forge, anvil}, "read", "write"))
+	assertAccepted(t, client, first.AccessToken, false)
+	claude.refresh(first.RefreshToken).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+}
+
+func TestARefreshTokenKeepsNoScopeThatTheConsentLacks(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	held := claude.tokens("read delete")
+
+	narrowed, err := ai.ParseGrant("read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Table("halogen_oauth_consents").WhereEq("user_id", claude.user.AuthIdentifier()).
+		Update(client.Context(), db.Values{"scopes": db.NewJSON(narrowed)}); err != nil {
+		t.Fatal(err)
+	}
+	claude.refresh(held.RefreshToken).AssertStatus(http.StatusBadRequest).AssertJSONPath("error", "invalid_grant")
+}
+
+func TestTheConsentPageNamesTheHostThatTheCodeGoesTo(t *testing.T) {
+	client := tests.New(t)
+	claude := connects(t, client, models.RoleAdmin)
+	registered := client.NewBrowser().PostJSON("/admin/oauth/register", map[string]any{
+		"client_name": "Claude", "redirect_uris": []string{"https://claude.ai/api/mcp/auth_callback", callback},
+	}).AssertStatus(http.StatusCreated)
+	claude.id = registered.JSON[map[string]any]()["client_id"].(string)
+
+	claude.ask("read").AssertOK().AssertProp("client.host", "127.0.0.1").AssertProp("redirectUri", callback)
+}
+
 func TestACodeForMoreTitlesThanTheConsentLeavesIsSpentForNothing(t *testing.T) {
 	client := tests.New(t)
 	claude := connects(t, client, models.RoleAdmin)

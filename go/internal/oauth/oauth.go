@@ -291,8 +291,8 @@ func (s *Server) Allow(ctx context.Context, user string, client *Client, server 
 	if err := s.store.saveConsent(ctx, user, client.ID, server, consent, nil); err != nil {
 		return nil, err
 	}
-	// The tokens that the client holds already reach the tenants that the user just took from it.
-	if !reachesNoFurther(earlier, consent) {
+	// The tokens that the client holds already reach the tenants or hold the scopes that the consent just lost.
+	if !earlier.IsWithin(consent) {
 		if err := s.store.revokeTokens(ctx, user, client.ID); err != nil {
 			return nil, err
 		}
@@ -348,7 +348,7 @@ func (s *Server) Exchange(ctx context.Context, client *Client, secret, redirectU
 		return nil, InvalidTarget("the resource is no server of the panel")
 	}
 
-	return s.issue(ctx, code.User, client, code.Grant, resource, server, true)
+	return s.issue(ctx, code.User, client, code.Grant, resource, server, true, ai.Grant.IsWithin)
 }
 
 // Refresh trades a refresh token for new tokens (RFC 6749, section 6), for
@@ -393,7 +393,7 @@ func (s *Server) Refresh(ctx context.Context, client *Client, secret string, sco
 		return nil, s.replayed(ctx, token)
 	}
 
-	return s.held(ctx, token.User, client, server, rotated, grant, tokens)
+	return s.held(ctx, token.User, client, server, rotated, grant, ai.Grant.IsWithin, tokens)
 }
 
 func (s *Server) replayed(ctx context.Context, token *Token) error {
@@ -445,27 +445,31 @@ func (s *Server) IssueFor(ctx context.Context, user string, client *Client, gran
 		grant = WhereAllowed(grant, earlier.Scopes.V)
 	}
 
-	return s.issue(ctx, user, client, grant, resource, resource, false)
+	// The provider may grant scopes that the user's own consent lacks.
+	return s.issue(ctx, user, client, grant, resource, resource, false, reachesNoFurther)
 }
 
+// Whether a token's grant may stand on consent.
+type fits func(grant, consent ai.Grant) bool
+
 // The token works at resource and stands on the consent to the server whose URL is server.
-func (s *Server) issue(ctx context.Context, user string, client *Client, grant ai.Grant, resource, server string, refresh bool) (*Tokens, error) {
+func (s *Server) issue(ctx context.Context, user string, client *Client, grant ai.Grant, resource, server string, refresh bool, fits fits) (*Tokens, error) {
 	row, tokens := mint(ctx, client, grant, resource, refresh)
 	id, err := s.store.createToken(ctx, user, row)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.held(ctx, user, client, server, id, row.grant, tokens)
+	return s.held(ctx, user, client, server, id, row.grant, fits, tokens)
 }
 
 // Stored already, so a revocation that came meanwhile either revoked the token or left it without a consent.
-func (s *Server) held(ctx context.Context, user string, client *Client, server, id string, grant ai.Grant, tokens *Tokens) (*Tokens, error) {
+func (s *Server) held(ctx context.Context, user string, client *Client, server, id string, grant ai.Grant, fits fits, tokens *Tokens) (*Tokens, error) {
 	consent, err := s.store.consent(ctx, user, client.ID, server)
 	if err != nil {
 		return nil, err
 	}
-	if consent != nil && reachesNoFurther(grant, consent.Scopes.V) {
+	if consent != nil && fits(grant, consent.Scopes.V) {
 		return tokens, nil
 	}
 	if _, err := s.store.revokeToken(ctx, id); err != nil {
