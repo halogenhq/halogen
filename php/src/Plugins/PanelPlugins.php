@@ -66,7 +66,7 @@ final class PanelPlugins
         if ($first !== $this->current) {
             $by = $this->current ?? $first;
             $other = $this->current === null || $first === null ? 'the panel' : "[{$first}]";
-            $this->problems[] = "plugins(): [{$by}] sets ".(str_ends_with($setting, ')') ? $setting : "{$setting}()").", which {$other} sets too. Keep one of them.";
+            $this->problems[] = "plugins(): [{$by}] sets ".self::written($setting).", which {$other} sets too. Keep one of them.";
         }
     }
 
@@ -74,8 +74,13 @@ final class PanelPlugins
     public function hostSets(string $setting): void
     {
         if ($this->current !== null) {
-            $this->problems[] = "plugins(): [{$this->current}] sets {$setting}(), which only the application may. Ask for it in the plugin's documentation.";
+            $this->problems[] = "plugins(): [{$this->current}] sets ".self::written($setting).', which only the application may. Ask for it in the plugin\'s documentation.';
         }
+    }
+
+    private static function written(string $setting): string
+    {
+        return str_ends_with($setting, ')') ? $setting : "{$setting}()";
     }
 
     /**

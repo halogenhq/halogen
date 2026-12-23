@@ -27,7 +27,7 @@ uses(PanelTestCase::class);
  */
 function bulkDelete(array $selection, string $query = ''): TestResponse
 {
-    return from('/admin/posts?page=1')->post("/admin/posts/bulk-actions/delete{$query}", [...$selection, 'input' => []], ['X-Inertia' => 'true']);
+    return from('/admin/posts?page=1')->json('POST', "/admin/posts/bulk-actions/delete{$query}", [...$selection, 'input' => []], ['Accept' => 'text/html', 'X-Inertia' => 'true']);
 }
 
 /** @return array<string, mixed> */

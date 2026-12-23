@@ -17,6 +17,8 @@ use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
 use Halogen\Plugins\PanelPlugins;
+use Halogen\Security\ContentSecurityPolicy;
+use Halogen\Security\SessionLock;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantSettings;
 use Halogen\Widgets\NoFilters;
@@ -91,6 +93,11 @@ final readonly class PanelDefinition
         public ?int $collaborationDrafts,
         public ?DiscussionSettings $discussions,
         public array $discussionMail,
+        public ContentSecurityPolicy $contentSecurityPolicy,
+        public ?SessionLock $sessionLock,
+        public bool $encryptsHistory,
+        public bool $allowsPublicFilesDisk,
+        public ?int $maxPendingUploadBytes,
     ) {}
 
     public function info(): PanelInfo

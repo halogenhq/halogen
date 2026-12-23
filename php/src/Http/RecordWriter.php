@@ -26,6 +26,7 @@ use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
@@ -95,7 +96,7 @@ final readonly class RecordWriter
             return [$record, [...$links, ...self::toldOf($resource, $lists)]];
         });
         if ($record->wasRecentlyCreated) {
-            event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+            Dispatch::event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
         }
 
         return $record;
@@ -187,7 +188,7 @@ final readonly class RecordWriter
         });
         [$record, $changes] = $saved;
         if ($changes !== []) {
-            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $record;
@@ -251,7 +252,7 @@ final readonly class RecordWriter
 
             return [$record, $changes];
         });
-        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
     }
@@ -288,7 +289,7 @@ final readonly class RecordWriter
             return [$record, $changes];
         });
         [$record, $changes] = $saved;
-        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
     }
@@ -401,7 +402,7 @@ final readonly class RecordWriter
             return [$record, $changes, $result];
         });
         if ($changes !== []) {
-            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $result;
@@ -433,7 +434,7 @@ final readonly class RecordWriter
                 ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused)
                 : $refused;
         }
-        event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
+        Dispatch::event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
 
         return $record;
     }
@@ -453,7 +454,7 @@ final readonly class RecordWriter
             $query = $resource->scopedQuery();
             $name = $query->getModel()->getRouteKeyName();
             abort_unless(array_all($keys, fn (string $key): bool => Conditions::takesKey($query->getModel(), $name, $key)), 404);
-            $found = $query->whereIn($query->qualifyColumn($name), $keys)->lockForUpdate()->get()->keyBy(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()));
+            $found = $query->whereIn($query->qualifyColumn($name), $keys)->orderBy($query->getModel()->getQualifiedKeyName())->lockForUpdate()->get()->keyBy(fn (Model $record): string => (string) RecordKey::of($record->getRouteKey()));
             abort_unless($found->count() === count($keys), 404);
             if ($resource->scopedQuery()->toBase()->getCountForPagination() !== count($keys)) {
                 return null;
@@ -479,7 +480,7 @@ final readonly class RecordWriter
             return $placed;
         });
         foreach ($placed ?? [] as [$record, $changes]) {
-            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $placed !== null;

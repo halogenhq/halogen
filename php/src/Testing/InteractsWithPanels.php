@@ -192,7 +192,7 @@ trait InteractsWithPanels
                 ...app(TransferProblems::class)->migrated($definition, $resources),
                 ...app(ActivityProblems::class)->declared($definition, $resources),
                 ...app(ActivityProblems::class)->migrated($definition),
-            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->look->colors()->registered(), $definition->accounts->impersonates ? $definition->userModel() : null);
+            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->allowsPublicFilesDisk, $definition->look->colors()->registered(), $definition->accounts->impersonates ? $definition->userModel() : null);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

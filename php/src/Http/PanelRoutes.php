@@ -23,6 +23,7 @@ use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\ClusterController;
 use Halogen\Http\Controllers\CollaborationController;
 use Halogen\Http\Controllers\ConfirmPasswordController;
+use Halogen\Http\Controllers\CspReportController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\DiscussionController;
@@ -76,6 +77,7 @@ use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\Http\Middleware\KeepPageOfEndedSession;
 use Halogen\Http\Middleware\PreventRequestForgery;
 use Halogen\Http\Middleware\RedirectMember;
+use Halogen\Http\Middleware\RefuseCutForm;
 use Halogen\Http\Middleware\RequireSecondFactor;
 use Halogen\Http\Middleware\RequireSecondFactorSetUp;
 use Halogen\Http\Middleware\RequireTenantSubscription;
@@ -123,6 +125,7 @@ final readonly class PanelRoutes
         KeepPageOfEndedSession::class,
         // Outside the checks after it, whose refusals it answers.
         HandlePanelRequests::class,
+        RefuseCutForm::class,
         PreventRequestForgery::class,
         SubstituteBindings::class,
     ];
@@ -151,6 +154,10 @@ final readonly class PanelRoutes
         // Each tenant's own host answers these too.
         $this->on($panel->tenancy->domain === null ? $panel->serving->domain : null, function (Router $router) use ($panel): void {
             $router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
+            if ($panel->contentSecurityPolicy->reportsToPanel()) {
+                $router->post("{$panel->path}/csp-reports", CspReportController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.csp-reports")
+                    ->middleware(ThrottleRequests::using(CspReportController::LIMITER));
+            }
             if ($panel->look->hasManifest) {
                 // A browser asks for it without the user's cookies.
                 $router->get("{$panel->path}/manifest.webmanifest", ManifestController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.manifest");
