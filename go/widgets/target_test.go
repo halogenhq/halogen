@@ -33,3 +33,20 @@ func TestAStatFillsABarTowardItsTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestAFigurePastWhatANumberHoldsInTheBrowserIsText(t *testing.T) {
+	for _, test := range []struct {
+		stat *Stat
+		want string
+	}{
+		{NewStat("Views", int64(9007199254740991)), "9007199254740991"},
+		{NewStat("Views", int64(9007199254740992)), `"9007199254740992"`},
+		{NewStat("Views", int64(-9007199254740991)), "-9007199254740991"},
+		{NewStat("Views", int64(-9007199254740992)), `"-9007199254740992"`},
+		{NewStat("Views", uint64(9007199254740992)), `"9007199254740992"`},
+	} {
+		if got := string(NewStatsOverview(test.stat).Schema(t.Context()).Stats[0].Value); got != test.want {
+			t.Errorf("the value is %s, want %s", got, test.want)
+		}
+	}
+}

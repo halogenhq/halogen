@@ -290,8 +290,8 @@ func (a *ForceDeleteBulkAction) bindAction(target bind.ActionTarget) (bind.Actio
 // policy's View and Create allow and whom its Replicate, if set, doesn't
 // refuse, then goes to the copy's edit page. The copy
 // starts from the record's values of the create's fields, without
-// passwords, leaves out ExcludedAttributes and takes what
-// MutateRecordDataFunc changes. The create's validation, hooks and
+// passwords and files, which stay the record's own, leaves out
+// ExcludedAttributes and takes what MutateRecordDataFunc changes. The create's validation, hooks and
 // RecordCreated follow, as for the create page's save, so an invalid copy,
 // such as one whose unique slug the record holds, is a 422 that writes
 // nothing. A has-many repeater's records stay the record's own, and a
@@ -300,7 +300,7 @@ func (a *ForceDeleteBulkAction) bindAction(target bind.ActionTarget) (bind.Actio
 // see or change its field:
 //
 //	action.NewReplicateAction().Label("Duplicate as next month's meetup").
-//		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Slides, &m.Photos} }).
+//		ExcludedAttributes(func(m *models.Meetup) []any { return []any{&m.Photos} }).
 //		MutateRecordDataFunc(func(data *form.FormData[models.Meetup], meetup *models.Meetup) {
 //			data.Set(&data.Record().StartsAt, meetup.StartsAt.AddDate(0, 1, 0))
 //		})

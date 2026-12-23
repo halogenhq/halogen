@@ -117,6 +117,34 @@ pub(super) fn attach(
     }
 }
 
+pub(super) fn detach(format: ContentFormat, rules: &Rules, value: &mut Value) {
+    match (format, value) {
+        (ContentFormat::Html, Value::String(html)) => {
+            let clean = html_builder(rules).clean(html).to_string();
+            *html = pieces(&clean)
+                .filter_map(|piece| match piece {
+                    Piece::Tag(tag) if is_tag(tag, "img") && tag.contains(" data-id=\"") => None,
+                    Piece::Tag(text) | Piece::Text(text) => Some(text),
+                })
+                .collect();
+        }
+        (ContentFormat::Html | ContentFormat::Markdown, _) => {}
+        (ContentFormat::Json, value) => detach_nodes(value, 0),
+    }
+}
+
+fn detach_nodes(node: &mut Value, depth: usize) {
+    if depth > MAX_DEPTH {
+        return;
+    }
+    if let Some(Value::Array(content)) = node.get_mut("content") {
+        content.retain(|child| child["type"] != "image" || !child["attrs"]["id"].is_string());
+        for child in content {
+            detach_nodes(child, depth + 1);
+        }
+    }
+}
+
 pub(super) static DEFAULT_RULES: LazyLock<Rules> = LazyLock::new(Rules::default);
 static HTML: LazyLock<Builder<'static>> = LazyLock::new(|| html_builder(&DEFAULT_RULES));
 

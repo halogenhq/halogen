@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Eloquent\Dialect;
 use Illuminate\Container\Attributes\Scoped;
 
 /**
@@ -42,6 +43,9 @@ final class EngineKeys
      */
     private function read(Closure $engine, string $search): array
     {
+        // An index holds letters with their marks in one character, which some keyboards and copied text don't.
+        $search = Dialect::composed($search);
+
         return $this->found[spl_object_id($engine).":{$search}"] ??= iterator_to_array($engine($search, self::LIMIT + 1), false);
     }
 }

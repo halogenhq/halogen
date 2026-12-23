@@ -4,7 +4,8 @@ name: php
 # jobs of the other rounds as skipped.
 #
 # - `lint` and `test`, the short round, from ci.yml, on the oldest PHP and the versions that composer.lock holds.
-# - `full`, what the full round adds, from full.yml: the oldest versions that composer.json allows, and the latest.
+# - `full`, what the full round adds, from full.yml: the other database engines, the oldest versions that composer.json
+#   allows, and the latest.
 
 on:
   workflow_call:
@@ -54,11 +55,44 @@ jobs:
         working-directory: php/examples/shop
 
   test:
+    name: test (${{ matrix.name }})
     if: inputs.round == 'test'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            connection: sqlite
+            database: ':memory:'
+          - name: PostgreSQL
+            connection: pgsql
+            postgres: ghcr.io/halogenhq/ci/postgres:19
+            user: postgres
+    # An empty image starts no service.
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: ${{ matrix.database || 'halogen' }}
+      DB_USERNAME: ${{ matrix.user }}
+      DB_PASSWORD: password
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,6 +109,95 @@ jobs:
       - name: Shop
         if: ${{ !cancelled() }}
         run: vendor/bin/pest
+        working-directory: php/examples/shop
+
+  # Each vendor's oldest and newest supported release (P45), but for what the test round runs on the same commit,
+  # PostgreSQL 19 and SQLite.
+  engines:
+    name: engines (${{ matrix.name }})
+    if: inputs.round == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PostgreSQL 15
+            connection: pgsql
+            postgres: ghcr.io/halogenhq/ci/postgres:15
+            user: postgres
+          - name: MySQL 8.4
+            connection: mysql
+            mysql: ghcr.io/halogenhq/ci/mysql:8.4
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            user: root
+          - name: MySQL 9.7
+            connection: mysql
+            mysql: ghcr.io/halogenhq/ci/mysql:9.7
+            health: mysqladmin ping -h 127.0.0.1 -ppassword
+            user: root
+          - name: MariaDB 10.11
+            connection: mariadb
+            mysql: ghcr.io/halogenhq/ci/mariadb:10.11
+            health: healthcheck.sh --connect --innodb_initialized
+            user: root
+          - name: MariaDB 12.3
+            connection: mariadb
+            mysql: ghcr.io/halogenhq/ci/mariadb:12.3
+            health: healthcheck.sh --connect --innodb_initialized
+            user: root
+    services:
+      postgres:
+        image: ${{ matrix.postgres || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      # MySQL or MariaDB, whose image reads the MYSQL_ variables too.
+      mysql:
+        image: ${{ matrix.mysql || '' }}
+        credentials:
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          MYSQL_ROOT_PASSWORD: password
+          MYSQL_DATABASE: halogen
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "${{ matrix.health }}" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: ${{ matrix.database || 'halogen' }}
+      DB_USERNAME: ${{ matrix.user }}
+      DB_PASSWORD: password
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: ${{ inputs.copies }}
+      - uses: ./.github/actions/setup-php
+      - run: vendor/bin/pest
+      - name: The Forge
+        if: ${{ !cancelled() }}
+        run: vendor/bin/pest
+        working-directory: php/examples/demo
+      # The test round runs Shop's whole suite, so each engine here takes its smoke cases.
+      - name: Shop
+        if: ${{ !cancelled() }}
+        run: vendor/bin/pest tests/ConformanceTest.php
         working-directory: php/examples/shop
 
   versions:

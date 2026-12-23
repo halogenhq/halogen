@@ -6,6 +6,7 @@ namespace Halogen\Tests;
 
 use Halogen\HalogenServiceProvider;
 use Halogen\Tests\Fixtures\Providers\AppServiceProvider;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\Fixtures\Workshop\WorkshopPanelProvider;
 use Inertia\ServiceProvider;
@@ -16,13 +17,7 @@ abstract class WorkshopTestCase extends PanelTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        RepairResource::$table = null;
-    }
-
-    protected function defineDatabaseMigrations(): void
-    {
-        parent::defineDatabaseMigrations();
-        $this->loadMigrationsFrom(dirname(__DIR__).'/database/migrations');
+        MechanicResource::$table = RepairResource::$table = null;
     }
 
     protected function getPackageProviders($app): array

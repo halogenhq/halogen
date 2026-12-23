@@ -43,6 +43,9 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\ThemeMode;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
+use Halogen\Security\ContentSecurityPolicy;
+use Halogen\Security\Directive;
+use Halogen\Security\SessionLock;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\NoFilters;
@@ -161,6 +164,16 @@ final class Panel
 
     private ?int $activityLogRetention = null;
 
+    private ContentSecurityPolicy $contentSecurityPolicy;
+
+    private ?SessionLock $sessionLock;
+
+    private bool $encryptsHistory = true;
+
+    private bool $allowsPublicFilesDisk = false;
+
+    private ?int $maxPendingUploadBytes = null;
+
     private function __construct(public readonly string $id)
     {
         $this->path = $id;
@@ -169,6 +182,8 @@ final class Panel
         $this->globalSearch = new GlobalSearchSettings;
         $this->plugins = new PanelPlugins;
         $this->look = new Look;
+        $this->contentSecurityPolicy = new ContentSecurityPolicy;
+        $this->sessionLock = new SessionLock;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -902,6 +917,27 @@ final class Panel
     }
 
     /**
+     * Lets the panel's files, and those of an export or an import, be on a public disk, where anyone with a file's URL
+     * reads it. Only for a disk whose URLs nobody can guess or list.
+     */
+    public function allowPublicFilesDisk(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->allowsPublicFilesDisk = true;
+
+        return $this;
+    }
+
+    /** How many bytes the uploads of one user may hold before a save takes them. Without it, a limit of 60 a minute and each field's `maxSize()` bound them. */
+    public function maxPendingUploadBytes(int $bytes): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->maxPendingUploadBytes = $bytes > 0 ? $bytes : throw new InvalidArgumentException('A user may upload a byte at least.');
+
+        return $this;
+    }
+
+    /**
      * How many days the file of a queued export, and that of an import's failed rows, can be downloaded. Seven, unless set.
      * `halogen:prune` deletes them after that.
      */
@@ -1226,6 +1262,87 @@ final class Panel
         return $this->activityLog === null ? null : new ActivityLogSettings($this->activityLog, $this->activityLogAbility, $this->activityLogRetention);
     }
 
+    /**
+     * Allows content from elsewhere on the panel's pages, after what the panel's own needs.
+     *
+     * @param  array<string>  $sources  Such as `https://cdn.example.com`.
+     */
+    public function contentSecurityPolicy(Directive $directive, array $sources): self
+    {
+        if ($directive === Directive::FrameAncestors) {
+            $this->plugins->hostSets('contentSecurityPolicy(Directive::FrameAncestors)');
+        }
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->allow($directive, $sources);
+
+        return $this;
+    }
+
+    /** Writes to the application's log what the browsers refuse, without the page's query. */
+    public function contentSecurityPolicyReportToPanel(): self
+    {
+        $this->plugins->sets('contentSecurityPolicyReportTo');
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportToPanel();
+
+        return $this;
+    }
+
+    /** Sends what the browsers refuse to a reporting service, in place of the panel's log. */
+    public function contentSecurityPolicyReportTo(string $url): self
+    {
+        $this->plugins->sets('contentSecurityPolicyReportTo');
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportTo($url);
+
+        return $this;
+    }
+
+    /** Has the browsers report what the policy would refuse, and refuse nothing. */
+    public function contentSecurityPolicyReportOnly(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->contentSecurityPolicy = $this->contentSecurityPolicy->reportOnly();
+
+        return $this;
+    }
+
+    /**
+     * How many seconds a write or a visit holds its session at most, while others of the session wait. Ten, unless set. The
+     * lock is in the session's `block_store`, or in the default cache store.
+     */
+    public function sessionLock(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->sessionLock = new SessionLock($seconds, ($this->sessionLock ?? new SessionLock)->wait);
+
+        return $this;
+    }
+
+    /** How many seconds a request waits for another of its session before a `423 Locked` answers it. Ten, unless set. */
+    public function sessionLockWait(int $seconds): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->sessionLock = new SessionLock(($this->sessionLock ?? new SessionLock)->seconds, $seconds);
+
+        return $this;
+    }
+
+    /** Lets the writes of one session overlap, so that the one that ends last undoes what another put in the session. */
+    public function withoutSessionLock(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->sessionLock = null;
+
+        return $this;
+    }
+
+    /** Leaves the pages in the browser's history as they are, where they can be read after a logout. */
+    public function withoutHistoryEncryption(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->encryptsHistory = false;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -1274,6 +1391,11 @@ final class Panel
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
             discussions: $this->discussions,
             discussionMail: $this->discussionMail,
+            contentSecurityPolicy: $this->contentSecurityPolicy,
+            sessionLock: $this->sessionLock,
+            encryptsHistory: $this->encryptsHistory,
+            allowsPublicFilesDisk: $this->allowsPublicFilesDisk,
+            maxPendingUploadBytes: $this->maxPendingUploadBytes,
         );
     }
 

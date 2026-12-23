@@ -32,7 +32,9 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Timebox;
@@ -90,6 +92,13 @@ describe('a login field', function () {
             postJson('/harbour/login', ['name' => 'ada', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'credentials']);
         }
         postJson('/harbour/login', ['name' => 'ADA', 'password' => 'wrong'])->assertJsonValidationErrors(['name' => 'Too many']);
+    });
+
+    it('is what the log names', function () {
+        $log = Log::spy();
+        post('/harbour/login', ['name' => 'ada', 'password' => 'wrong']);
+
+        $log->shouldHaveReceived('warning')->once()->with('Panel login failed', ['panel' => 'harbour', 'login' => 'ada', 'ip' => '127.0.0.1']);
     });
 
     it('leaves a password reset to the address', function () {
@@ -428,6 +437,21 @@ describe('an impersonation', function () {
         Event::assertDispatched(ImpersonationStopped::class, fn (ImpersonationStopped $event): bool => [$event->actor, $event->impersonated] === [$ada->id, $bob->id]);
         Event::assertNotDispatched(Login::class);
         expect(ActivityLogEntry::query()->where('event', 'logged_in')->exists())->toBeFalse();
+    });
+
+    it('is logged, and starts though a listener of it fails', function () {
+        Exceptions::fake();
+        $log = Log::spy();
+        $ada = captain();
+        $bob = Sailor::join('bob');
+        Event::listen(ImpersonationStarted::class, fn () => throw new RuntimeException('The mast is down.'));
+
+        actAs($bob)->assertRedirect('/harbour');
+        assertAuthenticatedAs($bob);
+        delete('/harbour/impersonation')->assertRedirect('/harbour');
+        Exceptions::assertReported(RuntimeException::class);
+        $log->shouldHaveReceived('warning')->once()->with('Panel impersonation started', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id, 'ip' => '127.0.0.1']);
+        $log->shouldHaveReceived('info')->once()->with('Panel impersonation stopped', ['panel' => 'harbour', 'actor' => $ada->id, 'impersonated' => $bob->id]);
     });
 
     it('is refused to whom may not, and on whom may not be acted as', function () {

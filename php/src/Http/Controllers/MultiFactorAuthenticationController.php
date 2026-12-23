@@ -22,6 +22,7 @@ use Halogen\PanelDefinition;
 use Halogen\Schema\AppAuthenticationSecret;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\JsonResponse;
@@ -190,7 +191,7 @@ final readonly class MultiFactorAuthenticationController
             // Who just turned it on has it at hand.
             $this->session->pass($request, $this->user());
         }
-        event(new SecondFactorChanged($this->panel->id, Auth::id(), $factor, $isEnabled, $request->ip()));
+        Dispatch::event(new SecondFactorChanged($this->panel->id, Auth::id(), $factor, $isEnabled, $request->ip()));
 
         return $this->told($message);
     }

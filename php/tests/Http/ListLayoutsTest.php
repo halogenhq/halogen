@@ -16,6 +16,7 @@ use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\patchJson;
@@ -156,6 +157,16 @@ describe('the order', function () {
         post('/workshop/repairs/reorderings', ['keys' => [(string) $a->id, (string) $c->id, (string) $b->id]])->assertRedirect()->assertSessionMissing('inertia.flash_data');
         expect(Repair::query()->orderBy('position')->pluck('id')->all())->toBe([$a->id, $c->id, $b->id])->and($b->refresh()->position)->toBe(3);
         Event::assertDispatchedTimes(RecordUpdated::class, 2);
+    });
+
+    it('keeps the new order though a listener of it fails', function () {
+        Exceptions::fake();
+        [$a, $b] = [repair(['position' => 1]), repair(['position' => 2])];
+        Event::listen(RecordUpdated::class, fn () => throw new RuntimeException('The shelf is full.'));
+
+        post('/workshop/repairs/reorderings', ['keys' => [(string) $b->id, (string) $a->id]])->assertRedirect()->assertSessionMissing('inertia.flash_data');
+        expect($b->refresh()->position)->toBe(1)->and($a->refresh()->position)->toBe(2);
+        Exceptions::assertReported(RuntimeException::class);
     });
 
     it('writes nothing for a list that changed, or for keys that it has no records of', function () {

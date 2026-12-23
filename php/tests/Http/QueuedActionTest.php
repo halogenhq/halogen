@@ -25,10 +25,13 @@ use Halogen\Tests\Fixtures\Depot\PackTogether;
 use Halogen\Tests\Fixtures\Depot\StockDashboard;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\MigratedTables;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -167,7 +170,10 @@ it('asks again for the user, the panel, the tenant and each record', function (C
     work();
     expect(sentOrders())->toBe(100)->and($title === null ? $editor->notifications()->count() : told($editor)['title'])->toBe($title ?? 0);
 })->with([
-    'the user' => [fn (Editor $editor) => $editor->delete(), null],
+    'the user' => [function (Editor $editor) {
+        $editor->publications()->detach();
+        $editor->delete();
+    }, null],
     'the panel' => [fn (Editor $editor) => $editor->forceFill(['role' => 'reader'])->save(), 'Pack: done for 100, skipped 50.'],
     'the tenant' => [fn (Editor $editor) => $editor->publications()->detach(), 'Pack: done for 100, skipped 50.'],
     'the list' => [fn (Editor $editor) => $editor->forceFill(['role' => 'guest'])->save(), 'Pack: done for 100, skipped 50.'],
@@ -324,6 +330,10 @@ it('tells the test kit what it queued', function () {
 });
 
 it('reads the records that the list shows, as an export does', function (Closure $narrowed, string $query) {
+    if ($query === 'search=bee' && in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+        MigratedTables::$paths = [];
+        Schema::table('orders', fn (Blueprint $table) => $table->fullText('reference'));
+    }
     ordersWith($narrowed);
     [$publication] = depot();
     foreach (['Ant', 'Bee', 'Cat', 'Bat'] as $at => $reference) {

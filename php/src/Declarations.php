@@ -189,10 +189,10 @@ final class Declarations
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null, ?string $impersonated = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null, ?string $impersonated = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors, $impersonated);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors, $impersonated);
     }
 
     /**
@@ -208,10 +208,10 @@ final class Declarations
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null, ?string $impersonated = null): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, bool $allowsPublicDisk = false, ?array $colors = null, ?string $impersonated = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors, $impersonated);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $allowsPublicDisk, $colors, $impersonated);
     }
 
     /**
@@ -220,7 +220,7 @@ final class Declarations
      * @param  list<string>  $problems
      * @param  list<string>|null  $colors
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, ?array $colors, ?string $impersonated): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, bool $allowsPublicDisk, ?array $colors, ?string $impersonated): void
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
@@ -250,7 +250,7 @@ final class Declarations
         array_map($this->page(...), $pages);
         array_map($this->accountPage(...), $accounts);
         if ($filesDisk !== null) {
-            $this->filesDisk($filesDisk);
+            $this->filesDisk($filesDisk, $allowsPublicDisk);
         }
         if ($modules !== null) {
             $this->unlistedComponents($modules);
@@ -582,7 +582,7 @@ final class Declarations
         return array_values(array_unique(array_diff_key($names, array_unique($names))));
     }
 
-    private function filesDisk(string $disk): void
+    private function filesDisk(string $disk, bool $allowsPublic): void
     {
         $storage = (new FileStorage)->onDisk($disk);
         if (! $this->hasUploads) {
@@ -590,7 +590,7 @@ final class Declarations
         }
         if ($storage->problem() !== null) {
             $this->problems[] = "The panel's filesDisk() [{$disk}], where an upload waits for its save, {$storage->problem()}";
-        } elseif ($storage->isPublic()) {
+        } elseif ($storage->isPublic() && ! $allowsPublic) {
             $this->problems[] = "The panel's uploads wait on [{$disk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
         }
     }

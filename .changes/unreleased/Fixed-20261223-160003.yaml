@@ -1,0 +1,3 @@
+kind: Fixed
+body: In Rust, sending a notification fails when an action runs at a URL that is neither relative nor over `http` or `https`, as in Go and PHP.
+time: 2026-12-23T16:00:03.000000+07:00

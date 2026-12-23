@@ -24,12 +24,6 @@ abstract class AcademyTestCase extends PanelTestCase
         CourseResource::$table = CourseResource::$lens = LessonResource::$table = CourseLessons::$table = null;
     }
 
-    protected function defineDatabaseMigrations(): void
-    {
-        parent::defineDatabaseMigrations();
-        $this->loadMigrationsFrom(dirname(__DIR__).'/database/migrations');
-    }
-
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);

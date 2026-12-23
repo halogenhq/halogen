@@ -222,13 +222,13 @@ it('attaches and detaches through the join table', function () {
 it('links the record that takes the place of a new one, once, and none of another tenant', function () {
     [$issue, $theirs, , $forge] = twoIssues();
     $series = series($issue, 'Alpha');
-    $rust = Tag::query()->create(['name' => 'rust', 'publication_id' => $forge->id]);
-    Tag::query()->create(['name' => 'zig', 'publication_id' => $theirs->publication_id]);
+    $rust = Tag::query()->create(['name' => 'rust-lang', 'publication_id' => $forge->id]);
+    Tag::query()->create(['name' => 'zig-lang', 'publication_id' => $theirs->publication_id]);
     Event::fake([RecordCreated::class]);
 
-    relate("series/{$series->id}/relations/tags", ['name' => 'Rust'])->assertRedirect('/newsroom/forge/issues');
-    relate("series/{$series->id}/relations/tags", ['name' => 'Rust'])->assertRedirect('/newsroom/forge/issues');
-    postJson("/newsroom/forge/series/{$series->id}/relations/tags", ['name' => 'Zig'])->assertForbidden();
+    relate("series/{$series->id}/relations/tags", ['name' => 'Rust Lang'])->assertRedirect('/newsroom/forge/issues');
+    relate("series/{$series->id}/relations/tags", ['name' => 'Rust Lang'])->assertRedirect('/newsroom/forge/issues');
+    postJson("/newsroom/forge/series/{$series->id}/relations/tags", ['name' => 'Zig Lang'])->assertForbidden();
 
     expect(DB::table('series_tag')->pluck('tag_id')->all())->toBe([$rust->id])->and(Tag::query()->count())->toBe(2);
     Event::assertNotDispatched(RecordCreated::class);
