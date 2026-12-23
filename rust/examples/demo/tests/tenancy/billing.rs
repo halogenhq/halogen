@@ -7,7 +7,7 @@ use app::policies::AdminPolicy;
 use halogen::action::Actions;
 use halogen::form::{Form, Repeater, Select, TextInput};
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{SelectColumn, SelectFilter, Table, TextColumn, TextInputColumn};
+use halogen::table::{Board, SelectColumn, SelectFilter, Table, TextColumn, TextInputColumn};
 use halogen::{Action, ActionDefinition, ActionResult, BillingProvider, Input, Panel, PanelId};
 use halogen_react::React;
 use laravel::auth::Access;
@@ -86,6 +86,7 @@ impl halogen::ResourceHooks for ArticleResource {
                 SelectFilter::relationship(Post::category, Category::name).searchable(),
                 SelectFilter::relationship(Post::subcategory, Category::name),
             ))
+            .board(Board::relationship(Post::category_id, Category::name))
     }
 }
 
@@ -207,8 +208,12 @@ async fn what_needs_the_subscription_is_no_option_without_it(app: Application) -
         }
         let refused: Vec<_> = answers.iter().filter(|(_, answered)| *answered != status).collect();
         assert!(refused.is_empty(), "not {status}: {refused:?}");
-        // The options that come with a table are left out of it.
-        for path in [articles.clone(), format!("{writer}/edit?relation=posts")] {
+        // A table leaves out the options that come with its filters, and its board's columns.
+        for path in [
+            articles.clone(),
+            format!("{articles}?layout=board"),
+            format!("{writer}/edit?relation=posts"),
+        ] {
             let page = app.get(&path).acting_as(&admin).await;
             page.assert_ok();
             assert_eq!(page.text().contains("Soldering"), status == 200, "{path}");
