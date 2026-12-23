@@ -325,10 +325,13 @@ impl<U: Authenticatable> Oauth<U> {
         };
         let (row, response) = mint(client, grant, resource, true).map_err(server_error)?;
         let token = self.store.create_token(user, row).await.map_err(server_error)?;
-        self.held(user, client, resource, &token, response).await
+        // The provider may grant scopes that the user's own consent lacks.
+        self.held(user, client, resource, &token, response, Grant::reaches_no_further)
+            .await
     }
 
-    // A token stands on the consent to its server, `server`'s URL, whichever of the server's URLs the token works at.
+    // A token stands on the consent to its server, `server`'s URL, whichever of the server's URLs the token works at, as
+    // long as its grant `fits` the consent's.
     async fn held(
         &self,
         user: &U,
@@ -336,13 +339,14 @@ impl<U: Authenticatable> Oauth<U> {
         server: &str,
         token: &OauthToken,
         response: TokenResponse,
+        fits: fn(&Grant, &Grant) -> bool,
     ) -> Result<TokenResponse, OauthError> {
         let consent = self
             .store
             .consent(user, &client.id, server)
             .await
             .map_err(server_error)?;
-        if consent.is_some_and(|consent| token.grant.reaches_no_further(&consent.grant)) {
+        if consent.is_some_and(|consent| fits(&token.grant, &consent.grant)) {
             return Ok(response);
         }
         self.store.revoke_token(&token.id).await.map_err(server_error)?;
@@ -451,9 +455,9 @@ impl<U: Authenticatable> Oauth<U> {
                 if consent == earlier {
                     return Ok(());
                 }
-                let is_limited_further = !earlier.reaches_no_further(&consent);
+                let is_limited_further = !earlier.is_within(&consent);
                 self.store.save_consent(user, &client.id, own(consent)).await?;
-                // The tokens that the client holds already reach the tenants that the user just took from it.
+                // The tokens that the client holds already reach the tenants or hold the scopes that the consent just lost.
                 if is_limited_further {
                     self.store.revoke_tokens(user, &client.id).await?;
                 }
@@ -534,7 +538,8 @@ impl<U: Authenticatable> Oauth<U> {
         let server = consent_of(servers, resource)?;
         let (row, response) = mint(client, row.grant, resource, false).map_err(server_error)?;
         let token = self.store.create_token(&user, row).await.map_err(server_error)?;
-        self.held(&user, client, server, &token, response).await
+        self.held(&user, client, server, &token, response, Grant::is_within)
+            .await
     }
 
     // RFC 6749, section 6. A refresh token used again revokes every token of the client for its user, as OAuth 2.1 asks
@@ -599,7 +604,8 @@ impl<U: Authenticatable> Oauth<U> {
                 .map_err(server_error)?;
             return Err(OauthError::invalid_grant("the refresh token was used already"));
         };
-        self.held(&user, client, server, &rotated, response).await
+        self.held(&user, client, server, &rotated, response, Grant::is_within)
+            .await
     }
 
     // RFC 7009 has the endpoint answer `200` for an unknown token or another client's.
@@ -678,7 +684,8 @@ const MAX_REDIRECT_URIS: usize = 10;
 
 pub(crate) fn is_redirect_uri(uri: &str) -> bool {
     let host = host_of(uri);
-    !uri.contains('#')
+    // A browser reads a backslash as a slash, and so another host than `host_of` does.
+    !uri.contains(['#', '\\'])
         && !uri.chars().any(char::is_whitespace)
         && !host.is_empty()
         && match uri.split_once("://").map(|(scheme, _)| scheme) {
@@ -742,6 +749,7 @@ mod tests {
         assert!(!is_redirect_uri("javascript:alert(1)"));
         assert!(!is_redirect_uri("javascript://claude.ai/%0Aalert(1)"));
         assert!(!is_redirect_uri("/relative"));
+        assert!(!is_redirect_uri("https://evil.test\\@claude.ai/callback"));
         assert!(!has_redirect_uris(&[]));
         assert!(!has_redirect_uris(&vec!["https://claude.ai/callback".to_owned(); 11]));
     }
