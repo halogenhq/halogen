@@ -17,6 +17,7 @@ use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeIdentityProvider, McpResponse, assert_security_event};
 use laravel::event;
+use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::http::client;
 use laravel::testing::prelude::*;
 
@@ -30,13 +31,15 @@ const CLAUDE: &str = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 
 /// The application with enterprise-managed authorization on, trusting the fixture identity provider.
 fn with_identity_provider() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("HALOGEN_MCP_IDP_ISSUER", ISSUER),
-            ("HALOGEN_MCP_IDP_JWKS_URI", JWKS_URI),
-            ("HALOGEN_MCP_IDP_ALGORITHMS", "ES256"),
-        ])
-        .create()
+    trusting(app::testing::configure()).create()
+}
+
+fn trusting(builder: ApplicationBuilder) -> ApplicationBuilder {
+    builder.with_envs([
+        ("HALOGEN_MCP_IDP_ISSUER", ISSUER),
+        ("HALOGEN_MCP_IDP_JWKS_URI", JWKS_URI),
+        ("HALOGEN_MCP_IDP_ALGORITHMS", "ES256"),
+    ])
 }
 
 /// The newsroom's identity provider, which signs ID-JAGs with a key it generated.
@@ -274,6 +277,33 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     Ok(())
 }
 
+#[laravel::test(app = with_identity_provider)]
+async fn a_narrower_grant_of_the_provider_s_stops_the_tokens_that_hold_more(app: Application) -> laravel::Result<()> {
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let bearer = async |jti: &str, scope: &str| {
+        let issued = app
+            .post("/admin/oauth/token")
+            .form(json!({
+                "grant_type": JWT_BEARER,
+                "client_id": CLAUDE,
+                "assertion": id_jag(&idp, jti, "00u-minh", &minh.email, scope),
+            }))
+            .await;
+        issued.assert_ok();
+        issued.json()["access_token"].as_str().unwrap().to_owned()
+    };
+    let wide = bearer("1", "read write:posts").await;
+    call(&app, &minh, &wide).await.assert_ok();
+
+    let narrow = bearer("2", "read").await;
+    call(&app, &minh, &wide).await.assert_status(401);
+    bearer("3", "read write:posts").await;
+    call(&app, &minh, &narrow).await.assert_ok();
+    Ok(())
+}
+
 /// The application also answers on the subdomains of `APP_URL`'s host, where another server may be a client of the same
 /// identity provider.
 #[laravel::test(app = with_identity_provider)]
@@ -333,6 +363,96 @@ async fn an_assertion_is_for_the_panel_at_the_application_s_url_whatever_the_req
         json!(["authorization_code", "refresh_token", JWT_BEARER])
     );
     assert_eq!(grants(&other).await, json!(["authorization_code", "refresh_token"]));
+    Ok(())
+}
+
+fn at_a_url_with_a_path() -> Application {
+    trusting(app::testing::configure().with_envs([("APP_URL", "HTTP://LocalHost:80/shop")])).create()
+}
+
+#[laravel::test(app = at_a_url_with_a_path)]
+async fn an_assertion_is_for_the_origin_of_the_application_s_url_however_it_is_written(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    app.get("http://localhost/.well-known/oauth-authorization-server/admin")
+        .await
+        .assert_json_path("issuer", AUTHORIZATION_SERVER)
+        .assert_json_path(
+            "grant_types_supported",
+            json!(["authorization_code", "refresh_token", JWT_BEARER]),
+        );
+    let issued = app
+        .post("http://localhost/admin/oauth/token")
+        .form(json!({
+            "grant_type": JWT_BEARER,
+            "client_id": CLAUDE,
+            "assertion": id_jag(&idp, "1", "00u-minh", &minh.email, "read"),
+        }))
+        .await;
+    issued.assert_ok();
+    let access_token = issued.json()["access_token"].as_str().unwrap().to_owned();
+    // The panel isn't under the URL's path, where the test client would send the call.
+    app.post("http://localhost/admin/forge/mcp")
+        .token(&access_token)
+        .json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list",
+            "params": { "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            } },
+        }))
+        .header("accept", "application/json, text/event-stream")
+        .header("mcp-protocol-version", "2026-07-28")
+        .header("mcp-method", "tools/list")
+        .await
+        .assert_ok();
+    Ok(())
+}
+
+fn on_a_domain() -> Application {
+    trusting(app::testing::configure().with_envs([("APP_URL", "https://Example.com:8443/shop")]))
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(admin::panel().domain("desk.example.com"));
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = on_a_domain)]
+async fn an_assertion_for_a_panel_on_its_domain_takes_its_scheme_and_port_from_the_application_s_url(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let now = laravel::now().timestamp().as_second();
+    for (origin, accepted) in [
+        ("http://desk.example.com", false),
+        ("https://desk.example.com", false),
+        ("https://desk.example.com:8443", true),
+    ] {
+        let assertion = idp.id_jag(json!({
+            "jti": origin,
+            "sub": "00u-minh",
+            "email": minh.email,
+            "email_verified": true,
+            "aud": format!("{origin}/admin"),
+            "client_id": CLAUDE,
+            "exp": now + 300,
+            "iat": now,
+            "scope": "read",
+        }));
+        app.post("http://desk.example.com/admin/oauth/token")
+            .form(json!({ "grant_type": JWT_BEARER, "client_id": CLAUDE, "assertion": assertion }))
+            .await
+            .assert_status(if accepted { 200 } else { 400 });
+    }
     Ok(())
 }
 

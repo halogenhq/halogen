@@ -395,23 +395,16 @@ impl<U: PanelUser> AnyPanel<U> {
                 Ok(root) => format!("{}{path}", root.trim_end_matches('/')),
                 Err(_) => laravel::url::to(&format!("{}{path}", self.url_prefix())),
             },
-            (None, Some(_)) => self.app_url(path),
+            (None, Some(_)) => self.canonical_url(path),
             (None, None) => laravel::url::to(&format!("{}{path}", self.url_prefix())),
         }
     }
 
-    // `root_url`, whichever host the request names: on the panel's domain, or else `APP_URL`'s. What an identity provider
+    // At `APP_URL`'s origin whatever the request names, on the panel's domain if it has one. What an identity provider
     // signs for the panel names it, and the application may answer on the host of another of the provider's servers.
     pub(crate) fn canonical_url(&self, path: &str) -> String {
-        match &self.domain {
-            Some(_) => self.root_url(path),
-            None => self.app_url(path),
-        }
-    }
-
-    fn app_url(&self, path: &str) -> String {
-        let root = &laravel::config().app.url;
-        format!("{}{}{path}", root.trim_end_matches('/'), self.url_prefix())
+        let origin = crate::url::app_origin(self.domain.as_deref());
+        format!("{origin}{}{path}", self.url_prefix())
     }
 
     pub(crate) fn is_outside_tenant(&self) -> bool {
