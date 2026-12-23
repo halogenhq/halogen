@@ -7,17 +7,22 @@ namespace Halogen\Table;
 use BackedEnum;
 use Closure;
 use DateTimeInterface;
+use Halogen\Action\Action;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Form\Markdown;
+use Halogen\RichContent\ContentHtml;
+use Halogen\RichContent\RichContentRenderer;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\TextColumn as Schema;
 use Halogen\Support\FormatsText;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -27,7 +32,7 @@ use function Illuminate\Support\enum_value;
 
 final class TextColumn extends Column
 {
-    use DescribesCells, FormatsText, NamesColumns;
+    use DescribesCells, FormatsText, NamesColumns, StatesCells;
 
     private bool $wraps = false;
 
@@ -39,12 +44,24 @@ final class TextColumn extends Column
     private mixed $default = null;
 
     /** @internal */
-    public private(set) ?Closure $url = null;
-
-    /** @internal */
     public private(set) bool $linksToRelated = false;
 
-    private bool $opensInNewTab = false;
+    /** @internal */
+    public private(set) bool $isLazy = false;
+
+    /** @internal */
+    public private(set) ?Closure $load = null;
+
+    private bool $isHtml = false;
+
+    private bool $isMarkdown = false;
+
+    /** @var class-string<Action<*, *>>|null */
+    private ?string $action = null;
+
+    private ?string $actionName = null;
+
+    private bool $isWithoutClick = false;
 
     /**
      * Shows a boolean as Yes or No. Call `list()` or `bulleted()` on a column of a list.
@@ -72,6 +89,30 @@ final class TextColumn extends Column
     public static function computed(string $name, Closure $state): self
     {
         return new self(new Computed($name, $state));
+    }
+
+    /**
+     * Shows what one call loads for all the records of a page, by their keys, as from another service. It loads after the
+     * page, as `lazy()` has it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(EloquentCollection<int, TModel>): iterable<array-key, mixed>  $load
+     */
+    public static function loaded(string $name, Closure $load): self
+    {
+        $column = self::computed($name, fn (): null => null)->lazy();
+        $column->load = $load;
+
+        return $column;
+    }
+
+    /** Loads the values after the page shows, where the closure of a computed column is slow. */
+    public function lazy(): self
+    {
+        $this->isLazy = true;
+
+        return $this;
     }
 
     /**
@@ -103,33 +144,100 @@ final class TextColumn extends Column
         return $this;
     }
 
-    /**
-     * Links each cell to the URL, unless it is null or its scheme is none of http, https, mailto and tel.
-     *
-     * @template TModel of Model
-     *
-     * @param  Closure(TModel): (string|null)  $url
-     */
-    public function urlUsing(Closure $url): self
-    {
-        $this->url = $url;
-        $this->linksToRelated = false;
-
-        return $this;
-    }
-
     /** Links each cell to its related record's page in the panel, where the user may open it. */
     public function urlToRelated(): self
     {
-        $this->url = null;
         $this->linksToRelated = true;
 
         return $this;
     }
 
-    public function openUrlInNewTab(): self
+    /** Shows what a rich editor wrote, once the server has sanitized it. It leaves out the images that the editor attached. */
+    public function html(): self
     {
-        $this->opensInNewTab = true;
+        $this->isHtml = true;
+
+        return $this;
+    }
+
+    /** Shows Markdown as HTML, once the server has sanitized it. */
+    public function markdown(): self
+    {
+        $this->isMarkdown = true;
+
+        return $this;
+    }
+
+    /**
+     * Runs one of the list's `recordActions()` on a click on the cell, where the record offers it.
+     *
+     * @param  class-string<Action<*, *>>  $action
+     */
+    public function action(string $action): self
+    {
+        $this->action = $action;
+
+        return $this;
+    }
+
+    /** Leaves a click on the cell without what a click on its row does. */
+    public function withoutClick(): self
+    {
+        $this->isWithoutClick = true;
+
+        return $this;
+    }
+
+    /** @internal */
+    public function rendersHtml(): bool
+    {
+        return $this->isHtml || $this->isMarkdown;
+    }
+
+    /** @internal The value as sanitized HTML, or null for a blank one. */
+    public function render(mixed $value): ?string
+    {
+        $html = match (true) {
+            $this->isMarkdown => is_string($value) ? Markdown::make($value)->toHtml() : '',
+            is_string($value), is_array($value) => RichContentRenderer::make()->render($value, fn (): null => null),
+            default => '',
+        };
+
+        return ContentHtml::isBlank($html) ? null : $html;
+    }
+
+    /**
+     * @internal
+     *
+     * @return class-string<Action<*, *>>|null
+     */
+    public function clickAction(): ?string
+    {
+        return $this->action;
+    }
+
+    /** @internal On a page that asks for no values once it shows. */
+    public function withRows(): self
+    {
+        $column = clone $this;
+        $column->isLazy = false;
+
+        return $column;
+    }
+
+    /** @internal With the name that the list's row actions give the action, or null where none of them is it. */
+    public function running(?string $name): self
+    {
+        $column = clone $this;
+        $column->actionName = $name;
+
+        return $column;
+    }
+
+    /** Foots the column with what its values come to, over the page, over every record that the list keeps and over each group. */
+    public function summarize(Summarizer ...$summarizers): self
+    {
+        array_push($this->summarizers, ...array_values($summarizers));
 
         return $this;
     }
@@ -166,6 +274,9 @@ final class TextColumn extends Column
         if ($this->column instanceof Aggregate) {
             return [ValueKind::Number];
         }
+        if ($this->rendersHtml()) {
+            return $this->isMarkdown ? [ValueKind::Text] : [ValueKind::Text, ValueKind::Json];
+        }
 
         return ($this->isList || $this->isBulleted || $this->listLimit !== null) && $this->column instanceof ModelColumn ? [ValueKind::Json]
             : ($this->showsMoment() ? [ValueKind::Date] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date]);
@@ -178,6 +289,11 @@ final class TextColumn extends Column
             ...$this->formatProblems(),
             ...array_keys(array_filter([
                 'is translatable(), which only a column of the record itself is.' => $this->isTranslatable && ! $this->column instanceof ModelColumn,
+                'counts icons(), which only an IconColumn draws.' => array_any($this->summarizers, fn (Summarizer $one): bool => $one instanceof Count && $one->countsIcons),
+                'shows its text as html() and as markdown(): keep one of the two.' => $this->isHtml && $this->isMarkdown,
+                'loads its values after the page, which only a computed column does.' => $this->isLazy && ! $this->column instanceof Computed,
+                'has urlUsing() and urlToRelated(): keep one of the two.' => $this->url !== null && $this->linksToRelated,
+                'has an action() and withoutClick(): keep one of the two.' => $this->action !== null && $this->isWithoutClick,
                 'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null && ! $this->linksToRelated,
                 'has urlToRelated(), which only a column of a relation to one record takes.' => $this->linksToRelated && ! ($this->column instanceof RelatedColumn && array_any([BelongsTo::class, HasOne::class], fn (string $kind): bool => is_a($this->column->relationType() ?? '', $kind, true))),
             ])),
@@ -191,12 +307,16 @@ final class TextColumn extends Column
 
         return new Schema(
             $this->base($card),
-            $this->toFormat($this->column, $this->wraps || $this->lineClamp !== null ? true : Absent::Property),
+            $this->toFormat($this->column, $this->wraps || $this->lineClamp !== null ? true : Absent::Property, $this->rendersHtml()),
+            action: $this->actionName ?? Absent::Property,
             default: $this->default ?? Absent::Property,
             description: $this->description?->name() ?? Absent::Property,
+            lazy: $this->isLazy ?: Absent::Property,
             openUrlInNewTab: $this->opensInNewTab ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
+            summarizers: $this->summaries(),
             tooltip: $this->tooltip ?? Absent::Property,
+            withoutClick: $this->isWithoutClick ?: Absent::Property,
         );
     }
 }

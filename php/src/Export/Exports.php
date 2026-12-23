@@ -10,6 +10,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Http\Catalog;
+use Halogen\Http\LazyValues;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListRecords;
 use Halogen\Http\ListTable;
@@ -21,6 +22,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\TextColumn;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +36,7 @@ final readonly class Exports
     // Of records that a query reads at once.
     private const int CHUNK = 500;
 
-    public function __construct(private ListTables $tables, private ResourceAccess $access, private RecordValues $values) {}
+    public function __construct(private ListTables $tables, private ResourceAccess $access, private RecordValues $values, private LazyValues $lazy) {}
 
     /** @throws ValidationException */
     public static function format(Exporter $exporter, Selection $asked): Format
@@ -100,6 +102,7 @@ final readonly class Exports
         /** @var array<string, ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed> $sources */
         $sources = array_filter($sources);
         ListRecords::load($resource, $matching, $sources);
+        $loaded = array_filter(array_combine($sheet->names(), array_map(fn (SheetColumn $column): ?TextColumn => $column->loaded(), $sheet->columns)));
         $options = TransferOptions::input($exporter->options, $asked->options);
         $translations = Translations::current();
         $text = new CellText($timezone, $options);
@@ -108,13 +111,15 @@ final readonly class Exports
             if ($resource instanceof ManagedResource) {
                 $resource->loadJoinRows(array_values($records->all()));
             }
-            $byKey = $records->keyBy(fn (Model $record): string => self::key($record->getKey()));
+            $keyed = array_map(fn (Model $record): string => self::key($record->getKey()), array_values($records->all()));
+            $byKey = array_combine($keyed, $records->all());
+            $batched = array_map(fn (TextColumn $column): array => array_combine($keyed, $this->lazy->loaded($column, array_values($records->all()))), $loaded);
             foreach ($chunk as $key) {
-                $record = $byKey->get(self::key($key));
+                $record = $byKey[self::key($key)] ?? null;
                 if ($record === null) {
                     continue;
                 }
-                $values = $this->values->read($record, $sources);
+                $values = [...$this->values->read($record, $sources), ...array_map(fn (array $ofRecords): mixed => $ofRecords[self::key($key)] ?? null, $batched)];
                 yield array_map(fn (SheetColumn $column): Cell => match (true) {
                     $column->shown !== null && ! $this->shows($resource, $column->shown, $record) => new Cell(''),
                     $column->translated() !== null => $text->of($column, $translations->in($record, $column->translated(), (string) $column->locale)),

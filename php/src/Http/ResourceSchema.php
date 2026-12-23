@@ -23,6 +23,7 @@ use Halogen\Schema\ActionItem;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
+use Halogen\Schema\EntryStates;
 use Halogen\Schema\Exporter;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
@@ -31,13 +32,19 @@ use Halogen\Schema\Infolist;
 use Halogen\Schema\Live;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
+use Halogen\Schema\RecordClick;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
+use Halogen\Schema\TableGroup;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\FiltersFormPart;
+use Halogen\Table\Group;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Pagination;
 use Halogen\Table\Tab;
 use Halogen\Table\TextColumn;
 
@@ -51,7 +58,7 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
-    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private TransferSchema $transfers, private PanelDefinition $panel, private LivePages $live) {}
+    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private ResourceAccess $access, private TransferSchema $transfers, private PanelDefinition $panel, private LivePages $live) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -72,7 +79,33 @@ final readonly class ResourceSchema
             array_filter($this->actions->ofHeader($resource, Page::Index)->all(), fn (BoundAction $action): bool => $action->handler !== null && in_array($action->handler::class, $offered, true)),
         ));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, isPage: ! $resource instanceof ManagedResource, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource)), $viewed, $breadcrumbs);
+        $infolist = $viewed->infolist ?? $resource->resolveInfolist()?->toSchema($this->access->form($resource, [], null)) ?? Absent::Property;
+        $table = $table->withColumns($this->running($table->columns, $this->actions->ofRows($resource)));
+
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, isPage: ! $resource instanceof ManagedResource, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource), expansion: $this->expansion($resource, $table)), $infolist, $viewed?->states, $breadcrumbs);
+    }
+
+    /**
+     * What a row of the resource's own list opens on. A relation manager's and a widget's rows have no URL that answers one.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     */
+    private function expansion(Resource $resource, ListTable $table): ?Infolist
+    {
+        return $resource instanceof ManagedResource ? null : $table->declared->expansion?->toSchema($this->access->form($resource, [], null));
+    }
+
+    /**
+     * The columns whose cells run an action, each with the name that the rows give it.
+     *
+     * @param  list<Column>  $columns
+     * @return list<Column>
+     */
+    private function running(array $columns, BoundActions $rows): array
+    {
+        return array_map(fn (Column $column): Column => $column instanceof TextColumn && $column->clickAction() !== null
+            ? $column->running(array_find($rows->all(), fn (BoundAction $action): bool => $action->handler !== null && $column->clickAction() === $action->handler::class)?->name)
+            : $column, $columns);
     }
 
     /**
@@ -82,7 +115,7 @@ final readonly class ResourceSchema
      */
     public function choosing(Resource $resource, ListTable $table): Schema
     {
-        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table->asRows(), $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
     }
 
     /**
@@ -92,18 +125,17 @@ final readonly class ResourceSchema
      */
     public function inWidget(Resource $resource, ListTable $table, BoundActions $rows): Schema
     {
-        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table->asRows(), $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
     }
 
     /**
      * @param  Resource<*>  $resource
      * @param  list<Breadcrumb>  $breadcrumbs
      */
-    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
+    private function schema(Resource $resource, Form $form, Table $table, Infolist|Absent $infolist = Absent::Property, ?EntryStates $states = null, array $breadcrumbs = []): Schema
     {
         $model = new ($resource->model());
-        $infolist = $viewed->infolist ?? Absent::Property;
-        $drawn = $viewed?->states->iconNodes;
+        $drawn = $states?->iconNodes;
         $icons = [...IconDrawings::in($form, $table, $infolist)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return new Schema(
@@ -130,12 +162,16 @@ final readonly class ResourceSchema
      * @param  list<ActionItem>  $headerActions
      * @param  list<string>  $emptyStateActions
      */
-    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, bool $isPage = false, Exporter|Absent $exporter = Absent::Property, Importer|Absent $importer = Absent::Property): Table
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, bool $isPage = false, Exporter|Absent $exporter = Absent::Property, Importer|Absent $importer = Absent::Property, ?Infolist $expansion = null): Table
     {
         $columns = $table->columns;
         $declared = $table->declared;
         $sorts = array_map(fn (SortLevel $level): DefaultSort => new DefaultSort($level->name, $level->descending), $table->defaultSort());
         $cards = $this->cards($columns, $title);
+        $names = array_map(fn (Column $column): string => $column->name(), $columns);
+        $layout = $declared->layout($names);
+        $filters = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
+        $parts = array_values(array_filter(array_map(fn (FiltersFormPart $part) => $part->toSchema($filters), $declared->filtersFormSchema)));
 
         return new Table(
             columns: array_map(fn (Column $column, int $at) => $column->toSchema($cards[$at] ?? Absent::Property), $columns, array_keys($columns)),
@@ -146,29 +182,64 @@ final readonly class ResourceSchema
             headerActions: $headerActions,
             locales: ($table->isTranslatable() ? Translations::current()->toSchema() : null) ?? Absent::Property,
             maxSelectableRecords: $declared->maxSelectableRecords,
-            paginationPageOptions: $declared->pageSizes,
+            paginationPageOptions: $declared->pageSizes(),
             recordActions: $recordActions,
             toolbarActions: $toolbarActions,
-            createAnother: $isChoosing ? Absent::Property : true,
+            allPaginationPageOption: $declared->offersAllRecords ?: Absent::Property,
+            board: $table->board?->toSchema() ?? Absent::Property,
+            calendar: $table->calendar?->toSchema() ?? Absent::Property,
+            clientSide: $declared->isClientSide && ! $isChoosing ?: Absent::Property,
+            columnBorders: $declared->hasColumnBorders ?: Absent::Property,
+            columnGroups: $declared->columnGroups($names) ?: Absent::Property,
+            columnsLayout: $layout ?? Absent::Property,
+            contentGrid: $declared->contentGrid ?? Absent::Property,
+            withoutSavedViews: $declared->hasSavedViews ? Absent::Property : true,
+            countLimit: $declared->countLimit ?? Absent::Property,
+            createAnother: $isChoosing || ! $declared->offersCreateAnother ? Absent::Property : true,
             defaultSort: $sorts[0] ?? Absent::Property,
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
+            defaultGroup: ($group = $table->defaultGroup()) === null ? Absent::Property : new DefaultSort($group->name, $group->descending),
             defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
+            deferFilters: $declared->defersFilters ?? Absent::Property,
+            density: $declared->density ?? Absent::Property,
+            description: $declared->description ?? Absent::Property,
             emptyStateActions: $emptyStateActions ?: Absent::Property,
+            emptyStateComponent: $declared->emptyState ?? Absent::Property,
             emptyStateDescription: $declared->emptyStateDescription ?? Absent::Property,
             emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,
             searchPlaceholder: $declared->searchPlaceholder ?? Absent::Property,
             emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,
+            expansion: $expansion ?? Absent::Property,
+            expandSingle: $expansion !== null && $declared->expandsSingle ?: Absent::Property,
             exporter: $exporter,
+            extremePaginationLinks: $declared->hasExtremeLinks ?: Absent::Property,
+            filtersFormMaxHeight: $declared->filtersFormMaxHeight ?? Absent::Property,
+            filtersFormSchema: $parts === [] ? Absent::Property : $parts,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
+            groups: array_map(fn (Group $group): TableGroup => $group->toSchema(), $table->groups) ?: Absent::Property,
+            heading: $declared->heading ?? Absent::Property,
             importer: $importer,
+            infiniteScroll: $declared->pagination === Pagination::Scroll ?: Absent::Property,
+            lazyLoaded: $declared->isLazyLoaded && ! $isChoosing ?: Absent::Property,
             live: $isPage && $this->panel->isBroadcasting ? new Live($declared->refreshesAlone ?: Absent::Property) : Absent::Property,
             pollingInterval: $isChoosing || $isPage && $this->live->isConnected() || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
             pollingToggle: $declared->pausesPolling && ! $isChoosing ?: Absent::Property,
+            readOnly: $declared->isReadOnly && $declared->readOnlyAbility !== null ?: Absent::Property,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
+            recordClick: $declared->recordClick === null || $isChoosing || $declared->recordClick === RecordClick::Expand && $expansion === null ? Absent::Property : $declared->recordClick,
+            reorderable: $table->isReorderable ?: Absent::Property,
+            searchDebounce: $declared->searchDebounce ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
+            searchMode: $table->searchMode === SearchMode::Contains ? Absent::Property : $table->searchMode,
+            searchOnBlur: $declared->searchesOnBlur ?: Absent::Property,
             searchable: $table->searched === [] ? Absent::Property : true,
             selectCurrentPageOnly: $declared->selectsCurrentPageOnly ?: Absent::Property,
+            selectable: $declared->isSelectable ?: Absent::Property,
+            striped: $declared->isStriped ?: Absent::Property,
             tabs: $table->tabs === [] ? Absent::Property : array_map(fn (Tab $tab) => $tab->toSchema(), $table->tabs),
+            withoutPagination: $declared->pagination === Pagination::None ?: Absent::Property,
+            withoutQueryPersistence: ! $declared->keepsQuery ?: Absent::Property,
+            withoutStackedOnMobile: ! $declared->isStackedOnMobile ?: Absent::Property,
         );
     }
 
@@ -180,6 +251,10 @@ final readonly class ResourceSchema
      */
     private function cards(array $columns, ?string $title): array
     {
+        $placed = array_filter(array_map(fn (Column $column): ?CardRole => $column->card, $columns));
+        if ($placed !== []) {
+            return $placed;
+        }
         $isBadge = fn (Column $column): bool => $column instanceof TextColumn && $column->isBadge;
         $titled = array_find_key($columns, fn (Column $column): bool => $title !== null && $column->column instanceof ModelColumn && $column->name() === $title)
             ?? array_find_key($columns, fn (Column $column): bool => $column instanceof TextColumn && ! $column->isBadge);

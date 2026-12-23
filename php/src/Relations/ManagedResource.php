@@ -25,9 +25,7 @@ use Halogen\Notification;
 use Halogen\RelationManager;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
-use Halogen\Table\Filter;
 use Halogen\Table\Table;
-use Halogen\Table\TrashedFilter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -98,8 +96,7 @@ final class ManagedResource extends Resource
     {
         $table = $this->host->table($columns);
         if ($this->isNested()) {
-            // The trash is on the nested resource's own list.
-            $table->filters(array_values(array_filter($table->filters, fn (Filter $filter): bool => ! $filter instanceof TrashedFilter)));
+            $table = $table->amongManagers();
         }
 
         return $this->isReadOnly ? $table->readOnly() : $table;

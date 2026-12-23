@@ -14,6 +14,7 @@ use Halogen\Schema\NumberFormat;
 use Halogen\Schema\TextColumn as TextSchema;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -64,6 +65,12 @@ final readonly class SheetColumn
         }
 
         return array_map(fn (string $locale): self => new self($this->shown, $this->own, $this->isSelected, $locale, $translations->names[$locale]), $translations->locales()) ?: [$this];
+    }
+
+    /** The list's column whose values one call loads for many records, where the file shows them. */
+    public function loaded(): ?TextColumn
+    {
+        return $this->shown instanceof TextColumn && $this->shown->load !== null && $this->source() === $this->shown->column ? $this->shown : null;
     }
 
     public function isProtected(): bool

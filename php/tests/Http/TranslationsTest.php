@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -13,6 +15,8 @@ use Halogen\PanelDefinition;
 use Halogen\PanelProvider;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Lexicon\Term;
@@ -111,6 +115,30 @@ it('finds a term by its text in the language of the page or in the main one', fu
         ->and($found('Dấu', 'en'))->toBe([])
         // One that the panel doesn't list, and the names of the languages.
         ->and($found('trait', 'fr'))->toBe([])->and($found('vi', 'en'))->toBe([]);
+});
+
+it('makes the HTML of a translation safe, and searches its own column in the language', function () {
+    $marked = new class extends TermResource
+    {
+        public function table(Columns $term): Table
+        {
+            return Table::make([TextColumn::make($term->name), TextColumn::make($term->summary)->translatable()->html()->searchableIndividually()]);
+        }
+
+        public function infolist(Columns $term): Infolist
+        {
+            return Infolist::make([TextEntry::make($term->summary)->translatable()->html()]);
+        }
+    };
+    lexicon(resource: $marked::class);
+    $term = newTerm('Dash', ['en' => '<b>A mark</b><script>alert(1)</script>', 'vi' => 'Dấu<img src=x onerror=alert(1)>']);
+
+    foreach (['en', 'vi'] as $locale) {
+        $row = data_get(wire(propsOf(get("/lexicon/terms?locale={$locale}"), 'ResourcesIndexProps')), 'records.data.0.summary');
+        $page = data_get(wire(propsOf(get("/lexicon/terms/{$term->id}?locale={$locale}"), 'ResourcesViewProps')), 'record.summary');
+        expect(json_encode([$row, $page], JSON_THROW_ON_ERROR))->not->toContain('script')->not->toContain('onerror')->toContain($locale === 'en' ? 'A mark' : 'D');
+    }
+    expect(termsOf('locale=vi&search_columns[summary]='.urlencode('Dấu')))->toBe(['Dash'])->and(termsOf('locale=en&search_columns[summary]='.urlencode('Dấu')))->toBe([]);
 });
 
 it('checks each language under its own name', function () {

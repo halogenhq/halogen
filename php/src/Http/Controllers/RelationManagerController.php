@@ -56,7 +56,7 @@ final readonly class RelationManagerController
     public function store(Request $request, RecordSave $save): RedirectResponse
     {
         $create = ActionGroup::within($this->resource->indexHeaderActions(), CreateAction::class)[0] ?? null;
-        $record = $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record), write: $create?->write);
+        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record), write: $create?->write);
         $this->resource->createdNotification($record, self::notification('resources.created'))?->send();
 
         return $this->back();
@@ -85,7 +85,7 @@ final readonly class RelationManagerController
     {
         try {
             $edit = ActionGroup::within($this->resource->resolveTable()->recordActions, EditAction::class)[0] ?? null;
-            $record = $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request, write: $edit?->write);
+            $record = $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request->all(), write: $edit?->write);
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

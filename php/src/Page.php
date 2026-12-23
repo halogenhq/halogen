@@ -7,6 +7,7 @@ namespace Halogen;
 use Halogen\Action\Input;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Table\TableSource;
 
 /**
  * Shows a form over the public properties of a class of the host's, read-only.
@@ -27,6 +28,16 @@ abstract class Page extends PanelPage
      * @return TData|null
      */
     public function mount(): ?Input
+    {
+        return null;
+    }
+
+    /**
+     * What gives the rows of the table below the form.
+     *
+     * @return class-string<TableSource<*>>|null
+     */
+    public function table(): ?string
     {
         return null;
     }

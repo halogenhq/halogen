@@ -387,6 +387,14 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
         starts_at: starts_at,
         ends_at: Some(starts_at.plus(2.hours())),
         slides: Json(vec!["slides/march.pdf".to_owned()]),
+        speakers: Json(vec![Speaker {
+            headshot: Some("speakers/linh.png".to_owned()),
+            ..speaker("Linh", 30, None)
+        }]),
+        description: Some(json!({ "type": "doc", "content": [
+            { "type": "paragraph", "content": [{ "type": "text", "text": "Every month" }] },
+            { "type": "image", "attrs": { "id": "meetups/poster.png", "src": "/storage/meetups/poster.png" } },
+        ] })),
     })
     .await?;
     app.halogen()
@@ -426,7 +434,16 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     assert_eq!(april.starts_at, "2027-04-04T11:00:00Z".parse::<Timestamp>()?);
     assert_eq!(april.ends_at, Some("2027-04-04T13:00:00Z".parse()?));
     assert!(april.slides.0.is_empty(), "this month's slides stay this month's");
-    assert_eq!(Meetup::find_or_fail(march.id).await?.slides.0, ["slides/march.pdf"]);
+    assert_eq!(april.speakers.0, [speaker("Linh", 30, None)]);
+    let description = april.description.expect("the copy's description");
+    assert_eq!(
+        description["content"].as_array().map(Vec::len),
+        Some(1),
+        "{description}"
+    );
+    let march = Meetup::find_or_fail(march.id).await?;
+    assert_eq!(march.slides.0, ["slides/march.pdf"]);
+    assert_eq!(march.speakers.0[0].headshot.as_deref(), Some("speakers/linh.png"));
     assert_write_event::<RecordCreated>(&events, |event| {
         event.resource == "meetups" && event.key == json!(april.id) && event.actor == json!(moderator.id)
     });

@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\I18n\Translations;
 use Halogen\Resource;
+use Halogen\Schema\SearchMode;
 use Halogen\Schema\SortLevel;
+use Halogen\Table\Board;
+use Halogen\Table\Calendar;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
@@ -23,7 +28,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @internal
  */
-final readonly class ListTable
+final class ListTable
 {
     /**
      * @param  list<Column>  $columns
@@ -32,15 +37,25 @@ final readonly class ListTable
      * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $searched
      * @param  list<string>|null  $searchLabels  Where the search looks in a column that the list doesn't mark.
      * @param  list<Sort>  $defaultSort
+     * @param  list<Group>  $groups
+     * @param  SearchMode  $searchMode  How the user's search finds its words.
+     * @param  bool  $isSearchedUsing  Whether the host's own conditions search for the user.
+     * @param  bool  $isReorderable  Whether the user puts the records in order.
      */
     public function __construct(
-        public Table $declared,
-        public array $columns,
-        public array $filters,
-        public array $tabs,
-        public array $searched,
-        public ?array $searchLabels,
-        private array $defaultSort,
+        public private(set) Table $declared,
+        public private(set) array $columns,
+        public readonly array $filters,
+        public readonly array $tabs,
+        public readonly array $searched,
+        public readonly ?array $searchLabels,
+        private readonly array $defaultSort,
+        public private(set) array $groups = [],
+        public private(set) ?Board $board = null,
+        public private(set) ?Calendar $calendar = null,
+        public private(set) bool $isReorderable = false,
+        public readonly SearchMode $searchMode = SearchMode::Contains,
+        public readonly bool $isSearchedUsing = false,
     ) {}
 
     public function isTranslatable(): bool
@@ -51,12 +66,12 @@ final readonly class ListTable
     /**
      * What the list orders by, a translated column by its value in the language.
      *
-     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> None for a name that the list doesn't sort by.
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> None for a name that the list doesn't sort by.
      */
     public function sortOf(string $name, ?string $locale = null): array
     {
         return array_map(
-            fn (ModelColumn|RelatedColumn|Aggregate $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? self::in($column, $locale) : $column,
+            fn (ModelColumn|RelatedColumn|Aggregate|Closure $column) => $locale !== null && $column instanceof ModelColumn && $this->translates($column) ? self::in($column, $locale) : $column,
             $this->sorted($name),
         );
     }
@@ -68,11 +83,7 @@ final readonly class ListTable
      */
     public function searchedIn(?string $locale): array
     {
-        $locales = $locale === null ? [] : Translations::current()->searched($locale);
-
-        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
-            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
-            : [$column], $this->searched));
+        return $this->read($this->searched, $locale);
     }
 
     /**
@@ -94,6 +105,19 @@ final readonly class ListTable
             : [$column], $columns));
     }
 
+    /**
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    private function read(array $columns, ?string $locale): array
+    {
+        $locales = $locale === null ? [] : Translations::current()->searched($locale);
+
+        return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
+            ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)
+            : [$column], $columns));
+    }
+
     /** @param ModelColumn<Model, mixed> $column */
     private function translates(ModelColumn $column): bool
     {
@@ -111,17 +135,34 @@ final readonly class ListTable
         return new ModelColumn($column->model(), "{$column->name()}->{$locale}");
     }
 
-    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> */
+    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> */
     private function sorted(string $name): array
     {
         return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->sortColumns()
-            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->column, $this->defaultSort), fn (ModelColumn|Aggregate $column): bool => $column->name() === $name));
+            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->name === $name ? $level->column ?? $level->order : null, $this->defaultSort)));
     }
 
     /** @return list<SortLevel> */
     public function defaultSort(): array
     {
         return array_map(fn (Sort $level): SortLevel => $level->level(), $this->defaultSort);
+    }
+
+    public function group(?string $name): ?Group
+    {
+        return $name === null ? null : array_find($this->groups, fn (Group $group): bool => $group->name() === $name);
+    }
+
+    /** The group that the list opens on, which the user may not see. */
+    public function defaultGroup(): ?SortLevel
+    {
+        return $this->group($this->declared->defaultGroup)?->level();
+    }
+
+    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> What a column's own search looks in, or none for a column without one. */
+    public function searchedAlone(string $name, ?string $locale = null): array
+    {
+        return $this->read(array_find($this->columns, fn (Column $column): bool => $column->isSearchedAlone && $column->name() === $name)?->searchColumns() ?? [], $locale);
     }
 
     /** The tab of a name, or else the one that the list opens on. */
@@ -141,12 +182,47 @@ final readonly class ListTable
     {
         $columns = array_map(fn (string $name): ?Column => array_find($this->columns, fn (Column $column): bool => $column->name() === $name), $names);
 
-        return new self($this->declared, array_values(array_filter($columns)), $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+        return $this->withColumns(array_values(array_filter($columns)));
     }
 
-    /** The table on numbered pages, whichever way the resource's own list pages. */
+    /** @param list<Column> $columns The same columns, with what only the schema knows. */
+    public function withColumns(array $columns): self
+    {
+        $table = clone $this;
+        $table->columns = $columns;
+
+        return $table;
+    }
+
+    /**
+     * The columns that each record carries for the board and the calendar, whether or not a cell shows them.
+     *
+     * @return list<string>
+     */
+    public function carried(): array
+    {
+        $columns = [...($this->board === null ? [] : [$this->board->column]), ...($this->calendar?->columns() ?? [])];
+
+        return array_values(array_unique(array_map(fn (ModelColumn $column): string => $column->name(), $columns)));
+    }
+
+    /** The table as rows alone, on another page than the resource's own list. */
+    public function asRows(): self
+    {
+        $table = clone $this;
+        [$table->board, $table->calendar, $table->isReorderable] = [null, null, false];
+        $table->columns = array_map(fn (Column $column): Column => $column instanceof TextColumn && $column->isLazy ? $column->withRows() : $column, $table->columns);
+
+        return $table;
+    }
+
+    /** The table that a form chooses from: numbered pages without groups, whatever the resource's own list does. */
     public function numbered(): self
     {
-        return new self($this->declared->numbered(), $this->columns, $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+        $table = $this->asRows();
+        $table->declared = $this->declared->numbered();
+        $table->groups = [];
+
+        return $table;
     }
 }

@@ -20,6 +20,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CellState;
+use Halogen\Schema\Color;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
@@ -46,20 +47,29 @@ final readonly class RecordValues
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Column>  $columns
      * @param  array<string, CellState>  $links  Those of the cells that lead to a related record.
+     * @param  array<string, mixed>  $loaded  The values that one call loaded for all the page's records.
+     * @param  list<string>  $carried  The columns that the list's layouts read, beside those that it shows.
      */
-    public function row(Resource $resource, Model $record, array $columns, array $links = []): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null, array $carried = [], array $loaded = []): ResourceRecord
     {
         $sources = $descriptions = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            $sources[$column->name()] = $column->column;
+            if (! array_key_exists($column->name(), $loaded) && ! ($column instanceof TextColumn && $column->isLazy)) {
+                $sources[$column->name()] = $column->column;
+            }
             $descriptions[] = $column->description?->name();
         }
-        $values = $this->read($record, $sources, array_values(array_filter($descriptions, is_string(...))));
+        $values = [...$this->read($record, $sources, [...$carried, ...array_values(array_filter($descriptions, is_string(...)))]), ...$loaded];
+        // Before the HTML of a value is made safe, so that a translation's is too.
+        [$values, $locales] = $this->translated($record, array_values(array_map(fn (Column $column): string => $column->name(), array_filter($columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable))), $values);
         foreach ($columns as $column) {
-            $url = $column instanceof TextColumn && $column->url !== null ? ($column->url)($record) : null;
-            if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
-                $cells[$column->name()] = new CellState(url: $url);
+            if ($column instanceof TextColumn && $column->rendersHtml() && ! $column->isLazy) {
+                $values[$column->name()] = $column->render($values[$column->name()] ?? null);
+            }
+            $cell = $column->cell($record);
+            if ($cell !== null) {
+                $cells[$column->name()] = $cell->over($cells[$column->name()] ?? null);
             }
         }
 
@@ -70,9 +80,7 @@ final readonly class RecordValues
             }
         }
 
-        [$values, $locales] = $this->translated($record, array_values(array_map(fn (Column $column): string => $column->name(), array_filter($columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable))), $values);
-
-        return $this->record($resource, $record, $values, $cells, $locales);
+        return $this->record($resource, $record, $values, $cells, $color, $locales);
     }
 
     /**
@@ -201,7 +209,7 @@ final readonly class RecordValues
      * @param  array<string, CellState>  $cells
      * @param  array<string, string>  $locales  Of the values that fell back to another language.
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], array $locales = []): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $locales = []): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $name = (string) $resource->resolveRecordTitle()?->name();
@@ -210,7 +218,7 @@ final readonly class RecordValues
         $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), locales: $locales === [] ? Absent::Property : new Map($locales));
+        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), color: $color ?? Absent::Property, locales: $locales === [] ? Absent::Property : new Map($locales));
     }
 
     /**

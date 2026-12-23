@@ -73,13 +73,13 @@ type WidgetRun struct {
 	// Filters is the dashboard's validated filters, a pointer to its input,
 	// or nil on a resource's page.
 	Filters any
+	// Path is the URL path of the page that shows the widget, which the
+	// links of a table's pages lead back to.
+	Path string
 	// Page is the resource's page that shows the widget, "" on a dashboard.
 	Page string
 	// RecordKey is the route key of the record of an edit or View page.
 	RecordKey string
-	// Parent is the route key of the record that a nested resource's page
-	// lists under, "" elsewhere.
-	Parent string
 	// TableQuery is the list's query on the list page, nil elsewhere.
 	TableQuery *schema.TableQuery
 	// Query is the widget's own part of the query string, under its name.

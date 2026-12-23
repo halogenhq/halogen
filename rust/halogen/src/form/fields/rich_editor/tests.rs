@@ -2,7 +2,7 @@ use laravel::view::Html;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::sanitize::{DEFAULT_RULES, attachment_ids, sanitize};
+use super::sanitize::{DEFAULT_RULES, attachment_ids, detach, sanitize};
 use super::*;
 use crate::action::Input;
 use crate::form::Form;
@@ -215,6 +215,29 @@ fn a_json_document_is_reset_when_it_is_empty_too_deep_or_not_a_document() {
         sanitize(ContentFormat::Json, &DEFAULT_RULES, true, document),
         Value::Null,
         "the text is too deep"
+    );
+}
+
+#[test]
+fn a_detached_text_keeps_the_images_that_hold_no_file() {
+    let mut html =
+        json!(r#"<p>a<img src="https://cdn.test/a.png" data-id="posts/a.png"></p><img src="https://cdn.test/x.png">"#);
+    detach(ContentFormat::Html, &DEFAULT_RULES, &mut html);
+    assert_eq!(html, r#"<p>a</p><img src="https://cdn.test/x.png">"#);
+    let mut document = json!({ "type": "doc", "content": [
+        { "type": "paragraph", "content": [
+            { "type": "text", "text": "a" },
+            { "type": "image", "attrs": { "id": "posts/a.png" } },
+        ] },
+        { "type": "image", "attrs": { "src": "https://cdn.test/x.png" } },
+    ] });
+    detach(ContentFormat::Json, &DEFAULT_RULES, &mut document);
+    assert_eq!(
+        document["content"],
+        json!([
+            { "type": "paragraph", "content": [{ "type": "text", "text": "a" }] },
+            { "type": "image", "attrs": { "src": "https://cdn.test/x.png" } },
+        ])
     );
 }
 

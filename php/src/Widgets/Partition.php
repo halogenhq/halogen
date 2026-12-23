@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Widgets;
 
-use BackedEnum;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
-use Halogen\HasLabel;
 use Halogen\Http\Catalog;
-use Halogen\I18n\Words;
+use Halogen\Support\EnumLabels;
 use Halogen\Support\Name;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -188,12 +186,8 @@ final class Partition
         }
 
         $enum = ModelCast::enum($column->cast()) ?? throw new InvalidArgumentException("A partition by [{$column->name()}] names a group for each of its values: give it `options()`, or cast the column to an enum.");
-        $cases = $enum::cases();
 
-        return array_combine(
-            array_map(fn (BackedEnum $case): int|string => $case->value, $cases),
-            array_map(fn (BackedEnum $case): string => $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label()), $cases),
-        );
+        return EnumLabels::of($enum::cases());
     }
 
     private static function value(string $label, int|float|string|null $value): PartitionValue

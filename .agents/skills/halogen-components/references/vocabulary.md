@@ -333,6 +333,12 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
 | Aggregates of a relation | `TextColumn::sum(Order::lines, Line::total)` | `TextColumn::sum($order->lines->total)`, and `TextColumn::count($order->lines)`. The path names both |
+| A filter with a form | A struct that derives `halogen::Input` | `FormFilter::make('reading_time', ReadingTime::class, fn (Columns $input) => [...])`, where `ReadingTime` implements `Input` |
+| A group by a relation, an enum or a day | Constructors by the column's type | `Group::relationship($post->category->name)`, `Group::enum($post->stage)` and `Group::date($comment->created_at)` |
+| A sort that no column holds | `Sort::named("next").query_with(...)` | `Sort::using('next', fn ($query, $direction) => ...)` |
+| A summary of the host's own | A typed aggregate | `CustomSummary::make('languages', DB::raw('count(distinct locale)'))`, whose SQL analysis takes as a literal alone |
+| Values loaded for a page's rows | `lazy()` over a loaded column | `TextColumn::loaded('visits', fn (Collection $posts) => [...])`, whose closure returns the values by key |
+| A page's own rows | `TableSource`, which a page's table names | A class that extends `TableSource`, whose class `table()` of the page returns |
 | A tab's condition | `filter(column, value)`, or `constraint(column, Is::OneOf(...))` | `filter($post->status, [Status::Draft, Status::InReview])`, which takes a value, several or null. `queryUsing()` says the rest |
 | Lengths of time | A `Span` or a `Duration` | Whole seconds, as in `poll(30)`, Laravel PHP's own unit |
 | A column that takes null | Its type, `Option<String>` | `nullable()` on a text field, a choice, a slider, an icon picker or a code editor. A cast doesn't tell |

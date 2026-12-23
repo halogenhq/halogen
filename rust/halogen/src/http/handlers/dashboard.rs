@@ -55,9 +55,7 @@ async fn home_page<U: PanelUser, I: PanelId>(
     let props = match &panel.dashboard {
         Some(dashboard) => {
             dashboard.authorize(user).await?.authorize()?;
-            dashboard
-                .props(panel.shared(), user, request.uri().query().unwrap_or_default())
-                .await?
+            dashboard.props(panel.shared(), user, request).await?
         }
         None => match panel.home_url_for(Some(user))? {
             Some(home) => return Ok(Redirect::to(home).into_response()),
@@ -74,9 +72,7 @@ pub(crate) async fn page<D: Dashboard, I: PanelId>(
 ) -> laravel::Result<inertia::Page> {
     let dashboard = dashboard::find::<D>(&panel)?;
     dashboard::authorize::<D>(&user).await?.authorize()?;
-    let props = dashboard
-        .props(panel.shared(), &user, request.uri().query().unwrap_or_default())
-        .await?;
+    let props = dashboard.props(panel.shared(), &user, &request).await?;
     Ok(inertia::render(PageComponent::Dashboard, props))
 }
 

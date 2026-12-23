@@ -121,6 +121,7 @@ final class AdminPanelProvider extends PanelProvider
             // Browsers keep no copy of a logged-in user's pages.
             ->authMiddleware(['cache.headers:private;no_store'])
             ->databaseNotifications()
+            ->savedViews()
             ->broadcasting()
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.

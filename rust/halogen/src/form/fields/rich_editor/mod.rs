@@ -17,7 +17,7 @@ pub(crate) use self::sanitize::{
     Piece, escape, is_tag, node_type, opening_tag, pieces, rewrite_images, sanitize_html, sanitize_html_with,
     tag_attributes,
 };
-use self::sanitize::{attach, attachment_ids, sanitize};
+use self::sanitize::{attach, attachment_ids, detach, sanitize};
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
 use crate::form::{Field, field, json_schema};
 use crate::i18n::Label;
@@ -294,6 +294,15 @@ impl Content {
             }
             (ContentFormat::Markdown, _) => {}
             (format, value) => attach(format, &self.rules(), value, resolve),
+        }
+    }
+
+    // Without its attached images.
+    pub(crate) fn detach(&self, value: &mut Value, base: Option<&str>) {
+        match (self.format, value) {
+            (ContentFormat::Markdown, Value::String(text)) => markdown::detach(text, base.unwrap_or_default()),
+            (ContentFormat::Markdown, _) => {}
+            (format, value) => detach(format, &self.rules(), value),
         }
     }
 

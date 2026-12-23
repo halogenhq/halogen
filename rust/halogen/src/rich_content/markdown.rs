@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use pulldown_cmark::{Event, Options, Parser, Tag};
 
 fn images(text: &str) -> Vec<String> {
@@ -47,6 +49,22 @@ pub(crate) fn attach(text: &mut String, base: &str, resolve: impl Fn(&str) -> Op
     }
 }
 
+pub(crate) fn detach(text: &mut String, base: &str) {
+    let mut attached: Vec<Range<usize>> = Vec::new();
+    for (event, range) in Parser::new_ext(text, Options::all()).into_offset_iter() {
+        // An image in the text of another goes with it.
+        if let Event::Start(Tag::Image { dest_url, .. }) = event
+            && attachment(&dest_url, base).is_some()
+            && attached.last().is_none_or(|last| range.start >= last.end)
+        {
+            attached.push(range);
+        }
+    }
+    for range in attached.into_iter().rev() {
+        text.replace_range(range, "");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +101,15 @@ mod tests {
             text,
             format!("![shot]({BASE}comments/new.png) ![old]({BASE}comments/a.png)")
         );
+    }
+
+    #[test]
+    fn a_detached_text_keeps_the_images_that_hold_no_file() {
+        let mut text = format!(
+            "a ![A ![in it]({BASE}notes/a.png)]({BASE}notes/a.png \"A\") b ![B]({BASE}notes/b.png) \
+             ![c](https://cdn.test/c.png)"
+        );
+        detach(&mut text, BASE);
+        assert_eq!(text, "a  b  ![c](https://cdn.test/c.png)");
     }
 }

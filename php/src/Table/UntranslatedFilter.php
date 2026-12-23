@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** Keeps the records whose translated column has no value in the language that the user picks. */
-final class UntranslatedFilter extends Filter
+final class UntranslatedFilter extends ValueFilter
 {
     /** @param ModelColumn<Model, mixed> $column */
     public static function make(ModelColumn $column): self
