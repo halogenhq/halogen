@@ -139,6 +139,8 @@ final class Panel
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
     private array $widgets = [];
 
+    private bool $needsHome = false;
+
     private readonly NotificationSettings $notifications;
 
     private bool $savesViews = false;
@@ -718,13 +720,14 @@ final class Panel
     }
 
     /**
-     * Widgets that the home dashboard shows after its own, such as a plugin's.
+     * Widgets that the home dashboard shows after its own, such as a plugin's. A panel without a home shows none of a plugin's.
      *
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      */
     public function widgets(array $widgets): self
     {
         $this->widgets = [...$this->widgets, ...$widgets];
+        $this->needsHome = $this->needsHome || ($widgets !== [] && $this->plugins->current === null);
 
         return $this;
     }
@@ -1509,6 +1512,7 @@ final class Panel
             globalSearch: $this->globalSearch,
             activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
+            needsHome: $this->needsHome,
             savesViews: $this->savesViews,
             plugins: $this->plugins,
             look: $this->look,

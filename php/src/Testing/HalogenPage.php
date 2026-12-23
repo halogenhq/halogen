@@ -18,6 +18,7 @@ final readonly class HalogenPage
 {
     use AssertsCustomProps;
     use AssertsForm;
+    use AssertsPageActions;
     use AssertsTable;
     use AssertsWidgets;
 

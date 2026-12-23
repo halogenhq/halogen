@@ -90,7 +90,7 @@ PostgreSQL needs its `unaccent` extension, even if none of your data has accents
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#reference/databases/1]{meta='title="database/migrations/migrations.go"'}
 
-::include[../../php/examples/shop/docs/database/samples/2026_12_24_000001_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/2026_12_24_000001_enable_unaccent.php"'}
+::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 
 ### Searching with an index
 

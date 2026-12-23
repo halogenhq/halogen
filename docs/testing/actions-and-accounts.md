@@ -64,6 +64,8 @@ Check the text of any button with `AssertActionHasLabel`. To read everything abo
 Buttons in other places have their own checks:
 
 - In the header of a resource, use `assertHeaderActionVisible` or `assertHeaderActionHidden`.
+- In the header of a page or a dashboard, use `assertPageActionVisible` or `assertPageActionHidden`.
+- To check that such a button works or not, use `assertPageActionEnabled` or `assertPageActionDisabled`.
 - Above the selected rows, use `assertBulkActionVisible` or `assertBulkActionHidden`. For one row, use `assertBulkActionAllowed` or `assertBulkActionNotAllowed`.
 :::
 
@@ -514,7 +516,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Action in a form | `call_form_action`, `call_page_form_action` | `FormAction` | The address | Run an action beside a field. |
 | Button on a row | `assert_record_action_visible`, `assert_record_action_hidden`, `assert_record_action_enabled`, `assert_record_action_disabled`, `assert_record_action_has_url` | `AssertRecordActionVisible`, `AssertRecordActionHidden`, `AssertRecordActionEnabled`, `AssertRecordActionDisabled`, `AssertRecordActionHasURL`, `RecordActionState` | `assertRecordActionVisible`, `assertRecordActionHidden`, `assertRecordActionEnabled`, `assertRecordActionDisabled`, `assertRecordActionHasUrl` | Check a button on a record. |
 | Button above rows | `assert_bulk_action_visible`, `assert_bulk_action_hidden` | `AssertBulkActionVisible`, `AssertBulkActionHidden`, `AssertBulkActionAllowed`, `AssertBulkActionNotAllowed` | `assertBulkActionVisible`, `assertBulkActionHidden`, `assertBulkActionAllowed`, `assertBulkActionNotAllowed` | Check a bulk action. |
-| Button in a header | `assert_header_action_visible`, `assert_header_action_hidden`, `assert_page_action_visible`, `assert_page_action_hidden`, `assert_page_action_enabled`, `assert_page_action_disabled` | `AssertHeaderActionVisible`, `AssertHeaderActionHidden`, `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled`, `AssertPageActionDisabled` | `assertHeaderActionVisible`, `assertHeaderActionHidden` | Check a button in a header. |
+| Button in a header | `assert_header_action_visible`, `assert_header_action_hidden`, `assert_page_action_visible`, `assert_page_action_hidden`, `assert_page_action_enabled`, `assert_page_action_disabled` | `AssertHeaderActionVisible`, `AssertHeaderActionHidden`, `AssertPageActionVisible`, `AssertPageActionHidden`, `AssertPageActionEnabled`, `AssertPageActionDisabled` | `assertHeaderActionVisible`, `assertHeaderActionHidden`, `assertPageActionVisible`, `assertPageActionHidden`, `assertPageActionEnabled`, `assertPageActionDisabled` | Check a button in a header. |
 | Look of a button | `assert_action_has_label`, `assert_action_has_color` | `AssertActionHasLabel` | | Check the label or the color. |
 | Message | `assert_notified`, `assert_notification`, `assert_not_notified`, `assert_partial` | `AssertNotified`, `AssertNotification`, `AssertNotNotified`, `Toasts` | `assertNotified`, `assertNotNotified`, `assertSaved` | Check the message after a request. |
 | Stopped action | `assert_action_halted` | `AssertActionHalted` | | Check that the action stopped. |
