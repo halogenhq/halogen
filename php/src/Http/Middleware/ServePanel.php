@@ -6,7 +6,9 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ServePanel
 {
-    public function __construct(private Panels $panels) {}
+    public function __construct(private Panels $panels, private CurrentTenant $tenant) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next, string $id): Response
@@ -26,6 +28,9 @@ final readonly class ServePanel
         $panel = $this->panels->get($id);
         app()->instance(PanelDefinition::class, $panel);
         Auth::shouldUse($panel->guard);
+        // A test sends many requests to one application, and to more than one panel.
+        app()->forgetInstance(PanelResources::class);
+        $this->tenant->set(null);
 
         return $next($request);
     }

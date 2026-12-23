@@ -40,6 +40,8 @@ final class Select extends Field
 
     private bool $isSearchable = false;
 
+    private bool $isPreloaded = false;
+
     private bool $isReorderable = false;
 
     private bool $hasSelectablePlaceholder = true;
@@ -178,6 +180,14 @@ final class Select extends Field
         return $this;
     }
 
+    /** Loads the first related records with the form rather than when the select opens. */
+    public function preload(): self
+    {
+        $this->isPreloaded = true;
+
+        return $this;
+    }
+
     /** The user moves the values that they chose. */
     public function reorderable(): self
     {
@@ -267,7 +277,7 @@ final class Select extends Field
     /** The column, or the relationship's foreign key. */
     public function name(): string
     {
-        return $this->isRelationship() ? $this->belongsTo()->getForeignKeyName() : parent::name();
+        return $this->isRelationship() ? $this->title()->belongsTo()->getForeignKeyName() : parent::name();
     }
 
     public function toSchema(): Schema
@@ -287,7 +297,7 @@ final class Select extends Field
             position: $this->position ?? Absent::Property,
             prefix: $this->prefix ?? Absent::Property,
             prefixIcon: $this->prefixIcon ?? Absent::Property,
-            relationship: $this->isRelationship() ? new Relationship(titleAttribute: $this->column->name()) : Absent::Property,
+            relationship: $this->isRelationship() ? new Relationship(titleAttribute: $this->column->name(), preload: $this->isPreloaded ?: Absent::Property) : Absent::Property,
             reorderable: $this->isReorderable ?: Absent::Property,
             searchable: $this->isSearchable || $this->codes?->offersAll() ?: Absent::Property,
             suffix: $this->suffix ?? Absent::Property,
@@ -333,25 +343,16 @@ final class Select extends Field
         return $this->column instanceof RelatedColumn;
     }
 
-    /** @internal */
-    public function relation(): string
-    {
-        assert($this->column instanceof RelatedColumn);
-
-        return $this->column->relation();
-    }
-
     /**
      * @internal
      *
-     * @return BelongsTo<Model, Model>
+     * @return RelatedColumn<*, mixed>
      */
-    public function belongsTo(): BelongsTo
+    public function title(): RelatedColumn
     {
-        $relation = (new ($this->column->model()))->{$this->relation()}();
-        assert($relation instanceof BelongsTo);
+        assert($this->column instanceof RelatedColumn);
 
-        return $relation;
+        return $this->column;
     }
 
     protected function isMultiple(): bool

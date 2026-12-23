@@ -20,6 +20,9 @@ abstract class Column
 {
     public private(set) ?string $ability = null;
 
+    /** Whether the list's search looks in the column. */
+    public protected(set) bool $isSearchable = false;
+
     public private(set) bool $isSortable = false;
 
     /** @internal */
@@ -90,7 +93,7 @@ abstract class Column
         return new ColumnBase(
             $this->label ?? (new Name($this->column instanceof RelatedColumn ? $this->column->relation() : $this->column->name()))->label(),
             $this->name(),
-            searchable: false,
+            searchable: $this->isSearchable,
             sortable: $this->isSortable,
             toggleable: $this->isToggleable,
             alignment: $this->alignment ?? Absent::Property,
@@ -120,6 +123,19 @@ abstract class Column
         }, array_keys($shown));
 
         return $shown === [] ? Absent::Property : array_map($make, $values, array_values($shown));
+    }
+
+    /**
+     * The column for a user who sees it, and from whom a search or a sort would still tell what it withholds.
+     *
+     * @internal
+     */
+    public function withoutQuery(): static
+    {
+        $column = clone $this;
+        $column->isSearchable = $column->isSortable = false;
+
+        return $column;
     }
 
     public function visibleFor(string $ability): static

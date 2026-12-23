@@ -17,7 +17,8 @@ trait InteractsWithPanels
     {
         $problems = '';
         try {
-            app(Declarations::class)->checkWithSchema(PanelResources::build(app(Panels::class)->get($panel), app()));
+            $definition = app(Panels::class)->get($panel);
+            app(Declarations::class)->checkWithSchema(PanelResources::build($definition, app()), $definition->tenant);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

@@ -7,11 +7,12 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Path | Contents |
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
-| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn` |
-| `src/Form`, `src/Table` | The builders, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
+| `src/Form`, `src/Table` | The builders of fields, columns and filters, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Console`, `stubs` | `halogen:install`, `make:halogen-resource` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
 | `src/Icons`, `src/Widgets` | An icon picker's search, an icon set's rules and a stat's ranges |
-| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages and writes, the pages' shared props, the bundle and the root view |
+| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options and writes, the pages' shared props, the bundle and the root view |
+| `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
 | `src/Events` | What a listener may log: a record's write and a refusal. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `HalogenPage`, `InteractsWithPanels` and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
 | `src/Schema` | The wire's types, one for each definition of `contract/v1`. `Icon` is generated |
@@ -19,7 +20,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
 | `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
 | `react/dist`, `resources/lang` | CI's copies of the bundle and the catalogs. Pull requests leave them out |
-| `tests` | Pest, under Testbench. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -44,6 +45,9 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
+- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort or a filter over it would tell its values.
+- **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.
+- **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.

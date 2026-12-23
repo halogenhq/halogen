@@ -16,6 +16,7 @@ use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
@@ -224,6 +225,10 @@ final class HttpCase
         $this->app->forgetInstance(ResponseFactory::class);
         Redirect::clearResolvedInstance('redirect');
         $this->app->forgetScopedInstances();
+        // Each route keeps the controller that it made, with what the request before gave it.
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $route->flushController();
+        }
         Auth::forgetGuards();
         Cookie::flushQueuedCookies();
         Inertia::flushShared();

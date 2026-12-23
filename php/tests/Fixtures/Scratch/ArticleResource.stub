@@ -14,7 +14,9 @@ use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
 use Halogen\Table\IconColumn;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 
 /** @extends \Halogen\Resource<Article> */
@@ -49,11 +51,11 @@ class ArticleResource extends Resource
         return Table::make([
             TextColumn::make($article->id)->label('ID')->sortable(),
             TextColumn::relationship($article->author->name),
-            TextColumn::make($article->title)->sortable(),
-            TextColumn::make($article->slug)->sortable(),
-            TextColumn::make($article->subtitle)->sortable(),
-            TextColumn::make($article->tone)->sortable(),
-            TextColumn::make($article->status)->sortable(),
+            TextColumn::make($article->title)->searchable()->sortable(),
+            TextColumn::make($article->slug)->searchable()->sortable(),
+            TextColumn::make($article->subtitle)->searchable()->sortable(),
+            TextColumn::make($article->tone)->searchable()->sortable(),
+            TextColumn::make($article->status)->searchable()->sortable(),
             IconColumn::boolean($article->featured)->sortable(),
             TextColumn::make($article->words)->numeric(0)->sortable(),
             TextColumn::make($article->position)->numeric(0)->sortable(),
@@ -65,6 +67,10 @@ class ArticleResource extends Resource
             TextColumn::make($article->created_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($article->updated_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($article->deleted_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
+        ])->filters([
+            SelectFilter::relationship($article->author->name),
+            TernaryFilter::make($article->featured),
+            SelectFilter::enum($article->desk),
         ]);
     }
 

@@ -11,6 +11,7 @@ use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\PanelTestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -98,7 +99,7 @@ it('reads the records of a page with their relations in a fixed number of querie
     };
     DB::enableQueryLog();
 
-    expect($count('/admin/posts'))->toBe(3)->and($count('/admin/posts?page=2&per_page=25'))->toBeLessThanOrEqual(3);
+    expect($count('/admin/posts'))->toBe(4)->and($count('/admin/posts?page=2&per_page=25&search=post&sort=author__name'))->toBe(4);
     $props = wire(propsOf(get('/admin/posts?page=2&per_page=11'), 'ResourcesIndexProps'));
     expect(data_get($props, 'records.per_page'))->toBe(10)->and(data_get($props, 'records.data'))->toHaveCount(2)->and(data_get($props, 'query.page'))->toBe(2);
 });
@@ -228,7 +229,7 @@ it('writes nothing for a live validation', function () {
 
 it('deletes a record that no other holds', function () {
     Event::fake([RecordDeleted::class]);
-    DB::statement('PRAGMA foreign_keys = ON');
+    Schema::enableForeignKeyConstraints();
     [$post, $held] = [article(), article()];
     Comment::query()->forceCreate(['post_id' => $held->id, 'body' => 'Nice']);
     actingAs(user('admin'));

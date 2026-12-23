@@ -20,7 +20,7 @@ use function Pest\Laravel\postJson;
 
 uses(ScratchTestCase::class);
 
-it('writes the fields and the columns of the model\'s table', function () {
+it('writes the fields, the columns and the filters of the model\'s table', function () {
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])
         ->expectsOutputToContain('[pinned] is left out: cast it to \'boolean\' in the model.')
         ->expectsOutputToContain('[tags] is left out')
@@ -41,6 +41,7 @@ it('sets a password that the model hashes, and offers the cases of an enum', fun
 
     expect(File::get(app_path('BackOffice/UserResource.php')))
         ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'Select::enum($user->role)->required(),', 'TextColumn::make($user->role)->badge()->sortable(),')
+        ->toContain('SelectFilter::enum($user->role),', 'TernaryFilter::make($user->is_admin),')
         ->toContain('TextInput::make($user->email)->email()->required()->unique(),')
         ->not()->toContain('DateTimePicker');
 });
@@ -66,12 +67,16 @@ it('writes code that analysis accepts', function () {
 it('writes a resource that the panel serves', function () {
     /** @var ScratchTestCase $this */
     ScratchTestCase::command('make:halogen-resource', ['model' => 'Article'])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'User'])->assertSuccessful();
     Gate::before(fn (): Response => Response::allow());
     app()->register(new class(app()) extends PanelProvider
     {
         public function panel(): Panel
         {
-            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([ScratchTestCase::written('App\Admin\ArticleResource', Resource::class)]);
+            return Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([
+                ScratchTestCase::written('App\Admin\ArticleResource', Resource::class),
+                ScratchTestCase::written('App\Admin\UserResource', Resource::class),
+            ]);
         }
     });
     $this->assertPanelBoots();
@@ -82,7 +87,8 @@ it('writes a resource that the panel serves', function () {
         'author_id' => $user->getKey(), 'title' => 'Rust in production', 'slug' => 'rust', 'body' => 'It runs.', 'status' => 'draft', 'words' => 2,
     ])->assertRedirect('/admin/articles/1/edit');
     get('/admin/articles/1/edit')->assertOk();
-    get('/admin/articles')->assertOk()->assertSee('Rust in production');
+    get('/admin/articles?'.http_build_query(['search' => 'rust', 'sort' => '-title', 'filter' => ['featured' => 1, 'author' => $user->getKey()]]))->assertOk()->assertSee('Rust in production');
+    get('/admin/articles?filter[featured]=0')->assertOk()->assertDontSee('Rust in production');
     expect(Article::query()->sole()->getAttributes())->toMatchArray(['subtitle' => null, 'featured' => 1, 'words' => 2]);
 });
 

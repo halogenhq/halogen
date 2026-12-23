@@ -25,6 +25,11 @@ final class Relation
         $this->_relation = [$model, $name, $type];
     }
 
+    public function name(): string
+    {
+        return $this->_relation[1];
+    }
+
     /** @return RelatedColumn<TRelation, mixed> */
     public function __get(string $name): RelatedColumn
     {

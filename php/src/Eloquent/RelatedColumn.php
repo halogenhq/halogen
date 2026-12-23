@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Eloquent;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 
 /**
@@ -44,5 +45,27 @@ final readonly class RelatedColumn
     public function name(): string
     {
         return $this->name;
+    }
+
+    /** @internal The model that has the column. */
+    public function holder(): Model
+    {
+        $relation = (new $this->model)->{$this->relation}();
+        assert($relation instanceof EloquentRelation);
+
+        return $relation->getRelated();
+    }
+
+    /**
+     * @internal
+     *
+     * @return BelongsTo<Model, Model>
+     */
+    public function belongsTo(): BelongsTo
+    {
+        $relation = (new $this->model)->{$this->relation}();
+        assert($relation instanceof BelongsTo);
+
+        return $relation;
     }
 }

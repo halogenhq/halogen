@@ -9,6 +9,7 @@ use Halogen\Http\RecordForm;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\CommunityTestCase;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -114,6 +115,31 @@ it('stores a time in the application\'s time zone, and shows the same day everyw
         'joined_at' => '2026-03-01T02:30:00Z', 'renews_at' => '2027-03-01', 'born_on' => '1990-12-10',
     ]);
     expect(data_get(propsOf(get('/community/members'), 'ResourcesIndexProps'), 'records.data.0.born_on'))->toBe('1990-12-10');
+});
+
+it('leaves the column to its own default on a create that may not write the field', function () {
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('community'));
+    $resource = new /** @extends Halogen\Resource<Member> */ class extends Resource
+    {
+        protected string $model = Member::class;
+
+        public function form(Columns $member): Form
+        {
+            return Form::make([
+                TextInput::make($member->handle)->default('ada'),
+                TextInput::make($member->plan)->default('pro')->readOnly(),
+                TextInput::make($member->bio)->default('Hi')->disabled(),
+                TextInput::make($member->quote)->default('Hi')->hiddenOn(Operation::Create),
+            ]);
+        }
+
+        public function table(Columns $member): Table
+        {
+            return Table::make([]);
+        }
+    };
+
+    expect(app(RecordForm::class)->validate(Request::create('/', 'POST', ['plan' => 'max']), $resource, null))->toBe(['handle' => 'ada']);
 });
 
 it('refuses a form whose conditions never settle', function () {

@@ -12,8 +12,10 @@ use Halogen\Resource;
 use Halogen\Schema\FieldBase;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -27,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class RecordForm
 {
-    public function __construct(private ResourceAccess $access, private Factory $validator, private RelatedRecords $related, private RecordValues $values) {}
+    public function __construct(private ResourceAccess $access, private Factory $validator, private RelatedRecords $related, private RecordValues $values, private TenantOwnership $tenant) {}
 
     /**
      * @param  Resource<*>  $resource
@@ -104,6 +106,12 @@ final readonly class RecordForm
     private function unique(Resource $resource, string $column, ?Model $record): Unique
     {
         $rule = Rule::unique($resource->model(), $column);
+        if ($this->tenant->keepsToTenant($resource)) {
+            // A value that another tenant has is free, and the error would tell of it. A record in the trash still has its own.
+            $owned = $this->tenant->scope($resource, (new ($resource->model()))->newQueryWithoutScopes());
+            $key = $owned->getModel()->getQualifiedKeyName();
+            $rule->where(fn (Builder $query) => $query->whereIn($key, $owned->select($key)->toBase()));
+        }
 
         return $record === null ? $rule : $rule->ignore($record);
     }

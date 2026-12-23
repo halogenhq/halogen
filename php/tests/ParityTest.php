@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
+use Halogen\Http\ListTable;
 use Halogen\Http\ResourceSchema;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
@@ -67,10 +68,10 @@ it('builds the forms of a file whose other cases wait', function (string $file) 
 
 it('builds the lists of the corpus', function (string $file) {
     $resources = array_map(function ($resource) {
-        $schema = Corpus::decode((new ResourceSchema)->of($resource, [], $resource->resolveTable()->columns));
+        $schema = Corpus::decode((new ResourceSchema)->of($resource, [], new ListTable($resource->resolveTable()->columns, [], null, null)));
 
         // Each list edits and deletes its records until a builder places the actions (T78.13).
-        return [...$schema, 'table' => [...(array) $schema['table'], 'recordActions' => []]];
+        return [...$schema, 'table' => [...(array) $schema['table'], 'recordActions' => [], 'toolbarActions' => []]];
     }, Declarations::resources()[$file]);
 
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
