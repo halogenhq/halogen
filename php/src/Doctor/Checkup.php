@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace Halogen\Doctor;
 
-use Composer\InstalledVersions;
 use Halogen\AssetModule;
 use Halogen\Files\Uploads;
 use Halogen\Http\PageResource;
-use Halogen\Http\ResourceAccess;
+use Halogen\Http\PolicyMethods;
 use Halogen\InvalidDeclarations;
 use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Panels;
 use Halogen\Plugin;
 use Halogen\Support\JsonFiles;
+use Halogen\Support\PackageVersion;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
-use ReflectionClass;
 use RuntimeException;
 use Throwable;
 
@@ -28,13 +28,13 @@ use Throwable;
  *
  * @phpstan-type PluginReport array{id: string, name: class-string<Plugin>, version: string|null, schema: int, assetModules: list<array{module: string, renderer: string|null}>}
  * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>}
- * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, resources: list<ResourceReport>, untranslated: list<array{locale: string, words: non-empty-list<string>}>}
+ * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, resources: list<ResourceReport>, untranslated?: non-empty-list<array{locale: string, words: non-empty-list<string>}>}
  *
  * @internal
  */
 final readonly class Checkup
 {
-    public function __construct(private Application $app, private PanelChecks $checks, private ResourceAccess $access, private UntranslatedWords $words, private JsonFiles $files) {}
+    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files) {}
 
     /** Whether the database has what the panel reads, and its disk takes a file. */
     public function isReady(PanelDefinition $panel): bool
@@ -43,10 +43,22 @@ final readonly class Checkup
             && $this->disk($panel) === [];
     }
 
+    /** @return array{panels: list<PanelReport>, problems: int} */
+    public function reports(): array
+    {
+        $reports = array_map($this->report(...), $this->panels->all());
+
+        return ['panels' => $reports, 'problems' => array_sum(array_map(
+            fn (array $report): int => count($report['findings']) + array_sum(array_map(fn (array $resource): int => count($resource['findings']), $report['resources'])),
+            $reports,
+        ))];
+    }
+
     /** @return PanelReport */
-    public function report(PanelDefinition $panel): array
+    private function report(PanelDefinition $panel): array
     {
         $resources = PanelResources::build($panel, $this->app);
+        $untranslated = $this->words->of($panel);
 
         return [
             'id' => $panel->id,
@@ -55,7 +67,7 @@ final readonly class Checkup
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
             'resources' => $this->resources($resources, $panel->tenant),
-            'untranslated' => $this->words->of($panel),
+            ...($untranslated === [] ? [] : ['untranslated' => $untranslated]),
         ];
     }
 
@@ -137,7 +149,7 @@ final readonly class Checkup
             $hasTable = $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
             $reports[] = [
                 'slug' => $resource->slug(),
-                'policy' => $this->access->methods($resource),
+                'policy' => $this->methods->ofResource($resource),
                 'findings' => $hasTable ? (new TableInspection($resource, $tenants))->findings() : [],
             ];
         }
@@ -153,26 +165,9 @@ final readonly class Checkup
         return [
             'id' => $plugin->id(),
             'name' => $plugin::class,
-            'version' => self::version($plugin),
+            'version' => PackageVersion::holding($plugin),
             'schema' => $plugin->schema(),
             'assetModules' => array_values(array_map(fn (AssetModule $module): array => ['module' => $module->url, 'renderer' => $module->renderer], $modules)),
         ];
-    }
-
-    /** That of the Composer package whose directory holds the plugin's class, or null for one of the application's own. */
-    private static function version(Plugin $plugin): ?string
-    {
-        $file = (string) (new ReflectionClass($plugin))->getFileName();
-        $holder = null;
-        $length = 0;
-        foreach (InstalledVersions::getInstalledPackages() as $package) {
-            $path = InstalledVersions::getInstallPath($package);
-            $path = $path === null ? false : realpath($path);
-            if ($path !== false && str_starts_with($file, $path.DIRECTORY_SEPARATOR) && strlen($path) > $length) {
-                [$holder, $length] = [$package, strlen($path)];
-            }
-        }
-
-        return $holder === null || $holder === InstalledVersions::getRootPackage()['name'] ? null : InstalledVersions::getPrettyVersion($holder);
     }
 }

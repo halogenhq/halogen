@@ -6,7 +6,6 @@ namespace Halogen\Console;
 
 use Halogen\Doctor\Checkup;
 use Halogen\Doctor\Finding;
-use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Console\Command;
 
@@ -29,15 +28,12 @@ final class DoctorCommand extends Command
 
             return self::FAILURE;
         }
-        $reports = array_map(fn (PanelDefinition $panel): array => $checkup->report($panel), $panels->all());
-        $problems = array_sum(array_map(
-            fn (array $report): int => count($report['findings']) + array_sum(array_map(fn (array $resource): int => count($resource['findings']), $report['resources'])),
-            $reports,
-        ));
+        $report = $checkup->reports();
+        ['panels' => $panels, 'problems' => $problems] = $report;
         if ($this->option('json')) {
-            $this->line(json_encode(['panels' => $reports, 'problems' => $problems], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            $this->line(json_encode($report, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         } else {
-            array_map($this->print(...), $reports);
+            array_map($this->print(...), $panels);
             $problems === 0 ? $this->components->success('No problems found.') : $this->components->warn("{$problems} problems found.");
         }
 
@@ -56,7 +52,7 @@ final class DoctorCommand extends Command
             $this->rows("Resource [{$resource['slug']}]", array_map(fn (array $policy): array => [$policy['ability'], $policy['method']], $resource['policy']));
             $this->findings($resource['findings']);
         }
-        foreach ($report['untranslated'] as $untranslated) {
+        foreach ($report['untranslated'] ?? [] as $untranslated) {
             $this->components->info("Words without a translation in [lang/{$untranslated['locale']}.json]");
             $this->components->bulletList($untranslated['words']);
         }

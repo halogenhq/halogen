@@ -91,7 +91,7 @@ it('finds nothing wrong with The Forge', function () {
     expect(data_get($report, 'problems'))->toBe(0)
         ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
-        ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'viewAny', 'method' => 'PostPolicy::viewAny'])
+        ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
         ->and(data_get($admin, 'untranslated.0.locale'))->toBe('vi');
 });
 

@@ -51,6 +51,20 @@ it('writes a bell, and the migration of its table once', function () {
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
+it("writes a coding agent's skill, for a panel that exists too", function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['--agents' => true])
+        ->expectsOutputToContain('[.agents/skills/halogen-development/SKILL.md] created.')
+        ->expectsOutputToContain('php artisan halogen:mcp')
+        ->doesntExpectOutputToContain('AdminPanelProvider')
+        ->assertSuccessful();
+    expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toStartWith("---\nname: halogen-development\n");
+
+    File::put(base_path('.agents/skills/halogen-development/SKILL.md'), 'mine');
+    ScratchTestCase::command('halogen:install', ['--agents' => true])->expectsOutputToContain('exists, and stays as it is')->assertSuccessful();
+    expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toBe('mine');
+});
+
 it('keeps the views of a list, and writes the migration of their table once', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('The migration of the [saved_views] table created.')->assertSuccessful();
     ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();

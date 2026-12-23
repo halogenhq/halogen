@@ -121,6 +121,7 @@ jobs:
           name: full-copies
       - uses: ./.github/actions/setup-rust
       - uses: ./.github/actions/setup-go
+      - uses: ./.github/actions/setup-php
       # The generator formats the crate with its application's rustfmt.toml and copies the file beside it. The template's
       # is the skeleton's. Shop's, which fits the docs' samples, comes back for the crate's `cargo fmt --all`, which
       # reaches them through its path dependencies.
@@ -146,19 +147,26 @@ jobs:
         run: |
           go run . make:halogen-plugin Example --module --migration --element --repository "$REPOSITORY"
           mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-go"
+      - working-directory: php/examples/shop
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan make:halogen-plugin Example --package --migration --element --repository "$REPOSITORY"
+          mv packages/halogen-example "$GITHUB_WORKSPACE/plugin-php"
       - name: Check that the languages write the same files
         run: |
-          languages=(rust go)
+          languages=(rust go php)
           own=()
           for language in "${languages[@]}"; do own+=(-x "$language" -x "$language.yml"); done
           diff -r "${own[@]}" -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json plugin-rust plugin-go
+          diff -r "${own[@]}" -x README.md -x dependabot.yml -x compatibility.yml -x release.yml -x package.json -x composer.json -x .gitattributes -x .gitignore plugin-rust plugin-php
           for language in "${languages[@]:1}"; do
             diff -r plugin-rust/rust/dist "plugin-$language/$language/dist"
             diff -r plugin-rust/rust/resources "plugin-$language/$language/resources"
           done
       - name: Check that the build copies what the generators wrote
         run: |
-          for language in rust go; do
+          for language in rust go php; do
             cp -R "plugin-$language/$language" "written-$language"
             npm run build --prefix "plugin-$language/ui"
             diff -r "written-$language" "plugin-$language/$language"
@@ -193,3 +201,15 @@ jobs:
         working-directory: plugin-go/go
       - run: go test ./...
         working-directory: plugin-go/go
+      # composer.json reads this commit's Halogen from the checkout that the package's own workflow makes.
+      - working-directory: plugin-php
+        run: |
+          ln -s "$GITHUB_WORKSPACE" .halogen
+          composer validate
+          composer install --no-interaction --no-progress
+      - run: vendor/bin/pint --test
+        working-directory: plugin-php/php
+      - run: vendor/bin/phpstan analyse --no-progress
+        working-directory: plugin-php/php
+      - run: vendor/bin/phpunit
+        working-directory: plugin-php/php

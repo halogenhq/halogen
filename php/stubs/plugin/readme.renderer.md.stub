@@ -1,0 +1,11 @@
+## Frontend
+
+`ui/src` has the plugin's components for the `{{ renderer_id }}` renderer, and `ui/resources` the schemas of their props. Vite bundles the components with the renderer's configuration, `ui/vite.config.ts`, and the bundle and the schemas are copied into each language's package, which embeds and publishes them:
+
+```shell
+cd ui
+npm install
+npm run build
+```
+
+Commit the copies, since CI compares them with what `ui` builds. `npm run watch -- --outDir ../<language>/dist` bundles into one language's package on each change.

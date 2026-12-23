@@ -58,7 +58,17 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  */
 final readonly class ResourceAccess
 {
-    public function __construct(private Gate $gate, private Answers $answers) {}
+    /** @param bool $isOpen Whether what the policy decides for each record shows without one. */
+    public function __construct(private Gate $gate, private Answers $answers, private bool $isOpen = false) {}
+
+    /** What the code declares, before any policy narrows it. */
+    public static function open(Gate $gate): self
+    {
+        $open = $gate->forUser(null);
+        $open->before(fn (?Authenticatable $user): bool => true);
+
+        return new self($open, new Answers($open), isOpen: true);
+    }
 
     /** @param Resource<*> $resource */
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
@@ -136,7 +146,7 @@ final readonly class ResourceAccess
     {
         $table = $resource->resolveTable();
 
-        return $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
+        return ! $this->isOpen && $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
     }
 
     /**
@@ -163,7 +173,7 @@ final readonly class ResourceAccess
      * @param  Resource<*>  $resource
      * @param  Closure(list<Item|class-string<Action<*, *>>>): list<EntryAction>  $actions
      */
-    public function infolist(Resource $resource, Model $record, Closure $actions): ShownInfolist
+    public function infolist(Resource $resource, ?Model $record, Closure $actions): ShownInfolist
     {
         return new ShownInfolist($record, fn (string $ability): bool => $this->lets($resource, $ability, $record), $actions);
     }
@@ -215,7 +225,7 @@ final readonly class ResourceAccess
     {
         $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
 
-        return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
+        return $ability === null || $this->isOpen || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->answers->inspect($ability, self::subject($resource, $record))->allowed();
     }
 
@@ -474,33 +484,6 @@ final readonly class ResourceAccess
         }
 
         return $answer->allowed() && $this->hasMethod($resource->model(), 'replicate') ? $this->inspect($resource, 'replicate', $record) : $answer;
-    }
-
-    /**
-     * The policy's method behind each ability that the resource's pages ask for.
-     *
-     * @param  \Halogen\Resource<Model>  $resource
-     * @return list<array{ability: string, method: string}>
-     */
-    public function methods(Resource $resource): array
-    {
-        $policy = $this->gate->getPolicyFor($resource->model());
-        $asked = ['viewAny', 'create', 'view', 'update', 'delete', ...($resource->hasTrash() ? ['restore', 'forceDelete'] : []), ...($resource->resolveExporter() === null ? [] : ['export']), ...($resource->resolveImporter() === null ? [] : ['import'])];
-        $methods = [];
-        foreach ($asked as $ability) {
-            $method = match (true) {
-                $this->hasMethod($resource->model(), $ability) => $ability,
-                $ability === 'view' => 'update',
-                $ability === 'export' => 'viewAny',
-                $ability === 'import' => 'create',
-                default => null,
-            };
-            if (is_object($policy) && $method !== null && $this->hasMethod($resource->model(), $method)) {
-                $methods[] = ['ability' => $ability, 'method' => class_basename($policy)."::{$method}"];
-            }
-        }
-
-        return $methods;
     }
 
     /**

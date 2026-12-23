@@ -1,0 +1,18 @@
+<?php
+
+namespace Tests\Feature;
+
+use Halogen\Testing\InteractsWithPanels;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class {{ class }} extends TestCase
+{
+    use InteractsWithPanels, RefreshDatabase;
+
+    // The panel boots with the plugin, whose components get the props that their schemas describe.
+    public function test_the_plugin_conforms(): void
+    {
+        $this->assertPluginConforms('{{ id }}', resource_path('js/halogen'), '{{ panel }}');
+    }
+}

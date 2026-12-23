@@ -38,10 +38,11 @@ final readonly class PanelChecks
     /**
      * @param  array<class-string, \Halogen\Resource<Model>>  $resources
      * @param  bool  $withSchema  Whether to read the migrated database too.
+     * @return Declarations What the check read.
      *
      * @throws InvalidDeclarations
      */
-    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false): void
+    public function run(PanelDefinition $panel, array $resources, bool $withSchema = false): Declarations
     {
         $modules = new AssetModules($panel);
         $checked = [...$resources, ...AccountResource::of($panel, $this->container)];
@@ -61,6 +62,8 @@ final readonly class PanelChecks
         ];
         $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
         $check($checked, $panel->tenant, $problems, $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
+
+        return $this->declarations;
     }
 
     /**
