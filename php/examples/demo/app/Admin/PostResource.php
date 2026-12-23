@@ -15,6 +15,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Radio;
 use Halogen\Form\Select;
@@ -30,6 +31,7 @@ use Halogen\Schema\Derive;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\IconColumn;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
@@ -112,6 +114,22 @@ final class PostResource extends Resource
                 ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
                 ->belowContent(Slot::characterCount())
                 ->columnSpanFull(),
+            // Covers are licensed: the `local` disk is private, and the previews use signed URLs that expire. The website's
+            // cover slot is 16:9 and 640 pixels wide.
+            FileUpload::make($post->cover)
+                ->image()
+                ->disk('local')
+                ->directory('covers')
+                ->acceptedFileTypes('image/jpeg', 'image/png', 'image/webp')
+                ->maxSize(2_048)
+                ->imageAspectRatio('16:9')
+                ->imageDimensions(minWidth: 640)
+                ->columnSpanFull(),
+            Checkbox::make($post->cover_licensed)
+                ->label(__('Licensed cover'))
+                ->helperText(__('The magazine holds the rights to this cover.'))
+                ->accepted()
+                ->visibleWhen(field($post->cover)->filled()),
             TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
             TextInput::make($post->fee)
                 ->money('VND')
@@ -162,6 +180,8 @@ final class PostResource extends Resource
             TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
             TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            // Covers are landscape, as the website crops them.
+            ImageColumn::make($post->cover)->alt(__('Cover'))->disk('local')->imageWidth(48)->imageHeight(32)->toggleableHiddenByDefault(),
             TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
             TernaryFilter::make($post->published),

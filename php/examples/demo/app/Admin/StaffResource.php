@@ -8,12 +8,15 @@ use App\Enums\Role;
 use App\Models\User;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Files\FileVisibility;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
+use Halogen\Table\ImageColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -83,6 +86,15 @@ final class StaffResource extends Resource
                 ->placeholder(__("Hanoi, the newsroom's"))
                 ->helperText(__('The panel shows them times in this zone.'))
                 ->hiddenOn(Operation::Create),
+            // A round portrait, which the staff page and the website crop alike. The website shows it, so its URL is public.
+            FileUpload::make($user->avatar)
+                ->avatar()
+                ->circleCropper()
+                ->disk('public')
+                ->directory('avatars')
+                ->visibility(FileVisibility::Public)
+                ->maxSize(1_024)
+                ->hiddenOn(Operation::Create),
             TextInput::make($user->password)
                 ->password()
                 ->revealable()
@@ -100,6 +112,8 @@ final class StaffResource extends Resource
     public function table(Columns $user): Table
     {
         return Table::make([
+            // The name beside it says who.
+            ImageColumn::make($user->avatar)->decorative()->disk('public')->circular()->imageSize(32)->defaultUrl('/avatars/default.svg'),
             TextColumn::make($user->name)->sortable()->searchable(),
             TextColumn::make($user->email)->sortable()->searchable()->toggleable(),
             TextColumn::make($user->role)->badge()->labels(Role::options()),

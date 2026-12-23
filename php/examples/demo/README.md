@@ -17,6 +17,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
+php artisan storage:link
 php artisan migrate:fresh --seed
 php artisan serve --port=8071
 ```
@@ -30,7 +31,7 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 | `app/Providers` | The staff's panel, its gate and the names of the polymorphic types |
 | `app/Admin` | The panel's resources |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
-| `database/migrations`, `database/seeders` | The tables, and a seeder for each desk |
+| `database/migrations`, `database/seeders` | The tables, a seeder for each desk, and the files that the records name, in `media` |
 | `tests` | The application's tests |
 
 ## Running the tests
@@ -44,4 +45,4 @@ vendor/bin/pest
 The tests start each time from the seed, on SQLite in memory.
 
 - `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run.
-- `ResourcesTest` holds the magazine's own rules.
+- `ResourcesTest` holds the magazine's own rules, and `UploadsTest` those of its files. The seed's files are on fake disks, which every test shares.

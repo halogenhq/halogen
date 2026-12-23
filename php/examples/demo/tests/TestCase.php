@@ -8,6 +8,7 @@ use Halogen\Testing\InteractsWithPanels;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Storage;
 
 /** The Forge on its seed. */
 abstract class TestCase extends BaseTestCase
@@ -29,6 +30,13 @@ abstract class TestCase extends BaseTestCase
         }
 
         return parent::createApplication();
+    }
+
+    protected function beforeRefreshingDatabase(): void
+    {
+        // Emptied between tests, a disk would lose the files of the seed, which runs once.
+        Storage::persistentFake('local');
+        Storage::persistentFake('public');
     }
 
     protected function tearDown(): void
