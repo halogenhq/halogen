@@ -94,8 +94,9 @@ it('opens only what a resource and its scopes open', function () {
     $desk = new Desk;
     $token = WireTestCase::token($desk->ada);
     WireTestCase::wire($token, 'GET', '/wire/forge/api/tags')->assertNotFound()->assertJsonMissingPath('detail');
-    WireTestCase::wire($token, 'POST', '/wire/forge/api/issues', ['title' => 'August'])->assertStatus(405)->assertHeader('Allow');
-    WireTestCase::wire($token, 'DELETE', "/wire/forge/api/issues/{$desk->issue->id}")->assertStatus(405);
+    WireTestCase::wire($token, 'POST', '/wire/forge/api/issues', ['title' => 'August'])->assertNotFound();
+    WireTestCase::wire($token, 'DELETE', "/wire/forge/api/issues/{$desk->issue->id}")->assertNotFound();
+    WireTestCase::wire($token, 'PUT', "/wire/forge/api/issues/{$desk->issue->id}")->assertStatus(405)->assertHeader('Allow', 'GET, HEAD, PATCH, DELETE');
 
     $reader = WireTestCase::token($desk->ada, grant: Grant::make(AiScope::Read));
     WireTestCase::wire($reader, 'DELETE', "/wire/forge/api/articles/{$desk->article->id}")->assertForbidden()

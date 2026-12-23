@@ -90,35 +90,28 @@ final readonly class ApiRoutes
         $slug = $resource->slug();
         $path = $parent === null ? $slug : "{$parent->slug()}/{parent}/{$slug}";
         $paths = [
-            $path => self::open($access, [
+            $path => [
                 'GET' => ["{$slug}.index", [RecordController::class, 'index'], ProgramOperation::ViewAny],
                 'POST' => ["{$slug}.store", [RecordController::class, 'store'], ProgramOperation::Create],
-            ]),
-            "{$path}/{record}" => self::open($access, [
+            ],
+            "{$path}/{record}" => [
                 'GET' => ["{$slug}.show", [RecordController::class, 'show'], ProgramOperation::View],
                 'PATCH' => ["{$slug}.update", [RecordController::class, 'update'], ProgramOperation::Update],
                 'DELETE' => ["{$slug}.destroy", [RecordController::class, 'destroy'], ProgramOperation::Delete],
-            ]),
-            "{$path}/actions/{action}" => self::open($access, ['POST' => ["{$slug}.run-action", [ActionController::class, 'ofResource'], ProgramOperation::Run]]),
-            "{$path}/{record}/relationships/{relation}" => self::open($access, [
+            ],
+            "{$path}/actions/{action}" => ['POST' => ["{$slug}.run-action", [ActionController::class, 'ofResource'], ProgramOperation::Run]],
+            "{$path}/{record}/relationships/{relation}" => [
                 'POST' => ["{$slug}.link-action", [RelationshipController::class, 'store'], ProgramOperation::Relate],
                 'DELETE' => ["{$slug}.unlink-action", [RelationshipController::class, 'destroy'], ProgramOperation::Relate],
-            ]),
+            ],
         ];
-        $router->middleware($parent === null ? [] : BindParent::class)->group(function (Router $router) use ($root, $class, $paths): void {
-            foreach (array_filter($paths) as $path => $verbs) {
-                $this->methods($router, $root, $path, $verbs, $class);
+        $router->middleware($parent === null ? [] : BindParent::class)->group(function (Router $router) use ($root, $class, $access, $paths): void {
+            foreach ($paths as $path => $verbs) {
+                if (array_any($verbs, fn (array $verb): bool => $access->opens($verb[2]))) {
+                    $this->methods($router, $root, $path, $verbs, $class, $access);
+                }
             }
         });
-    }
-
-    /**
-     * @param  array<string, array{string, array{class-string, string}, ProgramOperation}>  $verbs
-     * @return array<string, array{string, array{class-string, string}, ProgramOperation}>
-     */
-    private static function open(ProgramAccess $access, array $verbs): array
-    {
-        return array_filter($verbs, fn (array $verb): bool => $access->opens($verb[2]));
     }
 
     /**
@@ -126,12 +119,14 @@ final readonly class ApiRoutes
      *
      * @param  array<string, array{string, class-string|array{class-string, string}, 2?: ProgramOperation}>  $verbs  The route's name and its action, by method.
      */
-    private function methods(Router $router, string $root, string $path, array $verbs, ?string $resource = null): void
+    private function methods(Router $router, string $root, string $path, array $verbs, ?string $resource = null, ?ProgramAccess $access = null): void
     {
         $allowed = implode(', ', isset($verbs['GET']) ? ['GET', 'HEAD', ...array_diff(array_keys($verbs), ['GET'])] : array_keys($verbs));
         $routes = [];
-        foreach ($verbs as $method => [$name, $action]) {
-            $routes[] = $router->match($method === 'GET' ? ['GET', 'HEAD'] : [$method], $path, $action)->name($name);
+        foreach ($verbs as $method => $verb) {
+            [$name, $action] = $verb;
+            $isOpen = ! isset($verb[2]) || $access?->opens($verb[2]) === true;
+            $routes[] = $router->match($method === 'GET' ? ['GET', 'HEAD'] : [$method], $path, $isOpen ? $action : static fn () => abort(404))->name($isOpen ? $name : "{$name}.closed");
         }
         $routes[] = $router->match(array_values(array_diff(self::METHODS, array_keys($verbs))), $path, NotAllowedController::class)
             ->defaults('allowed', $allowed)
