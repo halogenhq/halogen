@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/config"
 	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -46,6 +47,16 @@ func (p *panel) rootURL(ctx context.Context) string {
 
 func (p *panel) mcpURL(ctx context.Context) string {
 	return p.serverURL(ctx, tokenServerMCP)
+}
+
+// The panel's URL whichever host the request names: on its domain, or else APP_URL's. What an identity provider signs for
+// the panel names it, and the application may answer on the host of another of the provider's servers.
+func (p *panel) canonicalURL(ctx context.Context) string {
+	if p.serving.domain != "" {
+		return p.rootURL(ctx)
+	}
+
+	return strings.TrimSuffix(config.From(ctx).App.URL, "/") + p.basePath()
 }
 
 // The panel's path without the slash of a panel at the root.
