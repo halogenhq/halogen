@@ -15,9 +15,11 @@ use LogicException;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;
+use ReflectionProperty;
 
 /**
- * What the constructor of an action's input takes, which types the fields of its modal.
+ * What an action's input holds, which types the fields of its modal: its constructor's parameters, or its public properties
+ * where the constructor needs nothing.
  *
  * @internal
  */
@@ -53,16 +55,19 @@ final class InputClass
         $arguments = [];
         foreach (self::parameters($input) as $name => $parameter) {
             $value = $values[$name] ?? null;
-            if ($value === null && $parameter->isDefaultValueAvailable()) {
+            if ($value === null && $parameter instanceof ReflectionParameter && self::hasDefault($parameter)) {
                 continue;
             }
-            if ($value === null && ! $parameter->allowsNull()) {
+            if ($value === null && ! self::allowsNull($parameter) && self::hasDefault($parameter)) {
+                $value = $parameter->getDefaultValue();
+            }
+            if ($value === null && ! self::allowsNull($parameter)) {
                 $value = self::typeOf($parameter) === 'string' ? '' : throw new LogicException("{$input} takes a \${$name}, and its modal gave none. Let it be null, or give it a default.");
             }
             $arguments[$name] = $value === null ? null : self::cast($value, self::typeOf($parameter));
         }
 
-        return new $input(...$arguments);
+        return self::fill($input, $arguments);
     }
 
     /**
@@ -81,10 +86,10 @@ final class InputClass
             $value = $values[$name] ?? null;
             $type = self::typeOf($parameter);
             if ($value === null) {
-                if (! $parameter->isDefaultValueAvailable() && ! $parameter->allowsNull()) {
+                if (! self::isOptional($parameter)) {
                     return null;
                 }
-                $arguments[$name] = $parameter->isDefaultValueAvailable() ? $parameter->getDefaultValue() : null;
+                $arguments[$name] = self::hasDefault($parameter) ? $parameter->getDefaultValue() : null;
 
                 continue;
             }
@@ -94,7 +99,7 @@ final class InputClass
             $arguments[$name] = self::cast($value, $type);
         }
 
-        return new $input(...$arguments);
+        return self::fill($input, $arguments);
     }
 
     /**
@@ -148,7 +153,7 @@ final class InputClass
         $fields = array_values(array_filter($fields, fn (Field $field): bool => ! $field->column instanceof Column || ! $field->column->isInput));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $problems = array_map(
-            fn (string $name): string => "[{$name}] has no parameter of the constructor of {$input}.",
+            fn (string $name): string => self::isFilledAfterwards(new ReflectionClass($input)) && $parameters !== [] ? "[{$name}] is no public property of {$input} that a form may set." : "[{$name}] has no parameter of the constructor of {$input}.",
             array_values(array_diff($names, array_keys($parameters))),
         );
         if ($selected !== null && self::typeOf($parameters[$selected] ?? null) !== 'array') {
@@ -159,11 +164,11 @@ final class InputClass
         }
         foreach ($parameters as $name => $parameter) {
             $field = array_find($fields, fn (Field $field): bool => $field->name() === $name);
-            if (! $parameter->isPromoted() || ! $parameter->getDeclaringClass()?->getProperty($name)->isPublic()) {
+            if ($parameter instanceof ReflectionParameter && (! $parameter->isPromoted() || ! $parameter->getDeclaringClass()?->getProperty($name)->isPublic())) {
                 $problems[] = "{$input} takes \${$name}, which is no public property that the constructor promotes.";
-            } elseif ($field === null && ! $isMounted && $name !== $selected && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable()) {
+            } elseif ($field === null && ! $isMounted && $name !== $selected && ! self::isOptional($parameter)) {
                 $problems[] = "{$input} takes a \${$name}, and the form has no field of it. Let it be null, or give it a default.";
-            } elseif ($field !== null && ! $parameter->allowsNull() && ! $parameter->isDefaultValueAvailable() && self::typeOf($parameter) !== 'string' && $field->mayBeMissing()) {
+            } elseif ($field !== null && ! self::isOptional($parameter) && self::typeOf($parameter) !== 'string' && $field->mayBeMissing()) {
                 $problems[] = "[{$name}] may have no value, and {$input} takes no null for it. Let it be null, give it a default, or make the field `required()`.";
             }
         }
@@ -173,13 +178,46 @@ final class InputClass
 
     /**
      * @param  class-string<Input>  $input
-     * @return array<string, ReflectionParameter>
+     * @return array<string, ReflectionParameter|ReflectionProperty>
      */
     private static function parameters(string $input): array
     {
-        $parameters = (new ReflectionClass($input))->getConstructor()?->getParameters() ?? [];
+        $class = new ReflectionClass($input);
+        $parameters = $class->getConstructor()?->getParameters() ?? [];
+        if (self::isFilledAfterwards($class)) {
+            $parameters = array_filter($class->getProperties(ReflectionProperty::IS_PUBLIC), fn (ReflectionProperty $property): bool => ! $property->isStatic() && ! $property->isReadOnly());
+        }
 
-        return array_combine(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters), $parameters);
+        return array_combine(array_map(fn (ReflectionParameter|ReflectionProperty $parameter): string => $parameter->getName(), $parameters), $parameters);
+    }
+
+    /** @param ReflectionClass<covariant Input> $class */
+    private static function isFilledAfterwards(ReflectionClass $class): bool
+    {
+        $constructor = $class->getConstructor();
+
+        return $constructor === null
+            || $constructor->getNumberOfRequiredParameters() === 0 && ! array_any($constructor->getParameters(), fn (ReflectionParameter $parameter): bool => $parameter->isPromoted());
+    }
+
+    /**
+     * @template TInput of Input
+     *
+     * @param  class-string<TInput>  $input
+     * @param  array<string, mixed>  $values
+     * @return TInput
+     */
+    private static function fill(string $input, array $values): Input
+    {
+        if (! self::isFilledAfterwards(new ReflectionClass($input))) {
+            return new $input(...$values);
+        }
+        $filled = new $input;
+        foreach ($values as $name => $value) {
+            $filled->{$name} = $value;
+        }
+
+        return $filled;
     }
 
     /** Whether JSON's value is what a parameter of the type takes. */
@@ -247,12 +285,23 @@ final class InputClass
         return array_map(self::typeOf(...), self::parameters($input));
     }
 
-    private static function isOptional(ReflectionParameter $parameter): bool
+    private static function isOptional(ReflectionParameter|ReflectionProperty $parameter): bool
     {
-        return $parameter->allowsNull() || $parameter->isDefaultValueAvailable();
+        return self::allowsNull($parameter) || self::hasDefault($parameter);
     }
 
-    private static function typeOf(?ReflectionParameter $parameter): ?string
+    private static function hasDefault(ReflectionParameter|ReflectionProperty $parameter): bool
+    {
+        // PHP gives a property without a type the default null.
+        return $parameter instanceof ReflectionProperty ? $parameter->hasDefaultValue() : $parameter->isDefaultValueAvailable();
+    }
+
+    private static function allowsNull(ReflectionParameter|ReflectionProperty $parameter): bool
+    {
+        return $parameter instanceof ReflectionProperty ? $parameter->getType()?->allowsNull() ?? true : $parameter->allowsNull();
+    }
+
+    private static function typeOf(ReflectionParameter|ReflectionProperty|null $parameter): ?string
     {
         $type = $parameter?->getType();
 

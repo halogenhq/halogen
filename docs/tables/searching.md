@@ -129,7 +129,7 @@ You may enable the PostgreSQL extension in a migration:
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#tables/search/4]{meta='title="database/migrations/create_unaccent_extension.go"'}
 
-::include[../../php/examples/shop/docs/database/samples/2026_12_24_000001_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/2026_12_24_000001_enable_unaccent.php"'}
+::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#tables/search/4]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 
 :::rust
 If capital letters and accents matter in a column, such as one that holds codes, use the `without_search_folding` method:
