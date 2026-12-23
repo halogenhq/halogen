@@ -39,6 +39,7 @@ use Halogen\Http\LiveRequests;
 use Halogen\Http\RootView;
 use Halogen\Security\SecurityLog;
 use Halogen\Support\JsonFiles;
+use Halogen\Support\OpenSpout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification as Listener;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -59,6 +60,7 @@ final class HalogenServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Listener::class, SendEmailVerificationNotification::class);
+        $this->app->singleton(OpenSpout::class, fn (): OpenSpout => OpenSpout::installed());
     }
 
     public function boot(): void

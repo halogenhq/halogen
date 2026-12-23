@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Export;
 
+use Halogen\Support\OpenSpout;
 use LogicException;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
@@ -18,13 +19,6 @@ final readonly class Xlsx implements Format
     private const int MAX_CHARACTERS = 32_767;
 
     private const int MAX_ROWS = 1_048_576;
-
-    public function __construct()
-    {
-        if (! class_exists(Writer::class)) {
-            throw new LogicException('An Excel workbook needs OpenSpout: run `composer require openspout/openspout`.');
-        }
-    }
 
     public function id(): string
     {
@@ -53,6 +47,10 @@ final readonly class Xlsx implements Format
 
     public function write(mixed $to, array $columns, iterable $rows): void
     {
+        $problem = app(OpenSpout::class)->problem();
+        if ($problem !== null) {
+            throw new LogicException(ucfirst($problem));
+        }
         $writer = new Writer(new Options);
         $writer->openToStream($to);
         $titles = Row::fromValuesWithStyle(array_map(fn (ExportedColumn $column): string => mb_substr($column->label, 0, self::MAX_CHARACTERS), $columns), new Style(fontBold: true), detectFormulas: false);

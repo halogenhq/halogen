@@ -18,6 +18,7 @@ use Halogen\Panels;
 use Halogen\Plugin;
 use Halogen\Support\JsonFiles;
 use Halogen\Support\PackageVersion;
+use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
@@ -36,7 +37,7 @@ use Throwable;
  */
 final readonly class Checkup
 {
-    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files) {}
+    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files, private TransferProblems $transfers) {}
 
     /** Whether the database has what the panel reads, and its disk takes a file. */
     public function isReady(PanelDefinition $panel): bool
@@ -64,7 +65,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...self::assistant($panel)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...self::assistant($panel), ...$this->workbooks($resources)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
@@ -135,6 +136,17 @@ final readonly class Checkup
             "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),
             'The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost: set `SESSION_DRIVER` to a store on the server, such as `database`.' => $isProduction && config('session.driver') === 'cookie',
         ])));
+    }
+
+    /**
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @return list<Finding>
+     */
+    private function workbooks(array $resources): array
+    {
+        $problem = $this->transfers->workbooks($resources);
+
+        return $problem === null ? [] : [new Finding("The panel's imports refuse a workbook: {$problem}")];
     }
 
     /** @return list<Finding> */

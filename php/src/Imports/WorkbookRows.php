@@ -7,6 +7,7 @@ namespace Halogen\Imports;
 use DateInterval;
 use DateTimeInterface;
 use Generator;
+use Halogen\Support\OpenSpout;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\ErrorCell;
@@ -32,7 +33,7 @@ final readonly class WorkbookRows
      */
     public static function of(string $path, int $maxBytes, int $maxColumns): Generator
     {
-        if (! class_exists(Reader::class)) {
+        if (app(OpenSpout::class)->problem() !== null) {
             throw RefusedFile::because('unreadable');
         }
         self::unpack($path, $maxBytes * self::UNPACKED);

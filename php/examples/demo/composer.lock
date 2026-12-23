@@ -1463,8 +1463,7 @@
                 "laravel/ai": "<1.6",
                 "laravel/mcp": "<1.4",
                 "laravel/sanctum": "<4.5",
-                "laravel/socialite": "<5.33",
-                "openspout/openspout": "<5.16.1"
+                "laravel/socialite": "<5.33"
             },
             "require-dev": {
                 "firebase/php-jwt": "^7.3",
