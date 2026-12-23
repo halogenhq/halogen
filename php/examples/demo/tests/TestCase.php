@@ -19,7 +19,7 @@ abstract class TestCase extends BaseTestCase
 
     protected bool $seed = true;
 
-    /** @var array<string, mixed> */
+    /** @var array<array-key, mixed> */
     private array $replaced = [];
 
     public function createApplication(): Application
@@ -60,10 +60,13 @@ abstract class TestCase extends BaseTestCase
         }
     }
 
-    /** @return array<string, string> */
+    /** @return array<array-key, string> The environment that a test names in its data, or that of its HTTP case. */
     private function environment(): array
     {
         $case = $this->providedData()[0] ?? null;
+        if (is_array($case)) {
+            return array_filter($case, is_string(...));
+        }
 
         return is_string($case) && in_array($case, ForgeCases::read()->names(), true) ? ForgeCases::read()->env($case) : [];
     }

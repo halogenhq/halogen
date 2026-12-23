@@ -19,8 +19,8 @@ use Halogen\Form\ColorPicker;
 use Halogen\Form\Form;
 use Halogen\Form\IconPicker;
 use Halogen\Form\RuleKind;
-use Halogen\Form\Select;
 use Halogen\Form\TextInput;
+use Halogen\Form\TreeSelect;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Derive;
@@ -92,7 +92,7 @@ final class CategoryResource extends Resource
                 ->notOneOf('feed', 'search', 'admin')
                 ->unique()
                 ->liveValidation(),
-            Select::relationship($category->parent->name)->label(__('Parent')),
+            TreeSelect::relationship($category->parent->name, $category->parent->parent_id)->label(__('Parent'))->nullable()->ignoreRecord(),
             // The palette of the website's theme.
             ColorPicker::make($category->color)
                 ->nullable()
