@@ -178,7 +178,7 @@ jobs:
     env:
       DB_CONNECTION: ${{ matrix.connection }}
       DB_HOST: 127.0.0.1
-      DB_DATABASE: ${{ matrix.database || 'halogen' }}
+      DB_DATABASE: halogen
       DB_USERNAME: ${{ matrix.user }}
       DB_PASSWORD: password
     steps:

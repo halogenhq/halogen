@@ -277,6 +277,7 @@ jobs:
     if: needs.changes.outputs.composer == 'true'
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/php.yml
     with:
       round: lint
