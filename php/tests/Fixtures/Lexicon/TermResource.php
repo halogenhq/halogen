@@ -50,7 +50,7 @@ class TermResource extends Resource
         ])->filters([UntranslatedFilter::make($term->summary)])->recordActions([ReplicateAction::make()]);
     }
 
-    public function infolist(Columns $term): Infolist
+    public function infolist(Columns $term): ?Infolist
     {
         return Infolist::make([TextEntry::make($term->summary)->translatable()]);
     }

@@ -14,14 +14,17 @@ use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\ListField;
 use Halogen\Http\FormRules;
 use Halogen\Http\Links;
+use Halogen\I18n\Translations;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +43,9 @@ use stdClass;
  */
 final class JsonSchemas
 {
+    // In the language that the page shows, or the one that it falls back to.
+    private const array SHOWN_TRANSLATION = ['type' => ['string', 'null']];
+
     /** @return JsonSchema Of a row of the list. */
     public static function row(Exposed $at): array
     {
@@ -51,7 +57,7 @@ final class JsonSchemas
 
         return self::attributes($at, array_combine(
             array_map(fn (Column $column): string => $column->name(), $columns),
-            array_map(fn (Column $column): array => self::ofSource($at->resource->model(), $column->column), $columns),
+            array_map(fn (Column $column): array => $column instanceof TextColumn && $column->isTranslatable ? self::SHOWN_TRANSLATION : self::ofSource($at->resource->model(), $column->column), $columns),
         ));
     }
 
@@ -66,12 +72,12 @@ final class JsonSchemas
         $values = [];
         foreach ($infolist === null ? [] : $infolist->entries as $entry) {
             if ($at->tellsEntry($entry) && ! $at->resource->withholds($entry->name(), $entry->column)) {
-                $values[$entry->name()] = self::ofSource($at->resource->model(), $entry->column);
+                $values[$entry->name()] = $entry instanceof TextEntry && $entry->isTranslatable ? self::SHOWN_TRANSLATION : self::ofSource($at->resource->model(), $entry->column);
             }
         }
         foreach ($infolist === null ? $at->resource->resolveForm()->fields : [] as $field) {
             if (! $field->isWriteOnly() && ! $field->isInput() && ! ($field instanceof FileUpload && ! $field->storage()->isPublic()) && ! $at->resource->withholds($field->name(), $field->column)) {
-                $values[$field->name()] = self::nullable(self::ofField($field));
+                $values[$field->name()] = $field->isTranslatable() ? self::ofField($field) : self::nullable(self::ofField($field));
             }
         }
 
@@ -100,8 +106,8 @@ final class JsonSchemas
         $properties = $required = [];
         foreach ($fields as $field) {
             $isRequired = $field->requiresOn($operation);
-            $schema = self::ofField($field);
-            $properties[$field->name()] = ['description' => $field->resolvedLabel(), ...($isRequired ? $schema : self::nullable($schema))];
+            $schema = self::ofWritten($field, $operation);
+            $properties[$field->name()] = ['description' => $field->resolvedLabel(), ...($isRequired || $field->isTranslatable() ? $schema : self::nullable($schema))];
             if ($isRequired && $field->defaults() === []) {
                 $required[] = $field->name();
             }
@@ -156,7 +162,7 @@ final class JsonSchemas
     {
         $model = new ($at->resource->model());
         $names = array_diff(array_filter([$model->getKeyName(), $model->getRouteKeyName(), $at->resource->resolveRecordTitle()?->name()]), $at->access->withheld);
-        $keys = array_combine($names, array_map(fn (string $name): array => self::ofColumn($model, $name), $names));
+        $keys = array_combine($names, array_map(fn (string $name): array => Translations::current()->translates($model, $name) ? self::SHOWN_TRANSLATION : self::ofColumn($model, $name), $names));
 
         return ['type' => 'object', 'properties' => (object) [...$keys, ...$values]];
     }
@@ -177,9 +183,33 @@ final class JsonSchemas
         };
     }
 
+    /** @return JsonSchema With the languages that a write needs of a translatable field. */
+    public static function ofWritten(Field $field, Operation $operation): array
+    {
+        $schema = self::ofField($field);
+        $needed = $field->isTranslatable() ? $field->neededLocales() : [];
+        if ($needed === [] && $field->isTranslatable() && $field->requiresOn($operation)) {
+            $needed = array_filter([Translations::current()->first()]);
+        }
+
+        return $needed === [] ? $schema : [...$schema, 'required' => $needed];
+    }
+
+    /**
+     * @param  JsonSchema  $limits  Those of each text.
+     * @return JsonSchema
+     */
+    public static function ofLanguages(array $limits = []): array
+    {
+        return ['type' => 'object', 'properties' => (object) array_fill_keys(Translations::current()->locales(), ['type' => ['string', 'null'], ...$limits])];
+    }
+
     /** @return JsonSchema */
     public static function ofField(Field $field): array
     {
+        if ($field->isTranslatable()) {
+            return self::ofLanguages();
+        }
         if ($field instanceof ListField) {
             $forms = array_map(fn ($form): array => $form->block === null
                 ? self::ofFields($form->form->fields)

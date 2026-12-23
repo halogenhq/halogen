@@ -162,6 +162,8 @@ final readonly class ListQuery
         $levels = $levels === [] && ! $isByRelevance ? $table->defaultSort() : $levels;
         $isByCursor = $table->declared->pagination->isByCursor();
         $order = "{$list}?".implode(',', array_map(fn (?SortLevel $level): string => $level === null ? '' : ($level->descending ? '-' : '').$level->name, [$group, ...$levels]));
+        $locale = $table->isTranslatable() ? Translations::current()->shown() : null;
+        $order .= $locale === null ? '' : "@{$locale}";
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
         $cursor = $sealed === null ? null : self::open($sealed, $order);
         $refused += array_filter([
@@ -194,6 +196,7 @@ final readonly class ListQuery
             cursor: $cursor,
             sealed: $cursor === null ? null : $sealed,
             order: $order,
+            locale: $locale,
             group: $group,
             fields: self::fields($table, $values),
             isByRelevance: $isByRelevance,
