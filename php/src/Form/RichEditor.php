@@ -360,16 +360,20 @@ final class RichEditor extends Field implements HoldsFiles
         return array_combine(array_map(fn (string $block): string => $block::id(), $this->customBlocks), $this->customBlocks);
     }
 
-    /** @return list<TextColor> */
-    private function colors(): array
+    /** @internal Whether a toolbar has the tool. */
+    public function offers(Tool $tool): bool
     {
-        $tools = array_merge(
+        return in_array($tool, array_merge(
             [],
             ...array_values($this->floatingToolbars),
             ...array_map(fn (Tool|ToolbarButtonGroup $item): array => $item instanceof ToolbarButtonGroup ? $item->tools : [$item], array_merge([], ...$this->toolbar)),
-        );
+        ), true);
+    }
 
-        return in_array(Tool::TextColor, $tools, true) ? $this->textColors ?? TextColor::defaults() : [];
+    /** @return list<TextColor> */
+    private function colors(): array
+    {
+        return $this->offers(Tool::TextColor) ? $this->textColors ?? TextColor::defaults() : [];
     }
 
     private function isDocument(): bool

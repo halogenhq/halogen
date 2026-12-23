@@ -481,3 +481,16 @@ it('boots the panels of files', function () {
     $this->assertPanelBoots('archive');
     $this->assertPanelBoots('reading');
 });
+
+it('deletes the files of a record that a relation manager deletes, which its own form leaves out', function () {
+    $label = kept('labels', 'a', 'png');
+    Storage::disk('local')->put($label, png());
+    $outer = binder();
+    $inner = binder(['binder_id' => $outer->id, 'label' => $label]);
+    actingAs(user('editor'));
+
+    postJson("/archive/binders/{$outer->id}/relations/inner/{$inner->id}/actions/delete")->assertRedirect();
+
+    expect($inner->fresh())->toBeNull();
+    Storage::disk('local')->assertMissing($label);
+});

@@ -17,6 +17,7 @@ use Halogen\Form\Field;
 use Halogen\Form\Link;
 use Halogen\Form\ListField;
 use Halogen\Form\Repeater;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CellState;
@@ -43,19 +44,22 @@ final readonly class RecordValues
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Column>  $columns
+     * @param  array<string, CellState>  $links  Those of the cells that lead to a related record.
      */
-    public function row(Resource $resource, Model $record, array $columns): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = []): ResourceRecord
     {
-        $names = $cells = [];
+        $names = [];
+        $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            $names[] = $column->column instanceof ModelColumn ? $column->name() : null;
+            $names[] = $column->column instanceof ModelColumn && ! ManagedResource::isOfJoinRow($column->column) ? $column->name() : null;
             $names[] = $column instanceof TextColumn ? $column->description?->name() : null;
         }
         $values = $this->attributes($record, array_values(array_filter($names, is_string(...))));
         foreach ($columns as $column) {
             $source = $column->column;
-            if (! $source instanceof ModelColumn) {
+            if (! $source instanceof ModelColumn || ManagedResource::isOfJoinRow($source)) {
                 $values[$column->name()] = match (true) {
+                    $source instanceof ModelColumn => $this->ofJoinRow($record, $source->name()),
                     $source instanceof RelatedColumn => $this->related($record, $source),
                     $source instanceof Aggregate => $source->read($record),
                     default => $this->computed(($source->state)($record)),
@@ -223,6 +227,13 @@ final readonly class RecordValues
         }
 
         return $hydrated;
+    }
+
+    private function ofJoinRow(Model $record, string $name): mixed
+    {
+        $row = $record->relationLoaded('pivot') ? $record->getRelation('pivot') : null;
+
+        return $row instanceof Model ? $this->attributes($row, [$name])[$name] ?? null : null;
     }
 
     private function computed(mixed $value): mixed

@@ -200,6 +200,8 @@ it('takes the current password of the user five times a minute', function () {
 
 it('counts a try where the cache is in the write\'s database', function () {
     config(['cache.default' => 'database']);
+    // A server engine keeps the table of the run before.
+    Schema::dropIfExists('cache');
     Schema::create('cache', function (Blueprint $table) {
         $table->string('key')->primary();
         $table->mediumText('value');

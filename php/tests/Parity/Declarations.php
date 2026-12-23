@@ -8,15 +8,22 @@ use Carbon\WeekDay;
 use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\ActionGroup;
+use Halogen\Action\AssociateAction;
+use Halogen\Action\AttachAction;
+use Halogen\Action\BuiltinAction;
 use Halogen\Action\BulkAction;
+use Halogen\Action\CreateAction;
 use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\DetachAction;
+use Halogen\Action\DissociateAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\Item;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
@@ -45,6 +52,9 @@ use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\TreeSelect;
+use Halogen\RelationManager;
+use Halogen\Relations\ManagedResource;
+use Halogen\Relations\RegisteredManager;
 use Halogen\Resource;
 use Halogen\Schema\ActionSize;
 use Halogen\Schema\Autocapitalize;
@@ -90,6 +100,7 @@ use Halogen\Tests\Parity\Actions\Publish;
 use Halogen\Tests\Parity\Actions\PublishSelected;
 use Halogen\Tests\Parity\Actions\Unpublish;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 
 use function Halogen\Form\field;
@@ -484,6 +495,21 @@ final class Declarations
         ];
     }
 
+    /**
+     * The tables of relation managers, whose relations need the application.
+     *
+     * @return array<string, Closure(): list<ManagedResource>>
+     */
+    public static function managers(): array
+    {
+        return [
+            'relation-manager-actions' => fn (): array => [
+                self::managed((new Columns(User::class))->reviews, [CreateAction::make(), AttachAction::make()], [EditAction::make(), DetachAction::make()]),
+                self::managed((new Columns(User::class))->posts, [AssociateAction::make()], [DeleteAction::make(), DissociateAction::make()]),
+            ],
+        ];
+    }
+
     /** @return array<string, array<int, resource<Post>>> */
     public static function resources(): array
     {
@@ -702,6 +728,48 @@ final class Declarations
         $laidOut ??= fn (Table $table): Table => $table;
 
         return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title)])->filters($filters($post))->recordActions([])->toolbarActions([])));
+    }
+
+    /**
+     * @param  Relation<*>  $relation
+     * @param  list<CreateAction|AttachAction|AssociateAction>  $header
+     * @param  list<BuiltinAction>  $rows
+     */
+    private static function managed(Relation $relation, array $header, array $rows): ManagedResource
+    {
+        $manager = new /** @extends RelationManager<Model, Model> */ class($relation, $header, $rows) extends RelationManager
+        {
+            /**
+             * @param  Relation<*>  $relation
+             * @param  list<CreateAction|AttachAction|AssociateAction>  $header
+             * @param  list<BuiltinAction>  $rows
+             */
+            public function __construct(private readonly Relation $relation, private readonly array $header, private readonly array $rows) {}
+
+            public function relationship(Columns $owner): Relation
+            {
+                return $this->relation;
+            }
+
+            public function form(Columns $columns): Form
+            {
+                return Form::make([]);
+            }
+
+            public function table(Columns $columns): Table
+            {
+                return Table::make([TextColumn::make((new Columns(Post::class))->title)])->recordActions($this->rows)->toolbarActions([]);
+            }
+
+            public function headerActions(Columns $columns): array
+            {
+                return $this->header;
+            }
+        };
+        /** @var \Halogen\Resource<Model> $posts */
+        $posts = self::rows();
+
+        return new ManagedResource($posts, new RegisteredManager($manager, User::class), new User, $posts, 'update');
     }
 
     /** @param Columns<Post> $post */

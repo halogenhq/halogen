@@ -53,7 +53,7 @@ final readonly class RelatedRecords
             $kept = array_filter($form->kept, fn (array $held): bool => $type === self::type($field, $held));
             $added = array_values(array_diff($keys ?? [], ...array_values(array_map(fn (array $held): array => self::keys($held[$field->name()] ?? null) ?? [], $kept))));
             if ($keys === null || is_array($value) !== ($field->link() !== null) || $added !== [] && ($offered === null || ! $this->takes($offered, $added, $record))) {
-                $fail('validation.exists')->translate();
+                $fail($offered->settings->invalidMessage ?? 'validation.exists')->translate();
             }
         };
     }

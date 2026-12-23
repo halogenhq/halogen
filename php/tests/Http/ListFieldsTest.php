@@ -335,3 +335,27 @@ describe('items of a join table', function () {
         expect(getJson('/festival/festivals/fields/bands.id/options')->assertOk()->json('*.label'))->toBe(['Open']);
     });
 });
+
+it("writes the items of a relation manager's form, and answers its editor on the owner's relation", function () {
+    $band = Band::query()->create(['name' => 'Anvil']);
+    $festival = festival();
+    $band->festivals()->attach($festival, ['fee' => 1]);
+    $kept = slot($festival);
+    $gone = slot($festival, ['title' => 'Encore']);
+    $relation = "/festival/bands/{$band->id}/relations/festivals";
+
+    getJson("{$relation}/{$festival->id}")->assertOk()->assertJsonPath('record.slots.0.title', 'Doors');
+    patchJson("{$relation}/{$festival->id}", ['slots' => [['id' => $kept->id, 'title' => 'Doors open'], ['title' => '']]])->assertJsonValidationErrors('slots.1.title');
+    patchJson("{$relation}/{$festival->id}", ['slots' => [['id' => $kept->id, 'title' => 'Doors open'], ['title' => 'Set']]])->assertRedirect();
+    expect($festival->slots()->orderBy('id')->pluck('title')->all())->toBe(['Doors open', 'Set'])->and($gone->fresh())->toBeNull();
+
+    getJson("{$relation}/fields/programme/mentions?search=anv")->assertOk()->assertJsonPath('0.label', 'Anvil');
+    getJson("{$relation}/fields/programme/blocks/band-card")->assertOk();
+    postJson("{$relation}/fields/programme/blocks/band-card", ['name' => 'Ada'])->assertOk()->assertJsonPath('preview', '<b>Ada</b>');
+    postJson("{$relation}/fields/programme/blocks/band-card/preview", ['name' => 'Ada'])->assertOk();
+
+    // The owner comes first.
+    $band->forceFill(['secret' => true])->save();
+    getJson("{$relation}/fields/programme/mentions")->assertNotFound();
+    postJson("{$relation}/fields/programme/blocks/band-card", ['name' => 'Ada'])->assertNotFound();
+});

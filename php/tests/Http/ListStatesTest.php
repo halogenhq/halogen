@@ -197,6 +197,13 @@ it('describes and applies the sizes, the poll and the empty state of a list', fu
     expect(toasted()['status'])->toBe('danger')->and(Post::query()->count())->toBe(4);
 });
 
+it('offers an action of the header in an empty list', function () {
+    actingAs(user('admin'));
+
+    expect(data_get(desk('stories'), 'resource.table.emptyStateActions'))->toBe(['sync-feed'])
+        ->and(data_get(desk('archive'), 'resource.table'))->not->toHaveKey('emptyStateActions');
+});
+
 it('pages by cursor through each order, both ways', function (string $sort, array $titles) {
     $zoe = user('writer', 'zoe@example.com', 'Zoe');
     $bob = user('writer', 'bob@example.com', 'Bob');

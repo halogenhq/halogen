@@ -15,6 +15,7 @@ use Halogen\Form\ListField;
 use Halogen\Http\Catalog;
 use Halogen\Http\RelatedItems;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
@@ -233,7 +234,8 @@ final readonly class FileSaves
      */
     public function delete(Resource $resource, Model $record): void
     {
-        $fields = $resource->resolveForm()->fields;
+        // A relation manager's form may leave out the fields that hold the record's files.
+        $fields = ($resource instanceof ManagedResource ? $resource->related : $resource)->resolveForm()->fields;
         $held = $this->held($fields, $record);
         $record->getConnection()->afterCommit(function () use ($fields, $held): void {
             foreach (FormTree::declared($fields) as $place => $field) {

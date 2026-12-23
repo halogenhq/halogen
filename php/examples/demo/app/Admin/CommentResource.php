@@ -87,11 +87,7 @@ final class CommentResource extends Resource
             TextColumn::make($comment->author_name)->label(__('Author'))->searchable()->description($comment->author_email),
             TextColumn::make($comment->body)->searchable()->wrap()->lineClamp(2),
             TextColumn::relationship($comment->post->title)->label(__('Post'))->limit(40),
-            TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors([
-                CommentStatus::Pending->value => Color::Warning,
-                CommentStatus::Approved->value => Color::Success,
-                CommentStatus::Spam->value => Color::Danger,
-            ]),
+            TextColumn::make($comment->status)->badge()->labels(CommentStatus::options())->colors(CommentStatus::colors()),
             // A narrow list leaves the room to the comment.
             TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable()->visibleFrom(ContainerSize::FiveXl),
         ])->filters([

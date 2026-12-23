@@ -33,6 +33,11 @@ final class BandResource extends Resource
         return Table::make([TextColumn::make($band->name)]);
     }
 
+    public function relationManagers(): array
+    {
+        return [BandFestivals::class];
+    }
+
     public function query(Builder $query): Builder
     {
         return $query->where('secret', false);

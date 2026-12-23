@@ -236,7 +236,7 @@ final readonly class RecordForm
             return $state;
         }
 
-        return (new $input)->forceFill([$field->name() => $field->store($state)])->getAttribute($field->name());
+        return $field->column->holder()->forceFill([$field->name() => $field->store($state)])->getAttribute($field->name());
     }
 
     /**
@@ -259,7 +259,7 @@ final readonly class RecordForm
             return $value;
         }
 
-        return $this->values->encoded((new $model)->forceFill([$field->name() => $value]), [$field])[$field->name()] ?? null;
+        return $this->values->encoded($field->column->holder()->forceFill([$field->name() => $value]), [$field])[$field->name()] ?? null;
     }
 
     /**

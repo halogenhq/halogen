@@ -16,6 +16,8 @@ final class MarkSelectedAsSpam extends BulkAction
 {
     use Moderation;
 
+    protected string $model = Comment::class;
+
     public function definition(Definition $action): Definition
     {
         return $this->moderates($action, CommentStatus::Spam)->label(__('Mark as spam'))->pastLabel(__('Marked as spam'));

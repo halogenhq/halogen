@@ -74,7 +74,21 @@ final readonly class ActionForm
     {
         $fields = $this->fields($resource, $action);
 
-        return new ModalInput($this->files, $resource, $action, $fields, $this->values($resource, $action, $fields, $sent));
+        return new ModalInput($this->files, $resource, $action, $fields, $this->taken($resource, $action, $fields, $sent));
+    }
+
+    /**
+     * What a link takes, by field. No action of the host's gets it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function values(Resource $resource, BoundAction $action, array $sent): array
+    {
+        return $this->form->input($resource, $this->fields($resource, $action), $sent, $action);
     }
 
     /**
@@ -121,7 +135,7 @@ final readonly class ActionForm
      */
     private function bind(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): Input
     {
-        return $action->input($this->values($resource, $action, $fields, $sent));
+        return $action->input($this->taken($resource, $action, $fields, $sent));
     }
 
     /**
@@ -130,7 +144,7 @@ final readonly class ActionForm
      * @param  array<mixed>  $sent
      * @return array<string, mixed>
      */
-    private function values(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): array
+    private function taken(Resource $resource, BoundAction $action, array $fields, #[SensitiveParameter] array $sent): array
     {
         $values = $this->form->input($resource, $fields, $sent, $action);
         $selected = $action->selectedField();

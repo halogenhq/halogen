@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Collection;
 
 /**
@@ -31,6 +32,16 @@ final class Meetup extends Model
     public function agendaItems(): HasMany
     {
         return $this->hasMany(AgendaItem::class);
+    }
+
+    /**
+     * The newsletter's issues that lead with the meetup.
+     *
+     * @return MorphMany<Issue, $this>
+     */
+    public function issues(): MorphMany
+    {
+        return $this->morphMany(Issue::class, 'lead');
     }
 
     protected function casts(): array

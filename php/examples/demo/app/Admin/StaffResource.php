@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\RelationManagers\StaffBeats;
+use App\Admin\RelationManagers\StaffPosts;
+use App\Admin\RelationManagers\StaffReviews;
 use App\Enums\Role;
 use App\Models\User;
 use DateTimeZone;
@@ -161,6 +164,11 @@ final class StaffResource extends Resource
     public function recordSubNavigation(): array
     {
         return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
+    public function relationManagers(): array
+    {
+        return [StaffPosts::class, StaffReviews::class, StaffBeats::class];
     }
 
     /**
