@@ -41,18 +41,30 @@ final readonly class Channels
             : null;
     }
 
-    /** What an event tells of a resource's records on. */
-    public function resource(string $slug): string
+    /** What an event tells of a resource's records on. Null where it is under a record whose key no channel can name. */
+    public function resource(string $slug): ?string
     {
-        return "halogen.{$this->panel}.".self::segment($slug);
+        $slug = self::segment($slug);
+        $name = "halogen.{$this->panel}.{$slug}";
+
+        return self::isSegment($slug) && self::isName($name) ? $name : null;
+    }
+
+    /** The slug of the resource that a channel is about, as far as its name tells. */
+    public function slugOf(string $name): ?string
+    {
+        $start = "halogen.{$this->panel}.";
+
+        return str_starts_with($name, $start) ? str_replace(';', '/', explode('.', substr($name, strlen($start)), 2)[0]) : null;
     }
 
     /** Null for a key that no channel can name, whose list alone hears of it. */
     public function record(string $slug, int|string $key): ?string
     {
-        $name = "{$this->resource($slug)}.{$key}";
+        $resource = $this->resource($slug);
+        $name = "{$resource}.{$key}";
 
-        return self::isSegment((string) $key) && self::isName($name) ? $name : null;
+        return $resource !== null && self::isSegment((string) $key) && self::isName($name) ? $name : null;
     }
 
     public function navigation(): string

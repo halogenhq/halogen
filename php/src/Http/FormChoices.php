@@ -63,8 +63,8 @@ final readonly class FormChoices
             $related = self::isOpen($field) && ($settings->createsOption || $settings->editsOption || $settings->opensTable) ? $this->related->resourceOf($offered) : null;
 
             return $related === null ? new OptionModals : new OptionModals(
-                createOptionForm: $settings->createsOption && $this->access->allows($related, 'create') ?: Absent::Property,
-                editOptionForm: $settings->editsOption ?: Absent::Property,
+                createOptionForm: $settings->createsOption && $related->isPlaced() && $this->access->allows($related, 'create') ?: Absent::Property,
+                editOptionForm: $settings->editsOption && $related->isPlaced() ?: Absent::Property,
                 tableSelect: $settings->opensTable ?: Absent::Property,
             );
         };

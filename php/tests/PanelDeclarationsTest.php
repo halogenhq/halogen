@@ -12,8 +12,12 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Panel;
 use Halogen\PanelResources;
+use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\UserResource;
+use Halogen\Tests\Fixtures\Campus\CampusCourses;
+use Halogen\Tests\Fixtures\Campus\CampusLessons;
+use Halogen\Tests\Fixtures\Campus\LessonDashboard;
 use Halogen\Tests\Fixtures\Dashboards\DeskDashboard;
 use Halogen\Tests\Fixtures\Dashboards\Faulty\BrokenDashboard;
 use Halogen\Tests\Fixtures\Dashboards\NewsroomDashboard;
@@ -215,5 +219,8 @@ it('lists what keeps a list or a widget from following a change', function () {
     $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
 
     expect(panelProblems($panel->pages([RadioDashboard::class])))->toContain('Halogen\Tests\Fixtures\Radio\RadioDashboard::widgets(): ParcelFigures is live() with '.Order::class.', whose records no resource of the panel lists.')
-        ->and(panelProblems($panel->resources([ParcelResource::class])))->toContain(ParcelResource::class.'::table(): liveOnChannel(): [parcels.{tenant}] holds `{tenant}`, and the panel has none. Drop it.');
+        ->and(panelProblems($panel->resources([ParcelResource::class])))->toContain(ParcelResource::class.'::table(): liveOnChannel(): [parcels.{tenant}] holds `{tenant}`, and the panel has none. Drop it.')
+        ->and(panelProblems(Panel::make('campus')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([CampusCourses::class, CampusLessons::class])->pages([LessonDashboard::class])->databaseNotifications()))
+        ->toContain(LessonDashboard::class.'::widgets(): LessonFigures is live() with '.Lesson::class.', whose lists are each under a parent record and told of apart. Leave it out.')
+        ->toContain(LessonDashboard::class.'::widgets(): LessonTable shows the table of '.CampusLessons::class.", whose records have their pages under a parent record. Show another resource's.");
 });

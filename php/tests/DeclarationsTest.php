@@ -695,7 +695,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
     expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), $problems))->toBe([
         'form(): the section [Review] saves itself from its header: move SaveSectionAction to its footer.',
         'form(): the callout [Fees] has no fields to save: remove SaveSectionAction.',
-        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.",
+        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.",
         "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
         'form(): two actions are [praise]. Give one a name() of its own.',
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',

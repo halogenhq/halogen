@@ -76,7 +76,7 @@ final readonly class ActionQueue
         $run = new ActionRun(
             (string) Str::ulid(),
             Origin::of($this->app->make(PanelDefinition::class), $resource, $this->app->make(CurrentTenant::class)),
-            $resource->path(),
+            $resource->declaredPath(),
             $action->path(),
             $action->kind,
             $action->label(),
@@ -173,7 +173,7 @@ final readonly class ActionQueue
         $action = $this->app->make(ResourceActions::class)->onSelection($resource, $run->action);
         $values = $this->app->make(ActionForm::class)->withoutPassword($resource, $action, $input);
         $outcome = BulkOutcome::of($action);
-        $result = $this->app->make(ActionRunner::class)->onSelection($resource, $action, $keys, $values, $versions, new QueuedChunk($run->id, $outcome, $kept));
+        $result = $this->app->make(ActionRunner::class)->onSelection($resource, $action, $keys, $values, $versions, chunk: new QueuedChunk($run->id, $outcome, $kept));
         $kept->finish($outcome, $result instanceof ActionResult ? $result->notification?->toArray() : null);
     }
 

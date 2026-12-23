@@ -10,9 +10,12 @@ use Halogen\Action\ActionResult;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BulkAction;
 use Halogen\Action\BulkCollectionAction;
+use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\Fail;
+use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
+use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\Skip;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Events\ActionRan;
@@ -61,8 +64,9 @@ final readonly class ActionRunner
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  string|null  $version  The record's as the user saw it, or null to compare none.
+     * @param  UndoLog|null  $undo  Takes what the record held before.
      */
-    public function onRecord(Resource $resource, BoundAction $action, Model $found, Input|ModalInput $input, ?string $version): ?ActionResult
+    public function onRecord(Resource $resource, BoundAction $action, Model $found, Input|ModalInput $input, ?string $version, ?UndoLog $undo = null): ?ActionResult
     {
         $handler = $action->handler;
         if (! $handler instanceof Action) {
@@ -71,7 +75,7 @@ final readonly class ActionRunner
         $run = fn (Model $record): ?ActionResult => $this->watched($resource, $record, fn (): ?ActionResult => $input instanceof ModalInput
             ? $input->handle($record->getConnection(), fn (Input $input): ?ActionResult => $handler->handle($record, $input))
             : $handler->handle($record, $input),
-            fn (array $changes): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes));
+            fn (array $changes): object => new ActionRan($this->panel->id, ManagedResource::classOf($resource), $record, $action->name, Auth::id(), $changes), $undo);
 
         return $this->onLocked($resource, $action, $found, $run, $version);
     }
@@ -88,7 +92,7 @@ final readonly class ActionRunner
         // A file streams once the transaction would be over.
         $isDownload = $action->own()->isDownload ?? false;
         $go = function () use ($resource, $action, $found, $run, $version, $isDownload): mixed {
-            $record = $isDownload ? $resource->scopedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
+            $record = $isDownload ? $resource->reachedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
             if ($action->isVersioned() && $version !== null && ! hash_equals((string) RecordVersion::of($resource, $record), $version)) {
                 throw new ConflictHttpException(Catalog::current()->message('actions.changed_since_opened', ['label' => $resource->modelLabel()]));
             }
@@ -117,11 +121,12 @@ final readonly class ActionRunner
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $keys
      * @param  array<string>  $versions  Those of the records as the list showed them, by key.
+     * @param  UndoLog|null  $undo  Takes what each record held before.
      */
-    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?QueuedChunk $chunk = null): BulkOutcome|ActionResult
+    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?UndoLog $undo = null, ?QueuedChunk $chunk = null): BulkOutcome|ActionResult
     {
         $outcome = $chunk->outcome ?? BulkOutcome::of($action);
-        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid());
+        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid(), $undo);
         $connection = (new ($resource->model()))->getConnection();
 
         return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
@@ -172,6 +177,7 @@ final readonly class ActionRunner
                 report($failure);
             }
             $outcome->undo($keys);
+            $run->undo?->clear();
         }
     }
 
@@ -183,8 +189,17 @@ final readonly class ActionRunner
             $connection->transaction(function () use ($run, $key, &$title): void {
                 $this->writer->hold($run->resource);
                 $record = $this->selected($run, $key, $title);
-                if ($run->action->isBuiltin('delete')) {
-                    $this->writer->delete($run->resource, $record);
+                $write = match ($run->action->definition::class) {
+                    DeleteBulkAction::class => $this->writer->delete(...),
+                    RestoreBulkAction::class => $this->writer->restore(...),
+                    ForceDeleteBulkAction::class => $this->writer->forceDelete(...),
+                    default => null,
+                };
+                if ($write !== null) {
+                    $write($run->resource, $record);
+                    if ($run->action->isBuiltin('delete') && $record::isSoftDeletable()) {
+                        $run->undo?->trash($record);
+                    }
 
                     return;
                 }
@@ -197,7 +212,7 @@ final readonly class ActionRunner
                 if (! $handler instanceof BulkAction) {
                     throw new LogicException("[{$run->action->name}] is no bulk action.");
                 }
-                $this->watched($run->resource, $record, fn () => $handler->handle($record, $run->input), fn (array $changes): object => $this->ran($run, $record, $changes));
+                $this->watched($run->resource, $record, fn () => $handler->handle($record, $run->input), fn (array $changes): object => $this->ran($run, $record, $changes), $run->undo);
             });
             $outcome->succeed($key, $title);
         } catch (Skip $skipped) {
@@ -237,12 +252,14 @@ final readonly class ActionRunner
                 $result = $handler->handle(new Collection(array_values($records)), $run->input);
                 foreach ($records as $key => $record) {
                     $this->keep($run->resource, $record);
+                    $run->undo?->add($run->resource, $record, $stored[$key]);
                     event($this->ran($run, $record, self::changes($record, $stored[$key])));
                 }
 
                 return $result;
             });
         } catch (Throwable $failure) {
+            $run->undo?->clear();
             foreach (array_keys($records) as $key) {
                 $failure instanceof Skip
                     ? $outcome->leave(Outcome::Rejected, (string) $key, $titles[$key], $failure->getMessage())
@@ -295,11 +312,12 @@ final readonly class ActionRunner
      * @param  Closure(array<string, mixed>): object  $event
      * @return TResult
      */
-    private function watched(Resource $resource, Model $record, Closure $handle, Closure $event): mixed
+    private function watched(Resource $resource, Model $record, Closure $handle, Closure $event, ?UndoLog $undo): mixed
     {
         $stored = $record->getRawOriginal();
         $result = $handle();
         $this->keep($resource, $record);
+        $undo?->add($resource, $record, $stored);
         event($event(self::changes($record, $stored)));
 
         return $result;

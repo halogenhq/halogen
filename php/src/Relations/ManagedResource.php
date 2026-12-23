@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use LogicException;
+use SensitiveParameter;
 
 /**
  * The related resource, kept to the records that one relation of one owner relates, with the manager's form and table. A
@@ -109,7 +110,12 @@ final class ManagedResource extends Resource
 
     public function recordTitle(Columns $columns): ?Column
     {
-        return $this->registered->manager->recordTitle($columns) ?? $this->related->recordTitle($columns);
+        return $this->registered->manager->resolveRecordTitle($this->model) ?? $this->related->recordTitle($columns);
+    }
+
+    public function recordTitleUsing(Model $record): ?string
+    {
+        return $this->registered->manager->resolveRecordTitle($this->model) === null ? $this->related->recordTitleUsing($record) : null;
     }
 
     public function version(Columns $columns): ?Column
@@ -124,7 +130,7 @@ final class ManagedResource extends Resource
 
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
     {
-        return $this->related->tenantOwnershipRelationship($columns);
+        return $this->related->resolveTenantOwnershipRelationship();
     }
 
     public function isScopedToTenant(): bool
@@ -198,6 +204,11 @@ final class ManagedResource extends Resource
         $this->registered->manager->beforeCreate($record);
     }
 
+    public function createRecord(Model $record): Model
+    {
+        return $this->registered->manager->createRecord($record);
+    }
+
     public function afterCreate(Model $record): void
     {
         $this->registered->manager->afterCreate($record);
@@ -211,6 +222,11 @@ final class ManagedResource extends Resource
     public function afterSave(Model $record): void
     {
         $this->registered->manager->afterSave($record);
+    }
+
+    public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void
+    {
+        $this->registered->manager->onInputs($record, $inputs);
     }
 
     public function beforeDelete(Model $record): void

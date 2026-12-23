@@ -20,7 +20,7 @@ final readonly class ActionRun
     public const int LIFETIME = 86_400;
 
     /**
-     * @param  string  $slug  Of the resource, the relation or the page that the action is on.
+     * @param  string  $slug  Of the resource, the relation or the page that the action is on, whatever record it is under.
      * @param  string  $action  With its parent's name, for one of a modal's footer.
      * @param  int<1, max>  $chunkSize
      * @param  bool  $isTogether  Whether one transaction holds all of its records.

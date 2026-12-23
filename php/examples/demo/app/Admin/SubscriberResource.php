@@ -32,14 +32,18 @@ use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
+use Halogen\Notification;
+use Halogen\RedirectPage;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\Status;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -98,6 +102,7 @@ final class SubscriberResource extends Resource
                 ->columns(2)
                 ->columnSpanFull(),
             Hidden::make($subscriber->source)->default('panel'),
+            // One who confirmed at a meetup's desk needs no email.
             Toggle::make($subscriber->input('send_confirmation'))
                 ->label(__('Send confirmation email'))
                 ->helperText(__('Mails the link that confirms the address, as the website does.'))
@@ -106,6 +111,28 @@ final class SubscriberResource extends Resource
                 ->visibleWhen(field($subscriber->status)->eq(SubscriberStatus::Pending))
                 ->columnSpanFull(),
         ])->columns(2);
+    }
+
+    public function onInputs(Model $subscriber, array $inputs): void
+    {
+        if ($subscriber->status !== SubscriberStatus::Pending || ($inputs['send_confirmation'] ?? false) !== true) {
+            return;
+        }
+        // The mail's link needs the reader, and the queue may be quicker than the transaction.
+        DB::afterCommit(fn () => $subscriber->sendConfirmation());
+        if ($subscriber->source === 'import') {
+            return;
+        }
+        Notification::make(__('Confirmation email sent'))
+            ->body($subscriber->email)
+            ->status(Status::Info)
+            ->send();
+    }
+
+    // The team adds readers one after another from support requests.
+    public function createPageRedirect(Model $subscriber): RedirectPage
+    {
+        return RedirectPage::Index;
     }
 
     public function infolist(Columns $subscriber): Infolist
@@ -173,16 +200,6 @@ final class SubscriberResource extends Resource
                     ->label(__('Send the confirmation email'))
                     ->helperText(__('Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it.')),
             ]);
-    }
-
-    public function mutateBeforeCreate(array $attributes): array
-    {
-        if (($attributes['send_confirmation'] ?? false) === true) {
-            // The mail's link needs the reader, and the queue may be quicker than the transaction.
-            DB::afterCommit(fn () => $this->scopedQuery()->where('email', $attributes['email'])->firstOrFail()->sendConfirmation());
-        }
-
-        return $attributes;
     }
 
     public function headerWidgets(): array

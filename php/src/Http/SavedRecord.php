@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Notification;
 use Halogen\PanelResources;
+use Halogen\RedirectPage;
 use Halogen\Resource;
 use Halogen\Schema\Action;
 use Halogen\Schema\Status;
@@ -20,7 +21,7 @@ use Illuminate\Support\Str;
  */
 final readonly class SavedRecord
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values) {}
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values, private Undos $undos) {}
 
     /** @param \Halogen\Resource<Model> $resource */
     public function toast(Resource $resource, string $message, Model $record): void
@@ -35,16 +36,26 @@ final readonly class SavedRecord
     /** @param \Halogen\Resource<Model> $resource */
     public function deleted(Resource $resource, Model $record): void
     {
-        $this->about($resource, 'resources.notifications.deleted', $record)->send();
+        $this->undos->offerRestore($resource, $this->about($resource, 'resources.notifications.deleted', $record), $record)->send();
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function url(Resource $resource, Model $record): string
+    public function told(Resource $resource, string $message, Model $record): void
+    {
+        $this->about($resource, $message, $record)->send();
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, string>  $query  What the record's page keeps.
+     */
+    public function url(Resource $resource, Model $record, array $query = [], RedirectPage $page = RedirectPage::Edit): string
     {
         return match (true) {
-            ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
-            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record),
-            $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record),
+            $page === RedirectPage::Index, ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
+            $page === RedirectPage::View && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
+            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, $query),
+            $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
             default => $this->resources->url($resource, 'index'),
         };
     }
@@ -61,6 +72,6 @@ final readonly class SavedRecord
     /** @param \Halogen\Resource<Model> $resource */
     private function reaches(Resource $resource, Model $record): bool
     {
-        return $resource->scopedQuery()->whereKey($record->getKey())->exists();
+        return $resource->reachedQuery()->whereKey($record->getKey())->exists();
     }
 }

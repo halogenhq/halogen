@@ -157,7 +157,7 @@ final readonly class RecordValues
     public function title(Resource $resource, Model $record): ?string
     {
         $name = $resource->resolveRecordTitle()?->name();
-        $title = $name === null ? null : ($this->attributes($record, [$name])[$name] ?? null);
+        $title = $resource->recordTitleUsing($record) ?? ($name === null ? null : ($this->attributes($record, [$name])[$name] ?? null));
 
         return is_scalar($title) && $title !== '' ? (string) $title : null;
     }
@@ -171,9 +171,10 @@ final readonly class RecordValues
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
+        $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells));
+        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells));
     }
 
     /**

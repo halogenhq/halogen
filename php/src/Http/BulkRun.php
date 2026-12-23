@@ -22,5 +22,6 @@ final readonly class BulkRun
         public Input $input,
         public array $versions,
         public string $batch,
+        public ?UndoLog $undo = null,
     ) {}
 }

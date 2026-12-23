@@ -35,6 +35,10 @@ final readonly class ListTables
         $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
         $shown = array_map(fn (Column $column): string => $column->name(), $open);
         $closed = array_map(fn (Column|Field $item): string => $item->name(), [...$closed, ...array_values($fields)]);
+        if ($resource->lens() !== null) {
+            // What the resource's own list keeps from the user, a lens neither sorts nor filters by.
+            $closed = [...$closed, ...array_map(fn (Column $column): string => $column->name(), $this->columns($resource, $resource->ownTable())[1])];
+        }
         $withheld = array_diff($closed, $shown);
         $isOpen = fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
 
@@ -58,7 +62,7 @@ final readonly class ListTables
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
             $this->searchLabels($columns, $extra),
-            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $isOpen($level->column))),
+            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column instanceof Aggregate ? in_array($level->column->name(), $shown, true) : $isOpen($level->column))),
         );
     }
 

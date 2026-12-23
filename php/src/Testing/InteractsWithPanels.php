@@ -12,15 +12,16 @@ use Halogen\Declarations;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
 use Halogen\Http\AssetModules;
-use Halogen\Http\PageResource;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
+use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Resource;
 use Halogen\Runs\ActionRun;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -64,10 +65,8 @@ trait InteractsWithPanels
      */
     public static function assertActionQueued(string $on, string $action, ?int $jobs = null): void
     {
-        /** @var \Halogen\Resource<*>|PanelPage $place */
-        $place = app($on);
-        $name = ActionRun::nameOf(($place instanceof PanelPage ? new PageResource($place) : $place)->path(), WireNames::action($action));
-        Bus::assertBatched(fn (PendingBatchFake $batch): bool => $batch->name === $name && ($jobs === null || $batch->jobs->count() === $jobs));
+        $names = array_map(fn (Resource $place): string => ActionRun::nameOf($place->declaredPath(), WireNames::action($action)), self::placed($on));
+        Bus::assertBatched(fn (PendingBatchFake $batch): bool => in_array($batch->name, $names, true) && ($jobs === null || $batch->jobs->count() === $jobs));
     }
 
     /**
@@ -78,10 +77,19 @@ trait InteractsWithPanels
      */
     public static function assertRecordBroadcast(string $on, Model $record): void
     {
-        /** @var \Halogen\Resource<*> $resource */
-        $resource = app($on);
-        $slug = $resource->path();
-        Event::assertDispatched(RecordsChanged::class, fn (RecordsChanged $sent): bool => $sent->resource === $slug && in_array($record->getKey(), $sent->keys, false));
+        $slugs = array_map(fn (Resource $resource): ?string => $resource->around($record)?->path(), self::placed($on));
+        Event::assertDispatched(RecordsChanged::class, fn (RecordsChanged $sent): bool => in_array($sent->resource, $slugs, true) && in_array($record->getKey(), $sent->keys, false));
+    }
+
+    /**
+     * The resource or the page as each panel that has it places it.
+     *
+     * @param  class-string<\Halogen\Resource<*>|PanelPage>  $class
+     * @return list<\Halogen\Resource<Model>>
+     */
+    private static function placed(string $class): array
+    {
+        return array_values(array_filter(array_map(fn (PanelDefinition $panel): ?Resource => PanelResources::build($panel, app())[$class] ?? null, app(Panels::class)->all())));
     }
 
     /** Asserts that `Event::fake([NotificationBroadcast::class])` kept a toast of the title for the user's open pages. */

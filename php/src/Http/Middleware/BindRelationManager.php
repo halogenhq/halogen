@@ -30,10 +30,12 @@ final readonly class BindRelationManager
         Failure::keepsStatus($request);
         ['resource' => $class, 'owner' => $key, 'relation' => $name] = array_map(fn (mixed $value): string => is_string($value) ? $value : '', $route->parameters()) + ['resource' => '', 'owner' => '', 'relation' => ''];
         $isViewing = $request->isMethod('GET') && $request->query('operation') === 'view';
-        $route->setParameter('resource', $this->resources->manage($this->access->open($class, $key, $name, $isViewing)));
+        $route->setParameter('resource', $this->resources->bind($this->access->open($class, $key, $name, $isViewing)));
         // Laravel passes a route's parameters to a controller by their order.
         $route->forgetParameter('owner');
         $route->forgetParameter('relation');
+        // A test's next request, or a long-lived server's, may name another record on the same route.
+        $route->flushController();
         Failure::followsDefault($request);
 
         return $next($request);

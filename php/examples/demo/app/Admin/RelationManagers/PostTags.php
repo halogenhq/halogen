@@ -20,6 +20,8 @@ use Halogen\RelationManager;
 use Halogen\Schema\Icon;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /** @extends RelationManager<Post, Tag> */
 final class PostTags extends RelationManager
@@ -50,6 +52,15 @@ final class PostTags extends RelationManager
             TextInput::make($tag->name)->required()->maxLength(255),
             TextInput::make($tag->handle)->required()->alphaNum(),
         ]);
+    }
+
+    // The post takes the title's own tag of the handle or the name rather than a second one.
+    public function createRecord(Model $tag): Model
+    {
+        $tag->handle = Str::lower($tag->handle);
+        $own = fn (string $column, string $value): ?Tag => Tag::query()->where('publication_id', $tag->publication_id)->where($column, $value)->first();
+
+        return $own('handle', $tag->handle) ?? $own('name', $tag->name) ?? parent::createRecord($tag);
     }
 
     public function table(Columns $tag): Table

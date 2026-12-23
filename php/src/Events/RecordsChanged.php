@@ -38,7 +38,7 @@ final class RecordsChanged implements ShouldBroadcast, ShouldRescue
     public function broadcastOn(): array
     {
         $channels = Channels::under($this->panel, $this->tenant);
-        $names = $channels === null ? [] : [$channels->resource($this->resource), ...array_filter(array_map(fn (int|string $key): ?string => $channels->record($this->resource, $key), $this->keys))];
+        $names = $channels === null ? [] : array_values(array_filter([$channels->resource($this->resource), ...array_map(fn (int|string $key): ?string => $channels->record($this->resource, $key), $this->keys)]));
 
         return array_map(fn (string $name): PrivateChannel => new PrivateChannel($name), $names);
     }

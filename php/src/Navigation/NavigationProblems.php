@@ -26,13 +26,17 @@ final class NavigationProblems
     /** @var array<class-string, \Halogen\Resource<Model>|PanelPage> */
     private readonly array $members;
 
+    /** @var array<class-string, \Halogen\Resource<Model>> Those that no item leads to. */
+    private readonly array $nested;
+
     /** @var array<class-string, NavigationItem> By what each stands for. */
     private array $own = [];
 
     /** @param array<class-string, \Halogen\Resource<Model>> $resources */
     private function __construct(private readonly PanelDefinition $panel, array $resources)
     {
-        $this->members = array_map(PageResource::declared(...), $resources);
+        $this->nested = array_filter($resources, fn (Resource $resource): bool => ! $resource->isPlaced());
+        $this->members = array_map(PageResource::declared(...), array_diff_key($resources, $this->nested));
     }
 
     /**
@@ -75,7 +79,9 @@ final class NavigationProblems
             }
             $this->own[$target] = $item;
             $cluster = ($this->members[$target] ?? null)?->cluster();
-            if ($cluster !== null) {
+            if (isset($this->nested[$target])) {
+                $this->problems[] = "navigationItems(): {$target} is nested, and its list needs a parent record. Lead to it from `recordSubNavigation()`.";
+            } elseif ($cluster !== null) {
                 $this->problems[] = "navigationItems(): {$target} shows in the cluster {$cluster}. Name the cluster's item.";
             } elseif (! isset($this->members[$target]) && ! in_array($target, $this->clusters(), true)) {
                 $this->problems[] = "navigationItems(): the panel has no {$target}.";

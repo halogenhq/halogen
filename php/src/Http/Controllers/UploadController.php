@@ -11,13 +11,12 @@ use Halogen\Form\Field;
 use Halogen\Form\FormTree;
 use Halogen\FormPage;
 use Halogen\Http\ActionForm;
+use Halogen\Http\NestedResources;
 use Halogen\Http\PageResource;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
-use Halogen\PanelResources;
-use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +34,7 @@ final readonly class UploadController
     public const int PER_MINUTE = 60;
 
     public function __construct(
-        private PanelResources $resources,
+        private NestedResources $nested,
         private ResourceAccess $access,
         private RecordForm $form,
         private ActionForm $actionForm,
@@ -61,11 +60,17 @@ final readonly class UploadController
     private function target(Request $request): array
     {
         [$slug, $page, $name, $key, $run] = array_map(fn (string $part): mixed => $request->query($part), ['resource', 'page', 'field', 'record', 'action']);
-        $resource = $page === null
-            ? array_find($this->resources->all(), fn (Resource $resource): bool => $resource->path() === $slug)
-            : array_find($this->resources->pages(), fn (PageResource $resource): bool => $resource->path() === $page && ($resource->page instanceof FormPage || $run !== null));
-        abort_if($resource === null || $request->query->has('page') && ($request->query->has('resource') || $request->query->has('record')) || $key !== null && ! is_string($key) || $run !== null && ! is_string($run), 404);
+        abort_unless($request->query->has('page') xor $request->query->has('resource'), 404);
+        $resource = match (true) {
+            is_string($slug) => $this->nested->at($slug),
+            is_string($page) && $key === null => $this->nested->page($page),
+            default => null,
+        };
+        abort_if($resource === null || $resource instanceof PageResource && ! $resource->page instanceof FormPage && $run === null || $key !== null && ! is_string($key) || $run !== null && ! is_string($run), 404);
 
+        if ($resource instanceof PageResource) {
+            $this->access->authorize($resource, 'viewAny');
+        }
         $record = $key === null ? null : RecordQuery::ofRoute($resource, $key)->firstOrFail();
         $action = match (true) {
             $run === null => null,

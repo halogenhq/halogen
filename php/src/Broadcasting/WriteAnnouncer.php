@@ -46,7 +46,8 @@ final class WriteAnnouncer
         if ($panel === null || $panel->id !== $event->panel || ! $panel->isBroadcasting || $event->actor === null) {
             return;
         }
-        $resource = $this->app->make(PanelResources::class)->all()[$event->resource] ?? null;
+        // The pages of a nested record are under its parent.
+        $resource = ($this->app->make(PanelResources::class)->all()[$event->resource] ?? null)?->around($event->record);
         if ($resource === null) {
             return;
         }
@@ -96,7 +97,7 @@ final class WriteAnnouncer
         foreach ($written as [$change, $key]) {
             $channels = Channels::under($change['panel'], $change['tenant']);
             $record = serialize([$change['panel'], $change['tenant'], $change['resource'], $key]);
-            if ($channels === null || isset($told[$record])) {
+            if ($channels?->resource($change['resource']) === null || isset($told[$record])) {
                 continue;
             }
             $told[$record] = true;
