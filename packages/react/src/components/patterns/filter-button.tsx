@@ -10,7 +10,11 @@ import { useTranslator } from '@/lib/i18n';
 export function FilterButton({ count, className, ...props }: ComponentProps<typeof Button> & { count: number }) {
     const t = useTranslator();
     return (
-        <Button variant="outline" className={className} {...props}>
+        <Button
+            variant="outline"
+            className={cn(count === 0 && '@max-sm/list:w-8 @max-sm/list:px-0', className)}
+            {...props}
+        >
             <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
             {/* A phone's toolbar keeps the funnel and the count, whose room its search takes. */}
             <span className="@max-sm/list:sr-only">{t('table.filters.label')}</span>

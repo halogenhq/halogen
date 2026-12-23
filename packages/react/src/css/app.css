@@ -44,7 +44,7 @@
  */
 @media (pointer: coarse) {
     :where(
-        [data-slot='button']:is([data-size='default'], [data-size='lg']),
+        [data-slot='toggle-group-item']:not([data-size='sm']),
         [data-slot='input'],
         [data-slot='select-trigger'],
         [data-slot='input-group'],
@@ -62,7 +62,10 @@
         min-height: 2.75rem;
     }
 
-    :where([data-slot='button']:is([data-size='icon'], [data-size='icon-lg'])) {
+    /* A button whose label hides in a narrow list is as wide as an icon button. */
+    :where(
+        [data-slot='button']:is([data-size='default'], [data-size='lg'], [data-size='icon'], [data-size='icon-lg'])
+    ) {
         min-width: 2.75rem;
         min-height: 2.75rem;
     }
