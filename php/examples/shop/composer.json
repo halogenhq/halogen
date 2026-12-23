@@ -34,6 +34,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "App\\Events\\": "docs/events/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",
             "App\\Notifications\\": "docs/notifications/",
