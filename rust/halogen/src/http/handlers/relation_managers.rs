@@ -25,7 +25,7 @@ use crate::relation_manager::{
 };
 use crate::resource::decisions::ReadRecord;
 use crate::resource::engine::managers::{BoundRelation, LINKED};
-use crate::resource::pages::{offer_related, summarizes};
+use crate::resource::pages::{list_query, offer_related, summarizes};
 use crate::resource::{
     IndexRecords, Narrowing, PageReader, SavedRecord, Seen, TableQuery, Update, Write, WriteKind, default_labels,
     key_segment, option_labels,
@@ -178,7 +178,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     } else {
         manager.header_actions_for(user).await?
     };
-    let query = TableQuery::parse(query_string).apply_defaults(&schema.table, query_string);
+    let query = list_query(manager, Some(user), &schema.table, query_string).await?;
     let IndexRecords {
         mut records,
         can,

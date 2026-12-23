@@ -277,7 +277,10 @@ func (mp *managed) table(r *web.Request, page ownerPage) (schema.RelationManager
 			return schema.RelationManagerTable{}, err
 		}
 	}
-	query := resource.tableQuery(r)
+	query, err := resource.tableQuery(r)
+	if err != nil {
+		return schema.RelationManagerTable{}, err
+	}
 	listing, err := resource.listRecords(r, query)
 	if err != nil {
 		return schema.RelationManagerTable{}, err

@@ -1107,6 +1107,7 @@
     "bulk_actions.records_and_more": ":records và :more mục khác",
     "bulk_actions.changed_since_selected": "đã thay đổi kể từ khi bạn chọn",
     "bulk_actions.requires_selection": "Hãy chọn các bản ghi trên trang này: thao tác này chạy trên các bản ghi đúng như bạn đã thấy.",
+    "bulk_actions.stale_list": "Bộ lọc của danh sách không còn khớp với trang này nên chưa có gì được chạy. Hãy kiểm tra bộ lọc rồi chọn lại các bản ghi.",
 
     "widgets.loading": "Đang tải :heading",
     "widgets.failed": "Không tải được tiện ích này.",

@@ -70,6 +70,50 @@ final readonly class ListQuery
     }
 
     /**
+     * Whether the list reads all that the query string narrows it by. A run on every match would take more records than the
+     * list shows without the part that `read()` leaves out.
+     */
+    public static function readsWhole(Request $request, ListTable $table): bool
+    {
+        $asked = $request->query->all();
+        $search = self::text($asked['search'] ?? null);
+        $tab = self::text($asked['tab'] ?? null);
+        $filters = $asked['filter'] ?? [];
+
+        return self::isParsed($request->server->getString('QUERY_STRING'))
+            && ($search === null || $table->searched !== [] && mb_strlen($search) <= self::MAX_SEARCH)
+            && ($tab === null || array_any($table->tabs, fn (Tab $one): bool => $one->name === $tab))
+            // A list has no other layout, and no column that searches on its own.
+            && ! self::holdsText($asked['layout'] ?? null)
+            && ! self::holdsText($asked['search_columns'] ?? null)
+            && is_array($filters)
+            && array_all($filters, fn (mixed $value, int|string $name): bool => ! self::holdsText($value) || self::readsFilter($table, (string) $name, $value));
+    }
+
+    /** PHP drops the pairs past its limit, and writes the key of a bracket that doesn't close as another one. */
+    private static function isParsed(string $query): bool
+    {
+        $pairs = explode('&', $query);
+
+        return count($pairs) <= (int) ini_get('max_input_vars')
+            && array_all($pairs, fn (string $pair): bool => preg_match('/^(filter|search_columns)\[(?![^\]]*\])/', urldecode($pair)) !== 1);
+    }
+
+    private static function holdsText(mixed $value): bool
+    {
+        return array_any(Arr::flatten([$value]), fn (mixed $one): bool => self::text($one) !== null);
+    }
+
+    private static function readsFilter(ListTable $table, string $name, mixed $value): bool
+    {
+        $filter = array_find($table->filters, fn (Filter $filter): bool => $filter->name === $name);
+        $read = $filter === null ? null : self::filter($filter, $value);
+        $values = array_unique(array_filter(array_map(self::text(...), Arr::flatten([$value])), is_string(...)));
+
+        return $read !== null && count((array) $read) === count($values);
+    }
+
+    /**
      * A cursor holds the values of a row, which only the list and the order that it came from compare. One that the server
      * didn't write reads as the first page.
      */

@@ -199,7 +199,7 @@ func (e exposed) clientQuery(list *bind.Table, asked url.Values) (schema.TableQu
 		}
 	}
 	if search := text("search"); search != "" {
-		if len(list.Searchable)+len(list.SearchRelated) > 0 || list.SearchQuery != nil {
+		if list.IsSearchable() {
 			kept.Set("search", search)
 		} else {
 			invalid.Add("search", "These records can't be searched.")

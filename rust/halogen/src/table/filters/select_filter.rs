@@ -585,6 +585,16 @@ impl FilterSpec for SelectFilterSpec {
         }
     }
 
+    fn reads(&self, value: &FilterValue) -> bool {
+        match value {
+            FilterValue::Many(values) => {
+                let reads = |value: &String| self.constraint(&FilterValue::Many(vec![value.clone()])).is_some();
+                !values.is_empty() && values.iter().all(reads)
+            }
+            value => self.constraint(value).is_some(),
+        }
+    }
+
     fn record_options(&self) -> Option<&RecordOptions> {
         self.relationship.as_ref()
     }

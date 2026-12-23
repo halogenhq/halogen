@@ -54,9 +54,13 @@ func (p *panel) tableOf(r *web.Request, resource *resource, defaults bind.TableD
 			r = withQuery(r, "calendar", string(defaults.View))
 		}
 	}
-	query := resource.tableQuery(r)
+	opened := r
 	if defaults.Tab != "" && !asked.Has("tab") {
-		query = resource.tableQuery(withQuery(r, "tab", defaults.Tab))
+		opened = withQuery(r, "tab", defaults.Tab)
+	}
+	query, err := resource.tableQuery(opened)
+	if err != nil {
+		return schema.TableWidgetData{}, err
 	}
 	if defaults.Sort != nil && asked.Get("sort") == "" {
 		query.Sort = []schema.SortLevel{*defaults.Sort}

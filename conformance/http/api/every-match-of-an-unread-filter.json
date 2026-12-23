@@ -1,0 +1,111 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A program's selection of every match names, by its JSON Pointer, each filter whose value the list can't read, as it names a filter that the list lacks. A moderator's script filters the pending comments by a time that isn't one and by an empty list of posts, and approves nothing.",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/comments", "query": { "tab": "pending" }, "persona": "moderator" },
+            "response": { "status": 200, "component": "Halogen/Resources/Index", "props": { "$etc": true } }
+        },
+        {
+            "request": { "method": "POST", "path": "/admin/confirm-password", "persona": "moderator", "json": { "password": "password" } },
+            "response": { "status": 302 }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/access-tokens",
+                "persona": "moderator",
+                "json": { "name": "Hourly sweep", "scopes": ["read", "actions"], "resources": ["comments"], "expiresInDays": 30 }
+            },
+            "response": { "status": 200, "json": { "plainText": { "$capture": "sweep" }, "$etc": true } }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "read": "pending", "filters": { "created_at": "last week" } } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/selection/filters/created_at" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "read": "pending", "filters": { "trashed": "maybe" } } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/selection/filters/trashed" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "read": "pending", "filters": { "post": [] } } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [{ "detail": "$any", "pointer": "/selection/filters/post" }]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/api/comments/actions/approve-selected",
+                "headers": { "authorization": "Bearer {sweep}" },
+                "json": { "selection": { "all": true, "read": "pending", "filters": { "created_at": "last week", "trashed": "maybe" } } }
+            },
+            "response": {
+                "status": 422,
+                "headers": { "content-type": "application/problem+json" },
+                "json": {
+                    "title": "Unprocessable Entity",
+                    "status": 422,
+                    "detail": "$any",
+                    "errors": [
+                        { "detail": "$any", "pointer": "/selection/filters/created_at" },
+                        { "detail": "$any", "pointer": "/selection/filters/trashed" }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "persona": "moderator",
+                "partial": { "component": "Halogen/Resources/Index", "only": ["tabCounts"] }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": { "tabCounts": { "pending": 40, "spam": 10 }, "$etc": true }
+            }
+        }
+    ]
+}

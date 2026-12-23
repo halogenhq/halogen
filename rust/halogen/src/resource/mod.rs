@@ -78,6 +78,7 @@ pub use self::replaced::{CreateWrite, DeleteWrite, ReplacedCreate, ReplacedDelet
 pub use self::results::{FormRecord, IndexRecords, Preview, Reordering, SavedRecord, Update, ViewedRecords};
 pub use self::seen::{PageReader, ProgramReader, Reader, Seen};
 pub use self::table_query::TableQuery;
+pub(crate) use self::table_query::UnreadQuery;
 pub use self::write::Write;
 pub(crate) use self::write::WriteKind;
 

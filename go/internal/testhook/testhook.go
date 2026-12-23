@@ -104,7 +104,7 @@ type Resource struct {
 	// Declared returns the resource's schema as the user on ctx sees it.
 	Declared func(ctx context.Context) (schema.Resource, error)
 	// Query returns the list's query that r's query string asks for.
-	Query func(r *web.Request) schema.TableQuery
+	Query func(r *web.Request) (schema.TableQuery, error)
 	// Attributes returns the record as its edit and View pages receive it
 	// for the user on ctx.
 	Attributes func(ctx context.Context, record any) (schema.ResourceRecord, error)
