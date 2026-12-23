@@ -15,6 +15,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useActionRunner } from '@/components/actions/action-runner';
+import { useSlot } from '@/hooks/use-slot';
 import { ActionTrigger } from '@/components/actions/action-trigger';
 import { HeaderActions, headerSlots, ResourceHeaderActions } from '@/components/actions/header-actions';
 import { PageHeader } from '@/components/patterns/page-header';
@@ -453,6 +454,7 @@ describe('DataTableBulkBar', () => {
         lens?: string;
     }) {
         const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
+        const bar = useSlot();
         const [selection] = useState(() => {
             const versions = { '1': 3, '2': '2026-12-06 09:00:00' };
             const selection = createSelection({ query: narrowed, rows: selected, versions });
@@ -470,8 +472,11 @@ describe('DataTableBulkBar', () => {
                     runner={runner}
                     states={{ 'sync-partner-feed': {} }}
                     allowed={allowed}
+                    bar={bar}
+                    onClear={() => {}}
                     onDeselected={() => {}}
                 />
+                <div ref={bar.ref} />
                 {runner.modal}
             </>
         );
@@ -651,7 +656,7 @@ describe('DataTableBulkBar', () => {
         expect(data).toEqual({ all: true, except: [], input: {} });
     });
 
-    it('takes the bulk actions into the selection bar, outlined and destructive last, with a “More” menu for the rest', () => {
+    it('takes the bulk actions into the selection bar, as text and destructive last, with a “More” menu for the rest', () => {
         const bulk = ['Delete', 'Approve', 'Mark as spam', 'Archive'].map((label): Action => ({
             name: label.toLowerCase(),
             label,
@@ -665,8 +670,8 @@ describe('DataTableBulkBar', () => {
             within(actions)
                 .getAllByRole('button')
                 .map((button) => button.textContent || button.ariaLabel),
-        ).toEqual(['Approve', 'Mark as spam', 'Archive', 'Delete selected', 'More']);
-        expect(within(actions).getByRole('button', { name: 'Approve' }).dataset.halogenButton).toBe('outline');
+        ).toEqual(['Approve', 'Mark as spam', 'Archive', 'Delete', 'More']);
+        expect(within(actions).getByRole('button', { name: 'Approve' }).dataset.halogenButton).toBe('link');
         expect(within(bar).getByRole('button', { name: 'Clear selection' })).not.toBeNull();
     });
 });

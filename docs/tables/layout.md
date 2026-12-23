@@ -115,7 +115,7 @@ If your team reads many orders in a row, you may keep them on the list. Pass :ru
 
 If your team mostly picks rows for a [bulk action](../actions/bulk-actions.md), you may select a row with a click anywhere on it. Pass :rust[`RecordClick::Select`]:go[`schema.RecordClickSelect`]:
 
-::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click-select]{meta='title="src/admin/resources/orders.rs" preview="Two orders, the first one selected, with a Delete selected button above the table."'}
+::include[../../rust/examples/shop/docs/tables/src/layout/mod.rs#tables/layout/record-click-select]{meta='title="src/admin/resources/orders.rs" preview="Two orders, the first one selected, with a Delete button in the header."'}
 
 ::include[../../go/examples/shop/docs/tables/layout/admin/orders.go#tables/layout/record-click-select]{meta='title="admin/orders.go"'}
 

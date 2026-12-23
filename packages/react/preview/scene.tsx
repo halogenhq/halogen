@@ -257,6 +257,8 @@ function enabledButton(name: string) {
 // How long the page that embeds the frame has to give it the height that it asks for.
 const FRAME_WAIT = 400;
 
+const CONTROL_WAIT = 5000;
+
 // Its foot from the document's top, by its offsets, as its box grows while it enters. A menu inside another counts from it.
 function footOf(popup: HTMLElement) {
     let foot = popup.offsetHeight;
@@ -324,11 +326,14 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
             resizes.observe(popup);
         };
         const changes = new MutationObserver(look);
+        let missing: ReturnType<typeof setTimeout> | undefined;
         const begin = () => {
             clearTimeout(waiting);
             removeEventListener('resize', grown);
             changes.observe(document.body, { attributeFilter: ['disabled'], childList: true, subtree: true });
             look();
+            // A narrow page may not have the control, as a phone's list keeps its views under Display.
+            missing = setTimeout(() => control || setOpened(true), CONTROL_WAIT);
         };
         const grown = () => {
             if (innerHeight >= document.documentElement.getBoundingClientRect().height) begin();
@@ -337,6 +342,7 @@ function Opened({ field, press = [], children }: { field?: string; press?: strin
         addEventListener('resize', grown);
         return () => {
             clearTimeout(waiting);
+            clearTimeout(missing);
             removeEventListener('resize', grown);
             changes.disconnect();
             resizes.disconnect();
