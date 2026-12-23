@@ -112,7 +112,7 @@ it('offers the columns that the user sees, and those of its own', function () {
         ->and(data_get($exporter, 'formats'))->toBe(['csv', 'xlsx'])
         ->and(data_get($exporter, 'options.0.name'))->toBe('mask')
         // The toolbar has the export.
-        ->and(array_column((array) data_get($schema, 'headerActions'), 'label'))->toBe(['Import'])
+        ->and(array_column((array) data_get($schema, 'headerActions'), 'label'))->toBe(['Count stock', 'Import'])
         ->and(data_get($schema, 'resource.table.toolbarActions.0.name'))->toBe('export');
 
     depot('freelancer');

@@ -6,6 +6,7 @@ namespace Halogen\Relations;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\LinkAction;
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Events\ActionRan;
 use Halogen\Form\RecordsSelect;
 use Halogen\Http\Catalog;
@@ -35,6 +36,7 @@ final readonly class RelationLinks
         private RecordWriter $writer,
         private RelatedRecords $related,
         private TenantOwnership $tenant,
+        private WriteAnnouncer $announcer,
     ) {}
 
     /**
@@ -55,7 +57,7 @@ final readonly class RelationLinks
         sort($keys, SORT_NATURAL);
         $row = array_diff_key($values, [RecordsSelect::NAME => true]);
         try {
-            $resource->owner->getConnection()->transaction(function () use ($resource, $action, $picker, $keys, $row): void {
+            $this->announcer->gather(fn () => $resource->owner->getConnection()->transaction(function () use ($resource, $action, $picker, $keys, $row): void {
                 $this->writer->hold($resource);
                 $this->access->authorizeAction($resource, $action, null);
                 $offered = $resource->linkable($picker);
@@ -67,7 +69,7 @@ final readonly class RelationLinks
                     $this->access->authorize($resource, 'update', $record);
                     $this->add($resource, $action, $record, $row);
                 }
-            });
+            }));
         } catch (UniqueConstraintViolationException $taken) {
             // Another link came first.
             throw $resource->join() === null ? $taken : self::invalid();

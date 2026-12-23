@@ -19,6 +19,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Schema\Status;
 use Halogen\Support\Csv;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Transfers\Origin;
@@ -76,8 +77,22 @@ final readonly class ImportController
             $importer->chunkSize,
             $chosen,
             $importer->fileDisk,
-        ), $file->rows);
+        ), $file->rows, $this->resource->navigationLabel());
         Notification::make(Catalog::current()->message('imports.queued.title'))->body(Catalog::current()->choice('imports.queued.body', count($file->rows)))->send();
+
+        return $answer->back($this->resource);
+    }
+
+    /** Resumes an import of the user's that stopped, after the rows that it wrote. */
+    public function retry(Request $request, TransferThrottle $throttle, ImportQueue $queue, ActionAnswer $answer, string $import): Response
+    {
+        Failure::keepsStatus($request);
+        $importer = $this->importer();
+        abort_unless(Str::isUlid($import), 404);
+        $throttle->attempt('import', self::PER_MINUTE);
+        $isResumed = $queue->retry(Origin::of($this->panel, $this->resource, $this->tenant), $import, $importer->fileDisk, $this->resource->navigationLabel());
+        $message = $isResumed ? 'imports.retried' : 'imports.not_resumed';
+        Notification::make(Catalog::current()->message("{$message}.title"))->body(Catalog::current()->message("{$message}.body"))->status($isResumed ? Status::Info : Status::Warning)->send();
 
         return $answer->back($this->resource);
     }

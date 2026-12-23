@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Broadcasting\Channels;
+use Halogen\Events\NotificationBroadcast;
 use Halogen\Form\Markdown;
 use Halogen\Icons\IconDrawings;
 use Halogen\Notifications\StoredNotification;
@@ -204,6 +206,52 @@ final class Notification
     }
 
     /**
+     * Shows it as a toast on the pages that a user has open, or that each has, in a panel with `broadcasting()`, and counts
+     * the messages under their bell again. A page that is closed misses it, so `sendToDatabase()` keeps it for them too. An
+     * open transaction that rolls back takes it along.
+     *
+     * @param  (Model&Authenticatable)|iterable<Model&Authenticatable>  $users
+     */
+    public function broadcast(Model|iterable $users): void
+    {
+        foreach (self::each($users) as $user) {
+            $channel = Channels::user(app(Panels::class), $user);
+            if ($channel !== null) {
+                event(new NotificationBroadcast($channel, $this->worded($user, $this->drawn(...))));
+            }
+        }
+    }
+
+    /** @return array<string, mixed> The message with the drawings of its icons, for a page that lacks them. */
+    private function drawn(): array
+    {
+        $toast = $this->toSchema();
+        $drawings = json_decode((string) json_encode(IconDrawings::in($toast), JSON_THROW_ON_ERROR), true);
+
+        return [...$this->toArray(), ...($drawings === null ? [] : ['iconNodes' => $drawings])];
+    }
+
+    /**
+     * @param  Closure(): array<string, mixed>  $message
+     * @return array<string, mixed> In the user's language.
+     */
+    private function worded(Model&Authenticatable $user, Closure $message): array
+    {
+        /** @var array<string, mixed> */
+        return $this->withLocale($user instanceof HasLocalePreference ? $user->preferredLocale() : null, $message);
+    }
+
+    /**
+     * @param  (Model&Authenticatable)|iterable<Model&Authenticatable>  $users
+     * @return iterable<Model&Authenticatable>
+     */
+    private static function each(Model|iterable $users): iterable
+    {
+        /** @var iterable<Model&Authenticatable> */
+        return $users instanceof Model ? [$users] : $users;
+    }
+
+    /**
      * Worded in each user's language before any of them is notified.
      *
      * @param  (Model&Authenticatable)|iterable<Model&Authenticatable>  $users
@@ -212,15 +260,11 @@ final class Notification
     private function stored(Model|iterable $users): array
     {
         $stored = [];
-        /** @var iterable<Model&Authenticatable> $each */
-        $each = $users instanceof Model ? [$users] : $users;
-        foreach ($each as $user) {
+        foreach (self::each($users) as $user) {
             if (! method_exists($user, 'routeNotificationFor') || ! method_exists($user, 'notifications')) {
                 throw new LogicException($user::class.' keeps no notifications: use '.Notifiable::class.' on it.');
             }
-            /** @var array<string, mixed> $message */
-            $message = $this->withLocale($user instanceof HasLocalePreference ? $user->preferredLocale() : null, $this->toArray(...));
-            $stored[] = [$user, new StoredNotification($message)];
+            $stored[] = [$user, new StoredNotification($this->worded($user, $this->toArray(...)))];
         }
 
         return $stored;

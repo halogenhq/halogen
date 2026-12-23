@@ -279,8 +279,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
 | T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | todo |
 | T78.32 | **PH7's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
-| T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. | `php/src/Broadcast*` | todo |
-| T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | todo |
+| T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. See the notes below. | `php/src/Broadcasting/**` | done |
+| T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | done |
 | T78.35 | **Global search, the activity log, MFA and extension points (P12, P53, P15, P18 T18.4–T18.5).** | `php/src/{GlobalSearch,ActivityLog,Accounts}/**` | todo |
 | T78.36 | **PH8's pages.** | `docs/**`'s PHP text | todo |
 | T78.37 | **Accounts (P51),** with Socialite. | `php/src/Accounts/**` | todo |
@@ -508,7 +508,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The input** reaches no event, no log line of Halogen's and no session: a refused form flashes none of it. A download waits in the cache encrypted, for five minutes and one visit of the user who ran it. A query that fails still logs its bindings, as Laravel does for any write.
 - **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes a test with `--test`, where Rust's always does, and takes no `--test` beside `--page`.
-- **For the tasks that own them:** the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
+- **For the tasks that own them:** the restore and the force delete (T78.31). `withoutDatabaseTransactions()` waits for a use.
 - **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
 - **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
 - **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
@@ -570,7 +570,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A simple resource keeps its View page** where its policy has `view()`, as in Rust and Go, with its infolist and its relation managers.
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
-- **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The cache's purge, the index's rebuild and Invite staff wait for queued actions (T78.34) and invitations (T78.35).
+- **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The cache's purge waits for the website's pages, the index's rebuild for the activity log (T78.36), and Invite staff for invitations (T78.35).
 - **For the tasks that own them:** a host's field that uploads (T78.26); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
 
 **T78.15 notes**
@@ -595,7 +595,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The bell** shows a user their own notifications of the type `halogen`, whichever tenant they were about. They stay until the user removes them. A host prunes the table on its own schedule.
 - **`runUrl()` isn't signed.** The run authorizes, limits and locks as a press on the page does. It refuses an action with a form.
 - **A morph map** that a host enforces names its user model too, since a notification stores the user's type.
-- **Left for their tasks:** a table widget's summaries (T78.30), widgets that follow a record's changes and broadcast toasts (T78.33), and in The Forge `AgendaOverview` (T78.31) and `IssueReach`, which follows a send (T78.34).
+- **Left for their tasks:** a table widget's summaries (T78.30), and in The Forge `AgendaOverview` (T78.31).
 
 **T78.22 notes**
 - **Done, accounts:** the login page, the password reset, the registration, the verified address, the profile with its password form, the password confirmation and the account's deletion, each with its page to extend; a page's `FileUpload`; and `make:halogen-page --profile` and `--registration`.
@@ -611,10 +611,10 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A list's query that the export can't read whole** is refused, where Rust and Go export what they read of it.
 - **An imported row** goes through the form, the policy and the hooks. It writes a field that the page only shows, as Go does, and never one that the policy keeps from the user. A blank cell of a created record takes the form's default.
 - **`halogen_import_rows`** holds what came of each row, in the row's transaction, so a job that runs again writes none twice. This needs the model on the default connection. `halogen:prune` deletes what no import reads.
-- **An import that fails** for another reason than a row's own tries each chunk three times, then says "Import stopped". The written rows stay.
+- **An import that fails** for another reason than a row's own tries each chunk three times, then says "Import stopped". The written rows stay, and the user may try the rest again.
 - **The files** are on a private disk, under a path hashed from the panel, the user, the list, the tenant and the owner. `exportsRetention()` keeps them seven days.
 - **In The Forge:** both profiles, the writers' portal with its sign-up at `/write`, Change role behind a confirmed password, the mailing list's export and import, the partners' feed, and the export of the posts and of a writer's posts.
-- **Left for their tasks:** the second factors, passkeys and social login (T78.35); an email change that waits for its link (T78.37); an import's retry, cancel and progress (T78.34); the export of the agenda's programme (T78.31); a translated column of a file (T78.39); and `relation-managers/owner-scope`, which writes a cell (T78.30).
+- **Left for their tasks:** the second factors, passkeys and social login (T78.35); an email change that waits for its link (T78.37); the export of the agenda's programme (T78.31); a translated column of a file (T78.39); and `relation-managers/owner-scope`, which writes a cell (T78.30).
 
 **T78.26 notes**
 - **The session lock** is Laravel's route session blocking on the panel's write routes. The task checks that it covers what Rust's `BlockSession` and Go's `SessionLock` cover, and the HTTP cases decide.
@@ -626,9 +626,26 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`halogen:doctor`** reports a production application with no cache.
 - **The benchmark** measures a list and an edit page under PHP-FPM and Octane against Rust and Go on P74's scenarios.
 
+**T78.33 notes**
+- **`broadcasting()`** tells the open pages of each write of the panel's, through the application's default broadcast connection. Lists, their counts, the sidebar's badges, clusters' badges, the bell, the queued runs, the widgets with `live()` and the Edit page's record are inertia-laravel's live props. Without a Reverb connection they poll as they are set to.
+- **`RecordsChanged`** holds keys and the user's ID, never a value. A run on many records sends one for each 100 records or 9,000 bytes, since Reverb refuses a request over 10,000. The write's own page doesn't hear it.
+- **The panel authorizes its channels itself,** at `broadcasting/auth` under the tenant, with the policies and the scope of the pages. The panel's own endpoint takes the user's channel alone. The application's `routes/channels.php` never sees them.
+- **The boot checks `liveOnChannel()`:** an event that broadcasts under a fixed name, a channel outside `halogen.` and `halogen-`, and `{tenant}` once in a panel with tenants.
+- **A queued run's progress** is broadcast by its worker (`ShouldBroadcastNow`). On the queue it would wait behind the run's own jobs.
+- **`halogen.navigation-badges`** arrives with `[]` where the contract has `{}`: Laravel PHP broadcasts an array. The page reads no payload of it.
+- **On the `sync` queue** an import tells of its records one by one, since their events wait for the batch's transaction.
+- **In The Forge:** a send that the desk watches, the moderators' queue, and the toast of a published post. `CommentPosted` waits for the website's comments. Collaborative text (T78.38) and discussions bring their own channels.
+- **Left for their tasks:** a list's reorder calls `WriteAnnouncer::gather()` (T78.29).
+
 **T78.34 notes**
-- **Queued actions** run on Laravel's queues, with the `WithoutOverlapping` job middleware for `withoutOverlapping()`.
-- **Imports** run as job batches, where Rust and Go run workflows. Laravel PHP has none. A failed import is retried as `queue:retry-batch` retries a batch, from its notification and the queued runs' widget. Where a case shows a workflow's run, the PHP entry says why.
+- **A queued action** is a batch of Laravel PHP's: a job for each 100 records of a selection, or one job for an atomic action, a collection, a record or a page. `queued()`, `queue()`, `timeout()` and `withoutOverlapping()` set it up, and the panel needs `databaseNotifications()`.
+- **Each job** asks again for the user, the panel, the tenant, the owner and the policy, on the locked record. Its payload is encrypted and holds no current password.
+- **A job runs once.** It keeps what it did in the cache before each record, so a worker that dies leaves the count of what ran, and a job that the queue hands out twice writes nothing.
+- **`withoutOverlapping()`** holds a cache lock from the dispatch to the end of the run, as Go does. The `WithoutOverlapping` job middleware would let a second run queue behind the first.
+- **The boot refuses** a queued action whose timeout reaches the connection's `retry_after`, which would hand a running job to a second worker.
+- **A bulk run in the request** stops between two records after 20 seconds, and names the rest as not attempted.
+- **A user's runs** are in the cache for a day, by panel, tenant and user, and `queued-runs/{run}` cancels one of them alone.
+- **Imports** run as job batches, where Rust and Go run workflows. Laravel PHP has none. A failed import keeps its files, and a new batch goes on after the rows that have their receipts, from its notification or the queued runs' widget: `queue:retry-batch` would run the jobs of a cancelled batch, which write nothing. A user has one import into a list at a time. Where a case shows a workflow's run, the PHP entry says why.
 
 **T78.38 notes**
 - **Collaborative text** needs Yjs on the server: Rust's sync merges updates, computes a diff and reads a draft's XML. PHP has no mature Yjs: `ssddanbrown/yphp`, bindings to yrs over FFI, has 26 downloads.

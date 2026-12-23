@@ -37,9 +37,9 @@ final readonly class ImportReceipts
         $this->connection()->table(self::TABLE)->insert(['import_id' => $run->id, 'line' => $line, 'error' => $error, 'created_at' => Date::now()]);
     }
 
-    public function count(ImportRun $run): int
+    public function count(string $import): int
     {
-        return $this->of($run)->count();
+        return $this->connection()->table(self::TABLE)->where('import_id', $import)->count();
     }
 
     /** @return array<int, string> Why each row that failed did. */

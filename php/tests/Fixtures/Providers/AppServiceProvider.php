@@ -13,6 +13,7 @@ final class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        Gate::define('see-stock', fn (User $user): bool => $user->role === 'admin');
         Gate::define('open-admin', fn (User $user): Response => $user->role === 'reader' ? Response::deny('Readers stay on the site.') : Response::allow());
     }
 }

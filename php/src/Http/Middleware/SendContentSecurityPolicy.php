@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Halogen\Http\Middleware;
 
 use Closure;
+use Halogen\Broadcasting\ReverbServer;
+use Halogen\PanelDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @internal */
-final class SendContentSecurityPolicy
+final readonly class SendContentSecurityPolicy
 {
+    public function __construct(private PanelDefinition $panel) {}
+
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next): Response
     {
@@ -35,7 +39,7 @@ final class SendContentSecurityPolicy
             "style-src-attr 'unsafe-inline'",
             "img-src 'self' data: blob:",
             "font-src 'self'{$assets}",
-            "connect-src 'self'",
+            rtrim("connect-src 'self' ".ReverbServer::of($this->panel)?->origin()),
             "object-src 'none'",
             "base-uri 'none'",
             "form-action 'self'",

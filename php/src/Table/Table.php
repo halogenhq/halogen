@@ -24,6 +24,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
@@ -95,6 +96,18 @@ final class Table
 
     /** @internal */
     public private(set) ?int $pollingSeconds = null;
+
+    /** @internal */
+    public private(set) bool $refreshesAlone = false;
+
+    /**
+     * The application's events, each with its channel.
+     *
+     * @internal
+     *
+     * @var list<array{class-string<ShouldBroadcast>, string}>
+     */
+    public private(set) array $liveEvents = [];
 
     /** @internal */
     public private(set) ?string $emptyStateHeading = null;
@@ -328,6 +341,29 @@ final class Table
     public function poll(int $seconds): self
     {
         $this->pollingSeconds = $seconds;
+
+        return $this;
+    }
+
+    /** Shows a change of the records at once, on a panel with `broadcasting()`, rather than behind a button. */
+    public function autoRefresh(): self
+    {
+        $this->refreshesAlone = true;
+
+        return $this;
+    }
+
+    /**
+     * Follows an event of the application's too, as a change of the records that the panel didn't make.
+     *
+     * Everybody who may list the records may listen, so the event says which record it is about and nothing more.
+     *
+     * @param  class-string<ShouldBroadcast>  $event
+     * @param  string  $channel  The private one that it is sent on. In a panel with tenants it holds `{tenant}`, for the tenant's part of the URL.
+     */
+    public function liveOnChannel(string $event, string $channel): self
+    {
+        $this->liveEvents[] = [$event, $channel];
 
         return $this;
     }

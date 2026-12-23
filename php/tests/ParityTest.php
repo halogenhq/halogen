@@ -33,7 +33,9 @@ use function Halogen\Form\field;
 
 uses(TestCase::class);
 
-beforeEach(fn () => app()->instance(PanelDefinition::class, Panel::make('forge')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()));
+beforeEach(function () {
+    app()->instance(PanelDefinition::class, Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+});
 
 /**
  * What the builders give each case of a corpus file, after its accepted differences.

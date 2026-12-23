@@ -243,6 +243,7 @@ final readonly class ActionSchema
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
             outlined: $shown->isOutlined ?: Absent::Property,
+            queued: $own?->isQueued ? true : Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
             requiresPasswordConfirmation: $own?->isPasswordConfirmed ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,

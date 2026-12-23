@@ -14,12 +14,14 @@ use Halogen\Action\Fail;
 use Halogen\Action\Input;
 use Halogen\Action\ResourceAction;
 use Halogen\Action\Skip;
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Events\ActionRan;
 use Halogen\Events\BulkActionRan;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
+use Halogen\Runs\QueuedChunk;
 use Halogen\Schema\Outcome;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -27,6 +29,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -42,6 +45,9 @@ use Throwable;
  */
 final readonly class ActionRunner
 {
+    // A run in a request stops between two records once it is spent, rather than meet the server's own limit halfway.
+    private const int SECONDS_IN_REQUEST = 20;
+
     public function __construct(
         private PanelDefinition $panel,
         private ResourceAccess $access,
@@ -49,6 +55,7 @@ final readonly class ActionRunner
         private RecordValues $values,
         private TenantOwnership $tenant,
         private RelationLinks $links,
+        private WriteAnnouncer $announcer,
     ) {}
 
     /**
@@ -94,13 +101,13 @@ final readonly class ActionRunner
     }
 
     /** @param \Halogen\Resource<Model> $resource */
-    public function onResource(Resource $resource, BoundAction $action, ModalInput $input): ?ActionResult
+    public function onResource(Resource $resource, BoundAction $action, Input|ModalInput $input): ?ActionResult
     {
         $handler = $action->handler;
         if (! $handler instanceof ResourceAction) {
             throw new LogicException("[{$action->name}] runs on records.");
         }
-        $result = $input->handle(null, $handler->handle(...));
+        $result = $input instanceof ModalInput ? $input->handle(null, $handler->handle(...)) : $handler->handle($input);
         event(PageResource::ran($this->panel->id, $resource, $action->name));
 
         return $result;
@@ -111,11 +118,19 @@ final readonly class ActionRunner
      * @param  list<string>  $keys
      * @param  array<string>  $versions  Those of the records as the list showed them, by key.
      */
-    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions): BulkOutcome|ActionResult
+    public function onSelection(Resource $resource, BoundAction $action, array $keys, Input $input, array $versions, ?QueuedChunk $chunk = null): BulkOutcome|ActionResult
     {
-        $outcome = new BulkOutcome($action);
-        $run = new BulkRun($resource, $action, $input, $versions, (string) Str::ulid());
+        $outcome = $chunk->outcome ?? BulkOutcome::of($action);
+        $run = new BulkRun($resource, $action, $input, $versions, $chunk->run ?? (string) Str::ulid());
         $connection = (new ($resource->model()))->getConnection();
+
+        return $this->announcer->gather(fn (): BulkOutcome|ActionResult => $this->select($connection, $run, $keys, $outcome, $chunk));
+    }
+
+    /** @param list<string> $keys */
+    private function select(Connection $connection, BulkRun $run, array $keys, BulkOutcome $outcome, ?QueuedChunk $chunk): BulkOutcome|ActionResult
+    {
+        $action = $run->action;
         if ($action->handler instanceof BulkCollectionAction) {
             return $this->together($connection, $action->handler, $run, $keys, $outcome) ?? $outcome;
         }
@@ -124,7 +139,15 @@ final readonly class ActionRunner
 
             return $outcome;
         }
-        foreach ($keys as $key) {
+        $end = Date::now()->addSeconds(self::SECONDS_IN_REQUEST);
+        foreach ($keys as $at => $key) {
+            if ($chunk === null && Date::now()->isAfter($end)) {
+                foreach (array_slice($keys, $at) as $left) {
+                    $outcome->leave(Outcome::NotAttempted, $left, reason: Catalog::current()->message('actions.queued.out_of_time'));
+                }
+                break;
+            }
+            $chunk?->advance($key);
             $this->attempt($connection, $run, $key, $outcome);
         }
 
@@ -180,7 +203,7 @@ final readonly class ActionRunner
         } catch (Skip $skipped) {
             $outcome->leave(Outcome::Rejected, $key, $title, $skipped->getMessage());
         } catch (Throwable $failure) {
-            $outcome->leave(Outcome::Failed, $key, $title, self::written($failure));
+            $outcome->leave(Outcome::Failed, $key, $title, self::reason($failure));
 
             return $failure;
         }
@@ -223,7 +246,7 @@ final readonly class ActionRunner
             foreach (array_keys($records) as $key) {
                 $failure instanceof Skip
                     ? $outcome->leave(Outcome::Rejected, (string) $key, $titles[$key], $failure->getMessage())
-                    : $outcome->leave(Outcome::Failed, (string) $key, $titles[$key], self::written($failure));
+                    : $outcome->leave(Outcome::Failed, (string) $key, $titles[$key], self::reason($failure));
             }
 
             return null;
@@ -306,7 +329,7 @@ final readonly class ActionRunner
     }
 
     /** The message that a failure gives the user. Any other is reported, and says nothing. */
-    private static function written(Throwable $failure): ?string
+    public static function reason(Throwable $failure): ?string
     {
         $isWritten = $failure instanceof Fail || $failure instanceof AuthorizationException || $failure instanceof ValidationException
             || $failure instanceof HttpExceptionInterface && $failure->getStatusCode() < 500;

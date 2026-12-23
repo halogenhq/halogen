@@ -18,6 +18,7 @@ use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 /**
  * How an action shows, what its modal collects and which records offer it.
@@ -70,6 +71,15 @@ final class Definition extends Modal
 
     public private(set) bool $isAtomic = false;
 
+    public private(set) bool $isQueued = false;
+
+    public private(set) ?string $queue = null;
+
+    public private(set) ?int $timeout = null;
+
+    /** @internal Whether one run of it goes on at a time. */
+    public private(set) bool $isExclusive = false;
+
     /** @var list<KeyBinding> */
     public private(set) array $keyBindings = [];
 
@@ -117,7 +127,7 @@ final class Definition extends Modal
      */
     public function isOfForm(): bool
     {
-        return $this->input === null && ! $this->isPasswordConfirmed && ! $this->isVersioned && ! $this->isDownload && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
+        return $this->input === null && ! $this->isPasswordConfirmed && ! $this->isVersioned && ! $this->isDownload && ! $this->isQueued && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
             && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
@@ -286,6 +296,41 @@ final class Definition extends Modal
     public function atomic(): static
     {
         $this->isAtomic = true;
+
+        return $this;
+    }
+
+    /**
+     * Runs the action on the queue: the request answers at once, the pages show how far it is, and a message under the bell
+     * tells how it ended. A selection runs in jobs of 100 records.
+     */
+    public function queued(): static
+    {
+        $this->isQueued = true;
+
+        return $this;
+    }
+
+    /** The queue that `queued()` runs the action on. */
+    public function queue(string $name): static
+    {
+        $this->queue = $name;
+
+        return $this->queued();
+    }
+
+    /** How long each job of a queued run may take, in place of a minute. Keep the connection's `retry_after` above it. */
+    public function timeout(int $seconds): static
+    {
+        $this->timeout = $seconds >= 1 && $seconds <= 86_400 ? $seconds : throw new InvalidArgumentException('A job of a queued action runs for a second to a day.');
+
+        return $this;
+    }
+
+    /** Refuses a queued run while another one of the action waits or runs, in the same panel and tenant. */
+    public function withoutOverlapping(): static
+    {
+        $this->isExclusive = true;
 
         return $this;
     }
