@@ -18,6 +18,8 @@ use Halogen\Form\Form;
 use Halogen\Form\Hidden;
 use Halogen\Form\IconPicker;
 use Halogen\Form\KeyValue;
+use Halogen\Form\MorphToSelect;
+use Halogen\Form\MorphType;
 use Halogen\Form\OneTimeCodeInput;
 use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
@@ -29,6 +31,7 @@ use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\Form\TreeSelect;
 use Halogen\Resource;
 use Halogen\Schema\ActionSize;
 use Halogen\Schema\Autocapitalize;
@@ -58,8 +61,78 @@ final class Declarations
     {
         $post = new Columns(Post::class);
         $user = new Columns(User::class);
+        $article = new Columns(Article::class);
 
         return [
+            'select' => [
+                Form::make([
+                    Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),
+                ]),
+                Form::make([
+                    Select::make($post->tags)->multiple()->options(['rust' => 'Rust', 'ops' => 'Operations', 'web' => 'Web'])->searchable()->minItems(1)->maxItems(3),
+                ]),
+                Form::make([
+                    Select::boolean($post->sponsored),
+                ]),
+                Form::make([
+                    Select::make($post->category)->nullable()->optionGroups([
+                        'Engineering' => ['rust' => 'Rust', 'web' => 'Web'],
+                        'Community' => ['events' => 'Events', 'jobs' => 'Jobs'],
+                    ])->disabledOptions('jobs'),
+                ]),
+                Form::make([
+                    Select::relationship($post->author->name)->searchable()->preload(),
+                ]),
+                Form::make([
+                    Select::belongsToMany($article->author->name)->label('Authors')->searchable(),
+                ]),
+                Form::make([
+                    Select::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published']),
+                    Select::make($post->category)->nullable()->optionsUsing(fn (string $status): array => [], $post->status),
+                ]),
+            ],
+            'select-choices' => [
+                Form::make([
+                    Select::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])
+                        ->descriptions(['draft' => 'Only the staff can read it.'])->icons(['published' => Icon::Globe])
+                        ->searchable()->emptyMessage('No such status.')->position(SelectPosition::Top)->prefix('Now')->suffixIcon(Icon::Info),
+                ]),
+                Form::make([
+                    Select::make($post->tags)->multiple()->options(['rust' => 'Rust', 'ops' => 'Operations'])->reorderable(),
+                ]),
+                Form::make([
+                    Select::relationship($post->author->name)->searchDebounce(500),
+                ]),
+            ],
+            'select-parents' => [
+                Form::make([
+                    Select::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published']),
+                    TextInput::make($post->reading_time)->integer()->nullable(),
+                    Select::make($post->category)->nullable()->optionsUsing(fn (string $status, string $time): array => [], $post->status, $post->reading_time),
+                ]),
+            ],
+            'select-search-results' => [
+                Form::make([
+                    Select::make($post->category)->nullable()->searchResultsUsing(fn (string $search): array => [])->optionLabelsUsing(fn (array $values): array => []),
+                ]),
+            ],
+            'tree-select' => [
+                Form::make([
+                    TreeSelect::relationship($post->author->name, $post->author->mentor_id)->label('Mentor')->expanded(),
+                ]),
+            ],
+            'morph-to-select' => [
+                Form::make([
+                    MorphToSelect::make($post->lead, [
+                        MorphType::make(Article::class, fn (Columns $article) => $article->title),
+                        MorphType::make(Meetup::class, fn (Columns $meetup) => $meetup->title)->label('Event'),
+                    ])->nullable(),
+                ]),
+                Form::make([
+                    MorphToSelect::make($post->target, [MorphType::make(Article::class, fn (Columns $article) => $article->title)])
+                        ->label('Opens')->placeholder('Search the archive')->required(),
+                ]),
+            ],
             'text-input' => [
                 Form::make([
                     TextInput::make($post->title)->required()->maxLength(120)->placeholder('A headline')
@@ -318,33 +391,6 @@ final class Declarations
         $post = new Columns(Post::class);
 
         return [
-            'select' => [
-                0 => Form::make([
-                    Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),
-                ]),
-                1 => Form::make([
-                    Select::make($post->tags)->multiple()->options(['rust' => 'Rust', 'ops' => 'Operations', 'web' => 'Web'])->searchable()->minItems(1)->maxItems(3),
-                ]),
-                2 => Form::make([
-                    Select::boolean($post->sponsored),
-                ]),
-                3 => Form::make([
-                    Select::make($post->category)->nullable()->optionGroups([
-                        'Engineering' => ['rust' => 'Rust', 'web' => 'Web'],
-                        'Community' => ['events' => 'Events', 'jobs' => 'Jobs'],
-                    ])->disabledOptions('jobs'),
-                ]),
-            ],
-            'select-choices' => [
-                0 => Form::make([
-                    Select::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])
-                        ->descriptions(['draft' => 'Only the staff can read it.'])->icons(['published' => Icon::Globe])
-                        ->searchable()->emptyMessage('No such status.')->position(SelectPosition::Top)->prefix('Now')->suffixIcon(Icon::Info),
-                ]),
-                1 => Form::make([
-                    Select::make($post->tags)->multiple()->options(['rust' => 'Rust', 'ops' => 'Operations'])->reorderable(),
-                ]),
-            ],
             'codes' => [
                 0 => Form::make([
                     Select::country($post->category)->nullable()->label('Country')->only('SG', 'TH', 'VN')->preferred('VN'),

@@ -39,7 +39,6 @@
         { "language": "php", "file": "live-fields", "phase": "P78" },
         { "language": "php", "file": "markdown-editor", "phase": "P78" },
         { "language": "php", "file": "markdown-editor-attachments", "phase": "P78" },
-        { "language": "php", "file": "morph-to-select", "phase": "P78" },
         { "language": "php", "file": "openable-images", "phase": "P78" },
         { "language": "php", "file": "optimistic-actions", "phase": "P78" },
         { "language": "php", "file": "phone-input", "phase": "P78" },
@@ -61,11 +60,7 @@
         { "language": "php", "file": "rich-editor-tools", "phase": "P78" },
         { "language": "php", "file": "saved-views", "phase": "P78" },
         { "language": "php", "file": "section-actions", "phase": "P78" },
-        { "language": "php", "file": "select", "phase": "P78" },
-        { "language": "php", "file": "select-choices", "phase": "P78" },
         { "language": "php", "file": "select-column-relationship", "phase": "P78" },
-        { "language": "php", "file": "select-parents", "phase": "P78" },
-        { "language": "php", "file": "select-search-results", "phase": "P78" },
         { "language": "php", "file": "soft-deletes", "phase": "P78" },
         { "language": "php", "file": "sparkline-column", "phase": "P78" },
         { "language": "php", "file": "sparkline-entry", "phase": "P78" },
@@ -84,7 +79,6 @@
         { "language": "php", "file": "text-column", "phase": "P78" },
         { "language": "php", "file": "text-entry", "phase": "P78" },
         { "language": "php", "file": "toolbar-actions", "phase": "P78" },
-        { "language": "php", "file": "tree-select", "phase": "P78" },
         { "language": "php", "file": "zero-limits", "phase": "P78" }
     ]
 }

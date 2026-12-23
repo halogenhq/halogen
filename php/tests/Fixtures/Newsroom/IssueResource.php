@@ -32,6 +32,7 @@ class IssueResource extends Resource
     {
         return Form::make([
             TextInput::make($issue->title)->required()->maxLength(120),
+            TextInput::make($issue->note)->nullable()->visibleFor('annotate'),
         ]);
     }
 

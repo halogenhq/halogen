@@ -8,6 +8,7 @@ use DateTimeInterface;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
+use Halogen\Form\Link;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ResourceRecord;
@@ -50,7 +51,7 @@ final readonly class RecordValues
      */
     public function form(Resource $resource, Model $record, array $fields): ResourceRecord
     {
-        $values = $resource->mutateBeforeFill($record, $this->attributes($record, $this->names($fields)));
+        $values = $resource->mutateBeforeFill($record, $this->held($record, $fields));
 
         return $this->record($resource, $record, [...$this->encode($fields, $this->hydrate($record, $fields, $values)), 'version' => RecordVersion::of($resource, $record)]);
     }
@@ -61,7 +62,7 @@ final readonly class RecordValues
      */
     public function fields(Model $record, array $fields): array
     {
-        return $this->hydrate($record, $fields, $this->attributes($record, $this->names($fields)));
+        return $this->hydrate($record, $fields, $this->held($record, $fields));
     }
 
     /**
@@ -119,11 +120,17 @@ final readonly class RecordValues
 
     /**
      * @param  list<Field>  $fields
-     * @return list<string>
+     * @return array<string, mixed>
      */
-    private function names(array $fields): array
+    private function held(Model $record, array $fields): array
     {
-        return array_map(fn (Field $field): string => $field->name(), $fields);
+        $links = Links::of($fields);
+        $names = array_map(fn (Field $field): string => $field->name(), $fields);
+
+        return [
+            ...$this->attributes($record, array_values(array_diff($names, array_keys($links)))),
+            ...array_map(fn (Link $link): array => Links::keys($record, $link), $links),
+        ];
     }
 
     /**

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Eloquent;
 
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /** @internal */
 final class Conditions
@@ -30,6 +32,30 @@ final class Conditions
         }
 
         return $query;
+    }
+
+    /**
+     * Narrows the query as the closure does. The query's own conditions come last, past what the closure can loosen.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function narrowed(Builder $query, Closure $narrow): Builder
+    {
+        $base = $query->getQuery();
+        [$wheres, $bindings] = [$base->wheres, $base->getRawBindings()['where']];
+        $base->wheres = [];
+        $base->setBindings([], 'where');
+        $narrowed = $narrow($query);
+        if (! $narrowed instanceof Builder || $narrowed->getModel()::class !== $query->getModel()::class) {
+            throw new LogicException('`queryUsing()` returns the query of '.$query->getModel()::class.' that it takes.');
+        }
+        /** @var Builder<TModel> $narrowed */
+        self::grouped($narrowed)->getQuery()->mergeWheres($wheres, $bindings);
+
+        return self::grouped($narrowed);
     }
 
     /** Whether the column can hold the key: text is none of a numeric key's. */

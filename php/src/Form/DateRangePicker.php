@@ -17,7 +17,7 @@ use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
 
 /** Picks a start and an end in one calendar. The user fills in both or neither, and the end is never before the start. */
-final class DateRangePicker
+final class DateRangePicker implements FormComponent
 {
     private ?string $label = null;
 

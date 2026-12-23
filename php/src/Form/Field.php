@@ -119,6 +119,18 @@ abstract class Field
         return [];
     }
 
+    /**
+     * The fields whose values decide what this one takes. A write that changes one of them checks this one too.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function dependsOn(): array
+    {
+        return [];
+    }
+
     /** Replaces the label that the column's name gives. */
     public function label(string $label): static
     {

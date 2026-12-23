@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
+use Halogen\Form\OfferedRecords;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Action;
@@ -14,8 +16,10 @@ use Halogen\Schema\CardRole;
 use Halogen\Schema\Color;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\Form;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
+use Halogen\Schema\OptionModals;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\Table;
 use Halogen\Schema\Width;
@@ -39,19 +43,36 @@ final readonly class ResourceSchema
     /**
      * @param  Resource<*>  $resource
      * @param  list<Field>  $fields
+     * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
      */
-    public function of(Resource $resource, array $fields, ListTable $table): Schema
+    public function of(Resource $resource, array $fields, ListTable $table, ?Closure $grant = null): Schema
+    {
+        return $this->schema($resource, $resource->resolveForm()->toSchema($fields, $grant), $this->table($table, $resource->resolveRecordTitle()?->name()));
+    }
+
+    /**
+     * The resource's table as another form chooses a record from it, with nothing that changes one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function choosing(Resource $resource, ListTable $table): Schema
+    {
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), isChoosing: true));
+    }
+
+    /** @param Resource<*> $resource */
+    private function schema(Resource $resource, Form $form, Table $table): Schema
     {
         $model = new ($resource->model());
 
         return new Schema(
-            form: $resource->resolveForm()->toSchema($fields),
+            form: $form,
             modelLabel: $resource->modelLabel(),
             navigationLabel: $resource->navigationLabel(),
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
-            table: $this->table($table, $resource->resolveRecordTitle()?->name()),
+            table: $table,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }
@@ -80,7 +101,7 @@ final readonly class ResourceSchema
         );
     }
 
-    private function table(ListTable $table, ?string $title): Table
+    private function table(ListTable $table, ?string $title, bool $isChoosing = false): Table
     {
         $columns = $table->columns;
         $sort = $table->defaultSort;
@@ -95,9 +116,9 @@ final readonly class ResourceSchema
             headerActions: [],
             maxSelectableRecords: self::MAX_SELECTED,
             paginationPageOptions: RecordList::PER_PAGE,
-            recordActions: [new ActionGroup([self::action('edit'), self::action('delete')])],
-            toolbarActions: [self::bulkDelete()],
-            createAnother: true,
+            recordActions: $isChoosing ? [] : [new ActionGroup([self::action('edit'), self::action('delete')])],
+            toolbarActions: $isChoosing ? [] : [self::bulkDelete()],
+            createAnother: $isChoosing ? Absent::Property : true,
             defaultSort: $sort === null ? Absent::Property : new DefaultSort($sort->name, $sort->descending),
             filtersFormWidth: Width::Sm,
             searchable: $table->searched() === [] ? Absent::Property : true,

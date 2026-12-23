@@ -34,7 +34,11 @@
     },
     {
         "source": "node_modules/lucide-static/icon-nodes.json",
-        "targets": { "rust": "rust/halogen/resources/icon-nodes.json", "go": "go/internal/icons/icon-nodes.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/icon-nodes.json",
+            "go": "go/internal/icons/icon-nodes.json",
+            "php": "php/resources/icon-nodes.json"
+        },
         "writer": "ci"
     },
     {

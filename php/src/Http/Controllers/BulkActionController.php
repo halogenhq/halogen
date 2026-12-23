@@ -127,7 +127,7 @@ final readonly class BulkActionController
             throw new BadRequestHttpException('A selection is `keys`, or `all` with an optional `except`.');
         }
         $table = $this->tables->of($this->resource);
-        $query = ListRecords::matching($this->resource, $table, ListQuery::read($request, $table));
+        $query = ListRecords::matching($this->resource->scopedQuery(), $table, ListQuery::read($request, $table));
         $key = $query->getModel()->getRouteKeyName();
         $unticked = array_filter($except ?? [], fn (string $one): bool => Conditions::takesKey($query->getModel(), $key, $one));
         $selected = $query->whereNotIn($query->qualifyColumn($key), $unticked)

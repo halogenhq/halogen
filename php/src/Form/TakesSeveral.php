@@ -16,14 +16,14 @@ trait TakesSeveral
 
     private int $maxItemsForProcessing = 500;
 
-    public function minItems(int $count): self
+    public function minItems(int $count): static
     {
         $this->minItems = $count;
 
         return $this;
     }
 
-    public function maxItems(int $count): self
+    public function maxItems(int $count): static
     {
         $this->maxItems = $count;
 
@@ -31,7 +31,7 @@ trait TakesSeveral
     }
 
     /** Refuses a longer list before any other rule reads it. */
-    public function maxItemsForProcessing(int $count): self
+    public function maxItemsForProcessing(int $count): static
     {
         $this->maxItemsForProcessing = $count;
 

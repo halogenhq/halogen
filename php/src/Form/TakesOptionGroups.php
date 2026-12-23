@@ -14,7 +14,7 @@ trait TakesOptionGroups
     private array $optionGroups = [];
 
     /** @param array<string, array<string>> $groups The labels by value, by the heading that they stand under. */
-    public function optionGroups(array $groups): self
+    public function optionGroups(array $groups): static
     {
         $this->optionGroups = array_replace($this->optionGroups, $groups);
 

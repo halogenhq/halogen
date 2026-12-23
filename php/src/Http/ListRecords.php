@@ -7,7 +7,6 @@ namespace Halogen\Http;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
-use Halogen\Resource;
 use Halogen\Table\Column;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -24,12 +23,11 @@ final class ListRecords
     private const int MAX_TERMS = 50;
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @param  Builder<Model>  $query
      * @return Builder<Model>
      */
-    public static function matching(Resource $resource, ListTable $table, ListQuery $asked): Builder
+    public static function matching(Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        $query = $resource->scopedQuery();
         foreach (self::terms($asked->search ?? '') as $term) {
             $query->where(function (Builder $query) use ($table, $term): void {
                 foreach ($table->searched() as $column) {
