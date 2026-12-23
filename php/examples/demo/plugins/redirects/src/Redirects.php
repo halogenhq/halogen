@@ -15,7 +15,6 @@ use Halogen\Resource;
 use Halogen\Schema\Icon;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RenderHook;
-use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Router;
@@ -115,7 +114,7 @@ final class Redirects implements Plugin
 
         return [
             'count' => $count,
-            'url' => route($route, array_filter(['tenant' => app(CurrentTenant::class)->get()?->getRouteKey()])),
+            'url' => route($route),
             'lead' => trans_choice(':count redirect leads nowhere.|:count redirects lead nowhere.', $count),
             'download' => __('Download the list'),
         ];

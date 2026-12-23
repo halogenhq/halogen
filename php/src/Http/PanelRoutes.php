@@ -366,6 +366,7 @@ final readonly class PanelRoutes
 
     private function inside(Router $router, PanelDefinition $panel): void
     {
+        $this->added($router, $panel->extensions->authenticatedRoutes);
         if ($panel->programs->oauth !== null) {
             $router->middleware([RefuseOtherHosts::class, RefuseImpersonator::class])->group(function (Router $router): void {
                 $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
@@ -414,7 +415,6 @@ final readonly class PanelRoutes
 
     private function pages(Router $router, PanelDefinition $panel): void
     {
-        $this->added($router, $panel->extensions->authenticatedRoutes);
         if ($panel->accounts->profile !== null) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update')->withoutMiddleware(RequireTenantSubscription::class);
         }
