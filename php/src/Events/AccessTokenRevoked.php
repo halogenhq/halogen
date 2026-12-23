@@ -17,5 +17,7 @@ final readonly class AccessTokenRevoked
         public ?string $actor,
         public string $user,
         public string $token,
+        public string $name,
+        public ?string $ip,
     ) {}
 }

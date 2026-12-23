@@ -232,6 +232,14 @@ type SecondFactorChanged struct {
 	IP      string
 }
 
+// RecoveryCodesRegenerated is a user who replaced the recovery codes of their
+// authenticator app, which it never holds. The old codes stopped working.
+type RecoveryCodesRegenerated struct {
+	Panel string
+	Actor string
+	IP    string
+}
+
 // SecondFactorFailed is an answer to the login's second step that the panel
 // refused.
 type SecondFactorFailed struct {
@@ -364,6 +372,10 @@ func (e SecondFactorChanged) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel second factor changed", "panel", e.Panel, "actor", e.Actor, "factor", e.Factor, "enabled", e.Enabled, "ip", e.IP)
 }
 
+func (e RecoveryCodesRegenerated) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel recovery codes regenerated", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
 func (e SecondFactorFailed) log(ctx context.Context) {
 	slog.WarnContext(ctx, "Panel second factor failed", "panel", e.Panel, "actor", e.Actor, "factor", e.Factor, "ip", e.IP)
 }
@@ -386,6 +398,10 @@ func (e PasswordResetRequested) log(ctx context.Context) {
 
 func (e PasswordReset) log(ctx context.Context) {
 	slog.InfoContext(ctx, "Panel password reset", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
+}
+
+func (e PasswordChanged) log(ctx context.Context) {
+	slog.InfoContext(ctx, "Panel password changed", "panel", e.Panel, "actor", e.Actor, "ip", e.IP)
 }
 
 func (e AuthorizationDenied) log(ctx context.Context) {

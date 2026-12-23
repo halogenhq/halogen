@@ -92,7 +92,7 @@ final readonly class AuthorizationServer
         if ($earlier === null) {
             $this->keep($user, $client, $server, $answer, null);
             $this->endPast($user, $client, $stored?->grant(), $answer);
-            Dispatch::event(new AiClientAuthorized($this->panel->id, $user->id, $client->client_id, $answer->abilities(), $answer->tenants, null));
+            Dispatch::event(new AiClientAuthorized($this->panel->id, $user->id, $client->client_id, $client->name, $answer->abilities(), $answer->tenants, null, request()->ip()));
 
             return;
         }
@@ -103,7 +103,7 @@ final readonly class AuthorizationServer
         $this->keep($user, $client, $server, $consent, null);
         $this->endPast($user, $client, $earlier, $consent);
         if (! $added->isEmpty()) {
-            Dispatch::event(new AiScopeElevated($this->panel->id, $user->id, $client->client_id, $added->abilities(), $added->tenants));
+            Dispatch::event(new AiScopeElevated($this->panel->id, $user->id, $client->client_id, $client->name, $added->abilities(), $added->tenants, request()->ip()));
         }
     }
 

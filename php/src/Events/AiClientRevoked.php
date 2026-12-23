@@ -10,11 +10,14 @@ final readonly class AiClientRevoked
     /**
      * @param  string  $user  Whom the client acted as.
      * @param  string  $client  Its `client_id`.
+     * @param  string  $name  What the app calls itself.
      */
     public function __construct(
         public string $panel,
         public ?string $actor,
         public string $user,
         public string $client,
+        public string $name,
+        public ?string $ip,
     ) {}
 }

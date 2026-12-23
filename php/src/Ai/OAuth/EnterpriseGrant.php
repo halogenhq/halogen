@@ -45,7 +45,7 @@ final readonly class EnterpriseGrant
         }
         $key = UserKey::of($user);
         $tokens = $this->server->issueFor($key, $client, $assertion->grant, $assertion->issuer, $this->panel->serverUrl('mcp'));
-        Dispatch::event(new AiClientAuthorized($this->panel->id, $key->id, $client->client_id, $assertion->grant->abilities(), null, $assertion->issuer));
+        Dispatch::event(new AiClientAuthorized($this->panel->id, $key->id, $client->client_id, $client->name, $assertion->grant->abilities(), null, $assertion->issuer, $ip));
 
         return $tokens;
     }

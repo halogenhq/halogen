@@ -16,7 +16,7 @@ api:
 
 ## Introduction
 
-Halogen dispatches an event when someone saves a record, runs an action, logs in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
+Halogen dispatches an event when someone saves a record, runs an action, logs in, changes how they log in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
 
 These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
@@ -204,17 +204,21 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `login`, `reason`, `ip` |
 | `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `enabled`, `ip` |
+| `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
 | `Lockout` | Too many attempts stopped a login. | `login`, `ip` |
 | `LoggedIn` | A user logs in, or the browser remembered them. | `actor`, `ip`, `remembered` |
 | `LoggedOut` | A user logs out. | `actor` |
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `email`, `ip` |
 | `PasswordReset` | A user saves a new password from the link. | `actor`, `ip` |
+| `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `actor`, `ip` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `actor`, `origin`, `method`, `path` |
 | `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |
 | `ImportStarted` | An import joins the queue. | `resource`, `actor`, `rows` |
 | `ImportEnded` | An import finishes, fails or is cancelled. | `resource`, `actor`, `end`, `written`, `refused` |
 
-`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
+`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds. None of these events holds a password, a code or a token.
+
+The [activity log](../resources/activity-log.md#changes-to-an-account) keeps most of them for you, so you only need a listener to do something more, such as sending an email.
 
 The path of a denied request leaves out its query. An export that is sent straight to the browser has no `file`, because it was never stored.
 ::::
@@ -227,17 +231,21 @@ Halogen dispatches these events around logins, permissions and files, and writes
 | `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `Login`, `Reason`, `IP` |
 | `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `Actor`, `Factor`, `IP` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `Actor`, `Factor`, `Enabled`, `IP` |
+| `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `Actor`, `IP` |
 | `Lockout` | Too many attempts stopped a login. | `Login`, `IP` |
 | `LoggedIn` | A user logs in, or the browser remembered them. | `Actor`, `IP`, `Remembered` |
 | `LoggedOut` | A user logs out. | `Actor` |
 | `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `Email`, `IP` |
 | `PasswordReset` | A user saves a new password from the link. | `Actor`, `IP` |
+| `PasswordChanged` | A user changes their password on their [profile](../users/profile.md). | `Actor`, `IP` |
 | `AuthorizationDenied` | A user who is logged in tries something they may not do. | `Actor`, `Origin`, `Method`, `Path` |
 | `ExportDownloaded` | A user downloads an export. | `Resource`, `Actor`, `File` |
 | `ImportStarted` | An import joins the queue. | `Resource`, `Actor`, `Rows` |
 | `ImportEnded` | An import finishes, fails or is cancelled. | `Resource`, `Actor`, `End`, `Written`, `Refused` |
 
-`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
+`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds. None of these events holds a password, a code or a token.
+
+The [activity log](../resources/activity-log.md#changes-to-an-account) keeps most of them for you, so you only need a listener to do something more, such as sending an email.
 
 The path of a denied request leaves out its query. An export that is sent straight to the browser has no `File`, because it was never stored.
 ::::
@@ -260,6 +268,7 @@ The others are Halogen's, in `Halogen\Events`. Each holds the panel's ID and the
 |---|---|---|
 | `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
 | `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `isEnabled`, `ip` |
+| `RecoveryCodesRegenerated` | A user replaces their recovery codes. | `actor`, `ip` |
 | `AuthorizationDenied` | A user tries something they may not do, or your access rule refuses them. | `actor`, `method`, `path` |
 | `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |
 | `ImportStarted` | An import joins the queue. | `resource`, `actor`, `rows` |
@@ -323,7 +332,7 @@ Someone who logs in with a passkey or another service types no address, so the `
 
 ### Reading a second factor
 
-Both events name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
+`SecondFactorChanged` and `SecondFactorFailed` name the factor: `app`, `email` or `passkey`. After a wrong recovery code, it is `recovery_code`. A [factor of your own](../users/multi-factor-authentication.md) has the ID you gave it when it fails. Its own actions turn it on, so dispatch `SecondFactorChanged` there yourself.
 
 ### Account events
 
@@ -333,13 +342,13 @@ These events cover changes to a user's own account. They are in `halogen::events
 | Event | Sent when | Also holds |
 |---|---|---|
 | `Registered` | Someone signs up. | `ip` |
-| `EmailChangeRequested` | A user asks to change their email address. | |
+| `EmailChangeRequested` | A user asks to change their email address. | `ip` |
 | `EmailChanged` | The user confirms the address. | `ip` |
 | `EmailChangeReverted` | The user cancels the change or takes it back. | `ip` |
 | `PasswordConfirmed` | A user confirms their password before a protected step. | `ip` |
 | `PasswordConfirmationFailed` | The password they gave was wrong. | `ip` |
 | `ImpersonationStarted` | An admin starts to act as a colleague. | `impersonated`, `ip` |
-| `ImpersonationStopped` | The admin goes back to their own account. | `impersonated` |
+| `ImpersonationStopped` | The admin goes back to their own account. | `impersonated`, `ip` |
 | `AccountDeleted` | A user deletes their own account. | `ip` |
 
 `EmailChangeReverted`, `PasswordConfirmationFailed`, `ImpersonationStarted` and `AccountDeleted` are logged as warnings.
@@ -351,13 +360,13 @@ These events cover changes to a user's own account. You find them in the `accoun
 | Event | Sent when | Also holds |
 |---|---|---|
 | `Registered` | Someone signs up. | `IP` |
-| `EmailChangeRequested` | A user asks to change their email address. | |
+| `EmailChangeRequested` | A user asks to change their email address. | `IP` |
 | `EmailChanged` | The user confirms the address. | `IP` |
 | `EmailChangeReverted` | The user cancels the change or takes it back. | `IP` |
 | `PasswordConfirmed` | A user confirms their password before a protected step. | `IP` |
 | `PasswordConfirmationFailed` | The password they gave was wrong. | `IP` |
 | `ImpersonationStarted` | An admin starts to act as a colleague. | `Impersonated`, `IP` |
-| `ImpersonationStopped` | The admin goes back to their own account. | `Impersonated` |
+| `ImpersonationStopped` | The admin goes back to their own account. | `Impersonated`, `IP` |
 | `AccountDeleted` | A user deletes their own account. | `IP` |
 
 Halogen logs them as `Panel account event`. Only `AccountDeleted` is a warning, with a message of its own.
@@ -368,14 +377,14 @@ These events cover changes to a user's own account. Each holds the panel, the us
 
 | Event | Sent when |
 |---|---|
-| `PasswordUpdated` | A user changes their password on their profile. |
+| `PasswordChanged` | A user changes their password on their profile. |
 | `PasswordConfirmed` | A user confirms their password before a protected step. |
 | `PasswordConfirmationFailed` | The password they gave was wrong. |
 | `EmailChangeRequested` | A user asks to change their email address. |
 | `EmailChanged` | The user confirms the address. |
 | `EmailChangeReverted` | The user cancels the change or takes it back. |
 | `ImpersonationStarted` | An admin starts to act as a colleague, whose ID is in `impersonated`. |
-| `ImpersonationStopped` | The admin goes back to their own account. It has no `ip`. |
+| `ImpersonationStopped` | The admin goes back to their own account. |
 | `AccountDeleted` | A user deletes their own account. |
 
 `PasswordConfirmationFailed`, `EmailChangeReverted` and `ImpersonationStarted` are logged as warnings.
@@ -389,14 +398,14 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`]:php[`actor`, `token`, `name`, `abilities`, `tenants`, `expiresAt`] |
-| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`]:go[`Actor`, `User`, `Token`]:php[`actor`, `user`, `token`] |
-| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`]:php[`AiClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `grant`, `issuer`]:go[`Actor`, `Client`, `Grant`, `Issuer`]:php[`actor`, `client`, `abilities`, `tenants`, `issuer`] |
-| :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`]:go[`Actor`, `User`, `Client`]:php[`actor`, `user`, `client`] |
-| :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `added`]:go[`Actor`, `Client`, `Added`]:php[`actor`, `client`, `added`, `tenants`] |
+| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`, `ip`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`, `IP`]:php[`actor`, `token`, `name`, `abilities`, `tenants`, `expiresAt`, `ip`] |
+| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`, `name`, `ip`]:go[`Actor`, `User`, `Token`, `Name`, `IP`]:php[`actor`, `user`, `token`, `name`, `ip`] |
+| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`]:php[`AiClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `name`, `grant`, `issuer`, `ip`]:go[`Actor`, `Client`, `Name`, `Grant`, `Issuer`, `IP`]:php[`actor`, `client`, `name`, `abilities`, `tenants`, `issuer`, `ip`] |
+| :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`, `name`, `ip`]:go[`Actor`, `User`, `Client`, `Name`, `IP`]:php[`actor`, `user`, `client`, `name`, `ip`] |
+| :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `name`, `added`, `ip`]:go[`Actor`, `Client`, `Name`, `Added`, `IP`]:php[`actor`, `client`, `name`, `added`, `tenants`, `ip`] |
 | :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`]:php[`issuer`, `client`, `reason`, `ip`] |
 
-The token is given by its ID. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
+The token and the app are given by their IDs, and :rust[`name`]:go[`Name`]:php[`name`] is what people call them. An app chooses its own name, so check the ID if you need to be sure. The :rust[`ip`]:go[`IP`]:php[`ip`] is empty if your own code creates or revokes a token outside a request. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
 
 ### Laravel's own events
 

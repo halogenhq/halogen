@@ -59,7 +59,7 @@ final readonly class AccessTokens
             'expires_at' => $expires,
         ])->saveOrFail();
         $plain = self::PREFIX.$token->id.$secret;
-        Dispatch::event(new AccessTokenCreated($panel, (string) $token->tokenable_id, $token->id, $name, $grant->abilities(), $grant->tenants, $expires));
+        Dispatch::event(new AccessTokenCreated($panel, (string) $token->tokenable_id, $token->id, $name, $grant->abilities(), $grant->tenants, $expires, self::ip()));
 
         return new NewAccessToken($plain.hash('crc32b', $plain), $token);
     }
@@ -82,13 +82,21 @@ final readonly class AccessTokens
     public function revoke(string $panel, Authenticatable&Model $user, string $id): bool
     {
         $id = Str::lower($id);
-        if (! Str::isUlid($id) || $this->of($panel, $user)->whereKey($id)->delete() === 0) {
+        $token = Str::isUlid($id) ? $this->of($panel, $user)->whereKey($id)->first() : null;
+        // Two calls at once revoke it once.
+        if ($token === null || $this->of($panel, $user)->whereKey($id)->delete() === 0) {
             return false;
         }
         $actor = Auth::user();
-        Dispatch::event(new AccessTokenRevoked($panel, $actor === null ? null : UserKey::of($actor)->id, UserKey::of($user)->id, $id));
+        Dispatch::event(new AccessTokenRevoked($panel, $actor === null ? null : UserKey::of($actor)->id, UserKey::of($user)->id, $id, $token->name, self::ip()));
 
         return true;
+    }
+
+    /** Null where the application's own code acts outside a request. */
+    private static function ip(): ?string
+    {
+        return request()->route() === null ? null : request()->ip();
     }
 
     /**

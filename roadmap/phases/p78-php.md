@@ -696,6 +696,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A passkey** belongs to the host and origin of `app.url`. The boot check refuses one without HTTPS, localhost aside.
 - **Global search** asks each resource's policy and scoped query, sets the tenant's condition after the host's own, and leaves out the columns that the user can't see.
 - **The activity log** is a table of its own, written in the write's transaction. `spatie/laravel-activitylog` logs a model's events, not a panel's writes, and previews no restore.
+- **Changes to a user's own way in** are entries too, under the names in `conformance/vectors/stored-names.json`. Those of access tokens and connected apps hold the name, the scopes and the address, and never the token.
 - **What it leaves out:** the values of hidden, encrypted, hashed and password fields, files, many-to-many links and an action's input.
 - **Under a tenant,** the Activity page shows the logins of those who may enter it, where Go shows everyone's.
 - **A render hook** finds its page's record again and checks it, since a request may ask for its props in place of a page that refuses it.
@@ -847,7 +848,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Policy methods** (`Http\PolicyMethods`, which the doctor reads too) are in snake case, as the contract names abilities: `PostPolicy::view_any` is `viewAny()`. A gate's own ability has its name alone.
 - **A panel whose declarations are refused** answers with its problems, so the agent reads what to fix.
 - **The skill** is `halogen-development`. `halogen:install --agents` writes it on its own for a panel that exists.
-- **Left for their tasks:** `aiAccess` (T78.48), `apiAccess` and `jsonSchemas` (T78.50); the words of The Forge in PHP that its Vietnamese catalog lacks, which the doctor lists (T78.43); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
+- **Left for their tasks:** the words of The Forge in PHP that its Vietnamese catalog lacks, which the doctor lists (T78.43); and the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
 
 **T78.47 notes**
 - **Done:** `getting-started/ai-coding-agents`.
@@ -893,6 +894,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An operation that a resource leaves closed** answers `404`, and a method that the path never has `405`.
 - **The writes** are the resource's own: `createRecord()`, `saveRecord()`, `deleteRecord()` and a `deleteUsing()`.
 - **Left:** The media case waits for the media resource (T78.39).
+- **The gate's answers are kept for a user in a tenant,** for a request that only reads. The profile's token offer goes through the user's tenants in one request, and each MCP call asks again.
+- **Only the application turns programs on.** A plugin that sets `api()`, `mcp()`, `oauth()`, `accessTokens()`, `maxTokenLifetime()` or `withoutUi()` fails the check, as one that sets the way in does. Its resources open what their own `api()` and `ai()` say, once the application serves programs.
+- **`halogen:doctor` and the readiness route** ask for the tables of the tokens and of OAuth. In production the doctor also asks for an `APP_URL` with `https` where apps connect. A panel without pages has its readiness route and its place in `halogen:cache` too.
 
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.

@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/str"
 	"go.laravel.com/web"
 
+	"halogenhq.dev/halogen/internal/accountsession"
 	"halogenhq.dev/halogen/internal/credentials"
 )
 
@@ -189,7 +190,7 @@ func (t *AccessTokens) Create(ctx context.Context, panel, user string, token Tok
 		return CreatedAccessToken{}, err
 	}
 	dispatch(ctx, AccessTokenCreated{
-		Panel: panelPath(panel), Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt,
+		Panel: panelPath(panel), Actor: user, Token: created.ID, Name: created.Name, Grant: created.Grant, ExpiresAt: created.ExpiresAt, IP: requestIP(ctx),
 	})
 
 	return CreatedAccessToken{AccessToken: created, plainText: plainText(t.prefix, created.ID, secret)}, nil
@@ -253,13 +254,25 @@ func (t *AccessTokens) List(ctx context.Context, panel, user string) ([]AccessTo
 // another user's token, another panel's, or one revoked already, isn't theirs.
 // It dispatches [AccessTokenRevoked] for one that they had.
 func (t *AccessTokens) Revoke(ctx context.Context, panel, actor, user, id string) (bool, error) {
+	rows, err := t.mine(panel, user).WhereEq("id", id).Get[tokenRow](ctx)
+	if err != nil || len(rows) == 0 {
+		return false, err
+	}
 	revoked, err := t.mine(panel, user).WhereEq("id", id).Update(ctx, db.Values{"revoked_at": now(ctx)})
 	if err != nil || revoked == 0 {
 		return false, err
 	}
-	dispatch(ctx, AccessTokenRevoked{Panel: panelPath(panel), Actor: actor, User: user, Token: id})
+	dispatch(ctx, AccessTokenRevoked{Panel: panelPath(panel), Actor: actor, User: user, Token: id, Name: rows[0].Name, IP: requestIP(ctx)})
 
 	return true, nil
+}
+
+func requestIP(ctx context.Context) string {
+	if scope := accountsession.From(ctx); scope != nil {
+		return scope.Request.IP()
+	}
+
+	return ""
 }
 
 // The events name a panel by its path alone, and the table by its domain too.

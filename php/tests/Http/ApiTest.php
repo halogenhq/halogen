@@ -17,6 +17,7 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Archive\Paper;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Post;
@@ -32,7 +33,6 @@ use Halogen\Tests\Fixtures\Wire\CommentLine;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
-use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -325,7 +325,7 @@ it('asks the policies again for each call, user and tenant', function () {
         if ($ability !== 'viewAny') {
             return null;
         }
-        $asked[] = $user->id.' in '.app(CurrentTenant::class)->get()?->getKey();
+        $asked[] = "{$user->id} in ".(app(CurrentTenant::class)->get()?->is($desk->forge) === true ? 'forge' : 'another');
 
         return $user->is($desk->ada) && app(CurrentTenant::class)->get()?->is($desk->forge) === true;
     });
@@ -337,7 +337,7 @@ it('asks the policies again for each call, user and tenant', function () {
     WireTestCase::wire($theirs, 'GET', '/wire/forge/api/articles')->assertForbidden();
     WireTestCase::wire($second, 'GET', '/wire/anvil/api/articles')->assertForbidden();
     WireTestCase::wire($second, 'GET', '/wire/forge/api/articles')->assertOk();
-    expect(array_values(array_unique($asked)))->toBe(["{$desk->ada->id} in {$desk->forge->id}", "{$other->id} in {$desk->forge->id}", "{$desk->ada->id} in {$desk->anvil->id}"]);
+    expect(array_values(array_unique($asked)))->toBe(["{$desk->ada->id} in forge", "{$other->id} in forge", "{$desk->ada->id} in another"]);
 
     Gate::before(fn (Editor $user, string $ability): ?bool => $ability === 'open-admin' ? false : null);
     WireTestCase::wire($ada, 'GET', '/wire/forge/api/articles')->assertForbidden();

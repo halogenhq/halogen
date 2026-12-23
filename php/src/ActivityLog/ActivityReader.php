@@ -305,7 +305,12 @@ final readonly class ActivityReader
     /** @return list<ActivityChange> */
     private static function details(ActivityLogEntry $entry): array
     {
-        return array_map(fn (array $detail): ActivityChange => new ActivityChange($detail['field'], Catalog::current()->message("activity.detail.{$detail['field']}"), $detail['new'], null), $entry->changes);
+        return array_map(fn (array $detail): ActivityChange => new ActivityChange($detail['field'], Catalog::current()->message("activity.detail.{$detail['field']}"), self::worded($detail['field'], $detail['new']), null), $entry->changes);
+    }
+
+    private static function worded(string $detail, mixed $value): mixed
+    {
+        return $detail === 'factor' && in_array($value, ['app', 'email'], true) ? Catalog::current()->message("auth.multi_factor.{$value}.label") : $value;
     }
 
     private static function cursor(Request $request): ?Cursor

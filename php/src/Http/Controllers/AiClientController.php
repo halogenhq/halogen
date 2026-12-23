@@ -40,7 +40,7 @@ final readonly class AiClientController
         $key = UserKey::of($user);
         // One that the user never let in is a 404.
         $client = (is_string($id) ? $this->server->disconnect($key, $id) : null) ?? abort(404);
-        Dispatch::event(new AiClientRevoked($this->panel->id, UserKey::of(Auth::user() ?? abort(401))->id, $key->id, $client->client_id));
+        Dispatch::event(new AiClientRevoked($this->panel->id, UserKey::of(Auth::user() ?? abort(401))->id, $key->id, $client->client_id, $client->name, $request->ip()));
         Notification::make(Catalog::current()->message('ai.clients.revoked'))->status(Status::Success)->send();
 
         return redirect()->back(fallback: $this->panel->url());

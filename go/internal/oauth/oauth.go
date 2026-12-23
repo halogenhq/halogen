@@ -282,7 +282,7 @@ func (s *Server) Allow(ctx context.Context, user string, client *Client, server 
 			return nil, err
 		}
 
-		return ai.ClientAuthorized{Actor: user, Client: client.ClientID, Grant: grant}, nil
+		return ai.ClientAuthorized{Actor: user, Client: client.ClientID, Grant: grant, Name: client.Name}, nil
 	}
 	consent := over(grant, earlier)
 	if same(consent, earlier) {
@@ -302,7 +302,7 @@ func (s *Server) Allow(ctx context.Context, user string, client *Client, server 
 		return nil, nil
 	}
 
-	return ai.ScopeElevated{Actor: user, Client: client.ClientID, Added: added}, nil
+	return ai.ScopeElevated{Actor: user, Client: client.ClientID, Added: added, Name: client.Name}, nil
 }
 
 // IssueCode returns an authorization code of user for grant, which lasts five

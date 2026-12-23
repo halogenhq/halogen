@@ -1,0 +1,135 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "An admin who acts as a writer is the one whom the activity log names for it, when they start and when they stop, with the writer's key.",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/login",
+                "json": {
+                    "email": "test@example.com",
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/multi-factor-authentication/challenge"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/challenge",
+                "json": {
+                    "recovery_code": "forgeadmin-singlecode"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/staff/3/actions/impersonate",
+                "ip": "192.0.2.7",
+                "followRedirects": true,
+                "json": {}
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Dashboard"
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/impersonation",
+                "ip": "192.0.2.7"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "impersonation_stopped",
+                                        "label": "Stopped acting as another user",
+                                        "actor": {
+                                            "name": "Linh Tran (Admin)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "account",
+                                                "label": "Account",
+                                                "old": null,
+                                                "new": "3"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "impersonation_started",
+                                        "label": "Started acting as another user",
+                                        "actor": {
+                                            "name": "Linh Tran (Admin)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "account",
+                                                "label": "Account",
+                                                "old": null,
+                                                "new": "3"
+                                            },
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

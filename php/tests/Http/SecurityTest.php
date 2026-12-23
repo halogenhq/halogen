@@ -279,10 +279,10 @@ it('logs who came and who was refused, and never a password', function () {
 
 it('logs what gave a program access and what took it away, by the ID of its token', function () {
     $log = Log::spy();
-    $created = new AccessTokenCreated('archive', '1', '7', 'Warehouse', ['read'], null, now());
+    $created = new AccessTokenCreated('archive', '1', '7', 'Warehouse', ['read'], null, now(), '127.0.0.1');
 
     event($created);
-    event(new AccessTokenRevoked('archive', '2', '1', '7'));
+    event(new AccessTokenRevoked('archive', '2', '1', '7', 'Warehouse', '127.0.0.1'));
     event(new AiGrantRefused('archive', 'https://login.example.com', 'app', 'expired', '192.0.2.1'));
 
     $log->shouldHaveReceived('info')->with('Panel access token created', get_object_vars($created));

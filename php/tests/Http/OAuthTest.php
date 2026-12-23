@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\Ai\AccessToken;
 use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Ai\OAuth\Client;
@@ -273,6 +275,36 @@ it('reads a client\'s metadata document from a public address alone', function (
     expect(data_get($page->props, 'client.name'))->toBe('App')->and(data_get($page->props, 'client.host'))->toBe('app.example')->and(data_get($page->props, 'client.logoUri'))->toBeNull();
     get(authorizeUrl($url))->assertOk();
     Http::assertSentCount(2);
+});
+
+it('logs each token and client once, by its name and never by its secret', function () {
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    post('/wire/confirm-password', ['password' => 'secret-password']);
+    $made = postJson('/wire/forge/access-tokens', ['name' => 'Script', 'scopes' => ['read'], 'resources' => ['articles'], 'expiresInDays' => 30])->assertOk();
+    $id = AccessToken::query()->sole()->id;
+    $connected = tokensFor($desk->ada, $client);
+    askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $connected['refresh_token']])->assertOk();
+    $row = Client::query()->where('client_id', $client)->firstOrFail();
+    delete("/wire/forge/access-tokens/{$id}")->assertRedirect();
+    delete("/wire/forge/access-tokens/{$id}")->assertNotFound();
+    delete("/wire/forge/ai-clients/{$row->id}")->assertRedirect();
+    delete("/wire/forge/ai-clients/{$row->id}")->assertNotFound();
+
+    $entries = ActivityLogEntry::query()->whereIn('event', ['access_token_created', 'access_token_revoked', 'ai_client_authorized', 'ai_client_revoked', 'ai_scope_elevated'])->orderBy('id')->get();
+    $details = fn (ActivityLogEntry $entry): array => array_column($entry->changes, 'new', 'field');
+    expect($entries->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $details($entry)])->all())->toBe([
+        ['access_token_created', (string) $desk->ada->id, ['token' => 'Script', 'scopes' => 'read:articles', 'ip' => '127.0.0.1']],
+        ['ai_client_authorized', (string) $desk->ada->id, ['client' => $row->name, 'client_id' => $client, 'scopes' => $details($entries[1])['scopes'], 'ip' => '127.0.0.1']],
+        ['access_token_revoked', (string) $desk->ada->id, ['token' => 'Script', 'ip' => '127.0.0.1']],
+        ['ai_client_revoked', (string) $desk->ada->id, ['client' => $row->name, 'client_id' => $client, 'ip' => '127.0.0.1']],
+    ]);
+    $written = (string) json_encode(ActivityLogEntry::query()->get());
+    $plain = $made->json('plainText');
+    foreach ([is_string($plain) ? $plain : '', $connected['access_token'], $connected['refresh_token']] as $secret) {
+        expect(strlen($secret))->toBeGreaterThan(20)->and($written)->not->toContain($secret);
+    }
 });
 
 it('shows a user their tokens and clients, which they end', function () {

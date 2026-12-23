@@ -23,5 +23,6 @@ final readonly class AccessTokenCreated
         public array $abilities,
         public ?array $tenants,
         public DateTimeInterface $expiresAt,
+        public ?string $ip,
     ) {}
 }
