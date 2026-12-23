@@ -87,6 +87,9 @@ final class PanelResources
         foreach ($resources as $class => $resource) {
             self::nest($resource, $class, $resources);
         }
+        foreach ($panel->resources as $class) {
+            $resources[$class]->addUsing($panel->extensions->additions);
+        }
         foreach ($resources as $class => $resource) {
             foreach ($resource->resolveLenses() as $lens) {
                 /** @var class-string $name As `get()` takes one. */

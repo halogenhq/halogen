@@ -31,6 +31,9 @@ final class PanelExtensions
     /** @var list<Closure(Authenticatable, PolicyAbility): ?bool> */
     public array $authorizers = [];
 
+    /** @var list<Closure(Resource<*>, ResourceAdditions): mixed> */
+    public array $additions = [];
+
     /** @var list<Closure(PanelInfo): void> */
     public array $boot = [];
 }

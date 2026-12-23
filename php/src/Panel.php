@@ -930,6 +930,19 @@ final class Panel
     }
 
     /**
+     * Adds the same actions, columns or filters to several resources. The closure runs for each resource of the panel,
+     * whenever its list or a page of its records needs them, and tells them apart by class, by `model()` or by `slug()`.
+     *
+     * @param  Closure(\Halogen\Resource<*>, ResourceAdditions): mixed  $add
+     */
+    public function resourcesUsing(Closure $add): self
+    {
+        $this->extensions->additions[] = $add;
+
+        return $this;
+    }
+
+    /**
      * Runs once every service provider has booted.
      *
      * @param  Closure(PanelInfo): void  $callback
