@@ -217,11 +217,11 @@ Select only these attributes. Halogen's class names and the structure of its HTM
 
 ### Changing the labels of a chart
 
-Halogen draws a chart as an image, so CSS can't reach most of it. The labels of the category axis are the exception. They follow the color, the font and the visibility that you give their hook:
+The labels of the category axis have a hook of their own. They are SVG text, so you set their color with `fill`:
 
 ```css {title="resources/css/halogen/theme.css"}
 [data-halogen-chart-labels] {
-    color: var(--foreground);
+    fill: var(--foreground);
     font-weight: 500;
 }
 ```

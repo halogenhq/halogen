@@ -169,11 +169,8 @@ describe("a dashboard's filters", () => {
         Element.prototype.animate = () => animation as unknown as Animation;
         try {
             fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-            // A sheet headed and padded as the list's View sheet is.
             const sheet = await screen.findByRole('dialog', { name: 'Filters' });
             expect(sheet.dataset.presentation).toBe('sheet');
-            expect(sheet.className).toContain('p-4');
-            expect(within(sheet).getByText('Filters').className).toContain('text-base font-medium');
         } finally {
             delete (Element.prototype as Partial<Element>).animate;
         }

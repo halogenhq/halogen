@@ -1,544 +1,448 @@
-import { CHART_LABELS_HOOK, type Chart as ChartData, type Translator } from '@halogenhq/core';
+import { CHART_LABELS_HOOK, type Chart as ChartData } from '@halogenhq/core';
+import type { ReactElement, ReactNode } from 'react';
 import {
-    ArcElement,
-    BarController,
-    BarElement,
-    BubbleController,
-    CategoryScale,
-    Chart,
-    DoughnutController,
-    Filler,
-    LinearScale,
-    LineController,
-    LineElement,
-    PieController,
-    PointElement,
-    PolarAreaController,
-    RadarController,
-    RadialLinearScale,
-    ScatterController,
-    Tooltip,
-    type ChartConfiguration,
-    type ChartDataset,
-    type ChartOptions,
-    type ChartType,
-    type FontSpec,
-    type Scale,
-    type ScriptableScaleContext,
-    type ScriptableScalePointLabelContext,
-    type TooltipModel,
-    type TooltipPositionerFunction,
-} from 'chart.js';
-import { color, toFont } from 'chart.js/helpers';
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+    Area,
+    AreaChart,
+    Bar,
+    BarChart,
+    BarStack,
+    CartesianGrid,
+    Dot,
+    Line,
+    LineChart,
+    Pie,
+    PieChart,
+    PolarAngleAxis,
+    PolarGrid,
+    Radar,
+    RadarChart,
+    Scatter,
+    ScatterChart,
+    Text,
+    useChartWidth,
+    XAxis,
+    YAxis,
+    ZAxis,
+    type DotItemDotProps,
+    type TooltipContentProps,
+    type BaseTickContentProps,
+} from 'recharts';
+import {
+    ChartContainer,
+    ChartLegend,
+    ChartLegendContent,
+    ChartTooltip,
+    ChartTooltipContent,
+    type ChartConfig,
+} from '@/components/ui/chart';
 import type { ChartFormats } from '@/components/widgets/chart';
 import { useDirection, useTranslator } from '@/lib/i18n';
 
-Chart.register(
-    ArcElement,
-    BarController,
-    BarElement,
-    BubbleController,
-    CategoryScale,
-    DoughnutController,
-    Filler,
-    LinearScale,
-    LineController,
-    LineElement,
-    PieController,
-    PointElement,
-    PolarAreaController,
-    RadarController,
-    RadialLinearScale,
-    ScatterController,
-    Tooltip,
-);
-
-declare module 'chart.js' {
-    interface TooltipPositionerMap {
-        cursor: TooltipPositionerFunction<ChartType>;
-    }
-}
-
-// The tooltip follows the pointer, as the design's does.
-Tooltip.positioners.cursor = (_items, position) => position;
-
-type Text = { color: string; font: Partial<FontSpec> };
-
-// What the drawing reads from the page's styles: the marks' colours from core's tokens, the grid's and the card's, the
-// text's colour and font, and each category label's from its element, which a theme or a screenshot's stylesheet styles
-// through `CHART_LABELS_HOOK`.
-export type Look = { marks: string[]; grid: string; card: string; text: Text; labels: Text[] };
-
-function readLook(canvas: HTMLCanvasElement, marks: string[]): Look {
-    const style = getComputedStyle(canvas);
-    const token = (css: string) => {
-        const name = /^var\((--[\w-]+)\)$/.exec(css)?.[1];
-        return name ? style.getPropertyValue(name).trim() : css;
-    };
-    return {
-        marks: marks.map(token),
-        grid: token('var(--border)'),
-        card: token('var(--card)'),
-        text: textOf(style),
-        labels: [...canvas.querySelectorAll(`[${CHART_LABELS_HOOK}]`)].map((label) => textOf(getComputedStyle(label))),
-    };
-}
-
-function textOf(style: CSSStyleDeclaration): Text {
-    return {
-        color: style.visibility === 'hidden' ? 'transparent' : style.color,
-        font: { family: style.fontFamily, size: Number.parseFloat(style.fontSize), weight: Number(style.fontWeight) },
-    };
-}
-
-// What changes the look: the colour scheme's class on the root, a stylesheet that comes or goes, and a font that
-// finishes loading.
-function watchLook(changed: () => void): () => void {
-    const observer = new MutationObserver(changed);
-    observer.observe(document.documentElement, { attributes: true });
-    observer.observe(document.head, { childList: true });
-    document.fonts.addEventListener('loadingdone', changed);
-    return () => {
-        observer.disconnect();
-        document.fonts.removeEventListener('loadingdone', changed);
-    };
-}
-
-function alpha(value: string, opacity: number): string {
-    const parsed = color(value);
-    return parsed.valid ? (parsed.alpha(opacity).rgbString() ?? value) : value;
-}
-
-type Point = { datasetIndex: number; dataIndex: number };
-
-type ConfigOptions = {
+type Props = {
     data: ChartData;
+    name: string;
+    legend: string;
+    // One series over the groups of a column colours each group's bar.
     groups: boolean;
-    rtl: boolean;
+    marks: string[];
     format: ChartFormats;
+    // The widget says which bucket is still in progress, so that this chunk shares no module with the chart's.
     partial: (row: number) => boolean;
-    look: Look;
-    onTooltip?: (tooltip: TooltipModel<ChartType>) => void;
 };
 
-// Chart.js's configuration of the chart, in the panel's look. The schema's chart is Chart.js's model, so its labels and
-// datasets go over as they are.
-export function chartConfig(options: ConfigOptions): ChartConfiguration {
-    const { data, onTooltip } = options;
-    const base: ChartOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        plugins: {
-            tooltip: { enabled: false, position: 'cursor', external: ({ tooltip }) => onTooltip?.(tooltip) },
-        },
-    };
-    switch (data.type) {
+// The registry's chart of each of the schema's types.
+export function ChartDrawing(props: Props) {
+    switch (props.data.type) {
         case 'pie':
         case 'doughnut':
         case 'polarArea':
-            return sliced(options, base);
+            return <Sliced {...props} />;
         case 'scatter':
         case 'bubble':
-            return points(options, base);
+            return <Points {...props} />;
         case 'radar':
-            return radar(options, base);
+            return <Spokes {...props} />;
         default:
-            return cartesian(options, base);
+            return <Cartesian {...props} />;
     }
 }
 
-// A label's text, which its element styles, or the axis's.
-function labelText(look: Look, index: number): Text {
-    return look.labels[index] ?? look.text;
+// The registry takes the outline off the drawing, which the keyboard reaches.
+function Container({ config, children }: { config: ChartConfig; children: ReactElement }) {
+    return (
+        <ChartContainer
+            config={config}
+            className="aspect-auto size-full rounded-md has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+        >
+            {children}
+        </ChartContainer>
+    );
 }
 
-// The radar's rings and spokes in the grid's colour, without the values along them.
-function radar({ data, format, look }: ConfigOptions, base: ChartOptions): ChartConfiguration {
-    return {
-        type: 'radar',
-        data: {
-            labels: data.labels,
-            datasets: data.datasets.map((dataset, index) => ({
-                label: dataset.label,
-                data: dataset.data ?? [],
-                borderColor: look.marks[index],
-                backgroundColor: alpha(look.marks[index], 0.2),
-                borderWidth: 1,
-                fill: true,
-                pointRadius: 0,
-                pointHoverRadius: 0,
-            })),
-        },
-        options: {
-            ...base,
-            interaction: { mode: 'index', intersect: false },
-            layout: { padding: 5 },
-            scales: {
-                r: {
-                    beginAtZero: true,
-                    grid: { color: look.grid },
-                    angleLines: { color: look.grid },
-                    ticks: { display: false },
-                    pointLabels: {
-                        callback: (_label, index) => format.label(data.labels[index]),
-                        color: ({ index }: ScriptableScalePointLabelContext) => labelText(look, index).color,
-                        font: ({ index }: ScriptableScalePointLabelContext) => labelText(look, index).font,
-                    },
-                },
-            },
-        },
-    };
+// SVG anchors a text by the direction it inherits, and Recharts places its labels for this one.
+const LTR = { direction: 'ltr' } as const;
+// The arrow keys step through a chart's categories. A chart without them is a picture, whose values the table lists.
+const PICTURE = { ...LTR, accessibilityLayer: false, role: 'img' } as const;
+
+// Room for the half of the last label, and of the highest value's, past the drawing.
+const marginOf = (rtl: boolean) => ({ top: 12, [rtl ? 'left' : 'right']: 12 });
+
+type Row = { row: number; fill?: string } & Record<string, number | string | undefined>;
+type Item = TooltipContentProps['payload'][number];
+
+const pointOf = (item: Item) => item.payload as Row;
+const seriesKey = (index: number) => `series${index}`;
+const progressKey = (index: number) => `progress${index}`;
+
+function seriesConfig(data: ChartData): ChartConfig {
+    return Object.fromEntries(
+        data.datasets.flatMap(({ label }, index) => [
+            [seriesKey(index), { label }],
+            [progressKey(index), { label }],
+        ]),
+    );
 }
 
-const curves = { linear: { tension: 0 }, smooth: { cubicInterpolationMode: 'monotone' }, step: { stepped: 'middle' } };
+type TipProps = TooltipContentProps & {
+    title?: (point: Row) => ReactNode;
+    value: (item: Item) => string;
+    nameKey?: string;
+};
 
-// Chart.js's default length of a tick's mark, whose room the axis keeps.
-const TICK_LENGTH = 8;
-const TICK_PADDING = 8;
+// The registry's tooltip, with the values written in the chart's format.
+function Tip({ active, payload, label, title, value, nameKey }: TipProps) {
+    return (
+        <ChartTooltipContent
+            active={active}
+            label={label}
+            nameKey={nameKey}
+            hideLabel={!title}
+            labelFormatter={(_, [item]) => title?.(pointOf(item))}
+            payload={payload.map((item) => ({ ...item, value: value(item) }))}
+        />
+    );
+}
 
-// The axis of horizontal bars takes up to half the chart, which would cut the start of a longer label. The tooltip and
-// the table have it whole.
-export function fittedLabel(this: Pick<Scale, 'ctx' | 'maxWidth'>, label: string, font: Partial<FontSpec>): string {
-    const { ctx } = this;
-    ctx.save();
-    ctx.font = toFont(font).string;
-    const room = this.maxWidth - TICK_LENGTH - 2 * TICK_PADDING;
-    let text = label;
-    for (let end = label.length - 1; end > 0 && ctx.measureText(text).width > room; end--) {
-        text = `${label.slice(0, end).trimEnd()}…`;
-    }
-    ctx.restore();
-    return text;
+// In the order of the declaration, on as many lines as its card's width asks for.
+function Legend({ label, nameKey }: { label: string; nameKey?: string }) {
+    return (
+        <ChartLegend
+            itemSorter={null}
+            content={({ payload }) => (
+                <div role="group" aria-label={label}>
+                    <ChartLegendContent payload={payload} nameKey={nameKey} className="flex-wrap gap-y-1" />
+                </div>
+            )}
+        />
+    );
+}
+
+// Recharts 3.8 names a label's group otherwise than the registry's selector, which would colour it.
+const TICK = { fill: 'var(--muted-foreground)' };
+const LABEL = { [CHART_LABELS_HOOK]: '' };
+
+// A category's label. One beside horizontal bars takes up to half the chart, and the tooltip and the table have it whole.
+function CategoryLabel({ text, fitted = false, ...props }: BaseTickContentProps & { text: string; fitted?: boolean }) {
+    const width = useChartWidth();
+    return (
+        <Text
+            {...props}
+            {...LABEL}
+            {...TICK}
+            width={fitted && width ? width / 2 : undefined}
+            maxLines={1}
+            breakAll={fitted}
+        >
+            {text}
+        </Text>
+    );
 }
 
 // Lines, areas and bars over the chart's labels. The value axis sits at the inline start, so a right-to-left page draws
 // its first label on the right. The bucket still in progress has a figure that isn't final: its bar is paler, and the
 // line that leads to it dashed, to a hollow dot, over no fill.
-function cartesian(
-    { data, groups, rtl, format, partial, look }: ConfigOptions,
-    base: ChartOptions,
-): ChartConfiguration {
-    const horizontal = data.type === 'bar' && Boolean(data.horizontal);
-    const stacked = Boolean(data.stacked) && data.datasets.length > 1;
-    const datasets = data.datasets.map((dataset, index): ChartDataset => {
-        const mark = look.marks[index];
-        if (data.type === 'bar') {
-            const fills = data.labels.map((_, row) => alpha(groups ? look.marks[row] : mark, partial(row) ? 0.45 : 1));
-            return {
-                type: 'bar',
-                label: dataset.label,
-                data: dataset.data ?? [],
-                backgroundColor: fills,
-                hoverBackgroundColor: fills,
-                borderRadius: 4,
-                // In a stack only its two ends are rounded, so that the joins between the series stay square.
-                borderSkipped: 'middle',
-            };
-        }
-        const area = data.type === 'area';
-        return {
-            type: 'line',
-            label: dataset.label,
-            data: dataset.data ?? [],
-            borderColor: mark,
-            backgroundColor: area ? alpha(mark, 0.2) : mark,
-            borderWidth: area ? 1 : 2,
-            fill: area ? (stacked ? 'stack' : 'origin') : false,
-            pointRadius: data.labels.map((_, row) => (partial(row) ? 4 : 0)),
-            pointBackgroundColor: look.card,
-            pointBorderColor: mark,
-            pointBorderWidth: 2,
-            pointHoverRadius: 4,
-            pointHoverBackgroundColor: mark,
-            pointHoverBorderWidth: 0,
-            segment: {
-                borderDash: ({ p1DataIndex }) => (partial(p1DataIndex) ? [4, 4] : undefined),
-                ...(area && {
-                    backgroundColor: ({ p1DataIndex }) => (partial(p1DataIndex) ? 'transparent' : undefined),
-                }),
-            },
-            ...curves[data.curve ?? 'linear'],
-        } as ChartDataset;
-    });
-    const category = {
-        type: 'category' as const,
-        reverse: rtl && !horizontal,
-        position: horizontal ? (rtl ? ('right' as const) : ('left' as const)) : ('bottom' as const),
-        stacked,
-        grid: { display: false },
-        border: { display: false },
-        ticks: {
-            // Labels under each other need less room between them than labels in a row.
-            autoSkipPadding: horizontal ? 2 : 24,
-            maxRotation: 0,
-            padding: TICK_PADDING,
-            callback(this: Scale, value: number | string) {
-                const label = format.label(data.labels[Number(value)]);
-                return horizontal ? fittedLabel.call(this, label, labelText(look, Number(value)).font) : label;
-            },
-            color: ({ tick }: ScriptableScaleContext) => labelText(look, tick.value).color,
-            font: ({ tick }: ScriptableScaleContext) => labelText(look, tick.value).font,
-        },
-    };
-    const values = {
-        type: 'linear' as const,
-        beginAtZero: true,
-        reverse: rtl && horizontal,
-        position: horizontal ? ('bottom' as const) : rtl ? ('right' as const) : ('left' as const),
-        stacked,
-        grid: { color: alpha(look.grid, 0.5), drawTicks: false },
-        border: { display: false },
-        ticks: {
-            precision: 0,
-            maxTicksLimit: 5,
-            padding: 8,
-            color: look.text.color,
-            font: look.text.font,
-            callback: (value: number | string) => format.value(value),
-        },
-    };
-    return {
-        type: data.type === 'bar' ? 'bar' : 'line',
-        data: { labels: data.labels, datasets },
-        options: {
-            ...base,
-            indexAxis: horizontal ? 'y' : 'x',
-            interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
-            layout: { padding: { top: 5, bottom: 5, left: rtl ? 8 : 0, right: rtl ? 0 : 8 } },
-            scales: horizontal ? { x: values, y: category } : { x: category, y: values },
-        },
-    };
-}
-
-// A pie, a doughnut and a polar area draw their first dataset, a slice for each label, out to 80% of their radius. A
-// polar area's slices are as wide as each other and as long as their value.
-function sliced({ data, look }: ConfigOptions, base: ChartOptions): ChartConfiguration {
-    const dataset = data.datasets[0];
-    const values = dataset?.data ?? [];
-    const largest = Math.max(...values, 0);
-    return {
-        type: data.type === 'polarArea' ? 'polarArea' : data.type === 'doughnut' ? 'doughnut' : 'pie',
-        data: {
-            labels: data.labels,
-            datasets: [
-                {
-                    label: dataset?.label,
-                    data: values,
-                    backgroundColor: look.marks,
-                    hoverBackgroundColor: look.marks,
-                    borderWidth: 0,
-                },
-            ],
-        },
-        options: {
-            ...base,
-            interaction: { mode: 'nearest', intersect: true },
-            layout: { padding: 5 },
-            ...(data.type === 'polarArea'
-                ? { scales: { r: { display: false, beginAtZero: true, max: largest ? largest / 0.8 : undefined } } }
-                : // The doughnut's hole is 55% of the largest radius.
-                  { radius: '80%', cutout: data.type === 'doughnut' ? '68.75%' : 0 }),
-        } as ChartOptions,
-    };
-}
-
-// A scatter's and a bubble's points, a bubble's as large as its size: their areas run from 40 to 640 square pixels, from
-// no size to the largest. The room above the highest tick shows a point on it whole, more for a bubble.
-function points({ data, rtl, format, look }: ConfigOptions, base: ChartOptions): ChartConfiguration {
-    const bubble = data.type === 'bubble';
-    const largest = Math.max(
-        ...data.datasets.flatMap((dataset) => (dataset.points ?? []).map((point) => point.r ?? 0)),
-        0,
-    );
-    const radius = (size: number) => Math.sqrt((40 + (largest ? size / largest : 0) * 600) / Math.PI);
-    const grid = { color: alpha(look.grid, 0.5), drawTicks: false };
-    const ticks = { maxTicksLimit: 5, padding: 8, color: look.text.color, font: look.text.font };
-    return {
-        type: bubble ? 'bubble' : 'scatter',
-        data: {
-            datasets: data.datasets.map((dataset, index) => ({
-                label: dataset.label,
-                data: (dataset.points ?? []).map((point) =>
-                    bubble ? { x: point.x, y: point.y, r: radius(point.r ?? 0) } : { x: point.x, y: point.y },
-                ),
-                backgroundColor: look.marks[index],
-                hoverBackgroundColor: look.marks[index],
-                borderWidth: 0,
-                hoverRadius: 0,
-                pointRadius: 4.5,
-                pointHoverRadius: 4.5,
-                clip: false,
-            })),
-        },
-        options: {
-            ...base,
-            interaction: { mode: 'nearest', intersect: true },
-            layout: { padding: { top: bubble ? 16 : 8, bottom: 5, left: rtl ? 8 : 0, right: rtl ? 0 : 8 } },
-            scales: {
-                x: {
-                    type: 'linear',
-                    beginAtZero: true,
-                    reverse: rtl,
-                    grid,
-                    border: { display: false },
-                    ticks: { ...ticks, callback: (value) => format.number(value) },
-                },
-                y: {
-                    type: 'linear',
-                    beginAtZero: true,
-                    position: rtl ? 'right' : 'left',
-                    grid,
-                    border: { display: false },
-                    ticks: { ...ticks, callback: (value) => format.value(value) },
-                },
-            },
-        },
-    } as ChartConfiguration;
-}
-
-type Row = { color: string; name: string; value: string };
-
-// What the tooltip shows of the points under the pointer, in the chart's formats: a slice's label and value, a point's
-// coordinates under its dataset, or a label's values in each series.
-export function tooltipContent(
-    data: ChartData,
-    points: Point[],
-    {
-        groups,
-        marks,
-        format,
-        partial,
-        t,
-    }: { groups: boolean; marks: string[]; format: ChartFormats; partial: (row: number) => boolean; t: Translator },
-): { title?: string; rows: Row[] } {
-    const [first] = points;
-    if (!first) return { rows: [] };
-    if (data.type === 'pie' || data.type === 'doughnut' || data.type === 'polarArea') {
-        return {
-            rows: points.map(({ datasetIndex, dataIndex }) => ({
-                color: marks[dataIndex],
-                name: format.longLabel(data.labels[dataIndex]),
-                value: format.value(data.datasets[datasetIndex]?.data?.[dataIndex]),
-            })),
-        };
-    }
-    if (data.type === 'scatter' || data.type === 'bubble') {
-        const dataset = data.datasets[first.datasetIndex];
-        const point = dataset?.points?.[first.dataIndex];
-        const color = marks[first.datasetIndex];
-        return {
-            title: dataset?.label,
-            rows: [
-                { color, name: t('widgets.chart.x'), value: format.number(point?.x) },
-                { color, name: t('widgets.chart.y'), value: format.value(point?.y) },
-                ...(data.type === 'bubble'
-                    ? [{ color, name: t('widgets.chart.size'), value: format.number(point?.r) }]
-                    : []),
-            ],
-        };
-    }
-    const label = format.longLabel(data.labels[first.dataIndex]);
-    return {
-        title: partial(first.dataIndex) ? t('widgets.chart.partial', { label }) : label,
-        rows: points.map(({ datasetIndex, dataIndex }) => ({
-            color: groups ? marks[dataIndex] : marks[datasetIndex],
-            name: data.datasets[datasetIndex]?.label ?? '',
-            value: format.value(data.datasets[datasetIndex]?.data?.[dataIndex]),
-        })),
-    };
-}
-
-type Tip = { x: number; y: number; points: Point[] };
-
-type Props = {
-    canvas: RefObject<HTMLCanvasElement | null>;
-    data: ChartData;
-    groups: boolean;
-    // The CSS colours of the marks, which the canvas resolves and the tooltip shows as they are.
-    marks: string[];
-    format: ChartFormats;
-    // The widget says which bucket is still in progress, so that Chart.js's chunk shares no module with the chart's.
-    partial: (row: number) => boolean;
-};
-
-// Draws the chart on its widget's canvas, again when the look changes, and shows the tooltip beside the pointer.
-export function ChartDrawing({ canvas, data, groups, marks, format, partial }: Props) {
+function Cartesian({ data, name, legend, groups, marks, format, partial }: Props) {
     const t = useTranslator();
     const rtl = useDirection() === 'rtl';
-    const [tip, setTip] = useState<Tip | null>(null);
-    useEffect(() => {
-        const element = canvas.current;
-        // A browser that gives no 2D context, as jsdom, draws nothing, and the table still holds the values.
-        if (!element?.getContext('2d')) return;
-        let chart: Chart | undefined;
-        let drawn = '';
-        const draw = () => {
-            const look = readLook(element, marks);
-            const key = JSON.stringify(look);
-            if (key === drawn) return;
-            drawn = key;
-            chart?.destroy();
-            setTip(null);
-            const onTooltip = (tooltip: TooltipModel<ChartType>) =>
-                setTip(
-                    tooltip.opacity === 0
-                        ? null
-                        : {
-                              x: tooltip.caretX,
-                              y: tooltip.caretY,
-                              points: tooltip.dataPoints.map(({ datasetIndex, dataIndex }) => ({
-                                  datasetIndex,
-                                  dataIndex,
-                              })),
-                          },
-                );
-            chart = new Chart(element, chartConfig({ data, groups, rtl, format, partial, look, onTooltip }));
-        };
-        draw();
-        const stop = watchLook(draw);
-        return () => {
-            stop();
-            chart?.destroy();
-        };
-    }, [canvas, data, groups, marks, rtl, format, partial]);
-    if (!tip) return null;
-    return <ChartTooltip tip={tip} {...tooltipContent(data, tip.points, { groups, marks, format, partial, t })} />;
+    const bars = data.type === 'bar';
+    const horizontal = bars && Boolean(data.horizontal);
+    const stacked = Boolean(data.stacked) && data.datasets.length > 1;
+    const last = data.labels.length - 1;
+    // A line changes its stroke only between series, so its last stretch is a series of its own.
+    const splits = !bars && partial(last);
+    const rows = data.labels.map((_, row) => {
+        const values: Row = { row };
+        if (groups) values.fill = marks[row];
+        if (bars && partial(row)) values.fillOpacity = 0.45;
+        for (const [index, dataset] of data.datasets.entries()) {
+            if (!splits || row < last) values[seriesKey(index)] = dataset.data?.[row];
+            if (splits && row >= last - 1) values[progressKey(index)] = dataset.data?.[row];
+        }
+        return values;
+    });
+    const title = ({ row }: Row) => {
+        const label = format.longLabel(data.labels[row]);
+        return partial(row) ? t('widgets.chart.partial', { label }) : label;
+    };
+    const quiet = { tickLine: false, axisLine: false, tickMargin: 8, tick: TICK };
+    const category = {
+        ...quiet,
+        type: 'category',
+        dataKey: 'row',
+        tickFormatter: (row: number) => format.label(data.labels[row]),
+        tick: (props: BaseTickContentProps) => (
+            <CategoryLabel {...props} text={format.label(data.labels[props.payload.value])} fitted={horizontal} />
+        ),
+    } as const;
+    const totals = rows.map((_, row) => {
+        const all = data.datasets.map((dataset) => dataset.data?.[row] ?? 0);
+        return stacked ? all.reduce((sum, value) => sum + value, 0) : Math.max(...all);
+    });
+    const values = {
+        ...quiet,
+        type: 'number',
+        tickFormatter: format.value,
+        allowDecimals: false,
+        // Recharts fills its five ticks with whole numbers above the highest of a small count.
+        tickCount: Math.min(5, Math.max(2, Math.ceil(Math.max(...totals)) + 1)),
+    } as const;
+    const side = rtl ? 'right' : 'left';
+    const frame = (
+        <>
+            <CartesianGrid vertical={horizontal} horizontal={!horizontal} />
+            {horizontal ? (
+                <>
+                    <XAxis {...values} reversed={rtl} />
+                    <YAxis {...category} orientation={side} width="auto" minTickGap={2} />
+                </>
+            ) : (
+                <>
+                    <XAxis {...category} reversed={rtl} minTickGap={24} />
+                    <YAxis {...values} orientation={side} width="auto" />
+                </>
+            )}
+            <ChartTooltip
+                isAnimationActive={false}
+                content={({ payload, ...props }: TooltipContentProps) => (
+                    <Tip
+                        {...props}
+                        // Both parts of a line hold the point where they meet.
+                        payload={payload.filter(
+                            (item) => !String(item.dataKey).startsWith('progress') || pointOf(item).row === last,
+                        )}
+                        title={title}
+                        value={(item) => format.value(item.value)}
+                    />
+                )}
+            />
+            {data.datasets.length > 1 && <Legend label={legend} />}
+        </>
+    );
+    const chart = { ...LTR, data: rows, 'aria-label': name, margin: marginOf(rtl) };
+    if (bars) {
+        const drawn = data.datasets.map((_, index) => (
+            <Bar
+                key={index}
+                dataKey={seriesKey(index)}
+                fill={marks[index]}
+                radius={stacked ? 0 : 4}
+                isAnimationActive={false}
+            />
+        ));
+        return (
+            <Container config={seriesConfig(data)}>
+                <BarChart {...chart} layout={horizontal ? 'vertical' : 'horizontal'} stackOffset="sign">
+                    {frame}
+                    {stacked ? <BarStack radius={4}>{drawn}</BarStack> : drawn}
+                </BarChart>
+            </Container>
+        );
+    }
+    const curve = ({ linear: 'linear', smooth: 'monotone', step: 'step' } as const)[data.curve ?? 'linear'];
+    const parts = data.datasets.flatMap((_, index) => {
+        const shared = { type: curve, stroke: marks[index], fill: marks[index], isAnimationActive: false } as const;
+        const whole = { ...shared, dataKey: seriesKey(index), dot: rows.length === 1 };
+        const progress = {
+            ...shared,
+            dataKey: progressKey(index),
+            strokeDasharray: '4 4',
+            legendType: 'none',
+            dot: ({ cx, cy, index: at, key }: DotItemDotProps) =>
+                at === last && (
+                    <Dot key={key} cx={cx} cy={cy} r={4} fill="var(--card)" stroke={marks[index]} strokeWidth={2} />
+                ),
+        } as const;
+        return { whole, progress };
+    });
+    if (data.type === 'area') {
+        return (
+            <Container config={seriesConfig(data)}>
+                <AreaChart {...chart}>
+                    {frame}
+                    {parts.map(({ whole }) => (
+                        <Area
+                            key={whole.dataKey}
+                            {...whole}
+                            fillOpacity={0.4}
+                            stackId={stacked ? 'whole' : undefined}
+                        />
+                    ))}
+                    {splits &&
+                        parts.map(({ progress }) => (
+                            <Area
+                                key={progress.dataKey}
+                                {...progress}
+                                fillOpacity={0}
+                                stackId={stacked ? 'progress' : undefined}
+                            />
+                        ))}
+                </AreaChart>
+            </Container>
+        );
+    }
+    return (
+        <Container config={seriesConfig(data)}>
+            <LineChart {...chart}>
+                {frame}
+                {parts.map(({ whole }) => (
+                    <Line key={whole.dataKey} {...whole} strokeWidth={2} />
+                ))}
+                {splits && parts.map(({ progress }) => <Line key={progress.dataKey} {...progress} strokeWidth={2} />)}
+            </LineChart>
+        </Container>
+    );
 }
 
-// Away from the pointer by this much, and on its other side where the box has no room.
-const OFFSET = 10;
-
-function ChartTooltip({ tip, title, rows }: { tip: Tip; title?: string; rows: Row[] }) {
-    const ref = useRef<HTMLDivElement>(null);
-    useLayoutEffect(() => {
-        const element = ref.current;
-        const box = element?.offsetParent;
-        if (!element || !box) return;
-        const place = (at: number, size: number, room: number) =>
-            at + OFFSET + size > room ? Math.max(at - OFFSET - size, 0) : at + OFFSET;
-        element.style.left = `${place(tip.x, element.offsetWidth, box.clientWidth)}px`;
-        element.style.top = `${place(tip.y, element.offsetHeight, box.clientHeight)}px`;
-    });
+// The radar's rings and spokes, without the values along them.
+function Spokes({ data, name, legend, marks, format }: Props) {
+    const rows = data.labels.map((_, row): Row => ({
+        row,
+        ...Object.fromEntries(data.datasets.map((dataset, index) => [seriesKey(index), dataset.data?.[row]])),
+    }));
     return (
-        <div
-            ref={ref}
-            aria-hidden
-            className="pointer-events-none absolute top-0 left-0 z-10 grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl"
-        >
-            {title && <div className="font-medium">{title}</div>}
-            <div className="grid gap-1.5">
-                {rows.map((row, index) => (
-                    <div key={index} className="flex w-full flex-wrap items-center gap-2">
-                        <div className="size-2.5 shrink-0 rounded-xs" style={{ backgroundColor: row.color }} />
-                        <div className="flex flex-1 items-center justify-between gap-2 leading-none">
-                            <span className="text-muted-foreground">{row.name}</span>
-                            <span className="font-mono font-medium text-foreground tabular-nums">{row.value}</span>
-                        </div>
-                    </div>
+        <Container config={seriesConfig(data)}>
+            <RadarChart {...LTR} data={rows} aria-label={name}>
+                <PolarGrid />
+                <PolarAngleAxis
+                    dataKey="row"
+                    tick={(props: BaseTickContentProps) => (
+                        <CategoryLabel {...props} text={format.label(data.labels[props.payload.value])} />
+                    )}
+                />
+                <ChartTooltip
+                    isAnimationActive={false}
+                    content={(props: TooltipContentProps) => (
+                        <Tip
+                            {...props}
+                            title={({ row }) => format.longLabel(data.labels[row])}
+                            value={(item) => format.value(item.value)}
+                        />
+                    )}
+                />
+                {data.datasets.map((_, index) => (
+                    <Radar
+                        key={index}
+                        dataKey={seriesKey(index)}
+                        stroke={marks[index]}
+                        fill={marks[index]}
+                        fillOpacity={0.2}
+                        isAnimationActive={false}
+                    />
                 ))}
-            </div>
-        </div>
+                {data.datasets.length > 1 && <Legend label={legend} />}
+            </RadarChart>
+        </Container>
+    );
+}
+
+// A pie, a doughnut and a polar area draw their first dataset, a slice for each label. A polar area's slices are as wide
+// as each other and as long as their value.
+function Sliced({ data, name, legend, marks, format }: Props) {
+    const values = data.labels.map((_, row) => data.datasets[0]?.data?.[row] ?? 0);
+    const largest = Math.max(...values, 0) || 1;
+    const polar = data.type === 'polarArea';
+    const slices = values.map((value, row) => ({
+        slice: `slice${row}`,
+        row,
+        value: polar ? 1 : value,
+        fill: marks[row],
+    }));
+    const config = Object.fromEntries(
+        slices.map(({ slice, row }) => [slice, { label: format.longLabel(data.labels[row]) }]),
+    );
+    return (
+        <Container config={config}>
+            <PieChart {...PICTURE} aria-label={name}>
+                <ChartTooltip
+                    isAnimationActive={false}
+                    content={(props: TooltipContentProps) => (
+                        <Tip {...props} nameKey="slice" value={(item) => format.value(values[pointOf(item).row])} />
+                    )}
+                />
+                <Pie
+                    data={slices}
+                    dataKey="value"
+                    nameKey="slice"
+                    innerRadius={data.type === 'doughnut' ? '55%' : 0}
+                    startAngle={90}
+                    endAngle={-270}
+                    outerRadius={polar ? ({ row }: Row) => `${(values[row] / largest) * 80}%` : '80%'}
+                    isAnimationActive={false}
+                />
+                <Legend label={legend} nameKey="slice" />
+            </PieChart>
+        </Container>
+    );
+}
+
+// A scatter's and a bubble's points, a bubble's area as large as its size.
+function Points({ data, name, legend, marks, format }: Props) {
+    const t = useTranslator();
+    const rtl = useDirection() === 'rtl';
+    const bubble = data.type === 'bubble';
+    const axis = { type: 'number', tickLine: false, axisLine: false, tickMargin: 8, tick: TICK } as const;
+    const config = {
+        ...seriesConfig(data),
+        x: { label: t('widgets.chart.x') },
+        y: { label: t('widgets.chart.y') },
+        r: { label: t('widgets.chart.size') },
+    };
+    return (
+        <Container config={config}>
+            <ScatterChart {...PICTURE} aria-label={name} margin={marginOf(rtl)}>
+                <CartesianGrid />
+                <XAxis {...axis} dataKey="x" reversed={rtl} tickFormatter={format.number} />
+                <YAxis
+                    {...axis}
+                    dataKey="y"
+                    orientation={rtl ? 'right' : 'left'}
+                    width="auto"
+                    tickFormatter={format.value}
+                />
+                {bubble && <ZAxis dataKey="r" domain={[0, 'dataMax']} range={[40, 640]} />}
+                <ChartTooltip
+                    isAnimationActive={false}
+                    content={(props: TooltipContentProps) => (
+                        <Tip
+                            {...props}
+                            title={({ row }) => data.datasets[row]?.label}
+                            value={({ dataKey, value }) =>
+                                dataKey === 'y' ? format.value(value) : format.number(value)
+                            }
+                        />
+                    )}
+                />
+                {data.datasets.map((dataset, index) => (
+                    <Scatter
+                        key={index}
+                        name={seriesKey(index)}
+                        data={(dataset.points ?? []).map((point) => ({ ...point, row: index, fill: marks[index] }))}
+                        fill={marks[index]}
+                        isAnimationActive={false}
+                    />
+                ))}
+                {data.datasets.length > 1 && <Legend label={legend} nameKey="value" />}
+            </ScatterChart>
+        </Container>
     );
 }

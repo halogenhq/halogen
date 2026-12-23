@@ -81,7 +81,6 @@
         "@tiptap/y-tiptap": "^3.3.2",
         "@ui-sdk/core": "0.1.0-beta.25",
         "@ui-sdk/react": "0.1.0-beta.25",
-        "chart.js": "^4.6.3",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.2",
         "codemirror": "^6.0.2",

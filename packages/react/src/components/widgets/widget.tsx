@@ -17,6 +17,8 @@ import { Suspense } from '@/components/suspense';
 import { GridLayout } from '@/components/fields/grid';
 import { HostComponent } from '@/components/host-component';
 import { Button } from '@/components/patterns/button';
+import { SectionBody, SectionCard } from '@/components/patterns/section';
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { WhenShown } from '@/components/when-shown';
 import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
@@ -148,14 +150,13 @@ const showsTable = ({ component }: Widget) => component === 'TableWidget' || com
 function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSize }) {
     const [open, setOpen] = useState(true);
     const prop = widgetProp(widget.name);
-    // A stats overview is a row of cards of its own, without one around them, and a table is framed as a table,
-    // whose own heading is the widget's.
+    // A stats overview is a row of cards of its own, without one around them, and a table's own heading is the widget's.
     const framed = widget.component !== 'StatsOverviewWidget' && !showsTable(widget);
     const content = (
         <Deferred
             data={prop}
             fallback={<Loading widget={widget} chartSize={chartSize} />}
-            rescue={<Failed prop={prop} />}
+            rescue={<Failed prop={prop} heading={showsTable(widget) ? widget.heading : null} />}
         >
             <Content widget={widget} prop={prop} chartSize={chartSize} />
         </Deferred>
@@ -182,12 +183,16 @@ function WidgetCard({ widget, chartSize }: { widget: Widget; chartSize: ChartSiz
                 {widget.heading && !showsTable(widget) && (
                     <div>
                         <h2 className="text-base font-medium">{widget.heading}</h2>
-                        {widget.description && (
-                            <p className="mt-0.5 text-sm text-muted-foreground">{widget.description}</p>
-                        )}
+                        {widget.description && <p className="text-sm text-muted-foreground">{widget.description}</p>}
                     </div>
                 )}
-                {body}
+                {showsTable(widget) ? (
+                    <SectionCard>
+                        <SectionBody>{body}</SectionBody>
+                    </SectionCard>
+                ) : (
+                    body
+                )}
             </section>
         );
     }
@@ -257,7 +262,7 @@ function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?
         return (
             <div role="status" aria-label={label} className="flex flex-col gap-3">
                 <Skeleton style={{ blockSize: `${CHART_HEIGHT[chartSize]}px` }} />
-                <Skeleton className="h-5 w-24" />
+                <Skeleton className="h-7 w-32" />
             </div>
         );
     }
@@ -276,20 +281,30 @@ function Loading({ widget, chartSize = 'regular' }: { widget: Widget; chartSize?
     }
     return (
         <div role="status" aria-label={label} className="flex flex-col gap-2">
-            <Skeleton className="h-6 w-1/3" />
+            {showsTable(widget) && widget.heading ? (
+                <h2 className="text-base font-medium">{widget.heading}</h2>
+            ) : (
+                <Skeleton className="h-6 w-1/3" />
+            )}
             <Skeleton className="h-48" />
         </div>
     );
 }
 
-function Failed({ prop }: { prop: string }) {
+// A table's card has no heading but the table's own, which didn't come.
+function Failed({ prop, heading }: { prop: string; heading?: string | null }) {
     const t = useTranslator();
     return (
-        <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-            {t('widgets.failed')}
-            <Button variant="outline" size="sm" onClick={() => router.reload({ only: [prop] })}>
-                {t('widgets.retry')}
-            </Button>
+        <div className="flex flex-col gap-4">
+            {heading && <h2 className="text-base font-medium">{heading}</h2>}
+            <Alert>
+                <AlertDescription>{t('widgets.failed')}</AlertDescription>
+                <AlertAction>
+                    <Button variant="outline" size="xs" onClick={() => router.reload({ only: [prop] })}>
+                        {t('widgets.retry')}
+                    </Button>
+                </AlertAction>
+            </Alert>
         </div>
     );
 }

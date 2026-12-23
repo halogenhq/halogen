@@ -15,11 +15,19 @@ import { progressBar } from '@halogenhq/core/progress';
 import { Link } from '@inertiajs/react';
 import { ChartNoAxesColumnIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { quietSurface } from '@/components/fields/control-state';
 import { GridLayout } from '@/components/fields/grid';
 import { Icon } from '@/components/icon';
 import { EmptyState } from '@/components/patterns/empty-state';
-import { Card, CardContent } from '@/components/ui/card';
+import {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { ProgressBar } from '@/components/patterns/progress-bar';
 import { Sparkline } from '@/components/patterns/sparkline';
 import { Button } from '@/components/patterns/button';
@@ -46,13 +54,15 @@ export function StatsOverviewWidget({ data, name, prop }: { data: StatsOverview;
         data.stats.map(() => ({})),
         1,
     );
+    // The labels of a row are as high as one with a picker beside it, so that the figures under them line up.
+    const picks = !!reload && data.stats.some((stat) => stat.ranges && stat.range);
     return (
         <GridLayout columns={columns} className="gap-4">
             {data.stats.map((stat, index) => {
                 const span = gridItem(columns, { columnSpan: spans[index] }, 1);
                 return (
                     <div key={index} className={cn('min-w-0', span.className)} style={span.style as CSSProperties}>
-                        <StatCard stat={stat} reload={reload} />
+                        <StatCard stat={stat} reload={reload} besidePicker={picks} />
                     </div>
                 );
             })}
@@ -60,11 +70,10 @@ export function StatsOverviewWidget({ data, name, prop }: { data: StatsOverview;
     );
 }
 
-// Every tile has the same rows, whatever it shows: the label, with the range picker at its end, the value with its
-// sparkline at the row's end, the bar toward its target, then the comparison and the description, so that a row of
-// tiles lines up. A tile that links and picks a range stretches its label's link over itself, under the picker, since
-// a link holds no control.
-function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
+// Every tile has the same rows, whatever it shows, so that a row of tiles lines up: the label with the range picker at
+// its end, the value with its sparkline, the bar toward its target, then the comparison and the description in the
+// footer. A tile that links stretches its label's link over itself, under the picker, since a link holds no control.
+function StatCard({ stat, reload, besidePicker }: { stat: Stat; reload?: WidgetReload; besidePicker: boolean }) {
     const t = useTranslator();
     const locale = useFormattingLocale();
     const timeZone = useTimeZone();
@@ -89,7 +98,7 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
     const change = stat.comparison ? comparisonChange(stat.comparison, { locale }) : null;
     const lineColor = stat.chartColor ?? (change ? (TREND_COLORS[change.direction] ?? 'gray') : stat.color);
     const picker = reload && stat.ranges && stat.range && (
-        <Suspense fallback={<span className="-my-1 ms-auto h-7 w-28" />}>
+        <Suspense fallback={<Skeleton className="h-7 w-32" />}>
             <WidgetSelect
                 label={t('widgets.stats.range', { label: stat.label })}
                 reload={reload}
@@ -99,33 +108,31 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                     const message = statRangeMessage(range);
                     return { value: range, label: message ? t(message.key, message.replacements) : range };
                 })}
-                className={cn(
-                    'relative z-1 ms-auto text-foreground pointer-fine:-my-1 pointer-fine:-me-2',
-                    quietSurface,
-                )}
             />
         </Suspense>
     );
-    const content = (
-        <CardContent className="flex flex-col gap-1">
-            <dl className="flex flex-col gap-1">
-                <dt className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                    {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
-                    {stat.url && picker ? (
-                        <Link href={stat.url} className="outline-none after:absolute after:inset-0">
+    return (
+        <Card data-halogen-card="" data-halogen-stat="" className={cn('h-full', stat.url && 'relative')}>
+            <CardHeader>
+                <CardDescription role="term" className={cn('flex items-center gap-1.5', besidePicker && 'min-h-7')}>
+                    {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4 shrink-0" />}
+                    {stat.url ? (
+                        <Link
+                            href={stat.url}
+                            className="underline-offset-4 outline-none after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+                        >
                             {stat.label}
                         </Link>
                     ) : (
                         stat.label
                     )}
-                    {picker}
-                </dt>
+                </CardDescription>
                 {/* The sparkline takes the room the figure leaves, and moves under a long figure in a narrow tile. */}
-                <dd className="mt-1 flex flex-wrap items-end justify-between gap-x-3">
+                <CardTitle role="definition" className="col-span-full flex flex-wrap items-end justify-between gap-x-3">
                     <span className="text-2xl font-semibold tabular-nums">
                         {value ?? '—'}
                         {max && (
-                            <span className="ps-1.5 text-sm font-normal tracking-normal text-muted-foreground">
+                            <span className="ps-1.5 text-sm font-normal text-muted-foreground">
                                 {t('widgets.stats.target', { target: max })}
                             </span>
                         )}
@@ -134,62 +141,44 @@ function StatCard({ stat, reload }: { stat: Stat; reload?: WidgetReload }) {
                         <Sparkline
                             points={stat.chart}
                             color={chartColor(lineColor, 0)}
-                            className="mb-1 max-w-48 min-w-24 flex-1"
+                            className="max-w-48 min-w-24 flex-1"
                         />
                     )}
-                </dd>
-                {bar && (
-                    <dd className="py-1">
-                        <ProgressBar
-                            value={bar.value}
-                            max={bar.max}
-                            color={bar.color}
-                            label={stat.label}
-                            valueText={t('values.progress', { value: String(value), max: String(max) })}
-                        />
-                    </dd>
-                )}
-                {stat.comparison && <Comparison comparison={stat.comparison} range={stat.range} />}
-            </dl>
-            {description && (
-                <p
-                    className={cn(
-                        'flex items-center gap-1 text-sm',
-                        descriptionColor ? colorClass(descriptionColor, 'text') : 'text-muted-foreground',
-                    )}
-                >
-                    {stat.descriptionIcon && <Icon name={stat.descriptionIcon} aria-hidden className="size-4" />}
-                    {description}
-                </p>
+                </CardTitle>
+                {picker && <CardAction className={cn('row-span-1', stat.url && 'relative z-1')}>{picker}</CardAction>}
+            </CardHeader>
+            {bar && (
+                <CardContent>
+                    <ProgressBar
+                        value={bar.value}
+                        max={bar.max}
+                        color={bar.color}
+                        label={stat.label}
+                        valueText={t('values.progress', { value: String(value), max: String(max) })}
+                    />
+                </CardContent>
             )}
-        </CardContent>
-    );
-    if (!stat.url || picker)
-        return (
-            <Card
-                {...STAT_CARD}
-                className={cn(
-                    'h-full',
-                    stat.url &&
-                        'relative transition-colors has-[a:hover]:bg-muted/50 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring',
-                )}
-            >
-                {content}
-            </Card>
-        );
-    return (
-        <Link
-            href={stat.url}
-            className="group/stat block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-            <Card {...STAT_CARD} className="h-full transition-colors group-hover/stat:bg-muted/50">
-                {content}
-            </Card>
-        </Link>
+            {(change || description) && (
+                <CardFooter className="mt-auto flex-col items-start gap-1">
+                    {stat.comparison && <Comparison comparison={stat.comparison} range={stat.range} />}
+                    {description && (
+                        <p
+                            className={cn(
+                                'flex items-center gap-1',
+                                descriptionColor ? colorClass(descriptionColor, 'text') : 'text-muted-foreground',
+                            )}
+                        >
+                            {stat.descriptionIcon && (
+                                <Icon name={stat.descriptionIcon} aria-hidden className="size-4 shrink-0" />
+                            )}
+                            {description}
+                        </p>
+                    )}
+                </CardFooter>
+            )}
+        </Card>
     );
 }
-
-const STAT_CARD = { 'data-halogen-card': '', 'data-halogen-stat': '' };
 
 const TREND_COLORS = { up: 'success', down: 'danger', flat: null } as const;
 
@@ -202,12 +191,10 @@ function Comparison({ comparison, range }: { comparison: StatComparison; range?:
     const tone = TREND_COLORS[change.direction];
     const TrendIcon = icon[change.direction];
     return (
-        <dd
-            className={cn('flex items-center gap-1 text-sm', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}
-        >
-            {TrendIcon && <TrendIcon aria-hidden className="size-4" />}
+        <p className={cn('flex items-center gap-1', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}>
+            {TrendIcon && <TrendIcon aria-hidden className="size-4 shrink-0" />}
             {t(message.key, { ...message.replacements, change: change.text })}
-        </dd>
+        </p>
     );
 }
 

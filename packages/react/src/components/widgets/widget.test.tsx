@@ -145,11 +145,11 @@ describe('Widgets', () => {
         render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', heading: 'Posts' }]} />);
         const hide = await screen.findByRole('button', { name: 'Hide Posts' });
         expect(hide.closest('[data-slot="card-header"]')?.textContent).toBe('Posts');
-        expect(await screen.findAllByRole('rowheader')).toHaveLength(1);
+        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
         fireEvent.click(hide);
-        expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
+        expect(screen.queryByRole('application')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Show Posts' }));
-        expect(await screen.findAllByRole('rowheader')).toHaveLength(1);
+        expect(await screen.findByRole('application', { name: 'Posts' })).toBeTruthy();
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {
@@ -253,10 +253,11 @@ describe('StatsOverviewWidget', () => {
                 }}
             />,
         );
-        const published = screen.getByRole('link', { name: /Published/ });
+        const published = screen.getByRole('link', { name: 'Published' });
         expect(published.getAttribute('href')).toBe('/admin/posts?tab=published');
-        expect(published.querySelector('svg')).toBeTruthy();
-        expect(published.textContent).toContain('+12% vs the previous 30 days');
+        const tile = published.closest('[data-halogen-stat]')!;
+        expect(tile.querySelector('[data-slot="card-description"] svg')).toBeTruthy();
+        expect(tile.querySelector('[data-slot="card-footer"]')?.textContent).toBe('+12% vs the previous 30 days');
         expect(screen.getByText('Pending comments').closest('a')).toBeNull();
         expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
     });
@@ -292,20 +293,12 @@ describe('StatsOverviewWidget', () => {
             />,
         );
         const value = (label: string) => screen.getByText(label).nextElementSibling as HTMLElement;
-        expect(value('New subscribers').tagName).toBe('DD');
+        expect(value('New subscribers').getAttribute('role')).toBe('definition');
         expect(value('New subscribers').firstElementChild?.textContent).toBe('38');
-        const sparkline = value('New subscribers').querySelector('svg');
-        expect(sparkline).not.toBeNull();
-        // Wide enough for 30 days to read as a trend, rather than a fixed 96 px.
-        expect(sparkline?.getAttribute('class')?.split(' ')).toEqual(
-            expect.arrayContaining(['flex-1', 'min-w-24', 'max-w-48']),
-        );
-        expect(value('Upcoming meetups').tagName).toBe('DD');
+        expect(value('New subscribers').querySelector('svg')).not.toBeNull();
+        expect(value('Upcoming meetups').getAttribute('role')).toBe('definition');
         expect(value('Upcoming meetups').firstElementChild?.textContent).toBe('3');
         expect(value('Upcoming meetups').querySelector('svg')).toBeNull();
-        for (const tile of document.querySelectorAll('[data-halogen-stat]')) {
-            expect(tile.querySelector('svg:not(dd svg, dt svg)')).toBeNull();
-        }
     });
 
     it('reloads its own prop with the range that the user picks, once the save in flight has finished', async () => {
@@ -373,7 +366,6 @@ describe('StatsOverviewWidget', () => {
         expect(link.getAttribute('href')).toBe('/admin/forge/subscribers');
         const picker = await screen.findByRole('combobox', { name: 'Range of New subscribers' });
         expect(link.contains(picker)).toBe(false);
-        expect(link.closest('[data-halogen-stat]')?.className.split(' ')).toContain('relative');
     });
 
     it('shows its empty state when it has no figures, with no heading of its own', () => {

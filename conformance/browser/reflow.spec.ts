@@ -593,7 +593,7 @@ test("a chart's legend stays inside its card", async ({ page }) => {
     await page.goto('/admin/forge/subscribers');
     const widget = page.getByRole('region', { name: 'Subscribers by status', exact: true });
     await expect(widget).toBeVisible();
-    const items = widget.getByRole('list', { name: 'Subscribers by status legend' }).getByRole('listitem');
+    const items = widget.getByRole('group', { name: 'Subscribers by status legend' }).locator(':scope > div > div');
     await expect(items.first()).toBeVisible();
     const card = (await widget.locator('[data-halogen-card]').boundingBox())!;
     const escaping: (string | null)[] = [];
@@ -1110,11 +1110,11 @@ test.describe("the panel's details hold (P72)", () => {
             }
             const tiles = await page.locator('[data-halogen-stat]').evaluateAll((stats) =>
                 stats.map((stat) => {
-                    const term = stat.querySelector('dt')!.getBoundingClientRect();
-                    const value = stat.querySelector('dd')!.getBoundingClientRect();
-                    const line = stat.querySelector('dd svg')?.getBoundingClientRect();
+                    const term = stat.querySelector('[role=term]')!.getBoundingClientRect();
+                    const value = stat.querySelector('[role=definition]')!.getBoundingClientRect();
+                    const line = stat.querySelector('[role=definition] svg')?.getBoundingClientRect();
                     return {
-                        stat: stat.querySelector('dt')!.textContent,
+                        stat: stat.querySelector('[role=term]')!.textContent,
                         ordered: term.bottom <= value.top + 0.5 && Math.abs(term.left - value.left) <= 0.5,
                         sparkline: !line || Math.abs(line.right - value.right) <= 0.5,
                     };

@@ -1,9 +1,13 @@
-import { CHART_LABELS_HOOK, chartColor, formatNumber, trim, type Chart } from '@halogenhq/core';
+import { chartColor, formatNumber, trim, type Chart } from '@halogenhq/core';
 import { formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { ChevronDownIcon } from 'lucide-react';
-import { useCallback, useMemo, useRef, type CSSProperties } from 'react';
+import { useCallback, useMemo, type CSSProperties } from 'react';
 import { BrowserSuspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
+import { EmptyState } from '@/components/patterns/empty-state';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CHART_HEIGHT, type ChartSize } from '@/components/widgets/chart-size';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
@@ -24,12 +28,12 @@ type ControlsProps = {
     onOpenChange: (open: boolean) => void;
 };
 
-// The chart's filter and its toggle, at the end of its card's header, whose title keeps its line's height beside them.
+// The chart's filter and its toggle, at the end of its card's header.
 export function ChartControls({ data, name, prop, heading, open, onOpenChange }: ControlsProps) {
     const t = useTranslator();
     if (!data.filter && !data.collapsible) return null;
     return (
-        <div className="ms-auto flex shrink-0 items-center gap-2 pointer-fine:-my-0.5">
+        <div className="flex items-center gap-2">
             {data.filter && (
                 <WidgetSelect
                     label={trim(t('widgets.chart.filter', { heading: heading ?? '' }))}
@@ -37,7 +41,6 @@ export function ChartControls({ data, name, prop, heading, open, onOpenChange }:
                     queryKey="filter"
                     value={data.filter.value}
                     items={data.filter.options.map((option) => ({ value: option.value, label: option.label }))}
-                    className="min-w-36"
                 />
             )}
             {data.collapsible && (
@@ -65,39 +68,46 @@ type Props = {
     colorsGroups?: boolean;
 };
 
-// The canvas is a picture named after the chart, so its table of values is the keyboard's and assistive technology's way
-// to what it shows.
+// Its table of values is assistive technology's way to what the drawing shows, and the keyboard's to a chart that has no
+// categories to step through.
 export function ChartWidget({ data, heading, size = 'regular', colorsGroups = false }: Props) {
     const t = useTranslator();
     if (isChartEmpty(data)) {
         return data.emptyState ? (
             <WidgetEmptyStateView state={data.emptyState} />
         ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">{t('widgets.empty')}</p>
+            <EmptyState size="compact" title={t('widgets.empty')} titleAs="p" />
         );
     }
     return (
         <div className="flex flex-col gap-3">
             <Figure data={data} heading={heading} size={size} colorsGroups={colorsGroups} />
-            <details className="text-sm">
-                <summary className="relative hit-area cursor-pointer text-muted-foreground">
-                    {t('widgets.chart.data')}
-                </summary>
-                {/* Many rows scroll here, by the keyboard too, rather than stretch the widgets beside the chart. */}
-                <div
-                    role="group"
-                    aria-label={t('widgets.chart.values', { heading: heading || t('widgets.chart.unnamed') })}
-                    // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard scrolls what has the focus
-                    tabIndex={0}
-                    className="mt-2 max-h-64 overflow-y-auto overscroll-contain rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            <Collapsible className="flex flex-col gap-2">
+                <CollapsibleTrigger
+                    render={<Button variant="ghost" size="sm" className="group/data -ms-2.5 self-start" />}
                 >
-                    {data.type === 'scatter' || data.type === 'bubble' ? (
-                        <PointsTable data={data} caption={heading} />
-                    ) : (
-                        <DataTable data={data} caption={heading} />
-                    )}
-                </div>
-            </details>
+                    <ChevronDownIcon
+                        aria-hidden
+                        data-icon="inline-start"
+                        className="transition-transform group-aria-expanded/data:rotate-180"
+                    />
+                    {t('widgets.chart.data')}
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                    {/* Many rows scroll here, rather than stretch the widgets beside the chart. */}
+                    <ScrollArea
+                        role="group"
+                        aria-label={t('widgets.chart.values', { heading: heading || t('widgets.chart.unnamed') })}
+                        className="flex max-h-64 flex-col"
+                    >
+                        {data.type === 'scatter' || data.type === 'bubble' ? (
+                            <PointsTable data={data} caption={heading} />
+                        ) : (
+                            <DataTable data={data} caption={heading} />
+                        )}
+                    </ScrollArea>
+                </CollapsibleContent>
+            </Collapsible>
         </div>
     );
 }
@@ -126,7 +136,7 @@ function useFormats(data: Chart): ChartFormats {
     );
 }
 
-// Chart.js draws in the browser alone, so the server's page holds the canvas, its legend and its table.
+// It measures its card, so the server's page holds its place and its table.
 const ChartDrawing = lazyExport(chunks.chartDrawing, 'ChartDrawing');
 
 function isSliced(data: Chart): boolean {
@@ -158,53 +168,19 @@ function box(data: Chart, size: ChartSize): CSSProperties {
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 
-// The canvas holds the labels of its category axis as elements, hidden with it from assistive technology, which reads the
-// values from the table.
-// A theme or a screenshot's stylesheet styles them through `CHART_LABELS_HOOK`, and the drawing writes each in its
-// element's colour, font and visibility.
 function Figure({ data, heading, size, colorsGroups }: Required<Omit<Props, 'heading'>> & Pick<Props, 'heading'>) {
     const t = useTranslator();
     const format = useFormats(data);
-    const canvas = useRef<HTMLCanvasElement>(null);
     const { groups, marks } = useMemo(() => chartMarks(data, colorsGroups), [data, colorsGroups]);
     const partial = useCallback((row: number) => isPartialBucket(data, row), [data]);
-    const axis = !isSliced(data) && data.type !== 'scatter' && data.type !== 'bubble';
     const name = heading || t('widgets.chart.unnamed');
-    const legend = isSliced(data)
-        ? data.labels.map((label, index) => ({ label: format.longLabel(label), color: marks[index] }))
-        : data.datasets.length > 1
-          ? data.datasets.map((dataset, index) => ({ label: dataset.label, color: marks[index] }))
-          : [];
     return (
-        <div className="relative flex flex-col text-xs" style={box(data, size)}>
-            <div className="relative min-h-0 flex-1">
-                <canvas ref={canvas} role="img" aria-hidden className="text-muted-foreground">
-                    {axis &&
-                        data.labels.map((label, index) => (
-                            <span key={index} {...{ [CHART_LABELS_HOOK]: '' }}>
-                                {format.label(label)}
-                            </span>
-                        ))}
-                </canvas>
-            </div>
-            {legend.length > 0 && (
-                // A legend wraps in a card narrower than its one row, rather than run past the card's edge.
-                <ul
-                    aria-label={t('widgets.chart.legend', { heading: name })}
-                    className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-3"
-                >
-                    {legend.map((item, index) => (
-                        <li key={index} className="flex items-center gap-1.5">
-                            <span className="size-2 shrink-0 rounded-xs" style={{ backgroundColor: item.color }} />
-                            {item.label}
-                        </li>
-                    ))}
-                </ul>
-            )}
-            <BrowserSuspense fallback={null}>
+        <div style={box(data, size)}>
+            <BrowserSuspense fallback={<Skeleton className="size-full" />}>
                 <ChartDrawing
-                    canvas={canvas}
                     data={data}
+                    name={name}
+                    legend={t('widgets.chart.legend', { heading: name })}
                     groups={groups}
                     marks={marks}
                     format={format}

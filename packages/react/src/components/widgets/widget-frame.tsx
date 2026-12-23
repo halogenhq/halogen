@@ -2,8 +2,7 @@ import type { ReactNode } from 'react';
 import { SectionBody } from '@/components/patterns/section';
 import { Card, CardAction, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-// A widget's card. A chart's controls take the header's end, on the title's own line, so that the charts of a row start
-// level.
+// A widget's card. A header is as high as one with a chart's controls at its end, so that the charts of a row start level.
 export function WidgetFrame({
     heading,
     headingAs: Heading = 'h2',
@@ -20,7 +19,7 @@ export function WidgetFrame({
     return (
         <Card data-halogen-card="" className="h-full">
             {(heading || actions) && (
-                <CardHeader>
+                <CardHeader className="min-h-7">
                     {heading && (
                         <CardTitle>
                             <Heading>{heading}</Heading>

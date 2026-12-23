@@ -302,12 +302,12 @@ describe("the server's render of a page", () => {
         expect(document.getElementById('halogen-parts')).toBeNull();
     });
 
-    it("holds a chart's canvas, its labels and its table, and leaves its drawing to the browser", () => {
+    it("holds a chart's place and its data's toggle, and leaves its drawing to the browser", () => {
         const at = pages.findIndex(([name]) => name.startsWith('chart-widgets.json'));
         document.body.innerHTML = rendered[at]!.body;
-        expect(document.querySelector('canvas[role="img"]')!.getAttribute('aria-hidden')).toBe('true');
-        expect(document.querySelector('[data-halogen-chart-labels]')!.textContent).toBe('Nov 23');
-        expect(document.querySelector('details')!.textContent).toContain('Nov 30, 2026 (so far)');
+        const widget = document.querySelector('[data-halogen-widget="posts-per-week"]')!;
+        expect(widget.querySelector('[data-slot="skeleton"]')).not.toBeNull();
+        expect(widget.textContent).toContain('Show the data');
         const parts = JSON.parse(document.getElementById('halogen-parts')!.textContent!);
         expect(parts).toContain('ChartWidget');
         expect(parts).not.toContain('ChartDrawing');

@@ -568,7 +568,7 @@ test.describe('with reduced motion', () => {
         for (const name of ['New subscribers', 'Published posts by section']) {
             const chart = page.getByRole('region', { name });
             await chart.scrollIntoViewIfNeeded();
-            await chart.getByRole('img', { includeHidden: true }).waitFor();
+            await chart.getByRole('application').or(chart.getByRole('img')).waitFor();
         }
         // What is still loading pulses its skeletons, a widget's and an editable column's among them.
         await expect
