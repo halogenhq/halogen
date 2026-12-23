@@ -48,7 +48,7 @@ Some built-in actions belong to one feature. The page of that feature shows how 
 | Export | `add_export`, `halogen::export::ExportBulkAction` | `NewExportAction`, `NewExportBulkAction` | `ExportAction`, `ExportBulkAction` | [Exporting](../resources/exporting.md) |
 | Import | `add_import` | `NewImportAction` | `ImportAction` | [Importing](../resources/importing.md) |
 | Save a section | `SaveSectionAction` | `NewSaveSectionAction` | `SaveSectionAction` | [Saving one section](../resources/editing-records.md#saving-one-section) |
-| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | | [Impersonation](../users/impersonation.md) |
+| Sign in as a user | `ImpersonateAction` | `accounts.NewImpersonateAction` | `ImpersonateAction` | [Impersonation](../users/impersonation.md) |
 | Create a related record | `CreateAction` | `NewCreateAction` | `CreateAction` | [Relationships](../resources/managing-relationships.md) |
 | Attach and detach | `AttachAction`, `DetachAction`, `DetachBulkAction` | `NewAttachAction`, `NewDetachAction`, `NewDetachBulkAction` | `AttachAction`, `DetachAction`, `DetachBulkAction` | [Relationships](../resources/managing-relationships.md) |
 | Associate and dissociate | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | `NewAssociateAction`, `NewDissociateAction`, `NewDissociateBulkAction` | `AssociateAction`, `DissociateAction`, `DissociateBulkAction` | [Relationships](../resources/managing-relationships.md) |
@@ -70,6 +70,7 @@ These actions check access in their own way:
 :::php
 - An import asks the policy for `import`, or `create` if you have no import check.
 - An export asks whether the user may list the records and export them.
+- Signing in as a user needs `canImpersonate` on the person who does it and `canBeImpersonated` on the other user, who must also be allowed into the panel.
 :::
 
 - Saving a section asks for `update`, as the whole edit page does.
@@ -207,6 +208,6 @@ This table lists the methods that only built-in actions have. They also have the
 | Read in a modal | `in_modal` | `InModal` | `inModal` | Open the view action over the list. |
 | Copied values | `excluded_attributes` | `ExcludedAttributes` | `excludedAttributes` | Leave columns out of a copy. |
 | Changed values | `mutate_record_data_with` | `MutateRecordDataFunc` | `mutateRecordDataUsing` | Change the values of a copy before it's validated. |
-| Creation | `CreateAction::create_with` | `CreateFunc` | | Replace how a related record is created. |
-| Modal edit | `EditAction::save_with` | `SaveFunc` | | Replace how an edit in a modal is saved. |
-| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | | Replace how this action deletes. |
+| Creation | `CreateAction::create_with` | `CreateFunc` | `CreateAction::createUsing` | Replace how a related record is created. |
+| Modal edit | `EditAction::save_with` | `SaveFunc` | `EditAction::saveUsing` | Replace how an edit in a modal is saved. |
+| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | `DeleteAction::deleteUsing` | Replace how this action deletes. |

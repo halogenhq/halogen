@@ -12,6 +12,7 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\RecordFormPage;
 use Halogen\RecordPage;
 use Halogen\RelationManager;
+use Halogen\Relations\NestedManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
@@ -197,12 +198,12 @@ final class ResourceTester
     }
 
     /**
-     * @param  class-string<RelationManager<*, *>>  $manager
+     * @param  class-string<RelationManager<*, *>|\Halogen\Resource<*>>  $manager  Or the nested resource that a manager lists.
      * @param  Model|int|string  $owner  The record of this resource whose relation it is.
      */
     public function relationManager(string $manager, Model|int|string $owner): RelationManagerTester
     {
-        $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => $one->manager instanceof $manager);
+        $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => ($one->manager instanceof NestedManager ? $one->manager->nested : $one->manager) instanceof $manager);
 
         return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::key($owner)));
     }

@@ -17,6 +17,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Table\Lens;
@@ -46,6 +47,16 @@ class CourseResource extends Resource
     public function recordTitle(Columns $course): Column
     {
         return $course->title;
+    }
+
+    public function globalSearch(Columns $course): GlobalSearch
+    {
+        return GlobalSearch::make([$course->title]);
+    }
+
+    public function isRestorable(): bool
+    {
+        return true;
     }
 
     public function form(Columns $course): Form

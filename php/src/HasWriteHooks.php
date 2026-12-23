@@ -72,6 +72,16 @@ trait HasWriteHooks
     /** @param TModel $record The record with its changes, which it hasn't saved yet. */
     public function beforeSave(Model $record): void {}
 
+    /**
+     * Writes the record with its changes. The write may go elsewhere, through a query or a service of the host's.
+     *
+     * @param  TModel  $record
+     */
+    public function saveRecord(Model $record): void
+    {
+        $record->saveOrFail();
+    }
+
     /** @param TModel $record */
     public function afterSave(Model $record): void {}
 
@@ -93,6 +103,39 @@ trait HasWriteHooks
     /** @param TModel $record */
     public function beforeDelete(Model $record): void {}
 
+    /**
+     * Deletes the record. Another write may take its place, such as one that keeps the row and empties it. False refuses
+     * the delete.
+     *
+     * @param  TModel  $record
+     */
+    public function deleteRecord(Model $record): bool
+    {
+        return $record->delete() === true;
+    }
+
     /** @param TModel $record */
     public function afterDelete(Model $record): void {}
+
+    /**
+     * What tells the user that the record was created, or null for nothing.
+     *
+     * @param  TModel  $record
+     * @param  Notification  $notification  The panel's own.
+     */
+    public function createdNotification(Model $record, Notification $notification): ?Notification
+    {
+        return $notification;
+    }
+
+    /**
+     * What tells the user that the record was saved, or null for nothing.
+     *
+     * @param  TModel  $record
+     * @param  Notification  $notification  The panel's own.
+     */
+    public function savedNotification(Model $record, Notification $notification): ?Notification
+    {
+        return $notification;
+    }
 }

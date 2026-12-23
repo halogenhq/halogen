@@ -32,7 +32,7 @@ A page of `docs/` shows a region of a PHP file, between `// #region <id>` and `/
 
 | Path | What it holds |
 |---|---|
-| `app` | Shop itself. A few pages show its own files |
+| `app`, `config` | Shop itself. A few pages show its own files |
 | `docs/actions`, `docs/customization`, `docs/forms`, `docs/infolists`, `docs/panels`, `docs/resources`, `docs/tables`, `docs/widgets` | One file for each page. It returns the form, the table, the infolist, the actions, the notifications or the widgets of each sample |
 | `docs/app` | The samples that are whole classes, such as a panel, a resource, an action or a policy |
 | `docs/plugins` | The Stock alerts and Low stock plugins of the docs |

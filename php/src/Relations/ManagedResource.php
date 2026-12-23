@@ -21,6 +21,8 @@ use Halogen\Form\OfferedRecords;
 use Halogen\Form\RecordsSelect;
 use Halogen\Form\RelatedRecord;
 use Halogen\Imports\Importer;
+use Halogen\Notification;
+use Halogen\RelationManager;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
@@ -46,6 +48,9 @@ use SensitiveParameter;
  */
 final class ManagedResource extends Resource
 {
+    /** @var RelationManager<Model, Model>|\Halogen\Resource<Model> What the host wrote the form, the table and the hooks on. */
+    public readonly RelationManager|Resource $host;
+
     /**
      * @param  \Halogen\Resource<Model>  $holder  The owner's resource.
      * @param  \Halogen\Resource<Model>  $related
@@ -61,6 +66,7 @@ final class ManagedResource extends Resource
         public readonly bool $isReadOnly = false,
     ) {
         $this->model = $related->model();
+        $this->host = $this->isNested() ? $related : $registered->manager;
     }
 
     /**
@@ -76,7 +82,7 @@ final class ManagedResource extends Resource
 
     public function form(Columns $columns): Form
     {
-        $form = $this->registered->manager->form($columns);
+        $form = $this->host->form($columns);
         $row = $this->registered->manager->joinRowForm();
         $join = $row === null ? null : $this->join();
         if ($row === null || $join === null || ! $this->owner->exists) {
@@ -88,7 +94,10 @@ final class ManagedResource extends Resource
 
     public function table(Columns $columns): Table
     {
-        $table = $this->registered->manager->table($columns);
+        $table = $this->host->table($columns);
+        if ($this->isNested()) {
+            $table = $table->amongManagers();
+        }
 
         return $this->isReadOnly ? $table->readOnly() : $table;
     }
@@ -100,12 +109,12 @@ final class ManagedResource extends Resource
 
     public function export(Columns $columns): ?Exporter
     {
-        return $this->isReadOnly ? null : $this->registered->manager->export($columns);
+        return $this->isReadOnly ? null : $this->host->export($columns);
     }
 
     public function import(Columns $columns): ?Importer
     {
-        return $this->isReadOnly ? null : $this->registered->manager->import($columns);
+        return $this->isReadOnly ? null : $this->host->import($columns);
     }
 
     public function recordTitle(Columns $columns): ?Column
@@ -126,6 +135,11 @@ final class ManagedResource extends Resource
     public function formLocked(Model $record): ?string
     {
         return $this->related->formLocked($record);
+    }
+
+    public function hasActivityLog(): bool
+    {
+        return $this->related->hasActivityLog();
     }
 
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
@@ -186,57 +200,84 @@ final class ManagedResource extends Resource
 
     public function mutateBeforeFill(Model $record, array $attributes): array
     {
-        return $this->registered->manager->mutateBeforeFill($record, $attributes);
+        return $this->host->mutateBeforeFill($record, $attributes);
     }
 
     public function mutateBeforeCreate(array $attributes): array
     {
-        return $this->registered->manager->mutateBeforeCreate($attributes);
+        return $this->host->mutateBeforeCreate($attributes);
     }
 
     public function mutateBeforeSave(Model $record, array $attributes): array
     {
-        return $this->registered->manager->mutateBeforeSave($record, $attributes);
+        return $this->host->mutateBeforeSave($record, $attributes);
     }
 
     public function beforeCreate(Model $record): void
     {
-        $this->registered->manager->beforeCreate($record);
+        $this->host->beforeCreate($record);
     }
 
     public function createRecord(Model $record): Model
     {
-        return $this->registered->manager->createRecord($record);
+        return $this->host->createRecord($record);
     }
 
     public function afterCreate(Model $record): void
     {
-        $this->registered->manager->afterCreate($record);
+        $this->host->afterCreate($record);
     }
 
     public function beforeSave(Model $record): void
     {
-        $this->registered->manager->beforeSave($record);
+        $this->host->beforeSave($record);
+    }
+
+    public function saveRecord(Model $record): void
+    {
+        $this->host->saveRecord($record);
     }
 
     public function afterSave(Model $record): void
     {
-        $this->registered->manager->afterSave($record);
+        $this->host->afterSave($record);
     }
 
     public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void
     {
-        $this->registered->manager->onInputs($record, $inputs);
+        $this->host->onInputs($record, $inputs);
     }
 
     public function beforeDelete(Model $record): void
     {
-        $this->registered->manager->beforeDelete($record);
+        $this->host->beforeDelete($record);
+    }
+
+    /** As the related resource does, unless the manager has a delete of its own. */
+    public function deleteRecord(Model $record): bool
+    {
+        return $this->registered->overrides('deleteRecord') ? $this->host->deleteRecord($record) : $this->related->deleteRecord($record);
     }
 
     public function afterDelete(Model $record): void
     {
-        $this->registered->manager->afterDelete($record);
+        $this->host->afterDelete($record);
+    }
+
+    public function createdNotification(Model $record, Notification $notification): ?Notification
+    {
+        return $this->host->createdNotification($record, $notification);
+    }
+
+    public function savedNotification(Model $record, Notification $notification): ?Notification
+    {
+        return $this->host->savedNotification($record, $notification);
+    }
+
+    /** Whether it is a nested resource's own list, whose form the routes of that resource serve too. */
+    public function isNested(): bool
+    {
+        return $this->registered->isNested();
     }
 
     /** @return EloquentRelation<Model, Model, *> */

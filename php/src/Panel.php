@@ -7,14 +7,21 @@ namespace Halogen;
 use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\Accounts\Login;
+use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Accounts\SocialProvider;
+use Halogen\Action\KeyBinding;
+use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
+use Halogen\GlobalSearch\GlobalSearchProvider;
+use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
 use Halogen\Icons\IconSet;
@@ -44,6 +51,7 @@ use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use InvalidArgumentException;
 use LogicException;
 
@@ -94,6 +102,8 @@ final class Panel
     /** @var array<string, bool|string|Density|SubNavigationPosition|ThemeMode|Width> */
     private array $shell = [];
 
+    private readonly PanelExtensions $extensions;
+
     private ?string $filesDisk = null;
 
     private int $exportsRetention = 7;
@@ -113,7 +123,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
@@ -123,11 +133,17 @@ final class Panel
 
     private bool $savesViews = false;
 
+    private readonly GlobalSearchSettings $globalSearch;
+
     private readonly PanelPlugins $plugins;
 
     private readonly Look $look;
 
     private bool $isBroadcasting = false;
+
+    private RedirectPage $createPageRedirect = RedirectPage::Edit;
+
+    private RedirectPage $editPageRedirect = RedirectPage::Edit;
 
     private bool $keepsDrafts = false;
 
@@ -138,10 +154,19 @@ final class Panel
     /** @var list<DiscussionReason> */
     private array $discussionMail = [];
 
-    private function __construct(private readonly string $id)
+    /** @var class-string<ActivityLogEntry>|null */
+    private ?string $activityLog = null;
+
+    private ?string $activityLogAbility = null;
+
+    private ?int $activityLogRetention = null;
+
+    private function __construct(public readonly string $id)
     {
         $this->path = $id;
+        $this->extensions = new PanelExtensions;
         $this->notifications = new NotificationSettings;
+        $this->globalSearch = new GlobalSearchSettings;
         $this->plugins = new PanelPlugins;
         $this->look = new Look;
     }
@@ -389,6 +414,15 @@ final class Panel
         return $this;
     }
 
+    /** The column of the users' table that they log in with. `email`, unless set. Give it a unique index. */
+    public function loginField(string $column): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['loginField'] = $column;
+
+        return $this;
+    }
+
     /** Leaves the login to the application's own page, its `login` route, which has to lead back to the intended URL. */
     public function withoutLogin(): self
     {
@@ -440,6 +474,64 @@ final class Panel
     {
         $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['profile'] = $page;
+
+        return $this;
+    }
+
+    /**
+     * Lets users ask for another email address with `EmailChange::request()`, as from their `profile()`'s `submit()`. The new
+     * address gets a link that makes the change, and the old one a link that keeps it, for 24 hours. The user model implements
+     * `MustVerifyEmail`.
+     */
+    public function emailChangeVerification(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['verifiesEmailChanges'] = true;
+
+        return $this;
+    }
+
+    /**
+     * Logs users in with an account that they have elsewhere, through Laravel Socialite, and the second factor that they set
+     * up here. The user model implements `HasSocialLogin`, which finds the user of an account. A button shows once
+     * `config/services.php` has the client of its provider.
+     *
+     * @param  list<SocialProvider>  $providers
+     */
+    public function socialLogin(array $providers): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['socialProviders'] = $providers !== [] ? $providers : throw new InvalidArgumentException('`socialLogin()` needs a provider, as in `SocialProvider::make(\'github\')`.');
+
+        return $this;
+    }
+
+    /** Lets the users whose `canImpersonate()` allows it open the panel as another, with an `ImpersonateAction` on the resource of its users. */
+    public function impersonation(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['impersonates'] = true;
+
+        return $this;
+    }
+
+    /** Asks for a second factor besides the password, which users add on their `profile()`. */
+    public function multiFactorAuthentication(MultiFactorAuthentication $factors): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['multiFactor'] = $factors;
+
+        return $this;
+    }
+
+    /**
+     * Offers "Log in with a passkey" on the login page and in its field's autofill. A passkey that the user added on their
+     * profile logs them in without a password, past the second factor, since it proves the device and its fingerprint or PIN.
+     */
+    public function passkeyLogin(): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->accounts['hasPasskeyLogin'] = true;
 
         return $this;
     }
@@ -585,7 +677,7 @@ final class Panel
     /**
      * Adds what each plugin brings, in their order:
      *
-     *     ->plugins([Redirects::make()->cluster(WebsiteCluster::class)])
+     *     ->plugins([Redirects::make(PostResource::class)->cluster(WebsiteCluster::class)])
      *
      * @param  list<Plugin>  $plugins
      */
@@ -721,6 +813,61 @@ final class Panel
         return $this;
     }
 
+    /** @param string $path One of the application's own in the public directory, such as `/build/print.css`, after the panel's and the asset modules'. */
+    public function stylesheet(string $path): self
+    {
+        $this->extensions->stylesheets[] = $path;
+
+        return $this;
+    }
+
+    /** @param list<HookComponent> $components Each follows those that its place already renders. */
+    public function renderHooks(array $components): self
+    {
+        $this->extensions->hooks = [...$this->extensions->hooks, ...$components];
+
+        return $this;
+    }
+
+    /**
+     * Adds routes for everyone, guests included, under the panel's path, name and middleware.
+     *
+     * @param  Closure(Router): mixed  $routes
+     */
+    public function routes(Closure $routes): self
+    {
+        $this->extensions->routes[] = $routes;
+
+        return $this;
+    }
+
+    /**
+     * Adds routes for those whom the panel lets in, under the tenant's path in a panel with tenants. They come before the
+     * panel's own, so `posts/calendar` is theirs rather than a post's page.
+     *
+     *     ->authenticatedRoutes(fn (Router $router) => $router->get('broken-links.csv', BrokenLinks::class)->name('broken-links'))
+     *
+     * @param  Closure(Router): mixed  $routes
+     */
+    public function authenticatedRoutes(Closure $routes): self
+    {
+        $this->extensions->authenticatedRoutes[] = $routes;
+
+        return $this;
+    }
+
+    /**
+     * Runs once every service provider has booted.
+     *
+     * @param  Closure(PanelInfo): void  $callback
+     */
+    public function onBoot(Closure $callback): self
+    {
+        $this->extensions->boot[] = $callback;
+
+        return $this;
+    }
+
     /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
@@ -816,11 +963,41 @@ final class Panel
         return $this;
     }
 
+    /** Where a create leads, unless its resource has a `createPageRedirect()`. The edit page, unless set. */
+    public function resourceCreatePageRedirect(RedirectPage $page): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->createPageRedirect = $page;
+
+        return $this;
+    }
+
+    /** Where a save of an edit page leads, unless its resource has an `editPageRedirect()`. The edit page, unless set. */
+    public function resourceEditPageRedirect(RedirectPage $page): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->editPageRedirect = $page;
+
+        return $this;
+    }
+
     private function accounts(): AccountSettings
     {
         $accounts = new AccountSettings(...$this->accounts);
         if ($accounts->profile === null && ($accounts->deletesAccounts || $accounts->onDeletion !== null)) {
             throw new LogicException("The [{$this->id}] panel deletes accounts from its profile: name one with `profile()`.");
+        }
+        if ($accounts->profile === null && $accounts->multiFactor !== null) {
+            throw new LogicException("The [{$this->id}] panel's users manage their second factors on their profile: name one with `profile()`.");
+        }
+        if ($accounts->multiFactor?->order === []) {
+            throw new LogicException("The [{$this->id}] panel has multi-factor authentication without a factor: add `app()`, `email()`, `passkeys()` or a `provider()`.");
+        }
+        if ($accounts->hasPasskeyLogin && ($accounts->login === null || $accounts->multiFactor?->hasPasskeys !== true)) {
+            throw new LogicException("The [{$this->id}] panel's `passkeyLogin()` needs its login page and passkeys: add `multiFactorAuthentication(MultiFactorAuthentication::make()->passkeys())`.");
+        }
+        if ($accounts->socialProviders !== [] && $accounts->login === null) {
+            throw new LogicException("The [{$this->id}] panel's `socialLogin()` shows its buttons on the login page: leave out `withoutLogin()`.");
         }
         if ($accounts->onDeletion !== null && ! $accounts->deletesAccounts) {
             throw new LogicException("The [{$this->id}] panel has `onAccountDeletion()` and deletes no account: add `accountDeletion()` or `accountDeletionFor()`.");
@@ -938,6 +1115,93 @@ final class Panel
         return $this;
     }
 
+    /** Leaves the records out of the command palette, which then finds the panel's pages alone. */
+    public function withoutGlobalSearch(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->globalSearch->isDisabled = true;
+
+        return $this;
+    }
+
+    /** Has a global search look for its whole text in one column, where a resource's `splitTerms()` doesn't say otherwise. */
+    public function withoutSplitGlobalSearchTerms(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->globalSearch->splitsTerms = false;
+
+        return $this;
+    }
+
+    /** How long the palette waits after a keystroke before it searches. Half a second, unless set. */
+    public function globalSearchDebounce(int $milliseconds): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->globalSearch->debounce = $milliseconds >= 0 && $milliseconds <= 5_000 ? $milliseconds
+            : throw new InvalidArgumentException('globalSearchDebounce() takes up to 5,000 milliseconds.');
+
+        return $this;
+    }
+
+    /** What opens the palette. ⌘K, or Ctrl+K, unless set. */
+    public function globalSearchKeyBindings(KeyBinding $key, KeyBinding ...$others): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->globalSearch->keyBindings = [$key, ...array_values($others)];
+
+        return $this;
+    }
+
+    /** @param list<class-string<GlobalSearchProvider>> $providers The application's own searches, after the resources' in this order. */
+    public function globalSearchProviders(array $providers): self
+    {
+        $this->globalSearch->providers = [...$this->globalSearch->providers, ...$providers];
+
+        return $this;
+    }
+
+    /**
+     * Logs who did what to which record: the panel's writes and the runs of its actions, each in its write's transaction, and
+     * logins, refusals and transfers. A record's View page shows its timeline to those whom the policy's `viewActivity()`
+     * allows, or else its `view()`.
+     *
+     * @param  class-string<ActivityLogEntry>  $model  One of the application's own keeps the log elsewhere, such as on another connection.
+     */
+    public function activityLog(string $model = ActivityLogEntry::class): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->activityLog = $model;
+
+        return $this;
+    }
+
+    /** Gives those whom the ability lets in the Activity page, with the entries of the records that they may view. */
+    public function activityLogPageFor(string $ability): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->activityLogAbility = $ability;
+
+        return $this;
+    }
+
+    /** Has `halogen:prune` delete the entries older than this. The log keeps them all, unless set. */
+    public function activityLogRetention(int $days): self
+    {
+        $this->plugins->hostSets(__FUNCTION__);
+        $this->activityLogRetention = $days > 0 ? $days : throw new InvalidArgumentException('activityLogRetention() takes a day or more.');
+
+        return $this;
+    }
+
+    private function activityLogSettings(): ?ActivityLogSettings
+    {
+        if ($this->activityLog === null && ($this->activityLogAbility !== null || $this->activityLogRetention !== null)) {
+            throw new LogicException("The [{$this->id}] panel sets up the activity log and keeps none: call activityLog().");
+        }
+
+        return $this->activityLog === null ? null : new ActivityLogSettings($this->activityLog, $this->activityLogAbility, $this->activityLogRetention);
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -962,6 +1226,7 @@ final class Panel
             navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
             sidebar: $this->sidebar ?? Sidebar::make(),
             assetModules: $this->assetModules,
+            extensions: $this->extensions,
             shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
             exportsRetention: $this->exportsRetention,
@@ -973,11 +1238,15 @@ final class Panel
             formDefaults: $this->formDefaults,
             accounts: $this->accounts(),
             notifications: $this->notifications,
+            globalSearch: $this->globalSearch,
+            activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
             savesViews: $this->savesViews,
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
+            createPageRedirect: $this->createPageRedirect,
+            editPageRedirect: $this->editPageRedirect,
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
             discussions: $this->discussions,
             discussionMail: $this->discussionMail,

@@ -43,16 +43,9 @@ final readonly class ListTables
     public function of(Resource $resource, ?Sort $sort = null): ListTable
     {
         $table = $this->access->table($resource);
-        [$open, $closed] = $this->columns($resource, $table);
-        $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
+        [$open] = $columns = $this->columns($resource, $table);
+        $isOpen = $this->isOpen($resource, $columns);
         $shown = array_map(fn (Column $column): string => $column->name(), $open);
-        $closed = array_map(fn (Column|Field $item): string => $item->name(), [...$closed, ...array_values($fields)]);
-        if ($resource->lens() !== null) {
-            // What the resource's own list keeps from the user, a lens neither sorts nor filters by.
-            $closed = [...$closed, ...array_map(fn (Column $column): string => $column->name(), $this->columns($resource, $resource->ownTable())[1])];
-        }
-        $withheld = array_diff($closed, $shown);
-        $isOpen = fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
 
         $columns = [];
         foreach ($table->columns as $at => $column) {
@@ -140,6 +133,38 @@ final readonly class ListTables
         $of = (new ($relation->model()))->{$relation->name()}();
 
         return ! $of instanceof BelongsTo || $isOpen(new ModelColumn($relation->model(), $of->getForeignKeyName()));
+    }
+
+    /**
+     * Those of the columns that the user sees on every record, so that a query by one tells them nothing that a page doesn't.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>  $columns
+     * @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>>
+     */
+    public function open(Resource $resource, array $columns): array
+    {
+        return array_values(array_filter($columns, $this->isOpen($resource, $this->columns($resource, $this->access->table($resource)))));
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  array{array<int, Column>, array<int, Column>}  $columns
+     * @return Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool
+     */
+    private function isOpen(Resource $resource, array $columns): Closure
+    {
+        [$open, $closed] = $columns;
+        $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
+        $shown = array_map(fn (Column $column): string => $column->name(), $open);
+        $closed = array_map(fn (Column|Field $item): string => $item->name(), [...$closed, ...array_values($fields)]);
+        if ($resource->lens() !== null) {
+            // What the resource's own list keeps from the user, a lens neither sorts nor filters by.
+            $closed = [...$closed, ...array_map(fn (Column $column): string => $column->name(), $this->columns($resource, $resource->ownTable())[1])];
+        }
+        $withheld = array_diff($closed, $shown);
+
+        return fn (ModelColumn|RelatedColumn|Aggregate $column): bool => ! $this->isHidden($column) && ! $this->tells($column, $shown, $withheld);
     }
 
     /**

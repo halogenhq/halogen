@@ -9,6 +9,7 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Trash;
 use Halogen\Resource;
 use Halogen\Schema\ListLayout;
 use Halogen\Schema\SortLevel;
@@ -107,7 +108,10 @@ final class ListRecords
     {
         foreach ($sources as $source) {
             if ($source instanceof RelatedColumn) {
-                $query->with([$source->relation() => fn (Relation $related) => self::scoped($resource, $related)]);
+                $query->with([$source->relation() => function (Relation $related) use ($resource): void {
+                    Trash::withParent($related);
+                    self::scoped($resource, $related);
+                }]);
             } elseif ($source instanceof Aggregate) {
                 $source->select($query, function (Builder $related) use ($resource): void {
                     app(TenantOwnership::class)->scopeRelated($resource, $related);
@@ -175,7 +179,7 @@ final class ListRecords
             assert(! $column instanceof Closure);
             $name = $query->qualifyColumn($column->name());
             if ($column instanceof RelatedColumn) {
-                $relation = $query->getRelation($column->relation());
+                $relation = Trash::relation($query, $column->relation());
                 assert($relation instanceof BelongsTo);
                 $related = self::scoped($resource, $relation->getRelated()->newQuery()->mergeConstraintsFrom($relation->getQuery()));
                 $query->leftJoinSub(
@@ -330,7 +334,7 @@ final class ListRecords
      */
     private static function related(Resource $resource, Builder $query, string $relation, string $column): Query
     {
-        $relation = $query->getRelation($relation);
+        $relation = Trash::relation($query, $relation);
         $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
             ->mergeConstraintsFrom($relation->getQuery()));
 

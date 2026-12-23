@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
 use Halogen\Tests\DepotTestCase;
@@ -122,7 +123,7 @@ it('creates and updates records through the form, and tells of the rows that fai
     assertDatabaseCount('halogen_import_rows', 0);
     expect(Storage::disk('local')->allFiles())->toHaveCount(1);
     Event::assertDispatched(fn (ImportStarted $event): bool => $event->rows === 5 && $event->actor === $editor->id && $event->resource === OrderResource::class);
-    Event::assertDispatched(fn (ImportEnded $event): bool => [$event->written, $event->failed, $event->isStopped] === [2, 3, false]);
+    Event::assertDispatched(fn (ImportEnded $event): bool => [$event->written, $event->failed, $event->end] === [2, 3, ImportEnd::Finished]);
 
     // Nobody else has the file, and its user has it for the panel's days.
     $url = fileOf($editor);
@@ -242,7 +243,7 @@ it('stops where the panel or the server fails, and says so', function (Closure $
     expect(told($editor))->toMatchArray(['title' => 'Import stopped', 'status' => 'danger'])->and(data_get(told($editor), 'actions.0.label'))->toBe('Try again');
     // What another try goes on with.
     expect(Storage::disk('local')->allFiles())->toHaveCount(3);
-    Event::assertDispatched(fn (ImportEnded $event): bool => $event->isStopped);
+    Event::assertDispatched(fn (ImportEnded $event): bool => $event->end === ImportEnd::Failed);
 })->with([
     'the policy' => [fn (Editor $editor) => $editor->forceFill(['role' => 'freelancer'])->save()],
     'the tenant' => [fn (Editor $editor) => $editor->publications()->detach()],
@@ -341,7 +342,7 @@ it('takes one import of a user into a list at a time, and drops one that its use
     work();
     expect(Order::query()->orderBy('reference')->pluck('reference')->all())->toBe(['F-1', 'F-2', 'F-9'])
         ->and($editor->notifications()->count())->toBe(0)->and(Storage::disk('local')->allFiles())->toBe([]);
-    Event::assertDispatched(fn (ImportEnded $event): bool => $event->isStopped && $event->actor === $editor->id);
+    Event::assertDispatched(fn (ImportEnded $event): bool => $event->end === ImportEnd::Cancelled && $event->actor === $editor->id);
     import("Reference,Email\nF-8,h@example.com")->assertSessionHasNoErrors();
     work();
     expect(told($editor)['title'])->toBe('Import finished');

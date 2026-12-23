@@ -91,6 +91,7 @@ final class ArchiveResource extends Resource
             ->selectCurrentPageOnly()
             ->simplePaginate()
             ->poll(30)
+            ->pollingToggle()
             ->emptyStateHeading('Nothing here yet')
             ->emptyStateDescription('Published posts end up here.')
             ->emptyStateIcon(Icon::Archive)

@@ -6,6 +6,7 @@ namespace Halogen\Relations;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\LinkAction;
+use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Events\ActionRan;
 use Halogen\Form\RecordsSelect;
@@ -37,6 +38,7 @@ final readonly class RelationLinks
         private RelatedRecords $related,
         private TenantOwnership $tenant,
         private WriteAnnouncer $announcer,
+        private ActivityRecorder $log,
     ) {}
 
     /**
@@ -76,21 +78,26 @@ final readonly class RelationLinks
         }
     }
 
-    /** @param Model $record The locked row. */
-    public function unlink(ManagedResource $resource, BoundAction $action, Model $record): void
+    /**
+     * @param  Model  $record  The locked row.
+     * @param  string|null  $batch  The run that unlinks it among others.
+     */
+    public function unlink(ManagedResource $resource, BoundAction $action, Model $record, ?string $batch = null): void
     {
+        $before = $this->log->snapshot($resource, $record);
         $join = $resource->join();
         if ($join === null) {
             $this->fill($resource, $record, array_map(fn (): null => null, $resource->foreignKey()));
         } elseif ($join->detach($record) === 0) {
             abort(404);
         }
-        $this->tell($resource, $action, $record);
+        $this->tell($resource, $action, $before, $record, $batch);
     }
 
     /** @param array<string, mixed> $row */
     private function add(ManagedResource $resource, BoundAction $action, Model $record, array $row): void
     {
+        $before = $this->log->snapshot($resource, $record);
         $join = $resource->join();
         if ($join === null) {
             $this->fill($resource, $record, $resource->foreignKey());
@@ -98,7 +105,7 @@ final readonly class RelationLinks
             $join->attach($record, $row);
         }
         $this->tenant->check($resource, $record);
-        $this->tell($resource, $action, $record);
+        $this->tell($resource, $action, $before, $record);
     }
 
     /** @param array<string, mixed> $columns */
@@ -113,8 +120,9 @@ final readonly class RelationLinks
         $record->forceFill($columns)->saveOrFail();
     }
 
-    private function tell(ManagedResource $resource, BoundAction $action, Model $record): void
+    private function tell(ManagedResource $resource, BoundAction $action, ?Model $before, Model $record, ?string $batch = null): void
     {
+        $this->log->write($resource, $action->name, $before, $record, $batch);
         event(new ActionRan($this->panel->id, $resource->related::class, $record, $action->name, Auth::id(), RecordWriter::told($record, $record->getChanges())));
     }
 

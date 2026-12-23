@@ -36,7 +36,7 @@ final class ProductResource extends Resource
         return Table::make([
             TextColumn::make($product->name),
             TextColumn::make($product->stock),
-        ])->poll(30);
+        ])->poll(30)->pollingToggle();
     }
     // #endregion panels/realtime/live-data-5
 }
