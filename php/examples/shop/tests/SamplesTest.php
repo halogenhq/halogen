@@ -113,5 +113,8 @@ it('builds what its preview shows', function (string $file, string $id) {
     $schema = decoded(app(ResourceSchema::class)->of($resource, app(ActionSchema::class)->form($resource, [], null), app(ListTables::class)->of($resource)));
     // Each list edits and deletes its records until a builder places the actions (T78.13).
     $placed = ['recordActions' => [], 'toolbarActions' => [], 'headerActions' => []];
-    expect([...array_diff_key($schema['table'], ['locales' => true]), ...$placed])->toEqual([...$expected['resource']['table'] ?? [], ...$placed]);
+    $table = $expected['resource']['table'] ?? [];
+    // A scene shows fewer records on a page than any sample, so that its table has a second page.
+    $paged = ($table['defaultPaginationPageOption'] ?? 10) < 10 ? array_intersect_key($table, ['paginationPageOptions' => true, 'defaultPaginationPageOption' => true]) : [];
+    expect([...array_diff_key($schema['table'], ['locales' => true]), ...$placed, ...$paged])->toEqual([...$table, ...$placed]);
 })->with(fn (): array => array_filter(samples(), fn (array $sample): bool => is_file(scene($sample[1]))));
