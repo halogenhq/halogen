@@ -1,0 +1,2 @@
+// Registers the host's components and pages written as custom elements, which every renderer hosts. A plain ES
+// module that imports no framework and needs no build, which the panel loads through `assetModules()`.

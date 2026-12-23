@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Action\BoundAction;
 use Halogen\PanelDefinition;
+use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\CurrentTenant;
@@ -45,7 +46,7 @@ final readonly class ActionDownloads
         ], JSON_THROW_ON_ERROR)), now()->addMinutes(self::MINUTES));
 
         return URL::temporarySignedRoute(
-            "halogen.{$this->panel->id}.{$resource->slug()}.action-download",
+            "halogen.{$this->panel->id}.".PanelResources::routeName($resource).'.action-download',
             now()->addMinutes(self::MINUTES),
             [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), 'record' => $record->getRouteKey(), 'token' => $token],
             absolute: false,

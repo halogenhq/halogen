@@ -2,8 +2,19 @@
 
 declare(strict_types=1);
 
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Form\Form;
+use Halogen\Http\RecordEntries;
+use Halogen\Resource;
+use Halogen\Table\Table;
 use Halogen\Tests\ArchiveTestCase;
 use Halogen\Tests\Fixtures\Archive\Binder;
+use Halogen\Tests\Fixtures\Archive\Paper;
+use Halogen\Tests\Fixtures\Archive\Scan;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
@@ -55,6 +66,9 @@ function surfaces(): array
         'a simple list' => fn (): string => $page('/archive/binders'),
         'the edit modal' => fn (int $paper, int $binder): string => $page("/archive/binders?edit={$binder}"),
         'the form of an option' => fn (int $paper, int $binder): string => (string) getJson("/archive/papers/fields/binder_id/option-form/{$binder}")->assertOk()->getContent(),
+        'the content of an action' => fn (int $paper, int $binder): string => (string) getJson("/archive/binders/{$binder}/action-modal?action=inspect")->assertOk()->getContent(),
+        'the modal of a relation manager' => fn (int $paper, int $binder): string => (string) getJson('/archive/binders/'.binder(['name' => 'Outer', 'id' => 900])->id."/relations/inner/{$binder}")->assertOk()->getContent(),
+        'the items of an infolist' => fn (int $paper, int $binder): string => $page('/archive/binders/'.binder(['name' => 'Outer', 'id' => 900])->id),
         'the table of a select' => fn (): string => (string) getJson('/archive/papers/fields/binder_id/table')->assertOk()->getContent(),
     ];
 }
@@ -77,7 +91,7 @@ it('signs a private file on each surface for a user who may view its record', fu
     foreach (array_filter($links, fn (string $link): bool => ! str_contains($link, 'gone.pdf')) as $link) {
         get($link)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     }
-})->with(['the list', 'the edit page', 'the view modal', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select']);
+})->with(['the list', 'the edit page', 'the view modal', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select', 'the content of an action', 'the modal of a relation manager', 'the items of an infolist']);
 
 it('signs none on any surface for a user who may not', function (string $surface) {
     [$paper, $binder] = archive(isSecret: true);
@@ -86,7 +100,7 @@ it('signs none on any surface for a user who may not', function (string $surface
     $answer = stripslashes(surfaces()[$surface]($paper, $binder));
 
     expect(links($answer))->toBe([])->and($answer)->not->toContain('signature=');
-})->with(['the list', 'the edit page', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select']);
+})->with(['the list', 'the edit page', 'a simple list', 'the edit modal', 'the form of an option', 'the table of a select', 'the content of an action', 'the modal of a relation manager', 'the items of an infolist']);
 
 it('signs none on the create pages', function () {
     actingAs(user('admin'));
@@ -127,6 +141,49 @@ it('withholds an entry with the ability that decides on it', function () {
         ->and($props['record'])->not->toHaveKey('poster')
         ->and($props)->not->toHaveKeys(['fileUrls', 'downloadUrls']);
 });
+
+it('shows a simple resource its infolist beside its relation managers', function () {
+    [, $binder] = archive(isSecret: false);
+    actingAs(user('editor'));
+
+    $props = shown('/archive/binders/'.binder(['name' => 'Outer', 'id' => 900])->id);
+
+    expect(data_get($props, 'record.label'))->toBe([])
+        ->and(array_column((array) data_get($props, 'resource.infolist.components'), 'name'))->toBe(['label', 'inner'])
+        ->and(data_get($props, 'relationManagers.0.name'))->toBe('inner')
+        ->and(shownAt("/archive/binders/{$binder}", 'record', 'label', 0, 'url'))->toStartWith('/archive/uploads/file?');
+});
+
+it("guards the files of a list's items by the policy of the record that lists them", function (string $role, int $links) {
+    $path = kept('scans', 'a', 'pdf');
+    $paper = paper(['scans' => [$path], 'secret' => true]);
+    $paper->forceFill(['scan_names' => [['path' => $path, 'name' => 'Ledger 1.pdf']]])->save();
+    $resource = new /** @extends Halogen\Resource<Model> */ class extends Resource
+    {
+        protected string $model = Paper::class;
+
+        public function form(Columns $paper): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $paper): Table
+        {
+            return Table::make([]);
+        }
+    };
+    $infolist = Infolist::make([RepeatableEntry::make((new Columns(Paper::class))->scan_names)->schema(Scan::class, fn (Columns $scan): array => [
+        FileEntry::make($scan->path)->disk('local')->fileNames($scan->name),
+    ])]);
+    actingAs(user($role));
+    // A request makes the panel current.
+    get('/archive/papers')->assertOk();
+
+    $viewed = app(RecordEntries::class)->infolist($resource, $infolist, $paper);
+    $shown = (string) json_encode($viewed->states);
+
+    expect(links($shown))->toHaveCount($links)->and(str_contains($shown, 'Ledger 1.pdf'))->toBe($links > 0);
+})->with([['admin', 2], ['editor', 0]]);
 
 it('serves a PDF in a page of its own, without a session', function () {
     [$paper] = archive(isSecret: false);
@@ -229,7 +286,7 @@ function archive(bool $isSecret): array
     Storage::disk('local')->put($text, 'Plain words.');
     $paper->update(['scans' => [$pdf, $text, 'scans/gone.pdf']]);
     Storage::disk('local')->put($label = kept('labels', 'a', 'png'), png());
-    $binder = binder(['label' => $label, 'secret' => $isSecret]);
+    $binder = binder(['label' => $label, 'secret' => $isSecret, 'binder_id' => 900]);
 
     return [$paper->id, $binder->id];
 }

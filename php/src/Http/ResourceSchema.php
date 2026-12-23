@@ -8,7 +8,6 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Eloquent\Column as ModelColumn;
-use Halogen\Entries\Entry;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\ShownForm;
@@ -17,6 +16,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionItem;
+use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
@@ -49,9 +49,10 @@ final readonly class ResourceSchema
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
-     * @param  list<Entry>|null  $entries  Those of the resource's infolist, on a page that shows it.
+     * @param  list<Breadcrumb>  $breadcrumbs  The clusters that hold the resource.
+     * @param  ViewedRecord|null  $viewed  What the resource's infolist shows of a record, with the drawings of its values' icons.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?array $entries = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
@@ -64,7 +65,7 @@ final readonly class ResourceSchema
             array_filter($this->actions->ofHeader($resource, Page::Index)->all(), fn (BoundAction $action): bool => $action->handler !== null && in_array($action->handler::class, $offered, true)),
         ));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty), $entries === null ? null : $resource->resolveInfolist()?->toSchema($entries));
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty), $viewed, $breadcrumbs);
     }
 
     /**
@@ -77,10 +78,16 @@ final readonly class ResourceSchema
         return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
     }
 
-    /** @param Resource<*> $resource */
-    private function schema(Resource $resource, Form $form, Table $table, ?Infolist $infolist = null): Schema
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Breadcrumb>  $breadcrumbs
+     */
+    private function schema(Resource $resource, Form $form, Table $table, ?ViewedRecord $viewed = null, array $breadcrumbs = []): Schema
     {
         $model = new ($resource->model());
+        $infolist = $viewed->infolist ?? Absent::Property;
+        $drawn = $viewed?->states->iconNodes;
+        $icons = [...IconDrawings::in($form, $table, $infolist)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return new Schema(
             form: $form,
@@ -88,10 +95,11 @@ final readonly class ResourceSchema
             navigationLabel: $resource->navigationLabel(),
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
-            slug: $resource->slug(),
+            slug: $resource->path(),
             table: $table,
-            infolist: $infolist ?? Absent::Property,
-            iconNodes: IconDrawings::in($form, $table, $infolist) ?? Absent::Property,
+            breadcrumbs: $breadcrumbs ?: Absent::Property,
+            iconNodes: $icons === [] ? Absent::Property : new Map($icons),
+            infolist: $infolist,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }

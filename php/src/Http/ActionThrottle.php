@@ -30,7 +30,7 @@ final readonly class ActionThrottle
         if ($limit === null) {
             return;
         }
-        $key = "halogen-action:{$this->panel->id}:".hash('sha256', serialize([$resource->slug(), $action->name, $record?->getKey(), Auth::id()]));
+        $key = "halogen-action:{$this->panel->id}:".hash('sha256', serialize([$resource->path(), $action->name, $record?->getKey(), Auth::id()]));
         if ($this->limiter->hit($key, $limit->decaySeconds) <= $limit->maxAttempts) {
             return;
         }

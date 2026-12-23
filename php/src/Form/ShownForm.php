@@ -5,19 +5,23 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Action;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
+use Halogen\Entries\Entry;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Component;
+use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
+use Halogen\Schema\SectionHeaderAction;
 
 /**
  * What the user sees of a form.
  *
  * @internal
  */
-final readonly class ShownForm
+readonly class ShownForm
 {
     /** @var array<string, Field> */
     private array $fields;
@@ -26,9 +30,13 @@ final readonly class ShownForm
      * @param  list<Field>  $fields
      * @param  Closure(string): bool  $allows  Whether the policy's method lets the user see what asks for it.
      * @param  (Closure(list<Item|class-string<FormAction<*>>>): list<Schema|SectionAction>)|null  $actions  How the wire describes a layout's actions, in a form that runs them.
+     * @param  string|null  $lockReason  Why nobody may save the form, which shows it above the fields.
      */
-    public function __construct(array $fields, private Closure $allows, private ?Closure $actions = null)
+    public function __construct(array $fields, private Closure $allows, private ?Closure $actions = null, public ?string $lockReason = null)
     {
+        if ($lockReason !== null) {
+            array_map(fn (Field $field): Field => $field->lock(), $fields);
+        }
         $this->fields = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
     }
 
@@ -72,13 +80,36 @@ final readonly class ShownForm
     }
 
     /**
+     * Those of a section's header.
+     *
+     * @param  list<Item|class-string<FormAction<*>|Action<*, *>>>  $actions
+     * @return list<SectionHeaderAction>|Absent
+     */
+    public function headerActions(array $actions): array|Absent
+    {
+        return $this->formActions(array_values(array_filter($actions, fn (Item|string $action): bool => $action instanceof Item || is_a($action, FormAction::class, true))));
+    }
+
+    /** The action beside an entry's value, which an infolist alone shows. */
+    public function suffix(Entry $entry): EntryAction|Absent
+    {
+        return Absent::Property;
+    }
+
+    /** What a repeated entry shows of each of its items, whose own conditions read the item. */
+    public function ofItems(): self
+    {
+        return new self([], $this->allows);
+    }
+
+    /**
      * @param  list<Field|FormComponent>  $components
-     * @return list<BuiltinComponent>
+     * @return list<Component>
      */
     public function draw(array $components): array
     {
         return array_values(array_filter(array_map(
-            fn (Field|FormComponent $component): ?BuiltinComponent => $component instanceof Field ? $this->field($component)?->toSchema() : $component->toSchema($this),
+            fn (Field|FormComponent $component): ?Component => $component instanceof Field ? $this->field($component)?->withActions($this)->toSchema() : $component->toSchema($this),
             $components,
         )));
     }

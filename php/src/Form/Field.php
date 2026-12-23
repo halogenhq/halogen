@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\FormAction;
 use Halogen\Action\Input;
+use Halogen\Action\Item;
+use Halogen\Action\SaveSectionAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
-use Halogen\Schema\BuiltinComponent;
 use Halogen\Schema\Color;
+use Halogen\Schema\Component;
 use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Derive;
@@ -22,6 +25,7 @@ use Halogen\Schema\DeriveTemplate;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Schema\FieldSlot;
+use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Illuminate\Database\Eloquent\Model;
@@ -108,6 +112,18 @@ abstract class Field
     /** @var (Closure(): mixed)|null */
     private ?Closure $defaultUsing = null;
 
+    /** @var list<Item|class-string<FormAction<*>>> */
+    private array $hintActions = [];
+
+    /** @var list<Item|class-string<FormAction<*>>> */
+    protected array $prefixActions = [];
+
+    /** @var list<Item|class-string<FormAction<*>>> */
+    protected array $suffixActions = [];
+
+    /** @var array{hint?: list<Schema>|Absent, prefix?: list<Schema>|Absent, suffix?: list<Schema>|Absent} Those that the user sees. */
+    private array $drawnActions = [];
+
     /** @param Column<Model|Input, mixed>|RelatedColumn<*, mixed> $column */
     final protected function __construct(public readonly Column|RelatedColumn $column) {}
 
@@ -115,7 +131,7 @@ abstract class Field
     abstract public function accepts(): array;
 
     /** @internal */
-    abstract public function toSchema(): BuiltinComponent;
+    abstract public function toSchema(): Component;
 
     /**
      * @internal
@@ -227,6 +243,18 @@ abstract class Field
     public function hintColor(Color|CustomColor $color): static
     {
         $this->hintColor = $color;
+
+        return $this;
+    }
+
+    /**
+     * Adds an action beside the hint, such as one that shortens the value.
+     *
+     * @param  Item|class-string<FormAction<*>>  $action
+     */
+    public function hintAction(Item|string $action): static
+    {
+        $this->hintActions[] = $action;
 
         return $this;
     }
@@ -414,6 +442,36 @@ abstract class Field
         return $this;
     }
 
+    /**
+     * @internal
+     *
+     * @return list<Item|class-string<FormAction<*>>>
+     */
+    public function actions(): array
+    {
+        return [...$this->hintActions, ...$this->prefixActions, ...$this->suffixActions];
+    }
+
+    /**
+     * The field with its actions as the form draws them.
+     *
+     * @internal
+     */
+    public function withActions(ShownForm $form): static
+    {
+        if ($this->actions() === []) {
+            return $this;
+        }
+        $field = clone $this;
+        $field->drawnActions = [
+            'hint' => $form->formActions($this->hintActions),
+            'prefix' => $form->formActions($this->prefixActions),
+            'suffix' => $form->formActions($this->suffixActions),
+        ];
+
+        return $field;
+    }
+
     /** The column that the field writes. */
     public function name(): string
     {
@@ -589,6 +647,7 @@ abstract class Field
         return array_keys(array_filter([
             'counts its characters after its label: do it under the input, with `belowContent()`.' => array_any($this->afterLabel, fn (Slot $slot): bool => $slot->countsCharacters()),
             'waits to send its state, and has no `afterStateUpdated()` that reads it.' => $this->live !== null && $this->afterStateUpdated === null,
+            'saves a section: move SaveSectionAction to a section\'s footer.' => array_any($this->actions(), fn (Item|string $action): bool => $action instanceof SaveSectionAction),
             'gives its hint\'s icon a tooltip without a `hintIcon()`.' => $this->hintIconTooltip !== null && $this->hintIcon === null,
         ]));
     }
@@ -643,6 +702,7 @@ abstract class Field
             hiddenOn: $hiddenOn === [] ? Absent::Property : $hiddenOn,
             hiddenWhen: $this->hiddenWhen ?? Absent::Property,
             hint: is_string($this->hint) ? $this->hint : Absent::Property,
+            hintActions: $this->drawnActions['hint'] ?? Absent::Property,
             hintHtml: $this->hint instanceof Markdown ? $this->hint->toHtml() : Absent::Property,
             hintColor: $this->hintColor ?? Absent::Property,
             hintIcon: $this->hintIcon ?? Absent::Property,
@@ -651,7 +711,9 @@ abstract class Field
             live: $this->liveField(),
             liveValidation: ($this->isLivelyValidated ?? FormDefaults::current()->isLivelyValidated) ?: Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
+            prefixActions: $this->drawnActions['prefix'] ?? Absent::Property,
             readOnly: $flag($this->isReadOnly || $this->isLocked),
+            suffixActions: $this->drawnActions['suffix'] ?? Absent::Property,
             requiredOn: $isRequired || $requiredOn === [] ? Absent::Property : $requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
             visibleTo: $flag($this->abilities !== []),

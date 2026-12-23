@@ -63,12 +63,13 @@ final readonly class RecordFiles
     }
 
     /**
-     * What an image column or entry shows of the paths that its column holds. A column without a disk holds URLs.
+     * What an image column or entry shows of the paths that its column holds. A column without a disk holds URLs. Without
+     * a record, as a page has none, a file that isn't public shows to nobody.
      *
-     * @param  Resource<*>  $resource
+     * @param  Resource<*>|null  $resource
      * @return string|FileDetails|list<string|FileDetails>|null
      */
-    public function images(Resource $resource, Model $record, ImageColumn|ImageEntry $item, mixed $value): string|FileDetails|array|null
+    public function images(?Resource $resource, ?Model $record, ImageColumn|ImageEntry $item, mixed $value): string|FileDetails|array|null
     {
         $storage = $item->storage();
         if ($storage !== null && ! $this->shows($storage, $resource, $record)) {
@@ -86,29 +87,30 @@ final readonly class RecordFiles
     }
 
     /**
-     * @param  Resource<*>  $resource
+     * @param  Resource<*>|null  $resource
+     * @param  Model|Input  $of  What holds the files, such as an item that the record lists.
      * @return list<FileDetails>
      */
-    public function files(Resource $resource, Model $record, FileEntry $entry, mixed $value): array
+    public function files(?Resource $resource, ?Model $record, FileEntry $entry, mixed $value, Model|Input $of): array
     {
         $storage = $entry->storage();
         if (! $this->shows($storage, $resource, $record)) {
             return [];
         }
         $paths = FileUpload::paths($value);
-        $names = $this->names($entry->names, $paths, $record);
+        $names = $this->names($entry->names, $paths, $of);
 
         return array_map(fn (string $path): FileDetails => $this->links->details($storage, $path, $names[$path] ?? null), $paths);
     }
 
     /**
-     * @param  Column<Model|Input, mixed>|null  $column
+     * @param  Column<*, mixed>|null  $column
      * @param  list<string>  $paths
      * @return array<string, string>
      */
-    private function names(?Column $column, array $paths, Model $record): array
+    private function names(?Column $column, array $paths, Model|Input $of): array
     {
-        return $column === null || in_array($column->name(), $record->getHidden(), true) ? [] : FileSaves::namesOf($column, $paths, $record);
+        return $column === null || $of instanceof Model && in_array($column->name(), $of->getHidden(), true) ? [] : FileSaves::namesOf($column, $paths, $of);
     }
 
     private function image(FileStorage $storage, string $path, bool $opens, bool $checks): string|FileDetails|null
@@ -121,10 +123,10 @@ final readonly class RecordFiles
         return $details?->viewer === FileViewer::Image ? $details : $this->links->url($storage, $path);
     }
 
-    /** @param Resource<*> $resource */
-    private function shows(FileStorage $storage, Resource $resource, Model $record): bool
+    /** @param Resource<*>|null $resource */
+    private function shows(FileStorage $storage, ?Resource $resource, ?Model $record): bool
     {
-        return $storage->isPublic() || $this->access->allows($resource, 'view', $record);
+        return $storage->isPublic() || $resource !== null && $record !== null && $this->access->allows($resource, 'view', $record);
     }
 
     /**

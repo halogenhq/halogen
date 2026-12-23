@@ -7,8 +7,9 @@ namespace Halogen\Entries;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Files\ShowsImages;
+use Halogen\Form\ShownForm;
+use Halogen\Schema\EntryBase;
 use Halogen\Schema\ImageEntry as Schema;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 /** Shows the image at the URL that the column holds, or the file of a `disk()` whose path it holds. A list shows each. It needs `alt()` or `decorative()`. */
@@ -19,7 +20,7 @@ final class ImageEntry extends Entry
     /** @internal */
     public private(set) bool $checksFileExistence = false;
 
-    /** @param Column<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>> $column */
+    /** @param Column<*, string|array<mixed>|Collection<array-key, mixed>> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -49,13 +50,14 @@ final class ImageEntry extends Entry
     public function problems(): array
     {
         return [
+            ...parent::problems(),
             ...$this->imageProblems(),
             ...($this->checksFileExistence && $this->storage === null ? ['checks files that it reads from no disk: name it with disk().'] : []),
         ];
     }
 
-    public function toSchema(): Schema
+    protected function draw(EntryBase $base, ShownForm $form): Schema
     {
-        return new Schema($this->base(), ...$this->imageProperties());
+        return new Schema($base, ...$this->imageProperties());
     }
 }

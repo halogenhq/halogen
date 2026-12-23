@@ -95,6 +95,11 @@ final class ManagedResource extends Resource
         return $this->related->version($columns);
     }
 
+    public function formLocked(Model $record): ?string
+    {
+        return $this->related->formLocked($record);
+    }
+
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
     {
         return $this->related->tenantOwnershipRelationship($columns);
@@ -108,6 +113,11 @@ final class ManagedResource extends Resource
     public function slug(): string
     {
         return $this->related->slug();
+    }
+
+    public function cluster(): ?string
+    {
+        return $this->related->cluster();
     }
 
     public function modelLabel(): string

@@ -1,0 +1,329 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Closure;
+use Halogen\Action\Action;
+use Halogen\Action\Input;
+use Halogen\Action\InputClass;
+use Halogen\Action\Item;
+use Halogen\Action\UrlAction;
+use Halogen\Eloquent\Aggregate;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
+use Halogen\Entries\Entry;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\IconEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\ShownInfolist;
+use Halogen\Files\RecordFiles;
+use Halogen\Form\ShownForm;
+use Halogen\Icons\IconDrawings;
+use Halogen\PanelResources;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\EntryAction;
+use Halogen\Schema\EntryStates;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
+use Halogen\Table\Computed;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+
+/**
+ * What a record's entries show its user. An entry that they don't see leaves its value and its URL out too, and a related
+ * record that they don't reach in its own resource gives no value.
+ *
+ * @internal
+ */
+final readonly class RecordEntries
+{
+    public function __construct(
+        private ResourceAccess $access,
+        private RecordValues $values,
+        private RecordFiles $files,
+        private PanelResources $resources,
+        private ResourceActions $actions,
+        private ActionSchema $actionSchema,
+        private ActionStates $actionStates,
+    ) {}
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function infolist(Resource $resource, Infolist $infolist, Model $record): ViewedRecord
+    {
+        $shown = $this->shown($resource, $infolist, $record);
+        $seen = array_filter($infolist->entries, fn (Entry $entry): bool => $entry->isSeen($shown));
+
+        return new ViewedRecord(
+            $infolist->toSchema($shown),
+            $this->states($resource, $shown, $infolist->entries, $record, Operation::View),
+            array_values(array_unique(array_filter(array_map(fn (Entry $entry): ?string => $entry->shown->lazy, $seen)))),
+        );
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function section(Resource $resource, Infolist $infolist, Model $record, string $section): EntryStates
+    {
+        return $this->states($resource, $this->shown($resource, $infolist, $record), $infolist->entries, $record, Operation::View, $section);
+    }
+
+    /**
+     * What an action's modal shows of the record.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function content(Resource $resource, Infolist $content, Model $record): EntryStates
+    {
+        return $this->states($resource, $this->access->infolist($resource, $record, fn (): array => []), $content->entries, $record, Operation::View);
+    }
+
+    /**
+     * Those among a form's fields.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Entry>  $entries
+     */
+    public function form(Resource $resource, array $entries, Model $record, Operation $operation): EntryStates
+    {
+        return $this->states($resource, $this->access->form($resource, [], $record), $entries, $record, $operation);
+    }
+
+    /**
+     * What the entries read of an object that is no record, such as the data that a page mounts.
+     *
+     * @param  list<Entry>  $entries
+     */
+    public function input(ShownForm $shown, array $entries, Input $input): EntryStates
+    {
+        $held = InputClass::values($input);
+
+        return $this->read($shown, array_values(array_filter($entries, fn (Entry $entry): bool => $entry->isSeen($shown))), $held, fn (): Input => $input, null, null);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function shown(Resource $resource, Infolist $infolist, Model $record): ShownInfolist
+    {
+        // A closure reads what the infolist shows of other records, whichever of its entries the user sees.
+        if (array_any($infolist->entries, fn (Entry $entry): bool => $entry->shown->conditions !== [])) {
+            $this->load($record, $infolist->entries);
+        }
+
+        return $this->access->infolist($resource, $record, fn (array $items): array => $this->recordActions($resource, $items, $record));
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Entry>  $entries
+     */
+    private function states(Resource $resource, ShownForm $shown, array $entries, Model $record, Operation $operation, ?string $section = null): EntryStates
+    {
+        $seen = array_values(array_filter($entries, fn (Entry $entry): bool => $entry->shown->lazy === $section
+            && ! in_array($operation, $entry->shown->hiddenOn, true) && $entry->isSeen($shown)));
+        $withheld = $this->load($record, $seen);
+        $columns = array_map(fn (Entry $entry): ?string => $entry->column instanceof Column ? $entry->column->name() : null, $seen);
+
+        return $this->read($shown, $seen, $this->values->attributes($record, array_values(array_filter($columns, is_string(...)))), fn (): Model => $record, $resource, $record, $withheld);
+    }
+
+    /**
+     * @param  list<Entry>  $entries  Those that the user sees.
+     * @param  array<mixed>  $held  The values of the columns that they name.
+     * @param  Closure(): (Model|Input)  $of  What a closure reads.
+     * @param  \Halogen\Resource<Model>|null  $resource
+     * @param  Model|null  $record  The record whose policy says who gets the URL of a file that isn't public.
+     * @param  list<string>  $withheld  The entries whose records the user doesn't reach.
+     */
+    private function read(ShownForm $shown, array $entries, array $held, Closure $of, ?Resource $resource, ?Model $record, array $withheld = []): EntryStates
+    {
+        $values = $urls = $icons = [];
+        foreach ($entries as $entry) {
+            $source = $entry->column;
+            $value = match (true) {
+                in_array($entry->name(), $withheld, true) => null,
+                $entry instanceof RepeatableEntry => $this->items($shown, $entry, $held, $of, $resource, $record),
+                $entry instanceof FileEntry => $this->files->files($resource, $record, $entry, $held[$source->name()] ?? null, $of()),
+                $entry instanceof ImageEntry => $this->files->images($resource, $record, $entry, $held[$source->name()] ?? null),
+                $source instanceof Column => $held[$source->name()] ?? null,
+                $source instanceof Computed => $this->values->computed(($source->state)($of())),
+                default => ! $source instanceof Relation && ($holder = $of()) instanceof Model ? $this->values->of($holder, $source) : null,
+            };
+            $values[$entry->name()] = $value;
+            if ($entry instanceof IconEntry && $entry->namesIcon()) {
+                $icons[] = array_map(fn (mixed $name): ?Icon => is_string($name) ? Icon::tryFrom($name) : null, is_array($value) ? $value : [$value]);
+            }
+            $url = $entry->url === null ? null : ($entry->url)($of());
+            if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
+                $urls[$entry->name()] = $url;
+            }
+        }
+
+        return new EntryStates(new Map($urls), new Map($values), iconNodes: IconDrawings::in($icons) ?? Absent::Property);
+    }
+
+    /**
+     * @param  array<mixed>  $held
+     * @param  Closure(): (Model|Input)  $of
+     * @param  \Halogen\Resource<Model>|null  $resource
+     * @return list<EntryStates>
+     */
+    private function items(ShownForm $shown, RepeatableEntry $repeated, array $held, Closure $of, ?Resource $resource, ?Model $record): array
+    {
+        $source = $repeated->column;
+        if ($source instanceof Relation) {
+            $holder = $of();
+            $items = $holder instanceof Model ? $holder->getRelation($source->name()) : [];
+            $items = $items instanceof Collection ? $items->all() : array_filter([$items]);
+        } else {
+            $list = json_decode((string) json_encode($held[$source->name()] ?? [], JSON_THROW_ON_ERROR), true);
+            $items = is_array($list) ? array_filter($list, is_array(...)) : [];
+        }
+        abort_if(count($items) > $repeated->maxItems, 413);
+
+        return array_values(array_map(fn (mixed $item): EntryStates => $this->item($shown->ofItems(), $repeated, $item, $resource, $record), $items));
+    }
+
+    /** @param \Halogen\Resource<Model>|null $resource */
+    private function item(ShownForm $shown, RepeatableEntry $repeated, mixed $item, ?Resource $resource, ?Model $record): EntryStates
+    {
+        $class = (string) $repeated->item;
+        /** @var array<string, mixed> $held */
+        $held = is_array($item) ? $item : [];
+        $of = fn (): Model|Input => match (true) {
+            $item instanceof Model => $item,
+            default => InputClass::make(is_a($class, Input::class, true) ? $class : throw new \LogicException("[{$repeated->name()}] reads its items as {$class}, which is no Input."), $held),
+        };
+        $entries = array_values(array_filter(
+            $repeated->entries(),
+            fn (Entry $entry): bool => $entry->isSeen($shown) && array_all($entry->shown->conditions, fn (Closure $condition): bool => $condition($of()) === true),
+        ));
+        if ($item instanceof Model) {
+            $columns = array_map(fn (Entry $entry): ?string => $entry->column instanceof Column ? $entry->column->name() : null, $entries);
+            $held = $this->values->attributes($item, array_values(array_filter($columns, is_string(...))));
+        }
+        // A related record's own policy guards its files where the panel has a resource for it, and its holder's elsewhere.
+        $own = $item instanceof Model ? $this->resources->ofModel($item::class) : null;
+        $states = $this->read($shown, $entries, $held, $of, $own ?? $resource, $own === null ? $record : $item);
+
+        return new EntryStates($states->urls, $states->values);
+    }
+
+    /**
+     * Reads what the entries show of other records, each relation in one query.
+     *
+     * @param  list<Entry>  $entries
+     * @return list<string> The entries that the user may read no value of.
+     */
+    private function load(Model $record, array $entries): array
+    {
+        $limits = $aggregates = $withheld = [];
+        foreach ($entries as $entry) {
+            $source = $entry->column;
+            if ($source instanceof RelatedColumn) {
+                $limits[$source->relation()] = PHP_INT_MAX;
+            } elseif ($source instanceof Relation && $entry instanceof RepeatableEntry) {
+                $limits[$source->name()] = max($limits[$source->name()] ?? 0, $entry->maxItems + 1);
+            } elseif ($source instanceof Aggregate) {
+                $aggregates[] = $source;
+            }
+        }
+        foreach ($limits as $name => $limit) {
+            $record->setRelation($name, $this->related($record, $name, $limit));
+        }
+        if ($aggregates === [] || ! $record->exists) {
+            return [];
+        }
+        $query = $record->newQueryWithoutScopes()->select($record->getQualifiedKeyName())->whereKey($record->getKey());
+        foreach ($aggregates as $aggregate) {
+            $relation = $record->{$aggregate->relation()}();
+            $related = $relation instanceof EloquentRelation ? $this->resources->ofModel($relation->getRelated()::class) : null;
+            if ($related !== null && ! $this->access->allows($related, 'viewAny')) {
+                $withheld[] = $aggregate->name();
+
+                continue;
+            }
+            $aggregate->select($query, function (Builder $query) use ($related): void {
+                if ($related !== null) {
+                    self::keepReached($query, $related);
+                }
+            });
+        }
+        $computed = $query->first();
+        foreach ($aggregates as $aggregate) {
+            $record->setAttribute($aggregate->name(), $computed?->getAttribute($aggregate->name()));
+            $record->syncOriginalAttribute($aggregate->name());
+        }
+
+        return $withheld;
+    }
+
+    /** @return Collection<int, Model>|Model|null */
+    private function related(Model $record, string $name, int $limit): Collection|Model|null
+    {
+        $relation = $record->{$name}();
+        assert($relation instanceof EloquentRelation);
+        if ($relation instanceof MorphTo) {
+            $one = $relation->getResults();
+            $resource = $one instanceof Model ? $this->resources->ofModel($one::class) : null;
+
+            return $one instanceof Model && ($resource === null || $this->access->allows($resource, 'viewAny') && $resource->scopedQuery()->whereKey($one->getKey())->exists()) ? $one : null;
+        }
+        $resource = $this->resources->ofModel($relation->getRelated()::class);
+        if ($resource !== null) {
+            if (! $this->access->allows($resource, 'viewAny')) {
+                return null;
+            }
+            self::keepReached($relation->getQuery(), $resource);
+        }
+        if ($limit !== PHP_INT_MAX) {
+            $relation->getQuery()->limit($limit);
+        }
+        $results = $relation->getResults();
+
+        /** @var Collection<int, Model>|Model|null */
+        return $results instanceof Collection || $results instanceof Model ? $results : null;
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function keepReached(Builder $query, Resource $resource): void
+    {
+        $reached = $resource->scopedQuery();
+        $key = $reached->getModel()->getQualifiedKeyName();
+        $query->whereIn($query->getModel()->getQualifiedKeyName(), $reached->select($key)->reorder()->toBase());
+    }
+
+    /**
+     * The resource's own actions as the record's header shows them. A link without a URL on the record shows nowhere.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Item|class-string<Action<*, *>>>  $items
+     * @return list<EntryAction>
+     */
+    private function recordActions(Resource $resource, array $items, Model $record): array
+    {
+        $drawn = [];
+        foreach ($items as $item) {
+            $action = $this->actions->placed($resource, $item);
+            if ($action === null) {
+                continue;
+            }
+            $state = $this->actionStates->of($resource, [$action], $record)->entries[$action->name] ?? null;
+            if ($state !== null || ! $action->definition instanceof UrlAction) {
+                $drawn[] = new EntryAction($this->actionSchema->one($resource, $action), $state ?? Absent::Property);
+            }
+        }
+
+        return $drawn;
+    }
+}

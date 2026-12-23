@@ -19,6 +19,7 @@ use Halogen\RelationGroup;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Model;
 
 /** @extends \Halogen\Resource<Series> */
 class SeriesResource extends Resource
@@ -37,6 +38,11 @@ class SeriesResource extends Resource
     public function recordTitle(Columns $series): Column
     {
         return $series->title;
+    }
+
+    public function formLocked(Model $series): ?string
+    {
+        return $series->title === 'Archived' ? 'It is in the archive.' : null;
     }
 
     public function relationManagers(): array

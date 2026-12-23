@@ -11,7 +11,7 @@
     },
     {
         "source": "packages/react/stubs",
-        "targets": { "rust": "rust/halogen-react/stubs", "go": "go/react/stubs" },
+        "targets": { "rust": "rust/halogen-react/stubs", "go": "go/react/stubs", "php": "php/react/stubs" },
         "writer": "ci"
     },
     {

@@ -1,0 +1,8 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MapPickerProps",
+    "type": "object",
+    "properties": { "zoom": { "type": "integer", "maximum": 20 } },
+    "required": ["zoom"],
+    "additionalProperties": false
+}

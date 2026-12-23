@@ -7,6 +7,7 @@ namespace Halogen\Action;
 use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Field;
 use Halogen\Form\FormComponent;
 use Halogen\Notification;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * How an action shows, what its modal collects and which records offer it.
  *
- * @template TModel of Model
+ * @template TModel of Model|Input
  * @template TInput of Input
  */
 final class Definition extends Modal
@@ -88,6 +89,9 @@ final class Definition extends Modal
     /** @var (Closure(TModel): string)|null */
     public private(set) ?Closure $modalDescriptionOf = null;
 
+    /** @var (Closure(Columns<TModel>): Infolist)|null */
+    public private(set) ?Closure $content = null;
+
     /** @var (Closure(TModel): TInput)|null */
     public private(set) ?Closure $fill = null;
 
@@ -112,7 +116,7 @@ final class Definition extends Modal
     public function isOfForm(): bool
     {
         return $this->input === null && ! $this->isVersioned && ! $this->isDownload && $this->keyBindings === [] && $this->footerActions === [] && $this->optimistic === null
-            && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf], fn (?Closure $asked): bool => $asked === null);
+            && array_all([$this->visible, $this->disabled, $this->labelOf, $this->iconOf, $this->colorOf, $this->badgeOf, $this->modalHeadingOf, $this->modalDescriptionOf, $this->optimisticOf, $this->content], fn (?Closure $asked): bool => $asked === null);
     }
 
     /** Replaces the wire ID that the class's name gives, as in `publish-now`. */
@@ -319,6 +323,18 @@ final class Definition extends Modal
         return $this;
     }
 
+    /**
+     * Shows entries of the record's own columns above the modal's fields.
+     *
+     * @param  Closure(Columns<TModel>): Infolist  $content
+     */
+    public function content(Closure $content): static
+    {
+        $this->content = $content;
+
+        return $this;
+    }
+
     /** @param Closure(TModel): string $heading */
     public function modalHeadingUsing(Closure $heading): static
     {
@@ -358,7 +374,7 @@ final class Definition extends Modal
     /**
      * Offers another action beside the modal's submit button, which starts from this modal's validated input and runs instead.
      *
-     * @param  class-string<Action<TModel, *>&FooterAction>  $action
+     * @param  class-string<Action<*, *>&FooterAction>  $action
      */
     public function extraFooterAction(string $action): static
     {

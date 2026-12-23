@@ -38,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property list<string> $channels
  * @property array<string, string> $sources
  * @property list<array{string, string}> $links
+ * @property list<array{name: string, role: string}> $credits
  * @property Carbon|null $launch_party_at
  * @property Carbon $starts_at
  * @property Carbon $ends_at
@@ -63,6 +64,7 @@ final class Post extends Model
             'channels' => 'array',
             'sources' => 'array',
             'links' => 'array',
+            'credits' => 'array',
             'launch_party_at' => 'datetime',
             'starts_at' => 'datetime',
             'ends_at' => 'datetime',

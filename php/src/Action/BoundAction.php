@@ -6,6 +6,7 @@ namespace Halogen\Action;
 
 use Closure;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
@@ -98,6 +99,14 @@ final readonly class BoundAction
         return $own?->selected === null || $own->input === null ? null : ($own->selected)(new Columns($own->input))->name();
     }
 
+    /** What the modal shows of the record. */
+    public function content(): ?Infolist
+    {
+        $content = $this->own()?->content;
+
+        return $content === null || $this->handler === null ? null : $content(new Columns($this->handler->model()));
+    }
+
     public function isVersioned(): bool
     {
         return $this->own()->isVersioned ?? false;
@@ -145,7 +154,7 @@ final readonly class BoundAction
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),
             'reads its modal from one record, and runs on none, or on many.' => $this->kind !== ActionKind::Record
-                && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $this->footers !== []),
+                && ($own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null || $this->footers !== []),
             'reads the ticked rows with accessSelectedRecords(), which a record\'s action alone can.' => $own?->selected !== null && $this->kind !== ActionKind::Record,
             'runs on the form as the user fills it in, with a confirmation at most: keep its modal\'s schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.' => $this->kind === ActionKind::Form
                 && $own !== null && ! $own->isOfForm(),

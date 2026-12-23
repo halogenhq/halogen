@@ -9,6 +9,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\BoundGroup;
 use Halogen\Action\BuiltinAction;
+use Halogen\Action\ClientAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\KeyBinding;
@@ -27,8 +28,8 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\Action;
 use Halogen\Schema\ActionGroup;
 use Halogen\Schema\ActionItem;
-use Halogen\Schema\BuiltinComponent;
 use Halogen\Schema\Color;
+use Halogen\Schema\Component;
 use Halogen\Schema\FormAction;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
@@ -66,6 +67,19 @@ final readonly class ActionSchema
     }
 
     /**
+     * What the user sees of the form that would save the record. A locked one runs no action.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<Field>  $fields  Those that the user sees.
+     */
+    public function editForm(Resource $resource, array $fields, Model $record): ShownForm
+    {
+        $reason = $resource->formLocked($record);
+
+        return $reason === null ? $this->form($resource, $fields, $record) : $this->access->form($resource, $fields, $record, lockReason: $reason);
+    }
+
+    /**
      * A layout's actions.
      *
      * @param  \Halogen\Resource<*>  $resource
@@ -75,11 +89,19 @@ final readonly class ActionSchema
     public function drawn(Resource $resource, array $items): array
     {
         return array_merge([], ...array_map(
-            fn (Item|string $item): array => $item instanceof SaveSectionAction
-                ? [SectionAction::SaveSection]
-                : array_map(fn (BoundAction $action): FormAction => new FormAction($this->action($resource, $action)), $this->actions->inLayout($resource, [$item])->all()),
+            fn (Item|string $item): array => match (true) {
+                $item instanceof SaveSectionAction => [SectionAction::SaveSection],
+                $item instanceof ClientAction => [$item->toSchema()],
+                default => array_map(fn (BoundAction $action): FormAction => new FormAction($this->action($resource, $action)), $this->actions->inLayout($resource, [$item])->all()),
+            },
             $items,
         ));
+    }
+
+    /** @param \Halogen\Resource<*> $resource */
+    public function one(Resource $resource, BoundAction $action): Action
+    {
+        return $this->action($resource, $action);
     }
 
     /**
@@ -147,7 +169,7 @@ final readonly class ActionSchema
      * What the user sees of the action's modal.
      *
      * @param  \Halogen\Resource<*>  $resource
-     * @return list<BuiltinComponent>
+     * @return list<Component>
      */
     private function modal(Resource $resource, BoundAction $bound): array
     {
@@ -179,7 +201,7 @@ final readonly class ActionSchema
             default => [Icon::Eye, false, false],
         };
         $components = $this->modal($resource, $bound);
-        $isFilled = $bound->fields !== [] || $bound->footers !== [];
+        $isFilled = $bound->fields !== [] || $own?->content !== null || $bound->footers !== [];
 
         return new Action(
             $bound->isBuiltin('create') && $shown->label === null ? Catalog::current()->message('resources.actions.new', ['label' => $resource->modelLabel()]) : $bound->label(),
@@ -195,6 +217,7 @@ final readonly class ActionSchema
             inModal: $shown instanceof ViewAction && $shown->isInModal ? true : Absent::Property,
             keyBindings: $own === null || $own->keyBindings === [] ? Absent::Property : KeyBinding::written($own->keyBindings),
             labeledFrom: $shown->labeledFrom ?? Absent::Property,
+            modalContent: $bound->content()?->toSchema($this->access->form($resource, [], null)) ?? Absent::Property,
             modalDescription: $modal->modalDescription ?? Absent::Property,
             modalHeading: $modal->modalHeading ?? Absent::Property,
             modalIcon: $modal->modalIcon ?? Absent::Property,
@@ -208,7 +231,7 @@ final readonly class ActionSchema
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
             outlined: $shown->isOutlined ?: Absent::Property,
-            recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null ? true : Absent::Property,
+            recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
             resourceAction: ! $shown instanceof BuiltinAction && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,

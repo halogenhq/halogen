@@ -4,43 +4,61 @@ declare(strict_types=1);
 
 namespace Halogen\Entries;
 
+use Halogen\Form\Form;
+use Halogen\Form\FormComponent;
+use Halogen\Form\Layout;
+use Halogen\Form\Shown;
+use Halogen\Form\ShownForm;
+use Halogen\Form\TakesLayoutColumns;
 use Halogen\Schema\Infolist as Schema;
 use Halogen\Schema\Map;
-use Halogen\Support\Responsive;
 
-/** What a record's View page shows in place of its form. */
+/** What a page or a modal shows of a record: entries, and the layouts that hold them. */
 final class Infolist
 {
-    /** @var Map<int>|null */
-    private ?Map $columns = null;
+    use TakesLayoutColumns;
 
-    /** @param list<Entry> $entries */
-    private function __construct(public readonly array $entries) {}
+    /**
+     * Those that its layouts hold too, in their order.
+     *
+     * @var list<Entry>
+     */
+    public readonly array $entries;
 
-    /** @param list<Entry> $entries */
-    public static function make(array $entries): self
+    /** @param list<FormComponent> $components */
+    private function __construct(private readonly array $components)
     {
-        return new self($entries);
+        foreach ($components as $component) {
+            $component->hideWithin(new Shown);
+        }
+        $this->entries = Entry::within($components);
     }
 
-    /** @param array<string, int> $columns How many columns by the container's size, as in `['default' => 1, 'md' => 2, 'xl' => 3]`. */
-    public function columns(array $columns): self
+    /** @param list<FormComponent> $components */
+    public static function make(array $components): self
     {
-        $this->columns = Responsive::counts($columns);
-
-        return $this;
+        return new self($components);
     }
 
     /**
      * @internal
      *
-     * @param  list<Entry>  $entries  Those that the user sees.
+     * @return list<Layout>
      */
-    public function toSchema(array $entries): Schema
+    public function layouts(): array
     {
-        return new Schema(
-            columns: $this->columns ?? new Map(['default' => 1, 'md' => 2]),
-            components: array_map(fn (Entry $entry) => $entry->toSchema(), $entries),
-        );
+        return Form::layoutsOf($this->components);
+    }
+
+    /** @internal */
+    public function hasFields(): bool
+    {
+        return array_any($this->components, fn (FormComponent $component): bool => $component->fields() !== []);
+    }
+
+    /** @internal */
+    public function toSchema(ShownForm $shown): Schema
+    {
+        return new Schema(columns: $this->columns ?? new Map(['default' => 1, 'md' => 2]), components: $shown->draw($this->components));
     }
 }

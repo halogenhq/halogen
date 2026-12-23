@@ -58,3 +58,29 @@ it('adds a photo to a venue, and deletes it with the last venue that shows it', 
     patch("/admin/forge/venues/{$other->id}", ['photos' => []])->assertRedirect()->assertSessionHasNoErrors();
     Storage::disk('public')->assertMissing($added)->assertExists('venues/hanoi-1.jpg');
 });
+
+it("shows a post's cover by a signed link, and none once its file is gone", function () {
+    actingAs(member(Role::Admin));
+    $post = Post::query()->whereNotNull('cover')->firstOrFail();
+    $cover = fn (): mixed => get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record.cover');
+
+    $url = $cover();
+    assert(is_string($url));
+    get($url)->assertOk();
+    expect($url)->toContain('signature=');
+
+    $post->forceFill(['cover' => 'covers/deleted.jpg'])->saveQuietly();
+    expect($cover())->toBeNull();
+});
+
+it("shows a venue's photos and facts beside the meetups held there", function () {
+    actingAs(member(Role::Admin));
+    $venue = Venue::query()->has('meetups')->oldest('id')->firstOrFail();
+
+    $page = get("/admin/forge/venues/{$venue->id}")->assertOk();
+
+    expect($page->inertiaProps('record.photos.0.viewer'))->toBe('image')
+        ->and($page->inertiaProps('record.meetups_count'))->toBe($venue->meetups()->count())
+        ->and($page->inertiaProps('relationManagers.0.name'))->toBe('meetups')
+        ->and($page->inertiaProps())->toHaveKey('relationManager:meetups');
+});

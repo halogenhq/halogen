@@ -6,10 +6,13 @@ use App\Enums\Role;
 use App\Models\Category;
 use App\Models\Meetup;
 use App\Models\Post;
+use App\Models\Subscriber;
 use App\Models\User;
 use App\Models\Venue;
+use Halogen\Testing\HalogenPage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Session;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -20,6 +23,8 @@ use function Pest\Laravel\getJson;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
+
+const SCHEMAS = __DIR__.'/../../../../rust/examples/demo/resources/js/halogen';
 
 function persona(Role $role): User
 {
@@ -78,8 +83,12 @@ it('refuses a post at an address that the title has', function () {
 });
 
 it('refuses a change of an issue that its readers have', function () {
-    actingAs(persona(Role::Editor));
+    actingAs(persona(Role::Editor)->forceFill(['locale' => 'en']));
 
+    get('/admin/forge/issues/1/edit')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('resource.form.locked', true)
+        ->where('resource.form.components.0.heading', "This issue has been sent, so it can't change.")
+        ->etc());
     patchJson('/admin/forge/issues/1', ['number' => 1, 'subject' => 'Rewritten'])->assertConflict();
     patchJson('/admin/forge/issues/6', ['number' => 6, 'subject' => 'Rewritten'])->assertStatus(302);
 });
@@ -308,4 +317,54 @@ it('puts the stage and the own posts beside the search of the posts', function (
 
     get('/admin/forge/posts')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('resource.table.filters', fn (Collection $filters) => $filters->where('promoted', true)->pluck('name')->all() === ['stage', 'mine']));
+});
+
+it('shows each reader the facts of a post that they may see', function (Role $role, array $shown) {
+    $post = Post::query()->whereNotNull('fee')->has('tags')->firstOrFail();
+    actingAs(persona($role));
+
+    $record = (array) get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record');
+    expect([array_key_exists('fee', $record), $record['user__name'], array_key_exists('content', $record)])->toBe([$shown[0], $shown[1] ? $post->user?->name : null, false]);
+})->with([
+    'an admin' => [Role::Admin, [true, true]],
+    // A moderator has no staff list, which the author's name belongs to.
+    'a moderator' => [Role::Moderator, [false, false]],
+]);
+
+it("shows a venue's door code to the community team alone, and its coordinates on the map", function () {
+    $venue = Venue::query()->firstOrFail();
+    foreach ([[Role::Moderator, true], [Role::Viewer, false]] as [$role, $isTeam]) {
+        Session::flush();
+        actingAs(persona($role));
+        $page = get("/admin/forge/venues/{$venue->id}")->assertOk();
+        HalogenPage::from($page)->assertCustomProps('LocationEntry', SCHEMAS.'/location.schema.json');
+        $record = (array) $page->inertiaProps('record');
+        expect(array_key_exists('details', $record))->toBe($isTeam)->and($record['location'])->toBe($venue->location);
+    }
+    Session::flush();
+    actingAs(persona(Role::Moderator));
+    HalogenPage::from(get("/admin/forge/venues/{$venue->id}/edit"))->assertCustomProps('MapPicker', SCHEMAS.'/map-picker.schema.json');
+    HalogenPage::from(get('/admin/forge/venues'))->assertCustomProps('LocationColumn', SCHEMAS.'/location.schema.json');
+});
+
+it("reads a subscriber's editions by their names", function () {
+    actingAs(persona(Role::Moderator));
+    $subscriber = Subscriber::query()->whereJsonContains('interests', 'weekly')->firstOrFail();
+
+    expect(get("/admin/forge/subscribers/{$subscriber->id}")->assertOk()->inertiaProps('record.editions'))->toContain('The Weekly Forge');
+});
+
+it('groups the desks in the sidebar, and counts what waits at them', function () {
+    persona(Role::Editor)->forceFill(['locale' => 'en'])->save();
+    actingAs(persona(Role::Editor));
+    $page = get('/admin/forge/tags')->assertOk();
+    /** @var list<array{label: string, items: list<array{label: string}>}> $groups */
+    $groups = $page->inertiaProps('panel.navigation');
+
+    expect(array_map(fn (array $group): array => [$group['label'], ...array_column($group['items'], 'label')], $groups))->toBe([
+        ['Newsroom', 'Posts', 'New post', 'Comments'],
+        ['Events', 'Meetups', 'Venues'],
+        ['Audience', 'Subscribers', 'Issues'],
+        ['Administration', 'Staff', 'Website', 'Analytics'],
+    ])->and($page->inertiaProps('panel.navigation.0.items.0.children.0.label'))->toBe('Categories');
 });

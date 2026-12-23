@@ -7,6 +7,7 @@ namespace Halogen\Files;
 use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
+use Halogen\Action\InputClass;
 use Halogen\Eloquent\Column;
 use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
@@ -46,7 +47,7 @@ final readonly class FileSaves
             if (in_array($item, $held, true)) {
                 continue;
             }
-            $upload = is_string($item) ? $this->uploads->waiting($item, Uploads::target($resource->slug(), $field->name(), $action)) : null;
+            $upload = is_string($item) ? $this->uploads->waiting($item, Uploads::target($resource->path(), $field->name(), $action)) : null;
             if ($upload === null) {
                 return $this->refusal($field);
             }
@@ -81,7 +82,7 @@ final readonly class FileSaves
                 continue;
             }
             $held = $this->held($field, $record);
-            [$values, $taken] = $this->take(Uploads::target($resource->slug(), $field->name()), $field, $attributes[$field->name()], $held, self::namesOf($field->names, $held, $record), $stored);
+            [$values, $taken] = $this->take(Uploads::target($resource->path(), $field->name()), $field, $attributes[$field->name()], $held, self::namesOf($field->names, $held, $record), $stored);
             $attributes = [...$attributes, ...$values];
             $paths = FileUpload::paths($values[$field->name()]);
             $record->getConnection()->afterCommit(function () use ($taken, $field, $held, $paths): void {
@@ -120,7 +121,7 @@ final readonly class FileSaves
         try {
             foreach ($fields as $field) {
                 if ($field instanceof FileUpload && array_key_exists($field->name(), $values)) {
-                    [$written, $uploads] = $this->take(Uploads::target($resource->slug(), $field->name(), $action), $field, $values[$field->name()], $this->held($field, null), [], $stored);
+                    [$written, $uploads] = $this->take(Uploads::target($resource->path(), $field->name(), $action), $field, $values[$field->name()], $this->held($field, null), [], $stored);
                     $values = [...$values, ...$written];
                     array_push($taken, ...$uploads);
                 }
@@ -255,13 +256,13 @@ final readonly class FileSaves
     /**
      * The names that the record keeps of its files. The files of a list have theirs by path.
      *
-     * @param  Column<Model|Input, mixed>|null  $column
+     * @param  Column<*, mixed>|null  $column
      * @param  list<string>  $paths
      * @return array<string, string>
      */
-    public static function namesOf(?Column $column, array $paths, Model $record): array
+    public static function namesOf(?Column $column, array $paths, Model|Input $of): array
     {
-        $names = $column === null ? null : $record->getAttribute($column->name());
+        $names = $column === null ? null : ($of instanceof Model ? $of->getAttribute($column->name()) : InputClass::values($of)[$column->name()] ?? null);
         $names = $names instanceof Arrayable ? $names->toArray() : $names;
         if (is_string($names)) {
             return $paths === [] ? [] : [$paths[0] => $names];

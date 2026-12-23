@@ -1,0 +1,39 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Action\Input;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\FormPage;
+use Halogen\Notification;
+
+/** @extends FormPage<{{ data }}> */
+class {{ class }} extends FormPage
+{
+    protected string $data = {{ data }}::class;
+
+    public function ability(): string
+    {
+        return '{{ ability }}';
+    }
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            TextInput::make($data->title)->required()->maxLength(255),
+        ]);
+    }
+
+    public function mount(): {{ data }}
+    {
+        return new {{ data }}(title: '{{ title }}');
+    }
+
+    public function submit(Input $data): ?Notification
+    {
+        // Null tells the user that it's saved.
+        return null;
+    }
+}

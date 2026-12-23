@@ -1,0 +1,32 @@
+/**
+ * The `{{ name }}` page's content, a custom element that every renderer hosts inside the panel's layout, which draws the
+ * page's title and the header actions that the server gives it. The panel sets the page's title, as `pageTitle`, its
+ * content's width and its `CustomPage`'s props, as `props`, as its properties, again on each render, and the element
+ * renders into its light DOM, where the panel's theme styles it. It may dispatch `halogen-layout` with a `title` and
+ * `breadcrumbs` for the layout to show.
+ *
+ * @typedef {import('@halogenhq/core').HalogenPageElement<import('{{ types }}').{{ props }}>} Page
+ */
+class {{ name }} extends HTMLElement {
+    /** @type {Page['props'] | undefined} */
+    #props;
+
+    /** @param {Page['props']} props */
+    set props(props) {
+        this.#props = props;
+        this.#render();
+    }
+
+    connectedCallback() {
+        this.#render();
+    }
+
+    #render() {
+        if (!this.isConnected || !this.#props) return;
+        const card = this.querySelector('pre') ?? this.appendChild(document.createElement('pre'));
+        card.className = 'rounded-lg border bg-card p-6 text-sm';
+        card.textContent = JSON.stringify(this.#props);
+    }
+}
+
+customElements.define('{{ tag }}', {{ name }});

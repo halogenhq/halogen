@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Archive;
 
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\FileEntry;
+use Halogen\Entries\ImageEntry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\RepeatableEntry;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
-use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Table;
@@ -40,11 +46,23 @@ final class BinderResource extends Resource
 
     public function table(Columns $binder): Table
     {
-        return Table::make([TextColumn::make($binder->name), ImageColumn::make($binder->label)->alt('Label')->disk('local')]);
+        return Table::make([TextColumn::make($binder->name), ImageColumn::make($binder->label)->alt('Label')->disk('local')])
+            ->recordActions([Inspect::class, EditAction::make(), DeleteAction::make()]);
     }
 
-    public function recordSubNavigation(): array
+    public function infolist(Columns $binder): Infolist
     {
-        return [SubNavigationPage::relation(InnerBinders::class)];
+        return Infolist::make([
+            FileEntry::make($binder->label)->disk('local'),
+            RepeatableEntry::relationship($binder->inner)->schema(Binder::class, fn (Columns $inner): array => [
+                TextEntry::make($inner->name),
+                ImageEntry::make($inner->label)->alt('Label')->disk('local'),
+            ]),
+        ]);
+    }
+
+    public function relationManagers(): array
+    {
+        return [InnerBinders::class];
     }
 }

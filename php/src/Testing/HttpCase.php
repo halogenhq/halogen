@@ -246,8 +246,8 @@ final class HttpCase
         }
         foreach ((array) ($expected->headers ?? []) as $name => $value) {
             $name = (string) $name;
-            // Symfony adds `private`, which `no-store` already implies.
-            $held = str_replace('no-store, private', 'no-store', array_map(strval(...), $response->headers->all($name)));
+            // Symfony adds `private`, which `no-store` already implies, and sorts the two.
+            $held = str_replace('no-store, private', $value === 'private, no-store' ? $value : 'no-store', array_map(strval(...), $response->headers->all($name)));
             $problems = [...$problems, ...match (true) {
                 $value === null => $held === [] ? [] : ["the header {$name} is ".implode(', ', array_map(strval(...), $held)).', not absent'],
                 $held === [] => ["the header {$name} is missing"],

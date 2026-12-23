@@ -17,6 +17,7 @@ use Halogen\Form\Form;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListTables;
+use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceSchema;
 use Halogen\Resource;
 use Halogen\Table\Table;
@@ -96,7 +97,7 @@ it('builds what its preview shows', function (string $file, string $id) {
     }
 
     if ($sample instanceof Infolist) {
-        expect(decoded($sample->toSchema($sample->entries)))->toEqual($expected['infolist'] ?? null);
+        expect(decoded($sample->toSchema(app(ResourceAccess::class)->infolist($resource, new ($resource->model()), fn (): array => []))))->toEqual($expected['infolist'] ?? null);
 
         return;
     }

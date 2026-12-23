@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,6 +23,8 @@ use Illuminate\Support\Collection;
 #[Hidden(['password', 'remember_token'])]
 final class User extends Authenticatable implements HasDefaultTenant, HasTenants
 {
+    use Notifiable;
+
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;

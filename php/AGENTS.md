@@ -9,11 +9,13 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine |
 | `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
-| `src/Entries` | The View page's infolist and its entries |
+| `src/Entries` | An infolist and its entries. `ShownInfolist` is what one reader sees of it |
+| `src/Navigation` | The sidebar's groups and items, the user menu's, the badges, and `Sidebar` and `NavigationProblems`, which build and check them |
+| `src/{PanelPage,FormPage,CustomPage,Cluster,AssetModule}.php` | The pages that a host adds, the clusters that hold them and the scripts of its own components |
 | `src/Files` | Uploads and stored files: the disk of a field (`FileStorage`), a waiting upload and its token (`Uploads`), what a save stores and deletes (`FileSaves`), a file's type by its content (`FileType`), its names (`FileName`) and who gets its URLs (`RecordFiles`) |
 | `src/Action` | Actions: `Action`, `BulkAction`, `BulkCollectionAction`, `ResourceAction` and `FormAction`, which a host extends, the `Definition` of how one shows, the built-in ones, and what a run answers |
 | `src/RelationManager.php`, `src/RelationGroup.php`, `src/Relations` | A relation manager, which a host extends, the tabs that hold several, and how one reads, links and writes the related records |
-| `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-resource`, `make:halogen-action`, `make:halogen-relation-manager` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
+| `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-user` and the generators of a resource, a relation manager, an action, a page, a cluster and a component, with their stubs. A host's `stubs/halogen` replaces them |
 | `src/I18n` | The messages in each language with a panel's own (`Catalogs`), the names that Halogen derives (`Words`), the validator's messages (`PanelTranslator`) and the zone that a page shows its times in |
 | `src/Icons`, `src/Widgets` | An icon picker's search and drawings, an icon set's rules and a stat's ranges |
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields, writes and actions, the pages' shared props, the bundle and the root view |
@@ -24,10 +26,10 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Support`, `resources/codes.json` | Wire names, ability names, the names stored in Laravel's columns, colors, phone numbers, and the codes of countries, currencies, languages and time zones, a copy of `conformance/vectors/codes.json` |
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
 | `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
-| `react/dist`, `resources/lang`, `resources/icon-nodes.json` | CI's copies of the bundle, the catalogs and the icons' drawings. Pull requests leave them out |
+| `react/dist`, `react/stubs`, `resources/lang`, `resources/icon-nodes.json` | CI's copies of the bundle, the stubs of a host's components, the catalogs and the icons' drawings. Pull requests leave them out |
 | `examples/demo` | The Forge in PHP, an application of its own with its `composer.lock`, on the package in this directory. Its `tests` run `conformance/http` |
 | `examples/shop` | Shop in PHP, another application, with the docs' samples in `docs/`. Its `tests` run `smoke/` and `samples/` of `conformance/http` and compare each sample with its scene |
-| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, `Fixtures/Desk` one with actions of the host's own and lists of each kind, and `Fixtures/Archive` two panels of records with files. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, and `Fixtures/Desk` one with actions of the host's own and lists of each kind. `Fixtures/Archive` has two panels of records with files, and `Fixtures/Studio` pages, clusters, infolists and components of the host's own. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -60,6 +62,9 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Read a choice through `FormChoices` and `RelatedRecords`.** The first refuses a field that the user can't choose in, and the second asks the related resource's `viewAny` and query. `RelatedRecords::rule()` checks each key that a write adds.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
+- **Read an infolist's values through `RecordEntries`,** on every surface that shows one. It leaves out what the reader may not see, with its label and its icon.
+- **Refuse a locked record's save through `authorizeSave()`,** which every write, upload and live field of a record asks. A relation manager's record is locked as its own resource locks it.
+- **Treat a page as `PageResource` does.** A `FormPage` goes through the resource's forms, options, live fields and actions, with no record.
 - **Get a stored file's URL from `RecordFiles`,** on every page and in every answer. It signs a private file's only for a user who may view the record, and only for a path that the same answer shows. `FileLinks` checks nobody.
 - **Take a file from a request as a token of `Uploads`,** which its user, panel, session and field bind, or as a path that the record holds in the field. `FileSaves` checks both, on the locked row.
 - **Read what a file is from its content.** The browser's name and type are the sender's to choose. `FileController` shows only the types of `FileType` and downloads the rest, so an SVG or a page never runs in the panel's origin.

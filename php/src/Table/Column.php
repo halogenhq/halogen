@@ -7,14 +7,13 @@ namespace Halogen\Table;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
-use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
-use Halogen\Schema\BuiltinColumn;
 use Halogen\Schema\CardRole;
+use Halogen\Schema\Column as Schema;
 use Halogen\Schema\ColumnBase;
 use Halogen\Schema\ContainerSize;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +32,19 @@ abstract class Column
 
     /** @internal */
     public private(set) bool $isToggledHidden = false;
+
+    /**
+     * @internal
+     *
+     * @var ModelColumn<Model, mixed>|null The column whose value shows under this one's.
+     */
+    public protected(set) ?ModelColumn $description = null;
+
+    /** @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> */
+    protected array $sortedBy = [];
+
+    /** @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> */
+    protected array $searchedBy = [];
 
     private bool $isToggleable = false;
 
@@ -53,7 +65,7 @@ abstract class Column
     abstract public function accepts(): array;
 
     /** @internal */
-    abstract public function toSchema(CardRole|Absent $card): BuiltinColumn;
+    abstract public function toSchema(CardRole|Absent $card): Schema;
 
     /** The column's name on the wire, where `author__name` is the author's name. */
     public function name(): string
@@ -70,7 +82,7 @@ abstract class Column
      */
     public function sortColumns(): array
     {
-        return $this->isSortable && ! $this->column instanceof Computed ? [$this->column] : [];
+        return ! $this->isSortable ? [] : ($this->column instanceof Computed ? $this->sortedBy : [$this->column]);
     }
 
     /**
@@ -82,7 +94,7 @@ abstract class Column
      */
     public function searchColumns(): array
     {
-        return $this->isSearchable && ! $this->column instanceof Computed && ! $this->column instanceof Aggregate ? [$this->column] : [];
+        return ! $this->isSearchable || $this->column instanceof Aggregate ? [] : ($this->column instanceof Computed ? $this->searchedBy : [$this->column]);
     }
 
     /**
@@ -95,6 +107,7 @@ abstract class Column
     public function problems(): array
     {
         return array_keys(array_filter([
+            'has a sortableBy() or a searchableBy(), which only a computed column takes.' => ($this->sortedBy !== [] || $this->searchedBy !== []) && ! $this->column instanceof Computed,
             "can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy()." => $this->isSortable && $this->column instanceof Computed && $this->sortColumns() === [],
             "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
             "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
@@ -196,29 +209,6 @@ abstract class Column
     }
 
     /**
-     * One wire object for each value. An array's key can't be a boolean, and PHP turns the digits of a text into a number.
-     *
-     * @template TShown
-     * @template TObject of object
-     *
-     * @param  array<TShown>  $shown
-     * @param  callable(mixed, TShown): TObject  $make
-     * @return list<TObject>|Absent
-     */
-    protected function byValue(array $shown, callable $make): array|Absent
-    {
-        $cast = $this->column instanceof ModelColumn ? $this->column->cast() : null;
-        $kind = $cast === null ? null : ValueKind::ofCast($cast);
-        $values = array_map(fn (int|string $key): mixed => match ($kind) {
-            ValueKind::Boolean => (bool) $key,
-            ValueKind::Text => ModelCast::isIntegerEnum((string) $cast) ? $key : (string) $key,
-            default => $key,
-        }, array_keys($shown));
-
-        return $shown === [] ? Absent::Property : array_map($make, $values, array_values($shown));
-    }
-
-    /**
      * The column for a user who sees it, and from whom a search or a sort would still tell what it withholds.
      *
      * @internal
@@ -227,6 +217,15 @@ abstract class Column
     {
         $column = clone $this;
         $column->isSearchable = $column->isSortable = false;
+
+        return $column;
+    }
+
+    /** @internal */
+    public function withoutDescription(): static
+    {
+        $column = clone $this;
+        $column->description = null;
 
         return $column;
     }

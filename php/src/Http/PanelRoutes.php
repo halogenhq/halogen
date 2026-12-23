@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Cluster;
+use Halogen\CustomPage;
+use Halogen\FormPage;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
+use Halogen\Http\Controllers\ClusterController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
@@ -16,6 +20,7 @@ use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
+use Halogen\Http\Controllers\PageController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
@@ -23,6 +28,7 @@ use Halogen\Http\Controllers\SelectTableController;
 use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
+use Halogen\Http\Middleware\AuthorizePage;
 use Halogen\Http\Middleware\BindRelationManager;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\HandlePanelRequests;
@@ -34,6 +40,7 @@ use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
 use Halogen\Http\Middleware\UseLocale;
+use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
@@ -44,6 +51,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -114,8 +122,13 @@ final readonly class PanelRoutes
         $router->get('/', DashboardController::class)->name('dashboard');
         $router->post('uploads', UploadController::class)->name('uploads.store')
             ->middleware(ThrottleRequests::with(UploadController::PER_MINUTE, prefix: "halogen.{$panel->id}.uploads"));
-        foreach (PanelResources::build($panel, $this->container) as $class => $resource) {
-            $this->resource($router, $class, $resource);
+        $resources = PanelResources::build($panel, $this->container);
+        foreach ($resources as $class => $resource) {
+            $resource instanceof PageResource ? $this->page($router, $class, $resource) : $this->resource($router, $class, $resource);
+        }
+        foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
+            $slug = Cluster::of($cluster)->slug();
+            $router->get($slug, ClusterController::class)->name($slug)->defaults('cluster', $cluster);
         }
         // A page that the panel lacks is a 404 in its own shell.
         $router->fallback(fn () => abort(404))->name('missing');
@@ -127,16 +140,16 @@ final readonly class PanelRoutes
      */
     private function resource(Router $router, string $class, Resource $resource): void
     {
-        $slug = $resource->slug();
+        $slug = $resource->path();
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [
             'index' => $router->get($slug, [ResourceController::class, 'index']),
             ...($resource->isSimple() ? [] : [
                 'create' => $router->get("{$slug}/create", [ResourceController::class, 'create']),
-                'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
+            'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
@@ -164,12 +177,56 @@ final readonly class PanelRoutes
         foreach ($this->managers->pages($resource) as $manager) {
             $routes["relation.{$manager->slug()}"] = $router->get("{$slug}/{record}/{$manager->slug()}", RelationPageController::class)->defaults('relation', $manager->name);
         }
-        foreach ($routes as $verb => $route) {
-            $route->name("{$slug}.{$verb}")->defaults('resource', $class);
-        }
+        self::name($routes, $class, $resource);
         if ($this->managers->of($resource) !== []) {
-            $router->prefix("{$slug}/{owner}/relations/{relation}")->name("{$slug}.relations.")->middleware(BindRelationManager::class)
+            $router->prefix("{$slug}/{owner}/relations/{relation}")->name(PanelResources::routeName($resource).'.relations.')->middleware(BindRelationManager::class)
                 ->group(fn (Router $router) => $this->relations($router, $class));
+        }
+    }
+
+    /** @param class-string $class */
+    private function page(Router $router, string $class, PageResource $resource): void
+    {
+        $slug = $resource->path();
+        $page = $resource->page;
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $live = [$throttle, HandlePrecognitiveRequests::class];
+        $routes = [
+            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware($live),
+            'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
+            'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
+        ];
+        if ($page instanceof Page) {
+            $routes['index'] = $router->get($slug, [PageController::class, 'show']);
+        }
+        if ($page instanceof FormPage) {
+            $routes += [
+                'update' => $router->patch($slug, [PageController::class, 'update'])->middleware($live),
+                'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),
+                'form-action' => $router->post("{$slug}/form-actions/{action}", [FormStateController::class, 'run']),
+                'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+            ];
+        }
+        if ($page instanceof CustomPage) {
+            $routes['index'] = $router->get($slug, [PageController::class, 'custom']);
+            foreach ($page->handlers() as $name => $handler) {
+                $routes["handler.{$name}"] = $router->post("{$slug}/{$name}", $handler);
+            }
+        }
+        foreach ($routes as $route) {
+            $route->middleware(AuthorizePage::class.":{$class}");
+        }
+        self::name($routes, $class, $resource);
+    }
+
+    /**
+     * @param  array<string, Route>  $routes
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private static function name(array $routes, string $class, Resource $resource): void
+    {
+        foreach ($routes as $verb => $route) {
+            $route->name(PanelResources::routeName($resource).".{$verb}")->defaults('resource', $class);
         }
     }
 

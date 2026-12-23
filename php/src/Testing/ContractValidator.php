@@ -7,6 +7,7 @@ namespace Halogen\Testing;
 use LogicException;
 use Opis\JsonSchema\CompliantValidator;
 use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Errors\ValidationError;
 use stdClass;
 
 /**
@@ -41,18 +42,28 @@ final class ContractValidator
     /** @return list<string> */
     public static function problems(string $definition, mixed $value, string $name): array
     {
-        $error = self::validator()->uriValidation($value, self::BASE.$definition);
-        if ($error === null) {
-            return [];
-        }
-        $problems = [];
-        /** @var array<string, list<string>> $found */
-        $found = (new ErrorFormatter)->format($error);
-        foreach ($found as $at => $messages) {
-            $problems[] = "the contract refuses {$name}{$at}: ".implode(' ', $messages);
-        }
+        $found = self::found(self::validator()->uriValidation($value, self::BASE.$definition));
 
-        return $problems;
+        return array_map(fn (string $at): string => "the contract refuses {$name}{$at}: ".implode(' ', $found[$at]), array_keys($found));
+    }
+
+    /**
+     * What a schema of the host's own has against a value.
+     *
+     * @return list<string>
+     */
+    public static function describes(string $path, mixed $value, string $name): array
+    {
+        $found = self::found(self::validator()->dataValidation($value, (string) file_get_contents($path)));
+
+        return array_map(fn (string $at): string => basename($path)." refuses {$name}{$at}: ".implode(' ', $found[$at]), array_keys($found));
+    }
+
+    /** @return array<string, list<string>> The messages by where in the value each is. */
+    private static function found(?ValidationError $error): array
+    {
+        /** @var array<string, list<string>> */
+        return $error === null ? [] : (new ErrorFormatter)->format($error);
     }
 
     /**
