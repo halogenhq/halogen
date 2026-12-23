@@ -134,7 +134,7 @@ final class ResourceBody
             return;
         }
         if ($isUnwritten || $column['generation'] !== null) {
-            $this->columns[] = $shown.($isUnwritten ? '->toggledHiddenByDefault()' : '');
+            $this->columns[] = $shown.($isUnwritten ? '->toggleableHiddenByDefault()' : '');
 
             return;
         }

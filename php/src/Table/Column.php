@@ -71,7 +71,7 @@ abstract class Column
     }
 
     /** Leaves the column out until the user shows it. */
-    public function toggledHiddenByDefault(): static
+    public function toggleableHiddenByDefault(): static
     {
         $this->isToggleable = $this->isToggledHidden = true;
 

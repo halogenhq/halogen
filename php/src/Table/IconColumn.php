@@ -96,7 +96,7 @@ final class IconColumn extends Column
     /** @param array<Icon|CustomIcon> $icons By value, as in `['draft' => Icon::Pencil]`. */
     public function icons(array $icons): self
     {
-        $this->icons = $icons + $this->icons;
+        $this->icons = array_replace($this->icons, $icons);
 
         return $this;
     }
@@ -104,7 +104,7 @@ final class IconColumn extends Column
     /** @param array<Color|CustomColor> $colors By value. */
     public function colors(array $colors): self
     {
-        $this->colors = $colors + $this->colors;
+        $this->colors = array_replace($this->colors, $colors);
 
         return $this;
     }
@@ -112,7 +112,7 @@ final class IconColumn extends Column
     /** @param array<string> $labels By value, as in `[true => 'Live', false => 'Not live']`. */
     public function labels(array $labels): self
     {
-        $this->labels = $labels + $this->labels;
+        $this->labels = array_replace($this->labels, $labels);
 
         return $this;
     }

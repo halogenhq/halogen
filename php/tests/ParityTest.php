@@ -80,7 +80,7 @@ it('formats a text column as the corpus does', function () {
         [0, 6, TextColumn::make($post->reading_time)->numeric(0)->suffix(' min')],
         [1, 1, TextColumn::make($post->slug)->limit(20)->copyable()->color(Color::Primary)->icon(Icon::Link)->tooltip("The post's URL")],
         [1, 2, TextColumn::make($post->status)->prefix('Status: ')->default('draft')],
-        [3, 1, TextColumn::make($post->slug)->toggledHiddenByDefault()],
+        [3, 1, TextColumn::make($post->slug)->toggleableHiddenByDefault()],
     ];
 
     foreach ($columns as [$case, $at, $column]) {

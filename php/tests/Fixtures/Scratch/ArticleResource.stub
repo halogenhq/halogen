@@ -57,9 +57,9 @@ class ArticleResource extends Resource
             TextColumn::make($article->fee)->numeric()->sortable(),
             TextColumn::make($article->published_at)->dateTime()->sortable(),
             TextColumn::make($article->embargo_on)->date()->sortable(),
-            TextColumn::make($article->created_at)->dateTime()->sortable()->toggledHiddenByDefault(),
-            TextColumn::make($article->updated_at)->dateTime()->sortable()->toggledHiddenByDefault(),
-            TextColumn::make($article->deleted_at)->dateTime()->sortable()->toggledHiddenByDefault(),
+            TextColumn::make($article->created_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($article->updated_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($article->deleted_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
         ]);
     }
 

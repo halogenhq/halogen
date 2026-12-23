@@ -151,7 +151,7 @@ final class TextColumn extends Column
     /** @param array<Color|CustomColor> $colors By value, over `color()`. */
     public function colors(array $colors): self
     {
-        $this->colors = $colors + $this->colors;
+        $this->colors = array_replace($this->colors, $colors);
 
         return $this;
     }
@@ -159,7 +159,7 @@ final class TextColumn extends Column
     /** @param array<string> $labels By value, in place of the value. */
     public function labels(array $labels): self
     {
-        $this->labels = $labels + $this->labels;
+        $this->labels = array_replace($this->labels, $labels);
 
         return $this;
     }
