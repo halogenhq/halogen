@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Testing;
+
+use Halogen\Action\BuiltinAction;
+use Halogen\Action\HasDefinition;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\RelationManager;
+use Halogen\Relations\RegisteredManager;
+use Halogen\Relations\RelationManagers;
+use Halogen\Resource;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Testing\TestResponse;
+use LogicException;
+use Symfony\Component\HttpFoundation\Response;
+
+/** The pages, the writes and the actions of one resource. */
+final class ResourceTester
+{
+    use QueriesTable;
+
+    /**
+     * @internal
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function __construct(private readonly PanelTester $panel, private readonly Resource $resource) {}
+
+    public function index(): HalogenPage
+    {
+        return $this->panel->get($this->list());
+    }
+
+    /** On a simple resource, the modal of the list. */
+    public function create(): HalogenPage
+    {
+        return $this->panel->get($this->resource->isSimple() ? $this->path('?create=1') : $this->path('create'));
+    }
+
+    public function show(Model|int|string $record): HalogenPage
+    {
+        return $this->panel->get($this->path(WireNames::key($record)));
+    }
+
+    /** On a simple resource, the modal of the list. */
+    public function edit(Model|int|string $record): HalogenPage
+    {
+        return $this->panel->get($this->form($record));
+    }
+
+    /** @param array<string, mixed> $values */
+    public function store(array $values): PanelResponse
+    {
+        return $this->panel->write('POST', $this->path(), $values, $this->resource->isSimple() ? $this->path() : $this->path('create'));
+    }
+
+    /** @param array<string, mixed> $values */
+    public function update(Model|int|string $record, array $values): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->path(WireNames::key($record)), $values, $this->form($record));
+    }
+
+    /**
+     * Validates as the form does while the user types, and writes nothing.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  list<Column<*, mixed>|RelatedColumn<*, mixed>|string>  $only  The fields to validate, or none for all of them.
+     */
+    public function validate(array $values, Model|int|string|null $record = null, array $only = []): PanelResponse
+    {
+        return $this->panel->validate($record === null ? 'POST' : 'PATCH', $this->path($record === null ? '' : WireNames::key($record)), $values, array_map(WireNames::column(...), $only));
+    }
+
+    /**
+     * What a live field's change sets in the form.
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $field
+     * @param  array<string, mixed>  $state  The form's, with the change in it.
+     * @return TestResponse<Response>
+     */
+    public function formState(Column|RelatedColumn|string $field, array $state, Model|int|string|null $record = null): TestResponse
+    {
+        return $this->panel->post($this->path('form-state'), ['field' => WireNames::column($field), 'state' => (object) $state, ...($record === null ? [] : ['key' => WireNames::key($record)])]);
+    }
+
+    /**
+     * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
+     * @param  array<string, mixed>  $input  What the user enters in its modal.
+     */
+    public function callAction(string $action, Model|int|string $record, array $input = []): PanelResponse
+    {
+        return $this->panel->write('POST', $this->path(WireNames::key($record).'/actions/'.WireNames::action($action)), $input, $this->list());
+    }
+
+    /**
+     * An action on no record, such as one of the list's header.
+     *
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  array<string, mixed>  $input
+     */
+    public function callResourceAction(string $action, array $input = []): PanelResponse
+    {
+        return $this->panel->write('POST', $this->path('actions/'.WireNames::action($action)), $input, $this->list());
+    }
+
+    /**
+     * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
+     * @param  array<Model|int|string>  $records
+     * @param  array<string, mixed>  $input
+     */
+    public function callBulkAction(string $action, array $records, array $input = []): PanelResponse
+    {
+        return $this->bulk($action, ['keys' => WireNames::keys($records), 'input' => (object) $input]);
+    }
+
+    /**
+     * Runs the action on every record that the search, the filters and the tab match, but the ones that the user unticked.
+     *
+     * @param  class-string<HasDefinition<*, *>|BuiltinAction>|string  $action
+     * @param  array<string, mixed>  $input
+     * @param  array<Model|int|string>  $except
+     */
+    public function callBulkActionOnMatching(string $action, array $input = [], array $except = []): PanelResponse
+    {
+        return $this->bulk($action, ['all' => true, 'except' => WireNames::keys($except), 'input' => (object) $input]);
+    }
+
+    /**
+     * The options of a select of the form.
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $field
+     * @return TestResponse<Response>
+     */
+    public function options(Column|RelatedColumn|string $field, string $search = ''): TestResponse
+    {
+        return $this->panel->fetch($this->path('fields/'.WireNames::column($field).'/options?'.http_build_query(['search' => $search])));
+    }
+
+    /**
+     * @param  class-string<RelationManager<*, *>>  $manager
+     * @param  Model|int|string  $owner  The record of this resource whose relation it is.
+     */
+    public function relationManager(string $manager, Model|int|string $owner): RelationManagerTester
+    {
+        $found = array_find(app(RelationManagers::class)->of($this->resource), fn (RegisteredManager $one): bool => $one->manager instanceof $manager);
+
+        return new RelationManagerTester($this->panel, $found ?? throw new LogicException($this->resource::class." has no relation manager {$manager}."), $this->path(WireNames::key($owner)));
+    }
+
+    /** @param array<string, mixed> $selection */
+    private function bulk(string $action, array $selection): PanelResponse
+    {
+        return $this->panel->write('POST', $this->list('bulk-actions/'.WireNames::action($action)), $selection, $this->list());
+    }
+
+    private function form(Model|int|string $record): string
+    {
+        $key = WireNames::key($record);
+
+        return $this->path($this->resource->isSimple() ? '?'.http_build_query(['edit' => $key]) : "{$key}/edit");
+    }
+
+    private function list(string $path = ''): string
+    {
+        return $this->path($path).($this->query === [] ? '' : '?'.http_build_query($this->query));
+    }
+
+    private function path(string $path = ''): string
+    {
+        return $this->resource->slug().($path === '' || $path[0] === '?' ? '' : '/').$path;
+    }
+}

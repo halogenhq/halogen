@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Testing;
+
+use Closure;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Testing\TestResponse;
+use LogicException;
+use Symfony\Component\HttpFoundation\Response;
+
+/** Sends the requests of the panel's pages as the browser does, as the user whom `actingAs()` names. */
+final readonly class PanelTester
+{
+    /**
+     * @internal
+     *
+     * @param  Closure(string, string, array<mixed>, array<string, string>): TestResponse<Response>  $send
+     */
+    public function __construct(private PanelDefinition $panel, private ?Model $tenant, private Closure $send)
+    {
+        if (($panel->tenant === null) !== ($tenant === null)) {
+            throw new LogicException("The [{$panel->id}] panel ".($tenant === null ? 'has tenants: name one, as in `panel(tenant: $team)`.' : 'has no tenants.'));
+        }
+    }
+
+    /** @param class-string<\Halogen\Resource<*>> $resource */
+    public function resource(string $resource): ResourceTester
+    {
+        $found = PanelResources::build($this->panel, app())[$resource] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource {$resource}.");
+
+        return new ResourceTester($this, $found);
+    }
+
+    /** A page by its path under the panel, and under the tenant where it has one. */
+    public function get(string $path = ''): HalogenPage
+    {
+        return HalogenPage::from(($this->send)('GET', $this->url($path), [], ['Accept' => 'text/html']));
+    }
+
+    /**
+     * What a modal or a select fetches.
+     *
+     * @internal
+     *
+     * @return TestResponse<Response>
+     */
+    public function fetch(string $path): TestResponse
+    {
+        return ($this->send)('GET', $this->url($path), [], ['Accept' => 'application/json']);
+    }
+
+    /**
+     * @internal
+     *
+     * @param  array<mixed>  $input
+     */
+    public function write(string $method, string $path, array $input, string $from): PanelResponse
+    {
+        return PanelResponse::of(($this->send)($method, $this->url($path), $input, [
+            'Accept' => 'text/html, application/xhtml+xml',
+            'Referer' => $this->url($from),
+            'X-Inertia' => 'true',
+            'X-Requested-With' => 'XMLHttpRequest',
+        ]));
+    }
+
+    /**
+     * What the form asks as the user types: 204, or the errors of the fields that `$only` names.
+     *
+     * @internal
+     *
+     * @param  array<mixed>  $input
+     * @param  list<string>  $only
+     */
+    public function validate(string $method, string $path, array $input, array $only): PanelResponse
+    {
+        return PanelResponse::of(($this->send)($method, $this->url($path), $input, [
+            'Accept' => 'application/json',
+            'Precognition' => 'true',
+            ...($only === [] ? [] : ['Precognition-Validate-Only' => implode(',', $only)]),
+        ]));
+    }
+
+    /**
+     * @internal
+     *
+     * @param  array<mixed>  $input
+     * @return TestResponse<Response>
+     */
+    public function post(string $path, array $input): TestResponse
+    {
+        return ($this->send)('POST', $this->url($path), $input, ['Accept' => 'application/json']);
+    }
+
+    private function url(string $path): string
+    {
+        return $this->panel->url(rtrim(($this->tenant === null ? '' : WireNames::key($this->tenant).'/').$path, '/'));
+    }
+}
