@@ -14,6 +14,7 @@ use Halogen\Form\Field;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\PanelDefinition;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
@@ -49,22 +50,29 @@ final readonly class RecordWriter
      */
     public function create(Resource $resource, array $attributes, ?Form $form = null): Model
     {
-        $record = new ($resource->model());
+        $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
         $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+            if ($resource instanceof ManagedResource) {
+                $this->hold($resource);
+                $this->access->authorizeSave($resource, null);
+            }
             $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
             [$columns, $links] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
-            $record->forceFill($columns);
+            $record->forceFill([...$columns, ...($resource instanceof ManagedResource ? $resource->foreignKey() : [])]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
             $this->tenant->attach($resource, $record);
+            if ($resource instanceof ManagedResource) {
+                $resource->join()?->attach($record);
+            }
             $this->link($resource, $record, $links);
             $resource->afterCreate($record);
             $this->tenant->check($resource, $record);
 
             return $links;
         });
-        event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+        event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
 
         return $record;
     }
@@ -106,7 +114,7 @@ final readonly class RecordWriter
         /** @var array{Model, array<string, mixed>} $saved */
         $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request): array {
             $record = $this->lock($resource, $found);
-            $this->access->authorize($resource, 'update', $record);
+            $this->access->authorizeSave($resource, $record);
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
@@ -130,7 +138,7 @@ final readonly class RecordWriter
         [$record, $changes] = $saved;
         // A save that counts writes a record with no change too.
         if (array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) !== []) {
-            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
+            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $record;
@@ -160,13 +168,29 @@ final readonly class RecordWriter
                 ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused)
                 : $refused;
         }
-        event(new RecordDeleted($this->panel->id, $resource::class, $record, Auth::id()));
+        event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
     }
 
     /** @param \Halogen\Resource<Model> $resource */
     public function lock(Resource $resource, Model $found): Model
     {
+        $this->hold($resource);
+
         return $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * Locks the owner of related records before a write of one, and asks for it again. Any other resource has none.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function hold(Resource $resource): void
+    {
+        if ($resource instanceof ManagedResource) {
+            $owner = $this->lock($resource->holder, $resource->owner);
+            $this->access->authorize($resource->holder, $resource->ability, $owner);
+            abort_unless($resource->registered->manager->isVisible($owner), 404);
+        }
     }
 
     /** @param \Halogen\Resource<Model> $resource */

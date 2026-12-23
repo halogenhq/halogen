@@ -15,6 +15,7 @@ use Halogen\Form\MorphType;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\TreeSelect;
+use Halogen\RelationGroup;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -36,6 +37,11 @@ class SeriesResource extends Resource
     public function recordTitle(Columns $series): Column
     {
         return $series->title;
+    }
+
+    public function relationManagers(): array
+    {
+        return [RelationGroup::make('Filed under', [SeriesTags::class])];
     }
 
     public function form(Columns $series): Form

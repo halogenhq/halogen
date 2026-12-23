@@ -73,7 +73,8 @@ final class StoryResource extends Resource
                         ->mutateRecordDataUsing(fn (array $values, Post $post): array => [...$values, 'title' => "Copy of {$post->title}"]),
                 ]),
             ])
-            ->toolbarActions([PublishSelected::class, PublishTogether::class, Digest::class, DeleteBulkAction::make()]);
+            ->toolbarActions([PublishSelected::class, PublishTogether::class, Digest::class, DeleteBulkAction::make()])
+            ->emptyStateActions(SyncFeed::class);
     }
 
     public function indexHeaderActions(): array
