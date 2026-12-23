@@ -9,6 +9,7 @@ use Halogen\Accounts\Login;
 use Halogen\Accounts\LoginData;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Accounts\SocialProvider;
 use Halogen\Action\Input;
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
@@ -17,11 +18,15 @@ use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
+use Halogen\PanelDefinition;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
+use Halogen\Tests\Fixtures\Harbour\Sailor;
+use Halogen\Tests\Fixtures\Harbour\SailorResource;
 use Halogen\Tests\Fixtures\Lounge\Guest;
 use Halogen\Tests\Fixtures\Lounge\Patron;
 use Halogen\Tests\Fixtures\Lounge\ProfileData;
 use Halogen\Tests\Fixtures\Lounge\ProfilePage;
+use Halogen\Tests\Fixtures\Lounge\SignUp;
 use Halogen\Tests\LoungeTestCase;
 use Illuminate\Auth\GenericUser;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -49,6 +54,52 @@ it('names what the users, the routes and the policies lack', function () {
     ]);
 });
 
+it('names what the users lack for social logins, impersonation and email changes', function () {
+    config(['auth.providers.users.model' => Guest::class]);
+    $social = array_map(SocialProvider::make(...), ['github', 'github', 'My Company']);
+
+    expect(AccountProblems::of(lounge()->emailChangeVerification()->impersonation()->socialLogin($social)->definition()))->toBe([
+        'emailChangeVerification(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Illuminate\Contracts\Auth\MustVerifyEmail, which marks the new address as verified.',
+        'impersonation(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasImpersonation, which says who may act as whom.',
+        'socialLogin() names [github] twice.',
+        'socialLogin(): [My Company] is a part of a URL, so name the provider in kebab case.',
+        'socialLogin(): Halogen\Tests\Fixtures\Lounge\Guest doesn\'t implement Halogen\Accounts\HasSocialLogin, which finds the user of an account.',
+    ]);
+});
+
+it('refuses a login page and a registration without the login field', function () {
+    app()->instance(PanelDefinition::class, lounge()->loginField('username')->definition());
+    $page = new class extends Login
+    {
+        public function form(Columns $columns): Form
+        {
+            return Form::make([$this->remember($columns)]);
+        }
+    };
+    $problems = function (AccountPage $page): array {
+        try {
+            app(Declarations::class)->check([new AccountResource($page)]);
+        } catch (InvalidDeclarations $invalid) {
+            return array_map(fn (string $problem): string => str_replace($page::class, class_basename(get_parent_class($page) ?: ''), $problem), $invalid->problems);
+        }
+
+        return [];
+    };
+
+    expect($problems($page))->toBe(['Login::form() has no field [username], [password], which the panel logs users in with.'])
+        ->and($problems(new SignUp))->toBe(['Registration::form() has no field [username], which the panel logs users in with.'])
+        ->and($problems(new Login))->toBe([]);
+});
+
+it('refuses to act as the rows of another resource, or without impersonation()', function () {
+    $check = fn (?string $users) => app(Declarations::class)->check([new SailorResource], impersonated: $users);
+    $check(Sailor::class);
+
+    foreach ([null, Patron::class] as $users) {
+        expect(fn () => $check($users))->toThrow(InvalidDeclarations::class, 'acts as the user of a row: place it on the resource of the panel\'s users, in a panel with `impersonation()`.');
+    }
+});
+
 it('refuses settings that need another', function (Closure $panel) {
     $built = $panel();
     assert($built instanceof Panel);
@@ -57,6 +108,7 @@ it('refuses settings that need another', function (Closure $panel) {
     [fn (): Panel => lounge()->accountDeletion()],
     [fn (): Panel => lounge()->profile(ProfilePage::class)->onAccountDeletion(fn (Patron $patron) => null)],
     [fn (): Panel => lounge()->passwordConfirmation(0)],
+    [fn (): Panel => lounge()->socialLogin([SocialProvider::make('github')])->withoutLogin()],
 ])->throws(LogicException::class);
 
 it('refuses a form that asks more of a guest than its page answers', function () {

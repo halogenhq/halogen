@@ -40,7 +40,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'global-search', 'lang', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['auth', 'broadcasting', 'confirm-password', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'login', 'logout', 'multi-factor-authentication', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -61,7 +61,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
         }
     }
 

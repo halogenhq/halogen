@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\FooterAction;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\InputClass;
 use Halogen\Action\LinkAction;
 use Halogen\Action\ReplicateAction;
@@ -49,9 +51,11 @@ use Halogen\Schema\Status;
 use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
@@ -82,7 +86,7 @@ final readonly class ActionController
         $this->resource = $resources->get($resource);
     }
 
-    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved, RelationLinks $links): Response
+    public function record(Request $request, ActionRequest $asked, RecordWriter $writer, SavedRecord $saved, RelationLinks $links, Impersonation $impersonation): Response
     {
         $bound = $asked->action;
         $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
@@ -103,6 +107,9 @@ final readonly class ActionController
         }
         if ($bound->definition instanceof ReplicateAction) {
             return $this->replicate($writer, $saved, $bound, $bound->definition, $found);
+        }
+        if ($bound->definition instanceof ImpersonateAction && $found instanceof Authenticatable) {
+            return Inertia::location($impersonation->link(Auth::user() ?? throw new AuthorizationException, $found));
         }
         $isDownload = $bound->own()->isDownload ?? false;
         if (! $isDownload) {

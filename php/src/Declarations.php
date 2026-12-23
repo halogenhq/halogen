@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountResource;
+use Halogen\Accounts\Login;
 use Halogen\Accounts\Registration;
 use Halogen\Action\ActionKind;
 use Halogen\Action\AssociateAction;
@@ -21,6 +22,7 @@ use Halogen\Action\DissociateAction;
 use Halogen\Action\DissociateBulkAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Item;
@@ -152,6 +154,8 @@ final class Declarations
     /** @var list<string>|null */
     private ?array $colors = null;
 
+    private ?string $impersonated = null;
+
     /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
     private array $queued = [];
 
@@ -166,13 +170,14 @@ final class Declarations
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
      * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
      * @param  list<string>|null  $colors  The names of those that the panel registers.
+     * @param  string|null  $impersonated  The model of the users whom an ImpersonateAction may act as.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null, ?string $impersonated = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors, $impersonated);
     }
 
     /**
@@ -184,13 +189,14 @@ final class Declarations
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
      * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
      * @param  list<string>|null  $colors  The names of those that the panel registers.
+     * @param  string|null  $impersonated  The model of the users whom an ImpersonateAction may act as.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true, ?array $colors = null, ?string $impersonated = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell, $colors, $impersonated);
     }
 
     /**
@@ -199,13 +205,14 @@ final class Declarations
      * @param  list<string>  $problems
      * @param  list<string>|null  $colors
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, ?array $colors): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell, ?array $colors, ?string $impersonated): void
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
         $lenses = array_filter($resources, fn (Resource $resource): bool => $resource->lens() !== null);
         $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
         $resources = array_diff_key($resources, $pages, $lenses, $accounts);
+        $this->impersonated = $impersonated;
         [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors] = [$problems, $resources, $pages, $tenants, [], false, [], $colors];
         foreach ($resources as $resource) {
             $this->policy($resource);
@@ -377,7 +384,16 @@ final class Declarations
                 $this->problems[] = "{$at} has [".implode('] and [', $taken).'], which the panel asks for itself below the form.';
             }
         }
-        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields)));
+        $isLogin = $resource->page instanceof Login;
+        $missing = array_diff(match (true) {
+            $isLogin => [$resource->page::loginField(), 'password'],
+            $resource->page instanceof Registration => [$resource->page::loginField()],
+            default => [],
+        }, $names);
+        if ($missing !== []) {
+            $this->problems[] = "{$at} has no field [".implode('], [', $missing).'], which the panel logs users in with.';
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields, isMounted: $isLogin)));
     }
 
     private function customPage(CustomPage $page): void
@@ -1773,6 +1789,13 @@ final class Declarations
         $ofTrash = in_array($action->builtin(), ['restore', 'force-delete'], true);
         if ($ofTrash && ! $resource->hasTrash()) {
             $this->problems[] = "{$at} ".$this->withoutTrash($resource);
+
+            return;
+        }
+        if ($action instanceof ImpersonateAction) {
+            if ($resource instanceof ManagedResource || $resource->model() !== $this->impersonated) {
+                $this->problems[] = "{$at} acts as the user of a row: place it on the resource of the panel's users, in a panel with `impersonation()`.";
+            }
 
             return;
         }

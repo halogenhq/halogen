@@ -39,8 +39,7 @@ final readonly class SecondFactorSession
     public function begin(Request $request, Authenticatable $user, bool $isRemembered): void
     {
         $this->forget($request);
-        $passed = $request->session()->get(self::PASSED);
-        $request->session()->put(self::PASSED, array_diff_key(is_array($passed) ? $passed : [], [$this->panel->guard => true]));
+        $this->forgetPassed($request);
         // A session that someone planted in the browser never holds a login under way.
         $request->session()->regenerate(destroy: true);
         $request->session()->put(self::PENDING, [
@@ -91,6 +90,12 @@ final readonly class SecondFactorSession
         $passed = $request->session()->get(self::PASSED);
 
         return is_array($passed) && ($passed[$this->panel->guard] ?? null) === self::user($user);
+    }
+
+    public function forgetPassed(Request $request): void
+    {
+        $passed = $request->session()->get(self::PASSED);
+        $request->session()->put(self::PASSED, array_diff_key(is_array($passed) ? $passed : [], [$this->panel->guard => true]));
     }
 
     public function forget(Request $request): void

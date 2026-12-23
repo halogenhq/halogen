@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http;
 
 use Closure;
+use Halogen\Accounts\Impersonation;
 use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
@@ -16,6 +17,7 @@ use Halogen\Action\ExportBulkAction;
 use Halogen\Action\ForceDeleteAction;
 use Halogen\Action\ForceDeleteBulkAction;
 use Halogen\Action\FormAction;
+use Halogen\Action\ImpersonateAction;
 use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
@@ -42,7 +44,9 @@ use Halogen\Table\Column;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -355,6 +359,7 @@ final readonly class ResourceAccess
             $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),
             $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),
+            $shown instanceof ImpersonateAction => app(Impersonation::class)->inspect(request(), Auth::user(), $record instanceof Authenticatable ? $record : null),
             // Each record of a link is asked about as it links.
             $shown instanceof LinkAction => Response::allow(),
             $action->isBuiltin('edit'), $action->isBuiltin('detach'), $action->isBuiltin('dissociate') => $this->inspect($resource, 'update', $record),
