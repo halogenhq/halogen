@@ -13,6 +13,7 @@ use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\RedirectPage;
 use Halogen\Schema\RenderHook;
 use Halogen\Security\Directive;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
@@ -84,6 +85,8 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'account deletion' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accountDeletionFor('anyone'))]), 'sets accountDeletion(), which only the application may.'],
     "the panel's colors, set after it" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->colors(Colors::make()))], fn (Panel $panel) => $panel->colors(Colors::make())), 'plugins(): [redirects] sets colors(), which the panel sets too. Keep one of them.'],
     "another's name" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->brandName('One')), new Redirects('two', also: fn (Panel $panel) => $panel->brandName('Two'))]), 'plugins(): [two] sets brandName(), which [one] sets too. Keep one of them.'],
+    "the panel's page after a create" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->resourceCreatePageRedirect(RedirectPage::Index))], fn (Panel $panel) => $panel->resourceCreatePageRedirect(RedirectPage::View)), 'plugins(): [redirects] sets resourceCreatePageRedirect(), which the panel sets too. Keep one of them.'],
+    "another's page after a save" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->resourceEditPageRedirect(RedirectPage::Index)), new Redirects('two', also: fn (Panel $panel) => $panel->resourceEditPageRedirect(RedirectPage::View))]), 'plugins(): [two] sets resourceEditPageRedirect(), which [one] sets too. Keep one of them.'],
 ]);
 
 it('lets a plugin set what the panel leaves, and the panel change its mind', function () {

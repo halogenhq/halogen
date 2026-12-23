@@ -173,9 +173,13 @@ The `polling_toggle` method adds a button, so that a user may pause it while the
 The `PollingToggle` method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with `Poll`.
 :::
 
+:::php
+The `pollingToggle` method adds a button, so that a user may pause it while they read. The browser remembers it. It only works together with `poll`.
+:::
+
 If the panel uses broadcasting but no socket server is set up, a list without an interval asks every 15 seconds. It doesn't do so when a connection that worked is lost.
 
-Once the panel is connected to a socket server, its lists follow events instead, and the interval:rust[ and the button have]:go[ and the button have]:php[ has] no effect. For changes that Halogen can't see, such as stock that another system updates, [send an event](#following-changes-outside-the-panel).
+Once the panel is connected to a socket server, its lists follow events instead, and the interval and the button have no effect. For changes that Halogen can't see, such as stock that another system updates, [send an event](#following-changes-outside-the-panel).
 
 ## Updating widgets [#widgets]
 
@@ -238,6 +242,6 @@ To write in the same text at the same time, use [collaborative editing](collabor
 | Broadcasting | `broadcasting` | `Broadcasting` | `broadcasting` | Tell open pages about changes. |
 | List | `auto_refresh` | `AutoRefresh` | `autoRefresh` | Reload the list without asking the user. |
 | Your own event | `live_on_channel` | `LiveOnChannel` | `liveOnChannel` | Follow changes outside the panel. |
-| Interval | `poll`, `polling_toggle` | `Poll`, `PollingToggle` | `poll` | Reload at intervals, and let users pause it. |
+| Interval | `poll`, `polling_toggle` | `Poll`, `PollingToggle` | `poll`, `pollingToggle` | Reload at intervals, and let users pause it. |
 | Widget | `live`, `poll` | `Live`, `Poll` | `live`, `poll` | Reload a widget when a model changes, or at intervals. |
 | Identity | `user_name_with`, `user_avatar_with` | `UserNameFunc`, `UserAvatarFunc` | `userNameUsing`, `userAvatarUsing` | Choose how colleagues appear. |

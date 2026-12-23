@@ -100,19 +100,23 @@ To change the text of the save button, :rust[return it from `submit_label`, whic
 
 ### Writing the heading
 
-By default, the heading is the page's title. You may write one from the record and the form's data using :rust[`heading`]:go[`HeadingFunc`]:
+By default, the heading is the page's title. You may write one from the record and the form's data using :rust[`heading`]:go[`HeadingFunc`]:php[`heading`]:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/heading]{meta='title="src/admin/pages/search.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/heading]{meta='title="admin/search.go"'}
 
+::include[../../php/examples/shop/docs/app/RecordPages/Search/SearchPage.php#resources/record-pages/heading]{meta='title="app/Admin/SearchPage.php"'}
+
 ### Linking to the page
 
-:rust[Pass the record to the page's `url`]:go[Pass the record to the page's `URL`] to link to it from an action or a notification:
+:rust[Pass the record to the page's `url`]:go[Pass the record to the page's `URL`]:php[Pass the record to the page's `url`] to link to it from an action or a notification:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/record_pages.rs#resources/record-pages/url]{meta='title="src/admin/links.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/record-pages/stock/products.go#resources/record-pages/url]{meta='title="admin/links.go"'}
+
+::include[../../php/examples/shop/docs/app/RecordPages/StockLinks.php#resources/record-pages/url]{meta='title="app/Admin/StockLinks.php"'}
 
 ## Using selects, unique rules and uploads
 
@@ -201,9 +205,9 @@ These methods build a record's pages and arrange their links.
 | Save | `submit` | `SubmitFunc` | `submit` | Write the validated data. |
 | Permission to open | `policy`, `authorize` | `VisibleFor` | `ability` | Check another ability than the resource's View. |
 | Permission to save | `authorize_submit` | `SubmitFor` | `submitAbility` | Check another ability than the resource's Update. |
-| URL | `slug`, `url` | `Slug`, `URL` | `slug` | Change the path or link to the page. |
+| URL | `slug`, `url` | `Slug`, `URL` | `slug`, `url` | Change the path or link to the page. |
 | Related records' URL | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | `relationUrl` | Link to a manager's page. |
 | Link | `navigation_label`, `navigation_icon` | `NavigationLabel`, `NavigationIcon` | `title`, `navigationIcon` | Change the link's text and icon. |
-| Heading | `heading` | `HeadingFunc` | | Write the heading from the record. |
+| Heading | `heading` | `HeadingFunc` | `heading` | Write the heading from the record. |
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Button | `submit_label` | `SubmitLabel` | `submitLabel` | Change the text of the button. |

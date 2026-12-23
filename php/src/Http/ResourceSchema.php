@@ -161,6 +161,7 @@ final readonly class ResourceSchema
             importer: $importer,
             live: $isPage && $this->panel->isBroadcasting ? new Live($declared->refreshesAlone ?: Absent::Property) : Absent::Property,
             pollingInterval: $isChoosing || $isPage && $this->live->isConnected() || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
+            pollingToggle: $declared->pausesPolling && ! $isChoosing ?: Absent::Property,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
             searchable: $table->searched === [] ? Absent::Property : true,

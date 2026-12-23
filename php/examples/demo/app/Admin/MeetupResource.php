@@ -9,7 +9,6 @@ use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
 use App\Admin\Items\Speaker;
-use App\Admin\RelationManagers\MeetupAgenda;
 use App\Admin\RelationManagers\MeetupIssues;
 use App\Enums\Audience;
 use App\Enums\Level;
@@ -55,12 +54,14 @@ use Halogen\HasNavigationBadge;
 use Halogen\I18n\Timezone;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\ResourceRelationManager;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\Status;
@@ -334,7 +335,8 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     public function relationManagers(): array
     {
-        return [MeetupAgenda::class, MeetupIssues::class];
+        // The edit form writes the slots itself.
+        return [ResourceRelationManager::make(AgendaItemResource::class)->hiddenOn(Operation::Edit), MeetupIssues::class];
     }
 
     /**
