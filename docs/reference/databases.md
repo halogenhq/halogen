@@ -59,34 +59,12 @@ Halogen recognizes a MariaDB server behind the `mysql` connection as well.
 
 By default, a [search](../tables/searching.md) of a text column finds the typed text anywhere in a value. Capital letters and accents don't matter, except where this table says so:
 
-:::rust
-| Database | How it compares | With `without_search_folding` |
+| Database | How it compares | With :rust[`without_search_folding`]:go[`WithoutSearchFolding`]:php[`withoutSearchFolding`] |
 |---|---|---|
 | PostgreSQL | `ILIKE` with `unaccent` | `LIKE` |
 | MySQL | `LIKE` in the `utf8mb4_0900_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
 | MariaDB | `LIKE` in the `utf8mb4_uca1400_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
 | SQLite | `LIKE`, which ignores the case of A to Z only and tells accents apart | `instr` |
-:::
-
-:::go
-| Database | How it compares | With `WithoutSearchFolding` |
-|---|---|---|
-| PostgreSQL | `ILIKE` with `unaccent` | `LIKE` |
-| MySQL | `LIKE` in the `utf8mb4_0900_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
-| MariaDB | `LIKE` in the `utf8mb4_uca1400_ai_ci` collation | `LIKE` in `utf8mb4_bin` |
-| SQLite | `LIKE`, which ignores the case of A to Z only and tells accents apart | `instr` |
-:::
-
-:::php
-| Database | How it compares |
-|---|---|
-| PostgreSQL | `ILIKE` with `unaccent` |
-| MySQL | `LIKE` in the `utf8mb4_0900_ai_ci` collation |
-| MariaDB | `LIKE` in the `utf8mb4_uca1400_ai_ci` collation |
-| SQLite | `LIKE` on what the function `halogen_fold` makes of the value |
-
-Halogen writes `halogen_fold` in PHP and adds it to the connection. It lowers every letter and takes the accents off, and reads `ß` as `ss`.
-:::
 
 MySQL and MariaDB compare one letter with one letter. A search for `strasse` therefore doesn't find `Straße` there, whatever the collation of your column.
 
@@ -112,7 +90,7 @@ PostgreSQL needs its `unaccent` extension, even if none of your data has accents
 
 ::include[../../go/examples/shop/database/migrations/migrations.go#reference/databases/1]{meta='title="database/migrations/migrations.go"'}
 
-::include[../../php/examples/shop/docs/database/samples/2026_12_24_000001_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/2026_12_24_000001_enable_unaccent.php"'}
+::include[../../php/examples/shop/database/migrations/0001_01_01_000009_enable_unaccent.php#reference/databases/1]{meta='title="database/migrations/0001_01_01_000009_enable_unaccent.php"'}
 
 ### Searching with an index
 
@@ -142,43 +120,27 @@ These details matter when you write a migration yourself:
 
 By default, text sorts in the order of your database, which depends on its collation. Most of them sort capital and small letters together. SQLite does this for A to Z only.
 
-::::rust
-For a column that holds codes, you may tell them apart with `sort_collation`. This has no effect on the search. Each database uses these collations:
+For a column that holds codes, you may tell them apart with :rust[`sort_collation`]:go[`SortCollation`]:php[`sortCollation`]. This has no effect on the search. Each database uses these collations:
 
-| Database | `Collation::CaseInsensitive`, the default | `Collation::Binary` |
+| Database | :rust[`Collation::CaseInsensitive`]:go[`table.CollationCaseInsensitive`]:php[`Collation::CaseInsensitive`], the default | :rust[`Collation::Binary`]:go[`table.CollationBinary`]:php[`Collation::Binary`] |
 |---|---|---|
 | PostgreSQL | The database's own | `"C"` |
 | MySQL and MariaDB | The database's own | `utf8mb4_bin` |
 | SQLite | `NOCASE` | The column's own |
 
 In this example, order numbers tell capital and small letters apart, both in a search and in a sort. When you sort by the shipping date, orders that haven't shipped come first:
-::::
-
-::::go
-For a column that holds codes, you may tell them apart with `SortCollation`. This has no effect on the search. Each database uses these collations:
-
-| Database | `table.CollationCaseInsensitive`, the default | `table.CollationBinary` |
-|---|---|---|
-| PostgreSQL | The database's own | `"C"` |
-| MySQL and MariaDB | The database's own | `utf8mb4_bin` |
-| SQLite | `NOCASE` | The column's own |
-
-In this example, order numbers tell capital and small letters apart, both in a search and in a sort. When you sort by the shipping date, orders that haven't shipped come first:
-::::
 
 ::include[../../rust/examples/shop/docs/reference/src/databases.rs#reference/databases/2]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/reference/databases/admin/orders.go#reference/databases/2]{meta='title="admin/orders.go"'}
 
-:::php
-To sort a column of codes by its exact letters, give it another collation in a migration, as in `$table->string('number')->collation('utf8mb4_bin')` on MySQL. SQLite keeps `NOCASE` whatever the column says.
-:::
+::include[../../php/examples/shop/docs/app/Databases/OrderResource.php#reference/databases/2]{meta='title="app/Admin/OrderResource.php"'}
 
 With [cursor pagination](../tables/sorting-and-pagination.md#keep-a-cursor-stable), text always sorts in the column's own collation.
 
 ## Sorting empty values
 
-Databases disagree about where `null` goes. Halogen puts it last in both directions:rust[, unless you choose `sort_nulls(Nulls::First)`]:go[, unless you choose `SortNulls(table.NullsFirst)`]. Cursor pagination needs columns that are never `null`.
+Databases disagree about where `null` goes. Halogen puts it last in both directions:rust[, unless you choose `sort_nulls(Nulls::First)`]:go[, unless you choose `SortNulls(table.NullsFirst)`]:php[, unless you choose `sortNulls(Nulls::First)`]. Cursor pagination needs columns that are never `null`.
 
 ### Adding an index for a column that may be empty
 

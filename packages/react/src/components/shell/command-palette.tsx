@@ -161,7 +161,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                 }}
                 title={t('command_palette.title')}
                 description={t('command_palette.description')}
-                className="command-menu max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-w-lg"
+                className="command-menu max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-h-[calc(100dvh*2/3-1rem)] sm:max-w-lg sm:grid-rows-[minmax(0,1fr)]"
             >
                 <Command
                     filter={filter}

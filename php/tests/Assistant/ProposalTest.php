@@ -7,6 +7,7 @@ use Halogen\Testing\AssistantTester;
 use Halogen\Testing\FakeAssistant;
 use Halogen\Testing\Reply;
 use Halogen\Tests\BookingTestCase;
+use Halogen\Tests\Fixtures\Festival\Allowance;
 use Halogen\Tests\Fixtures\Festival\Band;
 use Halogen\Tests\Fixtures\Festival\Festival;
 use Halogen\Tests\Fixtures\Models\User;
@@ -102,3 +103,19 @@ it('says nothing of a deletion where a save keeps each related record', function
     $card = data_get($asked->called('tool-approval-request', 'update-record'), '0.approvalDescriptor');
     expect(data_get($card, 'input.*.field'))->toBe(['slots'])->and(data_get($card, 'destructive'))->toBeNull();
 });
+
+it('shows what a save changes of a value that no column holds', function (?int $new) {
+    /** @var BookingTestCase $this */
+    $festival = Festival::query()->create(['title' => 'June']);
+    Allowance::$kept = [$festival->id => 40];
+    [$chat, $asked, $fake] = proposedSave($this, $festival, ['allowance' => $new]);
+
+    $changes = data_get($asked->called('tool-approval-request', 'update-record'), '0.approvalDescriptor.changes');
+    expect(data_get($changes, '*.field'))->toBe(['allowance'])
+        ->and(data_get($changes, '0'))->toMatchArray(['label' => 'Allowance', 'old' => 40, 'new' => $new])
+        ->and(Allowance::$kept[$festival->id])->toBe(40);
+
+    $fake->script(Reply::text('Done.'));
+    $chat->approve($asked);
+    expect(Allowance::$kept[$festival->id])->toBe($new);
+})->with([60, null]);

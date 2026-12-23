@@ -6,6 +6,7 @@ use App\Enums\OrderStatus;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
 use Docs\Tables\Filters\PriceRange;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\TextInput;
@@ -183,6 +184,18 @@ return [
             ->emptyOption()
             ->emptyOptionLabel('No region'),
         // #endregion tables/filters/select-filter-5
+    ]),
+    'tables/filters/options-with' => Table::make([TextColumn::make($order->number)])->filters([
+        // #region tables/filters/options-with
+        SelectFilter::make($order->shipping_country)->optionsUsing(
+            fn (User $user): array => Order::query()
+                ->distinct()
+                ->orderBy('shipping_country')
+                ->get('shipping_country')
+                ->mapWithKeys(fn (Order $order): array => [$order->shipping_country => $order->shipping_country])
+                ->all(),
+        ),
+        // #endregion tables/filters/options-with
     ]),
     'tables/filters/select-filter-1' => Table::make([TextColumn::make($order->number)])->filters([
         // #region tables/filters/select-filter-1

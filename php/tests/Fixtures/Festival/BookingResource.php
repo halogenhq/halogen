@@ -7,6 +7,7 @@ namespace Halogen\Tests\Fixtures\Festival;
 use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\CustomField;
 use Halogen\Form\Form;
 use Halogen\Form\Repeater;
 use Halogen\Form\Select;
@@ -38,6 +39,7 @@ final class BookingResource extends Resource
                 ]),
             ]),
             Select::belongsToMany($festival->bands->name),
+            CustomField::related($festival->input('allowance'), new Allowance, 'AllowanceInput'),
             Repeater::hasMany($festival->slots, fn (Columns $slot): array => [
                 TextInput::make($slot->title)->required(),
                 Repeater::hasMany($slot->cues, fn (Columns $cue): array => [TextInput::make($cue->name)->required()]),

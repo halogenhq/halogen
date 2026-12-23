@@ -59,6 +59,7 @@ use Halogen\Export\Format;
 use Halogen\Export\Xlsx;
 use Halogen\Files\FileStorage;
 use Halogen\Files\HoldsFiles;
+use Halogen\Files\TakesUploads;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Condition;
 use Halogen\Form\Field;
@@ -90,6 +91,7 @@ use Halogen\Http\SourceResource;
 use Halogen\Imports\Importer;
 use Halogen\Imports\Imports;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\RelatedValues\ImportsValue;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\NestedManager;
 use Halogen\Relations\RegisteredManager;
@@ -630,7 +632,7 @@ final class Declarations
     private function upload(string $at, Resource $resource, Field|Column|Filter $item): void
     {
         foreach ($item instanceof Field ? FormTree::declared([$item]) : [] as $field) {
-            if (! $field instanceof HoldsFiles || ! $field->takesFiles()) {
+            if (! $field instanceof TakesUploads || ! $field->takesFiles()) {
                 continue;
             }
             $isOfPage = $resource instanceof PageResource;
@@ -645,7 +647,7 @@ final class Declarations
                 $resource instanceof AccountResource => "{$of} uploads a file, which only a user who logged in can.",
                 $field instanceof FileUpload && $isOfPage => "{$of} uploads a file, which an item of a page's form doesn't take. Put the field beside the list.",
                 $isOfPage => "{$of} attaches images, which a page has no record to keep for. Leave the attachFiles tool out of its toolbarButtons().",
-                $field instanceof FileUpload => "{$of} uploads files, which a relation manager doesn't take. Upload them on the related resource's own page.",
+                $field instanceof FileUpload || $field->related !== null => "{$of} uploads files, which a relation manager doesn't take. Upload them on the related resource's own page.",
                 default => "{$of} attaches images, which a relation manager doesn't take. Leave the attachFiles tool out of its toolbarButtons().",
             };
         }
@@ -1479,6 +1481,8 @@ final class Declarations
                 $this->problems[] = "{$at}: [{$name}] is no field that the form writes, which an import writes through.";
             } elseif ($field instanceof FileUpload) {
                 $this->problems[] = "{$at}: [{$name}] is a field of files, which no cell holds.";
+            } elseif ($field->related !== null && ! $field->related instanceof ImportsValue) {
+                $this->problems[] = "{$at}: [{$name}] keeps its value in a table of its own, and ".$field->related::class.' reads none from a cell: implement ImportsValue.';
             } elseif ($source instanceof RelatedColumn && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null)) {
                 $this->problems[] = "{$at}: [{$name}] finds a record by its title, and the form's field offers none. Make it a Select::relationship().";
             }
@@ -1495,6 +1499,9 @@ final class Declarations
         $resolve = $importer->resolve?->name();
         if ($resolve !== null && ! in_array($resolve, $names, true)) {
             $this->problems[] = "{$at}: resolveRecord() finds records by [{$resolve}], which the import has no column of.";
+        }
+        if ($importer->resolve?->isInput === true) {
+            $this->problems[] = "{$at}: resolveRecord() finds records by [{$resolve}], which is no column of theirs.";
         }
         if ($resolve === null && $importer->isUpdateOnly) {
             $this->problems[] = "{$at}: updateOnly() needs resolveRecord(), which finds the records.";
@@ -1632,7 +1639,7 @@ final class Declarations
             }
         }
         foreach ($form->fields ?? [] as $field) {
-            if ($field instanceof ListField || $field instanceof RichEditor || $field instanceof HoldsFiles && $field->takesFiles()) {
+            if ($field->related !== null || $field instanceof ListField || $field instanceof RichEditor || $field instanceof HoldsFiles && $field->takesFiles()) {
                 $this->problems[] = "{$at}::joinRowForm(): [{$field->name()}] is a ".class_basename($field).', which only a record\'s own form takes.';
             } elseif ($field->column->model() !== $pivot) {
                 $this->problems[] = "{$at}::joinRowForm(): [{$field->name()}] names a column of {$field->column->model()}, but the relation's join rows are {$pivot}. Name their model with using().";
@@ -1847,7 +1854,10 @@ final class Declarations
             }
         }
         $before = count($this->problems);
-        $isRelated = $item instanceof RelatedRecord || $item instanceof Repeater && ! $item->isJson();
+        if ($item instanceof Field && $item->related !== null) {
+            $this->relatedValue($at, $resource, $item, $column);
+        }
+        $isRelated = $item instanceof RelatedRecord || $item instanceof Repeater && ! $item->isJson() || $item instanceof Field && $item->related !== null;
         if (! $isRelated && (! $item instanceof Field || ! $item->isInput())) {
             $this->column($at, $holder, $name, $item->accepts());
         }
@@ -1886,6 +1896,26 @@ final class Declarations
         }
 
         return true;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  ModelColumn<Model|Input, mixed>|RelatedColumn<*, mixed>  $column
+     */
+    private function relatedValue(string $at, Resource $resource, Field $field, ModelColumn|RelatedColumn $column): void
+    {
+        $name = $field->name();
+        if ($resource instanceof PageResource || $resource->recordStore() !== null) {
+            $this->problems[] = "{$at} keeps its value beside a record of the database, and this form saves none.";
+
+            return;
+        }
+        if (! $column instanceof ModelColumn || ! $column->isInput) {
+            $this->problems[] = "{$at} keeps its value in a table of its own: name it with `input()`, since it's no column of the model.";
+        } elseif ($this->tables !== null && isset($this->columnsOf($column->holder())[$name]) || method_exists($column->holder(), $name)) {
+            $this->problems[] = "{$at} keeps its value in a table of its own, and the model has a column or a relation of that name. Rename the field.";
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $field->related?->problems() ?? []));
     }
 
     private function aggregate(string $at, Field|Column|Filter|Entry $item, Aggregate $aggregate): bool
@@ -2387,6 +2417,7 @@ final class Declarations
                     $this->item($related, $of, $field, $item->form->fields);
                     $refused = match (true) {
                         RecordForm::isCurrentPassword($field) => 'asks for the current password, which only the form itself does.',
+                        $field->related !== null => 'keeps its value in a table of its own, which only a field of the form itself does.',
                         $field instanceof ChoosesRecords && $field->link() !== null => 'links several records, which only a field of the form itself does.',
                         $field instanceof ChoosesRecords && $field->relatedRecords()?->settings->ignoresRecord && $field->relatedRecords()->model === $related->model() => 'leaves out the record of the page, which isn\'t the one that it is of: drop `ignoreRecord()`.',
                         default => null,
@@ -2493,7 +2524,7 @@ final class Declarations
             // It chooses the related record.
             return;
         }
-        if ($field->column instanceof RelatedColumn || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->editableAbility !== null) {
+        if ($field->column instanceof RelatedColumn || $field->related !== null || $field instanceof MorphKey || $field instanceof ListField || $field->abilities !== [] || $field->editableAbility !== null) {
             $this->problems[] = "{$at} needs a record of its own, and the row of a join table is none.";
 
             return;
@@ -2636,7 +2667,7 @@ final class Declarations
         foreach ($field->lookups as $lookup) {
             if ($lookup->column !== null) {
                 $this->column("{$at}: {$lookup->kind->value} [{$lookup->column->name()}]", $lookup->column->holder(), $lookup->column->name(), ValueKind::cases());
-            } elseif ($field->isInput() || is_a($model, Input::class, true)) {
+            } elseif ($field->isInput() || $field->related !== null || is_a($model, Input::class, true)) {
                 $this->problems[] = "{$at} is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.";
             }
         }

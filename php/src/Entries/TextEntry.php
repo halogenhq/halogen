@@ -29,6 +29,8 @@ use Halogen\Schema\TextEntry as Schema;
 use Halogen\Support\FormatsText;
 use Halogen\Support\PeeksAtRelated;
 use Halogen\Table\Computed;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 final class TextEntry extends Entry
@@ -83,6 +85,18 @@ final class TextEntry extends Entry
     public static function computed(string $name, Closure $state): self
     {
         return new self(new Computed($name, $state));
+    }
+
+    /**
+     * Shows what a call loads for the record, by its key, as from another service. A text column takes the same closure.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(EloquentCollection<int, TModel>): iterable<array-key, mixed>  $load
+     */
+    public static function loaded(string $name, Closure $load): self
+    {
+        return new self(Computed::loaded($name, $load));
     }
 
     /**

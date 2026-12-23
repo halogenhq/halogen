@@ -47,6 +47,7 @@ final readonly class PanelDefinition
      * @param  list<class-string<PanelPage>>  $pages
      * @param  list<AssetModule>  $assetModules
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
+     * @param  bool  $needsHome  Whether the application adds one of the widgets, and not a plugin alone.
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
      * @param  RendererBundle|null  $renderer  Null for a panel that only programs use.
      * @param  string  $filesDisk  Where an upload waits for its save.
@@ -87,6 +88,7 @@ final readonly class PanelDefinition
         public GlobalSearchSettings $globalSearch,
         public ?ActivityLogSettings $activityLog,
         public array $widgets,
+        public bool $needsHome,
         public bool $savesViews,
         public PanelPlugins $plugins,
         public Look $look,

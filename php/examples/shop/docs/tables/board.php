@@ -5,12 +5,12 @@ declare(strict_types=1);
 use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\User;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Board;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Auth\Access\Response;
-use Illuminate\Support\Facades\Auth;
 
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
@@ -43,7 +43,7 @@ $withIcons = Table::make([
 $guarded = Table::make([
     TextColumn::make($order->number),
 ])->board(Board::enum($order->status)->canMoveUsing(
-    fn (Order $order): Response => $order->status === OrderStatus::Delivered && ! Auth::user()?->isAdmin()
+    fn (Order $order, OrderStatus $to, User $user): Response => $order->status === OrderStatus::Delivered && ! $user->isAdmin()
         ? Response::deny('Only an admin reopens a delivered order.')
         : Response::allow(),
 ));

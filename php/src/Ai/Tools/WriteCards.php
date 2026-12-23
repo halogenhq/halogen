@@ -20,6 +20,7 @@ use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedCells;
+use Halogen\Http\RelatedFields;
 use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
 use Halogen\PanelResources;
@@ -58,6 +59,7 @@ final readonly class WriteCards
         private ListTables $tables,
         private ResourceAccess $access,
         private RelatedItems $items,
+        private RelatedFields $related,
         private PanelResources $resources,
     ) {}
 
@@ -187,7 +189,7 @@ final readonly class WriteCards
     }
 
     /**
-     * What the save changes of the record's columns. A secret shows what the model wrote, and nothing of what was there.
+     * What the save changes of the record's columns, and of the values that other tables hold. A secret shows what the model wrote, and nothing of what was there.
      *
      * @return list<ActivityChange>
      */
@@ -196,7 +198,11 @@ final readonly class WriteCards
         $resource = $save->at->resource;
         $projection = $this->activity->projection($resource, $save->before);
         $shown = [];
-        foreach ($projection->changes($this->recorder->changes($resource, $save->before, $save->after)) as $change) {
+        $changes = [
+            ...$this->recorder->changes($resource, $save->before, $save->after),
+            ...ActivityRecorder::ofRelated($this->related->changed($save->before, $projection->fields, $save->values, $this->values)),
+        ];
+        foreach ($projection->changes($changes) as $change) {
             $shown[$change->field][] = $change->masked === true
                 ? new ActivityChange($change->field, $change->label, $save->values[$change->field] ?? null, null, masked: true)
                 : $change;

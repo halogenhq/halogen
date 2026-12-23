@@ -9,6 +9,7 @@ use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
 use Halogen\Assistant\AssistantProblems;
+use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
@@ -61,6 +62,7 @@ final readonly class PanelChecks
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
+            ...$this->container->make(AbilityList::class, ['panel' => $panel, 'resources' => $resources])->problems(),
             ...CollaborationProblems::of($panel, $resources),
             ...$modules->problems(),
             ...$panel->look->fileProblems(),
@@ -73,7 +75,7 @@ final readonly class PanelChecks
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
         $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
-        $check($checked, $panel->tenant, $problems, $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
+        $check($checked, $panel->tenant, $problems, $panel->renderer === null ? null : $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
 
         return $this->declarations;
     }

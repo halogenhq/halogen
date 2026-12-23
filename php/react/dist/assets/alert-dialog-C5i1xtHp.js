@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{R as t}from"./app-CGYb_vGS.js";import{c as n}from"./overlays-CMGOd-Fb.js";import{r}from"./react-BpCNb5zB.js";var i=e(r(),1);function a(e){return(0,i.jsx)(t,{"data-slot":`alert-dialog-action`,...e})}function o(e){return(0,i.jsx)(n,{render:(0,i.jsx)(t,{variant:`outline`}),...e})}export{o as n,a as t};

@@ -107,7 +107,6 @@ use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\Table\Lens;
-use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
@@ -454,7 +453,7 @@ final readonly class PanelRoutes
                 ->middleware(ThrottleRequests::with(GlobalSearchController::PER_MINUTE, prefix: "halogen.{$panel->id}.global-search"));
         }
         if ($panel->activityLog?->ability !== null) {
-            $router->get('activity', ActivityController::class)->name('activity.index')->middleware(Authorize::using($panel->activityLog->ability));
+            $router->get('activity', ActivityController::class)->name('activity.index');
         }
         if ($panel->assistant !== null) {
             $this->assistant($router);

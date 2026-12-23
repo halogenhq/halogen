@@ -81,7 +81,10 @@ pub(crate) async fn store<U: PanelUser>(
         RunTarget::Record { key, version: Some(_) } => Some(key.clone()),
         _ => None,
     };
-    let ran = match records.run_action(&action, run, keys.clone(), input).await {
+    let ran = match records
+        .run_action(&action, run, keys.clone(), input, call.reads())
+        .await
+    {
         Ok(ran) => ran,
         // Another run changed a record between the check and its lock.
         Err(ResourceError::Stale(stale)) => {
@@ -102,9 +105,6 @@ pub(crate) async fn store<U: PanelUser>(
             answered(&outcome, result.data_value()?.cloned())
         }
         RunResult::Outcome(mut outcome) => {
-            if !call.reads() {
-                outcome.without_titles();
-            }
             let result = outcome.result.take();
             let data = result.as_ref().map(|result| result.data_value()).transpose()?;
             answered(&outcome, data.flatten().cloned())
