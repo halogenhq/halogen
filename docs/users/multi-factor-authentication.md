@@ -13,13 +13,15 @@ related:
 
 A password may leak. With multi-factor authentication, logging in also takes something that only the user has, such as their phone.
 
-You may offer it by passing the factors to your panel's :rust[`multi_factor_authentication`]:go[`MultiFactorAuthentication`] method. In this example, the :rust[`app`]:go[`App`] method lets each user turn on an authenticator app:
+You may offer it by passing the factors to your panel's :rust[`multi_factor_authentication`]:go[`MultiFactorAuthentication`]:php[`multiFactorAuthentication`] method. In this example, the :rust[`app`]:go[`App`]:php[`app`] method lets each user turn on an authenticator app:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/turn-on]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/admin/panel.go#users-and-access/mfa/turn-on]{meta='title="admin/panel.go"'}
 
-Users turn a factor on from a section of their [profile](profile.md). A panel without a profile page can't offer one, so it fails to boot. :rust[It also does if two of your factors have the same ID.]:go[It also does if you offer no factor, or two with the same ID.]
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/turn-on]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+Users turn a factor on from a section of their [profile](profile.md). A panel without a profile page can't offer one, so it fails to boot. :rust[It also does if two of your factors have the same ID.]:go[It also does if you offer no factor, or two with the same ID.]:php[It also does if you offer no factor.]
 
 You may choose between three built-in factors, and offer more than one:
 
@@ -35,17 +37,21 @@ Halogen saves each user's factors in columns of your users table. Add the column
 
 ::include[../../go/examples/shop/database/migrations/second_factors.go#users-and-access/mfa/3]{meta='title="database/migrations/second_factors.go"'}
 
-Next, add the same columns to your user model:
+::include[../../php/examples/shop/database/migrations/2026_12_10_015000_add_second_factors_to_users_table.php#users-and-access/mfa/3]{meta='title="database/migrations/2026_12_10_015000_add_second_factors_to_users_table.php"'}
+
+Next, :rust[add the same columns to your user model:]:go[add the same columns to your user model:]:php[add the `MultiFactorAuthenticatable` trait to your user model:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/2]{meta='title="src/models/user.rs"'}
 
 ::include[../../go/examples/shop/models/user.go#users-and-access/mfa/2]{meta='title="models/user.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/User.php#users-and-access/mfa/2]{meta='title="app/Models/User.php"'}
+
 :::rust
 Each factor has a trait to derive. An app needs `HasAppAuthentication`, and its recovery codes need `HasAppAuthenticationRecovery`. Email codes need `HasEmailAuthentication`, and passkeys need `HasPasskeys`.
 :::
 
-The secret and the recovery codes are encrypted. Keep the :rust[`#[serde(skip)]`]:go[`json:"-"`] on these fields, so they never appear in a response.
+The secret and the recovery codes are encrypted. :rust[Keep the `#[serde(skip)]` on these fields, so they never appear in a response.]:go[Keep the `json:"-"` on these fields, so they never appear in a response.]:php[The trait also hides them, so they never appear in a response.]
 
 ## Logging in with a second factor
 
@@ -59,21 +65,25 @@ The page is at `{panel}/multi-factor-authentication/challenge`. A JSON request g
 
 ## Requiring a second factor
 
-By default, each user decides whether to turn a factor on. If everyone must have one, use the :rust[`required`]:go[`Required`] method:
+By default, each user decides whether to turn a factor on. If everyone must have one, use the :rust[`required`]:go[`Required`]:php[`required`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/required]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/admin/required.go#users-and-access/mfa/required]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/required]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 A user without a factor may log in, but only sees a page that asks them to set one up. The page is at `{panel}/multi-factor-authentication/set-up`. The rest of the panel opens as soon as they finish.
 
 ### Requiring it for some users
 
-You may ask only some of your users, such as the admins, using the :rust[`required_for`]:go[`RequiredFor`] method. It takes a function that receives the user:
+You may ask only some of your users, such as the admins, using the :rust[`required_for`]:go[`RequiredFor`]:php[`requiredFor`] method. :rust[It takes a function that receives the user:]:go[It takes a function that receives the user:]:php[It takes the name of an ability, which you define as a [gate](authorization.md):]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/admin/required_for.go#users-and-access/mfa/1]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 Everyone else may still turn a factor on themselves.
 
@@ -83,53 +93,69 @@ The app shows a six-digit code that changes every 30 seconds. To set it up, the 
 
 ### Naming your panel in the app
 
-The app lists your panel under its brand name. You may show another name using the :rust[`brand_name`]:go[`BrandName`] method:
+The app lists your panel under its brand name. You may show another name using the :rust[`brand_name`]:go[`BrandName`]:php[`brandName`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/brand-name]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/codes/brand_name.go#users-and-access/mfa/brand-name]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/brand-name]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 ### Giving recovery codes
 
-If users lose their phone, they may log in with another factor or with a recovery code. You may give out these codes using the :rust[`recoverable`]:go[`Recoverable`] method. Each code works once:
+If users lose their phone, they may log in with another factor or with a recovery code. You may give out these codes using the :rust[`recoverable`]:go[`Recoverable`]:php[`recoverable`] method. Each code works once:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/codes/codes.go#users-and-access/mfa/4]{meta='title="admin/panel.go"'}
 
-The user gets eight codes, unless you set another number using :rust[`recovery_code_count`]:go[`RecoveryCodeCount`, which must be at least one]. The panel shows them once, as the app is set up, with buttons to copy and download them.
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/4]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A user may ask for a fresh set on their profile, and the old codes then stop working. To remove that button, use the :rust[`without_recovery_code_regeneration`]:go[`WithoutRecoveryCodeRegeneration`] method:
+The user gets eight codes, unless you set another number using :rust[`recovery_code_count`]:go[`RecoveryCodeCount`, which must be at least one]:php[`recoveryCodeCount`, which must be at least one]. The panel shows them once, as the app is set up, with buttons to copy and download them.
+
+A user may ask for a fresh set on their profile, and the old codes then stop working. To remove that button, use the :rust[`without_recovery_code_regeneration`]:go[`WithoutRecoveryCodeRegeneration`]:php[`withoutRecoveryCodeRegeneration`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/without-recovery-code-regeneration]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/codes/recovery_codes.go#users-and-access/mfa/without-recovery-code-regeneration]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/without-recovery-code-regeneration]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 ## Sending codes by email
 
-To mail a six-digit code, pass an :rust[`EmailAuthentication`]:go[`accounts.NewEmailAuthentication`] to the :rust[`email`]:go[`Email`] method. A code lasts four minutes, and you may change that using :rust[`code_expiry`]:go[`CodeExpiry`, with at least one second]:
+To mail a six-digit code, pass an :rust[`EmailAuthentication`]:go[`accounts.NewEmailAuthentication`]:php[`EmailAuthentication`] to the :rust[`email`]:go[`Email`]:php[`email`] method. A code lasts four minutes, and you may change that using :rust[`code_expiry`]:go[`CodeExpiry`, with at least one second]:php[`codeExpiry`, in seconds]:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/code-expiry]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/codes/email.go#users-and-access/mfa/code-expiry]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/code-expiry]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 Halogen sends the code when the page that asks for it first opens. If the user has several factors, it waits until they choose this one. A reload doesn't send another.
 
-:rust[Implement `From<&User> for Address`]:go[Add a `MailAddress` method to your user] to choose where the code goes. The mail is queued, so make sure a [queue worker](../production/queues-and-files.md) is running.
+:rust[Implement `From<&User> for Address`]:go[Add a `MailAddress` method to your user]:php[Your user needs Laravel's `Notifiable` trait. Add a `routeNotificationForMail` method] to choose where the code goes. The mail is queued, so make sure a [queue worker](../production/queues-and-files.md) is running.
 
 A user may ask for another code. Halogen sends at most two per minute, and the first one counts. In each browser, only the last code that it asked for works. A code from one browser doesn't work in another.
 
 ## Offering passkeys
 
-A passkey lets the user confirm with their fingerprint, their face or a security key. You may offer it using the :rust[`passkeys`]:go[`Passkeys`] method:
+A passkey lets the user confirm with their fingerprint, their face or a security key. You may offer it using the :rust[`passkeys`]:go[`Passkeys`]:php[`passkeys`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/passkeys]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/codes/passkeys.go#users-and-access/mfa/passkeys]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/passkeys]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 Users may add several, such as one for their laptop and one for their phone, and give each a name. When the panel asks for a passkey, the user has five minutes and one try. After that, the page asks again.
 
-Browsers only allow passkeys over HTTPS or on `localhost`. Set `APP_URL` to the address where your team opens the panel. :rust[Passkeys also need Halogen's `passkeys` feature, which is on by default.]
+Browsers only allow passkeys over HTTPS or on `localhost`. Set `APP_URL` to the address where your team opens the panel. :rust[Passkeys also need Halogen's `passkeys` feature, which is on by default.]:php[Passkeys also need a package:]
+
+:::php
+```shell
+composer require web-auth/webauthn-lib
+```
+:::
 
 :::warning
 A passkey belongs to the host in `APP_URL`. If you move your panel to another host, the old passkeys stop working. The same happens if you rename the table of your users. Give your users another factor before you do either.
@@ -137,11 +163,13 @@ A passkey belongs to the host in `APP_URL`. If you move your panel to another ho
 
 ### Logging in without a password [#sign-in-with-a-passkey]
 
-You may also let users log in with a passkey alone, using the panel's :rust[`passkey_login`]:go[`PasskeyLogin`] method:
+You may also let users log in with a passkey alone, using the panel's :rust[`passkey_login`]:go[`PasskeyLogin`]:php[`passkeyLogin`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/passkey-login]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/passkeylogin/panel.go#users-and-access/mfa/passkey-login]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/passkey-login]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 The login page then has a **Log in with a passkey** button. The device already checks who the user is, so the panel asks for no password and no second step. The panel's [login limits](login.md) still apply. An unknown passkey takes as long to refuse as a known one.
 
@@ -151,7 +179,7 @@ This method needs passkeys and the panel's own login page. Password managers may
 
 Turning a factor on or off is sensitive, so the panel first asks the user to [confirm who they are](profile.md). The same is true when they replace their recovery codes. A JSON request without a recent confirmation gets a `423`.
 
-If the panel requires a factor, a user who logged in recently may set up their first one without confirming. Recently means within the panel's [confirmation time](profile.md). The panel's own login pages record the login for this. If your application has its own login page, call :rust[`halogen::accounts::record_login(&session, &user)`]:go[`accounts.RecordLogin(r, user)`] after you log the user in.
+If the panel requires a factor, a user who logged in recently may set up their first one without confirming. Recently means within the panel's [confirmation time](profile.md). :rust[The panel's own login pages record the login for this. If your application has its own login page, call `halogen::accounts::record_login(&session, &user)` after you log the user in.]:go[The panel's own login pages record the login for this. If your application has its own login page, call `accounts.RecordLogin(r, user)` after you log the user in.]:php[A login on your application's own page counts too, if it uses Laravel's `Auth`.]
 
 ## Writing your own factor
 
@@ -161,55 +189,67 @@ If your team uses another device or service, you may write a provider for it. In
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/provider/key_fobs.go#users-and-access/mfa/custom-provider]{meta='title="admin/key_fobs.go"'}
 
+::include[../../php/examples/shop/docs/app/Users/Factors/KeyFobs.php#users-and-access/mfa/custom-provider]{meta='title="app/Admin/KeyFobs.php"'}
+
 When a user logs in, Halogen asks each provider whether they turned it on. If they turned on several, they only need to pass one. Halogen prepares the one that they choose, and then checks their answer. Every try counts toward the five per minute.
 
 Here is what each method does:
 
-| Rust | Go | Does |
-|---|---|---|
-| `id` | `ID` | Names the provider in URLs. Use a name in kebab case that no other factor has. |
-| `label` | `Label` | Gives the name that the user reads. |
-| `is_enabled` | `IsEnabled` | Says whether the user has turned this factor on. |
-| `input` | `Input` | Asks for a code of some length, or for a passkey. |
-| `find_user` | | Loads the user again while they aren't logged in yet. |
-| `prepare` | `Prepare` | Gets ready to ask, for example by sending a code. |
-| `verify` | `Verify` | Checks the answer. |
-| `disable` | `Disable` | Turns the factor off and removes what it saved. |
-| `actions` | `Actions` | Adds buttons to the user's profile. |
+| Rust | Go | PHP | Does |
+|---|---|---|---|
+| `id` | `ID` | `id` | Names the provider in URLs. Use a name in kebab case that no other factor has. |
+| `label` | `Label` | `label` | Gives the name that the user reads. |
+| `is_enabled` | `IsEnabled` | `isEnabled` | Says whether the user has turned this factor on. |
+| `input` | `Input` | `codeLength` | :rust[Asks for a code of some length, or for a passkey.]:go[Asks for a code of some length, or for a passkey.]:php[Says how many characters a code has.] |
+| `find_user` |  |  | Loads the user again while they aren't logged in yet. |
+| `prepare` | `Prepare` | `sendCode` | Gets ready to ask, for example by sending a code. |
+| `verify` | `Verify` | `verify` | Checks the answer. |
+| `disable` | `Disable` |  | Turns the factor off and removes what it saved. |
+| `actions` | `Actions` | `actions` | Adds buttons to the user's profile. |
 
-If your provider sends a code, return :rust[`Prepared::CodeSent`]:go[`accounts.Prepared{CodeSent: true}`] from :rust[`prepare`]:go[`Prepare`]. The page then offers to send another. To make the user wait, return :rust[`Prepared::Throttled` with the seconds left]:go[a `*rate.TooManyAttemptsError`].
+:rust[If your provider sends a code, return `Prepared::CodeSent` from `prepare`.]:go[If your provider sends a code, return `accounts.Prepared{CodeSent: true}` from `Prepare`.]:php[If your provider sends a code, return `true` from `sendCode`.] The page then offers to send another. To make the user wait, :rust[return `Prepared::Throttled` with the seconds left]:go[return a `*rate.TooManyAttemptsError`]:php[throw a `TooManyRequestsHttpException` with the seconds left].
 
 :::warning
-Accept each code only once. If you save a code yourself, save it under the user, the panel and the session of the :rust[`Challenge`]:go[`accounts.Challenge`].
+Accept each code only once. If you save a code yourself, save it :rust[under the user, the panel and the session of the `Challenge`]:go[under the user, the panel and the session of the `accounts.Challenge`]:php[in the cache under `$challenge->key('key-fob')`, which belongs to one user, panel and session].
 :::
 
 ### Managing the factor on the profile
 
-Your provider may add buttons to the profile, such as one to set the factor up. :rust[Add them in its `actions` method.]:go[For this, give it an `Actions` method, which is the `accounts.MultiFactorAuthenticationProviderActions` interface.] Each is a [panel action](../actions/index.md), and Halogen asks the user to confirm who they are before it runs:
+Your provider may add buttons to the profile, such as one to set the factor up. :rust[Add them in its `actions` method.]:go[For this, give it an `Actions` method, which is the `accounts.MultiFactorAuthenticationProviderActions` interface.]:php[Return them from its `actions` method.] Each is a [panel action](../actions/index.md), and Halogen asks the user to confirm who they are before it runs:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/provider-action]{meta='title="src/admin/report_lost_fob.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/provider/report_lost_fob.go#users-and-access/mfa/provider-action]{meta='title="admin/report_lost_fob.go"'}
 
-A user only sees the actions that :rust[`authorize`]:go[`Authorize`] allows. This means you may show **Set up** while the factor is off, and **Turn off** while it is on. For the code itself, use a [one-time code input](../forms/text-input.md), and check it before you save.
+::include[../../php/examples/shop/docs/app/Users/Factors/ReportLostFob.php#users-and-access/mfa/provider-action]{meta='title="app/Admin/Actions/ReportLostFob.php"'}
+
+A user only sees the actions that :rust[`authorize`]:go[`Authorize`]:php[its `ability`] allows. This means you may show **Set up** while the factor is off, and **Turn off** while it is on. For the code itself, use a [one-time code input](../forms/text-input.md), and check it before you save.
 
 ### Adding the factor to your panel
 
-To offer your factor with the built-in ones, use the :rust[`provider`]:go[`Provider`] method:
+To offer your factor with the built-in ones, use the :rust[`provider`]:go[`Provider`]:php[`provider`] method:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/provider]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/provider/factors.go#users-and-access/mfa/provider]{meta='title="admin/panel.go"'}
 
-You may also add it to the panel itself, using :rust[`multi_factor_authentication_provider`]:go[`MultiFactorAuthenticationProvider`]. This is what a [plugin](../plugins/build-a-plugin.md) does, as it doesn't know which factors the panel offers:
+::include[../../php/examples/shop/docs/app/Users/Factors/Snippets.php#users-and-access/mfa/provider]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+:::rust
+You may also add it to the panel itself, using `multi_factor_authentication_provider`. This is what a [plugin](../plugins/build-a-plugin.md) does, as it doesn't know which factors the panel offers:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/panel-provider]{meta='title="src/admin/mod.rs"'}
+:::
+
+:::go
+You may also add it to the panel itself, using `MultiFactorAuthenticationProvider`. This is what a [plugin](../plugins/build-a-plugin.md) does, as it doesn't know which factors the panel offers:
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/provider/panel.go#users-and-access/mfa/panel-provider]{meta='title="admin/panel.go"'}
+:::
 
 ## Asking for a code in your own pages
 
-For an action of the panel, you don't need to write anything. Call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`] on it, as the [profile page](profile.md) shows. Halogen then asks for the user's factor, or for their password if they have none.
+For an action of the panel, you don't need to write anything. Call :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] on it, as the [profile page](profile.md) shows. Halogen then asks for the user's factor, or for their password if they have none.
 
 :::rust
 A page outside the panel may use the same factors. Tell the factor who is asked, on which page and in which session, using a `Challenge`. Here, the shop mails a code before it shows its bank details:
@@ -236,15 +276,21 @@ The other factors have methods for this too:
 In other code that runs for a page of the panel, call `accounts.RequirePasswordConfirmation(ctx)` before the sensitive part, and return its error. It asks in the same way.
 :::
 
+:::php
+For a page of your own outside the panel, use Laravel's [`password.confirm` middleware](https://laravel.com/docs/authentication#password-confirmation), which asks for the password.
+:::
+
 ## Helping a user who lost their device
 
-If a user has no phone and no recovery codes left, an admin has to clear their factors. You may do so with a function like this one:
+If a user has no phone and no recovery codes left, an admin has to clear their factors. :rust[You may do so with a function like this one:]:go[You may do so with a function like this one:]:php[This [record action](../actions/index.md) does so:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/mfa.rs#users-and-access/mfa/5]{meta='title="src/admin/actions/reset_second_factors.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/reset/reset_second_factors.go#users-and-access/mfa/5]{meta='title="admin/reset_second_factors.go"'}
 
-Call it from a [record action](../actions/index.md) that only admins may run. If you wrote a provider, call its :rust[`disable`]:go[`Disable`] method too. The user then logs in with their password alone. If the panel requires a factor, they have to set one up again before they see anything else.
+::include[../../php/examples/shop/docs/app/Users/Factors/ResetSecondFactors.php#users-and-access/mfa/5]{meta='title="app/Admin/Actions/ResetSecondFactors.php"'}
+
+:rust[Call it from a [record action](../actions/index.md) that only admins may run. If you wrote a provider, call its `disable` method too.]:go[Call it from a [record action](../actions/index.md) that only admins may run. If you wrote a provider, call its `Disable` method too.]:php[Only let admins run it, using the `resetSecondFactors` method of your user's policy. If you wrote a provider, clear what it saved too.] The user then logs in with their password alone. If the panel requires a factor, they have to set one up again before they see anything else.
 
 ## Testing the login
 
@@ -254,26 +300,28 @@ In a test, you may go through the whole login by reading the code from the mail.
 
 ::include[../../go/examples/shop/docs/users-and-access/mfa/tests/multi_factor_authentication_test.go#users-and-access/mfa/6]{meta='title="tests/multi_factor_authentication_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/EmailedCodeTest.php#users-and-access/mfa/6]{meta='title="tests/Feature/MultiFactorAuthenticationTest.php"'}
+
 ## Available methods
 
 These belong to the panel:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Factors | `multi_factor_authentication` | `MultiFactorAuthentication` | Choose the factors to offer. |
-| Passkey login | `passkey_login` | `PasskeyLogin` | Let users log in without a password. |
-| One factor | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` | Add a factor beside the others. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Factors | `multi_factor_authentication` | `MultiFactorAuthentication` | `multiFactorAuthentication` | Choose the factors to offer. |
+| Passkey login | `passkey_login` | `PasskeyLogin` | `passkeyLogin` | Let users log in without a password. |
+| One factor | `multi_factor_authentication_provider` | `MultiFactorAuthenticationProvider` |  | Add a factor beside the others. |
 
 These belong to the factors that you pass:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Authenticator app | `app` | `App` | Offer codes from an app. |
-| Email | `email` | `Email` | Offer codes by email. |
-| Passkeys | `passkeys` | `Passkeys` | Offer passkeys. |
-| Your own | `provider` | `Provider` | Offer a factor that you wrote. |
-| Required | `required`, `required_for` | `Required`, `RequiredFor` | Ask everyone, or some users, to have one. |
-| App's name | `brand_name` | `BrandName` | Name your panel in the app. |
-| Recovery codes | `recoverable`, `recovery_code_count` | `Recoverable`, `RecoveryCodeCount` | Give codes for a lost phone. |
-| Fresh codes | `without_recovery_code_regeneration` | `WithoutRecoveryCodeRegeneration` | Remove the button that replaces them. |
-| Code's life | `code_expiry` | `CodeExpiry` | Choose how long an emailed code lasts. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Authenticator app | `app` | `App` | `app` | Offer codes from an app. |
+| Email | `email` | `Email` | `email` | Offer codes by email. |
+| Passkeys | `passkeys` | `Passkeys` | `passkeys` | Offer passkeys. |
+| Your own | `provider` | `Provider` | `provider` | Offer a factor that you wrote. |
+| Required | `required`, `required_for` | `Required`, `RequiredFor` | `required`, `requiredFor` | Ask everyone, or some users, to have one. |
+| App's name | `brand_name` | `BrandName` | `brandName` | Name your panel in the app. |
+| Recovery codes | `recoverable`, `recovery_code_count` | `Recoverable`, `RecoveryCodeCount` | `recoverable`, `recoveryCodeCount` | Give codes for a lost phone. |
+| Fresh codes | `without_recovery_code_regeneration` | `WithoutRecoveryCodeRegeneration` | `withoutRecoveryCodeRegeneration` | Remove the button that replaces them. |
+| Code's life | `code_expiry` | `CodeExpiry` | `codeExpiry` | Choose how long an emailed code lasts. |

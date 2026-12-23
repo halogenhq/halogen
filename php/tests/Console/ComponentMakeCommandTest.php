@@ -47,8 +47,20 @@ it('writes a custom element, and registers each in the module once', function ()
         ->and(File::exists(base_path('vite.halogen.config.ts')))->toBeFalse();
 });
 
+it('writes the component of a render hook, whose props the panel gives', function () {
+    ScratchTestCase::command('make:halogen-component', ['name' => 'LoginHelp', '--element' => true, '--hook' => true])
+        ->expectsOutputToContain("HookComponent::make(RenderHook::BodyEnd, 'LoginHelp')")->assertSuccessful();
+    ScratchTestCase::command('make:halogen-component', ['name' => 'LoginHelp', '--element' => true, '--hook' => true])->expectsOutputToContain('already exists');
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Note', '--hook' => true])->expectsOutputToContain('pass --element with --hook');
+
+    expect(File::get(public_path('halogen/components/login-help.js')))->toContain("text.textContent = 'Login Help';", "customElements.define('app-login-help', LoginHelp);")
+        ->and(File::get(public_path('halogen/elements.js')))->toContain("registerHalogenElement('LoginHelp', 'app-login-help'")
+        ->and(File::json(resource_path('js/halogen/login-help.schema.json')))->toMatchArray(['title' => 'LoginHelpProps', 'type' => 'object'])
+        ->and(File::exists(app_path('Admin')))->toBeFalse();
+});
+
 it('leaves what exists alone, and needs a panel for its renderer', function () {
-    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--column' => true, '--entry' => true])->expectsOutputToContain('pass one of --column and --entry');
+    ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--column' => true, '--entry' => true])->expectsOutputToContain('pass one of --column, --entry and --hook');
     ScratchTestCase::command('make:halogen-component', ['name' => 'Rating', '--panel' => 'desk'])->expectsOutputToContain('No panel has the ID [desk]');
 
     expect(File::exists(app_path('Admin')))->toBeFalse()->and(File::exists(resource_path('js/halogen')))->toBeFalse();

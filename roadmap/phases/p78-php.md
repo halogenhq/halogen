@@ -282,13 +282,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. See the notes below. | `php/src/Broadcasting/**` | done |
 | T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | done |
 | T78.35 | **Global search, the activity log, MFA and extension points (P12, P53, P15, P18 T18.4–T18.5).** | `php/src/{GlobalSearch,ActivityLog,Accounts}/**` | done but for what the notes leave to other tasks |
-| T78.36 | **PH8's pages.** | `docs/**`'s PHP text | todo |
+| T78.36 | **PH8's pages.** See the notes below. | `docs/**`'s PHP text | done |
 | T78.37 | **Accounts (P51),** with Socialite. See the notes below. | `php/src/Accounts/**` | done |
 | T78.38 | **Discussions and collaborative text (P60, P61).** See the notes below. | `php/src/{Discussions,Collaboration}/**` | done |
 | T78.39 | **Record stores, panels and tenancy, locales (P62, P16, P35 T35.6–T35.8).** | `php/src/{Tenancy,I18n}/**` | todo |
 | T78.40 | **PH9's pages.** | `docs/**`'s PHP text | in part: tenancy, its domains and billing are left |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
-| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()` and a hidden top bar. | `php/src/**` | todo |
+| T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. | `php/src/**` | todo |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
 | T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
@@ -458,6 +458,15 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **After a save:** `resourceCreatePageRedirect()` and `resourceEditPageRedirect()` on the panel, `editPageRedirect()`, `createdNotification()` and `savedNotification()` on a resource. A section's own save stays on the Edit page.
 - **A belongs-to names a record in the trash** in a list, its search, its sort, its groups with their summaries, a query builder's rule, the global search and an entry, still in the related resource's query and tenant. A relationship declared with `withoutTrashed()` keeps its own word.
 - **Also:** a record page's `heading()` and `url()`, a list's `pollingToggle()`, the `FilesNotDeleted` event, and `undoUrl()`, `toastActionUrl()` and `assertNoToastAction()` in the test kit.
+
+**T78.36 notes**
+- **Pages:** global search, the command palette, the activity log, multi-factor authentication with passkeys, render hooks, routes, the code that runs at boot and a panel's stylesheet, with the test kit's sections on each. Shop runs every sample, and `web-auth/webauthn-lib` is in its `require-dev` for the passkeys.
+- **`halogen:install --activity-log`** writes the log in the provider and publishes its migration, which an existing panel publishes with the tag `halogen-activity-log-migrations`.
+- **`make:halogen-component --element --hook`** writes a render hook's element and the schema of its props. The props are an array on the panel, so it writes no class. `assertRenderHookProps()` holds computed ones to that schema.
+- **`createRecord()` in the log:** the record that it saved is logged as created, and one that it found isn't logged.
+- **Faults that the samples found in the package,** each fixed with a test: `ActivityLogEntry::changed()` always answered `false`, and the log's migration couldn't be published.
+- **In The Forge:** the API tokens in Staff → Security, a password that saves on its own, the warning of a guessed password at either login, the demo's reset and the tree of a section's parents.
+- **Waiting:** a change that an action reports to the log is T78.45's.
 
 **T78.23 notes**
 - **A plugin** implements `Halogen\Plugin`: `id()`, `schema()` and `register(Panel $panel)`. `plugins()` registers each as it is called, so its links follow those that the panel added before it. Its migrations, config, catalogs, commands and listeners come from its service provider, which Laravel discovers.
@@ -830,6 +839,14 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`assertPluginConforms`** takes a plugin's ID, on a panel of the application that adds it. The boot check answers for its schema's version, and each `panel()` visit of a test checks its resources against the contract.
 - **In The Forge:** both assertions, over the house theme and the Redirects plugin.
 - **For the tasks that own them:** a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
+
+**T78.43 notes**
+- **A run takes** `HALOGEN_LANGUAGE=php` and `BASE_URL`, with The Forge under `php -S` and four workers. `playwright.config.ts` can't start the server itself: its `PATH` has no PHP, and `serve` takes other options.
+- **PHP's time limit** of 30 seconds a request ends a slow page on a busy machine, and the scenario sees a dialog that never opens. The server runs with `max_execution_time=300`.
+- **The setup project passes:** every role logs in, the admin with a recovery code and the editor with the app's code.
+- **Waits for T78.42:** both scenarios of `login-first-paint.spec.ts`, since the root view paints no shell and no plain login form.
+- **Waits for T78.51:** the assistant's scenarios.
+- **To run on an idle machine:** the accessibility scenarios, `auth-pages`, `multi-factor-authentication`, `password-confirmation` and `login-throttle`. On a loaded one they end at the 5 seconds that an expectation waits.
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.

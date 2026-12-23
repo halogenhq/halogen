@@ -8,6 +8,7 @@ use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Halogen\Accounts\HasImpersonation;
 use Halogen\Accounts\HasSocialLogin;
+use Halogen\Accounts\MultiFactorAuthenticatable;
 use Halogen\Accounts\SocialAccount;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -19,7 +20,7 @@ use Illuminate\Notifications\Notifiable;
 final class User extends Authenticatable implements HasImpersonation, HasSocialLogin, MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, MultiFactorAuthenticatable, Notifiable;
 
     public function isAdmin(): bool
     {

@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 return [
+    // On a public deployment, the command that puts the data back to the seed.
+    'demo' => [
+        'reset_command' => env('DEMO_RESET_COMMAND'),
+    ],
     // The login page shows "Continue with GitHub" once both are set.
     'github' => [
         'client_id' => env('GITHUB_CLIENT_ID'),

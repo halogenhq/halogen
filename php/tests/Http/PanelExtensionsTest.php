@@ -14,8 +14,10 @@ use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Studio\AnnexPanelProvider;
 use Halogen\Tests\Fixtures\Studio\StoryResource;
 use Halogen\Tests\StudioTestCase;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
+use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -117,4 +119,18 @@ it('reports a component that the panel can\'t render', function () {
         'renderHooks(): [Clock] at [bodyEnd] asks for the ability [see-clock], which no gate has.',
         "renderHooks(): [Clock] at [bodyEnd] has props that JSON can't hold: Inf and NaN cannot be JSON encoded.",
     ]);
+});
+
+it('checks what a component receives on a page against its schema', function () {
+    /** @var StudioTestCase $this */
+    $id = article()->id;
+    actingAs(user('editor'));
+    $schema = tempnam(sys_get_temp_dir(), 'links');
+    File::put($schema, (string) json_encode(['type' => 'object', 'properties' => ['for' => ['type' => 'string']]]));
+    $panel = $this->panel('annex');
+
+    expect($panel->assertRenderHookProps('Links', $schema, "stories/{$id}/edit"))->toHaveKey('story', 'Rust in production')
+        ->and(fn () => $panel->assertRenderHookProps('Help', $schema))->toThrow(AssertionFailedError::class, 'no hook of [Help] with propsUsing()');
+    File::put($schema, (string) json_encode(['type' => 'object', 'additionalProperties' => false]));
+    expect(fn () => $panel->assertRenderHookProps('Links', $schema, "stories/{$id}/edit"))->toThrow(AssertionFailedError::class, 'refuses the props of [Links]');
 });
