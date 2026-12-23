@@ -106,6 +106,8 @@ it('reads the records of a page with their relations in a fixed number of querie
 
         return count(DB::getQueryLog());
     };
+    // The first sort reads the table's columns, and the cache keeps them.
+    get('/admin/posts');
     DB::enableQueryLog();
 
     expect($count('/admin/posts'))->toBe(4)->and($count('/admin/posts?page=2&per_page=25&search=post&sort=author__name'))->toBe(4);

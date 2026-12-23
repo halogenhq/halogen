@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use Halogen\Eloquent\Dialect;
+use Halogen\Eloquent\SearchFolding;
 use Halogen\Tests\Fixtures\Models\Post;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\TestCase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 uses(TestCase::class);
@@ -24,6 +27,7 @@ function server(string $version): PDO
 }
 
 it('writes a search and a sort in the SQL of the engine', function (string $driver, string $version, string $where, string $ascending, string $descending) {
+    Cache::shouldReceive('remember')->andReturn(['title' => ['nullable' => true, 'text' => true]]);
     config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
     DB::connection('other')->setPdo(server($version));
 
@@ -37,9 +41,54 @@ it('writes a search and a sort in the SQL of the engine', function (string $driv
         expect($sort->toSql())->toEndWith("order by {$order}");
     }
 })->with([
-    'SQLite' => ['sqlite', '3.50.0', '"posts"."title" like ?', 'title is null asc, title collate nocase asc', 'title collate nocase desc'],
-    'PostgreSQL' => ['pgsql', '18.0', 'unaccent(cast("posts"."title" as text)) ilike unaccent(?)', 'title asc', 'title is null asc, title desc'],
-    'MySQL' => ['mysql', '8.4.0', 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_0900_ai_ci like ?', 'title is null asc, title asc', 'title desc'],
-    'MariaDB' => ['mariadb', '11.8.2-MariaDB', 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?', 'title is null asc, title asc', 'title desc'],
-    'MariaDB through the driver of MySQL' => ['mysql', '11.8.2-MariaDB', 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?', 'title is null asc, title asc', 'title desc'],
+    'SQLite, through a driver that takes no function' => ['sqlite', '3.50.0', '"posts"."title" like ?', '"posts"."title" is null asc, "posts"."title" collate nocase asc', '"posts"."title" collate nocase desc'],
+    'PostgreSQL' => ['pgsql', '18.0', 'unaccent(cast("posts"."title" as text)) ilike unaccent(?)', '"posts"."title" asc', '"posts"."title" is null asc, "posts"."title" desc'],
+    'MySQL' => ['mysql', '8.4.0', 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_0900_ai_ci like ?', '`posts`.`title` is null asc, `posts`.`title` asc', '`posts`.`title` desc'],
+    'MariaDB' => ['mariadb', '11.8.2-MariaDB', 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?', '`posts`.`title` is null asc, `posts`.`title` asc', '`posts`.`title` desc'],
+    'MariaDB through the driver of MySQL' => ['mysql', '11.8.2-MariaDB', 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?', '`posts`.`title` is null asc, `posts`.`title` asc', '`posts`.`title` desc'],
 ]);
+
+it('leaves the index of a column that takes no null, or no text, of use', function (string $driver, string $version, string $title, string $fee, SortDirection $direction) {
+    Cache::shouldReceive('remember')->andReturn(['title' => ['nullable' => false, 'text' => true], 'fee' => ['nullable' => false, 'text' => false], 'id' => ['nullable' => false, 'text' => false]]);
+    config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
+    DB::connection('other')->setPdo(server($version));
+
+    foreach (['title' => $title, 'fee' => $fee, 'id' => str_replace('fee', 'id', $fee)] as $column => $order) {
+        $sort = Post::on('other');
+        Dialect::orderBy($sort, $column, $direction);
+        expect($sort->toSql())->toEndWith("order by {$order}");
+    }
+})->with([
+    'SQLite' => ['sqlite', '3.50.0', '"posts"."title" collate nocase asc', '"posts"."fee" asc', SortDirection::Ascending],
+    'PostgreSQL' => ['pgsql', '18.0', '"posts"."title" desc', '"posts"."fee" desc', SortDirection::Descending],
+    'MariaDB' => ['mariadb', '11.8.2-MariaDB', '`posts`.`title` asc', '`posts`.`fee` asc', SortDirection::Ascending],
+]);
+
+it('finds a term whatever its case and its accents', function (string $term, bool $isFound) {
+    $ada = User::query()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password'])->id;
+    Post::query()->forceCreate(['author_id' => $ada, 'title' => 'Phở Đặc Biệt: 50% off_the_menu! Straße, SMØRREBRØD, 東京']);
+    Post::query()->forceCreate(['author_id' => $ada, 'title' => 'Coffee']);
+    $query = Post::query();
+    Dialect::whereContains($query, 'title', $term);
+
+    expect($query->count())->toBe($isFound ? 1 : 0);
+})->with([
+    ['pho', true], ['PHỞ', true], ["Pho\u{031B}\u{0309}", true], ['dac biet', true], ['ĐẶC', true], ['smorrebrod', true], ['東京', true],
+    ['50% off_the', true], ['menu!', true], ['50_ off', false], ['p%o', false], ['phu', false],
+]);
+
+it('folds the case and the accents of text alone', function (string $text, string $folded) {
+    expect(SearchFolding::fold($text))->toBe($folded);
+})->with([['PHỞ', 'pho'], ['Œuvre', 'oeuvre'], ['Straße', 'strasse'], ['İstanbul', 'istanbul'], ['हिन्दी', 'हिन्दी'], ["caf\xE9", "caf\xE9"], ['', '']]);
+
+it('puts the records without a value last in both directions', function () {
+    $ada = User::query()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password'])->id;
+    foreach (['b' => '2026-02-01', 'none' => null, 'a' => '2026-01-01'] as $title => $date) {
+        Post::query()->forceCreate(['author_id' => $ada, 'title' => $title, 'published_at' => $date]);
+    }
+    foreach ([[SortDirection::Ascending, ['a', 'b', 'none']], [SortDirection::Descending, ['b', 'a', 'none']]] as [$direction, $titles]) {
+        $query = Post::query();
+        Dialect::orderBy($query, 'published_at', $direction);
+        expect($query->pluck('title')->all())->toBe($titles);
+    }
+});

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\MySqlConnection;
 use LogicException;
+use Normalizer;
 use SortDirection;
 
 /**
@@ -23,7 +24,7 @@ final class Dialect
 
     /**
      * Keeps the rows whose column contains the term, whatever its case and its accents. PostgreSQL needs the `unaccent`
-     * extension for the accents, and SQLite folds the case of ASCII letters alone.
+     * extension.
      *
      * @template TModel of Model
      *
@@ -32,34 +33,74 @@ final class Dialect
     public static function whereContains(Builder $query, string $column, string $term, string $boolean = 'and'): void
     {
         $text = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
-        $like = match (self::engine($query)) {
+        $engine = self::engine($query);
+        $fold = $engine === 'sqlite' ? SearchFolding::on($query->getModel()->getConnection()) : null;
+        $like = match ($engine) {
             'pgsql' => "unaccent(cast({$text} as text)) ilike unaccent(?)",
             'mysql' => "convert({$text} using utf8mb4) collate utf8mb4_0900_ai_ci like ?",
             'mariadb' => "convert({$text} using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?",
-            default => "{$text} like ?",
+            default => $fold === null ? "{$text} like ?" : "{$fold}({$text}) like ?",
         };
+        // A `like` of MySQL compares character by character, so a letter and its mark must come as one.
+        $composed = Normalizer::normalize($term);
+        $term = $fold === null ? (is_string($composed) ? $composed : $term) : SearchFolding::fold($term);
         $pattern = '%'.strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']).'%';
 
         $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), [$pattern], $boolean);
     }
 
     /**
-     * Orders by the SQL of a value, with the rows without one last in both directions and the case of text aside.
+     * Orders by a column of the model, with the rows without a value last in both directions and the case of text aside,
+     * and in a way that an index of the column serves.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function orderBy(Builder $query, string $column, SortDirection $direction): void
+    {
+        $model = $query->getModel();
+        $sql = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        // MySQL alone finds the index behind the nulls of a column that takes none.
+        if (self::putsNullsFirst($query, $direction) && (self::engine($query) === 'mysql' || TableColumns::takesNull($model, $column))) {
+            $query->orderBy(new Sql("{$sql} is null"));
+        }
+        $isText = self::engine($query) === 'sqlite' && TableColumns::isText($model, $column);
+        $query->orderBy(new Sql($isText ? self::caseless($query, $sql) : $sql), $direction);
+    }
+
+    /**
+     * Orders by the SQL of a value, as `orderBy()` does.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
      * @param  list<mixed>  $bindings
      */
-    public static function orderBy(Builder $query, string $sql, SortDirection $direction, array $bindings = []): void
+    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = []): void
     {
-        $engine = self::engine($query);
-        $isDescending = $direction === SortDirection::Descending;
-        // PostgreSQL's own order puts them first going down, and the other engines' going up.
-        if ($isDescending === ($engine === 'pgsql')) {
+        if (self::putsNullsFirst($query, $direction)) {
             $query->orderBy(new Sql("{$sql} is null"))->getQuery()->addBinding($bindings, 'order');
         }
         $query->orderBy(new Sql(self::caseless($query, $sql)), $direction)->getQuery()->addBinding($bindings, 'order');
+    }
+
+    /**
+     * Orders by what the query selects under a name, which PostgreSQL takes in no expression.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function orderByName(Builder $query, string $name, SortDirection $direction): void
+    {
+        $sql = $query->getQuery()->getGrammar()->wrap($name);
+        if (self::engine($query) === 'pgsql') {
+            // The builder writes a direction and no place for the nulls, so the level that has one comes before its own.
+            $query->orderBy(new Sql($direction === SortDirection::Descending ? "{$sql} desc nulls last, {$sql}" : $sql), $direction);
+        } else {
+            self::orderByValue($query, $sql, $direction);
+        }
     }
 
     /**
@@ -99,6 +140,18 @@ final class Dialect
             'mysql', 'mariadb' => $mysql,
             default => throw new LogicException('A trend groups its rows on PostgreSQL, MySQL, MariaDB or SQLite.'),
         };
+    }
+
+    /**
+     * PostgreSQL's own order puts the nulls first going down, and the other engines' going up.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private static function putsNullsFirst(Builder $query, SortDirection $direction): bool
+    {
+        return ($direction === SortDirection::Descending) === (self::engine($query) === 'pgsql');
     }
 
     /**

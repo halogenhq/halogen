@@ -259,18 +259,18 @@ final class ListRecords
     private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate $column, SortDirection $direction): void
     {
         if ($column instanceof Aggregate) {
-            $query->orderBy($column->name(), $direction);
+            Dialect::orderByName($query, $column->name(), $direction);
 
             return;
         }
         if ($column instanceof ModelColumn) {
-            Dialect::orderBy($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column->name())), $direction);
+            Dialect::orderBy($query, $column->name(), $direction);
 
             return;
         }
         $value = self::related($resource, $query, $column);
 
-        Dialect::orderBy($query, "({$value->toSql()})", $direction, $value->getBindings());
+        Dialect::orderByValue($query, "({$value->toSql()})", $direction, $value->getBindings());
     }
 
     /**

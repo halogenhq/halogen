@@ -17,7 +17,8 @@
         "laravel/framework": "^13.47",
         "league/commonmark": "^2.8.1",
         "nesbot/carbon": "^3.8.4",
-        "symfony/html-sanitizer": "^8.2.2"
+        "symfony/html-sanitizer": "^8.2.2",
+        "symfony/polyfill-intl-normalizer": "^1.36"
     },
     "require-dev": {
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
