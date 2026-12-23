@@ -32,6 +32,7 @@ final readonly class PanelDefinition
 {
     /**
      * @param  string  $path  Without slashes around it, and empty at the root.
+     * @param  class-string<Renderer>  $rendererClass
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
      * @param  list<class-string<PanelPage>>  $pages
@@ -51,6 +52,7 @@ final readonly class PanelDefinition
         public string $path,
         public ?string $brandName,
         public RendererBundle $renderer,
+        public string $rendererClass,
         public string $guard,
         public string $access,
         public int $loginRateLimit,

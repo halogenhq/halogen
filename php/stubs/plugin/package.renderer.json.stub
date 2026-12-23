@@ -1,0 +1,10 @@
+{
+    "name": "{{ name }}",
+    "private": true,
+    "type": "module",
+    "scripts": {
+{{ copies }}
+        "build": "vite build && npm run copy:rust --if-present && npm run copy:go --if-present && npm run copy:php --if-present",
+        "watch": "vite build --watch"
+    }
+}

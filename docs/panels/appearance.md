@@ -210,6 +210,16 @@ If you plan to publish a set that replaces all of the panel's icons, test it wit
 If you plan to publish a set that replaces all of the panel's icons, test it with `halogentest.AssertIconSetConforms`. The test fails if a place has no icon.
 :::
 
+:::php
+If you plan to publish a set that replaces all of the panel's icons, this command writes a repository for it under `packages/`:
+
+```shell
+php artisan make:halogen-icon-set Phosphor --vendor acme --repository https://github.com/acme/acme-halogen-phosphor-icons
+```
+
+Its test calls `assertIconSetConforms`, which fails if a place has no icon.
+:::
+
 ## Changing the layout [#layout]
 
 ### Limiting the width of pages

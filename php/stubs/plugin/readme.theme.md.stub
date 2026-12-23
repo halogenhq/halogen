@@ -1,0 +1,10 @@
+## Stylesheet
+
+`ui/src/theme.css` is the theme, with no build, and `ui` the npm package `{{ name }}`, which an application's [custom theme](ui/README.md) imports. `npm run build` copies the stylesheet and its fonts into each language's package, which embeds and publishes them:
+
+```shell
+cd ui
+npm run build
+```
+
+Commit the copies, since CI compares them with `ui/src`.

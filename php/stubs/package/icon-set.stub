@@ -1,0 +1,37 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\Icons\IconSet;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\IconAlias;
+
+/** The {{ title }} icons. Each goes wherever an icon goes, as in `new CustomIcon('{{ id }}-bell')`. */
+class {{ class }}
+{
+    public static function make(): IconSet
+    {
+        return IconSet::make('{{ id }}', __DIR__.'/../icons.json')
+            ->icon(IconAlias::DashboardNavigationItem, new CustomIcon('{{ id }}-dashboard'))
+            ->icon(IconAlias::SidebarGroupCollapseButton, new CustomIcon('{{ id }}-chevron'))
+            ->icon(IconAlias::TopbarOpenDatabaseNotificationsButton, new CustomIcon('{{ id }}-bell'))
+            ->icon(IconAlias::ThemeSwitcherLightButton, new CustomIcon('{{ id }}-sun'))
+            ->icon(IconAlias::ThemeSwitcherDarkButton, new CustomIcon('{{ id }}-moon'))
+            ->icon(IconAlias::ThemeSwitcherSystemButton, new CustomIcon('{{ id }}-monitor'))
+            ->icon(IconAlias::UserMenuLogoutButton, new CustomIcon('{{ id }}-log-out'))
+            ->icon(IconAlias::TablesSearchField, new CustomIcon('{{ id }}-search'))
+            ->icon(IconAlias::TablesFiltersTriggerButton, new CustomIcon('{{ id }}-filter'))
+            ->icon(IconAlias::CreateAction, new CustomIcon('{{ id }}-plus'))
+            ->icon(IconAlias::ViewAction, new CustomIcon('{{ id }}-eye'))
+            ->icon(IconAlias::EditAction, new CustomIcon('{{ id }}-pencil'))
+            ->icon(IconAlias::DeleteAction, new CustomIcon('{{ id }}-trash'))
+            ->icon(IconAlias::AttachAction, new CustomIcon('{{ id }}-link'))
+            ->icon(IconAlias::DetachAction, new CustomIcon('{{ id }}-unlink'))
+            ->icon(IconAlias::AssociateAction, new CustomIcon('{{ id }}-link'))
+            ->icon(IconAlias::DissociateAction, new CustomIcon('{{ id }}-unlink'))
+            ->icon(IconAlias::ExportAction, new CustomIcon('{{ id }}-download'))
+            ->icon(IconAlias::ImportAction, new CustomIcon('{{ id }}-upload'))
+            ->icon(IconAlias::RestoreAction, new CustomIcon('{{ id }}-restore'))
+            ->icon(IconAlias::ForceDeleteAction, new CustomIcon('{{ id }}-trash'));
+    }
+}

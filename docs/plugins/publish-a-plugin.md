@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-A plugin inside your application only works there. To share it, put it in a :rust[crate]:go[Go module] of its own. The main difference is that you don't know the application, so the plugin can't use your `User` model or your tables.
+A plugin inside your application only works there. To share it, put it in a :rust[crate]:go[Go module]:php[Composer package] of its own. The main difference is that you don't know the application, so the plugin can't use your `User` model or your tables.
 
 This page assumes that you know how to [build a plugin](build-a-plugin.md). The examples are Maintenance banner, which shows a message above every page, and Announcements, which has a table.
 
@@ -31,7 +31,13 @@ laravel make:halogen-plugin MaintenanceBanner --module --element --repository ht
 ```
 :::
 
-Replace the address with your own repository. :rust[The crate is in `rust/`]:go[The Go module is in `go/`, and its path ends in `/go`], and the source of the JavaScript is in `ui/`. The repository also has tests and workflows for GitHub.
+:::php
+```shell
+php artisan make:halogen-plugin MaintenanceBanner --package --element --vendor acme --repository https://github.com/acme/acme-halogen-maintenance-banner
+```
+:::
+
+Replace the address with your own repository. :rust[The crate is in `rust/`]:go[The Go module is in `go/`, and its path ends in `/go`]:php[The PHP code is in `php/`, with `composer.json` at the root of the repository], and the source of the JavaScript is in `ui/`. The repository also has tests and workflows for GitHub.
 
 You may change what the command writes:
 
@@ -41,9 +47,28 @@ You may change what the command writes:
 | `--vendor acme` | Put your name in front of the package's name. |
 | `--migration` | Add a migration, for a plugin with a table. |
 
+:::php
+The directory is `packages/acme-halogen-maintenance-banner`, and the package is `acme/halogen-maintenance-banner`. To try it in your application while you write it, tell Composer where it is:
+
+```shell
+composer config repositories.maintenance-banner path packages/acme-halogen-maintenance-banner
+composer require acme/halogen-maintenance-banner:@dev
+```
+:::
+
 ## Working with any application
 
-The plugin must accept any user model. :rust[Implement `Plugin<U, P>`, where `U` is the user and `P` is the panel:]:go[Give it a type parameter for the user:]
+The plugin must accept any user model. :rust[Implement `Plugin<U, P>`, where `U` is the user and `P` is the panel.]:go[Give it a type parameter for the user.]:php[Type a user as `Authenticatable`, or as an interface of your own, and never as `App\Models\User`.]
+
+A plugin also says which version of Halogen's schema it was built for. Write the number in :rust[`SCHEMA`]:go[`Schema`]:php[`schema`] yourself, and don't read it from Halogen. It describes your JavaScript, and that doesn't change when an application updates Halogen. Only a plugin without JavaScript may use :rust[`halogen::schema::VERSION`]:go[`schema.VersionNumber`]:php[`Panel::SCHEMA`].
+
+:::php
+Settings that differ between your computer and production go in the package's `config` directory, and its service provider merges them with Laravel's `mergeConfigFrom`. The command writes both. Laravel finds the service provider by itself, because `composer.json` names it under `extra.laravel.providers`.
+:::
+
+### Showing a message above every page
+
+Maintenance banner reads its message from the environment, and shows it with a component of its own:
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/6]{meta='title="rust/src/lib.rs"'}
 
@@ -87,17 +112,25 @@ The plugin lists a stylesheet, so create it too. The application doesn't start i
 }
 ```
 
-Write the number in :rust[`SCHEMA`]:go[`Schema`] yourself, and don't read it from Halogen. It says which version your JavaScript was built for, and that doesn't change when an application updates Halogen. Only a plugin without JavaScript may use :rust[`halogen::schema::VERSION`]:go[`schema.VersionNumber`].
-
 ### Asking the user model something [#make-it-generic-over-the-applications-user]
 
-Sometimes you need to know more about the user. Announcements must know who may publish, and only the application can answer that. Describe the question in :rust[a trait]:go[an interface], and use it in your policies:
+Sometimes you need to know more about the user. Announcements must know who may publish, and only the application can answer that. Describe the question in :rust[a trait]:go[an interface]:php[an interface], and use it in your policies:
 
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/7]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/announcements/plugin.go#extending/publish-a-plugin/7]{meta='title="go/plugin.go"'}
 
-The application then writes the method on its own `User` model. Explain in your README what the method must return.
+::include[../../php/examples/shop/docs/announcements/src/AnnouncementsUser.php#extending/publish-a-plugin/7]{meta='title="php/src/AnnouncementsUser.php"'}
+
+::include[../../php/examples/shop/docs/announcements/src/AnnouncementPolicy.php#extending/publish-a-plugin/7]{meta='title="php/src/AnnouncementPolicy.php"'}
+
+::include[../../php/examples/shop/docs/announcements/src/Announcements.php#extending/publish-a-plugin/7]{meta='title="php/src/Announcements.php"'}
+
+:::php
+Laravel only looks for a policy in a `Policies` namespace. Name yours on the model with the `#[UsePolicy(AnnouncementPolicy::class)]` attribute.
+:::
+
+The application then writes the method on its own `User` model:rust[.]:go[.]:php[, which implements the interface. Without it, a page of the plugin fails with an error that names the interface.] Explain in your README what the method must return.
 
 ### Using a model of the application
 
@@ -109,13 +142,35 @@ A plugin may also manage a table that the application already has, such as its t
 A plugin may also manage a table that the application already has, such as its tags. Describe what you need from the model in a trait:
 :::
 
+:::php
+A plugin may also manage a table that the application already has, such as its tags. Describe the columns that you need in an interface, and take the class of the model as an argument. Your resource then takes the plugin in its constructor and reads the class from it:
+:::
+
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/model-of-the-application]{meta='title="rust/src/lib.rs"'}
+
+::include[../../php/examples/shop/docs/tag-manager/src/TagModel.php#extending/publish-a-plugin/model-of-the-application]{meta='title="php/src/TagModel.php"'}
+
+::include[../../php/examples/shop/docs/tag-manager/src/TagManager.php#extending/publish-a-plugin/model-of-the-application]{meta='title="php/src/TagManager.php"'}
+
+::include[../../php/examples/shop/docs/tag-manager/src/TagResource.php#extending/publish-a-plugin/model-of-the-application]{meta='title="php/src/TagResource.php"'}
 
 :::rust
 The application implements the trait for its own model:
 :::
 
+:::php
+The application implements the interface on its own model and passes it to the plugin. The model's policy still decides who may do what:
+:::
+
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/application-tag-model]{meta='title="src/admin/tags.rs"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Tagged/Tag.php#extending/publish-a-plugin/application-tag-model]{meta='title="app/Models/Tag.php"'}
+
+::include[../../php/examples/shop/docs/app/Plugins/Tagged/AdminPanelProvider.php#extending/publish-a-plugin/application-tag-model]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
+:::php
+The panel checks the columns against the application's table, so a missing `name` column is an error in development and in a test.
+:::
 
 ## Adding tables
 
@@ -127,9 +182,17 @@ Put your migrations in `rust/database/migrations`. The service provider in the e
 Put your migrations in a package of the module, and pass them to `app.Migrations` in `Install`, as the example above does:
 :::
 
+:::php
+Put your migrations in `php/database/migrations`, and load them in the package's service provider. With `--migration`, the command has already written both:
+:::
+
+::include[../../php/examples/shop/docs/announcements/src/AnnouncementsServiceProvider.php#extending/publish-a-plugin/7]{meta='title="php/src/AnnouncementsServiceProvider.php"'}
+
 ::include[../../rust/examples/shop/docs/extending/src/publish_a_plugin.rs#extending/publish-a-plugin/8]{meta='title="rust/database/migrations/2026_12_01_090000_create_announcements_table.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/announcements/migrations/migrations.go#extending/publish-a-plugin/8]{meta='title="go/migrations/migrations.go"'}
+
+::include[../../php/examples/shop/docs/announcements/database/migrations/2026_12_01_090000_create_announcements_table.php#extending/publish-a-plugin/8]{meta='title="php/database/migrations/2026_12_01_090000_create_announcements_table.php"'}
 
 :::rust
 Cargo doesn't notice a new migration by itself. This build script tells it to look:
@@ -143,7 +206,9 @@ Don't add a foreign key to a table of the application, because you don't know it
 
 ::include[../../go/examples/shop/docs/extending/publish-a-plugin/redirects/migrations.go#extending/publish-a-plugin/10]{meta='title="database/migrations/migrations.go"'}
 
-Leave the database driver to the application as well. Your package shouldn't choose one.
+::include[../../php/examples/shop/docs/database/samples/2026_12_12_090000_constrain_redirects_to_posts.php#extending/publish-a-plugin/10]{meta='title="database/migrations/2026_12_12_090000_constrain_redirects_to_posts.php"'}
+
+Leave the :rust[database driver]:go[database driver]:php[database engine] to the application as well. :rust[Your package shouldn't choose one.]:go[Your package shouldn't choose one.]:php[Your tables must work on SQLite, PostgreSQL, MySQL and MariaDB, and the `php` workflow tests all four when the plugin has a migration.]
 
 ## Building the JavaScript
 
@@ -162,7 +227,7 @@ cd ui
 npm install --save-dev @halogenhq/react @vitejs/plugin-react vite
 ```
 
-Then copy the result into the :rust[crate]:go[module]. For a React component, this command builds it first:
+Then copy the result into the :rust[crate]:go[module]:php[PHP package]. For a React component, this command builds it first:
 
 ```shell
 npm run build
@@ -182,9 +247,13 @@ cargo package --list
 Embed the directory with `all:dist`, because Go leaves out files that start with a dot or an underscore otherwise. Also commit the JSON Schemas that the build copies to `go/resources/js/halogen`. The conformance test reads them, and fails if one is missing.
 :::
 
+:::php
+The build copies the JavaScript to `php/dist` and the JSON Schemas to `php/resources/js/halogen`. The conformance test reads the schemas, and fails if one is missing. Anyone may read the scripts, stylesheets, fonts and images in `php/dist`, so keep other files out of it.
+:::
+
 ## Testing the package [#test-the-crate]
 
-The repository has a test that runs :rust[`assert_plugin_conforms`]:go[`halogentest.AssertPluginConforms`] on a small application. Add tests for your own pages and routes, as [Testing Plugins & APIs](../testing/plugins-and-apis.md) shows.
+The repository has a test that runs :rust[`assert_plugin_conforms`]:go[`halogentest.AssertPluginConforms`]:php[`assertPluginConforms`] on a small application. Add tests for your own pages and routes, as [Testing Plugins & APIs](../testing/plugins-and-apis.md) shows.
 
 :::rust
 Then check that the crate builds on its own, outside your application:
@@ -204,7 +273,21 @@ go test ./...
 ```
 :::
 
-You may develop against a version of Halogen that isn't released yet, using :rust[a `[patch.crates-io]` section]:go[a `replace` line in `go.mod`]. Remove it before you release, and test again with a version that everyone can install.
+:::php
+Install the package on its own at the root of the repository, then run its checks in `php/`:
+
+```shell
+composer install
+cd php
+vendor/bin/pint
+vendor/bin/phpstan analyse
+vendor/bin/phpunit
+```
+
+The `php` workflow runs the same checks on GitHub, on each pull request and every week.
+:::
+
+You may develop against a version of Halogen that isn't released yet, using :rust[a `[patch.crates-io]` section]:go[a `replace` line in `go.mod`]:php[a `path` repository in `composer.json`]. Remove it before you release, and test again with a version that everyone can install.
 
 ### Checking new releases of Halogen
 
@@ -252,11 +335,15 @@ After that, allow the `release` workflow and its `release` environment under tru
 A Go module needs no registry. The `release` workflow adds a second tag for the module, such as `go/v0.1.0`, and `go get` finds it.
 :::
 
+:::php
+Submit the address of your repository [to Packagist](https://packagist.org/packages/submit) once, before the first tag. Packagist then reads each version from its tag, and `composer.json` has no version of its own.
+:::
+
 For every release:
 
 1. Add a section for the version to `CHANGELOG.md`, such as `## [0.1.0]`. The workflow stops without it.
-2. :rust[Set the same version in `rust/Cargo.toml`.]:go[Check that `go.mod` has no `replace` line.]
-3. Push a tag with the version, such as `v0.1.0`.
+2. :rust[Set the same version in `rust/Cargo.toml`.]:go[Check that `go.mod` has no `replace` line.]:php[Check that `composer.json` requires a released version of Halogen, and has no `repositories`. The workflow stops otherwise.]
+3. Push a tag with the version, such as `v0.1.0`.:php[ The `release` workflow succeeds once Packagist lists it.]
 
 Then install the release in another application, to see that it works for someone else.
 
@@ -273,4 +360,4 @@ Your README should say:
 
 Add a few screenshots, because most people look at those first.
 
-If you fix a security problem later, add it to `advisories.toml` in the same repository, with the versions that have the problem and the one that fixes it. People who run `halogen:doctor --advisories` then learn that they must update. Also report it to :rust[RustSec]:go[the Go vulnerability database], so that other tools find it.
+If you fix a security problem later, add it to `advisories.toml` in the same repository, with the versions that have the problem and the one that fixes it. :rust[People who run `halogen:doctor --advisories` then learn that they must update. ]:go[People who run `halogen:doctor --advisories` then learn that they must update. ]Also report it to :rust[RustSec]:go[the Go vulnerability database]:php[Packagist, by publishing the advisory on your GitHub repository], so that :rust[other tools find it]:go[other tools find it]:php[`composer audit` finds it].

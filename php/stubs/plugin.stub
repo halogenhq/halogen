@@ -1,0 +1,36 @@
+<?php
+
+namespace {{ namespace }};
+
+use Halogen\AssetModule;
+use Halogen\Panel;
+use Halogen\Plugin;
+
+/** The {{ title }} plugin. Its setters hold what an application decides for one panel. */
+class {{ class }} implements Plugin
+{
+    public static function make(): self
+    {
+        return new self;
+    }
+
+    public function id(): string
+    {
+        return '{{ id }}';
+    }
+
+    // The version that the module's files were built for too.
+    public function schema(): int
+    {
+        return {{ schema }};
+    }
+
+    public function register(Panel $panel): void
+    {
+        $panel->assetModules([
+            AssetModule::embedded('{{ id }}', {{ directory }}, '{{ kebab }}.js')
+                ->schema({{ schema }})
+                ->{{ module }},
+        ]);
+    }
+}

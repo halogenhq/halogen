@@ -106,19 +106,24 @@
     },
     {
         "source": "rust/halogen/src/console/stubs/plugin",
-        "targets": { "go": "go/console/stubs/plugin" },
+        "targets": { "go": "go/console/stubs/plugin", "php": "php/stubs/plugin" },
         "writer": "author"
     },
     {
         "source": "packages/core/css/contrast.json",
-        "targets": { "rust": "rust/halogen/resources/contrast.json", "go": "go/internal/themecheck/contrast.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/contrast.json",
+            "go": "go/internal/themecheck/contrast.json",
+            "php": "php/resources/contrast.json"
+        },
         "writer": "author"
     },
     {
         "source": "packages/core/css/theme-contract.json",
         "targets": {
             "rust": "rust/halogen/resources/theme-contract.json",
-            "go": "go/internal/themecheck/theme-contract.json"
+            "go": "go/internal/themecheck/theme-contract.json",
+            "php": "php/resources/theme-contract.json"
         },
         "writer": "author"
     }

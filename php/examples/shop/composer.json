@@ -22,6 +22,7 @@
         "larastan/larastan": "3.16.0",
         "laravel/pint": "1.33.0",
         "opis/json-schema": "^2.6.3",
+        "orchestra/testbench-core": "^11.4",
         "pestphp/pest": "^5.4",
         "pestphp/pest-plugin-laravel": "^5.0",
         "phpstan/extension-installer": "^1.4.4",
@@ -35,8 +36,11 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Acme\\Announcements\\": "docs/announcements/src/",
+            "Acme\\Announcements\\Tests\\": "docs/announcements/tests/",
             "Acme\\SoftTheme\\": "docs/themes/soft/src/",
             "Acme\\Svelte\\": "docs/svelte/src/",
+            "Acme\\TagManager\\": "docs/tag-manager/src/",
             "App\\Events\\": "docs/events/",
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",

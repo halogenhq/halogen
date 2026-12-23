@@ -13,13 +13,16 @@ use Halogen\Console\ClusterMakeCommand;
 use Halogen\Console\ComponentMakeCommand;
 use Halogen\Console\DashboardMakeCommand;
 use Halogen\Console\ExporterMakeCommand;
+use Halogen\Console\IconSetMakeCommand;
 use Halogen\Console\ImporterMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\McpCommand;
 use Halogen\Console\PageMakeCommand;
+use Halogen\Console\PluginMakeCommand;
 use Halogen\Console\PruneCommand;
 use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
+use Halogen\Console\ThemeMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Console\WidgetMakeCommand;
 use Halogen\DevMcp\DevServer;
@@ -58,7 +61,7 @@ final class HalogenServiceProvider extends ServiceProvider
         ConvertEmptyStringsToNull::skipWhen(fn (Request $request): bool => $request->isMethod('POST') && $this->isNamed($request, 'halogen.*.block-preview'));
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, IconSetMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PluginMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, ThemeMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
             foreach (['halogen-migrations' => 'create_halogen_import_rows_table', 'halogen-discussions-migrations' => 'create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => 'create_halogen_collaboration_drafts_table'] as $tag => $migration) {
                 $file = "migrations/2026_12_23_000000_{$migration}.php";
