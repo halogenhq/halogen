@@ -31,6 +31,7 @@ final class ChangeAuthor extends Action
     {
         return $action
             ->label(__('Change author'))
+            ->pastLabel(__('Changed the author'))
             ->icon(Icon::UserPen)
             ->schema(ChangeAuthorInput::class, fn (Columns $input, Columns $post): array => [
                 Select::relationship($post->user->name)->label(__('New author'))->required(),

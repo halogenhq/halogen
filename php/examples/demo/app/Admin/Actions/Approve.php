@@ -26,9 +26,9 @@ final class Approve extends Action
     {
         return $this->moderates($action, CommentStatus::Approved)
             ->label(__('Approve'))
+            ->pastLabel(__('Approved'))
             ->icon(Icon::Check)
             ->color(Color::Success)
-            ->iconButton()
             ->tooltip(__('Show on the website'))
             ->requiresConfirmation()
             ->modalHeadingUsing(fn (Comment $comment): string => __("Approve :author's comment?", ['author' => $comment->author_name]))

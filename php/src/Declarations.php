@@ -26,6 +26,7 @@ use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
 use Halogen\Http\ResourceActions;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Table\Column;
@@ -114,6 +115,7 @@ final class Declarations
             }
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
+            $this->subNavigation($resource);
             $this->actions($resource);
         }
         if ($this->problems !== []) {
@@ -348,6 +350,19 @@ final class Declarations
         }
         if ($table->pagination === Pagination::Cursor) {
             $this->cursor($at, $resource, $table);
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function subNavigation(Resource $resource): void
+    {
+        $at = $resource::class.'::recordSubNavigation()';
+        $pages = array_map(fn (SubNavigationPage $page): string => $page->page->name, $resource->recordSubNavigation());
+        foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
+            $this->problems[] = "{$at} lists the page [{$page}] twice.";
+        }
+        if ($pages !== [] && $resource->isSimple()) {
+            $this->problems[] = "{$at}: a simple resource has no page of a record.";
         }
     }
 

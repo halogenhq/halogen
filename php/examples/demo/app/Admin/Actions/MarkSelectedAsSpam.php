@@ -18,7 +18,7 @@ final class MarkSelectedAsSpam extends BulkAction
 
     public function definition(Definition $action): Definition
     {
-        return $this->moderates($action, CommentStatus::Spam)->label(__('Mark as spam'));
+        return $this->moderates($action, CommentStatus::Spam)->label(__('Mark as spam'))->pastLabel(__('Marked as spam'));
     }
 
     public function handle(Model $record, Input $input): void

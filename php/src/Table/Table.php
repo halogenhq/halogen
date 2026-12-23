@@ -340,12 +340,16 @@ final class Table
         $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
         $smallest = $this->pageSizes === [] ? 0 : min($this->pageSizes);
         $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
+        $promoted = count(array_filter($this->filters, fn (Filter $filter): bool => $filter->isPromoted));
 
         return array_keys(array_filter([
             'paginated() needs a size of one record at least.' => $smallest < 1,
             "a page of {$largest} records is more than the {$this->maxSelectableRecords} that a selection takes. Lower it, or raise maxSelectableRecords()." => $largest > $this->maxSelectableRecords,
             "defaultPaginationPageOption() [{$this->defaultPageSize}] is none of the page sizes." => $this->defaultPageSize !== null && ! in_array($this->defaultPageSize, $this->pageSizes, true),
             'poll() needs a second at least.' => $this->pollingSeconds !== null && $this->pollingSeconds < 1,
+            // A list has room for this many beside its search.
+            "{$promoted} filters are promoted(). Keep three at most." => $promoted > 3,
+            'a filter is promoted(), and filtersLayout() shows it on the page already.' => $promoted > 0 && ! in_array($this->filtersLayout, [FiltersLayout::Dropdown, FiltersLayout::Modal], true),
             'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),
             'a tab has no name.' => in_array('', $tabs, true),
             "defaultTab() [{$this->defaultTab}] is none of the tabs." => $this->defaultTab !== null && ! in_array($this->defaultTab, $tabs, true),

@@ -473,9 +473,12 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes no test until the test kit asserts an action (T78.15), and takes no `--page` until pages exist (T78.19).
 - **For the tasks that own them:** `form-actions` (T78.19), `relation-manager-actions` (T78.15), `infolist-section-actions` and a modal's infolist (T78.19), a notification's `runUrl` (T78.21), the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
 - **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
-- **A field that `editableFor()` locks** shows disabled in the modal, sends nothing to the action and offers no options.
+- **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
 - **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
 - **`unique()` has no column in a modal,** so the boot check asks for `uniqueIn()`.
+- **A record's tabs.** `recordSubNavigation()` lists `SubNavigationPage::view()` and `edit()`, and the default Edit and View leave the header of a record whose tabs lead there. One that the resource declares stays.
+- **`pastLabel()`** is what the activity log says that a run did, in the reader's language. T78.35 reads it.
+- **The toast of a delete** names the record.
 - **The ticked rows.** `accessSelectedRecords(CopyCategoryInput::class, fn (Columns $input) => $input->posts)` gives a record's action the keys of the ticked rows, those that the user reaches alone. The action asks its policy for each of them.
 - **In The Forge:** publishing with a schedule beside it, the review, featuring, a change of author, the partner feed, the moderation of comments and a meetup's copy. `php/examples/demo/tests/ActionsTest.php` covers what the HTTP cases don't. `record-action` waits for its toast's undo (T78.31), `modal-form-state` for the live fields of an item (T78.18), `replicate` for the agenda (T78.15), the slides (T78.17) and the photos, and the undo for T78.31.
 - **Run by hand on PostgreSQL and MariaDB.**
@@ -492,6 +495,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **For the tasks that own them:** a column's disk and openable image (T78.17), the empty state's action with the test kit's (T78.15), the summaries, groups, layouts, `searchableIndividually()` and form filters (T78.29), rows loaded in PHP (T78.30), the trash's filter (T78.31), and an image's ring, overlap and shape (T78.42).
 - **The icons' drawings** go with the resource, the page's header, each record's actions, a modal and an option's form, since the browser draws no other. `IconDrawings::in()` finds the icons in what a response holds.
 - **`ColorColumn`** shows a CSS color, or a list of them. An `IconColumn` without `icons()` shows the icon that the record names.
+- **`promoted()`** shows a filter beside the search. The boot check takes three at most, in a layout that opens the others.
 - **A default sort on several columns** is `defaultSortBy([Sort::ascending($post->stage), Sort::descending($post->published_at)])`.
 - **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
 - **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.

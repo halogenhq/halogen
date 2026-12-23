@@ -17,7 +17,6 @@ use Halogen\Http\ActionRunner;
 use Halogen\Http\ActionStates;
 use Halogen\Http\ActionThrottle;
 use Halogen\Http\BulkActionRequest;
-use Halogen\Http\Catalog;
 use Halogen\Http\FieldOptions;
 use Halogen\Http\LiveForm;
 use Halogen\Http\RecordForm;
@@ -28,14 +27,12 @@ use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\SavedRecord;
 use Halogen\Icons\IconDrawings;
-use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionModal;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
-use Halogen\Schema\Status;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -76,7 +73,7 @@ final readonly class ActionController
             return redirect($this->resources->url($this->resource, $bound->name === 'edit' ? 'edit' : 'show', $found));
         }
         if ($bound->isBuiltin('delete')) {
-            return $this->delete($request, $writer, $bound, $found);
+            return $this->delete($request, $writer, $saved, $bound, $found);
         }
         if ($bound->definition instanceof ReplicateAction) {
             return $this->replicate($writer, $saved, $bound, $bound->definition, $found);
@@ -163,10 +160,10 @@ final readonly class ActionController
         return $result->download ?? throw new LogicException("[{$bound->name}] answered without a file: return ActionResult::download().");
     }
 
-    private function delete(Request $request, RecordWriter $writer, BoundAction $bound, Model $found): Response
+    private function delete(Request $request, RecordWriter $writer, SavedRecord $saved, BoundAction $bound, Model $found): Response
     {
         $this->runner->onLocked($this->resource, $bound, $found, fn (Model $record) => $writer->delete($this->resource, $record));
-        Notification::make(Catalog::current()->message('resources.deleted'))->status(Status::Success)->send();
+        $saved->deleted($this->resource, $found);
 
         // The list keeps its page, and the record's own page is gone.
         return redirect(ActionAnswer::keepQuery($request, $this->resources->url($this->resource, 'index')));

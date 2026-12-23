@@ -11,7 +11,6 @@ use App\Admin\Actions\MarkSelectedAsSpam;
 use App\Enums\CommentStatus;
 use App\Models\Comment;
 use Halogen\Action\ActionGroup;
-use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
@@ -26,6 +25,7 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
+use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\RecordActionsPosition;
@@ -79,7 +79,8 @@ final class CommentResource extends Resource
                 CommentStatus::Approved->value => Color::Success,
                 CommentStatus::Spam->value => Color::Danger,
             ]),
-            TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable(),
+            // A narrow list leaves the room to the comment.
+            TextColumn::make($comment->created_at)->label(__('Received'))->since()->sortable()->visibleFrom(ContainerSize::FiveXl),
         ])->filters([
             SelectFilter::relationship($comment->post->title)->label(__('Post'))->searchable(),
             DateFilter::make($comment->created_at)->label(__('Received'))->time(),
@@ -108,7 +109,8 @@ final class CommentResource extends Resource
             ->maxSelectableRecords(500)
             ->recordActionsPosition(RecordActionsPosition::BeforeColumns)
             ->recordActions([
-                ActionGroup::make([Approve::class, MarkAsSpam::class])->buttonGroup(),
+                Approve::class,
+                MarkAsSpam::class,
                 ActionGroup::make([EditAction::make(), DeleteAction::make()]),
             ])
             ->toolbarActions([ActionGroup::make([ApproveSelected::class, MarkSelectedAsSpam::class, DeleteBulkAction::make()])]);
@@ -129,8 +131,8 @@ final class CommentResource extends Resource
     public function editHeaderActions(Columns $comment): array
     {
         return [
-            Approve::using(fn (Definition $action): Definition => $action->button()),
-            MarkAsSpam::using(fn (Definition $action): Definition => $action->button()),
+            Approve::class,
+            MarkAsSpam::class,
             ViewAction::make(),
             DeleteAction::make(),
         ];

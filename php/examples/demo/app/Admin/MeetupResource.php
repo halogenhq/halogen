@@ -29,6 +29,7 @@ use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -65,7 +66,7 @@ final class MeetupResource extends Resource
     {
         return Form::make([
             TextInput::make($meetup->title)->required()->maxLength(255)->columnSpanFull(),
-            ToggleButtons::enum($meetup->kind)->default(MeetupKind::Talk)->grouped(),
+            ToggleButtons::enum($meetup->kind)->default(MeetupKind::Talk)->grouped()->columnSpan(1),
             // Masterclasses are by invitation: the form shows the level and can't choose it.
             Select::make($meetup->level)
                 ->options(self::levels(Level::Open))
@@ -73,7 +74,9 @@ final class MeetupResource extends Resource
                     __('Hands-on') => self::levels(Level::Beginner, Level::Intermediate),
                     __('Deep dives') => self::levels(Level::Advanced, Level::Masterclass),
                 ])
-                ->disabledOptions(Level::Masterclass),
+                ->disabledOptions(Level::Masterclass)
+                ->default(Level::Open)
+                ->columnSpan(1),
             Group::make()->columns(2)->columnSpanFull()->schema([
                 // Venues book their rooms by the quarter hour, and the registration closes on one too.
                 DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
@@ -120,22 +123,23 @@ final class MeetupResource extends Resource
                 ->maxLength(255)
                 ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled()))
                 ->columnSpanFull(),
-            TextInput::make($meetup->capacity)->minValue(1)->placeholder(__('Unlimited')),
-            TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled()),
+            TextInput::make($meetup->capacity)->minValue(1)->placeholder(__('Unlimited'))->columnSpan(1),
+            TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled())->columnSpan(1),
             // The organiser sees at once when the sponsors leave no seat for public registration.
             Callout::make(__('Sponsors hold every seat'))
                 ->description(__('Public registration has no seats left until the capacity grows.'))
                 ->status(Status::Warning)
                 ->visibleWhen(field($meetup->reserved_seats)->gte(field($meetup->capacity)))
                 ->columnSpanFull(),
-            Select::boolean($meetup->paid)->label(__('Paid entry'))->default(false),
+            Select::boolean($meetup->paid)->label(__('Paid entry'))->default(false)->columnStart(1)->columnSpan(1),
             TextInput::make($meetup->price)
                 ->money('VND')
                 ->minValue(10_000)
                 ->multipleOf(1_000)
                 ->requiredWhen(field($meetup->paid)->isTrue())
                 ->disabledWhen(field($meetup->paid)->isTrue()->not())
-                ->prohibitedUnless($meetup->paid, true),
+                ->prohibitedUnless($meetup->paid, true)
+                ->columnSpan(1),
             Fieldset::make(__('Discovery'))->withoutBorder()->columnSpanFull()->schema([
                 TagsInput::make($meetup->hashtags)
                     ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
@@ -192,6 +196,11 @@ final class MeetupResource extends Resource
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSort($meetup->starts_at, SortDirection::Descending)
             ->recordActions([ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])]);
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit()];
     }
 
     private function nextMonth(): ReplicateAction

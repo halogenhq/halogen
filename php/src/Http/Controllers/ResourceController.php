@@ -26,6 +26,7 @@ use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SavedRecord;
 use Halogen\Http\StaleRecord;
+use Halogen\Http\SubNavigation;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -70,6 +71,7 @@ final readonly class ResourceController
         private ActionStates $states,
         private SavedRecord $saved,
         private FormChoices $choices,
+        private SubNavigation $subNavigation,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -264,6 +266,7 @@ final readonly class ResourceController
             'record' => fn () => $this->values->form($this->resource, $record, $fields),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
             ...$this->headerProps($page, $record),
+            'subNavigation' => $this->subNavigation->of($this->resource, $record, $page),
             'headerWidgets' => [],
             'footerWidgets' => [],
             'relationManagers' => [],

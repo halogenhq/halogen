@@ -24,9 +24,9 @@ final class MarkAsSpam extends Action
     {
         return $this->moderates($action, CommentStatus::Spam)
             ->label(__('Mark as spam'))
+            ->pastLabel(__('Marked as spam'))
             ->icon(Icon::ShieldX)
             ->color(Color::Warning)
-            ->iconButton()
             ->tooltip(__('Hide from the website as spam'));
     }
 

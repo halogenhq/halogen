@@ -41,8 +41,8 @@ use Halogen\Form\Select;
 use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
-use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
@@ -153,18 +153,14 @@ final class PostResource extends Resource
                 ]),
                 Group::make()->withoutGrow()->schema([
                     Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->headerActions([PublishNow::class])->schema([
-                        Toggle::make($post->published)
-                            ->onIcon(Icon::Eye)
-                            ->offIcon(Icon::EyeOff)
-                            ->onColor(Color::Success)
-                            ->editableFor('publishPosts'),
+                        Checkbox::make($post->published)->editableFor('publishPosts'),
                         DateTimePicker::make($post->published_at)
                             ->minDate(Carbon::parse(self::FOUNDED_ON))
                             ->visibleWhen(field($post->published)->isTrue())
                             ->editableFor('publishPosts'),
                         DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
                         Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
-                        Radio::boolean($post->comments_enabled)->label(__('Comments'))->default(true),
+                        Checkbox::make($post->comments_enabled)->label(__('Comments'))->default(true),
                         Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
                     ]),
                     Section::make(__('Search engines'))->icon(Icon::Search)->compact()->collapsed()->schema([
@@ -210,7 +206,7 @@ final class PostResource extends Resource
                 ->placeholder(__('With or without a cover'))
                 ->trueLabel(__('With a cover'))
                 ->falseLabel(__('Without a cover')),
-            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
+            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage'))->promoted(),
             // Only a writer signs a post, and the desk plans the freelancers' apart.
             SelectFilter::relationship($post->user->name)
                 ->label(__('Author'))
@@ -221,7 +217,7 @@ final class PostResource extends Resource
                 ->preload()
                 ->emptyOption()
                 ->emptyOptionLabel(__('Uncategorized')),
-            QueryFilter::make('mine')->label(__('My posts'))->toggle()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
+            QueryFilter::make('mine')->label(__('My posts'))->toggle()->promoted()->queryUsing(fn (Builder $query) => $query->where('user_id', Auth::id())),
             DateFilter::make($post->submitted_at)->label(__('Submitted for review')),
             TernaryFilter::query('has_comments')
                 ->label(__('Has comments'))
@@ -269,6 +265,11 @@ final class PostResource extends Resource
         ];
     }
 
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit()];
+    }
+
     public function editHeaderActions(Columns $post): array
     {
         return [Publish::class, ChangeAuthor::class, $this->openOriginal(), DeleteAction::make()];
@@ -276,7 +277,7 @@ final class PostResource extends Resource
 
     public function viewHeaderActions(Columns $post): array
     {
-        return [Publish::class, ChangeAuthor::class, $this->openOriginal(), EditAction::make()];
+        return [Publish::class, ChangeAuthor::class, $this->openOriginal()];
     }
 
     /** A syndicated post keeps the address where it first ran. */

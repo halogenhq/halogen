@@ -32,6 +32,7 @@ final class SyncPartnerFeed extends ResourceAction
     {
         return $action
             ->label(__('Sync partner feed'))
+            ->pastLabel(__('Synced the partner feed'))
             ->requiresConfirmation()
             ->modalDescription(__("New articles become drafts, and those already filed take the feed's title and teaser."));
     }

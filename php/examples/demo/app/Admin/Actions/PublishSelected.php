@@ -27,6 +27,7 @@ final class PublishSelected extends BulkAction
     {
         return $action
             ->label(__('Publish'))
+            ->pastLabel(__('Published'))
             ->requiresConfirmation()
             ->modalDescription(__('Readers see the selected posts that are ready at once.'))
             ->deselectRecordsAfterCompletion()

@@ -25,15 +25,17 @@ final readonly class SavedRecord
     /** @param \Halogen\Resource<Model> $resource */
     public function toast(Resource $resource, string $message, Model $record): void
     {
-        $toast = Notification::make(Str::ucfirst(Catalog::current()->message($message, ['label' => $resource->modelLabel()])))->status(Status::Success);
-        $title = $this->values->title($resource, $record);
-        if ($title !== null) {
-            $toast->body($title);
-        }
+        $toast = $this->about($resource, $message, $record);
         if (! $resource->isSimple() && $this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
             $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->resources->url($resource, 'show', $record)));
         }
         $toast->send();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public function deleted(Resource $resource, Model $record): void
+    {
+        $this->about($resource, 'resources.notifications.deleted', $record)->send();
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -45,6 +47,15 @@ final readonly class SavedRecord
             $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record),
             default => $this->resources->url($resource, 'index'),
         };
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function about(Resource $resource, string $message, Model $record): Notification
+    {
+        $toast = Notification::make(Str::ucfirst(Catalog::current()->message($message, ['label' => $resource->modelLabel()])))->status(Status::Success);
+        $title = $this->values->title($resource, $record);
+
+        return $title === null || $title === '' ? $toast : $toast->body($title);
     }
 
     /** @param \Halogen\Resource<Model> $resource */
