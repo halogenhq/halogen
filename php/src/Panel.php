@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Tenancy\HasTenants;
+use Halogen\Tenancy\Tenant;
+use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 use LogicException;
 
@@ -20,6 +23,9 @@ final class Panel
     private ?string $access = null;
 
     private int $loginRateLimit = 5;
+
+    /** @var class-string<Model&Tenant>|null */
+    private ?string $tenant = null;
 
     /** @var list<class-string<Resource<*>>> */
     private array $resources = [];
@@ -89,6 +95,20 @@ final class Panel
         return $this;
     }
 
+    /**
+     * The model that the panel's users belong to and work under, such as a publication. The panel's pages answer under
+     * `/{panel}/{tenant}`, and a tenant that the user doesn't belong to is a 404. The users' model implements
+     * {@see HasTenants}.
+     *
+     * @param  class-string<Model&Tenant>  $model
+     */
+    public function tenant(string $model): self
+    {
+        $this->tenant = $model;
+
+        return $this;
+    }
+
     /** @param list<class-string<Resource<*>>> $resources */
     public function resources(array $resources): self
     {
@@ -110,6 +130,7 @@ final class Panel
             access: $this->access
                 ?? throw new LogicException("The [{$this->id}] panel lets nobody in: name the ability that does with `accessFor()`."),
             loginRateLimit: $this->loginRateLimit,
+            tenant: $this->tenant,
             resources: $this->resources,
         );
     }

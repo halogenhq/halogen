@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -23,11 +24,15 @@ final class PanelResources
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
-    public function __construct(private readonly PanelDefinition $panel, Container $container, Declarations $declarations)
-    {
+    public function __construct(
+        private readonly PanelDefinition $panel,
+        private readonly CurrentTenant $tenant,
+        Container $container,
+        Declarations $declarations,
+    ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $declarations->check($this->resources);
+            $declarations->check($this->resources, $panel->tenant);
         }
     }
 
@@ -77,6 +82,19 @@ final class PanelResources
     /** @param \Halogen\Resource<Model> $resource */
     public function url(Resource $resource, string $verb, ?Model $record = null): string
     {
-        return route("halogen.{$this->panel->id}.{$resource->slug()}.{$verb}", $record === null ? [] : ['record' => $record->getRouteKey()], absolute: false);
+        $key = $record?->getRouteKey();
+        // A simple resource's list opens the modal that its query names.
+        [$verb, $parameters] = match (true) {
+            $resource->isSimple() && $verb === 'create' => ['index', ['create' => 1]],
+            $resource->isSimple() && $verb === 'edit' => ['index', ['edit' => $key]],
+            default => [$verb, $key === null ? [] : ['record' => $key]],
+        };
+        $tenant = $this->tenant->get();
+
+        return route(
+            "halogen.{$this->panel->id}.{$resource->slug()}.{$verb}",
+            [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters],
+            absolute: false,
+        );
     }
 }

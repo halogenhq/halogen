@@ -6,6 +6,7 @@ namespace Halogen\Form;
 
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Schema\Absent;
 use Halogen\Schema\Relationship;
 use Halogen\Schema\Select as Schema;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 final class Select extends Field
 {
+    private bool $isSearchable = false;
+
+    private bool $isPreloaded = false;
+
     /** @param RelatedColumn<BelongsTo<covariant Model, covariant Model>, string> $title */
     public static function relationship(RelatedColumn $title): self
     {
@@ -27,12 +32,16 @@ final class Select extends Field
     /** The foreign key. */
     public function name(): string
     {
-        return $this->belongsTo()->getForeignKeyName();
+        return $this->title()->belongsTo()->getForeignKeyName();
     }
 
     public function toSchema(): Schema
     {
-        return new Schema($this->base(), relationship: new Relationship(titleAttribute: $this->column->name()));
+        return new Schema(
+            $this->base(),
+            relationship: new Relationship(titleAttribute: $this->column->name(), preload: $this->isPreloaded ?: Absent::Property),
+            searchable: $this->isSearchable ?: Absent::Property,
+        );
     }
 
     public function rules(): array
@@ -40,24 +49,31 @@ final class Select extends Field
         return [];
     }
 
-    /** @internal */
-    public function relation(): string
+    /** The user types to search the related records. */
+    public function searchable(): self
     {
-        assert($this->column instanceof RelatedColumn);
+        $this->isSearchable = true;
 
-        return $this->column->relation();
+        return $this;
+    }
+
+    /** Loads the first options with the form rather than when the select opens. */
+    public function preload(): self
+    {
+        $this->isPreloaded = true;
+
+        return $this;
     }
 
     /**
      * @internal
      *
-     * @return BelongsTo<Model, Model>
+     * @return RelatedColumn<*, mixed>
      */
-    public function belongsTo(): BelongsTo
+    public function title(): RelatedColumn
     {
-        $relation = (new ($this->column->model()))->{$this->relation()}();
-        assert($relation instanceof BelongsTo);
+        assert($this->column instanceof RelatedColumn);
 
-        return $relation;
+        return $this->column;
     }
 }

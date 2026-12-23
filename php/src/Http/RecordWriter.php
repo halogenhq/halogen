@@ -11,6 +11,7 @@ use Halogen\PanelDefinition;
 use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
+use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -30,6 +31,7 @@ final readonly class RecordWriter
         private ResourceAccess $access,
         private RecordForm $form,
         private RecordValues $values,
+        private TenantOwnership $tenant,
     ) {}
 
     /**
@@ -41,9 +43,12 @@ final readonly class RecordWriter
         $record = new ($resource->model());
         $record->getConnection()->transaction(function () use ($resource, $record, $attributes): void {
             $record->forceFill($resource->mutateBeforeCreate($attributes));
+            $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
+            $this->tenant->attach($resource, $record);
             $resource->afterCreate($record);
+            $this->tenant->check($resource, $record);
         });
         event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), $this->told($record, $record->getAttributes())));
 
@@ -68,6 +73,7 @@ final readonly class RecordWriter
             $record->saveOrFail();
             $changes = $record->getChanges();
             $resource->afterSave($record);
+            $this->tenant->check($resource, $record);
 
             return [$record, $changes];
         });
@@ -121,9 +127,8 @@ final readonly class RecordWriter
         if ($sent === null || is_scalar($sent) && hash_equals($current, (string) $sent)) {
             return;
         }
-        $names = array_map(fn ($field): string => $field->name(), $this->form->fields($resource, $record));
 
-        throw new StaleRecord(new Conflict(new Map($this->values->attributes($record, $names)), $current));
+        throw new StaleRecord(new Conflict(new Map($this->values->fields($record, $this->form->fields($resource, $record))), $current));
     }
 
     /**

@@ -1,0 +1,28 @@
+<?php
+
+namespace {{ namespace }};
+
+use {{ rendererClass }};
+use {{ userClass }};
+use Halogen\Panel;
+use Halogen\PanelProvider;
+use Illuminate\Support\Facades\Gate;
+
+class {{ class }} extends PanelProvider
+{
+    public function register(): void
+    {
+        // Opens the panel to every user in local development and in tests only. Replace it with your own rule, such as a role.
+        $this->booting(fn () => Gate::define('{{ ability }}', fn ({{ user }} $user): bool => $this->app->environment('local', 'testing')));
+    }
+
+    public function panel(): Panel
+    {
+        return Panel::make('{{ id }}')
+            ->renderer({{ renderer }}::class)
+            ->accessFor('{{ ability }}')
+            ->resources([
+                //
+            ]);
+    }
+}
