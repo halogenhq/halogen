@@ -123,7 +123,7 @@ final readonly class ResourceController
         $this->saved->toast($this->resource, 'resources.notifications.created', $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
-            return redirect()->back(fallback: $this->url('index'));
+            return $this->back($this->url('index'));
         }
 
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
@@ -188,7 +188,7 @@ final readonly class ResourceController
             return $this->back($this->url('index'));
         }
 
-        return redirect($this->saved->url($this->resource, $saved), Response::HTTP_SEE_OTHER);
+        return redirect($this->saved->url($this->resource, $saved));
     }
 
     /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
@@ -280,6 +280,6 @@ final readonly class ResourceController
 
     private function back(string $fallback): RedirectResponse
     {
-        return redirect()->back(Response::HTTP_SEE_OTHER, fallback: $fallback);
+        return redirect()->back(fallback: $fallback);
     }
 }

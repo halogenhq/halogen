@@ -129,7 +129,7 @@ final readonly class ActionStates
         };
     }
 
-    /** @param array{authorizationNotification?: string, disabled?: true, optimistic?: Map<mixed>, tooltip?: string, url?: string, version?: string} $state */
+    /** @param array{authorizationNotification?: string, disabled?: true, optimistic?: Map<mixed>, tooltip?: string, url?: string, version?: int|string} $state */
     private function styled(BoundAction $action, ?Model $record, array $state): RecordActionState
     {
         $own = $record === null ? null : $action->own();

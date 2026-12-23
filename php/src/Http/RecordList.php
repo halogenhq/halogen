@@ -102,12 +102,12 @@ final class RecordList
     /**
      * What each record's version is, for a bulk action that refuses one that changed since.
      *
-     * @return Map<string>|null
+     * @return Map<int|string>|null
      */
     public function versions(): ?Map
     {
         return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
-            ? $this->each(fn (Model $record): string => RecordVersion::of($this->resource, $record))
+            ? $this->each(fn (Model $record): int|string => RecordVersion::of($this->resource, $record))
             : null;
     }
 

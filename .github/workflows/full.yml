@@ -95,6 +95,7 @@ jobs:
             rust/examples/demo/README.md rust/examples/demo/plugins/redirects/README.md
             rust/examples/demo/themes/forge/README.md rust/examples/shop/README.md
             go/examples/demo/README.md go/examples/demo/plugins/redirects/README.md go/examples/shop/README.md
+            php/examples/demo/README.md
 
   # The repositories that each language's `make:halogen-plugin` writes from its Shop's console, outside both, on this
   # commit's Halogen, for the name Example. Beside its own directory, each writes what the other does, but for its lines

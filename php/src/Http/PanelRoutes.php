@@ -67,7 +67,7 @@ final readonly class PanelRoutes
         $this->router->get("vendor/halogen-{$panel->renderer->id}/{file}", BundleController::class)
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
-        $this->router->get("{$panel->path}/lang/{locale}.js", CatalogController::class)->name("halogen.{$panel->id}.lang");
+        $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->name("halogen.{$panel->id}.lang");
 
         $this->router->prefix($panel->path)->name("halogen.{$panel->id}.")->middleware("halogen.{$panel->id}")
             ->group(function (Router $router) use ($panel): void {

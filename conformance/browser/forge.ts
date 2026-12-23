@@ -21,6 +21,11 @@ const forges = {
         // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [] as RegExp[],
     },
+    php: {
+        app: fileURLToPath(new URL('../../php/examples/demo', import.meta.url)),
+        console: fileURLToPath(new URL('../../php/examples/demo/artisan', import.meta.url)),
+        missing: [] as RegExp[],
+    },
 };
 
 const language = (process.env.HALOGEN_LANGUAGE ?? 'rust') as keyof typeof forges;

@@ -46,7 +46,7 @@ it('shows what the database and PHP compute of a record', function () {
     [$first, $second] = (array) data_get(desk('archive'), 'records.data');
 
     expect($first)->toEqual([
-        'id' => $post->id, 'title' => 'Rust', '$title' => 'Rust', 'status' => 'draft', 'settings' => ['one', 'two'], 'byline' => 'Rust, 2026', 'pay' => 'Unpaid',
+        'id' => $post->id, 'title' => 'Rust', 'status' => 'draft', 'settings' => ['one', 'two'], 'byline' => 'Rust, 2026', 'pay' => 'Unpaid',
         'comments_count' => 2, 'comments_sum_id' => array_sum($ids), 'comments_avg_id' => array_sum($ids) / 2, 'comments_exists' => true,
         'author__email' => $post->author?->email, '$cells' => ['title' => ['url' => "/blog/{$post->id}"]],
     ])->and($second)->toMatchArray(['comments_count' => 0, 'comments_sum_id' => 0, 'comments_avg_id' => null, 'comments_exists' => false])

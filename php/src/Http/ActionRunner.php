@@ -78,7 +78,7 @@ final readonly class ActionRunner
         $isDownload = $action->own()->isDownload ?? false;
         $go = function () use ($resource, $action, $found, $run, $version, $isDownload): mixed {
             $record = $isDownload ? $resource->scopedQuery()->whereKey($found->getKey())->firstOrFail() : $this->writer->lock($resource, $found);
-            if ($action->isVersioned() && $version !== null && ! hash_equals(RecordVersion::of($resource, $record), $version)) {
+            if ($action->isVersioned() && $version !== null && ! hash_equals((string) RecordVersion::of($resource, $record), $version)) {
                 throw new ConflictHttpException(Catalog::current()->message('actions.changed_since_opened', ['label' => $resource->modelLabel()]));
             }
             $this->access->authorizeAction($resource, $action, $record);
@@ -236,7 +236,7 @@ final readonly class ActionRunner
         $record = RecordQuery::ofRoute($run->resource, $key)->lockForUpdate()->first() ?? throw new Skip;
         $title = $this->values->title($run->resource, $record);
         $seen = $run->versions[$key] ?? null;
-        if ($run->action->isVersioned() && $seen !== null && ! hash_equals(RecordVersion::of($run->resource, $record), $seen)) {
+        if ($run->action->isVersioned() && $seen !== null && ! hash_equals((string) RecordVersion::of($run->resource, $record), $seen)) {
             throw new Skip(Catalog::current()->message('bulk_actions.changed_since_selected'));
         }
         if (! $run->action->isVisible($record) || $run->action->isDisabled($record)) {

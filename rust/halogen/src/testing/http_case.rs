@@ -339,7 +339,10 @@ impl HttpCase {
         let case: Case =
             serde_json::from_value(json).unwrap_or_else(|error| panic!("the case {name} isn't one: {error}"));
         for (index, step) in case.steps.iter().enumerate() {
-            for accepted in [&step.response.rust, &step.response.go].into_iter().flatten() {
+            for accepted in [&step.response.rust, &step.response.go, &step.response.php]
+                .into_iter()
+                .flatten()
+            {
                 assert!(
                     !accepted.note.trim().is_empty(),
                     "the case {name}, step {}, accepts a difference without a note",
@@ -686,6 +689,8 @@ struct Expected {
     rust: Option<Accepted>,
     #[serde(default, skip_serializing)]
     go: Option<Accepted>,
+    #[serde(default, skip_serializing)]
+    php: Option<Accepted>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
