@@ -9,11 +9,14 @@ use App\Admin\Actions\PurgeCache;
 use App\Admin\Actions\ResetDemo;
 use App\Admin\AgendaItemResource;
 use App\Admin\ArchivedPostResource;
+use App\Admin\Assistant\Script;
+use App\Admin\Assistant\ScriptGateway;
 use App\Admin\CategoryResource;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
 use App\Admin\Dashboards\AdminDashboard;
 use App\Admin\Dashboards\AudienceDashboard;
+use App\Admin\Dashboards\DashboardFilters;
 use App\Admin\DeliveryResource;
 use App\Admin\Desk;
 use App\Admin\IssueResource;
@@ -28,6 +31,8 @@ use App\Admin\StaffResource;
 use App\Admin\SubscriberResource;
 use App\Admin\TagResource;
 use App\Admin\VenueResource;
+use App\Admin\Widgets\PostsPerWeek;
+use App\Admin\Widgets\WriterFees;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
@@ -39,6 +44,7 @@ use Halogen\ActivityLog\ActivityLog;
 use Halogen\Ai\OAuthServer;
 use Halogen\Api\Api;
 use Halogen\AssetModule;
+use Halogen\Assistant\Assistant;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\EnvironmentIndicator;
 use Halogen\Form\FormDefaults;
@@ -56,6 +62,8 @@ use Halogen\Schema\SubNavigationPosition;
 use Halogen\Security\Directive;
 use Halogen\ThemeColor;
 use Illuminate\Http\Request;
+use Laravel\Ai\Ai;
+use Laravel\Ai\Contracts\Providers\TextProvider;
 use Themes\Forge\ForgeTheme;
 
 final class AdminPanelProvider extends PanelProvider
@@ -133,6 +141,19 @@ final class AdminPanelProvider extends PanelProvider
             ->oauth(OAuthServer::make()->dynamicClientRegistration())
             ->api(Api::make())
             ->mcp(Mcp::make()->action(PurgeCache::class))
+            // Staff ask it about the newsroom in their own words, and approve each write that it proposes. Without a provider, the
+            // script answers its few questions, so local runs and CI need no key.
+            ->assistant(Assistant::make()
+                ->providerUsing(fn (User $user): TextProvider => is_string($name = config('services.assistant.provider')) ? Ai::textProvider($name) : ScriptGateway::provider($user->role))
+                ->suggestionsUsing(fn (User $user): array => Script::read()->suggestions($user->role))
+                ->instructions("A post goes from a writer's draft to review, where an editor takes it on, then to ready, and only an editor publishes it.")
+                ->widget(PostsPerWeek::class)
+                // A screen shows the fees to the staff who may read them, as the dashboard does.
+                ->widget(WriterFees::make()->visibleFor('viewFee', Post::class), DashboardFilters::class)
+                ->shareScreensFor('share-screens')
+                ->dailyTokenBudget(50_000))
+            // A saved screen keeps its queries alone, which each viewer's own reads fill.
+            ->screens()
             ->databaseNotifications()
             ->savedViews()
             // A writer's abandoned drafts keep their photos for a day.
