@@ -264,7 +264,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.15 | **Relation managers and the test kit (P9, P10).** | `php/src/Relation*`, `src/Testing/**` | done but for what the notes leave to other tasks |
 | T78.16 | **PH3's pages and Shop's orders,** as T70.12, with Shop's smoke list emptied. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.17 | **Uploads and files (P30),** on Laravel's filesystem and temporary signed URLs. See the notes below. | `php/src/Files/**`, `src/Form/FileUpload.php`, `src/Table/ImageColumn.php`, `src/Entries/**` | done but for what the notes leave to other tasks |
-| T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | done, but for the layouts over one related record (P32 T32.6), which `related-records` waits for |
+| T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | done |
 | T78.19 | **Infolists, navigation and pages (P33, P23, P34),** with `make:halogen-page` and `make:halogen-component`. | `php/src/{Entries,Navigation}/**`, `src/Page*` | done but for what the notes leave to other tasks |
 | T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | todo |
@@ -525,7 +525,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Run by hand on PostgreSQL and MariaDB.**
 
 **T78.18 notes**
-- **Done:** `RichEditor`, `MarkdownEditor`, `Repeater` and `Builder`, with uploads, live fields, relationship selects and `distinct()` in their items. Twelve corpus files left the known-missing list.
+- **Done:** `RichEditor`, `MarkdownEditor`, `Repeater` and `Builder`, with uploads, live fields, relationship selects and `distinct()` in their items. Thirteen corpus files left the known-missing list.
 - **The sanitizer is `symfony/html-sanitizer`,** from an allow-list of the elements that the editor writes. A pass over the DOM then checks the data of custom blocks, mentions and merge tags against what the field declares. `ContentHtml` sanitizes as the form is read and again as `RichContentRenderer` renders.
 - **A link** is relative, or its scheme is `http`, `https`, `mailto`, `tel` or one of `linkProtocols()`. An image's is `http`, `https` or relative. Every link gets `rel="noopener noreferrer nofollow"`.
 - **An item's class** comes with the list: `Repeater::make($meetup->speakers, Speaker::class, fn (Columns $speaker) => [...])`. Its parameters type the values, which reach the host's code as arrays.
@@ -535,8 +535,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An image or a file in an item** follows T78.17's rules, by the field's place in the form. An item may keep a file of any item of its list, since the user moves and copies them.
 - **A list of more than 500 items answers a 413,** before an item is read. `maxItemsForProcessing()` changes the number.
 - **`Select::records()`** chooses a record where no relation leads to it, in an action's modal or an item.
-- **In The Forge:** a post's text, a meetup's blurb, lineup and agenda, both Add speakers, an issue's note and sections, and a comment's Markdown. `php/examples/demo/tests/EditorsTest.php` covers what the HTTP cases don't.
-- **Left:** the group and the fieldset that edit one related record (P32 T32.6, `related-records`); the post's text on its View page (T78.19); two people in one text (T78.38); the docs' pages (T78.20).
+- **`Group` and `Fieldset` edit one related record** (P32 T32.6) through `belongsTo()` and `hasOne()`. Its values are an object under the relation's name, or `null` where there is none. One transaction writes both records, that of a belongs-to first.
+- **The related resource's policy decides.** A user who may not update the record reads its fields, and one who may not view it sees no layout. A create is a 403 where the record can't do without a related one that the user may not create. A related record in the trash, of another tenant or outside its resource's query hides the layout, so no save puts another in its place.
+- **A form names the related record that it was filled from.** Where another save put a different one in its place, nothing is written and the user gets the conflict.
+- **The boot check refuses the layout** in a list's item, an action's modal, a relation manager, a simple resource and a page, and refuses in it another such layout, `distinct()`, an action, an option form and a select that links several records.
+- **The join row of a relation manager** is such a layout in the related record's modals, as `join_row`. The row has no policy: the owner's and the related record's decide.
+- **In The Forge:** a post's text and its signed preview on the website, a meetup's blurb, lineup and agenda, both Add speakers, an issue's note and sections, a comment's Markdown and a beat's Edit modal. `php/examples/demo/tests/EditorsTest.php` covers what the HTTP cases don't.
+- **Left:** two people in one text (T78.38); the docs' pages (T78.20).
 
 **T78.19 notes**
 - **Done, infolists:** `TextEntry`, `IconEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry`, as cards or a table, and `CustomEntry`, inside the layouts that forms have, on a View page, in an action's modal and among a form's fields. A short entry takes one column and a long one the row: the renderer decides, and `columnSpan()` changes it.
@@ -550,7 +555,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The cache's purge, the index's rebuild and Invite staff wait for queued actions (T78.34) and invitations (T78.35).
-- **For the tasks that own them:** a host's field that uploads (T78.26); a page's upload, which the boot check refuses, since a page has no record to keep the file for (T78.22, whose profile page needs one); a post's article in its infolist (T78.18); widgets on a page (T78.21); the profile and registration pages (T78.22); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
+- **For the tasks that own them:** a host's field that uploads (T78.26); a page's upload, which the boot check refuses, since a page has no record to keep the file for (T78.22, whose profile page needs one); widgets on a page (T78.21); the profile and registration pages (T78.22); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -559,8 +564,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A manager is a class** that extends `RelationManager<Owner, Related>`. `relationship()` names the relation from the owner's columns, so analysis checks it.
 - **The boot check** refuses what a manager can't run: `ReplicateAction`, a download and a select's option form.
 - **The test kit** starts at `$this->panel('admin', $tenant)`. `resource()` and `relationManager()` visit pages, validate, write and run actions, and what a page shows is asserted on it. A failed assertion says what the page has. Fields' conditions are read as the browser reads them.
-- **The Forge's cases elsewhere:** `relation-managers/owner-scope` (T78.22), `pick-from-table` and `actions/replicate` (T78.18), `has-many-through` and `lists/url-to-related` (T78.30), and `thread-without-create` (T78.31).
-- **Left for their tasks:** the join row's values in the related record's Edit modal (T78.18); the export of a staff member's posts (T78.22); a create that the application replaces, which reuses a tag (T78.31).
+- **The Forge's cases elsewhere:** `relation-managers/owner-scope` (T78.22), `has-many-through` and `lists/url-to-related` (T78.30), and `thread-without-create` (T78.31).
+- **Left for their tasks:** the export of a staff member's posts (T78.22); a create that the application replaces, which reuses a tag (T78.31).
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.
 
