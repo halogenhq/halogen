@@ -17,9 +17,12 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Entries\Entry;
+use Halogen\Files\FileStorage;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Condition;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\Layout;
 use Halogen\Form\MorphKey;
@@ -66,6 +69,8 @@ final class Declarations
     /** @var class-string<Model&Tenant>|null */
     private ?string $tenants = null;
 
+    private bool $hasUploads = false;
+
     public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions) {}
 
     /**
@@ -74,13 +79,14 @@ final class Declarations
      * @param  iterable<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
+     * @param  string|null  $filesDisk  Where the panel's uploads wait.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = []): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?string $filesDisk = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems);
+        $this->run([...$resources], $tenants, $problems, $filesDisk);
     }
 
     /**
@@ -89,13 +95,14 @@ final class Declarations
      * @param  iterable<Resource<*>>  $resources
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
+     * @param  string|null  $filesDisk  Where the panel's uploads wait.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = []): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?string $filesDisk = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems);
+        $this->run([...$resources], $tenants, $problems, $filesDisk);
     }
 
     /**
@@ -103,9 +110,9 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems
      */
-    private function run(array $resources, ?string $tenants, array $problems): void
+    private function run(array $resources, ?string $tenants, array $problems, ?string $filesDisk): void
     {
-        [$this->problems, $this->resources, $this->tenants] = [$problems, $resources, $tenants];
+        [$this->problems, $this->resources, $this->tenants, $this->hasUploads] = [$problems, $resources, $tenants, false];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -113,13 +120,30 @@ final class Declarations
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
                 $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: ! $resource->isSimple());
             }
+            $this->each($resource, 'infolist', fn (): array => $resource->resolveInfolist()->entries ?? []);
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
             $this->subNavigation($resource);
             $this->actions($resource);
         }
+        if ($filesDisk !== null) {
+            $this->filesDisk($filesDisk);
+        }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
+        }
+    }
+
+    private function filesDisk(string $disk): void
+    {
+        $storage = (new FileStorage)->onDisk($disk);
+        if (! $this->hasUploads) {
+            return;
+        }
+        if ($storage->problem() !== null) {
+            $this->problems[] = "The panel's filesDisk() [{$disk}], where an upload waits for its save, {$storage->problem()}";
+        } elseif ($storage->isPublic()) {
+            $this->problems[] = "The panel's uploads wait on [{$disk}], a public disk, where anyone reads them. Name a private one with `filesDisk()`.";
         }
     }
 
@@ -201,7 +225,7 @@ final class Declarations
      * Whether PHP could build the part at all.
      *
      * @param  Resource<*>  $resource
-     * @param  Closure(): list<Field|Column|Filter>  $build
+     * @param  Closure(): list<Field|Column|Filter|Entry>  $build
      */
     private function each(Resource $resource, string $part, Closure $build): bool
     {
@@ -214,7 +238,7 @@ final class Declarations
 
             return false;
         }
-        $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && $this->isNamed($item)));
+        $names = array_map(fn (Field $field): string => $field->name(), array_filter($items, fn (Field|Column|Filter|Entry $item): bool => $item instanceof Field && $item->column->model() === $resource->model() && $this->isNamed($item)));
         foreach ($items as $item) {
             $this->item($resource, $at.': '.($item instanceof MorphKey ? 'MorphToSelect' : class_basename($item)), $item);
             if ($item instanceof Select && array_diff($item->parentsOfOptions(), $names) !== []) {
@@ -444,7 +468,7 @@ final class Declarations
     }
 
     /** @param Resource<*> $resource */
-    private function item(Resource $resource, string $at, Field|Column|Filter $item): void
+    private function item(Resource $resource, string $at, Field|Column|Filter|Entry $item): void
     {
         $column = $item->column;
         $name = $item instanceof Filter && $column === null ? $item->name : (string) $column?->name();
@@ -465,6 +489,11 @@ final class Declarations
             $this->tableColumn($resource, $at, $item);
         } elseif ($item instanceof Filter) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}.", $item->problems()));
+        } elseif ($item instanceof Entry) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
+            if ($item->ability !== null) {
+                $this->itemAbility($at, $resource, $item->ability);
+            }
         } else {
             foreach (array_unique(array_filter([...$item->abilities, $item->editableAbility])) as $ability) {
                 $this->itemAbility($at, $resource, $ability);
@@ -478,7 +507,7 @@ final class Declarations
      * @param  Resource<*>  $resource
      * @param  ModelColumn<Model|Input, mixed>|RelatedColumn<*, mixed>  $column
      */
-    private function source(Resource $resource, string $at, Field|Column|Filter $item, ModelColumn|RelatedColumn $column): bool
+    private function source(Resource $resource, string $at, Field|Column|Filter|Entry $item, ModelColumn|RelatedColumn $column): bool
     {
         $name = $column->name();
         $holder = $column instanceof RelatedColumn ? $this->related($at, $column, $item) : $column->holder();
@@ -502,10 +531,14 @@ final class Declarations
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
         }
+        $this->hasUploads = $this->hasUploads || $item instanceof FileUpload;
         if ($item instanceof Field && count($this->problems) === $before) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
             $this->others($at, $resource->resolveForm()->fields, $resource->model(), $item);
-            $this->nullability($at, new ($resource->model()), $item);
+            // The server alone writes the names of a file field's uploads.
+            if (! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof FileUpload && $field->names?->name() === $item->name())) {
+                $this->nullability($at, new ($resource->model()), $item);
+            }
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
                 if ($item instanceof MorphKey && $this->resourceOf($offered->model) === null) {
                     $this->problems[] = $this->unlisted($at, $offered->model);
@@ -513,14 +546,14 @@ final class Declarations
                 $this->offered($at, $resource, $offered);
             }
         }
-        if (! $item instanceof Field && ($item instanceof Filter || $item->isSearchable || $item->isSortable) && in_array($name, $holder->getHidden(), true)) {
+        if (($item instanceof Filter || $item instanceof Column && ($item->isSearchable || $item->isSortable)) && in_array($name, $holder->getHidden(), true)) {
             $this->problems[] = "{$at} would tell what ".$holder::class.' hides.';
         }
 
         return true;
     }
 
-    private function aggregate(string $at, Field|Column|Filter $item, Aggregate $aggregate): bool
+    private function aggregate(string $at, Field|Column|Filter|Entry $item, Aggregate $aggregate): bool
     {
         $type = $aggregate->relationType();
         if (is_a((string) $type, MorphTo::class, true)) {
@@ -578,7 +611,7 @@ final class Declarations
      *
      * @param  RelatedColumn<*, mixed>  $column
      */
-    private function related(string $at, RelatedColumn $column, Field|Column|Filter|null $item = null): ?Model
+    private function related(string $at, RelatedColumn $column, Field|Column|Filter|Entry|null $item = null): ?Model
     {
         $model = new ($column->model());
         $relation = $column->relation();
@@ -737,6 +770,7 @@ final class Declarations
                 $this->problems[] = "{$at} takes ".implode(' or ', array_column($field->accepts(), 'value')).", and the input holds {$kind->value}.";
             }
         }
+        $this->hasUploads = $this->hasUploads || $field instanceof FileUpload;
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$field->misuses(), ...$field->problems()]));
         $input = $action->own()->input ?? NoInput::class;
         $this->others($at, $action->fields, $input, $field);

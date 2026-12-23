@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Entries\Entry;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\ShownForm;
@@ -17,6 +18,7 @@ use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
+use Halogen\Schema\Infolist;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Resource as Schema;
@@ -44,13 +46,14 @@ final readonly class ResourceSchema
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
+     * @param  list<Entry>|null  $entries  Those of the resource's infolist, on a page that shows it.
      */
-    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null): Schema
+    public function of(Resource $resource, ShownForm $form, ListTable $table, ?Closure $grant = null, ?array $entries = null): Schema
     {
         $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
         $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar));
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar), $entries === null ? null : $resource->resolveInfolist()?->toSchema($entries));
     }
 
     /**
@@ -64,7 +67,7 @@ final readonly class ResourceSchema
     }
 
     /** @param Resource<*> $resource */
-    private function schema(Resource $resource, Form $form, Table $table): Schema
+    private function schema(Resource $resource, Form $form, Table $table, ?Infolist $infolist = null): Schema
     {
         $model = new ($resource->model());
 
@@ -76,7 +79,8 @@ final readonly class ResourceSchema
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
             table: $table,
-            iconNodes: IconDrawings::in($form, $table) ?? Absent::Property,
+            infolist: $infolist ?? Absent::Property,
+            iconNodes: IconDrawings::in($form, $table, $infolist) ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }

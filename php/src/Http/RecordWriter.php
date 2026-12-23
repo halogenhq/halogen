@@ -9,7 +9,10 @@ use Halogen\Action\ReplicateAction;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
+use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
+use Halogen\Form\Form;
 use Halogen\PanelDefinition;
 use Halogen\Resource;
 use Halogen\Schema\Conflict;
@@ -36,16 +39,19 @@ final readonly class RecordWriter
         private RecordForm $form,
         private RecordValues $values,
         private TenantOwnership $tenant,
+        private FileSaves $files,
     ) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
+     * @param  ?Form  $form  The form that took them, where it isn't the resource's own.
      */
-    public function create(Resource $resource, array $attributes): Model
+    public function create(Resource $resource, array $attributes, ?Form $form = null): Model
     {
         $record = new ($resource->model());
-        $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes): array {
+        $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+            $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
             [$columns, $links] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
             $record->forceFill($columns);
             $this->tenant->fill($resource, $record);
@@ -72,8 +78,8 @@ final readonly class RecordWriter
     public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
     {
         $fields = $this->form->fields($resource, null);
-        // A value that the user doesn't see on the record would show on their copy.
-        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly()
+        // A value that the user doesn't see on the record would show on their copy, and a file is one record's.
+        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload
             && $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true)));
         $values = $this->values->fields($source, $copied);
         if ($action->mutate !== null) {
@@ -103,6 +109,7 @@ final readonly class RecordWriter
             $this->access->authorize($resource, 'update', $record);
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
+            $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             [$columns, $links] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
             $record->forceFill($columns);
             $resource->beforeSave($record);
@@ -138,6 +145,7 @@ final readonly class RecordWriter
             $record = $found->getConnection()->transaction(function () use ($resource, $found): Model {
                 $record = $this->lock($resource, $found);
                 $this->access->authorize($resource, 'delete', $record);
+                $this->files->delete($resource, $record);
                 $resource->beforeDelete($record);
                 if ($record->delete() !== true) {
                     throw new ConflictHttpException(Catalog::current()->message('resources.failed'));

@@ -20,7 +20,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout'];
+    private const array RESERVED = ['lang', 'login', 'logout', 'uploads'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -34,7 +34,7 @@ final class PanelResources
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $declarations->check($this->resources, $panel->tenant, $catalogs->problems($panel));
+            $declarations->check($this->resources, $panel->tenant, $catalogs->problems($panel), $panel->filesDisk);
         }
     }
 

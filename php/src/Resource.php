@@ -15,6 +15,7 @@ use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
 use Halogen\I18n\Words;
 use Halogen\Navigation\SubNavigationPage;
@@ -80,6 +81,16 @@ abstract class Resource
      * @return Column<TModel, int>|null
      */
     public function version(Columns $columns): ?Column
+    {
+        return null;
+    }
+
+    /**
+     * What the View page shows in place of the form.
+     *
+     * @param  Columns<TModel>  $columns
+     */
+    public function infolist(Columns $columns): ?Infolist
     {
         return null;
     }
@@ -244,6 +255,11 @@ abstract class Resource
 
         // The tenant's condition comes last, past what `query()` can loosen.
         return app(TenantOwnership::class)->scope($this, Eloquent\Conditions::grouped($query));
+    }
+
+    final public function resolveInfolist(): ?Infolist
+    {
+        return $this->infolist(new Columns($this->model));
     }
 
     final public function resolveForm(): Form

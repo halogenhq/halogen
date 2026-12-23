@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Tests\Fixtures\Archive;
+
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * @property int $id
+ * @property string $name
+ * @property string|null $label
+ * @property bool $secret
+ */
+#[Guarded([])]
+#[UsePolicy(ArchivePolicy::class)]
+final class Binder extends Model {}

@@ -9,6 +9,7 @@ use Halogen\Action\FooterAction;
 use Halogen\Action\InputClass;
 use Halogen\Action\ReplicateAction;
 use Halogen\Form\Field;
+use Halogen\Form\FileUpload;
 use Halogen\Http\ActionAnswer;
 use Halogen\Http\ActionDownloads;
 use Halogen\Http\ActionForm;
@@ -83,7 +84,7 @@ final readonly class ActionController
             $this->throttle->attempt($this->resource, $bound, $found);
         }
         $sent = $request->request->all();
-        $input = $this->form->input($this->resource, $bound, $sent);
+        $input = $this->form->submitted($this->resource, $bound, $sent);
         $version = $request->query('version');
         $version = is_string($version) && $version !== '' ? $version : null;
         if ($isDownload) {
@@ -97,7 +98,7 @@ final readonly class ActionController
     {
         $bound = $asked->action;
         $this->throttle->attempt($this->resource, $bound);
-        $input = $this->form->input($this->resource, $bound, $request->request->all());
+        $input = $this->form->submitted($this->resource, $bound, $request->request->all());
 
         return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));
     }
@@ -120,7 +121,8 @@ final readonly class ActionController
         $found = $this->find($record);
         $this->access->authorizeAction($this->resource, $bound, $found);
         $own = $bound->own();
-        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
+        // A modal takes new files alone, so it starts from none.
+        $fields = array_values(array_filter($this->form->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload));
         $fill = $this->fill($request, $bound, $found);
         $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
 

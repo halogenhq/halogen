@@ -8,6 +8,8 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\Entries\Entry;
+use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\FormChoices;
@@ -63,6 +65,7 @@ final readonly class ResourceController
         private RecordForm $form,
         private RecordValues $values,
         private RecordWriter $writer,
+        private RecordFiles $files,
         private ResourceSchema $schema,
         private ListTables $tables,
         private RelatedRecords $related,
@@ -139,7 +142,7 @@ final readonly class ResourceController
         $this->access->authorize($this->resource, 'view', $found);
 
         return Inertia::render(PageComponent::ResourcesView->value, [
-            ...$this->recordProps($found, Page::View),
+            ...($this->infolistProps($found) ?? $this->recordProps($found, Page::View)),
             'canView' => true,
         ]);
     }
@@ -150,13 +153,27 @@ final readonly class ResourceController
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
         $fields = $this->form->fields($this->resource, $found);
+        $form = $this->actionSchema->form($this->resource, $fields, $found);
+        $table = $this->tables->of($this->resource);
+        $entries = $this->entries($found);
+        if ($entries !== null) {
+            $view = new RecordView(
+                entryUrls: new Map,
+                record: $this->values->infolist($this->resource, $found, $entries),
+                resource: $this->schema->of($this->resource, $form, $table, entries: $entries),
+            );
+        } else {
+            $values = $this->values->form($this->resource, $found, $fields);
+            $view = new RecordView(
+                ...$this->files->ofForm($this->resource, $found, $fields, $values->attributes),
+                entryUrls: new Map,
+                record: $values,
+                resource: $this->schema->of($this->resource, $form, $table),
+                optionLabels: $this->form->optionLabels($fields, $found),
+            );
+        }
 
-        return response()->json(new RecordView(
-            entryUrls: new Map,
-            record: $this->values->form($this->resource, $found, $fields),
-            resource: $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, $found), $this->tables->of($this->resource)),
-            optionLabels: $this->form->optionLabels($fields, $found),
-        ))->header('Cache-Control', 'no-store');
+        return response()->json($view)->header('Cache-Control', 'no-store');
     }
 
     public function edit(string $record): InertiaResponse
@@ -202,7 +219,9 @@ final readonly class ResourceController
     {
         $this->access->authorize($this->resource, 'create');
 
-        return new RecordModal(downloadUrls: new Map, fileUrls: new Map, optionLabels: $this->form->optionLabels($this->form->fields($this->resource, null), null));
+        $fields = $this->form->fields($this->resource, null);
+
+        return new RecordModal(...$this->files->ofForm($this->resource, null, $fields, []), optionLabels: $this->form->optionLabels($fields, null));
     }
 
     private function editModal(string $key): RecordModal
@@ -211,11 +230,12 @@ final readonly class ResourceController
         $this->access->authorize($this->resource, 'update', $record);
         $fields = $this->form->fields($this->resource, $record);
 
+        $values = $this->values->form($this->resource, $record, $fields);
+
         return new RecordModal(
-            downloadUrls: new Map,
-            fileUrls: new Map,
+            ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
             optionLabels: $this->form->optionLabels($fields, $record),
-            record: $this->values->form($this->resource, $record, $fields),
+            record: $values,
         );
     }
 
@@ -226,12 +246,38 @@ final readonly class ResourceController
 
     /**
      * Sent until the browser holds it. The key names what the user sees of it, since a policy may show them other fields.
+     *
+     * @param  list<Entry>|null  $entries
      */
-    private function resource(?Model $record, ListTable $table): OnceProp
+    private function resource(?Model $record, ListTable $table, ?array $entries = null): OnceProp
     {
-        $schema = $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant());
+        $schema = $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $this->form->fields($this->resource, $record), $record), $table, $this->choices->grant(), $entries);
 
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
+    }
+
+    /**
+     * The View page of a resource that lays its records out in an infolist.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function infolistProps(Model $record): ?array
+    {
+        $entries = $this->entries($record);
+
+        return $entries === null ? null : [
+            'resource' => $this->resource($record, $this->tables->of($this->resource), $entries),
+            'record' => fn () => $this->values->infolist($this->resource, $record, $entries),
+            ...$this->pageProps($record, Page::View),
+        ];
+    }
+
+    /** @return list<Entry>|null Those of the infolist that the user sees, where the resource has one. */
+    private function entries(Model $record): ?array
+    {
+        $infolist = $this->resource->resolveInfolist();
+
+        return $infolist === null ? null : array_values(array_filter($infolist->entries, fn (Entry $entry): bool => $this->access->shows($this->resource, $entry, $record)));
     }
 
     /**
@@ -260,19 +306,27 @@ final readonly class ResourceController
     private function recordProps(Model $record, Page $page): array
     {
         $fields = $this->form->fields($this->resource, $record);
+        $values = $this->values->form($this->resource, $record, $fields);
 
         return [
             'resource' => $this->resource($record, $this->tables->of($this->resource)),
-            'record' => fn () => $this->values->form($this->resource, $record, $fields),
+            'record' => $values,
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
+            ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
+            ...$this->pageProps($record, $page),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function pageProps(Model $record, Page $page): array
+    {
+        return [
             ...$this->headerProps($page, $record),
             'subNavigation' => $this->subNavigation->of($this->resource, $record, $page),
             'headerWidgets' => [],
             'footerWidgets' => [],
             'relationManagers' => [],
-            'downloadUrls' => new Map,
             'entryUrls' => new Map,
-            'fileUrls' => new Map,
         ];
     }
 

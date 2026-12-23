@@ -21,6 +21,7 @@ final readonly class PanelDefinition
      * @param  string  $path  Without slashes around it, and empty at the root.
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
+     * @param  string  $filesDisk  Where an upload waits for its save.
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
@@ -35,6 +36,7 @@ final readonly class PanelDefinition
         public int $loginRateLimit,
         public ?string $tenant,
         public array $resources,
+        public string $filesDisk,
         public ?string $locale,
         public ?Closure $localeUsing,
         public array $translations,

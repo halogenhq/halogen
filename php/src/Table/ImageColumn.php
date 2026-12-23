@@ -7,30 +7,19 @@ namespace Halogen\Table;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Files\ShowsImages;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\ImageColumn as Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-/** Shows the image at the URL that the column holds, or those of a list. It needs `alt()` or `decorative()`. */
+/** Shows the image at the URL that the column holds, or the file of a `disk()` whose path it holds. A list shows each. It needs `alt()` or `decorative()`. */
 final class ImageColumn extends Column
 {
-    private ?string $alt = null;
+    use ShowsImages;
 
-    private bool $isDecorative = false;
-
-    private bool $isCircular = false;
-
-    private ?int $height = null;
-
-    private ?string $defaultUrl = null;
-
-    private bool $isStacked = false;
-
-    private ?int $limit = null;
-
-    /** @param ModelColumn<Model, string|array<mixed>|Collection<array-key, mixed>> $column */
+    /** @param ModelColumn<Model, string|array<array-key, mixed>|Collection<covariant array-key, covariant mixed>> $column */
     public static function make(ModelColumn $column): self
     {
         return new self($column);
@@ -42,29 +31,6 @@ final class ImageColumn extends Column
         return new self($column);
     }
 
-    /** What each image shows, for a reader who doesn't see it. */
-    public function alt(string $alt): self
-    {
-        $this->alt = $alt;
-
-        return $this;
-    }
-
-    /** Leaves the images without a text, where the row says what they show. */
-    public function decorative(): self
-    {
-        $this->isDecorative = true;
-
-        return $this;
-    }
-
-    public function circular(): self
-    {
-        $this->isCircular = true;
-
-        return $this;
-    }
-
     public function imageHeight(int $pixels): self
     {
         $this->height = $pixels;
@@ -72,62 +38,27 @@ final class ImageColumn extends Column
         return $this;
     }
 
-    /** The image of a record without one. */
-    public function defaultUrl(string $url): self
+    public function imageSize(int $pixels): self
     {
-        $this->defaultUrl = $url;
-
-        return $this;
-    }
-
-    /** Overlaps the images of a list. */
-    public function stacked(): self
-    {
-        $this->isStacked = true;
-
-        return $this;
-    }
-
-    /** Shows the first images of a list, and how many more there are. */
-    public function limit(int $images): self
-    {
-        $this->limit = $images;
-
-        return $this;
+        return $this->imageHeight($pixels)->imageWidth($pixels);
     }
 
     public function accepts(): array
     {
-        return $this->isList() && $this->column instanceof ModelColumn ? [ValueKind::Json] : [ValueKind::Text, ValueKind::Json];
+        return $this->showsList() && $this->column instanceof ModelColumn ? [ValueKind::Json] : [ValueKind::Text, ValueKind::Json];
     }
 
     public function problems(): array
     {
         return array_keys(array_filter([
-            'has images without a text: call alt(), or decorative() where the row says what they show.' => $this->alt === null && ! $this->isDecorative,
-            'has images with a text that are decorative() too. Keep one.' => $this->alt !== null && $this->isDecorative,
-            'has an imageHeight() of no pixels.' => $this->height !== null && $this->height < 1,
-            'has a limit() of no images.' => $this->limit !== null && $this->limit < 1,
-            ...array_fill_keys(parent::problems(), true),
+            ...array_fill_keys([...parent::problems(), ...$this->imageProblems()], true),
+            // The policy of the list's record says nothing of who sees the related one's files.
+            'shows a related record\'s private files, which its own policy decides on. Show them in a list of their own.' => $this->column instanceof RelatedColumn && $this->storage?->isPublic() === false,
         ]));
     }
 
     public function toSchema(CardRole|Absent $card): Schema
     {
-        return new Schema(
-            $this->base($card),
-            alt: $this->alt ?? Absent::Property,
-            circular: $this->isCircular ?: Absent::Property,
-            decorative: $this->isDecorative ?: Absent::Property,
-            defaultUrl: $this->defaultUrl ?? Absent::Property,
-            limit: $this->limit ?? Absent::Property,
-            size: $this->height ?? Absent::Property,
-            stacked: $this->isStacked ?: Absent::Property,
-        );
-    }
-
-    private function isList(): bool
-    {
-        return $this->isStacked || $this->limit !== null;
+        return new Schema($this->base($card), ...$this->imageProperties());
     }
 }

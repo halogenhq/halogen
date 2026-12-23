@@ -12,13 +12,15 @@ filament: CreateRecord
 
 ## Introduction
 
-When someone adds a customer from the list, Halogen opens the resource's form. The :rust[`create`]:go[`Create`] ability on the [policy](../users/policies.md) decides who may add a customer. Halogen checks it again when the user submits the form.
+When someone adds a customer from the list, Halogen opens the resource's form. The :rust[`create`]:go[`Create`]:php[`create`] ability on the [policy](../users/policies.md) decides who may add a customer. Halogen checks it again when the user submits the form.
 
-Use the :rust[`form`]:go[`Form`] method to choose the fields. For example, a team taking calls may only need a name, an email address and a country:
+Use the :rust[`form`]:go[`Form`]:php[`form`] method to choose the fields. For example, a team taking calls may only need a name, an email address and a country:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/creating-records/form]{meta='title="src/admin/resources/customers.rs" preview="A Create customer page with Name, Email and Country fields, an All customers link and a single Create button beside Cancel."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/create-page/admin/customers.go#resources/creating-records/form]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Creating/CustomerResource.php#resources/creating-records/form]{meta='title="app/Admin/CustomerResource.php"'}
 
 If the email address is already in use, the form shows an error beside it. You may set [defaults](../forms/fields.md) for fields or [fill them from a link](labels-and-urls.md#prefill).
 
@@ -26,21 +28,27 @@ If the email address is already in use, the form shows an error beside it. You m
 
 By default, the form is up to [48 rem wide](../forms/layout.md#limiting-the-width-of-the-form) and the buttons stay at the bottom of the window. The bar also tells your team whether they have unsaved changes.
 
-For a short form like the one above, you may limit its width using :rust[`max_width`]:go[`MaxWidth`]. Use :rust[`without_sticky_form_actions`]:go[`WithoutStickyFormActions`] on the resource to put the buttons at the end of the form. Both settings also apply when [editing a record](editing-records.md).
+For a short form like the one above, you may limit its width using :rust[`max_width`]:go[`MaxWidth`]:php[`maxWidth`]. :rust[Use `without_sticky_form_actions` on the resource to put the buttons at the end of the form. Both settings also apply]:go[Use `WithoutStickyFormActions` on the resource to put the buttons at the end of the form. Both settings also apply]:php[The width also applies] when [editing a record](editing-records.md).
 
 ### Adding a link above the form
 
-The Create page has no header actions by default. In the example above, :rust[`create_header_actions`]:go[`CreateHeaderActions`] adds **All customers** so the user can check the list before entering another customer.
+The Create page has no header actions by default. In the example above, :rust[`create_header_actions`]:go[`CreateHeaderActions`]:php[`createHeaderActions`] adds **All customers** so the user can check the list before entering another customer.
 
-The customer doesn't exist yet, so the link needs to work without a record. Use :rust[`ResourceUrlAction::new`]:go[`NewResourceURLAction`] with :rust[`url_with`]:go[`URLFunc`] to build it.:rust[ Pass it to `add_resource_url`.]
+The customer doesn't exist yet, so the link needs to work without a record. Use :rust[`ResourceUrlAction::new`]:go[`NewResourceURLAction`]:php[`UrlAction::make`] with :rust[`url_with`]:go[`URLFunc`]:php[`url`] to build it.:rust[ Pass it to `add_resource_url`.]
 
 You may also offer an [action](../actions/index.md) that runs on the resource.
 
 ## Creating several records in a row
 
-By default, **Create & create another** saves the record and clears the form for the next one. It keeps the user on Create even if you choose a different destination after saving.
+By default, **Create & create another** saves the record and clears the form for the next one.:rust[ It keeps the user on Create even if you choose a different destination after saving.]:go[ It keeps the user on Create even if you choose a different destination after saving.]
 
-If your team usually adds one record at a time, use :rust[`without_create_another`]:go[`WithoutCreateAnother`] on the table. The same setting works in a [simple resource](listing-records.md#simple-resources):
+:::rust
+If your team usually adds one record at a time, use `without_create_another` on the table. The same setting works in a [simple resource](listing-records.md#simple-resources):
+:::
+
+:::go
+If your team usually adds one record at a time, use `WithoutCreateAnother` on the table. The same setting works in a [simple resource](listing-records.md#simple-resources):
+:::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/pages.rs#resources/pages/simple-resources-3]{meta='title="src/admin/resources/categories.rs"'}
 
@@ -82,14 +90,14 @@ If you need to change the values before the insert, use a [lifecycle hook](lifec
 
 These methods control the Create page and what happens when the form succeeds.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Permission | `create` | `Create` | Decide who may add a record. |
-| Fields | `form` | `Form` | Define the shared Create and Edit form. |
-| Width | `max_width` | `MaxWidth` | Set the width of the form. |
-| Buttons | `without_sticky_form_actions` | `WithoutStickyFormActions` | Keep the buttons at the end of the form. |
-| Header | `create_header_actions` | `CreateHeaderActions` | Offer actions above the form. |
-| Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | Build a link without a record. |
-| Repeat entry | `without_create_another` | `WithoutCreateAnother` | Remove the second Create button. |
-| Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | Choose a page for this resource or the whole panel. |
-| Confirmation | `created_notification` | `CreatedNotificationFunc` | Change or omit the success notification. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Permission | `create` | `Create` | `create` | Decide who may add a record. |
+| Fields | `form` | `Form` | `form` | Define the shared Create and Edit form. |
+| Width | `max_width` | `MaxWidth` | `maxWidth` | Set the width of the form. |
+| Buttons | `without_sticky_form_actions` | `WithoutStickyFormActions` | | Keep the buttons at the end of the form. |
+| Header | `create_header_actions` | `CreateHeaderActions` | `createHeaderActions` | Offer actions above the form. |
+| Link | `add_resource_url`, `ResourceUrlAction::new`, `url_with` | `NewResourceURLAction`, `URLFunc` | `UrlAction::make`, `url` | Build a link without a record. |
+| Repeat entry | `without_create_another` | `WithoutCreateAnother` | | Remove the second Create button. |
+| Destination | `create_page_redirect`, `resource_create_page_redirect` | `CreatePageRedirectFunc`, `ResourceCreatePageRedirect` | | Choose a page for this resource or the whole panel. |
+| Confirmation | `created_notification` | `CreatedNotificationFunc` | | Change or omit the success notification. |

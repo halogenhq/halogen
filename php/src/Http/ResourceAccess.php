@@ -9,6 +9,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\FormAction;
 use Halogen\Action\Item;
 use Halogen\Action\UrlAction;
+use Halogen\Entries\Entry;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
 use Halogen\Resource;
@@ -52,11 +53,11 @@ final readonly class ResourceAccess
     }
 
     /**
-     * Whether the user sees a field or a column. Without a record, one that its policy decides for each record stays out.
+     * Whether the user sees a field, a column or an entry. Without a record, one that its policy decides for each record stays out.
      *
      * @param  Resource<*>  $resource
      */
-    public function shows(Resource $resource, Field|Column $item, ?Model $record): bool
+    public function shows(Resource $resource, Field|Column|Entry $item, ?Model $record): bool
     {
         return array_all(self::abilities($item), fn (string $ability): bool => $this->lets($resource, $ability, $record));
     }
@@ -117,7 +118,7 @@ final readonly class ResourceAccess
     }
 
     /** @return list<string> */
-    private static function abilities(Field|Column $item): array
+    private static function abilities(Field|Column|Entry $item): array
     {
         return $item instanceof Field ? $item->abilitiesToSee() : array_filter([$item->ability]);
     }
