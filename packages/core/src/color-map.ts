@@ -2,26 +2,25 @@ import type { Color } from './contract.gen';
 
 // The roles a schema `Color` plays. Each reads the `--tone` variables, which `.color-{name}` in `css/tokens.css` binds
 // to a built-in colour's tokens and the panel's nonced style binds to a registered colour's under
-// `.custom-color-{name}`, so one table draws every colour and a colour means the same everywhere. Coloured text always
-// takes `--tone-text`, which holds 4.5:1 on every surface and on the subtle tint, since the solid is tuned to 3:1 for
-// fills and boundaries.
+// `.custom-color-{name}`, so one table draws every colour and a colour means the same everywhere. The tints are those
+// of the registry's destructive variants, and coloured text always takes `--tone-text`, which holds 4.5:1 on them.
 const ROLES = {
-    // Text and icons in the colour, on a surface or on its subtle tint.
+    // Text and icons in the colour, on a surface or on its tint.
     text: 'text-(--tone-text)',
-    // An icon or a mark drawn in the solid, such as a switch's thumb icon.
+    // A mark drawn in the solid, such as a switch's thumb icon.
     solidText: 'text-(--tone)',
-    // The subtle tint with the colour's text on it: a badge, a chip, a tag or a count.
-    subtle: 'bg-(--tone-subtle) text-(--tone-text)',
-    // The subtle tint alone, behind content that keeps its own colours, such as a table's row.
-    tint: 'bg-(--tone-subtle)',
+    // The tint with the colour's text on it, as a badge.
+    subtle: 'bg-(--tone)/10 text-(--tone-text) dark:bg-(--tone)/20',
+    // The tint alone, behind content that keeps its own colours, such as a table's row.
+    tint: 'bg-(--tone)/10',
     // A tinted surface with its boundary and text: a banner, a callout or a toast.
-    surface: 'border-(--tone)/30 bg-(--tone-subtle) text-(--tone-text)',
-    // A filled control, painted to its edge: the solid as its fill and its border, the text on it, and its hover.
-    solid: 'border-(--tone) bg-(--tone) text-(--tone-foreground) hover:border-(--tone-hover) hover:bg-(--tone-hover)',
+    surface: 'border-(--tone)/30 bg-(--tone)/10 text-(--tone-text)',
+    // A filled control, as the registry's default button.
+    solid: 'bg-(--tone) text-(--tone-foreground) hover:bg-(--tone)/80',
     // An outlined control, whose boundary and hover beat the registry's own dark ones.
     outline:
-        'border-(--tone) text-(--tone-text) hover:bg-(--tone-subtle) dark:border-(--tone) dark:hover:bg-(--tone-subtle)',
-    pressed: 'data-pressed:border-(--tone) data-pressed:bg-(--tone) data-pressed:text-(--tone-foreground)',
+        'border-(--tone)/50 text-(--tone-text) hover:bg-(--tone)/10 hover:text-(--tone-text) dark:border-(--tone)/50 dark:hover:bg-(--tone)/20',
+    pressed: 'data-pressed:bg-(--tone) data-pressed:text-(--tone-foreground)',
     // A switch's track while it is on, and while it is off.
     checked: 'data-checked:bg-(--tone)',
     // Dark too, where the registry gives an unchecked track a fill of its own.
@@ -32,21 +31,23 @@ type ColorRole = keyof typeof ROLES | 'chart';
 
 type BuiltinColor = Exclude<Color, `custom:${string}`>;
 
-// A gray surface keeps the hairline and an unchecked gray track the input's boundary, and the warning's lighter amber
-// takes a stronger border on its surface.
+// Gray is the registry's own neutral, and an unchecked gray track the input's boundary.
 const OVERRIDES: Partial<Record<BuiltinColor, Partial<typeof ROLES>>> = {
-    gray: { surface: 'border-border bg-(--tone-subtle) text-(--tone-text)', unchecked: 'data-unchecked:bg-input' },
-    warning: { surface: 'border-(--tone)/40 bg-(--tone-subtle) text-(--tone-text)' },
+    gray: {
+        subtle: 'bg-secondary text-secondary-foreground',
+        tint: 'bg-muted',
+        surface: 'border-border bg-muted text-foreground',
+        unchecked: 'data-unchecked:bg-input',
+    },
 };
 
-// The CSS colour of a chart's mark, at 3:1 or more on a card. The warning solid is a fill beside its label only, so a
-// warning mark takes the palette's amber.
+// The CSS colour of a chart's mark, at 3:1 or more on a card. A chart's primary is its first series' tone.
 const CHART: Record<BuiltinColor, string> = {
     primary: 'var(--chart-1)',
     gray: 'var(--gray)',
     success: 'var(--success)',
-    warning: 'var(--chart-3)',
-    danger: 'var(--danger)',
+    warning: 'var(--warning)',
+    danger: 'var(--destructive)',
     info: 'var(--info)',
 };
 

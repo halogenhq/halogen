@@ -1,4 +1,4 @@
-import { oklch, parse, rgb, wcagContrast, wcagLuminance } from 'culori';
+import { oklch, parse, rgb, wcagContrast, type Rgb } from 'culori';
 import { describe, expect, it } from 'vitest';
 import contrastRules from '../css/contrast.json';
 import { declarations, stylesheet } from '../test/stylesheet';
@@ -11,7 +11,6 @@ const densities = {
     comfortable: declarations(css, "[data-halogen-density='comfortable']"),
     compact: declarations(css, "[data-halogen-density='compact']"),
 };
-const coarse = declarations(css, ':root, [data-halogen-density]', '@media (pointer: coarse)');
 
 function resolve(theme: Map<string, string>, token: string): string {
     const value = theme.get(`--${token}`);
@@ -21,19 +20,25 @@ function resolve(theme: Map<string, string>, token: string): string {
 }
 
 function contrast(theme: Map<string, string>, foreground: string, background: string): number {
-    const [a, b] = [foreground, background].map((token) => {
-        const color = parse(resolve(theme, token));
-        if (!color) throw new Error(`--${token} isn't a CSS color`);
-        return color;
-    });
-    return wcagContrast(a, b);
+    return translucentContrast(theme, foreground, 1, background);
+}
+
+const color = (theme: Map<string, string>, token: string) => {
+    const color = rgb(parse(resolve(theme, token)));
+    if (!color) throw new Error(`--${token} isn't a CSS color`);
+    return color;
+};
+
+function over(top: Rgb, alpha: number, below: Rgb): Rgb {
+    const opacity = (top.alpha ?? 1) * alpha;
+    const mix = (channel: 'r' | 'g' | 'b') => top[channel] * opacity + below[channel] * (1 - opacity);
+    return { mode: 'rgb', r: mix('r'), g: mix('g'), b: mix('b') };
 }
 
 // Blended in sRGB, as the browser composites it.
 function translucentContrast(theme: Map<string, string>, foreground: string, alpha: number, background: string) {
-    const [top, below] = [foreground, background].map((token) => rgb(resolve(theme, token))!);
-    const mix = (channel: 'r' | 'g' | 'b') => top[channel] * alpha + below[channel] * (1 - alpha);
-    return wcagContrast({ mode: 'rgb', r: mix('r'), g: mix('g'), b: mix('b') }, below);
+    const below = color(theme, background);
+    return wcagContrast(over(color(theme, foreground), alpha, below), below);
 }
 
 function rem(value: string): number {
@@ -75,6 +80,24 @@ describe.each(themes)('the %s %s theme', (mode, _, theme) => {
     );
 });
 
+describe('tints', () => {
+    it("hold a colour's text at 4.5:1 on its own tint, 10% in light mode and 20% in dark, as the registry draws them", () => {
+        for (const [theme, opacity] of [
+            [light, 0.1],
+            [dark, 0.2],
+        ] as const) {
+            for (const token of ['destructive', 'success', 'warning', 'info']) {
+                for (const surface of ['background', 'card', 'popover']) {
+                    const tint = over(color(theme, token), opacity, color(theme, surface));
+                    expect(wcagContrast(color(theme, token), tint), `${token} on ${surface}`).toBeGreaterThanOrEqual(
+                        4.5,
+                    );
+                }
+            }
+        }
+    });
+});
+
 describe('charts', () => {
     it("draw their first series in the text's own tone, never the primary, which marks only what is current", () => {
         for (const theme of [light, dark]) {
@@ -87,46 +110,24 @@ describe('charts', () => {
 });
 
 describe('density', () => {
-    it('overrides sizes, gaps and paddings alone, the same tokens in both densities', () => {
-        const sizes = [
-            '--control-h',
-            '--control-h-sm',
-            '--control-h-lg',
-            '--row-h',
-            '--nav-item-h',
-            '--section-padding',
-            '--field-gap-y',
-        ];
-        expect([...densities.comfortable.keys()].sort()).toEqual([...sizes].sort());
-        expect([...densities.compact.keys()].sort()).toEqual([...sizes].sort());
+    it("is Tailwind's own spacing unit, its default when comfortable and smaller when compact", () => {
+        expect([...densities.comfortable]).toEqual([['--spacing', '0.25rem']]);
+        expect([...densities.compact.keys()]).toEqual(['--spacing']);
+        expect(rem(densities.compact.get('--spacing')!)).toBeLessThan(0.25);
     });
 
-    it('restates the defaults as comfortable and makes compact smaller', () => {
-        for (const [token, value] of densities.comfortable) {
-            expect(light.get(token)).toBe(value);
-            expect(rem(densities.compact.get(token)!)).toBeLessThan(rem(value));
-        }
+    it('keeps the smallest button at 21 px, whose hit area reaches 24, and the comfortable unit on a coarse pointer', () => {
+        expect(rem(densities.compact.get('--spacing')!) * 6 * 16).toBeGreaterThanOrEqual(21);
+        const coarse = declarations(css, "[data-halogen-density='compact']", '@media (pointer: coarse)');
+        expect(coarse.get('--spacing')).toBe('0.25rem');
     });
 
-    it("sizes the default, small and large controls as the registry's primitives in comfortable, smaller in compact", () => {
-        const heights = (theme: Map<string, string>) =>
-            ['--control-h', '--control-h-sm', '--control-h-lg'].map((token) => theme.get(token));
-        expect(heights(light)).toEqual(['2rem', '1.75rem', '2.25rem']);
-        expect(heights(densities.compact)).toEqual(['1.75rem', '1.5rem', '2rem']);
-    });
-
-    it('keeps every control and hit area at least 24 px with a mouse in either density', () => {
-        for (const theme of [light, densities.compact]) {
-            for (const token of ['--control-h-sm', '--nav-item-h'])
-                expect(rem(theme.get(token)!)).toBeGreaterThanOrEqual(1.5);
-        }
-        expect(rem(light.get('--hit')!)).toBeGreaterThanOrEqual(1.5);
-    });
-
-    it('grows every control and hit area to 44 px on a coarse pointer, whatever the density', () => {
-        for (const token of ['--control-h', '--control-h-sm', '--control-h-lg', '--hit', '--nav-item-h', '--row-h']) {
-            expect(rem(coarse.get(token)!)).toBeGreaterThanOrEqual(2.75);
-        }
+    it('reaches a target of 24 px with a mouse and 44 px on a coarse pointer', async () => {
+        const built = await stylesheet(['hit-area']);
+        expect(declarations(built, '.hit-area::after').get('inset')).toBe('min(0px, calc((100% - 1.5rem) / 2))');
+        expect(declarations(built, '.hit-area::after', '@media (pointer: coarse)').get('inset')).toBe(
+            'min(0px, calc((100% - 2.75rem) / 2))',
+        );
     });
 });
 
@@ -146,37 +147,11 @@ describe('text entries', () => {
     });
 });
 
-describe('skeletons', () => {
-    it('hold their room unseen for 200 ms, and stand still under reduced motion', async () => {
-        const built = await stylesheet(['animate-pulse']);
-        const animation = declarations(built, '.animate-pulse').get('animation');
-        expect(animation).toContain('var(--skeleton-delay, 200ms) backwards');
-        expect(built).toContain('var(--skeleton-pulse, skeleton-pulse');
-        expect(built).toContain('@keyframes skeleton-appear');
-        expect(built).toContain('@keyframes skeleton-pulse');
+describe('reduced motion', () => {
+    it('stands every pulse and spin still', () => {
         const reduced = declarations(css, ':root', '@media (prefers-reduced-motion: reduce)');
-        expect(reduced.get('--skeleton-pulse')).toBe('none');
+        expect(reduced.get('--animate-pulse')).toBe('none');
         expect(reduced.get('--animate-spin')).toBe('none');
-    });
-});
-
-describe('dark surfaces', () => {
-    it('rise in lightness from the page to the inset, the card and the popover', () => {
-        const luminances = ['background', 'inset', 'card', 'popover'].map((token) =>
-            wcagLuminance(parse(resolve(dark, token))!),
-        );
-        expect(luminances).toEqual([...luminances].sort((a, b) => a - b));
-    });
-
-    it('step apart: a card from the page, a popover from a card, a hairline and a chip from what they sit on', () => {
-        expect(contrast(dark, 'card', 'background')).toBeGreaterThanOrEqual(1.1);
-        expect(contrast(dark, 'popover', 'card')).toBeGreaterThanOrEqual(1.05);
-        expect(contrast(dark, 'border', 'card')).toBeGreaterThanOrEqual(1.25);
-        // A field shows the card under it, so an uncoloured chip in it rises above the card.
-        expect(contrast(dark, 'secondary', 'card')).toBeGreaterThanOrEqual(1.1);
-        expect(wcagLuminance(parse(resolve(dark, 'secondary'))!)).toBeGreaterThan(
-            wcagLuminance(parse(resolve(dark, 'card'))!),
-        );
     });
 });
 
@@ -189,55 +164,17 @@ describe('the primary', () => {
     });
 });
 
-describe('the sidebar', () => {
-    it('is a step darker than the page, whose sheet lies on it, in both modes', () => {
-        const luminance = (theme: Map<string, string>, token: string) => wcagLuminance(parse(resolve(theme, token))!);
-        for (const theme of [light, dark]) {
-            expect(luminance(theme, 'sidebar')).toBeLessThan(luminance(theme, 'background'));
-            expect(contrast(theme, 'background', 'sidebar')).toBeGreaterThanOrEqual(1.05);
-        }
-    });
-});
-
-describe('layout', () => {
-    it('pads the page by 16 px on a phone, 24 px from `sm` and 32 px from `xl`', () => {
-        expect(light.get('--page-padding')).toBe('1rem');
-        expect(declarations(css, ':root', '@media (width >= 40rem)').get('--page-padding')).toBe('1.5rem');
-        expect(declarations(css, ':root', '@media (width >= 80rem)').get('--page-padding')).toBe('2rem');
-    });
-
-    it('keeps a column at least 14 rem wide, the aside at 320 px and the content at 1280 px', () => {
-        expect(light.get('--column-min')).toBe('14rem');
-        expect(light.get('--aside-width')).toBe('20rem');
-        expect(light.get('--form-width')).toBe('48rem');
-        expect(light.get('--content-width')).toBe('80rem');
-        expect(light.get('--topbar-height')).toBe('3.5rem');
-    });
-
-    it('caps short fields below the width of a full column', () => {
-        expect(light.get('--field-width-number')).toBe('8rem');
-        expect(light.get('--field-width-code')).toBe('8rem');
-        expect(light.get('--field-width-money')).toBe('13rem');
-        expect(light.get('--field-width-time')).toBe('7rem');
-        expect(light.get('--field-width-date-time')).toBe('20rem');
-        expect(light.get('--field-width-select')).toBe('20rem');
-    });
-
-    it('stacks the layers in order: raised, sticky, the shell, overlays, toasts', () => {
-        const layers = ['raised', 'sticky', 'shell', 'overlay', 'toast'].map((layer) =>
-            Number(light.get(`--layer-${layer}`)),
-        );
-        expect(layers).toEqual([...layers].sort((a, b) => a - b));
-    });
-});
-
 describe('tones', () => {
     it("bind each built-in colour's class to the colour's tokens", () => {
         for (const color of ['primary', 'gray', 'success', 'warning', 'danger', 'info']) {
-            const tones = ['', '-foreground', '-hover', '-subtle', '-text'].map((suffix) => [
-                `--tone${suffix}`,
-                `var(--${color}${suffix})`,
-            ]);
+            const token = color === 'danger' ? 'destructive' : color;
+            const text = color === 'primary' ? 'primary-text' : token;
+            const foreground = ['danger', 'gray'].includes(color) ? 'background' : `${color}-foreground`;
+            const tones = [
+                ['--tone', `var(--${token})`],
+                ['--tone-foreground', `var(--${foreground})`],
+                ['--tone-text', `var(--${text})`],
+            ];
             expect([...declarations(css, `.color-${color}`)], color).toEqual(tones);
         }
     });
@@ -265,17 +202,17 @@ describe('toasts', () => {
 
 describe('sticky layers', () => {
     it('scrolls a focused control clear of the top bar, the section links and the action bar (UX-006, UX-019)', () => {
-        expect(light.get('--sticky-offset')).toBe('var(--topbar-height)');
+        expect(light.get('--sticky-offset')).toBe('var(--header-height)');
         expect(light.get('scroll-padding-block')).toBe(
             'calc(var(--sticky-offset) + 0.5rem) calc(var(--sticky-offset-bottom) + 0.5rem)',
         );
         expect(declarations(css, ':root:has([data-section-links])').get('--sticky-offset')).toBe(
-            'calc(var(--topbar-height) + var(--section-links-height))',
+            'calc(var(--header-height) + 2.75rem)',
         );
         const withoutTopbar = ':root:has([data-halogen-layout][data-without-topbar])';
-        expect(declarations(css, withoutTopbar).get('--topbar-height')).toBe('0px');
+        expect(declarations(css, withoutTopbar).get('--header-height')).toBe('0px');
         expect(declarations(css, ':root:has([data-sticky-action-bar])').get('--sticky-offset-bottom')).toContain(
-            'var(--control-h)',
+            '4.25rem',
         );
     });
 
@@ -289,20 +226,13 @@ describe('sticky layers', () => {
         expect(stuck.get('border-top-color')).toBe('var(--border)');
         expect(stuck.get('background-color')).toBe('var(--background)');
         expect(stuck.get('inset-inline')).toBe(
-            'calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1) calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1)',
+            'calc(var(--sticky-action-bar-bleed-start, 100vw) * -1) calc(var(--sticky-action-bar-bleed-end, 100vw) * -1)',
         );
         const frame = declarations(built, '.sticky-action-bar-frame');
-        expect(frame.get('--sticky-action-bar-bleed-start')).toBe('100vw');
         expect(frame.get('overflow-x')).toBe('clip');
         const besideColumn = "[data-halogen-sub-navigation='start'] [data-sticky-action-bar]";
         expect(
             declarations(built, besideColumn, '@media (width >= 64rem)').get('--sticky-action-bar-bleed-start'),
-        ).toBe('var(--region-gap)');
-    });
-
-    it("keeps a banner's actions on its text's row while the row holds them, whatever its container (UX-084)", async () => {
-        const built = await stylesheet(['status-banner']);
-        expect(declarations(built, '.status-banner').get('flex-wrap')).toBe('wrap');
-        expect(built).not.toContain('@container');
+        ).toBe('1rem');
     });
 });

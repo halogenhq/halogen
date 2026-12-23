@@ -22,9 +22,9 @@ const SHORT_CODE = 8;
 export function fieldWidth(
     input: Pick<TextInput, 'currency' | 'mask' | 'type' | 'maxLength' | 'prefix' | 'suffix'>,
 ): string | undefined {
-    if (input.currency || (input.mask && 'money' in input.mask)) return 'max-w-field-money';
-    if (input.type === 'number') return 'max-w-field-number';
+    if (input.currency || (input.mask && 'money' in input.mask)) return 'max-w-52';
+    if (input.type === 'number') return 'max-w-32';
     const short = input.maxLength != null && input.maxLength <= SHORT_CODE;
     const plain = !input.type && !input.mask && !input.prefix && !input.suffix;
-    return short && plain ? 'max-w-field-code' : undefined;
+    return short && plain ? 'max-w-32' : undefined;
 }

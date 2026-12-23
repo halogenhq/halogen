@@ -8,32 +8,30 @@
  */
 
 @utility sticky-action-bar {
-    @apply sticky bottom-0 z-sticky flex flex-wrap items-center justify-end gap-2;
+    @apply sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2;
     padding-block: --spacing(3) calc(--spacing(3) + env(safe-area-inset-bottom));
 
     &[data-stuck]::before {
         @apply absolute inset-y-0 -z-1 border-t border-t-border bg-background;
         content: '';
-        inset-inline: calc(var(--sticky-action-bar-bleed-start, var(--page-padding)) * -1)
-            calc(var(--sticky-action-bar-bleed-end, var(--page-padding)) * -1);
+        inset-inline: calc(var(--sticky-action-bar-bleed-start, 100vw) * -1)
+            calc(var(--sticky-action-bar-bleed-end, 100vw) * -1);
     }
 }
 
 /* The column that a page lies in, which cuts the bar at its sides however narrow the page is. */
 @utility sticky-action-bar-frame {
-    --sticky-action-bar-bleed-start: 100vw;
-    --sticky-action-bar-bleed-end: 100vw;
     @apply overflow-x-clip;
 }
 
 /* From `lg`, where a sub-navigation is a column beside the page, the bar stops at the gap on the column's side. */
 @media (width >= --theme(--breakpoint-lg)) {
     [data-halogen-sub-navigation='start'] [data-sticky-action-bar] {
-        --sticky-action-bar-bleed-start: var(--region-gap);
+        --sticky-action-bar-bleed-start: 1rem;
     }
 
     [data-halogen-sub-navigation='end'] [data-sticky-action-bar] {
-        --sticky-action-bar-bleed-end: var(--region-gap);
+        --sticky-action-bar-bleed-end: 1rem;
     }
 }
 
@@ -42,6 +40,6 @@
 }
 
 :root:has([data-sticky-action-bar]) {
-    --sticky-offset-bottom: calc(var(--control-h) + --spacing(6) + env(safe-area-inset-bottom));
+    --sticky-offset-bottom: calc(4.25rem + env(safe-area-inset-bottom));
     --toast-offset-bottom: calc(var(--sticky-offset-bottom) + --spacing(4));
 }

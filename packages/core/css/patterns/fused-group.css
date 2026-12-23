@@ -8,7 +8,7 @@
  *
  * The rules name the controls a field draws, `input`, `input-group` and `select-trigger`, and outrank the registry's
  * focus and invalid rings, which a control would otherwise draw over its neighbour. Each control fills its field's
- * share of the group, whatever width its kind takes alone (`max-w-field-*`).
+ * share of the group, whatever width its kind takes alone.
  */
 
 @utility fused-group {

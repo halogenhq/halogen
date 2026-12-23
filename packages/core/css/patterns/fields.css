@@ -6,11 +6,11 @@
  * through; the rich editor's placeholder in its empty first paragraph, as Tiptap's placeholder extension marks it, the
  * marker of a collapsible section's toggle, and what the editor draws beyond its content; a field's label beside its
  * control; a segmented time input inside an input group; and the controls of a table repeater's cells, which fill the
- * cell that their column sizes, whatever width their kind takes elsewhere (`max-w-field-*`).
+ * cell that their column sizes, whatever width their kind takes elsewhere.
  */
 
 @utility grid-cols-key-value {
-    grid-template-columns: 1fr 1fr var(--control-h);
+    grid-template-columns: 1fr 1fr --spacing(8);
 }
 
 @utility grid-cols-key-value-sortable {
@@ -25,7 +25,7 @@
     background-image: linear-gradient(
         to top right,
         transparent calc(50% - 1px),
-        var(--danger) 50%,
+        var(--destructive) 50%,
         transparent calc(50% + 1px)
     );
 }
@@ -54,17 +54,6 @@
     }
 }
 
-/*
- * The pressed fill marks the selected segment. Forced colours drop the fill and every shadow, so there an outline
- * inside the border marks it, apart from the focus ring outside.
- */
-@utility selected-segment {
-    @media (forced-colors: active) {
-        outline: 2px solid;
-        outline-offset: -4px;
-    }
-}
-
 @utility fields-fill {
     & :is([data-slot='input'], [data-slot='input-group'], [data-slot='select']) {
         @apply max-w-none;
@@ -75,7 +64,7 @@
     }
     /* A toggle or a checkbox sits on the middle of the inputs beside it. */
     & [data-slot='field'][data-orientation='horizontal'] {
-        @apply min-h-control items-center;
+        @apply min-h-8 items-center;
     }
 }
 
@@ -143,10 +132,7 @@
     }
 
     & [data-type='details'] > button {
-        width: var(--hit);
-        height: var(--hit);
-        color: var(--muted-foreground);
-        @apply shrink-0 rounded disclosure-marker;
+        @apply size-6 shrink-0 rounded text-muted-foreground pointer-coarse:size-11 disclosure-marker;
     }
 
     & [data-type='details'].is-open > button {

@@ -1,49 +1,27 @@
 /*
- * Halogen's Tailwind theme: the tokens (D45, `tokens.css`) as Tailwind utilities, with the variants and animations that
- * the registry's primitives and the panel's components use, and the patterns' CSS (`patterns/`). `bg-primary`,
- * `text-muted-foreground`, `p-page`, `text-section-title` and `rounded-lg` read the panel's variables, whose values
- * `tokens.css` sets, so they follow its light and dark modes, its density, `Panel::colors` and `Panel::font`, in the
- * renderer's components and in a host's, which its theme (`make:halogen-theme`) compiles with the renderer's
- * stylesheet. A renderer's stylesheet imports this file after Tailwind, then `tokens.css`.
+ * Halogen's Tailwind theme, as shadcn's `init` writes it: the tokens (`tokens.css`) as Tailwind's utilities, with the
+ * variants and the animations that the registry's components use. A renderer's stylesheet, and a host's theme through
+ * it, imports this file after Tailwind, then `tokens.css`.
  */
 
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import './patterns/page-header.css';
-@import './patterns/section.css';
-@import './patterns/form-card.css';
-@import './patterns/toolbar.css';
-@import './patterns/filter-button.css';
-@import './patterns/selection-bar.css';
-@import './patterns/empty-state.css';
-@import './patterns/banner.css';
 @import './patterns/description-list.css';
 @import './patterns/rich-content.css';
 @import './patterns/sticky-action-bar.css';
-@import './patterns/status-badge.css';
 @import './patterns/responsive-dialog.css';
-@import './patterns/tile-grid.css';
 @import './patterns/record-row.css';
 @import './patterns/fused-group.css';
 @import './patterns/fields.css';
 @import './patterns/toast.css';
 @import './patterns/safe-area.css';
-@import './patterns/tab-row.css';
-@import './patterns/current-item.css';
-@import './patterns/progress-track.css';
-@import './patterns/auth-card.css';
-@import './patterns/command-menu.css';
 
 @custom-variant dark (&:is(.dark *));
 
-/* The class names that core's modules give, such as a page's width and a colour's tokens. */
+/* The class names that core's modules give, such as a page's width and a colour's tones. */
 @source '../src';
 
-/*
- * The window's breakpoints, always emitted as variables, so that a component that must switch with the window, such as
- * a popover that becomes a bottom sheet on a phone, reads the theme's own value through `matchMedia` and no script
- * holds a copy. Tailwind's `sm:` to `2xl:` variants read the same values.
- */
+/* Always emitted, since a component that switches with the window reads them through `matchMedia`. */
 @theme static {
     --breakpoint-sm: 40rem;
     --breakpoint-md: 48rem;
@@ -57,88 +35,35 @@
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
-    --ease-out: cubic-bezier(0.2, 0, 0, 1);
-    --ease-in: cubic-bezier(0.4, 0, 1, 1);
-
-    /*
-     * Type roles over Tailwind's scale, whose `text-sm` (14 / 20) is the body's, the registry's size: `text-count`
-     * 11 / 11 medium, the count on a trigger's corner, `text-small` 12 / 16, `text-label` 14 / 20 medium,
-     * `text-section-title` 16 / 24 semibold, `text-page-title` 28 / 34 semibold (20 / 28 on a phone, through the page
-     * header's pattern) and `text-stat` 30 / 36 semibold with tabular figures, which `tabular-nums` adds where a number
-     * is drawn.
-     */
-    --text-count: 0.6875rem;
-    --text-count--line-height: 1;
-    --text-count--font-weight: 500;
-    --text-small: 0.75rem;
-    --text-small--line-height: 1rem;
-    --text-label: 0.875rem;
-    --text-label--line-height: 1.25rem;
-    --text-label--font-weight: 500;
-    --text-section-title: 1rem;
-    --text-section-title--line-height: 1.5rem;
-    --text-section-title--font-weight: 600;
-    --text-page-title: 1.75rem;
-    --text-page-title--line-height: 2.125rem;
-    --text-page-title--font-weight: 600;
-    --text-page-title--letter-spacing: -0.025em;
-    --text-stat: 1.875rem;
-    --text-stat--line-height: 2.25rem;
-    --text-stat--font-weight: 600;
-    --text-stat--letter-spacing: -0.01em;
 }
 
 @theme inline {
     --font-heading: var(--font-sans);
     --color-background: var(--background);
     --color-foreground: var(--foreground);
-    --color-inset: var(--inset);
     --color-card: var(--card);
     --color-card-foreground: var(--card-foreground);
     --color-popover: var(--popover);
     --color-popover-foreground: var(--popover-foreground);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-border-strong: var(--border-strong);
-    --color-ring: var(--ring);
-    --color-overlay: var(--overlay);
-    --color-muted: var(--muted);
-    --color-muted-foreground: var(--muted-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary-text: var(--primary-text);
     --color-secondary: var(--secondary);
     --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
-    --color-primary: var(--primary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary-hover: var(--primary-hover);
-    --color-primary-subtle: var(--primary-subtle);
-    --color-primary-text: var(--primary-text);
     --color-success: var(--success);
     --color-success-foreground: var(--success-foreground);
-    --color-success-hover: var(--success-hover);
-    --color-success-subtle: var(--success-subtle);
-    --color-success-text: var(--success-text);
     --color-warning: var(--warning);
     --color-warning-foreground: var(--warning-foreground);
-    --color-warning-hover: var(--warning-hover);
-    --color-warning-subtle: var(--warning-subtle);
-    --color-warning-text: var(--warning-text);
     --color-info: var(--info);
     --color-info-foreground: var(--info-foreground);
-    --color-info-hover: var(--info-hover);
-    --color-info-subtle: var(--info-subtle);
-    --color-info-text: var(--info-text);
-    --color-danger: var(--danger);
-    --color-danger-foreground: var(--danger-foreground);
-    --color-danger-hover: var(--danger-hover);
-    --color-danger-subtle: var(--danger-subtle);
-    --color-danger-text: var(--danger-text);
-    --color-gray: var(--gray);
-    --color-gray-foreground: var(--gray-foreground);
-    --color-gray-hover: var(--gray-hover);
-    --color-gray-subtle: var(--gray-subtle);
-    --color-gray-text: var(--gray-text);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
@@ -146,29 +71,13 @@
     --color-chart-5: var(--chart-5);
     --color-sidebar: var(--sidebar);
     --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-muted: var(--sidebar-muted);
     --color-sidebar-primary: var(--sidebar-primary);
     --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
     --color-sidebar-accent: var(--sidebar-accent);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
-    --shadow-xs: var(--elevation-xs);
-    --shadow-sm: var(--elevation-sm);
-    --shadow-md: var(--elevation-md);
-    --shadow-lg: var(--elevation-lg);
-    /* `shadow-scrim` dims what a crop leaves out of an image, in the same tone on either theme. */
-    --shadow-scrim: 0 0 0 9999px rgb(0 0 0 / 0.5);
 
-    /*
-     * A skeleton holds its room and shows after 200 ms, so that a fast answer draws none, and then pulses.
-     * `--skeleton-delay` is for one that has waited already, and reduced motion takes `--skeleton-pulse` away.
-     */
-    --animate-pulse:
-        skeleton-appear 100ms linear var(--skeleton-delay, 200ms) backwards,
-        var(--skeleton-pulse, skeleton-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 300ms infinite);
-
-    /* shadcn's radius scale, derived from `--radius` as the registry's styles expect it. */
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -176,84 +85,4 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
-
-    /*
-     * Spacing and layout: `p-page`, `gap-region`, `gap-section`, `p-section`, `gap-y-field`, `gap-x-field`, `h-topbar`
-     * and `top-topbar`, `max-w-content`, `max-w-form`, `w-aside`, `min-w-column` and `max-w-field-*`, each reading its token.
-     */
-    --spacing-page: var(--page-padding);
-    --spacing-region: var(--region-gap);
-    --spacing-section: var(--section-padding);
-    --spacing-sections: var(--section-gap);
-    --spacing-field: var(--field-gap-y);
-    --spacing-field-x: var(--field-gap-x);
-    --spacing-topbar: var(--topbar-height);
-    --spacing-control: var(--control-h);
-    --spacing-control-sm: var(--control-h-sm);
-    --spacing-control-lg: var(--control-h-lg);
-    --spacing-hit: var(--hit);
-    --spacing-row: var(--row-h);
-    --spacing-nav-item: var(--nav-item-h);
-    --container-content: var(--content-width);
-    --container-aside: var(--aside-width);
-    --container-form: var(--form-width);
-    --container-column: var(--column-min);
-    --container-field-number: var(--field-width-number);
-    --container-field-money: var(--field-width-money);
-    --container-field-code: var(--field-width-code);
-    --container-field-time: var(--field-width-time);
-    --container-field-date-time: var(--field-width-date-time);
-    --container-field-select: var(--field-width-select);
-
-    /*
-     * Sizes of the dialogs' parts: `max-w-full-inset`, the container's width less 1rem on each side, and
-     * `max-h-cropper`, the image editor's frame, which leaves the dialog its buttons.
-     */
-    --container-full-inset: calc(100% - 2rem);
-    --spacing-cropper: 55dvh;
-
-    /* Layers: `z-raised`, `z-sticky`, `z-shell`, `z-overlay` and `z-toast`. */
-    --z-index-raised: var(--layer-raised);
-    --z-index-sticky: var(--layer-sticky);
-    --z-index-shell: var(--layer-shell);
-    --z-index-overlay: var(--layer-overlay);
-    --z-index-toast: var(--layer-toast);
-}
-
-@keyframes skeleton-appear {
-    from {
-        opacity: 0;
-    }
-}
-
-@keyframes skeleton-pulse {
-    50% {
-        opacity: 0.5;
-    }
-}
-
-/* The corners and the gap that a part takes from its parent, such as an input's affix inside the input's box. */
-@utility rounded-s-inherit {
-    border-start-start-radius: inherit;
-    border-end-start-radius: inherit;
-}
-
-@utility rounded-e-inherit {
-    border-start-end-radius: inherit;
-    border-end-end-radius: inherit;
-}
-
-@utility gap-inherit {
-    gap: inherit;
-}
-
-/* A link that stands alone. The primary can be as dark as the text, so the line tells the two apart (WCAG 1.4.1). */
-@utility link-underline {
-    text-decoration: underline;
-    text-decoration-color: var(--border-strong);
-    text-underline-offset: 4px;
-
-    @variant hover {
-        text-decoration-color: currentcolor;
-    }
 }
