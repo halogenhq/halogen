@@ -1,0 +1,3 @@
+kind: Security
+body: "When several panels keep their OAuth connections in the same tables, each one lists, disconnects and refreshes only its own. They shared them."
+time: 2026-12-23T05:50:12.000000+07:00
