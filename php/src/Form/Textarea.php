@@ -23,7 +23,7 @@ final class Textarea extends Field
 
     private bool $allowsGrammarly = true;
 
-    /** @param Column<Model|Input, string> $column */
+    /** @param Column<Model|Input, string|array<string, string>> $column A list of texts by language is for translatable() alone. */
     public static function make(Column $column): self
     {
         return new self($column);

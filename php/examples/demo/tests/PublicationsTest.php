@@ -73,7 +73,6 @@ it('shows a title nothing of another', function (string $resource, string $model
 ]);
 
 it('lets browsers keep no copy of a logged-in user\'s pages', function () {
-    expect(get('/admin/login')->headers->get('Cache-Control'))->toContain('no-cache');
     actingAs(persona(Role::Contributor));
     expect(get('/write/forge/drafts')->headers->get('Cache-Control'))->toContain('no-store');
 });

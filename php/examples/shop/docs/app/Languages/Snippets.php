@@ -119,7 +119,7 @@ final class Snippets
         return Panel::make('admin')
             ->renderer(React::class)
             ->accessFor('view-panel')
-            ->formattingLocaleUsing(fn (Request $request): ?string => str_replace('_', '-', $request->getLanguages()[0] ?? ''));
+            ->formattingLocaleUsing(fn (Request $request): string => str_replace('_', '-', $request->getLanguages()[0] ?? ''));
         // #endregion panels/languages/browser-format
     }
 

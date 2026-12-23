@@ -90,7 +90,7 @@ it("carries the panel and the tenant to the host's own queued jobs", function ()
     expect(CurrentPanel::id())->toBeNull()->and(app(CurrentTenant::class)->get())->toBeNull();
     app()->forgetScopedInstances();
     Artisan::call('queue:work', ['--once' => true]);
-    expect(app('seen'))->toBe(['newsroom', false, 'The Forge', ['Spring']]);
+    expect(app()->make('seen'))->toBe(['newsroom', false, 'The Forge', ['Spring']]);
 });
 
 it('runs code for a tenant, and forgets it', function () {

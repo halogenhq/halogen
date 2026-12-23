@@ -78,7 +78,7 @@ final class TextInput extends Field
     /** @var list<string> */
     private array $datalist = [];
 
-    /** @param Column<Model|Input, string|int|float> $column */
+    /** @param Column<Model|Input, string|int|float|array<string, string>> $column A list of texts by language is for translatable() alone. */
     public static function make(Column $column): self
     {
         return new self($column);

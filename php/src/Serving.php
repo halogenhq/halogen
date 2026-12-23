@@ -21,6 +21,7 @@ final class Serving
     /** @var list<string> */
     public array $authMiddleware = [];
 
+    /** @var string|(Closure(mixed): ?string)|null */
     public string|Closure|null $homeUrl = null;
 
     /** @var array<int, array{string, string|null}> The title and the body of each status. */

@@ -33,6 +33,7 @@ final readonly class TranslationProblems
     public function problems(array $resources): array
     {
         $settings = $this->panel->languages;
+        /** @var TranslationDriver|null $driver */
         $driver = $settings->driver === null || ! is_a($settings->driver, TranslationDriver::class, true) ? null : $this->container->make($settings->driver);
         $problems = $settings->driver !== null && $driver === null ? ["translationDriver(): {$settings->driver} doesn't implement ".TranslationDriver::class.'.'] : [];
         foreach ($resources as $resource) {

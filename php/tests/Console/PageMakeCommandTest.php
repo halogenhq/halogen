@@ -136,11 +136,11 @@ it('writes the pages that open a tenant and edit it, which nobody opens before t
         ->expectsOutputToContain('Define the ability [create-publication]')
         ->assertSuccessful();
     ScratchTestCase::command('make:halogen-page', ['name' => 'EditStore', '--tenant-profile' => true, '--model' => Publication::class])->expectsOutputToContain('Call tenantProfile(EditStorePage::class)')->assertSuccessful();
-    /** @var class-string<FormPage<*>> $opens */
     $opens = ScratchTestCase::written('App\Admin\Pages\RegisterStorePage', FormPage::class);
-    /** @var class-string<FormPage<*>> $edits */
     $edits = ScratchTestCase::written('App\Admin\Pages\EditStorePage', FormPage::class);
-    expect([app($opens)->slug(), app($opens)->ability(), app($edits)->slug(), app($edits)->ability()])->toBe(['new', 'create-publication', 'publication', 'update-publication']);
+    /** @var list<FormPage<*>> $pages */
+    $pages = [app($opens), app($edits)];
+    expect(array_merge(...array_map(fn (FormPage $page): array => [$page->slug(), $page->ability()], $pages)))->toBe(['new', 'create-publication', 'publication', 'update-publication']);
 
     Gate::define('open-admin', fn (): bool => true);
     Gate::define('create-publication', fn (): bool => true);

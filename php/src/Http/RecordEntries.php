@@ -137,7 +137,7 @@ final readonly class RecordEntries
 
     /**
      * @param  list<Entry>  $entries  Those that the user sees.
-     * @param  array<mixed>  $held  The values of the columns that they name.
+     * @param  array<string, mixed>  $held  The values of the columns that they name.
      * @param  Closure(): (Model|Input)  $of  What a closure reads.
      * @param  \Halogen\Resource<Model>|null  $resource
      * @param  Model|null  $record  The record whose policy says who gets the URL of a file that isn't public.

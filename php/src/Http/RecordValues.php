@@ -176,7 +176,10 @@ final readonly class RecordValues
      */
     public function viewed(Resource $resource, Model $record, EntryStates $states): ResourceRecord
     {
-        return $this->record($resource, $record, [...$this->attributes($record, array_filter([(string) $resource->resolveRecordTitle()?->name()])), ...array_diff_key($states->values->entries, ['$locales' => true])], locales: array_filter((array) ($states->values->entries['$locales'] ?? []), is_string(...)));
+        /** @var array<string, string> $locales */
+        $locales = $states->values->entries['$locales'] ?? [];
+
+        return $this->record($resource, $record, [...$this->attributes($record, array_filter([(string) $resource->resolveRecordTitle()?->name()])), ...array_diff_key($states->values->entries, ['$locales' => true])], locales: $locales);
     }
 
     /** @param \Halogen\Resource<Model> $resource */

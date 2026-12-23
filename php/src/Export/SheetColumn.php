@@ -63,7 +63,7 @@ final readonly class SheetColumn
             return [$this];
         }
 
-        return array_values(array_map(fn (string $locale): self => new self($this->shown, $this->own, $this->isSelected, $locale, $translations->names[$locale]), $translations->locales())) ?: [$this];
+        return array_map(fn (string $locale): self => new self($this->shown, $this->own, $this->isSelected, $locale, $translations->names[$locale]), $translations->locales()) ?: [$this];
     }
 
     public function isProtected(): bool

@@ -70,7 +70,7 @@ final class PanelResources
         }
     }
 
-    /** @return array<class-string, \Halogen\Resource<Model>> The resources, then the pages. */
+    /** @return array<string, \Halogen\Resource<Model>> The resources, then the pages. */
     public static function build(PanelDefinition $panel, Container $container): array
     {
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */

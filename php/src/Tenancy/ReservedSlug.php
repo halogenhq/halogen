@@ -7,6 +7,7 @@ namespace Halogen\Tenancy;
 use Closure;
 use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
+use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
@@ -36,6 +37,7 @@ final readonly class ReservedSlug implements ValidationRule
             // The panel's own pages are elsewhere.
             return false;
         }
+        /** @var PanelPage|null $registration */
         $registration = $panel->tenancy->registration === null ? null : app()->make($panel->tenancy->registration);
 
         return in_array(Str::lower($slug), [...PanelResources::RESERVED, 'new', 'manifest.webmanifest', ...($registration === null ? [] : [$registration->slug()])], true);

@@ -28,6 +28,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\PendingCommand;
 use Tests\ServesPanel;
 
 use function Pest\Laravel\actingAs;
@@ -61,7 +62,7 @@ function serveStores(Panel $panel): Tenancy\User
     return $admin;
 }
 
-it('serves the panels with stores', function (Closure $panel, string $home) {
+it('serves the panels with stores', /** @param Closure(): Panel $panel */ function (Closure $panel, string $home) {
     serveStores($panel());
 
     get($home)->assertOk();
@@ -118,14 +119,16 @@ it('counts the coupons of each store in a command', function () {
     }
     app(Kernel::class)->registerCommand(app(Tenancy\CouponCounts::class));
 
-    artisan('coupons:count')->expectsOutput('Home: 1')->expectsOutput('Audio: 2')->assertSuccessful();
+    $counted = artisan('coupons:count');
+    assert($counted instanceof PendingCommand);
+    $counted->expectsOutput('Home: 1')->expectsOutput('Audio: 2')->assertSuccessful();
 });
 
 it('labels the open store', function () {
     expect((new Tenancy\Labelled\Store)->currentTenantLabel())->toBe('Current store');
 });
 
-it('serves the panels of the page about panels', function (Closure $panel) {
+it('serves the panels of the page about panels', /** @param Closure(): Panel $panel */ function (Closure $panel) {
     Gate::define('change-settings', fn (): bool => true);
     ServesPanel::serve($panel());
     actingAs(member(Role::Admin));
@@ -184,7 +187,7 @@ it('shares the settings page under another name', function () {
     expect(get('/warehouse/rates')->assertOk()->inertiaProps('panel.navigation.0.items.0.label'))->toBe('Rates');
 });
 
-it('serves the panels of the page about languages', function (Closure $panel, string $locale) {
+it('serves the panels of the page about languages', /** @param Closure(): Panel $panel */ function (Closure $panel, string $locale) {
     ServesPanel::serve($panel());
     actingAs(member(Role::Admin));
 

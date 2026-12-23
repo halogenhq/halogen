@@ -30,12 +30,16 @@ use function Pest\Laravel\postJson;
 
 uses(DepotTestCase::class);
 
-/** @param (Closure(Panel): mixed)|null $set */
+/**
+ * @param  (Closure(Panel): mixed)|null  $set
+ * @param  class-string<\Halogen\Resource<*>>  $resource
+ */
 function lexicon(?Closure $set = null, string $resource = TermResource::class, string $id = 'lexicon'): void
 {
     $set ??= fn (Panel $panel) => $panel->contentLocale('en', 'English')->contentLocale('vi', 'Vietnamese')->translationDriver(TermTranslations::class);
     app()->register(new class(app(), $set, $resource, $id) extends PanelProvider
     {
+        /** @param class-string<\Halogen\Resource<*>> $resource */
         public function __construct(Application $app, private readonly Closure $set, private readonly string $resource, private readonly string $id)
         {
             parent::__construct($app);
@@ -86,7 +90,7 @@ it('writes the languages that a form sends, and keeps the others', function () {
     expect($term->refresh()->summary)->toBe(['en' => 'A mark', 'fr' => 'Un trait']);
 
     postJson('/lexicon/terms', ['name' => 'Colon', 'summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true])->assertValid();
-    expect(Term::query()->where('name', 'Colon')->sole())->summary->toBe(['en' => 'Two dots', 'vi' => 'Hai chấm'])->is_featured->toBeTrue();
+    expect(Term::query()->where('name', 'Colon')->sole()->only('summary', 'is_featured'))->toBe(['summary' => ['en' => 'Two dots', 'vi' => 'Hai chấm'], 'is_featured' => true]);
 });
 
 it('checks each language under its own name', function () {

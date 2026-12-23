@@ -47,8 +47,7 @@ final class WritePanelProvider extends PanelProvider
                 $user->forceFill(['portal_locale' => $locale])->save();
             })
             ->topNavigation()
-            // Browsers revalidate the portal's pages, and keep no copy of a writer's.
-            ->middleware(['cache.headers:private;no_cache'])
+            // Browsers keep no copy of a logged-in user's pages.
             ->authMiddleware(['cache.headers:private;no_store'])
             ->timezone('Asia/Ho_Chi_Minh')
             ->translations('en', resource_path('messages/en.json'))

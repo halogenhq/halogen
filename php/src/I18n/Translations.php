@@ -32,7 +32,10 @@ final readonly class Translations
     {
         $settings = app()->bound(PanelDefinition::class) ? app(PanelDefinition::class)->languages : null;
 
-        return new self(array_map(Words::text(...), $settings->content ?? []), $settings?->driver === null ? null : app($settings->driver));
+        /** @var TranslationDriver|null $driver */
+        $driver = $settings?->driver === null ? null : app($settings->driver);
+
+        return new self(array_map(Words::text(...), $settings->content ?? []), $driver);
     }
 
     /** @return list<string> */

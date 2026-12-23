@@ -71,6 +71,7 @@ use Halogen\Http\Middleware\UseLocale;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Page;
 use Halogen\PanelDefinition;
+use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
@@ -220,7 +221,9 @@ final readonly class PanelRoutes
         $registration = $panel->tenancy->registration;
         if ($registration !== null) {
             $this->uploads($router, $panel, 'registration.uploads');
-            $this->page($router, $registration, new PageResource($this->container->make($registration)), $panel);
+            /** @var PanelPage $page */
+            $page = $this->container->make($registration);
+            $this->page($router, $registration, new PageResource($page), $panel);
         }
         $gate = $panel->tenancy->billing === null ? [] : [RequireTenantSubscription::class];
         self::underTenant($router, $panel)->middleware([IdentifyTenant::class, ...$panel->tenancy->middleware, ...$gate])->group(function (Router $router) use ($panel): void {
