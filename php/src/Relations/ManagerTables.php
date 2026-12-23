@@ -18,7 +18,6 @@ use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\PanelResources;
-use Halogen\RelationManager;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Map;
@@ -135,7 +134,7 @@ final readonly class ManagerTables
     /** @param array<RegisteredManager> $managers */
     private function badged(array $managers): bool
     {
-        return array_any($managers, fn (RegisteredManager $one): bool => (new \ReflectionMethod($one->manager, 'badge'))->getDeclaringClass()->getName() !== RelationManager::class);
+        return array_any($managers, fn (RegisteredManager $one): bool => $one->overrides('badge'));
     }
 
     /**

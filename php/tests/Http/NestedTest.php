@@ -13,10 +13,14 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Resource;
+use Halogen\ResourceRelationManager;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Academy\CourseResource;
+use Halogen\Tests\Fixtures\Academy\Exercise;
+use Halogen\Tests\Fixtures\Academy\ExerciseResource;
 use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Academy\LessonResource;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
@@ -315,4 +319,50 @@ it('refuses a parent that the panel has no resource of', function () {
     $panel = Panel::make('school')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([LessonResource::class])->definition();
 
     expect(fn () => PanelResources::build($panel, app()))->toThrow(LogicException::class, 'and the panel has no resource of them');
+});
+
+it('lists the nested records among the managers of their parent, as the nested list does', function () {
+    $forge = academy();
+    [$rust, $go] = [course($forge), course($forge, 'Go')];
+    lesson($rust);
+    lesson($go, 'channels');
+    app()->instance(CourseResource::class, new class extends CourseResource
+    {
+        public function relationManagers(): array
+        {
+            return [ResourceRelationManager::make(LessonResource::class)->eager()->hiddenOn(Operation::View), ResourceRelationManager::make(ExerciseResource::class)];
+        }
+
+        // Its record pages are declared under the name of the class.
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+    });
+    $props = wire(propsOf(get("/academy/forge/courses/{$rust->id}/edit"), 'ResourcesEditProps'));
+    expect($props['relationManagers'])->toBe([['label' => 'Lessons', 'name' => 'lessons', 'icon' => 'book-open'], ['label' => 'Exercises', 'name' => 'exercises']])
+        ->and(data_get($props, 'relationManager:lessons.resource.slug'))->toBe("courses/{$rust->id}/lessons")
+        ->and(data_get($props, 'relationManager:lessons.records.data.*.title'))->toBe(['Intro'])
+        ->and(data_get(wire(propsOf(get("/academy/forge/courses/{$rust->id}"), 'ResourcesViewProps')), 'relationManagers.*.name'))->toBe(['exercises']);
+
+    // The trash stays on the nested list.
+    Exercise::query()->create(['course_id' => $rust->id, 'title' => 'Scales'])->delete();
+    $exercises = data_get(wire(propsOf(get("/academy/forge/courses/{$rust->id}/edit?relation=exercises"), 'ResourcesEditProps')), 'relationManager:exercises');
+    expect(data_get($exercises, 'records.data'))->toBe([])->and(data_get($exercises, 'resource.table.filters'))->toBe([]);
+
+    teach("courses/{$rust->id}/relations/lessons", ['title' => 'Traits', 'slug' => 'traits'])->assertSessionHasNoErrors();
+    teach("courses/{$rust->id}/relations/lessons/intro", ['title' => 'Start', 'slug' => 'intro'], 'patch')->assertSessionHasNoErrors();
+    teach("courses/{$rust->id}/relations/lessons/channels", ['title' => 'Taken', 'slug' => 'channels'], 'patch');
+    teach("courses/{$rust->id}/relations/lessons/channels/actions/delete");
+    expect($rust->lessons()->pluck('title')->all())->toBe(['Start', 'Traits'])->and($go->lessons()->pluck('title')->all())->toBe(['Channels']);
+    teach("courses/{$rust->id}/relations/lessons/intro/actions/delete");
+    expect($rust->lessons()->pluck('title')->all())->toBe(['Traits']);
+
+    $token = handOut($rust)->assertSuccessful()->json('token');
+    teach("courses/{$rust->id}/relations/lessons", ['title' => 'Macros', 'slug' => 'macros', 'handout' => $token])->assertSessionHasNoErrors();
+    expect($rust->lessons()->where('slug', 'macros')->sole()->handout)->toStartWith('handouts/');
+
+    become('proofreader');
+    teach("courses/{$rust->id}/relations/lessons", ['title' => 'Closures', 'slug' => 'closures']);
+    expect($rust->lessons()->count())->toBe(2);
 });

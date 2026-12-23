@@ -54,11 +54,12 @@ final readonly class RecordWriter
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
      * @param  ?Form  $form  The form that took them, where it isn't the resource's own.
+     * @param  (Closure(Model): Model)|null  $write  The button's own write, in place of the resource's.
      */
-    public function create(Resource $resource, array $attributes, ?Form $form = null): Model
+    public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null): Model
     {
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        [$record, $linked] = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+        [$record, $linked] = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form, $write): array {
             $this->hold($resource);
             if ($resource instanceof ManagedResource) {
                 $this->access->authorizeSave($resource, null);
@@ -71,8 +72,8 @@ final readonly class RecordWriter
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
-            $record = $resource->createRecord($record);
-            $record->exists || throw new LogicException($resource::class.'::createRecord() returned a record that it had not saved.');
+            $record = $write === null ? $resource->createRecord($record) : $write($record);
+            $record->exists || throw new LogicException('The create of '.$resource::class.' returned a record that it had not saved.');
             $this->tenant->attach($resource, $record);
             if ($resource instanceof ManagedResource) {
                 $resource->join()?->syncWithoutDetaching($record);
@@ -122,13 +123,14 @@ final readonly class RecordWriter
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
+     * @param  (Closure(Model): mixed)|null  $write  The button's own write, in place of the resource's.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, Request $request, array $imported = []): Model
+    public function update(Resource $resource, Model $found, Request $request, array $imported = [], ?Closure $write = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request, $imported): array {
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request, $imported, $write): array {
             $record = $this->lock($resource, $found);
             $this->access->authorizeSave($resource, $record);
             $this->refuseOvertaken($resource, $record, $request);
@@ -138,11 +140,13 @@ final readonly class RecordWriter
             $attributes = $resource->mutateBeforeSave($record, $attributes);
             [$columns, $links, $lists] = $this->split($resource, $attributes);
             [$keys, $related] = $this->precede($resource, $record, $lists);
+            $stored = $record->getRawOriginal();
             $record->forceFill([...$columns, ...$keys]);
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
-            $record->saveOrFail();
-            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
+            $write === null ? $resource->saveRecord($record) : $write($record);
+            $this->settle($resource, $record, $stored);
+            $changes = [...self::changesSince($record, $stored), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
             if ($version !== null) {
                 unset($changes[$version]);
             }
@@ -165,16 +169,25 @@ final readonly class RecordWriter
      * Puts a record whose model uses SoftDeletes in the trash, which still holds its files.
      *
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  (Closure(Model): bool)|null  $write  The button's own write, in place of the resource's.
      */
-    public function delete(Resource $resource, Model $found): void
+    public function delete(Resource $resource, Model $found, ?Closure $write = null): void
     {
-        $this->remove($resource, $found, function (Model $record) use ($resource): bool {
+        $this->remove($resource, $found, function (Model $record) use ($resource, $write): bool {
             $this->access->authorizeRemoval($resource, 'delete', $record);
             $this->files->delete($resource, $record);
             $resource->beforeDelete($record);
-            $isDeleted = $record->delete() === true;
+            $stored = $record->getRawOriginal();
+            $isDeleted = $write === null ? $resource->deleteRecord($record) : $write($record);
             if ($isDeleted) {
+                $kept = $record->exists && ! Trash::holds($record) ? $record->newQueryWithoutScopes()->whereKey($record->getKey())->first() : null;
+                if ($kept !== null) {
+                    // An edit form that was open before would write back what the host's write took away.
+                    $record->setRawAttributes($kept->getAttributes(), sync: true);
+                    Trash::holds($record) || $this->settle($resource, $record, $stored);
+                }
                 $resource->afterDelete($record);
+                $this->keep($resource, $record);
             }
 
             return $isDeleted;
@@ -248,6 +261,49 @@ final readonly class RecordWriter
         event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
+    }
+
+    /**
+     * Refuses a write that gave the record to another tenant. One that deleted it leaves nothing to ask about.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function keep(Resource $resource, Model $record): void
+    {
+        if ($this->tenant->keepsToTenant($resource) && $record->newQueryWithoutScopes()->whereKey($record->getKey())->exists()) {
+            $this->tenant->check($resource, $record);
+        }
+    }
+
+    /**
+     * Makes the record what the host's write left in the database, and counts a write that didn't count itself.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $stored  What the row held before.
+     */
+    private function settle(Resource $resource, Model $record, array $stored): void
+    {
+        if ($record->isDirty()) {
+            $record->refresh();
+        }
+        $version = $resource->resolveVersion()?->name();
+        $before = $stored[$version] ?? null;
+        if ($version !== null && RecordVersion::count($record, $version) <= (is_numeric($before) ? (int) $before : 0)) {
+            $this->count($resource, $record);
+            $record->saveOrFail();
+        }
+    }
+
+    /**
+     * The columns whose value differs from what the row held, as the model's casts compare them. `getChanges()` tells of the
+     * last save alone.
+     *
+     * @param  array<string, mixed>  $stored
+     * @return array<string, mixed>
+     */
+    private static function changesSince(Model $record, array $stored): array
+    {
+        return $record->newInstance()->setRawAttributes($stored, sync: true)->setRawAttributes($record->getAttributes())->getDirty();
     }
 
     /**

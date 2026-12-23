@@ -233,7 +233,7 @@ abstract class Resource
     /**
      * The related records that a record's View and edit pages show, each manager or group of them in a tab.
      *
-     * @return list<class-string<RelationManager<*, *>>|RelationGroup>
+     * @return list<class-string<RelationManager<*, *>>|ResourceRelationManager|RelationGroup>
      */
     public function relationManagers(): array
     {
@@ -505,13 +505,24 @@ abstract class Resource
 
     /**
      * Where a create leads. A page that the user may not open gives way to the edit page, the View page, then the list, and
-     * "Create & create another" returns to the create page.
+     * "Create & create another" returns to the create page. Null goes where the panel says.
      *
      * @param  TModel  $record
      */
-    public function createPageRedirect(Model $record): RedirectPage
+    public function createPageRedirect(Model $record): ?RedirectPage
     {
-        return RedirectPage::Edit;
+        return null;
+    }
+
+    /**
+     * Where a save of the edit page leads, with the same way round for a page that the user may not open. A section that
+     * saves on its own stays there. Null goes where the panel says.
+     *
+     * @param  TModel  $record
+     */
+    public function editPageRedirect(Model $record): ?RedirectPage
+    {
+        return null;
     }
 
     /** How wide the content of the resource's pages is at most, or null for the panel's width. */
