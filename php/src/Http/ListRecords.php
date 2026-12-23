@@ -10,6 +10,7 @@ use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
+use Halogen\Schema\ListLayout;
 use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Group;
@@ -62,6 +63,12 @@ final class ListRecords
                     app(TenantOwnership::class)->scopeRelated($resource, $related);
                 });
             }
+        }
+
+        if ($asked->layout === ListLayout::Calendar && $asked->calendar !== null && $asked->date !== null) {
+            $table->calendar?->keep($query, $asked->calendar, $asked->date);
+        } elseif ($asked->layout === ListLayout::Board && $table->board !== null) {
+            BoardLanes::keep($query, $table->board, app(BoardLanes::class)->of($table->board));
         }
 
         return $query;
@@ -172,22 +179,35 @@ final class ListRecords
         if ($tabs === []) {
             return [];
         }
-        $connection = $resource->scopedQuery()->getModel()->getConnection();
-        $counts = $connection->query();
-        foreach ($tabs as $at => $tab) {
+        $kept = array_map(function (Tab $tab) use ($resource): Builder {
             $query = $resource->scopedQuery();
             $tab->apply($query);
+
+            return $query;
+        }, $tabs);
+
+        return array_combine(array_map(fn (Tab $tab): string => $tab->name, $tabs), self::counts($kept));
+    }
+
+    /**
+     * How many records each of the queries keeps, in one query.
+     *
+     * @param  non-empty-list<Builder<Model>>  $queries
+     * @return list<int>
+     */
+    public static function counts(array $queries): array
+    {
+        $connection = $queries[0]->getModel()->getConnection();
+        $counts = $connection->query();
+        foreach ($queries as $at => $query) {
             if ($query->getQuery()->columns === null) {
                 $query->select($query->getModel()->getQualifiedKeyName());
             }
-            $counts->selectSub($connection->query()->fromSub($query->toBase(), 'kept')->selectRaw('count(*)'), "tab_{$at}");
+            $counts->selectSub($connection->query()->fromSub($query->toBase(), 'kept')->selectRaw('count(*)'), "count_{$at}");
         }
         $row = (array) $counts->first();
 
-        return array_combine(
-            array_map(fn (Tab $tab): string => $tab->name, $tabs),
-            array_map(fn (int $at): int => (int) (is_numeric($row["tab_{$at}"] ?? null) ? $row["tab_{$at}"] : 0), array_keys($tabs)),
-        );
+        return array_map(fn (int $at): int => (int) (is_numeric($row["count_{$at}"] ?? null) ? $row["count_{$at}"] : 0), array_keys($queries));
     }
 
     /**

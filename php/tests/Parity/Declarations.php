@@ -60,6 +60,7 @@ use Halogen\Resource;
 use Halogen\Schema\ActionSize;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
+use Halogen\Schema\CalendarView;
 use Halogen\Schema\Color;
 use Halogen\Schema\ColorFormat;
 use Halogen\Schema\ContainerSize;
@@ -86,6 +87,9 @@ use Halogen\Schema\SplitKey;
 use Halogen\Schema\TableDensity;
 use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
+use Halogen\Table\Board;
+use Halogen\Table\Calendar;
+use Halogen\Table\CheckboxColumn;
 use Halogen\Table\ColorColumn;
 use Halogen\Table\Column as TableColumn;
 use Halogen\Table\ColumnGroup;
@@ -100,6 +104,7 @@ use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectConstraint;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Split;
@@ -109,6 +114,8 @@ use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextConstraint;
+use Halogen\Table\TextInputColumn;
+use Halogen\Table\ToggleColumn;
 use Halogen\Tests\Parity\Actions\Archive;
 use Halogen\Tests\Parity\Actions\ArchiveSelected;
 use Halogen\Tests\Parity\Actions\CheckLinks;
@@ -675,6 +682,29 @@ final class Declarations
                 self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->searchable(), TextColumn::make($post->status)->searchableIndividually()])
                     ->recordActions([])->toolbarActions([])->searchDebounce(250)),
             ],
+            'editable-columns' => [self::list(fn (Columns $post): Table => Table::make([
+                TextColumn::make($post->title)->cardTitle(),
+                ToggleColumn::make($post->featured)->onIcon(Icon::Star)->onColor(Color::Success)->cardMeta(),
+                CheckboxColumn::make($post->published)->withoutOptimistic()->cardMeta(),
+                SelectColumn::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published', 'archived' => 'Archived'])->disabledOptions('archived')->placeholder('No status'),
+                SelectColumn::make($post->author_id)->label('Author')->options(['3' => 'Ada', '4' => 'Linus'])->searchableOptions(),
+                TextInputColumn::make($post->reading_time)->nullable()->placeholder('0')->suffix('min'),
+                TextInputColumn::make($post->fee)->nullable()->step(0.01)->prefix('$')->suffixIcon(Icon::Tag)->suffixIconColor(Color::Gray),
+            ])->recordActions([])->toolbarActions([]))],
+            'select-column-relationship' => [self::list(fn (Columns $post): Table => Table::make([
+                TextColumn::make($post->title),
+                SelectColumn::relationship($post->author->name)->label('Author'),
+            ])->recordActions([])->toolbarActions([]))],
+            'board' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->board(Board::make($post->stage)->columns(['draft' => 'Draft', 'ready' => 'Ready'])
+                    ->colors(['draft' => Color::Gray, 'ready' => Color::Success])->icons(['draft' => Icon::PencilLine, 'ready' => Icon::CircleCheck]))),
+                self::titled(fn (Table $table, Columns $post): Table => $table->board(Board::relationship($post->author->name))),
+            ],
+            'calendar' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->published_at)->title($post->title))),
+                self::titled(fn (Table $table, Columns $post): Table => $table->calendar(Calendar::make($post->embargo_on)->defaultView(CalendarView::Agenda)->withoutMoves())),
+            ],
+            'reordering' => array_fill(0, 2, self::titled(fn (Table $table, Columns $post): Table => $table->defaultSort($post->position)->withoutPagination()->reorderable($post->position))),
             'filter-forms' => [
                 self::titled(fn (Table $table, Columns $post): Table => $table->filters([
                     SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),

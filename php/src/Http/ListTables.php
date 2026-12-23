@@ -15,6 +15,7 @@ use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Constraint;
+use Halogen\Table\EditableColumn;
 use Halogen\Table\Filter;
 use Halogen\Table\FormFilter;
 use Halogen\Table\Group;
@@ -54,6 +55,9 @@ final readonly class ListTables
             // A computed column shows what its closure returns, and its order would tell what the columns behind it hold.
             $isQueried = isset($open[$at]) && (! $column->column instanceof Computed || array_all([...$column->sortColumns(), ...$column->searchColumns()], $isOpen));
             $column = $isQueried ? $column : $column->withoutQuery();
+            if ($column instanceof EditableColumn && ! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $column->name() && $this->access->mayLetEdit($resource, $field))) {
+                $column = $column->locked();
+            }
             $columns[] = $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
 
@@ -68,6 +72,9 @@ final readonly class ListTables
             $this->searchLabels($columns, $extra),
             array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || $isOpen($level->column))),
             array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
+            $table->board !== null && $isOpen($table->board->column) && ($table->board->title === null || $isOpen($table->board->title)) ? $table->board : null,
+            $table->calendar?->shownTo($isOpen),
+            $table->position !== null && ! $table->isReadOnly && $isOpen($table->position) && $this->access->allows($resource, 'reorder'),
         );
     }
 

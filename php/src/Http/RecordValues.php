@@ -46,10 +46,11 @@ final readonly class RecordValues
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<Column>  $columns
      * @param  array<string, CellState>  $links  Those of the cells that lead to a related record.
+     * @param  list<string>  $carried  The columns that the list's layouts read, beside those that it shows.
      */
-    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null, array $carried = []): ResourceRecord
     {
-        $names = [];
+        $names = $carried;
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
             $names[] = $column->column instanceof ModelColumn && ! ManagedResource::isOfJoinRow($column->column) ? $column->name() : null;

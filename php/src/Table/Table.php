@@ -229,6 +229,19 @@ final class Table
      */
     public readonly array $columns;
 
+    /** @internal */
+    public private(set) ?Board $board = null;
+
+    /** @internal */
+    public private(set) ?Calendar $calendar = null;
+
+    /**
+     * @internal
+     *
+     * @var ModelColumn<Model, mixed>|null
+     */
+    public private(set) ?ModelColumn $position = null;
+
     /** @param list<Laid> $laid */
     private function __construct(private readonly array $laid)
     {
@@ -622,6 +635,35 @@ final class Table
         return $this;
     }
 
+    /** Lets the user see the records as cards on a board too, `?layout=board`. */
+    public function board(Board $board): self
+    {
+        $this->board = $board;
+
+        return $this;
+    }
+
+    /** Lets the user see the records on a calendar too, `?layout=calendar`. */
+    public function calendar(Calendar $calendar): self
+    {
+        $this->calendar = $calendar;
+
+        return $this;
+    }
+
+    /**
+     * Lets a user whom the policy's `reorder` allows put the records in order, which the column keeps from one on. The table
+     * sorts by the column alone, on one page.
+     *
+     * @param  ModelColumn<Model, int>  $position
+     */
+    public function reorderable(ModelColumn $position): self
+    {
+        $this->position = $position;
+
+        return $this;
+    }
+
     /** Reads the records after the page shows, for a table whose query is slow. */
     public function lazyLoaded(): self
     {
@@ -856,6 +898,10 @@ final class Table
             "filtersFormMaxHeight() [{$this->filtersFormMaxHeight}] is no height such as 24rem or 60vh." => $this->filtersFormMaxHeight !== null && preg_match('/^(?=.*[1-9])\d+(\.\d+)?(px|rem|em|vh|dvh|svh)$/D', $this->filtersFormMaxHeight) !== 1,
             'filtersFormSchema() lays a filter out twice.' => count(array_unique($laidOut)) < count($laidOut),
             'filtersFormSchema() names '.implode(' and ', $unknown).', which no filter is.' => $unknown !== [],
+            'board() loads more of each column on its own, and calendar() every record of its days. Drop them, or the pages by cursor.' => ($this->board !== null || $this->calendar !== null) && $this->pagination->isByCursor(),
+            'reorderable() needs defaultSort() by its column alone.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
+            'reorderable() needs every record on one page: call withoutPagination().' => $this->position !== null && $this->pagination !== Pagination::None,
+            'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
             'two groups are of one column.' => count(array_unique($groups)) < count($groups),
             "defaultGroup() [{$this->defaultGroup}] is none of the groups()." => $this->defaultGroup !== null && ! in_array($this->defaultGroup, $groups, true),
             'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),

@@ -75,14 +75,15 @@ final readonly class RecordForm
     /**
      * An update may leave a field out, which keeps its value.
      *
+     * @param  array<mixed>  $sent
      * @param  Resource<*>  $resource
      * @return array<string, mixed>
      */
-    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null): array
+    public function validate(array $sent, Resource $resource, ?Model $record, ?Form $form = null): array
     {
         $seen = $this->fields($resource, $record, $form);
 
-        return array_diff_key($this->validated($resource, $seen, $request->all(), $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
+        return array_diff_key($this->validated($resource, $seen, $sent, $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
 
     /**

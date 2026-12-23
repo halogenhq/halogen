@@ -60,6 +60,12 @@ trait HasWriteHooks
     /** @param TModel $record */
     public function afterSave(Model $record): void {}
 
+    /** @param list<TModel> $records Every record of the list in its new order, whose positions aren't written yet. */
+    public function beforeReorder(array $records): void {}
+
+    /** @param list<TModel> $records */
+    public function afterReorder(array $records): void {}
+
     /** @param TModel $record */
     public function beforeDelete(Model $record): void {}
 

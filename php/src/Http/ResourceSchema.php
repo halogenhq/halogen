@@ -106,7 +106,7 @@ final readonly class ResourceSchema
      */
     public function choosing(Resource $resource, ListTable $table): Schema
     {
-        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table->asRows(), $resource->resolveRecordTitle()?->name(), [], [], [], isChoosing: true));
     }
 
     /**
@@ -116,7 +116,7 @@ final readonly class ResourceSchema
      */
     public function inWidget(Resource $resource, ListTable $table, BoundActions $rows): Schema
     {
-        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table->asRows(), $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
     }
 
     /**
@@ -174,6 +174,8 @@ final readonly class ResourceSchema
             recordActions: $recordActions,
             toolbarActions: $toolbarActions,
             allPaginationPageOption: $declared->offersAllRecords ?: Absent::Property,
+            board: $table->board?->toSchema() ?? Absent::Property,
+            calendar: $table->calendar?->toSchema() ?? Absent::Property,
             columnBorders: $declared->hasColumnBorders ?: Absent::Property,
             columnGroups: $declared->columnGroups($names) ?: Absent::Property,
             columnsLayout: $layout ?? Absent::Property,
@@ -206,6 +208,7 @@ final readonly class ResourceSchema
             readOnly: $declared->isReadOnly && $declared->readOnlyAbility !== null ?: Absent::Property,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
             recordClick: $declared->recordClick === null || $isChoosing || $declared->recordClick === RecordClick::Expand && $expansion === null ? Absent::Property : $declared->recordClick,
+            reorderable: $table->isReorderable ?: Absent::Property,
             searchDebounce: $declared->searchDebounce ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
             searchOnBlur: $declared->searchesOnBlur ?: Absent::Property,

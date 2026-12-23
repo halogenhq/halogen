@@ -10,10 +10,12 @@ use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
+use Halogen\Schema\BoardColumnRecords;
 use Halogen\Schema\Color;
 use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
+use Halogen\Schema\ListLayout;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
@@ -21,7 +23,9 @@ use Halogen\Schema\RecordGroup;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\TableQuery;
 use Halogen\Support\RecordKey;
+use Halogen\Table\Board;
 use Halogen\Table\Column;
+use Halogen\Table\EditableColumn;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\Group;
@@ -52,6 +56,9 @@ final class RecordList
 
     /** @var list<ResourceRecord>|null */
     private ?array $rows = null;
+
+    /** @var list<BoardColumnRecords>|null */
+    private ?array $boardColumns = null;
 
     /** @var Map<Map<RecordActionState>>|null */
     private ?Map $actions = null;
@@ -100,14 +107,14 @@ final class RecordList
     {
         $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
 
-        $links = app(RelatedUrls::class)->of($this->table->columns, $this->models());
+        $links = app(RelatedCells::class)->of($this->resource, $this->table->columns, $this->models());
 
         return array_map(function (Model $record, int $at) use ($byRecord, $links): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
             $color = $this->table->declared->recordColor === null ? null : ($this->table->declared->recordColor)($record);
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color ? $color : null);
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color ? $color : null, $this->table->carried());
         }, $this->models(), array_keys($this->models()));
     }
 
@@ -123,6 +130,14 @@ final class RecordList
 
         /** @var LengthAwarePaginator<int, ResourceRecord> */
         return (clone $page)->setCollection(new Collection($this->rows()));
+    }
+
+    /** @return list<BoardColumnRecords>|null How many records each column of the board has, or null for another layout. */
+    public function boardColumns(): ?array
+    {
+        $this->read();
+
+        return $this->boardColumns;
     }
 
     public function query(): TableQuery
@@ -228,6 +243,7 @@ final class RecordList
     public function versions(): ?Map
     {
         return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
+            || ! $this->table->declared->isReadOnly && ($this->table->carried() !== [] || array_any($this->table->columns, fn (Column $column): bool => $column instanceof EditableColumn))
             ? $this->each(fn (Model $record): int|string => RecordVersion::of($this->resource, $record))
             : null;
     }
@@ -326,6 +342,15 @@ final class RecordList
             /** @var CursorPaginator<int, Model> */
             return $ordered->cursorPaginate($perPage, cursorName: Str::random(), cursor: $this->asked->cursor);
         }
+        if ($this->asked->layout === ListLayout::Board && $this->table->board !== null) {
+            return $this->onBoard($query, $this->table->board, $perPage);
+        }
+        if ($this->asked->layout === ListLayout::Calendar) {
+            $most = $this->table->declared->maxSelectableRecords;
+            $records = $this->ordered(clone $query)->limit($most)->get();
+
+            return self::whole($records, $records->count() < $most ? $records->count() : $query->toBase()->getCountForPagination());
+        }
         $asked = $this->asked->page ?? 1;
         if ($pagination === Pagination::Simple || $pagination === Pagination::None) {
             /** @var Paginator<int, Model> $page */
@@ -341,6 +366,43 @@ final class RecordList
             ->paginate($perPage, pageName: $this->pageName(), page: min($asked, max(1, intdiv($total + $perPage - 1, $perPage))), total: $total);
 
         return $this->linked($page);
+    }
+
+    /**
+     * The first records of each column, one column after another.
+     *
+     * @param  Builder<Model>  $query
+     * @return LengthAwarePaginator<int, Model>
+     */
+    private function onBoard(Builder $query, Board $board, int $perPage): LengthAwarePaginator
+    {
+        $lanes = app(BoardLanes::class)->of($board);
+        $kept = array_map(function (BoardLane $lane) use ($query, $board): Builder {
+            $kept = clone $query;
+            $kept->where($kept->qualifyColumn($board->column->name()), $lane->value);
+
+            return $kept;
+        }, $lanes);
+        $totals = $kept === [] ? [] : ListRecords::counts(array_map(fn (Builder $query): Builder => clone $query, $kept));
+        $this->boardColumns = array_map(fn (BoardLane $lane, int $total): BoardColumnRecords => new BoardColumnRecords($total, $lane->value, label: $lane->label ?? Absent::Property), $lanes, $totals);
+        $records = new Collection;
+        foreach ($lanes as $at => $lane) {
+            $limit = min($this->asked->limits[$lane->key()] ?? $perPage, $this->table->declared->maxSelectableRecords - $records->count());
+            if ($limit > 0 && $totals[$at] > 0) {
+                $records = $records->concat($this->ordered($kept[$at])->limit($limit)->get());
+            }
+        }
+
+        return self::whole($records, array_sum($totals));
+    }
+
+    /**
+     * @param  Collection<int, Model>  $records
+     * @return LengthAwarePaginator<int, Model>
+     */
+    private static function whole(Collection $records, int $total): LengthAwarePaginator
+    {
+        return new LengthAwarePaginator($records, $total, max(1, $total), 1, ['path' => request()->url()]);
     }
 
     /**

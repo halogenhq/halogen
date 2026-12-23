@@ -9,6 +9,8 @@ use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Schema\SortLevel;
+use Halogen\Table\Board;
+use Halogen\Table\Calendar;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\Group;
@@ -32,6 +34,7 @@ final class ListTable
      * @param  list<string>|null  $searchLabels  Where the search looks in a column that the list doesn't mark.
      * @param  list<Sort>  $defaultSort
      * @param  list<Group>  $groups
+     * @param  bool  $isReorderable  Whether the user puts the records in order.
      */
     public function __construct(
         public private(set) Table $declared,
@@ -42,6 +45,9 @@ final class ListTable
         public readonly ?array $searchLabels,
         private readonly array $defaultSort,
         public readonly array $groups = [],
+        public private(set) ?Board $board = null,
+        public private(set) ?Calendar $calendar = null,
+        public private(set) bool $isReorderable = false,
     ) {}
 
     /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> None for a name that the list doesn't sort by. */
@@ -103,10 +109,31 @@ final class ListTable
         return $table;
     }
 
+    /**
+     * The columns that each record carries for the board and the calendar, whether or not a cell shows them.
+     *
+     * @return list<string>
+     */
+    public function carried(): array
+    {
+        $columns = [...($this->board === null ? [] : [$this->board->column]), ...($this->calendar?->columns() ?? [])];
+
+        return array_values(array_unique(array_map(fn (ModelColumn $column): string => $column->name(), $columns)));
+    }
+
+    /** The table as rows alone, on another page than the resource's own list. */
+    public function asRows(): self
+    {
+        $table = clone $this;
+        [$table->board, $table->calendar, $table->isReorderable] = [null, null, false];
+
+        return $table;
+    }
+
     /** The table on numbered pages, whichever way the resource's own list pages. */
     public function numbered(): self
     {
-        $table = clone $this;
+        $table = $this->asRows();
         $table->declared = $this->declared->numbered();
 
         return $table;

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string $slug
  * @property string $status
+ * @property string $stage
  * @property string|null $excerpt
  * @property string|null $keywords
  * @property string|null $category

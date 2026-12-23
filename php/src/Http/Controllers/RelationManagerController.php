@@ -53,7 +53,7 @@ final readonly class RelationManagerController
 
     public function store(Request $request, RecordSave $save): RedirectResponse
     {
-        $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record));
+        $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record));
 
         return $this->saved('resources.created');
     }
@@ -80,7 +80,7 @@ final readonly class RelationManagerController
     public function update(Request $request, RecordSave $save): RedirectResponse
     {
         try {
-            $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request);
+            $this->writer->update($this->resource, $save->record ?? throw new LogicException('The route of an update names its record.'), $request->all());
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

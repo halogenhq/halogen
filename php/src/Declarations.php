@@ -79,9 +79,11 @@ use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\CustomFilter;
+use Halogen\Table\EditableColumn;
 use Halogen\Table\Filter;
 use Halogen\Table\FormFilter;
 use Halogen\Table\QueryBuilder;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
@@ -866,6 +868,53 @@ final class Declarations
         }
         if ($table->pagination->isByCursor()) {
             $this->cursor($at, $resource, $table);
+        }
+        $this->writes($at, $resource, $table);
+    }
+
+    /**
+     * What the list itself writes, each through the form's field of its column.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function writes(string $at, Resource $resource, Table $table): void
+    {
+        $written = [];
+        foreach ($table->columns as $column) {
+            if ($column instanceof EditableColumn && $column->column instanceof ModelColumn) {
+                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->choosesRecords()];
+            }
+        }
+        if ($table->board !== null) {
+            $written[] = ['the board', $table->board->column->name(), $table->board->title !== null];
+            $this->named($resource, "{$at}: the board", $table->board->column);
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: the board {$problem}", $table->board->problems()));
+        }
+        foreach ($table->calendar?->columns() ?? [] as $column) {
+            $this->named($resource, "{$at}: the calendar", $column);
+        }
+        foreach ($table->calendar?->moved() ?? [] as $column) {
+            $written[] = ['the calendar', $column->name(), false];
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: the calendar {$problem}.", $table->calendar?->problems() ?? []));
+        if ($table->position !== null) {
+            $this->named($resource, "{$at}: reorderable()", $table->position);
+            $this->ability("{$at}: reorderable()", $resource->model(), 'reorder', false);
+        }
+        if ($resource instanceof ManagedResource) {
+            if ($written !== [] || $table->position !== null) {
+                $this->problems[] = "{$at}: a relation manager has no cell that writes, no board, no calendar and no order of its own. Edit its records with an action.";
+            }
+
+            return;
+        }
+        foreach ($written as [$what, $name, $choosesRecords]) {
+            $field = array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name && $field->writesOn(Operation::Edit));
+            if ($field === null) {
+                $this->problems[] = "{$at}: {$what} writes [{$name}] through the form's field of that column, which the form needs on the edit page.";
+            } elseif ($choosesRecords && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null)) {
+                $this->problems[] = "{$at}: {$what} chooses a related record for [{$name}], and the form's field doesn't.";
+            }
         }
     }
 

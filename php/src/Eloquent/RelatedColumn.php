@@ -7,6 +7,7 @@ namespace Halogen\Eloquent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 
 /**
@@ -77,6 +78,26 @@ final readonly class RelatedColumn
         assert($relation instanceof BelongsTo);
 
         return $relation;
+    }
+
+    /**
+     * The model's own column that names the related record, or the relation's name for one that no column of the model does.
+     *
+     * @internal
+     *
+     * @return Column<Model, mixed>
+     */
+    public function foreignKey(): Column
+    {
+        $relation = $this->loader();
+
+        return new Column($this->model, $relation instanceof BelongsTo ? $relation->getForeignKeyName() : $this->relation);
+    }
+
+    /** @internal Whether the model belongs to one record of one kind. */
+    public function isBelongsTo(): bool
+    {
+        return is_a((string) $this->relationType, BelongsTo::class, true) && ! is_a((string) $this->relationType, MorphTo::class, true);
     }
 
     /** @return EloquentRelation<*, *, *> */

@@ -114,6 +114,7 @@ final readonly class ResourceController
             'records' => $read($list->records(...)),
             'groups' => $read($list->groups(...)),
             ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
+            ...($table->board === null ? [] : ['boardColumns' => $read($list->boardColumns(...))]),
             'query' => $read($list->query(...)),
             'can' => $read($list->can(...)),
             'recordActions' => $read($list->actions(...)),
@@ -148,7 +149,7 @@ final readonly class ResourceController
 
     public function store(Request $request, RecordSave $save): Response
     {
-        $record = $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record));
+        $record = $this->writer->create($this->resource, $this->form->validate($request->all(), $this->resource, $save->record));
         $this->saved->toast($this->resource, 'resources.notifications.created', $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
@@ -215,7 +216,7 @@ final readonly class ResourceController
     {
         $found = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
-            $saved = $this->writer->update($this->resource, $found, $request);
+            $saved = $this->writer->update($this->resource, $found, $request->all());
         } catch (StaleRecord $stale) {
             Inertia::flash('conflict', json_decode((string) json_encode($stale->conflict, JSON_THROW_ON_ERROR), true));
 

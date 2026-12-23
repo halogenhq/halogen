@@ -28,6 +28,11 @@ final class RepairPolicy
         return $repair->title !== 'Sealed';
     }
 
+    public function delete(User $user, Repair $repair): bool
+    {
+        return true;
+    }
+
     public function seeCode(User $user): bool
     {
         return $user->role === 'admin';
