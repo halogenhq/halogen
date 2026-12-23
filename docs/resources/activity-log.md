@@ -93,7 +93,7 @@ The log records that an action ran, but it can't see what your code wrote outsid
 
 ### Keeping a secret out of the log [#keep-a-secret-out]
 
-The log masks a column that the model leaves out of its JSON, and the value of a password field. If another field on a page holds a secret, bind it to :rust[`Secret`]:go[`form.Secret`].
+The log masks a column that the model leaves out of its JSON, and the value of a password field. If the items of a repeater or a builder take a password, it masks the whole list. If another field on a page holds a secret, bind it to :rust[`Secret`]:go[`form.Secret`].
 
 Halogen can't tell whether a change you report is private. Mark it using :rust[`secret`]:go[`Secret`]:
 
