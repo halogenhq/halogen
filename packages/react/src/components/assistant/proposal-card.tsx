@@ -1,9 +1,11 @@
-import type { ActivityChange, ApprovalsWrite, Proposal, ProposalInput, ToolMessagePart } from '@halogenhq/core';
-import { colorClass } from '@halogenhq/core';
+import type { ApprovalsWrite, Proposal, ToolMessagePart } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
+import { CheckIcon, XIcon } from 'lucide-react';
 import { useId, useState } from 'react';
+import { Pairs } from '@/components/assistant/pairs';
 import { Button } from '@/components/patterns/button';
-import { cn } from '@/lib/cn';
+import { Segment, Segmented } from '@/components/patterns/segmented';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemTitle } from '@/components/ui/item';
 import { useTranslator } from '@/lib/i18n';
 
 // The records that a card names before it counts the rest.
@@ -22,10 +24,9 @@ export function ProposalCard({
 }) {
     const t = useTranslator();
     const summaries = useId();
-    const summary = (call: ToolMessagePart) => `${summaries}-${calls.indexOf(call)}`;
     // The step goes on once each of its proposals is answered, so a call's own answer waits for the others', and all
     // of them leave in one request.
-    const [decided, setDecided] = useState<Record<string, boolean>>({});
+    const [decided, setDecided] = useState<Record<string, string>>({});
     const send = (approved: (id: string) => boolean) => {
         const [first, ...rest] = calls.map((call) => ({
             id: call.approval!.id,
@@ -33,90 +34,97 @@ export function ProposalCard({
         }));
         onAnswer([first, ...rest]);
     };
-    const decide = (id: string, approved: boolean) => {
-        const next = { ...decided, [id]: approved };
+    const decide = (id: string, answer: string) => {
+        const next = { ...decided, [id]: answer };
         setDecided(next);
-        if (calls.every((call) => next[call.approval!.id] !== undefined)) send((answered) => next[answered]!);
+        if (calls.every((call) => next[call.approval!.id])) send((answered) => next[answered] === 'approve');
     };
+    const alone = calls.length === 1;
     return (
-        <section aria-label={t('assistant.proposal.heading')} className="flex flex-col gap-3 rounded-lg border p-3">
-            {calls.map((call) => {
+        <section aria-label={t('assistant.proposal.heading')} className="flex flex-col gap-2">
+            {calls.map((call, index) => {
                 const proposal = call.approval?.descriptor;
                 if (!proposal) return null;
+                const { id } = call.approval!;
+                const summary = `${summaries}-${index}`;
+                const answer = decided[id] ?? '';
                 return (
-                    <div key={call.toolCallId} className="flex flex-col gap-2">
-                        <p
-                            id={summary(call)}
-                            className={cn('font-medium', proposal.destructive && colorClass('danger', 'text'))}
-                        >
-                            {proposal.summary}
-                        </p>
-                        <ProposalRecords proposal={proposal} />
-                        {proposal.changes && proposal.changes.length > 0 && (
-                            <dl className="flex flex-col gap-1">
-                                {proposal.changes.map((change) => (
-                                    <Change key={change.field} change={change} />
-                                ))}
-                            </dl>
-                        )}
-                        {proposal.input && proposal.input.length > 0 && (
-                            <dl className="flex flex-col gap-1">
-                                {proposal.input.map((input) => (
-                                    <InputValue key={input.field} input={input} />
-                                ))}
-                            </dl>
-                        )}
-                        {proposal.undoable !== undefined && (
-                            <p className="text-muted-foreground">
-                                {t(
-                                    proposal.undoable
-                                        ? 'assistant.proposal.undoable'
-                                        : 'assistant.proposal.not_undoable',
+                    <Item key={call.toolCallId} variant="outline" size="sm">
+                        <ItemContent className="min-w-0 basis-full gap-2">
+                            <ItemTitle id={summary} className="line-clamp-none">
+                                {proposal.summary}
+                            </ItemTitle>
+                            <ProposalRecords proposal={proposal} />
+                            <ProposalValues proposal={proposal} />
+                        </ItemContent>
+                        <ItemFooter className="flex-wrap">
+                            {proposal.undoable !== undefined && (
+                                <ItemDescription>
+                                    {t(
+                                        proposal.undoable
+                                            ? 'assistant.proposal.undoable'
+                                            : 'assistant.proposal.not_undoable',
+                                    )}
+                                </ItemDescription>
+                            )}
+                            <ItemActions className="ms-auto">
+                                {alone ? (
+                                    <>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            aria-describedby={summary}
+                                            onClick={() => send(() => false)}
+                                        >
+                                            {t('assistant.proposal.decline')}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant={proposal.destructive ? 'destructive' : 'default'}
+                                            aria-describedby={summary}
+                                            onClick={() => send(() => true)}
+                                        >
+                                            {t('assistant.proposal.approve')}
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <Segmented
+                                        size="sm"
+                                        aria-labelledby={summary}
+                                        value={answer}
+                                        onValueChange={(next) => decide(id, next)}
+                                    >
+                                        <Segment value="decline" aria-describedby={summary}>
+                                            {answer === 'decline' && <XIcon data-icon="inline-start" />}
+                                            {t('assistant.proposal.decline')}
+                                        </Segment>
+                                        <Segment value="approve" aria-describedby={summary}>
+                                            {answer === 'approve' && <CheckIcon data-icon="inline-start" />}
+                                            {t('assistant.proposal.approve')}
+                                        </Segment>
+                                    </Segmented>
                                 )}
-                            </p>
-                        )}
-                        {calls.length > 1 && (
-                            <div className="flex gap-2">
-                                <Button
-                                    size="sm"
-                                    aria-pressed={decided[call.approval!.id] === true}
-                                    aria-describedby={summary(call)}
-                                    variant={decided[call.approval!.id] === true ? 'default' : 'outline'}
-                                    onClick={() => decide(call.approval!.id, true)}
-                                >
-                                    {t('assistant.proposal.approve')}
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    aria-pressed={decided[call.approval!.id] === false}
-                                    aria-describedby={summary(call)}
-                                    variant={decided[call.approval!.id] === false ? 'default' : 'outline'}
-                                    onClick={() => decide(call.approval!.id, false)}
-                                >
-                                    {t('assistant.proposal.decline')}
-                                </Button>
-                            </div>
-                        )}
-                    </div>
+                            </ItemActions>
+                        </ItemFooter>
+                    </Item>
                 );
             })}
-            <div className="flex gap-2">
-                <Button
-                    size="sm"
-                    aria-describedby={calls.length === 1 ? summary(calls[0]) : undefined}
-                    onClick={() => send(() => true)}
-                >
-                    {t(calls.length > 1 ? 'assistant.proposal.approve_all' : 'assistant.proposal.approve')}
-                </Button>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    aria-describedby={calls.length === 1 ? summary(calls[0]) : undefined}
-                    onClick={() => send(() => false)}
-                >
-                    {t(calls.length > 1 ? 'assistant.proposal.decline_all' : 'assistant.proposal.decline')}
-                </Button>
-            </div>
+            {!alone && (
+                <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="outline" onClick={() => send(() => false)}>
+                        {t('assistant.proposal.decline_all')}
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant={
+                            calls.some((call) => call.approval?.descriptor?.destructive) ? 'destructive' : 'default'
+                        }
+                        onClick={() => send(() => true)}
+                    >
+                        {t('assistant.proposal.approve_all')}
+                    </Button>
+                </div>
+            )}
         </section>
     );
 }
@@ -135,7 +143,7 @@ export function ProposalRecords({ proposal }: { proposal: Proposal }) {
     const unnamed = (proposal.count ?? proposal.records.length) - named.length;
     if (named.length === 0) return null;
     if (namesItsRecord(proposal)) {
-        return named[0].description ? <p className="text-muted-foreground">{named[0].description}</p> : null;
+        return named[0].description ? <ItemDescription>{named[0].description}</ItemDescription> : null;
     }
     return (
         // A gap between the links keeps each a 24 px target, which stacked lines of text aren't.
@@ -159,36 +167,28 @@ export function ProposalRecords({ proposal }: { proposal: Proposal }) {
     );
 }
 
-function useText() {
+// Each field from its old value to the proposed one, then what an action runs with. A secret field shows the value that
+// the approval writes, which the model wrote, and keeps the one before hidden.
+function ProposalValues({ proposal }: { proposal: Proposal }) {
     const t = useTranslator();
-    return (value: unknown) => {
+    const { changes = [], input = [] } = proposal;
+    if (changes.length + input.length === 0) return null;
+    const text = (value: unknown) => {
         if (value === null || value === undefined || value === '') return t('values.empty');
         return typeof value === 'string' ? value : JSON.stringify(value);
     };
-}
-
-// A secret field shows the value that the approval writes, which the model wrote, and keeps the one before hidden.
-function Change({ change }: { change: ActivityChange }) {
-    const t = useTranslator();
-    const text = useText();
     return (
-        <div className="flex gap-3">
-            <dt className="shrink-0 text-muted-foreground">{change.label}</dt>
-            <dd className="min-w-0 break-words whitespace-pre-wrap">
-                {change.masked
-                    ? t('assistant.proposal.masked', { new: text(change.new) })
-                    : t('assistant.proposal.change', { old: text(change.old), new: text(change.new) })}
-            </dd>
-        </div>
-    );
-}
-
-function InputValue({ input }: { input: ProposalInput }) {
-    const text = useText();
-    return (
-        <div className="flex gap-3">
-            <dt className="shrink-0 text-muted-foreground">{input.label}</dt>
-            <dd className="min-w-0 break-words whitespace-pre-wrap">{text(input.value)}</dd>
-        </div>
+        <Pairs
+            pairs={[
+                ...changes.map((change) => ({
+                    name: `change-${change.field}`,
+                    label: change.label,
+                    value: change.masked
+                        ? t('assistant.proposal.masked', { new: text(change.new) })
+                        : t('assistant.proposal.change', { old: text(change.old), new: text(change.new) }),
+                })),
+                ...input.map(({ field, label, value }) => ({ name: `input-${field}`, label, value: text(value) })),
+            ]}
+        />
     );
 }

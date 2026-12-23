@@ -6,7 +6,9 @@ import { InfoIcon } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { HostComponent } from '@/components/host-component';
 import { Suspense } from '@/components/suspense';
+import { Banner } from '@/components/patterns/banner';
 import { Button } from '@/components/patterns/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
 import { WidgetFrame } from '@/components/widgets/widget-frame';
@@ -55,10 +57,11 @@ function Part({ part, index, place }: PartProps) {
             return <Text text={part.text ?? ''} />;
         case 'notice':
             return (
-                <p className="flex items-start gap-2 rounded-lg border p-4 text-sm text-muted-foreground">
-                    <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                    {part.text}
-                </p>
+                // Part of the page from the start, so nothing announces it.
+                <Alert role="note">
+                    <InfoIcon aria-hidden="true" />
+                    <AlertDescription>{part.text}</AlertDescription>
+                </Alert>
             );
         default:
             return <DataPart part={part} index={index} place={place} />;
@@ -111,12 +114,16 @@ function DataPart({ part, index, place }: PartProps) {
     let body: ReactNode = placeholder;
     if (failed && !data) {
         body = (
-            <div role="alert" className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+            <Banner
+                tone="danger"
+                actions={
+                    <Button variant="outline" size="sm" onClick={retry}>
+                        {t('widgets.retry')}
+                    </Button>
+                }
+            >
                 {t('widgets.failed')}
-                <Button variant="outline" size="sm" onClick={retry}>
-                    {t('widgets.retry')}
-                </Button>
-            </div>
+            </Banner>
         );
     } else if (data) {
         body = (

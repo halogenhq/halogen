@@ -83,8 +83,8 @@ const groups = [
     // What every page runs on, with Inertia and core, whose two entries the import map gives to a host's module.
     { name: 'app', test: modules('/core/src/(index|registry)\\.ts$', '/react/src/app\\.tsx$') },
     // What a guest page and the panel's layout both draw with: UI SDK's kernel, the primitives, and the icons of the form,
-    // which the panel's pages draw too. The textarea is one, which a form's textarea and the assistant's and a
-    // discussion's composers load without the form's group.
+    // which the panel's pages draw too. The input group and its textarea are two, which the assistant's composer and a
+    // discussion's load without the form's group.
     {
         name: 'base',
         test: modules(
@@ -94,7 +94,7 @@ const groups = [
             '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
             '/react/src/components/(brand-logo|environment-indicator|icon|patterns/(button|spinner|status-badge)|fields/grid|form/field-placeholder)\\.tsx$',
             '/react/src/components/fields/control-state\\.ts$',
-            '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|separator|skeleton|textarea|tooltip)\\.tsx$',
+            '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|input-group|separator|skeleton|textarea|tooltip)\\.tsx$',
             '/react/src/hooks/use-snapshot\\.ts$',
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
         ),

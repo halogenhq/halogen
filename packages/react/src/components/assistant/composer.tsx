@@ -7,10 +7,13 @@ import {
     subscribeToContextOffers,
 } from '@halogenhq/core/assistant-context';
 import { MESSAGE_LIMIT } from '@halogenhq/core/assistant';
-import { ArrowUpIcon, CheckIcon, SquareIcon } from 'lucide-react';
-import { useId, useState, useSyncExternalStore, type KeyboardEvent, type Ref } from 'react';
+import { ArrowUpIcon, CheckIcon, CircleAlertIcon, SquareIcon } from 'lucide-react';
+import { useId, useState, useSyncExternalStore, type FormEvent, type KeyboardEvent, type Ref } from 'react';
 import { Button } from '@/components/patterns/button';
-import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { FieldError } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group';
+import { Marker, MarkerContent } from '@/components/ui/marker';
 import { Toggle } from '@/components/ui/toggle';
 import { useTranslator } from '@/lib/i18n';
 
@@ -42,7 +45,8 @@ export function Composer({ ref, status, reading, error, waiting, failure, onSend
     const over = text.length - MESSAGE_LIMIT;
     const canSend = text.trim() !== '' && over <= 0 && !working;
 
-    const send = () => {
+    const send = (event: FormEvent) => {
+        event.preventDefault();
         if (!canSend) return;
         const shared = offers.filter(isShared).flatMap((offer) => offer.read() ?? []);
         onSend(text, shared.slice(0, 10) as ConversationMessageWrite['context']);
@@ -50,42 +54,57 @@ export function Composer({ ref, status, reading, error, waiting, failure, onSend
     };
     const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            send();
+            send(event);
         } else if (event.key === 'Escape' && !event.currentTarget.closest('[role="dialog"]')) {
             event.preventDefault();
             document.getElementById('halogen-content')?.focus();
         }
     };
+    const said = state(t, status, working, error, failure, waiting);
+    const stopped = (status === 'failed' || status === 'interrupted') && !working;
 
     return (
-        <div className="flex flex-col gap-2 border-t p-4">
-            <p role="status" className="text-xs text-muted-foreground empty:sr-only">
-                {state(t, status, working, error, failure, waiting)}
-                {(status === 'failed' || status === 'interrupted') && !working && (
-                    <Button variant="link" size="sm" className="px-1" onClick={onRetry}>
-                        {t('assistant.try_again')}
-                    </Button>
+        <form onSubmit={send} className="flex flex-col gap-2 p-4 pt-0">
+            <div role="status" className="empty:sr-only">
+                {failure || stopped ? (
+                    // The live region around it reads it, so it is no alert of its own.
+                    <Alert role={undefined} variant="destructive">
+                        <CircleAlertIcon aria-hidden="true" />
+                        <AlertDescription>
+                            {said}
+                            {stopped && (
+                                <Button variant="link" size="sm" onClick={onRetry}>
+                                    {t('assistant.try_again')}
+                                </Button>
+                            )}
+                        </AlertDescription>
+                    </Alert>
+                ) : (
+                    said && (
+                        <Marker>
+                            <MarkerContent>{said}</MarkerContent>
+                        </Marker>
+                    )
                 )}
-            </p>
-            {offers.length > 0 && (
-                <div role="group" aria-label={t('assistant.sharing')} className="flex flex-wrap gap-1">
-                    {offers.map((offer) => (
-                        <Toggle
-                            key={contextOfferId(offer)}
-                            size="sm"
-                            variant="outline"
-                            pressed={isShared(offer)}
-                            onPressedChange={(pressed) => shareContext(offer, pressed)}
-                        >
-                            {isShared(offer) && <CheckIcon aria-hidden="true" data-icon="inline-start" />}
-                            {offer.label}
-                        </Toggle>
-                    ))}
-                </div>
-            )}
-            <div className="flex items-end gap-2">
-                <Textarea
+            </div>
+            <InputGroup>
+                {offers.length > 0 && (
+                    <InputGroupAddon align="block-start" aria-label={t('assistant.sharing')} className="flex-wrap">
+                        {offers.map((offer) => (
+                            <Toggle
+                                key={contextOfferId(offer)}
+                                size="sm"
+                                variant="outline"
+                                pressed={isShared(offer)}
+                                onPressedChange={(pressed) => shareContext(offer, pressed)}
+                            >
+                                {isShared(offer) && <CheckIcon aria-hidden="true" data-icon="inline-start" />}
+                                {offer.label}
+                            </Toggle>
+                        ))}
+                    </InputGroupAddon>
+                )}
+                <InputGroupTextarea
                     ref={ref}
                     aria-label={t('assistant.composer.label')}
                     placeholder={t('assistant.composer.placeholder')}
@@ -93,35 +112,44 @@ export function Composer({ ref, status, reading, error, waiting, failure, onSend
                     value={text}
                     onChange={(event) => setText(event.target.value)}
                     onKeyDown={keys}
-                    rows={2}
-                    className="max-h-40 min-h-8 flex-1 resize-none"
+                    className="max-h-40 min-h-14"
                     aria-invalid={over > 0 || undefined}
                     aria-describedby={over > 0 ? tooLong : undefined}
                 />
-                {working ? (
-                    <Button size="icon" variant="outline" aria-label={t('assistant.stop')} onClick={onStop}>
-                        <SquareIcon aria-hidden="true" />
-                    </Button>
-                ) : (
-                    <Button
-                        size="icon"
-                        className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
-                        aria-label={t('assistant.send')}
-                        disabled={!canSend}
-                        // Stop turns into Send as the answer ends, and keeps the focus.
-                        focusableWhenDisabled
-                        onClick={send}
-                    >
-                        <ArrowUpIcon aria-hidden="true" />
-                    </Button>
-                )}
-            </div>
+                <InputGroupAddon align="block-end">
+                    {working ? (
+                        <InputGroupButton
+                            size="icon-sm"
+                            variant="outline"
+                            className="ms-auto"
+                            aria-label={t('assistant.stop')}
+                            onClick={onStop}
+                        >
+                            <SquareIcon aria-hidden="true" />
+                        </InputGroupButton>
+                    ) : (
+                        <InputGroupButton
+                            type="submit"
+                            size="icon-sm"
+                            variant="default"
+                            // The registry fades a button by its native attribute, which stays off while it keeps the focus.
+                            className="ms-auto data-disabled:opacity-50"
+                            aria-label={t('assistant.send')}
+                            disabled={!canSend}
+                            // Stop turns into Send as the answer ends, and keeps the focus.
+                            focusableWhenDisabled
+                        >
+                            <ArrowUpIcon aria-hidden="true" />
+                        </InputGroupButton>
+                    )}
+                </InputGroupAddon>
+            </InputGroup>
             {over > 0 && (
-                <p id={tooLong} className="text-xs text-destructive">
+                <FieldError id={tooLong} role={undefined}>
                     {t('assistant.too_long', { count: over })}
-                </p>
+                </FieldError>
             )}
-        </div>
+        </form>
     );
 }
 
