@@ -448,8 +448,8 @@ async fn a_titles_page_shows_the_logins_of_its_own_staff(app: Application) -> la
             let mut offered: Vec<&str> = filters
                 .iter()
                 .filter(|filter| filter["name"] == "user_id")
-                .flat_map(|filter| filter["options"].as_array().into_iter().flatten())
-                .filter_map(|option| option["value"].as_str())
+                .flat_map(|filter| filter["options"].as_object().expect("the options").keys())
+                .map(String::as_str)
                 .collect();
             offered.sort_unstable();
             assert_eq!(offered, users, "the users that {} offers", title.name);
