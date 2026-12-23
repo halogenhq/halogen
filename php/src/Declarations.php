@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
+use Halogen\Action\Page;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\Field;
 use Halogen\Form\Select;
+use Halogen\Http\ResourceActions;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Container\BindingResolutionException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -22,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use LogicException;
+use ReflectionMethod;
 use TypeError;
 
 final class Declarations
@@ -38,7 +47,7 @@ final class Declarations
     /** @var class-string<Model&Tenant>|null */
     private ?string $tenants = null;
 
-    public function __construct(private readonly Gate $gate) {}
+    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions) {}
 
     /**
      * What the models declare in PHP, with no query.
@@ -81,6 +90,7 @@ final class Declarations
             $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
+            $this->actions($resource);
         }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
@@ -197,27 +207,15 @@ final class Declarations
         if ($column instanceof RelatedColumn) {
             $relation = $column->relation();
             $type = $column->relationType();
-            if ($type === null) {
-                $this->problems[] = "{$at}: ".$model::class." declares no relation {$relation}(). A relation is a method with its return type, such as BelongsTo.";
-
+            $holder = $this->related($at, $item, $column);
+            if ($holder === null) {
                 return;
             }
-            $isToOne = is_a($type, BelongsTo::class, true) && ! is_a($type, MorphTo::class, true);
-            if (! $isToOne && ($item instanceof Select || $item instanceof SelectFilter)) {
-                $this->problems[] = "{$at} needs a BelongsTo relation, and {$relation}() is a ".class_basename($type).'.';
-
-                return;
+            $isToOne = is_a((string) $type, BelongsTo::class, true) && ! is_a((string) $type, MorphTo::class, true);
+            if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a((string) $type, HasOne::class, true) && ! is_a((string) $type, MorphOne::class, true)) {
+                $this->problems[] = "{$at} can't be sortable(), since {$relation}() is a ".class_basename((string) $type).'.';
             }
-            $related = $model->{$relation}();
-            assert($related instanceof Relation);
-            $holder = $related->getRelated();
-            if (! $item instanceof Column && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
-                $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
-            }
-            if ($item instanceof Column && $item->isSortable && ! $isToOne && ! is_a($type, HasOne::class, true) && ! is_a($type, MorphOne::class, true)) {
-                $this->problems[] = "{$at} can't be sortable(), since {$relation}() is a ".class_basename($type).'.';
-            }
-            if ($item instanceof Column && $item->isSearchable && is_a($type, MorphTo::class, true)) {
+            if ($item instanceof Column && $item->isSearchable && is_a((string) $type, MorphTo::class, true)) {
                 $this->problems[] = "{$at} can't be searchable(), since {$relation}() is a MorphTo.";
             }
         }
@@ -245,6 +243,184 @@ final class Declarations
                 $this->problems[] = "{$at} asks for the ability [{$item->ability}], and ".$model::class.' has no policy.';
             } elseif (! is_callable([$policy, $item->ability])) {
                 $this->problems[] = "{$at} asks for the ability [{$item->ability}], which ".$policy::class.' lacks.';
+            }
+        }
+    }
+
+    /**
+     * The related model that the item reads, unless it can't.
+     *
+     * @param  RelatedColumn<*, mixed>  $column
+     */
+    private function related(string $at, Field|Column|Filter $item, RelatedColumn $column): ?Model
+    {
+        $model = new ($column->model());
+        $relation = $column->relation();
+        $type = $column->relationType();
+        if ($type === null) {
+            $this->problems[] = "{$at}: ".$model::class." declares no relation {$relation}(). A relation is a method with its return type, such as BelongsTo.";
+
+            return null;
+        }
+        $isToOne = is_a($type, BelongsTo::class, true) && ! is_a($type, MorphTo::class, true);
+        if (! $isToOne && ($item instanceof Select || $item instanceof SelectFilter)) {
+            $this->problems[] = "{$at} needs a BelongsTo relation, and {$relation}() is a ".class_basename($type).'.';
+
+            return null;
+        }
+        $related = $model->{$relation}();
+        assert($related instanceof Relation);
+        $holder = $related->getRelated();
+        if (! $item instanceof Column && ! array_any($this->resources, fn (Resource $other): bool => $other->model() === $holder::class)) {
+            $this->problems[] = "{$at}: the panel has no resource of ".$holder::class.', whose query and policy say which records it offers.';
+        }
+
+        return $holder;
+    }
+
+    /** @param Resource<*> $resource */
+    private function actions(Resource $resource): void
+    {
+        $places = [
+            'table() recordActions' => [fn (): BoundActions => $this->actions->ofRows($resource), [ActionKind::Record, ActionKind::Url]],
+            'table() toolbarActions' => [fn (): BoundActions => $this->actions->ofToolbar($resource), [ActionKind::Bulk, ActionKind::Resource]],
+            'indexHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::Index), [ActionKind::Resource, ActionKind::PageUrl]],
+            'createHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::Create), [ActionKind::Resource, ActionKind::PageUrl]],
+            'viewHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::View), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
+            'editHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, Page::Edit), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
+        ];
+        $bound = [];
+        foreach ($places as $place => [$build, $kinds]) {
+            $at = $resource::class."::{$place}";
+            $isPage = in_array($place, ['createHeaderActions()', 'viewHeaderActions()', 'editHeaderActions()'], true);
+            if ($resource->isSimple() && $isPage) {
+                if ((new ReflectionMethod($resource, rtrim($place, '()')))->getDeclaringClass()->getName() !== Resource::class) {
+                    $this->problems[] = "{$at}: a simple resource has no such page. Place its actions on the table or in indexHeaderActions().";
+                }
+
+                continue;
+            }
+            try {
+                $bound[$place] = $build()->all();
+            } catch (LogicException|TypeError|BindingResolutionException $error) {
+                $this->problems[] = "{$at}: {$error->getMessage()}";
+
+                continue;
+            }
+            $names = [];
+            foreach ($bound[$place] as $action) {
+                $this->action($resource, "{$at}: [{$action->name}]", $action, in_array($action->kind, $kinds, true));
+                if (in_array($action->name, $names, true)) {
+                    $this->problems[] = "{$at}: two actions are [{$action->name}]. Give one a name() of its own.";
+                }
+                $names[] = $action->name;
+            }
+        }
+        $save = ['mod+s' => 'saves the form'];
+        $this->keys($resource::class.": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
+        $this->keys($resource::class.": the create page's", $bound['createHeaderActions()'] ?? [], $save);
+        $this->keys($resource::class.": the View page's", $bound['viewHeaderActions()'] ?? [], []);
+        $this->keys($resource::class.": the edit page's", $bound['editHeaderActions()'] ?? [], $save);
+        foreach ($bound['table() toolbarActions'] ?? [] as $action) {
+            if ($action->own() !== null && $action->own()->keyBindings !== []) {
+                $this->problems[] = $resource::class.": the toolbar's [{$action->name}] has a key binding, which runs nothing on a selection. Remove it.";
+            }
+        }
+    }
+
+    /** @param Resource<*> $resource */
+    private function action(Resource $resource, string $at, BoundAction $action, bool $isPlaced): void
+    {
+        if (! $isPlaced) {
+            $this->problems[] = "{$at} can't run there: it runs on ".match ($action->kind) {
+                ActionKind::Record => 'one record, so place it on the rows, or in the header of a record\'s page.',
+                ActionKind::Bulk => 'the selected records, so place it in the toolbar.',
+                ActionKind::Resource => 'no record, so place it in a page\'s header or in the toolbar.',
+                default => 'no selection, so place it on the rows or in a page\'s header.',
+            };
+        }
+        if ($action->isBuiltin('view') && $resource->isSimple() && ! ($action->definition instanceof ViewAction && $action->definition->isInModal)) {
+            $this->problems[] = "{$at} opens a page that a simple resource hasn't. Call inModal().";
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
+        $handler = $action->handler;
+        if ($handler !== null) {
+            if ($handler->model() !== $resource->model()) {
+                $this->problems[] = "{$at} runs on a {$handler->model()}, but the resource's model is {$resource->model()}.";
+            }
+            $this->ability($at, $resource->model(), $handler->ability(), takesRecord: $action->isOnRecords());
+        }
+        if ($action->definition instanceof UrlAction && $action->definition->ability !== null) {
+            $of = $action->definition->abilityModel;
+            $this->ability($at, $of ?? $resource->model(), $action->definition->ability, takesRecord: $of === null && $action->isOnRecords());
+        }
+        foreach ($action->fields as $field) {
+            $this->input($resource, "{$at}: ".class_basename($field)." [{$field->name()}]", $field);
+        }
+        foreach ($action->footers as $footer) {
+            $this->action($resource, "{$at}: [{$footer->name}]", $footer, $footer->kind === ActionKind::Record);
+        }
+    }
+
+    /** @param class-string<Model> $model */
+    private function ability(string $at, string $model, string $ability, bool $takesRecord): void
+    {
+        $policy = $this->gate->getPolicyFor($model);
+        if (is_object($policy) && is_callable([$policy, $ability])) {
+            if (! $takesRecord && method_exists($policy, $ability) && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1) {
+                $this->problems[] = "{$at} runs on no record, and ".$policy::class."::{$ability}() takes one.";
+            }
+        } elseif (! $this->gate->has($ability)) {
+            $this->problems[] = "{$at} asks for the ability [{$ability}], which ".(is_object($policy) ? $policy::class.' lacks.' : "no policy of {$model} and no gate has.");
+        }
+    }
+
+    /**
+     * A field of an action's modal.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function input(Resource $resource, string $at, Field $field): void
+    {
+        $column = $field->column;
+        if ($column instanceof RelatedColumn) {
+            if ($column->model() !== $resource->model()) {
+                $this->problems[] = "{$at} names a relation of {$column->model()}, but the resource's model is {$resource->model()}.";
+            } else {
+                $this->related($at, $field, $column);
+            }
+        } elseif (! $column->isInput()) {
+            $this->problems[] = "{$at} names a column of {$column->model()}. A modal's field fills the action's input: take it from the closure's first argument.";
+
+            return;
+        } else {
+            $cast = $column->cast();
+            $kind = $cast === null ? null : ValueKind::ofCast($cast);
+            if ($kind !== null && ! in_array($kind, $field->accepts(), true)) {
+                $this->problems[] = "{$at} takes ".implode(' or ', array_column($field->accepts(), 'value')).", and the input holds {$kind->value}.";
+            }
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $field->problems()));
+        if ($field->ability !== null) {
+            $this->ability($at, $resource->model(), $field->ability, takesRecord: false);
+        }
+    }
+
+    /**
+     * @param  list<BoundAction>  $actions
+     * @param  array<string, string>  $taken
+     */
+    private function keys(string $page, array $actions, array $taken): void
+    {
+        $bound = [];
+        foreach ($actions as $action) {
+            foreach ($action->own()->keyBindings ?? [] as $binding) {
+                $shortcut = $binding->shortcut();
+                $use = $binding->taken() ?? $taken[$shortcut] ?? (isset($bound[$shortcut]) && $bound[$shortcut] !== $action->name ? "runs [{$bound[$shortcut]}]" : null);
+                if ($use !== null) {
+                    $this->problems[] = "{$page} [{$action->name}] binds {$shortcut}, which {$use}. Give it another key.";
+                }
+                $bound[$shortcut] = $action->name;
             }
         }
     }

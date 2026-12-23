@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\Definition;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\Key;
+use Halogen\Action\KeyBinding;
+use Halogen\Action\RowPatch;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\DateTimePicker;
@@ -13,6 +20,7 @@ use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Tests\Fixtures\Admin;
+use Halogen\Tests\Fixtures\Desk;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Models\Comment;
 use Halogen\Tests\Fixtures\Models\Member;
@@ -216,3 +224,105 @@ it('refuses a template whose fields and braces do not match', function (string $
     ['none', 'a `{}` for each'],
     ['{handle}', 'a lone `{`'],
 ]);
+
+it('lists what keeps an action from its place or from a run', function () {
+    $resource = new class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([])->recordActions([
+                Desk\Publish::class,
+                Desk\Publish::using(fn (Definition $action): Definition => $action->label('Again')),
+                Desk\Retitle::using(fn (Definition $action): Definition => $action->keyBindings(KeyBinding::make(Key::K)->primary(), KeyBinding::make(Key::P)->primary()->shift(), KeyBinding::make(Key::Enter))),
+                Desk\Assign::using(fn (Definition $action): Definition => $action->schema(Desk\AssignInput::class, fn (Columns $input): array => [
+                    TextInput::make($input->token)->unique(),
+                    TextInput::make($input->fee)->visibleFor('viewFee'),
+                ])),
+                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
+                Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
+                UrlAction::make('Read'),
+                DeleteBulkAction::make(),
+            ])->toolbarActions([
+                Desk\PublishSelected::using(fn (Definition $action): Definition => $action->downloads()->keyBindings(KeyBinding::make(Key::A))->modalHeadingUsing(fn (): string => 'Publish')->optimisticUsing(fn (): RowPatch => RowPatch::make())),
+                UrlAction::make('Guide')->url('/guide'),
+            ]);
+        }
+
+        public function indexHeaderActions(): array
+        {
+            return [
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()),
+                UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
+                UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
+            ];
+        }
+    };
+    $found = array_map(
+        fn (string $problem): string => (string) preg_replace('/^.*?(?:::|: )/', '', str_replace(['Halogen\Tests\Fixtures\Desk\\', $resource::class], ['', 'It'], $problem)),
+        problems(fn (Declarations $declarations) => $declarations->check([$resource, new Admin\UserResource])),
+    );
+
+    expect($found)->toBe([
+        'table() recordActions: two actions are [publish]. Give one a name() of its own.',
+        "table() recordActions: [assign] has the field [token], which can't be unique(): the action may write anything.",
+        'table() recordActions: [assign] AssignInput takes a $author_id, and the modal has no field of it. Let it be null, or give it a default.',
+        'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        "table() recordActions: [export] can't be atomic(): it runs once.",
+        'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
+        'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
+        'table() recordActions: [wrong]: Toggle [title] takes a boolean, and the input holds text.',
+        'table() recordActions: [read] has no URL: name it with url() or urlUsing().',
+        "table() recordActions: [delete] can't run there: it runs on the selected records, so place it in the toolbar.",
+        "table() toolbarActions: [publish-selected] can't download a file: one record's action alone can.",
+        'table() toolbarActions: [publish-selected] reads its modal from one record, and runs on none, or on many.',
+        "table() toolbarActions: [publish-selected] patches each row by its record with optimisticUsing(), which a bulk action can't: call optimistic().",
+        "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
+        'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
+        'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
+        'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one.',
+        'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks.',
+        "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
+        "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
+        "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
+        "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
+    ]);
+});
+
+it('refuses an action of a page that a simple resource lacks', function () {
+    $resource = new class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function isSimple(): bool
+        {
+            return true;
+        }
+
+        public function form(Columns $post): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $post): Table
+        {
+            return Table::make([])->recordActions([ViewAction::make()]);
+        }
+
+        public function editHeaderActions(Columns $post): array
+        {
+            return [];
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => str_replace($resource::class, 'It', $problem), problems(fn (Declarations $declarations) => $declarations->check([$resource]))))->toBe([
+        'It::table() recordActions: [view] opens a page that a simple resource hasn\'t. Call inModal().',
+        'It::editHeaderActions(): a simple resource has no such page. Place its actions on the table or in indexHeaderActions().',
+    ]);
+});

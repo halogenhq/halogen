@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Form\Field;
 use Halogen\Form\Select;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -51,6 +52,26 @@ final readonly class RelatedRecords
         $related = $record->getAttribute($select->title()->relation());
 
         return $related instanceof Model ? $this->label($related, $select->title()) : null;
+    }
+
+    /**
+     * The titles of the records that a modal starts with, of those that the user may choose.
+     *
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array<string, string>
+     */
+    public function labels(array $fields, array $values): array
+    {
+        $labels = [];
+        foreach ($fields as $field) {
+            $key = $values[$field->name()] ?? null;
+            if ($field instanceof Select && is_scalar($key) && $this->resource($field->title()) !== null) {
+                $labels[$field->name()] = ($this->chosen($field->title(), [(string) $key])[0] ?? null)?->label;
+            }
+        }
+
+        return array_filter($labels, is_string(...));
     }
 
     /**

@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Closure;
-use Halogen\Http\Catalog;
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
+use Halogen\Action\Page;
+use Halogen\Http\ActionSchema;
+use Halogen\Http\ActionStates;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
+use Halogen\Http\Precognition;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
 use Halogen\Http\RecordQuery;
@@ -16,28 +21,27 @@ use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
+use Halogen\Http\SavedRecord;
 use Halogen\Http\StaleRecord;
-use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
-use Halogen\Schema\Action;
 use Halogen\Schema\Map;
 use Halogen\Schema\PageComponent;
-use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
-use Halogen\Schema\Status;
+use Halogen\Schema\RecordView;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\OnceProp;
 use Inertia\OptionalProp;
-use Inertia\Response as Page;
+use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @internal */
@@ -55,30 +59,35 @@ final readonly class ResourceController
         private ResourceSchema $schema,
         private ListTables $tables,
         private RelatedRecords $related,
+        private ResourceActions $actions,
+        private ActionSchema $actionSchema,
+        private ActionStates $states,
+        private SavedRecord $saved,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
     }
 
-    public function index(Request $request): Page
+    public function index(Request $request): InertiaResponse
     {
         $this->access->authorize($this->resource, 'viewAny');
         $table = $this->tables->of($this->resource);
-        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->resources);
+        $toolbar = $this->actions->ofToolbar($this->resource);
+        $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
+        $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
         return Inertia::render(PageComponent::ResourcesIndex->value, [
             'resource' => $this->resource(null, $table),
-            'actionStates' => new Map,
+            ...$this->headerProps(Page::Index, null, array_values($pageActions)),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             'footerWidgets' => [],
-            'headerActions' => [],
             'headerWidgets' => [],
             'records' => $list->records(...),
             'query' => $list->query(...),
             'can' => $list->can(...),
             'recordActions' => $list->actions(...),
             'bulkActions' => $list->bulkActions(...),
-            'recordVersions' => null,
+            'recordVersions' => $list->versions(...),
             'pageSummaries' => null,
             'allSummaries' => null,
             'tabCounts' => null,
@@ -90,15 +99,14 @@ final readonly class ResourceController
         ]);
     }
 
-    public function create(): Page
+    public function create(): InertiaResponse
     {
         $this->access->authorize($this->resource, 'create');
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
             'resource' => $this->resource(null, $this->tables->of($this->resource)),
-            'actionStates' => new Map,
+            ...$this->headerProps(Page::Create, null),
             'formActions' => new Map,
-            'headerActions' => [],
             'optionLabels' => new Map,
         ]);
     }
@@ -108,42 +116,52 @@ final readonly class ResourceController
         $this->access->authorize($this->resource, 'create');
         $attributes = $this->form->validate($request, $this->resource, null);
         if ($request->isAttemptingPrecognition()) {
-            return $this->passed();
+            return Precognition::passed();
         }
         $record = $this->writer->create($this->resource, $attributes);
-        $this->toast('resources.notifications.created', $record);
+        $this->saved->toast($this->resource, 'resources.notifications.created', $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
             return redirect()->back(fallback: $this->url('index'));
         }
 
-        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->savedUrl($record));
+        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
     }
 
-    public function show(string $record): Page
+    public function show(string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
-        $actions = ['edit' => $this->access->allows($this->resource, 'update', $found) ? new RecordActionState(url: $this->url('edit', $found)) : null];
 
         return Inertia::render(PageComponent::ResourcesView->value, [
-            ...$this->recordProps($found, $actions),
+            ...$this->recordProps($found, Page::View),
             'canView' => true,
         ]);
     }
 
-    public function edit(string $record): Page
+    /** What a View page shows, for a modal over the list. */
+    public function recordView(string $record): JsonResponse
+    {
+        $found = $this->find($record);
+        $this->access->authorize($this->resource, 'view', $found);
+        $fields = $this->form->fields($this->resource, $found);
+
+        return response()->json(new RecordView(
+            entryUrls: new Map,
+            record: $this->values->form($this->resource, $found, $fields),
+            resource: $this->schema->of($this->resource, $fields, $this->tables->of($this->resource)),
+            optionLabels: $this->form->optionLabels($fields, $found),
+        ))->header('Cache-Control', 'no-store');
+    }
+
+    public function edit(string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
-        $canView = $this->access->allows($this->resource, 'view', $found);
 
         return Inertia::render(PageComponent::ResourcesEdit->value, [
-            ...$this->recordProps($found, [
-                'view' => $canView ? new RecordActionState(url: $this->url('show', $found)) : null,
-                'delete' => $this->access->allows($this->resource, 'delete', $found) ? new RecordActionState : null,
-            ]),
-            'canView' => $canView,
+            ...$this->recordProps($found, Page::Edit),
+            'canView' => $this->access->allows($this->resource, 'view', $found),
             'formActions' => new Map,
         ]);
     }
@@ -155,7 +173,7 @@ final readonly class ResourceController
         if ($request->isAttemptingPrecognition()) {
             $this->form->validate($request, $this->resource, $found);
 
-            return $this->passed();
+            return Precognition::passed();
         }
         try {
             $saved = $this->writer->update($this->resource, $found, $request);
@@ -164,24 +182,12 @@ final readonly class ResourceController
 
             return $this->back($this->url('edit', $found));
         }
-        $this->toast('resources.notifications.saved', $saved);
+        $this->saved->toast($this->resource, 'resources.notifications.saved', $saved);
         if ($this->resource->isSimple()) {
             return $this->back($this->url('index'));
         }
 
-        return redirect($this->savedUrl($saved), Response::HTTP_SEE_OTHER);
-    }
-
-    public function destroy(string $record): RedirectResponse
-    {
-        $found = $this->find($record);
-        $this->access->authorize($this->resource, 'delete', $found);
-        $this->writer->delete($this->resource, $found);
-        Notification::make(Catalog::current()->message('resources.deleted'))->status(Status::Success)->send();
-        $list = $this->url('index');
-
-        // The list keeps its page, and the record's own page is gone.
-        return parse_url(url()->previous(), PHP_URL_PATH) === parse_url($list, PHP_URL_PATH) ? $this->back($list) : redirect($list);
+        return redirect($this->saved->url($this->resource, $saved), Response::HTTP_SEE_OTHER);
     }
 
     /** What a simple resource's modal starts from, which the list asks for as it opens, or at once where its URL opens it. */
@@ -230,10 +236,25 @@ final readonly class ResourceController
     }
 
     /**
-     * @param  array<string, RecordActionState|null>  $actions
+     * @param  list<BoundAction>  $others  What shows elsewhere on the page and runs on no record.
      * @return array<string, mixed>
      */
-    private function recordProps(Model $record, array $actions): array
+    private function headerProps(Page $page, ?Model $record, array $others = []): array
+    {
+        $header = $this->actions->ofHeader($this->resource, $page);
+        $actions = [...$header->all(), ...$others];
+        $states = $this->states->of($this->resource, $actions, $record);
+        $badges = $this->states->badges($actions, $states);
+
+        return [
+            'actionStates' => $states,
+            'headerActions' => $this->actionSchema->of($this->resource, $header),
+            ...($badges === null ? [] : ['actionBadges' => Inertia::defer($badges)]),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function recordProps(Model $record, Page $page): array
     {
         $fields = $this->form->fields($this->resource, $record);
 
@@ -241,8 +262,7 @@ final readonly class ResourceController
             'resource' => $this->resource($record, $this->tables->of($this->resource)),
             'record' => fn () => $this->values->form($this->resource, $record, $fields),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
-            'actionStates' => new Map(array_filter($actions)),
-            'headerActions' => array_map(fn (string $name): Action => ResourceSchema::action($name), array_keys($actions)),
+            ...$this->headerProps($page, $record),
             'headerWidgets' => [],
             'footerWidgets' => [],
             'relationManagers' => [],
@@ -250,35 +270,6 @@ final readonly class ResourceController
             'entryUrls' => new Map,
             'fileUrls' => new Map,
         ];
-    }
-
-    private function toast(string $message, Model $record): void
-    {
-        $toast = Notification::make(Str::ucfirst(Catalog::current()->message($message, ['label' => $this->resource->modelLabel()])))->status(Status::Success);
-        $title = $this->values->title($this->resource, $record);
-        if ($title !== null) {
-            $toast->body($title);
-        }
-        if (! $this->resource->isSimple() && $this->reaches($record) && $this->access->allows($this->resource, 'view', $record)) {
-            $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->url('show', $record)));
-        }
-        $toast->send();
-    }
-
-    // A write may take the record out of the user's reach, whose pages are then a 404.
-    private function savedUrl(Model $record): string
-    {
-        return match (true) {
-            ! $this->reaches($record) => $this->url('index'),
-            $this->access->allows($this->resource, 'update', $record) => $this->url('edit', $record),
-            $this->access->allows($this->resource, 'view', $record) => $this->url('show', $record),
-            default => $this->url('index'),
-        };
-    }
-
-    private function reaches(Model $record): bool
-    {
-        return $this->resource->scopedQuery()->whereKey($record->getKey())->exists();
     }
 
     private function url(string $verb, ?Model $record = null): string
@@ -289,11 +280,5 @@ final readonly class ResourceController
     private function back(string $fallback): RedirectResponse
     {
         return redirect()->back(Response::HTTP_SEE_OTHER, fallback: $fallback);
-    }
-
-    // A live validation writes nothing.
-    private function passed(): Response
-    {
-        return response()->noContent(headers: ['Precognition' => 'true', 'Precognition-Success' => 'true']);
     }
 }

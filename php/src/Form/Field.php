@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
@@ -85,7 +86,7 @@ abstract class Field
 
     private mixed $default = Absent::Property;
 
-    /** @param Column<Model, mixed>|RelatedColumn<*, mixed> $column */
+    /** @param Column<Model|Input, mixed>|RelatedColumn<*, mixed> $column */
     final protected function __construct(public readonly Column|RelatedColumn $column) {}
 
     /** @return list<ValueKind> */
@@ -279,7 +280,7 @@ abstract class Field
     /**
      * Follows another field's value until the user edits this one.
      *
-     * @param  Column<Model, mixed>  $column
+     * @param  Column<Model|Input, mixed>  $column
      */
     public function deriveFrom(Column $column, Derive $using): static
     {
@@ -291,8 +292,8 @@ abstract class Field
     /**
      * Fills in a template from other fields, as `deriveFromTemplate('{} {}', $user->first_name, $user->last_name)` does.
      *
-     * @param  Column<Model, mixed>  $first
-     * @param  Column<Model, mixed>  ...$others
+     * @param  Column<Model|Input, mixed>  $first
+     * @param  Column<Model|Input, mixed>  ...$others
      */
     public function deriveFromTemplate(string $template, Column $first, Column ...$others): static
     {
@@ -392,6 +393,19 @@ abstract class Field
     }
 
     /**
+     * Whether a modal may give the action no value of the field.
+     *
+     * @internal
+     */
+    public function mayBeMissing(): bool
+    {
+        $isAsked = $this->requiresOn(Operation::Create) || $this->defaults() !== [] || $this->blank() !== null;
+
+        return ! $isAsked || ! $this->writesOn(Operation::Create) || $this->ability !== null
+            || $this->visibleWhen !== null || $this->hiddenWhen !== null || $this->disabledWhen !== null;
+    }
+
+    /**
      * What the field asks for that its column can't give, for the boot check.
      *
      * @internal
@@ -460,7 +474,7 @@ abstract class Field
 
     protected function cast(): ?string
     {
-        return ModelCast::of(new ($this->column->model()), $this->column->name());
+        return $this->column instanceof Column ? $this->column->cast() : ModelCast::of(new ($this->column->model()), $this->column->name());
     }
 
     protected function kind(): ?ValueKind

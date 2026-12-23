@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Halogen\Eloquent;
 
+use Halogen\Action\Input;
+use Halogen\Action\InputClass;
 use Illuminate\Database\Eloquent\Model;
+use LogicException;
 
 /**
- * @template-covariant TModel of Model
+ * @template-covariant TModel of Model|Input
  * @template-covariant TValue
  */
 final readonly class Column
@@ -32,7 +35,21 @@ final readonly class Column
     /** @internal The model that has the column. */
     public function holder(): Model
     {
-        return new $this->model;
+        return is_a($this->model, Model::class, true) ? new $this->model : throw new LogicException("[{$this->name}] is no column of a model.");
+    }
+
+    /** @internal What the model casts the column to, or the type of the action's input would. */
+    public function cast(): ?string
+    {
+        return is_a($this->model, Input::class, true)
+            ? InputClass::castOf($this->model, $this->name)
+            : ModelCast::of($this->holder(), $this->name);
+    }
+
+    /** @internal Whether it is a value of an action's input, which no table holds. */
+    public function isInput(): bool
+    {
+        return is_a($this->model, Input::class, true);
     }
 
     /**
@@ -42,6 +59,10 @@ final readonly class Column
      */
     public function __get(string $name): RelatedColumn
     {
+        if (! is_a($this->model, Model::class, true)) {
+            throw new LogicException("[{$this->name}] is no relation of a model.");
+        }
+
         return new RelatedColumn($this->model, $this->name, null, $name);
     }
 }

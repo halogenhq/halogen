@@ -1,7 +1,6 @@
 {
     "description": "The corpus files whose cases a language's builders don't build yet, each as { \"language\", \"file\", \"phase\" }: the file's name under conformance/corpus/v<version> without .json, and the phase that will build it. A language's coverage test fails on a corpus file that it neither builds nor lists here, and on an entry for a file that it builds.",
     "missing": [
-        { "language": "php", "file": "action-presentation", "phase": "P78" },
         { "language": "php", "file": "ai-access", "phase": "P78" },
         { "language": "php", "file": "board", "phase": "P78" },
         { "language": "php", "file": "builder", "phase": "P78" },
@@ -53,12 +52,10 @@
         { "language": "php", "file": "morph-to-select", "phase": "P78" },
         { "language": "php", "file": "one-time-code-input", "phase": "P78" },
         { "language": "php", "file": "openable-images", "phase": "P78" },
-        { "language": "php", "file": "optimistic-actions", "phase": "P78" },
         { "language": "php", "file": "phone-input", "phase": "P78" },
         { "language": "php", "file": "progress-column", "phase": "P78" },
         { "language": "php", "file": "progress-entry", "phase": "P78" },
         { "language": "php", "file": "radio", "phase": "P78" },
-        { "language": "php", "file": "record-actions", "phase": "P78" },
         { "language": "php", "file": "record-navigation", "phase": "P78" },
         { "language": "php", "file": "record-peek", "phase": "P78" },
         { "language": "php", "file": "related-records", "phase": "P78" },
@@ -102,7 +99,6 @@
         { "language": "php", "file": "time-picker", "phase": "P78" },
         { "language": "php", "file": "time-picker-steps", "phase": "P78" },
         { "language": "php", "file": "toggle-buttons", "phase": "P78" },
-        { "language": "php", "file": "toolbar-actions", "phase": "P78" },
         { "language": "php", "file": "tree-select", "phase": "P78" },
         { "language": "php", "file": "zero-limits", "phase": "P78" }
     ]

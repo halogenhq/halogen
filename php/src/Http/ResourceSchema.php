@@ -8,13 +8,10 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Form\Field;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
-use Halogen\Schema\Action;
-use Halogen\Schema\ActionGroup;
+use Halogen\Schema\ActionItem;
 use Halogen\Schema\CardRole;
-use Halogen\Schema\Color;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
-use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\Table;
@@ -36,8 +33,10 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
+    public function __construct(private ResourceActions $actions, private ActionSchema $schema) {}
+
     /**
-     * @param  Resource<*>  $resource
+     * @param  \Halogen\Resource<*>  $resource
      * @param  list<Field>  $fields
      */
     public function of(Resource $resource, array $fields, ListTable $table): Schema
@@ -51,36 +50,16 @@ final readonly class ResourceSchema
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
-            table: $this->table($table, $resource->resolveRecordTitle()?->name()),
+            table: $this->table($table, $resource->resolveRecordTitle()?->name(), $this->schema->of($resource, $this->actions->ofRows($resource)), $this->schema->of($resource, $this->actions->ofToolbar($resource))),
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }
 
-    public static function action(string $name): Action
-    {
-        $label = Catalog::current()->message("actions.{$name}");
-
-        return match ($name) {
-            'delete' => new Action($label, $name, requiresConfirmation: true, color: Color::Danger, icon: Icon::Trash, modalWidth: Width::Md),
-            'edit' => new Action($label, $name, requiresConfirmation: false, icon: Icon::Pencil),
-            default => new Action($label, $name, requiresConfirmation: false, icon: Icon::Eye),
-        };
-    }
-
-    private static function bulkDelete(): Action
-    {
-        return new Action(
-            Catalog::current()->message('actions.delete'),
-            'delete',
-            requiresConfirmation: true,
-            color: Color::Danger,
-            deselectRecordsAfterCompletion: true,
-            icon: Icon::Trash,
-            modalWidth: Width::Md,
-        );
-    }
-
-    private function table(ListTable $table, ?string $title): Table
+    /**
+     * @param  list<ActionItem>  $recordActions
+     * @param  list<ActionItem>  $toolbarActions
+     */
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions): Table
     {
         $columns = $table->columns;
         $sort = $table->defaultSort;
@@ -95,8 +74,8 @@ final readonly class ResourceSchema
             headerActions: [],
             maxSelectableRecords: self::MAX_SELECTED,
             paginationPageOptions: RecordList::PER_PAGE,
-            recordActions: [new ActionGroup([self::action('edit'), self::action('delete')])],
-            toolbarActions: [self::bulkDelete()],
+            recordActions: $recordActions,
+            toolbarActions: $toolbarActions,
             createAnother: true,
             defaultSort: $sort === null ? Absent::Property : new DefaultSort($sort->name, $sort->descending),
             filtersFormWidth: Width::Sm,

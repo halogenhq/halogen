@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Halogen\Action\ActionKind;
+use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
+use Halogen\Action\BoundGroup;
+use Halogen\Action\BuiltinAction;
+use Halogen\Action\KeyBinding;
+use Halogen\Action\Modal;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Field;
+use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\Action;
+use Halogen\Schema\ActionGroup;
+use Halogen\Schema\ActionItem;
+use Halogen\Schema\Color;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Map;
+use Halogen\Schema\Width;
+
+/**
+ * Actions as the wire describes them, with the fields of their modals that the user sees.
+ *
+ * @internal
+ */
+final readonly class ActionSchema
+{
+    public function __construct(private ResourceAccess $access) {}
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<ActionItem>
+     */
+    public function of(Resource $resource, BoundActions $actions): array
+    {
+        return $this->items($resource, $actions->items);
+    }
+
+    /**
+     * The fields of an action's modal that the user sees, which are the only ones that a run reads.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<Field>
+     */
+    public function fields(Resource $resource, BoundAction $action): array
+    {
+        return array_values(array_filter($action->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null)));
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  list<BoundAction|BoundGroup>  $items
+     * @return list<ActionItem>
+     */
+    private function items(Resource $resource, array $items): array
+    {
+        return array_map(fn (BoundAction|BoundGroup $item): ActionItem => $item instanceof BoundGroup ? $this->group($resource, $item) : $this->action($resource, $item), $items);
+    }
+
+    /** @param \Halogen\Resource<*> $resource */
+    private function group(Resource $resource, BoundGroup $bound): ActionGroup
+    {
+        $group = $bound->group;
+
+        return new ActionGroup(
+            $this->items($resource, $bound->items),
+            badge: $group->countBadge ?? Absent::Property,
+            buttonGroup: $group->isButtonGroup ?: Absent::Property,
+            color: $group->color ?? Absent::Property,
+            dropdownPlacement: $group->dropdownPlacement ?? Absent::Property,
+            icon: $group->icon ?? Absent::Property,
+            iconPosition: $group->iconPosition ?? Absent::Property,
+            label: $group->label ?? Absent::Property,
+            labeledFrom: $group->labeledFrom ?? Absent::Property,
+            maxHeight: $group->maxHeight ?? Absent::Property,
+            outlined: $group->isOutlined ?: Absent::Property,
+            size: $group->size ?? Absent::Property,
+            tooltip: $group->tooltip ?? Absent::Property,
+            view: $group->view ?? Absent::Property,
+        );
+    }
+
+    /** @param \Halogen\Resource<*> $resource */
+    private function action(Resource $resource, BoundAction $bound, bool $isFooter = false): Action
+    {
+        $shown = $bound->definition;
+        $modal = $shown instanceof Modal ? $shown : null;
+        $own = $bound->own();
+        [$icon, $isDestroying, $isConfirmed] = match (true) {
+            ! $shown instanceof BuiltinAction => [null, false, $own->isConfirmed ?? false],
+            $bound->name === 'delete' => [Icon::Trash, true, true],
+            $bound->name === 'replicate' => [Icon::Copy, false, true],
+            $bound->name === 'edit' => [Icon::Pencil, false, false],
+            default => [Icon::Eye, false, false],
+        };
+        $fields = $this->fields($resource, $bound);
+        $isFilled = $bound->fields !== [] || $bound->footers !== [];
+
+        return new Action(
+            $bound->label(),
+            $bound->name,
+            requiresConfirmation: $isConfirmed,
+            badge: $shown->countBadge ?? Absent::Property,
+            color: $shown->color ?? ($isDestroying ? Color::Danger : Absent::Property),
+            countBadge: $bound->pageBadge() !== null ? true : Absent::Property,
+            deselectRecordsAfterCompletion: $own?->isDeselecting || $shown instanceof BuiltinAction && $bound->kind === ActionKind::Bulk ? true : Absent::Property,
+            extraFooterActions: $bound->footers === [] ? Absent::Property : array_map(fn (BoundAction $footer): Action => $this->action($resource, $footer, isFooter: true), $bound->footers),
+            icon: $shown->icon ?? $icon ?? Absent::Property,
+            iconPosition: $shown->iconPosition ?? Absent::Property,
+            inModal: $shown instanceof ViewAction && $shown->isInModal ? true : Absent::Property,
+            keyBindings: $own === null || $own->keyBindings === [] ? Absent::Property : KeyBinding::written($own->keyBindings),
+            labeledFrom: $shown->labeledFrom ?? Absent::Property,
+            modalDescription: $modal->modalDescription ?? Absent::Property,
+            modalHeading: $modal->modalHeading ?? Absent::Property,
+            modalIcon: $modal->modalIcon ?? Absent::Property,
+            modalIconColor: $modal->modalIconColor ?? Absent::Property,
+            modalSubmitActionLabel: $modal->modalSubmitActionLabel ?? Absent::Property,
+            modalWidth: $modal->modalWidth ?? match (true) {
+                $modal?->isSlideOver, $isConfirmed && ! $isFilled => Width::Md,
+                $isFilled => Width::TwoXl,
+                default => Absent::Property,
+            },
+            openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
+            optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
+            outlined: $shown->isOutlined ?: Absent::Property,
+            recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null ? true : Absent::Property,
+            requiresVersion: $bound->isVersioned() ? true : Absent::Property,
+            resourceAction: in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
+            schema: $fields === [] ? Absent::Property : array_map(fn (Field $field) => $field->toSchema(), $fields),
+            size: $shown->size ?? Absent::Property,
+            slideOver: $modal?->isSlideOver ? true : Absent::Property,
+            tooltip: $shown->tooltip ?? Absent::Property,
+            view: $shown->view ?? Absent::Property,
+            withoutClosingByClickingAway: $modal !== null && ! $modal->isClosedByClickingAway ? true : Absent::Property,
+        );
+    }
+}

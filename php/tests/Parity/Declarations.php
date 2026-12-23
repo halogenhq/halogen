@@ -5,6 +5,16 @@ declare(strict_types=1);
 namespace Halogen\Tests\Parity;
 
 use Closure;
+use Halogen\Action\Action;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\BulkAction;
+use Halogen\Action\Definition;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\DeleteBulkAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\Item;
+use Halogen\Action\UrlAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Checkbox;
@@ -15,13 +25,29 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
+use Halogen\Schema\ActionSize;
 use Halogen\Schema\Color;
+use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Derive;
+use Halogen\Schema\DropdownPlacement;
 use Halogen\Schema\Icon;
+use Halogen\Schema\IconPosition;
+use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Tests\Parity\Actions\Archive;
+use Halogen\Tests\Parity\Actions\ArchiveSelected;
+use Halogen\Tests\Parity\Actions\DraftSelected;
+use Halogen\Tests\Parity\Actions\Duplicate;
+use Halogen\Tests\Parity\Actions\Feature;
+use Halogen\Tests\Parity\Actions\FeatureSelected;
+use Halogen\Tests\Parity\Actions\HandOver;
+use Halogen\Tests\Parity\Actions\Pin;
+use Halogen\Tests\Parity\Actions\Publish;
+use Halogen\Tests\Parity\Actions\PublishSelected;
+use Halogen\Tests\Parity\Actions\Unpublish;
 use Illuminate\Support\Facades\Date;
 
 use function Halogen\Form\field;
@@ -132,13 +158,42 @@ final class Declarations
     public static function resources(): array
     {
         return [
+            'record-actions' => [
+                self::rows(ViewAction::make(), EditAction::make(), DeleteAction::make()),
+                self::rows(DeleteAction::make()),
+                self::rows(ViewAction::make()->inModal()),
+                self::rows(Feature::class, Pin::class, Archive::class, UrlAction::make('View on the blog')->url('/blog/1')->openUrlInNewTab()),
+                self::rows(Publish::class),
+                self::rows(HandOver::class),
+                self::rows(ActionGroup::make([Unpublish::class, Duplicate::class, UrlAction::make('Preview')->url('/preview/1')])),
+            ],
+            'toolbar-actions' => [
+                self::toolbar(PublishSelected::class, DeleteBulkAction::make()),
+                self::toolbar(ActionGroup::make([ArchiveSelected::class, FeatureSelected::class])),
+            ],
+            'optimistic-actions' => [
+                self::toolbar(DraftSelected::class),
+            ],
+            'action-presentation' => [
+                self::rows(
+                    Feature::using(fn (Definition $action): Definition => $action->badge()->color(Color::Info)),
+                    Pin::using(fn (Definition $action): Definition => $action->outlined()->size(ActionSize::Lg)->iconPosition(IconPosition::After)),
+                    Archive::using(fn (Definition $action): Definition => $action->button()->labeledFrom(ContainerSize::Lg)),
+                    Duplicate::using(fn (Definition $action): Definition => $action->countBadge(new NavigationBadge(color: Color::Warning, label: '3'))),
+                ),
+                self::rows(ActionGroup::make([
+                    Duplicate::class,
+                    ActionGroup::make([Unpublish::class])->label('Danger zone'),
+                ])->dropdownPlacement(DropdownPlacement::TopStart)->maxHeight(240)),
+                self::rows(ActionGroup::make([Pin::class, Archive::class])->buttonGroup()),
+            ],
             'icon-column' => [
                 self::list(fn (Columns $post): Table => Table::make([
                     TextColumn::make($post->title),
                     IconColumn::boolean($post->published)->sortable(),
                     IconColumn::boolean($post->featured)->trueIcon(Icon::Star)->falseColor(Color::Gray),
                     IconColumn::make($post->status)->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])->colors(['published' => Color::Success]),
-                ])),
+                ])->recordActions([])->toolbarActions([])),
             ],
             'icon-column-labels' => [
                 self::list(fn (Columns $post): Table => Table::make([
@@ -148,9 +203,27 @@ final class Declarations
                         ->icons(['draft' => Icon::Pencil, 'published' => Icon::Check])
                         ->labels(['draft' => 'Draft', 'published' => 'Published'])
                         ->iconOnly(),
-                ])),
+                ])->recordActions([])->toolbarActions([])),
             ],
         ];
+    }
+
+    /**
+     * @param  Item|class-string<Action<*, *>>  ...$actions
+     * @return resource<Post>
+     */
+    private static function rows(Item|string ...$actions): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)])->recordActions(array_values($actions))->toolbarActions([]));
+    }
+
+    /**
+     * @param  Item|class-string<BulkAction<*, *>>  ...$actions
+     * @return resource<Post>
+     */
+    private static function toolbar(Item|string ...$actions): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)])->recordActions([])->toolbarActions(array_values($actions)));
     }
 
     /**

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Newsroom;
 
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ReplicateAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
@@ -52,6 +56,6 @@ class TagResource extends Resource
         ])->filters([
             TernaryFilter::make($tag->featured),
             SelectFilter::relationship($tag->parent->name)->emptyOption(),
-        ]);
+        ])->recordActions([ViewAction::make()->inModal(), EditAction::make(), DeleteAction::make(), ReplicateAction::make()]);
     }
 }

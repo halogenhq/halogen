@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
@@ -117,12 +118,19 @@ final readonly class PanelRoutes
                 'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
+            'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
             'store' => $router->post($slug, [ResourceController::class, 'store']),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
-            'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),
+            'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record']),
+            'action-modal' => $router->get("{$slug}/{record}/action-modal", [ActionController::class, 'modal']),
+            'action-download' => $router->get("{$slug}/{record}/action-downloads/{token}", [ActionController::class, 'download']),
+            'record-action-options' => $router->get("{$slug}/{record}/actions/{action}/fields/{field}/options", [ActionController::class, 'recordOptions']),
+            'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource']),
+            'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'resourceOptions']),
+            'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
         ];
         foreach ($routes as $verb => $route) {
             $route->name("{$slug}.{$verb}")->defaults('resource', $class);

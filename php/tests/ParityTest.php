@@ -60,12 +60,7 @@ it('builds the forms of the corpus', function (string $file) {
 })->with(array_keys(Declarations::forms()));
 
 it('builds the lists of the corpus', function (string $file) {
-    $resources = array_map(function ($resource) {
-        $schema = Corpus::decode((new ResourceSchema)->of($resource, [], new ListTable($resource->resolveTable()->columns, [], null, null)));
-
-        // Each list edits and deletes its records until a builder places the actions (T78.13).
-        return [...$schema, 'table' => [...(array) $schema['table'], 'recordActions' => [], 'toolbarActions' => []]];
-    }, Declarations::resources()[$file]);
+    $resources = array_map(fn ($resource) => Corpus::decode(app(ResourceSchema::class)->of($resource, [], new ListTable($resource->resolveTable()->columns, [], null, null))), Declarations::resources()[$file]);
 
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
 })->with(array_keys(Declarations::resources()));

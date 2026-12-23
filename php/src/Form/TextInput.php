@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -44,7 +45,7 @@ final class TextInput extends Field
 
     private Icon|CustomIcon|null $suffixIcon = null;
 
-    /** @param Column<Model, string|int|float> $column */
+    /** @param Column<Model|Input, string|int|float> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -228,7 +229,7 @@ final class TextInput extends Field
             "is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`." => $isBounded && ! $this->isNumber(),
             "is a number, which `maxLength()` can't bound: use `maxValue()`." => $this->maxLength !== null && $this->isNumber(),
             'reveals a password that it doesn\'t mask: call `password()` too.' => $this->isRevealable && ! $this->isPassword,
-            "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword
+            "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword && $this->column instanceof Column && ! $this->column->isInput()
                 && ! Str::startsWith((string) $this->cast(), ['hashed', 'encrypted']),
         ]));
     }

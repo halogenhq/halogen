@@ -13,6 +13,7 @@ use Halogen\Schema\Status;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Support\Header;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,12 +27,25 @@ use Throwable;
  */
 final readonly class Failure
 {
+    // Any other refusal says something of the record that the page shows, which stays open under its toast.
+    private const array KEPT = [Response::HTTP_FORBIDDEN, Response::HTTP_NOT_FOUND, Response::HTTP_LOCKED, Response::HTTP_TOO_MANY_REQUESTS];
+
     public function __construct(private PanelDefinition $panel) {}
+
+    /** Answers a refusal of the request with its own status and page, where a save goes back to keep what the user typed. */
+    public static function keepsStatus(Request $request): void
+    {
+        $request->attributes->set(self::class, true);
+    }
 
     public function answer(Request $request, Response $response): Response
     {
         $exception = $response->exception ?? null;
         $status = $response->getStatusCode();
+        if ($exception instanceof ValidationException && $request->hasSession()) {
+            // Laravel flashes the input for a form that the server renders, and the session's store would hold it as it was typed.
+            $request->session()->forget('_old_input');
+        }
         if (! $exception instanceof Throwable || $status < 400) {
             return $response;
         }
@@ -44,14 +58,15 @@ final readonly class Failure
         if ($status === Response::HTTP_UNPROCESSABLE_ENTITY || $request->expectsJson() || $isDebugged) {
             return $response;
         }
-        if ($request->hasHeader(Header::INERTIA) && ! $request->isMethodSafe()) {
+        $isKept = $request->attributes->has(self::class) && ($status >= 500 || in_array($status, self::KEPT, true));
+        if ($request->hasHeader(Header::INERTIA) && ! $request->isMethodSafe() && ! $isKept) {
             return $this->toast($status, $exception);
         }
 
         $page = Inertia::render(PageComponent::Error->value, ['error' => new PageError($this->message($status, $exception), $status)])
             ->toResponse($request);
         $page->setStatusCode($status);
-        foreach (['X-CSRF-Error', 'Retry-After', 'Allow'] as $header) {
+        foreach (['X-CSRF-Error', 'Retry-After', 'Allow', 'X-RateLimit-Limit', 'X-RateLimit-Remaining'] as $header) {
             if ($response->headers->has($header)) {
                 $page->headers->set($header, $response->headers->get($header));
             }

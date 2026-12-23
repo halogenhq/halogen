@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Action\BoundAction;
+use Halogen\Action\BoundActions;
 use Halogen\Eloquent\RelatedColumn;
-use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
@@ -38,7 +39,9 @@ final class RecordList
         private readonly ListQuery $asked,
         private readonly ResourceAccess $access,
         private readonly RecordValues $values,
-        private readonly PanelResources $resources,
+        private readonly ActionStates $states,
+        private readonly BoundActions $rowActions,
+        private readonly BoundActions $toolbarActions,
     ) {}
 
     /** @return array<string, mixed> */
@@ -73,10 +76,9 @@ final class RecordList
     /** @return Map<Map<RecordActionState>> */
     public function actions(): Map
     {
-        return $this->each(fn (Model $record): Map => new Map(array_filter([
-            'edit' => $this->access->allows($this->resource, 'update', $record) ? new RecordActionState(url: $this->resources->url($this->resource, 'edit', $record)) : null,
-            'delete' => $this->access->allows($this->resource, 'delete', $record) ? new RecordActionState : null,
-        ])));
+        $actions = $this->rowActions->all();
+
+        return $this->each(fn (Model $record): Map => $this->states->of($this->resource, $actions, $record));
     }
 
     /**
@@ -86,9 +88,19 @@ final class RecordList
      */
     public function bulkActions(): Map
     {
-        return new Map(array_filter($this->each(
-            fn (Model $record): array => $this->access->allows($this->resource, 'delete', $record) ? ['delete'] : [],
-        )->entries));
+        return new Map(array_filter($this->each(fn (Model $record): array => $this->states->bulk($this->resource, $this->toolbarActions, $record))->entries));
+    }
+
+    /**
+     * What each record's version is, for a bulk action that refuses one that changed since.
+     *
+     * @return Map<string>|null
+     */
+    public function versions(): ?Map
+    {
+        return array_any($this->toolbarActions->all(), fn (BoundAction $action): bool => $action->isVersioned())
+            ? $this->each(fn (Model $record): string => RecordVersion::of($this->resource, $record))
+            : null;
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Halogen\Form;
 use Closure;
 use DateTimeInterface;
 use DateTimeZone;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
@@ -39,7 +40,7 @@ final class DateTimePicker extends Field
 
     private Icon|CustomIcon|null $suffixIcon = null;
 
-    /** @param Column<Model, DateTimeInterface> $column */
+    /** @param Column<Model|Input, DateTimeInterface> $column */
     public static function make(Column $column): self
     {
         return new self($column);
@@ -176,7 +177,8 @@ final class DateTimePicker extends Field
 
     private function isDay(): bool
     {
-        return ModelCast::isDay($this->cast());
+        // An input's type tells no day from a time.
+        return ModelCast::isDay($this->cast()) || ! $this->hasTime && $this->column instanceof Column && $this->column->isInput();
     }
 
     /**

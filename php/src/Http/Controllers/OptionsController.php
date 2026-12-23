@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Eloquent\RelatedColumn;
-use Halogen\Form\Field;
-use Halogen\Form\Select;
+use Halogen\Http\FieldOptions;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
 use Halogen\Http\RelatedRecords;
@@ -39,19 +38,15 @@ final readonly class OptionsController
         $this->resource = $resources->get($resource);
     }
 
-    public function field(Request $request, string $field): JsonResponse
+    public function field(Request $request, FieldOptions $options, string $field): JsonResponse
     {
-        $select = array_find($this->resource->resolveForm()->fields, fn (Field $one): bool => $one->name() === $field);
-        abort_unless($select instanceof Select, 404);
+        $select = FieldOptions::select($this->resource->resolveForm()->fields, $field);
         // A field that the policy decides on each record is on some record's page.
         if (! $this->access->decidesByRecord($this->resource, $select) && ! $this->access->shows($this->resource, $select, null)) {
             throw new AuthorizationException;
         }
-        $search = ListQuery::text($request->query('search'));
 
-        return response()->json($request->query->has('page')
-            ? $this->related->page($select->title(), $search, ListQuery::whole($request->query('page')) ?? 1)->withQueryString()
-            : $this->related->options($select->title(), $search));
+        return $options->answer($request, $select);
     }
 
     public function filter(Request $request, ListTables $tables, string $filter): JsonResponse

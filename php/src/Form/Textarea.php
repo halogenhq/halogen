@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -18,7 +19,7 @@ final class Textarea extends Field
 
     private bool $hasAutosize = false;
 
-    /** @param Column<Model, string> $column */
+    /** @param Column<Model|Input, string> $column */
     public static function make(Column $column): self
     {
         return new self($column);

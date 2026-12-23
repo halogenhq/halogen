@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Halogen\Eloquent;
 
+use Halogen\Action\Input;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use ReflectionMethod;
 use ReflectionNamedType;
 
 /**
- * @template-covariant TModel of Model
+ * @template-covariant TModel of Model|Input
  */
 final class Columns
 {
@@ -27,9 +28,8 @@ final class Columns
     /** @return Column<TModel, mixed>|Relation<EloquentRelation<Model, Model, mixed>> */
     public function __get(string $name): Column|Relation
     {
-        $relation = self::relationType($this->_model, $name);
-
-        if ($relation === null) {
+        $relation = is_a($this->_model, Model::class, true) ? self::relationType($this->_model, $name) : null;
+        if ($relation === null || ! is_a($this->_model, Model::class, true)) {
             return new Column($this->_model, $name);
         }
 

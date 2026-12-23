@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Action\BoundAction;
+use Halogen\Action\UrlAction;
 use Halogen\Form\Field;
 use Halogen\Resource;
 use Halogen\Table\Column;
@@ -67,6 +69,49 @@ final readonly class ResourceAccess
 
         return is_object($policy) && $item->ability !== null && method_exists($policy, $item->ability)
             && (new ReflectionMethod($policy, $item->ability))->getNumberOfRequiredParameters() > 1;
+    }
+
+    /**
+     * Whether the action's policy lets the user run it, on the record where it runs on one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function answers(Resource $resource, BoundAction $action, ?Model $record): Response
+    {
+        $shown = $action->definition;
+
+        return match (true) {
+            $action->handler !== null => $this->gate->inspect($action->handler->ability(), $record ?? $resource->model()),
+            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? $record ?? $resource->model()),
+            $action->isBuiltin('replicate') => $this->replicates($resource, $record),
+            default => $this->inspect($resource, $action->isBuiltin('edit') ? 'update' : $action->name, $record),
+        };
+    }
+
+    /**
+     * Refuses an action that the user sees nowhere on the record, or sees disabled.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function authorizeAction(Resource $resource, BoundAction $action, ?Model $record): void
+    {
+        abort_if(! $action->isVisible($record) || $action->isDisabled($record), 403);
+        $this->answers($resource, $action, $record)->authorize();
+    }
+
+    /**
+     * A copy reads the record and creates another, and the policy's `replicate` may refuse it where it has one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function replicates(Resource $resource, ?Model $record): Response
+    {
+        $answer = $this->inspect($resource, 'view', $record);
+        if ($answer->allowed()) {
+            $answer = $this->inspect($resource, 'create');
+        }
+
+        return $answer->allowed() && $this->hasMethod($resource->model(), 'replicate') ? $this->inspect($resource, 'replicate', $record) : $answer;
     }
 
     /** @param class-string<Model> $model */

@@ -4,38 +4,36 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Action\ActionResult;
+use Halogen\Action\BoundAction;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Conditions;
-use Halogen\Http\BulkOutcome;
+use Halogen\Http\ActionAnswer;
+use Halogen\Http\ActionRunner;
+use Halogen\Http\ActionSchema;
+use Halogen\Http\ActionThrottle;
 use Halogen\Http\Catalog;
+use Halogen\Http\Failure;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
-use Halogen\Http\RecordQuery;
-use Halogen\Http\RecordValues;
-use Halogen\Http\RecordWriter;
+use Halogen\Http\Precognition;
+use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceAccess;
+use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
-use Halogen\Schema\Outcome;
 use Halogen\Schema\Status;
 use Halogen\Support\RecordKey;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
-use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
-use Throwable;
 
-/**
- * Deletes a selection, each record in a transaction of its own, so that one that stays keeps none of the others.
- *
- * @internal
- */
+/** @internal */
 final readonly class BulkActionController
 {
     /** @var \Halogen\Resource<Model> */
@@ -44,8 +42,12 @@ final readonly class BulkActionController
     public function __construct(
         private PanelResources $resources,
         private ResourceAccess $access,
-        private RecordWriter $writer,
-        private RecordValues $values,
+        private ResourceActions $actions,
+        private ActionSchema $schema,
+        private ActionRunner $runner,
+        private ActionThrottle $throttle,
+        private ActionAnswer $answer,
+        private RecordForm $form,
         private ListTables $tables,
         #[RouteParameter('resource')] string $resource,
     ) {
@@ -54,58 +56,60 @@ final readonly class BulkActionController
 
     public function __invoke(Request $request, string $action): Response
     {
+        Failure::keepsStatus($request);
+        // The toast names records, whichever way they were selected.
         $this->access->authorize($this->resource, 'viewAny');
-        abort_unless($action === 'delete', 404);
+        $bound = $this->actions->onSelection($this->resource, $action);
         $keys = $this->selected($request);
         if ($request->isAttemptingPrecognition()) {
-            return response()->noContent(headers: ['Precognition' => 'true', 'Precognition-Success' => 'true']);
+            $this->input($request, $bound);
+
+            return Precognition::passed();
+        }
+        if ($request->request->get('all') === true && $bound->isVersioned()) {
+            return $this->refused('bulk_actions.requires_selection');
         }
         if (count($keys) > ResourceSchema::MAX_SELECTED) {
-            Notification::make(Catalog::current()->message('bulk_actions.too_many', ['max' => ResourceSchema::MAX_SELECTED]))->status(Status::Danger)->send();
-        } else {
-            $outcome = new BulkOutcome;
-            foreach ($keys as $key) {
-                $this->delete($key, $outcome);
-            }
-            $outcome->toast()->send();
+            return $this->refused('bulk_actions.too_many', ['max' => ResourceSchema::MAX_SELECTED]);
         }
+        $this->throttle->attempt($this->resource, $bound);
+        $outcome = $this->runner->onSelection($this->resource, $bound, $keys, $this->input($request, $bound), $this->versions($request));
+        if ($outcome instanceof ActionResult) {
+            return $this->answer->of($request, $this->resource, $outcome);
+        }
+        $outcome->toast()->send();
         $list = $this->resources->url($this->resource, 'index');
 
         return parse_url(url()->previous(), PHP_URL_PATH) === parse_url($list, PHP_URL_PATH) ? redirect()->back(fallback: $list) : redirect($list);
     }
 
-    private function delete(string $key, BulkOutcome $outcome): void
+    /** @param array<string, int> $replace */
+    private function refused(string $message, array $replace = []): Response
     {
-        $record = RecordQuery::ofRoute($this->resource, $key)->first();
-        if ($record === null) {
-            $outcome->leave(Outcome::Rejected);
+        Notification::make(Catalog::current()->message($message, $replace))->status(Status::Danger)->send();
 
-            return;
-        }
-        $title = $this->values->title($this->resource, $record);
-        $answer = $this->access->inspect($this->resource, 'delete', $record);
-        if ($answer->denied()) {
-            $outcome->leave(Outcome::Rejected, $title, $answer->message());
+        return $this->answer->back($this->resource);
+    }
 
-            return;
-        }
-        try {
-            $this->writer->delete($this->resource, $record);
-            $outcome->succeed();
-        } catch (AuthorizationException $denied) {
-            $outcome->leave(Outcome::Rejected, $title, $denied->getMessage());
-        } catch (Throwable $failure) {
-            if ($failure instanceof ModelNotFoundException && $failure->getModel() === $this->resource->model()) {
-                $outcome->leave(Outcome::Rejected);
+    private function input(Request $request, BoundAction $action): Input
+    {
+        $sent = $request->request->all()['input'] ?? [];
 
-                return;
-            }
-            $isWritten = $failure instanceof HttpExceptionInterface && $failure->getStatusCode() < 500;
-            if (! $isWritten) {
-                report($failure);
-            }
-            $outcome->leave(Outcome::Failed, $title, $isWritten ? $failure->getMessage() : null);
+        return $action->input($this->form->check($this->resource, $this->schema->fields($this->resource, $action), is_array($sent) ? $sent : []));
+    }
+
+    /** @return array<string> */
+    private function versions(Request $request): array
+    {
+        $versions = $request->request->all()['versions'] ?? [];
+
+        $sent = [];
+        foreach (is_array($versions) ? $versions : [] as $key => $version) {
+            // One that is no version matches none.
+            $sent[(string) $key] = is_scalar($version) ? (string) $version : '';
         }
+
+        return $sent;
     }
 
     /**

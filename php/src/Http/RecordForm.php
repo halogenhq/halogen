@@ -21,6 +21,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
 
 /**
  * The fields of a resource's form that the user sees, which are the only ones that a write reads.
@@ -51,14 +52,27 @@ final readonly class RecordForm
      */
     public function validate(Request $request, Resource $resource, ?Model $record): array
     {
+        return $this->check($resource, $this->fields($resource, $record), $request->all(), $record);
+    }
+
+    /**
+     * The values that a create of the fields would write, from what a modal sent.
+     *
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $fields  Those that the user sees.
+     * @param  array<mixed>  $sent
+     * @return array<string, mixed>
+     */
+    public function check(Resource $resource, array $fields, #[SensitiveParameter] array $sent, ?Model $record = null): array
+    {
         $operation = $record === null ? Operation::Create : Operation::Edit;
-        $fields = array_filter($this->fields($resource, $record), fn (Field $field): bool => $field->writesOn($operation));
+        $fields = array_filter($fields, fn (Field $field): bool => $field->writesOn($operation));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
         $stored = $record === null ? [] : $this->values->fields($record, array_values($fields));
         /** @var array<string, mixed> $sent */
-        $sent = $request->only($names);
+        $sent = array_intersect_key($sent, $fields);
         if ($record === null) {
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
