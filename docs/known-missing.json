@@ -28,7 +28,7 @@
     { "language": "php", "page": "forms/drafts-and-autosave", "task": "T78.28" },
     { "language": "php", "page": "forms/file-upload", "section": "uploads-waiting-to-be-saved", "task": "T78.28" },
     { "language": "php", "page": "forms/rich-editor", "section": "writing-together", "task": "T78.38" },
-    { "language": "php", "page": "forms/tags-input", "section": "cleaning-the-tags", "task": "T78.12" },
+    { "language": "php", "page": "forms/tags-input", "section": "cleaning-the-tags", "task": "T78.44" },
     { "language": "php", "page": "forms/translatable-fields", "task": "T78.40" },
     { "language": "php", "page": "getting-started/ai-coding-agents", "task": "T78.47" },
     { "language": "php", "page": "getting-started/beside-laravel-php", "task": "T78.44" },
