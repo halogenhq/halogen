@@ -12,9 +12,12 @@
     ],
     "require": {
         "php": "^8.4",
+        "firebase/php-jwt": "^7.3",
         "giggsey/libphonenumber-for-php-lite": "^9.0.40",
         "halogen/halogen": "dev-main",
         "laravel/framework": "^13.47",
+        "laravel/mcp": "^1.4",
+        "laravel/sanctum": "^4.5",
         "laravel/socialite": "^5.33",
         "openspout/openspout": "^5.16.1"
     },

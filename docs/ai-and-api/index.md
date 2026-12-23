@@ -41,8 +41,8 @@ If you want an AI tool that helps you write code instead, see [AI coding agents]
 
 You decide on each resource, in two separate places:
 
-- The :rust[`ai`]:go[`AI`] method covers the assistant and the MCP server. A resource without it may be read, and nothing else.
-- The :rust[`api`]:go[`API`] method covers the HTTP API. A resource without it is closed.
+- The :rust[`ai`]:go[`AI`]:php[`ai`] method covers the assistant and the MCP server. A resource without it may be read, and nothing else.
+- The :rust[`api`]:go[`API`]:php[`api`] method covers the HTTP API. A resource without it is closed.
 
 For example, you may let the assistant ship one order at a time, and let a script ship a whole pallet. Neither choice changes the buttons your team sees on the page.
 

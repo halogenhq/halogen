@@ -2,8 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Admin\CategoryResource;
+use App\Admin\CustomerResource;
+use App\Admin\OrderItemResource;
+use App\Admin\ProductResource;
+use App\Admin\TagResource;
 use App\Enums\Role;
 use App\Models\User;
+use Docs\Integrations\OrderResource;
+use Docs\Integrations\Snippets;
+use Halogen\Mcp\Mcp;
+use Halogen\Panel;
 use Tests\ServesPanel;
 use Tests\TestCase;
 
@@ -38,4 +47,19 @@ function toastButton(): string
 {
     /** @var string */
     return data_get(session('inertia.flash_data'), 'toasts.0.actions.0.runUrl');
+}
+
+/**
+ * Serves the panel to scripts and AI clients, with all that the form of an order chooses from.
+ *
+ * @param  class-string<Halogen\Resource<*>>  $orders
+ */
+function servesPrograms(Panel $panel, string $orders = OrderResource::class): void
+{
+    ServesPanel::serve($panel->databaseNotifications()->resources([$orders, CustomerResource::class, OrderItemResource::class, ProductResource::class, CategoryResource::class, TagResource::class]));
+}
+
+function servesOrdersToPrograms(): void
+{
+    servesPrograms(Snippets::api()->mcp(Mcp::make()));
 }

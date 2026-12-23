@@ -15,6 +15,7 @@ use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
 use Halogen\Action\ViewAction;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
@@ -165,6 +166,18 @@ class OrderResource extends Resource
     {
         return [OrderItems::class];
     }
+
+    // #region integrations/resource-access/orders
+    public function ai(Columns $order): AiAccess
+    {
+        return AiAccess::read()
+            ->description('Orders awaiting shipment or already with the carrier.')
+            ->delete()
+            ->action(MarkAsShipped::class)
+            ->bulkAction(MarkSelectedAsShipped::class)
+            ->withoutFields([$order->notes]);
+    }
+    // #endregion integrations/resource-access/orders
 
     // #region forms/field-basics/hidden-1
     public function mutateBeforeCreate(array $attributes): array

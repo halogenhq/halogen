@@ -12,45 +12,52 @@ prerequisites:
 api:
   rust: halogen::api::ApiAccess
   go: halogenhq.dev/halogen/api.Access
+  php: Halogen\Api\ApiAccess
 ---
 
 ## Introduction
 
-The HTTP API lets a script work with the records of your panel. A warehouse system could read the open orders every morning and mark them as shipped. You turn it on using the panel's :rust[`api`]:go[`API`] method:
+The HTTP API lets a script work with the records of your panel. A warehouse system could read the open orders every morning and mark them as shipped. You turn it on using the panel's :rust[`api`]:go[`API`]:php[`api`] method:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/1]{meta='title="src/admin/panel.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/panel.go#integrations/http-api/1]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 The API is then at `/admin/api`. By default, every resource in it is closed. You open the operations you need on each resource.
 
-A script signs in with an [access token](access-tokens.md) or through [OAuth](oauth.md). Add at least one of them, or the panel doesn't start. The request runs as the user who owns the token, so your [policies](../users/authorization.md) and validation rules apply.
+A script signs in with an [access token](access-tokens.md) or through [OAuth](oauth.md). Add at least one of them, or the panel doesn't start.:php[ The tokens need the `laravel/sanctum` package.] The request runs as the user who owns the token, so your [policies](../users/authorization.md) and validation rules apply.
 
 ## Opening a resource
 
-You choose what scripts may do in the resource's :rust[`api`]:go[`API`] method. In this example, a script may read and edit orders and ship them, but not create or delete them:
+You choose what scripts may do in the resource's :rust[`api`]:go[`API`]:php[`api`] method. In this example, a script may read and edit orders and ship them, but not create or delete them:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/3]{meta='title="src/admin/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/orders.go#integrations/http-api/3]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/app/Integrations/OrderResource.php#integrations/http-api/3]{meta='title="app/Admin/OrderResource.php"'}
+
 The methods work like those that [open a resource to AI](resource-access.md), but the two are separate. Opening an operation to one doesn't open it to the other.
 
-- Start from :rust[`ApiAccess::read`]:go[`api.NewReadAccess`] to open the list and the records, or from :rust[`ApiAccess::none`]:go[`api.NewAccess`] to open nothing.
-- Add :rust[`create`, `update` and `delete`]:go[`Create`, `Update` and `Delete`] for the writes you need. To open `delete`, the resource must have a delete button on its rows or its record pages.
-- Add :rust[`action` or `bulk_action`]:go[`Action` or `BulkAction`] for each action. The resource must also show it to your team.
-- Leave columns out with :rust[`without_fields`]:go[`WithoutFields`]. Scripts can't read them, write them, or sort and filter by them. If you leave out a foreign key, its relationship goes too.
-- Say what the resource holds with :rust[`description`]:go[`Description`]. The text appears in the [API's description](#export-the-api-description).
+- Start from :rust[`ApiAccess::read`]:go[`api.NewReadAccess`]:php[`ApiAccess::read`] to open the list and the records, or from :rust[`ApiAccess::none`]:go[`api.NewAccess`]:php[`ApiAccess::none`] to open nothing.
+- Add :rust[`create`, `update` and `delete`]:go[`Create`, `Update` and `Delete`]:php[`create`, `update` and `delete`] for the writes you need. To open `delete`, the resource must have a delete button on its rows or its record pages.
+- Add :rust[`action` or `bulk_action`]:go[`Action` or `BulkAction`]:php[`action` or `bulkAction`] for each action. The resource must also show it to your team.
+- Leave columns out with :rust[`without_fields`]:go[`WithoutFields`]:php[`withoutFields`]. Scripts can't read them, write them, or sort and filter by them. If you leave out a foreign key, its relationship goes too.
+- Say what the resource holds with :rust[`description`]:go[`Description`]:php[`description`]. The text appears in the [API's description](#export-the-api-description).
 
 A closed operation answers with a `404`, as if it didn't exist.
 
 ### Linking related records
 
-If scripts should also change which records belong together, open the [relation manager](../resources/managing-relationships.md) with the :rust[`relation_manager`]:go[`RelationManager`] method. Here, a script may add tags to a product and remove them:
+If scripts should also change which records belong together, open the [relation manager](../resources/managing-relationships.md) with the :rust[`relation_manager`]:go[`RelationManager`]:php[`relationManager`] method. Here, a script may add tags to a product and remove them:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/relationships]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/tags.go#integrations/http-api/relationships]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Linked/ProductResource.php#integrations/http-api/relationships]{meta='title="app/Admin/ProductResource.php"'}
 
 ### Choosing the fields yourself
 
@@ -60,16 +67,26 @@ By default, a script reads the columns and entries of your table and View page, 
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/feed.go#integrations/http-api/feed]{meta='title="admin/feed.go"'}
 
-Then pass them to the :rust[`representation`]:go[`Representation`] and :rust[`input`]:go[`Input`] methods:
+::include[../../php/examples/shop/docs/app/Integrations/Feed/ProductFeedItem.php#integrations/http-api/feed]{meta='title="app/Api/ProductFeedItem.php"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Feed/PriceUpdate.php#integrations/http-api/feed]{meta='title="app/Api/PriceUpdate.php"'}
+
+Then pass them to the :rust[`representation`]:go[`Representation`]:php[`representation`] and :rust[`input`]:go[`Input`]:php[`input`] methods:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/6]{meta='title="src/admin/products.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/products.go#integrations/http-api/6]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/app/Integrations/Feed/ProductResource.php#integrations/http-api/6]{meta='title="app/Admin/ProductResource.php"'}
+
 The form's rules still check what comes in. A script must send every required value of the input, even when it changes only one. Lists leave out the records the user may not view.
 
 :::rust
 The type you return needs `schemars::JsonSchema`, so enable the `derive` feature of the `schemars` crate.
+:::
+
+:::php
+Each closure must declare the type of its class: `representation` the one it returns, and `input` the one it takes. The public properties of the first are what a script reads. The array that `input` returns holds the form's values by field.
 :::
 
 :::warning
@@ -86,13 +103,15 @@ These methods belong to the API itself:
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/settings.go#integrations/http-api/settings]{meta='title="admin/api.go"'}
 
-By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. The :rust[`rate_limit`]:go[`RateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`] methods change these numbers. Above them, a fixed limit allows 600 requests per minute from one network.
+::include[../../php/examples/shop/docs/app/Integrations/Snippets.php#integrations/http-api/settings]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-The :rust[`search`]:go[`Search`] method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API.
+By default, each user may send 120 requests per minute with all their tokens together, and 30 of those may write or run an action. The :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] and :rust[`write_rate_limit`]:go[`WriteRateLimit`]:php[`writeRateLimit`] methods change these numbers. Above them, a fixed limit allows 600 requests per minute from one network.
+
+The :rust[`search`]:go[`Search`]:php[`search`] method opens the panel's [global search](../resources/global-search.md) at `/admin/api/search?search=anna`. It is off by default, and allows 60 searches per minute for each user. It leaves out resources that hide fields from the API.
 
 ### Running an action of a page or the panel
 
-For an action that belongs to no resource, use the API's :rust[`action`]:go[`Action`] method, as shown under [actions outside a resource](resource-access.md#open-an-action-outside-a-resource). A script runs it at `POST /admin/api/actions/{action}` and sends only the `input`. The token must allow actions on every resource.
+For an action that belongs to no resource, use the API's :rust[`action`]:go[`Action`]:php[`action`] method, as shown under [actions outside a resource](resource-access.md#open-an-action-outside-a-resource). A script runs it at `POST /admin/api/actions/{action}` and sends only the `input`. The token must allow actions on every resource.
 
 ## Sending requests [#requests-and-responses]
 
@@ -202,6 +221,12 @@ Some records are only written by other systems, so nobody needs a list or a form
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/coupons.go#integrations/http-api/10]{meta='title="admin/coupons.go"'}
 
+::include[../../php/examples/shop/docs/app/Integrations/Coupons/CouponCode.php#integrations/http-api/10]{meta='title="app/Api/CouponCode.php"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Coupons/IssuedCoupon.php#integrations/http-api/10]{meta='title="app/Api/IssuedCoupon.php"'}
+
+::include[../../php/examples/shop/docs/app/Integrations/Coupons/CouponResource.php#integrations/http-api/10]{meta='title="app/Admin/CouponResource.php"'}
+
 :::rust
 These are the `representation` and `input` arguments of the resource itself, not methods of `ApiAccess`. The input fills the model directly, so it derives `Input`, `Validate` and `Fill`.
 :::
@@ -210,7 +235,11 @@ These are the `representation` and `input` arguments of the resource itself, not
 These are the `Representation` and `Input` methods of the resource itself, not of its API access. The input fills the model directly.
 :::
 
-There is no form to check the values, so the rules come from the input's :rust[`#[validate]` attributes]:go[`Rules` method] and the resource's own :rust[`rules`]:go[`RulesFunc`]. A script must send every value on each write.
+:::php
+The resource extends `ResourceWithoutPages`. Its `represent` method returns what a script reads, and `$input` names the class that a script writes. Name the parameters of that class after the columns, because they fill the model directly. These records have no version, so the last write wins.
+:::
+
+There is no form to check the values, so the rules come from the input's :rust[`#[validate]` attributes and the resource's own `rules`]:go[`Rules` method and the resource's own `RulesFunc`]:php[types and the resource's own `rules`]. A script must send every value on each write.
 
 :::warning
 A select on a form refuses a record of another store, but there is no form here. If the input holds the key of a related record, check that the record exists and belongs to the current tenant. Without this rule, a script may link to a record that its user can't see.
@@ -222,17 +251,21 @@ For example, a redemption belongs to a coupon, so it only accepts the coupons of
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/redemptions.go#integrations/http-api/related-keys]{meta='title="admin/redemptions.go"'}
 
-Don't set :rust[`ApiAccess::input`]:go[`Input` on `api.Access`] here. That one fills a form, so the panel doesn't start if the resource has none.
+::include[../../php/examples/shop/docs/app/Integrations/Coupons/RedemptionResource.php#integrations/http-api/related-keys]{meta='title="app/Admin/RedemptionResource.php"'}
+
+:rust[Don't set `ApiAccess::input` here. That one fills a form, so the panel doesn't start if the resource has none.]:go[Don't set `Input` on `api.Access` here. That one fills a form, so the panel doesn't start if the resource has none.]
 
 ## Serving a panel without pages [#serve-a-panel-without-pages]
 
-If a whole panel is for programs, turn off its pages using the :rust[`without_ui`]:go[`WithoutUI`] method. It then serves the API, the [MCP server](mcp-server.md) or both:
+If a whole panel is for programs, turn off its pages using the :rust[`without_ui`]:go[`WithoutUI`]:php[`withoutUi`] method. It then serves the API, the [MCP server](mcp-server.md) or both:
 
 ::include[../../rust/examples/shop/docs/integrations/src/http_api.rs#integrations/http-api/7]{meta='title="src/admin/integrations.rs"'}
 
 ::include[../../go/examples/shop/docs/integrations/http-api/admin/integrations.go#integrations/http-api/7]{meta='title="admin/integrations.go"'}
 
-Such a panel has no login page. It also can't have a renderer, pages, widgets, a menu, account features or the API's search. If you add one of them, the panel doesn't start and tells you which.
+::include[../../php/examples/shop/docs/app/Integrations/IntegrationsPanelProvider.php#integrations/http-api/7]{meta='title="app/Providers/IntegrationsPanelProvider.php"'}
+
+Such a panel has no login page. It also can't have a renderer, pages, widgets, a menu, account features:rust[ or the API's search]:go[ or the API's search]:php[ or OAuth]. If you add one of them, the panel doesn't start and tells you which.
 
 It has no profile page either, so users can't create their own tokens. You may [create a token in code](access-tokens.md#creating-a-token-in-code) for them.
 
@@ -240,11 +273,25 @@ It has no profile page either, so users can't create their own tokens. You may [
 
 Many tools can write a client for you if they have a description of the API. A script with a token may read it at `/admin/api/openapi.json`, in the OpenAPI 3.1 format. You may also save it from your application:
 
+:::rust
 ```sh
 laravel halogen:openapi --panel admin --output openapi.json
 ```
+:::
 
-Leave out `--output` to print it. You need `--panel` only if several of your panels have an API.
+:::go
+```sh
+laravel halogen:openapi --panel admin --output openapi.json
+```
+:::
+
+:::php
+```sh
+php artisan halogen:openapi --panel=admin --output=openapi.json
+```
+:::
+
+Leave out `--output` to print it. :rust[You need `--panel` only if several of your panels have an API.]:go[You need `--panel` only if several of your panels have an API.]:php[You need `--panel` only if the ID of your panel isn't `admin`.]
 
 ## Testing the API
 
@@ -254,27 +301,29 @@ Write a test that reads a record as one of your users. This one proves that staf
 
 ::include[../../go/examples/shop/docs/integrations/http-api/tests/api_test.go#integrations/http-api/9]{meta='title="tests/api_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/ReadOrderApiTest.php#integrations/http-api/9]{meta='title="tests/Feature/ApiTest.php"'}
+
 :::rust
 With Halogen's `contract-checks` feature, your tests also check the format of a list, a search, an action's answer and a run. The record above isn't checked, because each resource has fields of its own.
 :::
 
-You may read more about these helpers on the [testing page](../testing/plugins-and-apis.md).
+You may read more about :rust[these helpers]:go[these helpers]:php[such tests] on the [testing page](../testing/plugins-and-apis.md).
 
 ## Available methods
 
 The first four rows are set once for the panel, and the others on each resource.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| API | `Panel::api`, `Api::new` | `Panel.API`, `api.New` | Adds the API to the panel. |
-| Limits | `Api::rate_limit`, `Api::write_rate_limit` | `API.RateLimit`, `API.WriteRateLimit` | Change the 120 requests and 30 writes per minute. |
-| Search and actions | `Api::search`, `Api::action` | `API.Search`, `API.Action` | Open the global search, or an action of a page or the panel. |
-| No pages | `Panel::without_ui` | `Panel.WithoutUI` | Serves the panel to programs only. |
-| Resource access | `ResourceHooks::api`, `StoreHooks::api` | `Resource.API`, `StoreResource.API` | Sets what scripts may do. |
-| Starting point | `ApiAccess::none`, `ApiAccess::read` | `api.NewAccess`, `api.NewReadAccess` | Opens nothing, which is the default, or reading. |
-| Writes | `create`, `update`, `delete` | `Create`, `Update`, `Delete` | Opens each operation separately. |
-| Actions | `action`, `bulk_action` | `Action`, `BulkAction` | Opens an action of the resource. |
-| Relationships | `relation_manager` | `RelationManager` | Opens linking and unlinking related records. |
-| Hidden fields | `without_fields` | `WithoutFields` | Keeps columns out of the API. |
-| Description | `description` | `Description` | Describes the resource in the OpenAPI document. |
-| Your own format | `representation`, `input` | `Representation`, `Input` | Sets the type that scripts read, and the one they write. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| API | `Panel::api`, `Api::new` | `Panel.API`, `api.New` | `Panel::api`, `Api::make` | Adds the API to the panel. |
+| Limits | `Api::rate_limit`, `Api::write_rate_limit` | `API.RateLimit`, `API.WriteRateLimit` | `Api::rateLimit`, `Api::writeRateLimit` | Change the 120 requests and 30 writes per minute. |
+| Search and actions | `Api::search`, `Api::action` | `API.Search`, `API.Action` | `Api::search`, `Api::action` | Open the global search, or an action of a page or the panel. |
+| No pages | `Panel::without_ui` | `Panel.WithoutUI` | `Panel::withoutUi` | Serves the panel to programs only. |
+| Resource access | `ResourceHooks::api`, `StoreHooks::api` | `Resource.API`, `StoreResource.API` | `Resource::api` | Sets what scripts may do. |
+| Starting point | `ApiAccess::none`, `ApiAccess::read` | `api.NewAccess`, `api.NewReadAccess` | `ApiAccess::none`, `ApiAccess::read` | Opens nothing, which is the default, or reading. |
+| Writes | `create`, `update`, `delete` | `Create`, `Update`, `Delete` | `create`, `update`, `delete` | Opens each operation separately. |
+| Actions | `action`, `bulk_action` | `Action`, `BulkAction` | `action`, `bulkAction` | Opens an action of the resource. |
+| Relationships | `relation_manager` | `RelationManager` | `relationManager` | Opens linking and unlinking related records. |
+| Hidden fields | `without_fields` | `WithoutFields` | `withoutFields` | Keeps columns out of the API. |
+| Description | `description` | `Description` | `description` | Describes the resource in the OpenAPI document. |
+| Your own format | `representation`, `input` | `Representation`, `Input` | `representation`, `input`, `ResourceWithoutPages` | Sets the type that scripts read, and the one they write. |
