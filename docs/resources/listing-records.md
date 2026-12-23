@@ -23,7 +23,7 @@ Use :rust[`tabs`]:go[`Tabs`]:php[`tabs`] to put these choices above the table. G
 
 ::include[../../php/examples/shop/docs/app/Pages/Tabs/OrderResource.php#resources/pages/3]{meta='title="app/Admin/OrderResource.php"'}
 
-Choosing **Pending** keeps the same columns and shows just the orders waiting for payment.:rust[ If you need a different set of columns as well, you may give the resource a [lens](lenses.md).]:go[ If you need a different set of columns as well, you may give the resource a [lens](lenses.md).]
+Choosing **Pending** keeps the same columns and shows just the orders waiting for payment. If you need a different set of columns as well, you may give the resource a [lens](lenses.md).
 
 You may also choose which [columns](../tables/columns.md) to [search](../tables/searching.md) or show a count beside each [tab](../tables/tabs-and-saved-views.md).
 
@@ -57,17 +57,13 @@ If you configure [imports and exports](exporting.md), both actions appear in the
 
 By default, each row's menu offers **Edit** and **Delete**. The toolbar offers **Delete** when someone selects records. You may replace these lists using :rust[`record_actions`]:go[`RecordActions`]:php[`recordActions`] and :rust[`toolbar_actions`]:go[`ToolbarActions`]:php[`toolbarActions`].
 
-:::rust
 For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
-:::
-
-:::go
-For example, a resource that [keeps deleted records](deleting-records.md) can offer **Restore** in both places:
-:::
 
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Trash/CustomerResource.php#resources/listing-records/restore]{meta='title="app/Admin/CustomerResource.php"'}
 
 ## Showing a summary
 

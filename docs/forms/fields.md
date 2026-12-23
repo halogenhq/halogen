@@ -371,7 +371,7 @@ Use `FormWithExtra` to receive the extra input beside the model probe. In `After
 :::
 
 :::php
-Pass the field `$order->input('send_confirmation')` in place of a column. You may put it beside the order's own fields and read the answer from the request in `afterCreate`:
+Pass the field `$order->input('send_confirmation')` in place of a column. You may put it beside the order's own fields. Once the order is saved, the resource's `onInputs` method receives the answer:
 :::
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/extra_inputs.rs#forms/field-basics/extra-inputs-1]{meta='title="src/admin/resources/orders.rs"'}
@@ -429,5 +429,5 @@ See [method names](../reference/method-names.md) for how to choose between a fix
 | Position | `column_start`, `column_order` | `ColumnStart`, `ColumnOrder` | `columnStart`, `columnOrder` | Set a starting column or visual order. |
 | Panel defaults | `form_defaults`, `FormDefaults::new` | `FormDefaults`, `NewFormDefaults` | `formDefaults`, `FormDefaults::make` | Set defaults for all forms. |
 | Panel options | `without_trim`, `without_seconds`, `live_validation` | `WithoutTrim`, `WithoutSeconds`, `LiveValidation` | `withoutTrim`, `withoutSeconds`, `liveValidation` | Keep spaces, omit seconds or check fields early. |
-| Extra input | `input` on the resource | `FormWithExtra`, `form.Extra` | `input` on the columns | Collect a value apart from the record. |
+| Extra input | `input` on the resource | `FormWithExtra`, `form.Extra` | `input` on the columns, `onInputs` | Collect a value apart from the record. |
 | Confirmation | `confirmed` | `Confirmed` | `confirmed` | Check a second copy of a value. |

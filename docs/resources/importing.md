@@ -242,7 +242,7 @@ If the worker stops halfway, the notification offers **Try again**. Halogen save
 :::
 
 :::php
-If a job stops halfway, the queue runs it again, three times at most. Halogen saves each row together with a note that the row is done. The next attempt skips those rows, so none is written twice. If the last attempt fails too, the import stops and a notification says so. The rows already written stay.
+If a job stops halfway, the queue runs it again, three times at most. Halogen saves each row together with a note that the row is done. The next attempt skips those rows, so none is written twice. If the last attempt fails too, the import stops and a notification says so. The rows already written stay. Press **Try again** in the notification to go on from there.
 :::
 
 :::rust
