@@ -67,6 +67,24 @@ final readonly class Channels
         return $resource !== null && self::isSegment((string) $key) && self::isName($name) ? $name : null;
     }
 
+    /** Null for a document that no channel can name, whose editors hear of it as they next sync. */
+    public function document(string $slug, int|string $key, string $field): ?string
+    {
+        $record = $this->record($slug, $key);
+        $name = 'halogen-collaboration.'.substr((string) $record, strlen('halogen.')).".{$field}";
+
+        return $record !== null && self::isSegment($field) && self::isName($name) ? $name : null;
+    }
+
+    /** @return array{string, string, string}|null The slug, the record's key and the field of the document that a channel is about, as far as its name tells. */
+    public function documentOf(string $name): ?array
+    {
+        $start = "halogen-collaboration.{$this->panel}.";
+        $parts = str_starts_with($name, $start) ? explode('.', substr($name, strlen($start))) : [];
+
+        return count($parts) === 3 ? [str_replace(';', '/', $parts[0]), $parts[1], $parts[2]] : null;
+    }
+
     public function navigation(): string
     {
         return "halogen-navigation.{$this->panel}";

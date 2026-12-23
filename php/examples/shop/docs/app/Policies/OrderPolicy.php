@@ -99,4 +99,18 @@ final class OrderPolicy
         return $user->isAdmin();
     }
     // #endregion forms/sections/tabs-9
+
+    // #region users-and-access/policies/discussions
+    public function discuss(User $user, Order $order): Response
+    {
+        return $order->status->isOpen()
+            ? Response::allow()
+            : Response::deny('This order\'s discussion is closed.');
+    }
+
+    public function moderateDiscussion(User $user, Order $order): bool
+    {
+        return $user->isAdmin();
+    }
+    // #endregion users-and-access/policies/discussions
 }

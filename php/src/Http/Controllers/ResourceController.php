@@ -9,6 +9,8 @@ use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Broadcasting\LivePages;
+use Halogen\Discussions\DiscussionAccess;
+use Halogen\Discussions\DiscussionProp;
 use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
@@ -95,6 +97,8 @@ final readonly class ResourceController
         private PanelNavigation $navigation,
         private RelatedItems $items,
         private LivePages $live,
+        private DiscussionAccess $discussions,
+        private DiscussionProp $discussion,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -389,6 +393,7 @@ final readonly class ResourceController
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)),
             ...$managers,
             'entryUrls' => $entries->urls,
+            ...$this->discussion->of($this->discussions->ofRecord($this->resource, $record)),
             ...$this->neighbours($request, $record, $page),
         ];
     }

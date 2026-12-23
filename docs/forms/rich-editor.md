@@ -308,15 +308,17 @@ Your team inserts a tag by typing `{{`, or with the `MergeTags` button if you ad
 
 ## Writing together
 
-Several people may write in the same editor at once using the :rust[`collaborative`]:go[`Collaborative`] method:
+Several people may write in the same editor at once using the :rust[`collaborative`]:go[`Collaborative`]:php[`collaborative`] method:
 
 ::include[../../rust/examples/shop/docs/forms-rich-fields/src/rich_editor/mod.rs#forms/rich-editor/15]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/rich-editor/admin/description.go#forms/rich-editor/15]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/forms/rich-editor.php#forms/rich-editor/15]{meta='title="app/Admin/ProductResource.php"'}
+
 What they type is a shared draft. The record only changes when someone saves the form.
 
-The panel keeps the drafts in a table that you add using :rust[`collaboration_drafts`]:go[`CollaborationDrafts`], and it needs a connection between the browsers. See [collaboration](../panels/collaboration.md#collaborative-editing) to set them up. It works on the Edit page, and not inside a repeater.
+The panel keeps the drafts in a table that you add using :rust[`collaboration_drafts`]:go[`CollaborationDrafts`]:php[`collaborationDrafts`], and it needs a connection between the browsers. See [collaboration](../panels/collaboration.md#collaborative-editing) to set them up. It works on the Edit page, and not inside a repeater.
 
 ## Adding TipTap extensions
 
@@ -388,7 +390,7 @@ A rich editor also has the [methods fields share](fields.md).
 | Custom blocks | `custom_block`, `CustomBlock` | `CustomBlock`, `NewCustomBlock`, `Icon`, `RenderFunc`, `PreviewFunc` | `customBlocks`, `CustomBlock` | Insert blocks of your own. |
 | Mentions | `mentions`, `Mentions::new`, `searchable_columns`, `query_with` | `Mentions` | `mentions` | Mention records with `@`. |
 | Merge tags | `merge_tags` | `MergeTags` | `mergeTags` | Insert values to fill in later. |
-| Collaboration | `collaborative` | `Collaborative` | | Write together. |
+| Collaboration | `collaborative` | `Collaborative` | `collaborative` | Write together. |
 | Extension | `extension`, `RichEditorExtension` | `Extension` | `extensions`, `RichContentExtension::make` | Add a TipTap extension. |
 | Rendering | `rich_content::render`, `to_html` | `NewRenderer`, `HTML`, `Document` | `RichContentRenderer::make`, `toHtml` | Turn stored text into HTML. |
 | Tag values | `merge_tags_with` | `MergeTagsFunc` | `mergeTagsUsing` | Fill in the merge tags. |

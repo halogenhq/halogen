@@ -152,6 +152,12 @@ final class RichEditor extends Field implements HoldsFiles
         return $this;
     }
 
+    /** @internal */
+    public function isShared(): bool
+    {
+        return $this->isCollaborative;
+    }
+
     /** The schemes that a link may have beside `http`, `https`, `mailto` and `tel`, as in `linkProtocols('webcal')`. */
     public function linkProtocols(string $scheme, string ...$others): self
     {
