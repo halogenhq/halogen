@@ -8,6 +8,7 @@ use Closure;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
@@ -60,6 +61,9 @@ final readonly class PanelTester
      */
     public function write(string $method, string $path, array $input, string $from): PanelResponse
     {
+        // The browser showed the toasts of the write before.
+        Session::forget('inertia.flash_data');
+
         return PanelResponse::of(($this->send)($method, $this->url($path), $input, [
             'Accept' => 'text/html, application/xhtml+xml',
             'Referer' => $this->url($from),

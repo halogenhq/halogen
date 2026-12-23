@@ -50,6 +50,14 @@ final class WireNames
         return is_scalar($key) ? (string) $key : '';
     }
 
+    /** The value of a select's option. */
+    public static function option(Model|int|string $record): string
+    {
+        $key = $record instanceof Model ? $record->getKey() : $record;
+
+        return is_scalar($key) ? (string) $key : '';
+    }
+
     /**
      * @param  array<Model|int|string>  $records
      * @return list<string>

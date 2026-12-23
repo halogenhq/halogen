@@ -129,7 +129,10 @@ final class RelationManagerTester
      */
     private function link(string $action, array $records, array $row): PanelResponse
     {
-        return $this->panel->write('POST', $this->path('actions/'.WireNames::action($action)), [...$row, 'records' => WireNames::keys($records)], $this->from());
+        // A select sends the keys that relate the records, where a URL has their route keys.
+        $keys = array_map(WireNames::option(...), array_values($records));
+
+        return $this->panel->write('POST', $this->path('actions/'.WireNames::action($action)), [...$row, 'records' => $keys], $this->from());
     }
 
     private function path(string $path = ''): string
