@@ -135,7 +135,7 @@ trait FormatsText
     /** An amount in the currency of an ISO 4217 code. */
     public function money(string $currency): static
     {
-        $this->numeric = new NumberFormat(currency: $currency);
+        $this->numeric = new NumberFormat(currency: $currency, decimalPlaces: $this->numeric->decimalPlaces ?? Absent::Property);
 
         return $this;
     }
@@ -143,7 +143,7 @@ trait FormatsText
     /** A number in the page's locale. */
     public function numeric(?int $decimalPlaces = null): static
     {
-        $this->numeric = new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property);
+        $this->numeric = new NumberFormat(currency: $this->numeric->currency ?? Absent::Property, decimalPlaces: $decimalPlaces ?? Absent::Property);
 
         return $this;
     }
