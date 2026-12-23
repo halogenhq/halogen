@@ -287,6 +287,7 @@ async fn run_on_related(
     // A check is authorized as the run is, and stops before it writes.
     if input.is_check() {
         let record = trace.query(find(engine, key)).await?;
+        refuse_other_spelling(engine, &record, key)?;
         trace.authorize(run.authorize(&record)).await?;
         if dissociates {
             refuse_locked(engine, &record).await?;
@@ -298,6 +299,7 @@ async fn run_on_related(
     }
     transaction(engine.source(), database_transactions, async || {
         let mut record = find_locked(engine, key).await?.ok_or_else(|| laravel::abort(404))?;
+        refuse_other_spelling(engine, &record, key)?;
         trace.authorize(run.authorize(&record)).await?;
         if dissociates {
             refuse_locked(engine, &record).await?;
@@ -320,6 +322,16 @@ async fn run_on_related(
         Ok(ActionResult::none())
     })
     .await
+}
+
+// A key's type may read a text that isn't how the key is written, such as ` 7`. A program that sends both would run on
+// the record twice.
+fn refuse_other_spelling(engine: &dyn ResourceEngine, record: &ErasedRecord<'_>, key: &str) -> laravel::Result<()> {
+    if engine.source().record().route_key_of(record)? == key {
+        Ok(())
+    } else {
+        Err(laravel::abort(404))
+    }
 }
 
 async fn authorize(
@@ -835,7 +847,11 @@ fn run_on_keys<'a>(
             };
             let mut found = Vec::new();
             for record in records.iter(slug) {
-                found.push((source.record().route_key_of(&record)?, record));
+                let key = source.record().route_key_of(&record)?;
+                // Another spelling of a key, which its type also reads, stays rejected.
+                if chunk.contains(&key) {
+                    found.push((key, record));
+                }
             }
             found.sort_by_key(|(key, _)| chunk.iter().position(|selected| selected == key));
             for (key, record) in found {

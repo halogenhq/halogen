@@ -64,13 +64,20 @@ func (tableRecords) findLocked(ctx context.Context, r *resource, key string) (an
 }
 
 func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, except []string, most int) ([]string, bool, error) {
+	left := make(map[string]bool, len(except))
+	for _, key := range except {
+		left[key] = true
+	}
+	if len(left) > most {
+		return nil, false, nil
+	}
 	builder, err := r.matching(ctx, query)
 	if err != nil {
 		return nil, false, err
 	}
 	// One record more than most past those that except can hold tells
 	// whether the selection fits.
-	records, err := builder.OrderByDirection(r.resolved.keyColumn, db.Asc).Limit(most+len(except)+1).Reading(ctx, r.resolved.routeKey)
+	records, err := builder.OrderByDirection(r.resolved.keyColumn, db.Asc).Limit(most+len(left)+1).Reading(ctx, r.resolved.routeKey)
 	if err != nil {
 		return nil, false, err
 	}
@@ -80,7 +87,7 @@ func (r *resource) matchingKeys(ctx context.Context, query schema.TableQuery, ex
 		if err != nil {
 			return nil, false, err
 		}
-		if !slices.Contains(except, key) {
+		if !left[key] {
 			keys = append(keys, key)
 		}
 	}
@@ -986,6 +993,15 @@ func (pg *resourcePages) runOn(r *web.Request, run actionRun, key string) (*stri
 	}
 	if err != nil {
 		return nil, err
+	}
+	// A key's type may read a text that isn't how the key is written, such as
+	// +7. A selection of both would run on the record twice.
+	own, err := pg.resource.routeKeyOf(record)
+	if err != nil {
+		return nil, err
+	}
+	if own != key {
+		return nil, &rejected{}
 	}
 
 	title := pg.titleOf(r, record)
