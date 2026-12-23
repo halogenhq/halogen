@@ -26,6 +26,9 @@ final class Catalogs
     /** @var array<string, Catalog> */
     private array $catalogs = [];
 
+    /** @var array<string, array<string, string>> */
+    private array $lines = [];
+
     public function __construct(private readonly Application $app) {}
 
     /** The one of the application's locale, or English where nothing translates Halogen's messages. */
@@ -110,11 +113,12 @@ final class Catalogs
         if ($shipped === null && $translated === [] && $own === []) {
             return null;
         }
+        $spoken = $own + $translated;
         // A language that has no `one` never falls back to English's.
-        $english = array_filter($english, fn (string $key): bool => ! self::isForm($key, $own + $translated), ARRAY_FILTER_USE_KEY);
+        $english = array_filter($english, fn (string $key): bool => ! self::isForm($key, $spoken), ARRAY_FILTER_USE_KEY);
         $renamed = array_filter($this->own($panel, 'en'), fn (string $key): bool => preg_match(self::OPEN, $key) !== 1, ARRAY_FILTER_USE_KEY);
 
-        return new Catalog($tag, fn (): string => json_encode($own + $translated + $renamed + $english, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        return new Catalog($tag, fn (): string => json_encode($spoken + $renamed + $english, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /** @return array<string, string> */
@@ -126,13 +130,13 @@ final class Catalogs
     }
 
     /** @return array<string, string> What the application's `lang/{locale}.json` calls each English text. */
-    private function lines(string $locale): array
+    public function lines(string $locale): array
     {
         /** @var Loader $loader */
         $loader = $this->app->make('translation.loader');
 
         /** @var array<string, string> */
-        return array_filter($loader->load($locale, '*', '*'), fn (mixed $line): bool => is_string($line) && $line !== '');
+        return $this->lines[$locale] ??= array_filter($loader->load($locale, '*', '*'), fn (mixed $line): bool => is_string($line) && $line !== '');
     }
 
     /**
