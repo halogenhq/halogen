@@ -71,7 +71,7 @@ final class Layouts
                         ->helperText(Markdown::make('Read [the style guide](https://theforge.test/style).')),
                 ]),
                 1 => Form::make([
-                    TextInput::make($post->slug)->required()->withoutRequiredMark()->afterLabel(Slot::text('Public')->icon(Icon::Globe)->color(Color::Info)),
+                    TextInput::make($post->slug)->required()->withoutRequiredMark()->afterLabel(Slot::text('Public')->prefixIcon(Icon::Globe)->color(Color::Info)),
                     TextInput::make($post->excerpt)->nullable()->maxLength(160)->belowContent(Slot::characterCount()),
                 ]),
                 2 => Form::make([
