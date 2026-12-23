@@ -33,8 +33,10 @@ test("a list's headers and rows", async ({ page }) => {
         range.selectNodeContents(text);
         return range.getBoundingClientRect().x;
     });
-    const cell = await cellsOf(table.getByRole('row').nth(1)).nth(1).boundingBox();
-    expect(Math.abs(label - cell!.x - 12), 'the header’s label lines up with its cells').toBeLessThan(0.5);
+    const text = await cellsOf(table.getByRole('row').nth(1))
+        .nth(1)
+        .evaluate((cell) => cell.getBoundingClientRect().x + parseFloat(getComputedStyle(cell).paddingInlineStart));
+    expect(Math.abs(label - text), 'the header’s label lines up with its cells').toBeLessThan(0.5);
 
     await page.goto('/admin/forge/subscribers');
     // The readers, the charts above them and the summaries under them arrive after the page, and the pointer's row
@@ -100,7 +102,9 @@ test.describe('on a phone', () => {
         const widest = await card.evaluate((item) =>
             Math.max(...[...item.querySelectorAll('[data-column]')].map((part) => part.getBoundingClientRect().width)),
         );
-        expect(widest, 'the lines below the actions take the card’s width').toBeGreaterThan(cardBox.width * 0.75);
+        expect(widest, 'the lines take the width that the checkbox and the actions leave').toBeGreaterThan(
+            cardBox.width * 0.6,
+        );
         const time = card.getByRole('time').first();
         const box = (await time.boundingBox())!;
         const hit = await page.evaluate(

@@ -46,6 +46,10 @@ test("the posts' Published centres its icon under its heading, in either directi
     await page.goto('/admin/forge/posts');
     const posts = page.getByRole('table', { name: 'Posts', exact: true });
     await records(posts).first().waitFor();
+    // The list hides the icon until the user shows it.
+    await page.getByRole('button', { name: 'Display', exact: true }).click();
+    await page.getByRole('region', { name: 'Columns' }).getByRole('checkbox', { name: 'Published', exact: true }).click();
+    await page.keyboard.press('Escape');
     const [published] = await cells(posts, 'Published');
     const icon = published.getByRole('img', { name: /^(Yes|No)$/ });
     const middle = async (part: Locator) => {
