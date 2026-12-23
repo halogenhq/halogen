@@ -34,7 +34,7 @@ it('writes the repository of a theme that conforms', function () {
     expect($theme->id)->toBe('acme-halogen-soft-theme')
         ->and(File::hash("{$root}/php/dist/theme.css"))->toBe(File::hash("{$root}/ui/src/theme.css"))
         ->and(File::json("{$root}/ui/package.json")['repository'] ?? null)->toBe('https://github.com/acme/acme-halogen-soft-theme')
-        ->and(File::get("{$root}/.github/workflows/release.yml"))->toContain('  php:', '  npm:', 'p2/acme/halogen-soft-theme.json')
+        ->and(File::get("{$root}/.github/workflows/release.yml"))->toContain('  php:', '  npm:', 'package-manager-cache: false', 'p2/acme/halogen-soft-theme.json')
         ->and(File::json("{$root}/composer.json"))->not->toHaveKey('extra');
 });
 

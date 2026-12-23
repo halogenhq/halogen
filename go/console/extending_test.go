@@ -255,7 +255,7 @@ func TestMakeThemeCompilesTheRenderersStylesheetOrWritesAThemeModule(t *testing.
 	assertHolds(t, read(t, base, root+"ui/README.md"), "@import '@halogenhq/fixture/app.css';\n@import 'halogen-soft-theme/theme.css';")
 	assertHolds(t, read(t, base, root+"go/README.md"), "ThemePreset(softtheme.New())")
 	assertHolds(t, read(t, base, root+".github/workflows/ui.yml"), "run: npx --yes stylelint@18.2.0 'ui/src/**/*.css'\n")
-	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "ui/package.json is at $version")
+	assertHolds(t, read(t, base, root+".github/workflows/release.yml"), "  go:\n    needs: check\n", "  npm:\n    needs: check\n", "package-manager-cache: false", "ui/package.json is at $version")
 	assertHolds(t, read(t, base, root+"stylelint.config.mjs"), "ignoreProperties: ['/^--/']")
 	assertHolds(t, read(t, base, root+".github/workflows/compatibility.yml"),
 		"      language: go\n      package: github.com/halogenhq/halogen-soft-theme/go\n      plugin: softtheme.New\n      mode: theme\n",

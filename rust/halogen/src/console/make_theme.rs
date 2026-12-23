@@ -418,6 +418,7 @@ mod tests {
             "  rust:\n    needs: check\n",
             "cargo publish",
             "  npm:\n    needs: check\n",
+            "package-manager-cache: false",
             "npm publish --access public",
         ] {
             assert!(release.contains(line), "{line}\n{release}");
