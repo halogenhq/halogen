@@ -62,6 +62,18 @@ abstract class Resource
         return null;
     }
 
+    /**
+     * The integer column that counts the record's saves. A save from an older count writes nothing, and the form merges the
+     * other save's values. Without one, the version is a hash of the form's columns and of `updated_at`.
+     *
+     * @param  Columns<TModel>  $columns
+     * @return Column<TModel, int>|null
+     */
+    public function version(Columns $columns): ?Column
+    {
+        return null;
+    }
+
     /** Whether the list creates and edits the records in a modal, and they have no pages of their own. */
     public function isSimple(): bool
     {
@@ -190,6 +202,12 @@ abstract class Resource
     final public function resolveRecordTitle(): ?Column
     {
         return $this->recordTitle(new Columns($this->model));
+    }
+
+    /** @return Column<TModel, int>|null */
+    final public function resolveVersion(): ?Column
+    {
+        return $this->version(new Columns($this->model));
     }
 
     /** @return Relation<BelongsTo<*, *>|BelongsToMany<*, *, *, *>>|null */

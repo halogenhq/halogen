@@ -20,6 +20,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
 | `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
 | `react/dist`, `resources/lang` | CI's copies of the bundle and the catalogs. Pull requests leave them out |
+| `examples/demo` | The Forge in PHP, an application of its own with its `composer.lock`, on the package in this directory. Its `tests` run `conformance/http` |
 | `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
@@ -29,6 +30,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Install | `composer install` |
 | Format and lints | `vendor/bin/pint --test`, `vendor/bin/phpstan analyse`, `composer validate --strict` and `composer audit` |
 | Tests | `vendor/bin/pest`, or one file's path |
+| The Forge | The same Pint, PHPStan and Pest in `examples/demo`, after its own `composer install` |
 | After a change to the contract's icons | `composer icons` |
 
 `tests/Http` and `react/tests` read CI's copies. Write them with `npm run copies` at the root, and run `npm run copies:restore` before a commit.
@@ -40,7 +42,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 ## Rules
 
 - **Never use what `laravel/framework`, PHPStan or Larastan marks `@internal`,** and never reach private state through reflection or `Closure::bind`. All of Larastan is internal.
-- **Pin Laravel's floor in `composer.lock`.** Raise it and `composer.json` together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
+- **Pin Laravel's floor in `composer.lock`.** Raise it, `composer.json` and The Forge's two together. PHPStan, Larastan and Pint are exact in `composer.json`, since a release of each changes what it reports.
 - **Take a release once it's a week old,** unless the older ones have an advisory.
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.

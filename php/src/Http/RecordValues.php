@@ -102,10 +102,10 @@ final readonly class RecordValues
      */
     private function record(Resource $resource, Model $record, array $values): ResourceRecord
     {
-        return new ResourceRecord(
-            [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values],
-            title: $this->title($resource, $record) ?? Absent::Property,
-        );
+        $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
+        $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
+
+        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property);
     }
 
     /**

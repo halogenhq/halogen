@@ -202,8 +202,8 @@ it('refuses a related record that the options leave out, and keeps the one that 
     actingAs($ada = user('admin'));
 
     postJson('/admin/posts', ['title' => 'x', 'author_id' => $gone->id])->assertJsonValidationErrors(['author_id']);
-    patchJson("/admin/posts/{$held->id}", ['title' => 'y', 'author_id' => $gone->id])->assertStatus(303);
-    patchJson("/admin/posts/{$held->id}", ['author_id' => $ada->id])->assertStatus(303);
+    patchJson("/admin/posts/{$held->id}", ['title' => 'y', 'author_id' => $gone->id])->assertStatus(302);
+    patchJson("/admin/posts/{$held->id}", ['author_id' => $ada->id])->assertStatus(302);
     patchJson("/admin/posts/{$held->id}", ['author_id' => $gone->id])->assertStatus(422);
     Session::flush();
     actingAs($freelancer = user('freelancer', 'f@example.com'));

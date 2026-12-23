@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Admin;
+
+use App\Enums\Stage;
+use App\Models\Post;
+use App\Models\User;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Relation;
+use Halogen\Form\Checkbox;
+use Halogen\Form\DatePicker;
+use Halogen\Form\DateTimePicker;
+use Halogen\Form\Form;
+use Halogen\Form\Select;
+use Halogen\Form\Textarea;
+use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
+use Halogen\Resource;
+use Halogen\Schema\Alignment;
+use Halogen\Schema\Color;
+use Halogen\Schema\Derive;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Operation;
+use Halogen\Table\IconColumn;
+use Halogen\Table\SelectFilter;
+use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
+use Halogen\Table\TextColumn;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use SortDirection;
+
+use function Halogen\Form\field;
+
+/** @extends \Halogen\Resource<Post> */
+final class PostResource extends Resource
+{
+    protected string $model = Post::class;
+
+    private const int MAX_DRAFTS = 20;
+
+    // The day The Forge first went out.
+    private const string FOUNDED_ON = '2019-04-01';
+
+    /** Writers reach their own posts alone. */
+    public function query(Builder $query): Builder
+    {
+        $user = Auth::user();
+
+        return match (true) {
+            ! $user instanceof User => $query->whereRaw('1 = 0'),
+            $user->role->isWriter() => $query->where('user_id', $user->id),
+            default => $query,
+        };
+    }
+
+    public function recordTitle(Columns $post): Column
+    {
+        return $post->title;
+    }
+
+    public function version(Columns $post): Column
+    {
+        return $post->lock_version;
+    }
+
+    public function tenantOwnershipRelationship(Columns $post): Relation
+    {
+        return $post->publication;
+    }
+
+    public function form(Columns $post): Form
+    {
+        return Form::make([
+            Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
+            TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
+            Select::relationship($post->category->name)->label(__('Category')),
+            Select::relationship($post->reviewer->name)->label(__('Reviewer'))->visibleFor('assignReviewer'),
+            Textarea::make($post->excerpt)
+                ->rows(3)
+                ->autosize()
+                ->nullable()
+                ->maxLength(500)
+                ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                ->columnSpanFull(),
+            TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+            TextInput::make($post->fee)
+                ->minValue(0)
+                ->suffix('₫')
+                ->helperText(__('What the magazine pays a freelance writer.'))
+                ->visibleFor('viewFee'),
+            Toggle::make($post->published)
+                ->onIcon(Icon::Eye)
+                ->offIcon(Icon::EyeOff)
+                ->onColor(Color::Success)
+                ->visibleFor('publishPosts'),
+            DateTimePicker::make($post->published_at)
+                ->minDate(Carbon::parse(self::FOUNDED_ON))
+                ->visibleWhen(field($post->published)->isTrue())
+                ->visibleFor('publishPosts'),
+            DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
+            Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
+            TextInput::make($post->seo_title)
+                ->label(__('SEO title'))
+                ->deriveFrom($post->title, Derive::Copy)
+                ->nullable()
+                ->maxLength(255)
+                ->helperText(__('Follows the title until edited.')),
+            TextInput::make($post->canonical_url)
+                ->label(__('Canonical URL'))
+                ->url()
+                ->nullable()
+                ->disabled()
+                ->hint(__('Set on import'))
+                ->hintIcon(Icon::Lock),
+        ]);
+    }
+
+    public function table(Columns $post): Table
+    {
+        return Table::make([
+            TextColumn::make($post->id)->label(__('ID'))->sortable()->searchable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->title)->sortable()->searchable(),
+            TextColumn::make($post->slug)->searchable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors([
+                Stage::Pitch->value => Color::Gray,
+                Stage::Draft->value => Color::Gray,
+                Stage::InReview->value => Color::Warning,
+                Stage::Ready->value => Color::Success,
+            ])->toggleable(),
+            TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
+            IconColumn::boolean($post->published)->alignment(Alignment::Center),
+            TextColumn::make($post->published_at)->dateTime()->sortable(),
+            TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
+            TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
+        ])->filters([
+            TernaryFilter::make($post->published),
+            TernaryFilter::nullable($post->cover)
+                ->placeholder(__('With or without a cover'))
+                ->trueLabel(__('With a cover'))
+                ->falseLabel(__('Without a cover')),
+            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
+            SelectFilter::relationship($post->user->name)->label(__('Author')),
+            SelectFilter::relationship($post->category->name)
+                ->label(__('Category'))
+                ->preload()
+                ->emptyOption()
+                ->emptyOptionLabel(__('Uncategorized')),
+        ])->defaultSort($post->id, SortDirection::Descending);
+    }
+
+    /** Readers read about 200 words a minute, which estimates the time that no editor set. */
+    public function mutateBeforeFill(Model $post, array $attributes): array
+    {
+        $minutes = max(1, (int) ceil(str_word_count(strip_tags((string) $post->content)) / 200));
+
+        return [...$attributes, 'reading_time' => $attributes['reading_time'] ?? $minutes];
+    }
+
+    /** A new post's author is the staff member who creates it. */
+    public function mutateBeforeCreate(array $attributes): array
+    {
+        return [...$this->published($attributes), 'user_id' => Auth::id()];
+    }
+
+    public function mutateBeforeSave(Model $post, array $attributes): array
+    {
+        return $this->published($attributes + ['published' => $post->published, 'published_at' => $post->published_at]);
+    }
+
+    public function beforeCreate(Model $post): void
+    {
+        $user = Auth::user();
+        if (! $user instanceof User || ! $user->role->isWriter()) {
+            return;
+        }
+        $drafts = $user->posts()->where('published', false)->count();
+        abort_if($drafts >= self::MAX_DRAFTS, 409, __('You have :count drafts. Publish or delete one before starting another.', ['count' => $drafts]));
+    }
+
+    public function beforeSave(Model $post): void
+    {
+        $user = Auth::user();
+        abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
+    }
+
+    public function afterCreate(Model $post): void
+    {
+        $this->refuseTakenSlug($post);
+    }
+
+    public function afterSave(Model $post): void
+    {
+        $this->refuseTakenSlug($post);
+    }
+
+    /** The model derives the slug as it saves, so only the saved post tells whether another has it. */
+    private function refuseTakenSlug(Post $post): void
+    {
+        $isTaken = Post::query()->where('publication_id', $post->publication_id)->where('slug', $post->slug)->whereKeyNot($post->id)->exists();
+        abort_if($isTaken, 409, __('Another post already has the address ":slug". Choose another title.', ['slug' => $post->slug]));
+    }
+
+    /**
+     * A post that an editor publishes without a date goes out now.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function published(array $attributes): array
+    {
+        return ($attributes['published'] ?? false) === true ? [...$attributes, 'published_at' => $attributes['published_at'] ?? now()] : $attributes;
+    }
+}

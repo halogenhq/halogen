@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Policies;
+
+use App\Enums\Role;
+use App\Models\Post;
+use App\Models\User;
+use Illuminate\Auth\Access\Response;
+
+final class PostPolicy
+{
+    public function viewAny(User $user): bool
+    {
+        return true;
+    }
+
+    public function view(User $user, Post $post): bool
+    {
+        // The View page shows a licensed cover, which a freelancer may not use.
+        return $user->role !== Role::Contributor;
+    }
+
+    public function create(User $user): Response
+    {
+        return $user->role->canEdit() || $user->role->isWriter()
+            ? Response::allow()
+            : Response::deny(__("You don't write posts."));
+    }
+
+    public function update(User $user, Post $post): Response
+    {
+        return $this->writes($user, $post)
+            ? Response::allow()
+            : Response::deny(__('You can only edit your own posts.'));
+    }
+
+    public function delete(User $user, Post $post): Response
+    {
+        return match (true) {
+            $post->published => Response::deny(__('Unpublish the post before deleting it.')),
+            $this->writes($user, $post) => Response::allow(),
+            default => Response::deny(__('You can only delete your own posts.')),
+        };
+    }
+
+    public function publishPosts(User $user): Response
+    {
+        return match ($user->role) {
+            Role::Admin, Role::Editor, Role::Author => Response::allow(),
+            Role::Contributor => Response::deny(__('An editor publishes your posts.')),
+            default => Response::deny(__('You can only publish your own posts.')),
+        };
+    }
+
+    public function feature(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
+    public function assignReviewer(User $user): Response
+    {
+        return $user->role->canEdit()
+            ? Response::allow()
+            : Response::deny(__('An editor chooses the reviewer.'));
+    }
+
+    public function viewFee(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
+    private function writes(User $user, Post $post): bool
+    {
+        return $user->role->canEdit() || ($user->role->isWriter() && $post->user_id === $user->id);
+    }
+}

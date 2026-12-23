@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\InvalidDeclarations;
@@ -22,10 +23,12 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseCount;
 use function Pest\Laravel\assertGuest;
+use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
@@ -83,7 +86,7 @@ it("leads from the panel's own path to the user's tenant", function () {
     $props = wire(propsOf(get('/newsroom/forge'), 'DashboardProps'));
     expect(data_get($props, 'panel.path'))->toBe('/newsroom/forge')
         ->and(data_get($props, 'panel.tenant'))->toBe(['name' => 'The Forge', 'url' => '/newsroom/forge', 'menu' => []])
-        ->and(data_get($props, 'panel.navigation.0.items.*.url'))->toBe(['/newsroom/forge', '/newsroom/forge/articles', '/newsroom/forge/issues', '/newsroom/forge/tags', '/newsroom/forge/venues', '/newsroom/forge/staff'])
+        ->and(data_get($props, 'panel.navigation.0.items.*.url'))->toBe(['/newsroom/forge/articles', '/newsroom/forge/issues', '/newsroom/forge/tags', '/newsroom/forge/venues', '/newsroom/forge/staff'])
         ->and(data_get($props, 'panel.creatableResources.*.url'))->toContain('/newsroom/forge/issues/create', '/newsroom/forge/tags?create=1')
         ->and(array_key_exists('tenants', $props))->toBeFalse();
 
@@ -151,11 +154,28 @@ it('gives a new record to the tenant of the URL, whatever the request says', fun
     postJson('/newsroom/forge/issues', ['title' => 'Spring', 'publication_id' => $anvil->id, 'publication' => 'anvil'])->assertStatus(302);
     $issue = Issue::query()->sole();
     expect($issue->publication_id)->toBe($forge->id);
-    patchJson("/newsroom/forge/issues/{$issue->id}", ['title' => 'Summer', 'publication_id' => $anvil->id])->assertStatus(303)->assertRedirect("/newsroom/forge/issues/{$issue->id}/edit");
+    patchJson("/newsroom/forge/issues/{$issue->id}", ['title' => 'Summer', 'publication_id' => $anvil->id])->assertStatus(302)->assertRedirect("/newsroom/forge/issues/{$issue->id}/edit");
     expect($issue->refresh()->publication_id)->toBe($forge->id)->and($issue->title)->toBe('Summer');
 
     postJson('/newsroom/forge/venues', ['name' => 'Hall', 'publications' => [$anvil->id]])->assertStatus(302);
     expect(Venue::query()->sole()->publications->modelKeys())->toBe([$forge->id]);
+});
+
+it("counts a record's saves where the resource names a column of them", function () {
+    Event::fake([RecordUpdated::class]);
+    $forge = publication('forge');
+    actingAs(editor($forge));
+    $url = '/newsroom/forge/issues/'.issue($forge, 'Spring')->id;
+    $version = fn (): mixed => data_get(json_decode((string) json_encode(propsOf(get("{$url}/edit"), 'ResourcesEditProps')), true), 'record.version');
+
+    expect($version())->toBe(0);
+    patchJson($url, ['title' => 'Summer', 'version' => 0])->assertRedirect("{$url}/edit");
+    expect($version())->toBe(1);
+    from("{$url}/edit")->patch($url, ['title' => 'Late', 'version' => 0])->assertSessionHas('inertia.flash_data.conflict.theirs.title', 'Summer');
+    patchJson($url, ['title' => 'Summer', 'version' => 1])->assertRedirect("{$url}/edit");
+    expect($version())->toBe(2);
+    Event::assertDispatchedTimes(RecordUpdated::class, 1);
+    Event::assertDispatched(fn (RecordUpdated $event): bool => $event->changes['title'] === 'Summer' && ! isset($event->changes['revision']));
 });
 
 it("chooses no record of another tenant's", function () {
@@ -215,7 +235,7 @@ it("checks that a value is unique among the tenant's records alone", function ()
     foreach (['articles' => 'title', 'tags' => 'name', 'venues' => 'name'] as $slug => $field) {
         $write($slug, 'Ours')->assertStatus(422)->assertOnlyJsonValidationErrors([$field]);
         $write($slug, 'Theirs')->assertStatus(302);
-        $write($slug, 'Ours', '/1')->assertStatus(303);
+        $write($slug, 'Ours', '/1')->assertStatus(302);
         $write($slug, 'Theirs', '/1')->assertStatus(422)->assertOnlyJsonValidationErrors([$field]);
     }
 

@@ -78,6 +78,7 @@ final class Declarations
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
+            $this->version($resource);
             $this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields);
             $this->each($resource, 'table', fn (): array => [...($table = $resource->resolveTable())->columns, ...$table->filters]);
             $this->list($resource);
@@ -128,6 +129,22 @@ final class Declarations
         if ($this->tenants !== null && $first !== null && $first->isScopedToTenant() !== $resource->isScopedToTenant()) {
             $this->problems[] = "{$at}: it and ".$first::class." share a model, and only one of them keeps to the tenant's records.";
         }
+    }
+
+    /** @param Resource<*> $resource */
+    private function version(Resource $resource): void
+    {
+        $column = $resource->resolveVersion();
+        if ($column === null) {
+            return;
+        }
+        $at = $resource::class."::version(): [{$column->name()}]";
+        if ($column->model() !== $resource->model()) {
+            $this->problems[] = "{$at} names a column of {$column->model()}, but the resource's model is {$resource->model()}.";
+
+            return;
+        }
+        $this->column($at, new ($resource->model()), $column->name(), [ValueKind::Number]);
     }
 
     /** @param Resource<*> $resource */

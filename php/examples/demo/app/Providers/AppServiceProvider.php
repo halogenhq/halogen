@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Models\Meetup;
+use App\Models\Post;
+use App\Policies\AdminPolicy;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+final class AppServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        Relation::enforceMorphMap(['post' => Post::class, 'meetup' => Meetup::class]);
+        Gate::define('view-panel', [AdminPolicy::class, 'viewPanel']);
+    }
+}

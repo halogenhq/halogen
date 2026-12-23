@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use stdClass;
+use Symfony\Component\HttpFoundation\Request as SymfonyRequest;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -192,7 +193,8 @@ final class HttpCase
             $name = strtoupper(strtr($name, '-', '_'));
             $server[$name === 'CONTENT_TYPE' ? $name : "HTTP_{$name}"] = $value;
         }
-        $request = Request::create($url, $method, $form, $this->cookies[$persona] ?? [], $files, $server, $body);
+        // As a server's front controller does, which reads a JSON body into the input.
+        $request = Request::createFromBase(SymfonyRequest::create($url, $method, $form, $this->cookies[$persona] ?? [], $files, $server, $body));
 
         // Laravel skips the forgery check in the environment of the tests.
         $environment = (string) $this->app->environment();

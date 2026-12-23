@@ -113,7 +113,7 @@ final readonly class HttpCases
         $phase = $this->missing[$name] ?? null;
         if ($phase !== null) {
             Assert::assertNotNull($problem, "{$name} passes: take it off the known missing cases, which list it for {$phase}.");
-            Assert::markTestSkipped("Passes from {$phase}. {$problem}");
+            Assert::markTestSkipped("Passes from {$phase}.");
         }
         Assert::assertNull($problem, (string) $problem);
     }
