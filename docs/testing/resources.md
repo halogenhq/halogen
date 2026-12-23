@@ -556,17 +556,23 @@ An import that [survives a restart](../production/queues-and-files.md#preparing-
 
 ### Testing the dashboard
 
-Widgets load their numbers after the page. This test loads them, and compares the counts before and after three orders:
+Widgets load their numbers after the page. :rust[This test loads them, and compares the counts before and after three orders:]:go[This test loads them, and compares the counts before and after three orders:]:php[This test loads them, and checks how many orders have each status:]
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_resources/pages_and_widgets.rs#test-and-deploy/test-resources/pages-and-widgets-1]{meta='title="tests/dashboard.rs"'}
 
 ::include[../../go/examples/shop/tests/samples/testing_pages_and_widgets_test.go#test-and-deploy/test-resources/pages-and-widgets-1]{meta='title="tests/dashboard_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/DashboardTest.php#test-and-deploy/test-resources/pages-and-widgets-1]{meta='title="tests/Feature/DashboardTest.php"'}
+
 :::go
 Each kind of widget has its own reader: `StatsOverviewData`, `ChartData`, `TableWidgetData` and `CustomWidgetData`.
 :::
 
-If a role may not see a widget, check it with :rust[`assert_widget_hidden`]:go[`AssertWidgetHidden`]. If the dashboard has filters, read their values in `filters`, the labels of the chosen records in `optionLabels` and the mistakes in `filterErrors`.
+:::php
+`widgetData` returns what the browser receives, and fails the test if the widget does. For a widget on another page, pass the path of the page, such as `reports`.
+:::
+
+If a role may not see a widget, check it with :rust[`assert_widget_hidden`]:go[`AssertWidgetHidden`]:php[`assertWidgetHidden`]. If the dashboard has filters, read their values in `filters`, the labels of the chosen records in `optionLabels` and the mistakes in `filterErrors`.
 
 ### Testing a page with a form
 
