@@ -223,13 +223,7 @@ In a test, you may enter a store with `.tenant(&store).scope(async || ..)`.
 
 The [testing page](../testing/actions-and-accounts.md) shows how to check that one store can't reach the records of another.
 
-:::rust
 A panel with tenants can't be [open to guests](authorization.md#guest-access), as a guest belongs to no store.
-:::
-
-:::go
-A panel with tenants can't be [open to guests](authorization.md#guest-access), as a guest belongs to no store.
-:::
 
 ## Available methods
 

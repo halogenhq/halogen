@@ -22,7 +22,7 @@ Halogen uses the users your application already has. :rust[The panel takes the s
 
 ::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/index/1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-You don't write the login form. By default, every panel comes with one, and a guest sees it before any protected page.:rust[ You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.]:go[ You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.]:php[ You may use [your application's login page](login.md#using-your-applications-login-page) instead.]
+You don't write the login form. By default, every panel comes with one, and a guest sees it before any protected page. You may [open some pages to guests](authorization.md#guest-access) or use [your application's login page](login.md#using-your-applications-login-page) instead.
 
 ## Panel access
 

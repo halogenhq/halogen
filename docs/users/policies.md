@@ -103,7 +103,7 @@ Both are on the user's View page. Without :rust[`revoke_ai_access`]:go[`RevokeAI
 
 ### Letting guests read
 
-In a panel that is [open to guests](authorization.md#guest-access), :rust[`view_any` and `view` may take a user who is missing, as an `Option<&User>`]:go[use `GuestViewAny` and `GuestView` instead of `ViewAny` and `View`]. The other abilities always need a user who is logged in.
+In a panel that is [open to guests](authorization.md#guest-access), :rust[`view_any` and `view` may take a user who is missing, as an `Option<&User>`]:go[use `GuestViewAny` and `GuestView` instead of `ViewAny` and `View`]:php[`viewAny` and `view` may take a user who is missing, as a `?User`]. The other abilities always need a user who is logged in.
 
 ## Access to pages
 
@@ -264,4 +264,4 @@ These depend on what the resource offers:
 | Writing | `discuss` | `Discuss` | `discuss` | Users who may read may write. |
 | Moderating | `moderate_discussion` | `ModerateDiscussion` | `moderateDiscussion` | Nobody. |
 | AI access | `revoke_ai_access` | `RevokeAIAccess` | `revokeAiAccess` | Nobody. |
-| Guests | `view_any`, `view` | `GuestViewAny`, `GuestView` |  | Guests see nothing. |
+| Guests | `view_any`, `view` | `GuestViewAny`, `GuestView` | `viewAny`, `view` | Guests see nothing. |

@@ -876,7 +876,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`PanelAbilities`** lists the checks with `Authorization\AbilityList`, which walks what the panel declares.
 - **Impersonation** asks `canImpersonate()` of the user, which has no name to grant.
 - **`resourcesUsing()`** adds the columns, filters and actions that a table takes, so PHP has no classes such as `PanelColumn`. The closure runs with `table()`, since labels are in the user's language. An action whose `$model` is `Model::class` runs on every resource, and its `model()` says which.
-- **Left in this task:** what the T78.32 notes list.
+- **`guestAccess()`** opens four routes, which `Http\GuestAccess` names: a list, a View page, its card and an opened row. The policy's method has to take a `?User`, which is read before the record, so a guest can't tell whether one is there. Every other route sends them to the login, or answers 401 to a program and to a reload that a page sends by itself.
+- **A guest's page** has no action, saved view, widget, tab, activity or discussion, and follows no channel. Whatever the policy says, a guest creates and changes nothing. A lens, a nested resource, a page and a resource with a store stay closed.
+- **Left in this task:** what the T78.32 notes list, apart from guests.
 
 **T78.41 notes**
 - **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
