@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Admin\Widgets\AgendaOverview;
 use App\Enums\Role;
 use App\Enums\SubscriberStatus;
+use App\Models\AgendaItem;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\Subscriber;
@@ -11,6 +13,7 @@ use App\Notifications\ConfirmSubscription;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
+use Tests\TestCase;
 
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
@@ -87,4 +90,16 @@ it('exports the posts with where they first ran, and a writer\'s fees to those w
     from('http://localhost/admin/forge/staff')->postJson("/admin/forge/staff/{$writer->id}/relations/posts/exports", ['columns' => ['fee']])->assertUnprocessable();
     actAs(Role::Admin);
     expect(download("staff/{$writer->id}/relations/posts", ['columns' => ['title', 'fee']]))->not()->toHaveCount(1);
+});
+
+it('sums up a meetup\'s programme, and exports its slots alone for the venue', function () {
+    /** @var TestCase $this */
+    actAs(Role::Editor);
+    AgendaItem::query()->where('meetup_id', 6)->update(['confirmed' => true, 'starts_at' => '18:00', 'minutes' => 30]);
+    AgendaItem::query()->where('meetup_id', 6)->oldest('position')->firstOrFail()->forceFill(['confirmed' => false, 'starts_at' => '23:45'])->save();
+    $slots = AgendaItem::query()->where('meetup_id', 6)->orderBy('position')->get()->map(fn (AgendaItem $slot): string => str_contains($slot->title, ' ') ? "\"{$slot->title}\"" : $slot->title)->values()->all();
+
+    $figures = $this->panel(tenant: Publication::query()->where('slug', 'forge')->firstOrFail())->widgetData(AgendaOverview::class, 'meetups/6/agenda-items');
+    expect(array_column((array) $figures['stats'], 'value'))->toBe([count($slots), count($slots) - 1, '00:15']);
+    expect(array_slice(download('meetups/6/agenda-items', ['columns' => ['title']]), 1))->toBe($slots);
 });

@@ -235,6 +235,11 @@ final class TagsInput extends Field
         return $this->separator === null || parent::hasDefault();
     }
 
+    protected function takesTexts(): bool
+    {
+        return $this->separator === null;
+    }
+
     protected function toDefault(mixed $value): mixed
     {
         return $value instanceof Arrayable ? array_values($value->toArray()) : $value;

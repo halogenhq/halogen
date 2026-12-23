@@ -602,7 +602,7 @@ it('lists what keeps an action from its place or from a run', function () {
                     TextInput::make($input->token)->unique()->confirmed(),
                     TextInput::make($input->fee)->visibleFor('viewFee'),
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
-                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
+                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
                 Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
                 UrlAction::make('Read'),
@@ -616,7 +616,7 @@ it('lists what keeps an action from its place or from a run', function () {
         public function indexHeaderActions(): array
         {
             return [
-                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()),
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()),
                 UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
                 UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
             ];
@@ -635,6 +635,7 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        "table() recordActions: [export] runs on the queue, after the request: it can't download a file, take an upload or change its row at once.",
         "table() recordActions: [export] can't be atomic(): it runs once.",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
@@ -647,6 +648,7 @@ it('lists what keeps an action from its place or from a run', function () {
         "table() toolbarActions: [publish-selected] patches each row by its record with optimisticUsing(), which a bulk action can't: call optimistic().",
         "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
         'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
+        'indexHeaderActions(): [sync-feed] has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().',
         'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
         'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one.',
         'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks.',
@@ -693,7 +695,7 @@ it('lists what keeps an action from a form, and a form from a modal', function (
     expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*?::/', '', $problem), $problems))->toBe([
         'form(): the section [Review] saves itself from its header: move SaveSectionAction to its footer.',
         'form(): the callout [Fees] has no fields to save: remove SaveSectionAction.',
-        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, footer, key bindings, count and row patch out of its definition.",
+        "form(): [praise] runs on the form as the user fills it in, with a confirmation at most: keep its modal's schema() and closures, its version, download, undo, footer, key bindings, count and row patch out of its definition.",
         "form(): [delete] can't run there: it runs on one record, so place it on the rows, or in the header of a record's page.",
         'form(): two actions are [praise]. Give one a name() of its own.',
         'table() recordActions: [plan]: two fields write [link] on one page. Keep one, or hide one there.',

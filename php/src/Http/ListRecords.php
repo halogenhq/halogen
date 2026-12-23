@@ -11,13 +11,16 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\Filter;
 use Halogen\Table\Tab;
+use Halogen\Table\TrashedFilter;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as Query;
 use SortDirection;
 
 /**
@@ -29,6 +32,19 @@ final class ListRecords
 {
     // Past these, the search is one phrase.
     private const int MAX_TERMS = 50;
+
+    /**
+     * What the list looks in: those of the trash too once its filter asks for them.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return Builder<Model>
+     */
+    public static function listed(Resource $resource, ListTable $table, ListQuery $asked): Builder
+    {
+        $isInTrash = array_any($table->filters, fn (Filter $filter): bool => $filter instanceof TrashedFilter && isset($asked->filters[$filter->name]));
+
+        return $isInTrash ? $resource->reachedQuery() : $resource->scopedQuery();
+    }
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
@@ -198,7 +214,7 @@ final class ListRecords
     }
 
     /** @return 'asc'|'desc' */
-    private static function lastDirection(ListQuery $asked): string
+    public static function lastDirection(ListQuery $asked): string
     {
         return (array_last($asked->sort)->descending ?? false) ? 'desc' : 'asc';
     }
@@ -252,11 +268,42 @@ final class ListRecords
 
             return;
         }
+        $value = self::related($resource, $query, $column);
+
+        Dialect::orderBy($query, "({$value->toSql()})", $direction, $value->getBindings());
+    }
+
+    /**
+     * What orders the list, under a name of its own.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<Model>  $query
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate  $column
+     */
+    public static function select(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate $column, string $name): void
+    {
+        match (true) {
+            $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
+            $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column), $name),
+            default => $query->addSelect("{$query->qualifyColumn($column->name())} as {$name}"),
+        };
+    }
+
+    /**
+     * The value of the related record, which a row of the query asks for.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     * @param  RelatedColumn<*, mixed>  $column
+     */
+    private static function related(Resource $resource, Builder $query, RelatedColumn $column): Query
+    {
         $relation = $query->getRelation($column->relation());
         $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
             ->mergeConstraintsFrom($relation->getQuery()));
-        $value = $related->select($related->qualifyColumn($column->name()))->toBase()->reorder()->limit(1);
 
-        Dialect::orderBy($query, "({$value->toSql()})", $direction, $value->getBindings());
+        return $related->select($related->qualifyColumn($column->name()))->toBase()->reorder()->limit(1);
     }
 }

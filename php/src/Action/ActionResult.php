@@ -20,6 +20,9 @@ final class ActionResult
 
     public private(set) mixed $data = null;
 
+    /** @var class-string<Action<*, *>>|null */
+    public private(set) ?string $undo = null;
+
     private function __construct(
         public readonly ?Notification $notification = null,
         public readonly ?Response $download = null,
@@ -97,6 +100,19 @@ final class ActionResult
     public function openInNewTab(): self
     {
         $this->opensInNewTab = true;
+
+        return $this;
+    }
+
+    /**
+     * Offers in the toast another record action of the resource, which takes this one back: `Publish` with `Unpublish`. The
+     * toast has it where the user may run it, and it takes no input.
+     *
+     * @param  class-string<Action<*, *>>  $action
+     */
+    public function undo(string $action): self
+    {
+        $this->undo = $action;
 
         return $this;
     }

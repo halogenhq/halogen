@@ -24,6 +24,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\RecordActionsPosition;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Database\Eloquent\Model;
 use SortDirection;
 
@@ -95,6 +96,18 @@ final class Table
 
     /** @internal */
     public private(set) ?int $pollingSeconds = null;
+
+    /** @internal */
+    public private(set) bool $refreshesAlone = false;
+
+    /**
+     * The application's events, each with its channel.
+     *
+     * @internal
+     *
+     * @var list<array{class-string<ShouldBroadcast>, string}>
+     */
+    public private(set) array $liveEvents = [];
 
     /** @internal */
     public private(set) ?string $emptyStateHeading = null;
@@ -332,6 +345,29 @@ final class Table
         return $this;
     }
 
+    /** Shows a change of the records at once, on a panel with `broadcasting()`, rather than behind a button. */
+    public function autoRefresh(): self
+    {
+        $this->refreshesAlone = true;
+
+        return $this;
+    }
+
+    /**
+     * Follows an event of the application's too, as a change of the records that the panel didn't make.
+     *
+     * Everybody who may list the records may listen, so the event says which record it is about and nothing more.
+     *
+     * @param  class-string<ShouldBroadcast>  $event
+     * @param  string  $channel  The private one that it is sent on. In a panel with tenants it holds `{tenant}`, for the tenant's part of the URL.
+     */
+    public function liveOnChannel(string $event, string $channel): self
+    {
+        $this->liveEvents[] = [$event, $channel];
+
+        return $this;
+    }
+
     public function emptyStateHeading(string $heading): self
     {
         $this->emptyStateHeading = $heading;
@@ -347,14 +383,13 @@ final class Table
     }
 
     /**
-     * Offers actions of `indexHeaderActions()` in an empty list too.
+     * Offers actions of `indexHeaderActions()` in an empty list too, or none.
      *
-     * @param  class-string<HasDefinition<*, *>>  $action
-     * @param  class-string<HasDefinition<*, *>>  ...$others
+     * @param  class-string<HasDefinition<*, *>>  ...$actions
      */
-    public function emptyStateActions(string $action, string ...$others): self
+    public function emptyStateActions(string ...$actions): self
     {
-        $this->emptyStateActions = array_values([$action, ...$others]);
+        $this->emptyStateActions = array_values($actions);
 
         return $this;
     }

@@ -8,11 +8,13 @@ use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Page;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\ShownForm;
 use Halogen\Icons\IconDrawings;
+use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -25,6 +27,7 @@ use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Form;
 use Halogen\Schema\Importer;
 use Halogen\Schema\Infolist;
+use Halogen\Schema\Live;
 use Halogen\Schema\Map;
 use Halogen\Schema\OptionModals;
 use Halogen\Schema\Resource as Schema;
@@ -47,7 +50,7 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
-    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private TransferSchema $transfers) {}
+    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema, private TransferSchema $transfers, private PanelDefinition $panel, private LivePages $live) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -68,7 +71,7 @@ final readonly class ResourceSchema
             array_filter($this->actions->ofHeader($resource, Page::Index)->all(), fn (BoundAction $action): bool => $action->handler !== null && in_array($action->handler::class, $offered, true)),
         ));
 
-        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource)), $viewed, $breadcrumbs);
+        return $this->schema($resource, $resource->resolveForm()->toSchema($form, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar, $header, $empty, isPage: ! $resource instanceof ManagedResource, exporter: $this->transfers->exporter($resource), importer: $this->transfers->importer($resource)), $viewed, $breadcrumbs);
     }
 
     /**
@@ -113,7 +116,9 @@ final readonly class ResourceSchema
             breadcrumbs: $breadcrumbs ?: Absent::Property,
             iconNodes: $icons === [] ? Absent::Property : new Map($icons),
             infolist: $infolist,
+            lens: $resource->lens()->name ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
+            withoutRecordNavigation: $resource->hasRecordNavigation() ? Absent::Property : true,
         );
     }
 
@@ -123,7 +128,7 @@ final readonly class ResourceSchema
      * @param  list<ActionItem>  $headerActions
      * @param  list<string>  $emptyStateActions
      */
-    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, Exporter|Absent $exporter = Absent::Property, Importer|Absent $importer = Absent::Property): Table
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, array $headerActions, array $emptyStateActions = [], bool $isChoosing = false, bool $isPage = false, Exporter|Absent $exporter = Absent::Property, Importer|Absent $importer = Absent::Property): Table
     {
         $columns = $table->columns;
         $declared = $table->declared;
@@ -152,7 +157,8 @@ final readonly class ResourceSchema
             exporter: $exporter,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
             importer: $importer,
-            pollingInterval: $isChoosing || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
+            live: $isPage && $this->panel->isBroadcasting ? new Live($declared->refreshesAlone ?: Absent::Property) : Absent::Property,
+            pollingInterval: $isChoosing || $isPage && $this->live->isConnected() || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
             searchable: $table->searched === [] ? Absent::Property : true,

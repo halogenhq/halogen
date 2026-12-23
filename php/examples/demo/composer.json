@@ -21,6 +21,7 @@
         "halogen/halogen": "dev-main",
         "halogen/redirects": "dev-main",
         "laravel/framework": "^13.47",
+        "laravel/reverb": "^1.15",
         "openspout/openspout": "^5.16.1"
     },
     "require-dev": {

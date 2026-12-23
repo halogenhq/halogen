@@ -33,7 +33,9 @@ use function Halogen\Form\field;
 
 uses(TestCase::class);
 
-beforeEach(fn () => app()->instance(PanelDefinition::class, Panel::make('forge')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition()));
+beforeEach(function () {
+    app()->instance(PanelDefinition::class, Panel::make('admin')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+});
 
 /**
  * What the builders give each case of a corpus file, after its accepted differences.
@@ -58,7 +60,7 @@ function driftFrom(string $file, string $part, array $built): array
 }
 
 it('builds each corpus file, or lists the phase that will', function () {
-    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'dashboards' => []]);
+    $built = array_keys([...Declarations::forms(), ...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files(), 'resource-names' => [], 'record-navigation' => [], 'dashboards' => []]);
     $missing = array_column(Corpus::missing(), 'file');
 
     expect(collect([...$built, ...$missing])->sort()->values()->all())->toBe(collect(Corpus::files())->sort()->values()->all())
@@ -75,7 +77,7 @@ it('builds the forms of the corpus', function (string $file) {
     $forms = array_map(Corpus::form(...), Declarations::forms()[$file]);
 
     expect(driftFrom($file, 'form', $forms))->toBe([]);
-})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'dashboards', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
+})->with(array_values(array_diff(Corpus::files(), ['resource-names', 'record-navigation', 'dashboards', ...array_keys([...Declarations::resources(), ...Infolists::whole(), ...Declarations::managers(), ...Widgets::files()])], array_column(Corpus::missing(), 'file')))); // A relation needs the application, which starts after the data sets.
 
 it('builds the forms of a file whose other cases wait', function (string $file) {
     foreach (Declarations::partialForms()[$file] as $case => $form) {
@@ -154,11 +156,12 @@ it('builds the lists of the corpus', function (string $file) {
     expect(driftFrom($file, 'resource', $resources))->toBe([]);
 })->with(array_keys([...Declarations::resources(), ...Declarations::managers()]));
 
-it('names a resource by the rule', function () {
-    $resource = Corpus::decode(app(ResourceSchema::class)->of(Declarations::named(), new ShownForm([], fn (): bool => true), app(ListTables::class)->of(Declarations::named())));
+it('builds a resource of the corpus as it stands', function (string $file) {
+    $declared = $file === 'resource-names' ? Declarations::named() : Declarations::apart();
+    $resource = Corpus::decode(app(ResourceSchema::class)->of($declared, new ShownForm([], fn (): bool => true), app(ListTables::class)->of($declared)));
 
-    expect(driftFrom('resource-names', 'resource', [array_diff_key($resource, ['iconNodes' => true])]))->toBe([]);
-});
+    expect(driftFrom($file, 'resource', [array_diff_key($resource, ['iconNodes' => true])]))->toBe([]);
+})->with(['resource-names', 'record-navigation']);
 
 it('builds a column of a file whose other cases wait', function () {
     $post = new Columns(Post::class);

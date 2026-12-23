@@ -123,6 +123,8 @@ final class Panel
 
     private readonly Look $look;
 
+    private bool $isBroadcasting = false;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
@@ -859,6 +861,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Tells the open pages of each write in the panel, through the application's default broadcast connection: lists, the
+     * sidebar's badges, the widgets that follow a model and open forms load again what changed, each under its user's own
+     * checks. Pages listen to a Reverb connection alone, and on any other they poll as they are set to.
+     */
+    public function broadcasting(): self
+    {
+        $this->isBroadcasting = true;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -897,6 +911,7 @@ final class Panel
             widgets: $this->widgets,
             plugins: $this->plugins,
             look: $this->look,
+            isBroadcasting: $this->isBroadcasting,
         );
     }
 

@@ -12,8 +12,12 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Panel;
 use Halogen\PanelResources;
+use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\UserResource;
+use Halogen\Tests\Fixtures\Campus\CampusCourses;
+use Halogen\Tests\Fixtures\Campus\CampusLessons;
+use Halogen\Tests\Fixtures\Campus\LessonDashboard;
 use Halogen\Tests\Fixtures\Dashboards\DeskDashboard;
 use Halogen\Tests\Fixtures\Dashboards\Faulty\BrokenDashboard;
 use Halogen\Tests\Fixtures\Dashboards\NewsroomDashboard;
@@ -21,8 +25,11 @@ use Halogen\Tests\Fixtures\Dashboards\Visitors;
 use Halogen\Tests\Fixtures\Depot\DepotIssue;
 use Halogen\Tests\Fixtures\Depot\Faulty\BrokenOrderResource;
 use Halogen\Tests\Fixtures\Depot\Order;
+use Halogen\Tests\Fixtures\Depot\StockDashboard;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Radio\ParcelResource;
+use Halogen\Tests\Fixtures\Radio\RadioDashboard;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
@@ -45,7 +52,7 @@ function panelProblems(Panel $panel): array
     $resources = PanelResources::build($definition, app());
     $modules = new AssetModules($definition);
     try {
-        app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules);
+        app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules, hasBell: $definition->notifications->isStored);
     } catch (InvalidDeclarations $invalid) {
         return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\', 'Halogen\Tests\Fixtures\Dashboards\\'], '', $problem), $invalid->problems);
     }
@@ -196,4 +203,24 @@ it('lists what keeps an export and an import from their files', function () {
         ->and(app(TransferProblems::class)->declared($panel->databaseNotifications()->definition(), $resources))->toBe([
             "The files of exports and imports are on [public], a public disk, where anyone reads them. Name a private one with `fileDisk()`, or with the panel's `filesDisk()`.",
         ]);
+});
+
+it('lists what queued actions lack around them', function () {
+    config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 80]);
+    $panel = fn (): Panel => Panel::make('stock')->renderer(PlainRenderer::class)->accessFor('open-admin')->pages([StockDashboard::class]);
+    expect(array_values(array_filter(panelProblems($panel()), fn (string $problem): bool => str_contains($problem, '[recount]'))))->toHaveCount(1)
+        ->and(implode(panelProblems($panel())))->toContain('[recount] runs on the queue, and tells its user how it ended under the bell: add databaseNotifications() to the panel.')
+        ->and(implode(panelProblems($panel()->databaseNotifications())))->not->toContain('recount');
+    config(['queue.connections.database.retry_after' => 60]);
+    expect(implode(panelProblems($panel()->databaseNotifications())))->toContain("[recount] may run for 60 seconds, and the queue [database] takes its job for lost after 60: raise the connection's `retry_after`.");
+});
+
+it('lists what keeps a list or a widget from following a change', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+
+    expect(panelProblems($panel->pages([RadioDashboard::class])))->toContain('Halogen\Tests\Fixtures\Radio\RadioDashboard::widgets(): ParcelFigures is live() with '.Order::class.', whose records no resource of the panel lists.')
+        ->and(panelProblems($panel->resources([ParcelResource::class])))->toContain(ParcelResource::class.'::table(): liveOnChannel(): [parcels.{tenant}] holds `{tenant}`, and the panel has none. Drop it.')
+        ->and(panelProblems(Panel::make('campus')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([CampusCourses::class, CampusLessons::class])->pages([LessonDashboard::class])->databaseNotifications()))
+        ->toContain(LessonDashboard::class.'::widgets(): LessonFigures is live() with '.Lesson::class.', whose lists are each under a parent record and told of apart. Leave it out.')
+        ->toContain(LessonDashboard::class.'::widgets(): LessonTable shows the table of '.CampusLessons::class.", whose records have their pages under a parent record. Show another resource's.");
 });

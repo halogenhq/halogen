@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Eloquent\Trash;
 use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -123,7 +124,7 @@ final class RecordList
     {
         return $this->each(fn (Model $record): array => array_values(array_filter(
             RecordAbility::cases(),
-            fn (RecordAbility $ability): bool => $this->access->allows($this->resource, $ability->value, $record),
+            fn (RecordAbility $ability): bool => ! ($ability === RecordAbility::Delete && Trash::holds($record)) && $this->access->allows($this->resource, $ability->value, $record),
         )));
     }
 
@@ -251,7 +252,7 @@ final class RecordList
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
     private function fetched(): LengthAwarePaginator|Paginator|CursorPaginator
     {
-        $query = ListRecords::matching($this->resource, $this->records ?? $this->resource->scopedQuery(), $this->table, $this->asked);
+        $query = ListRecords::matching($this->resource, $this->records ?? ListRecords::listed($this->resource, $this->table, $this->asked), $this->table, $this->asked);
         $pagination = $this->table->declared->pagination;
         $perPage = $this->asked->perPage ?? $this->table->declared->defaultPageSize();
 

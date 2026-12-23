@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Admin\Actions\ClearMyDrafts;
 use App\Admin\AgendaItemResource;
+use App\Admin\ArchivedPostResource;
 use App\Admin\CategoryResource;
 use App\Admin\Clusters\WebsiteCluster;
 use App\Admin\CommentResource;
@@ -79,6 +80,7 @@ final class AdminPanelProvider extends PanelProvider
             ->translations('vi', resource_path('messages/vi.json'))
             ->resources([
                 PostResource::class,
+                ArchivedPostResource::class,
                 CommentResource::class,
                 CategoryResource::class,
                 TagResource::class,
@@ -91,6 +93,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->databaseNotifications()
+            ->broadcasting()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)
             // Each role works at one or two desks, and few open Administration.

@@ -69,15 +69,23 @@ final readonly class TransferProblems
     public function migrated(PanelDefinition $panel, array $resources): array
     {
         $transfers = $panel->notifications->isStored ? $this->transfers($resources) : [];
-        $batches = config()->string('queue.batching.table', 'job_batches');
-        $database = config('queue.batching.database');
-        $hasBatches = $transfers === [] || $this->databases->connection(is_string($database) ? $database : null)->getSchemaBuilder()->hasTable($batches);
         $hasReceipts = ! array_any($transfers, fn (Exporter|Importer $transfer): bool => $transfer instanceof Importer) || $this->receipts->isMigrated();
 
         return [
-            ...($hasBatches ? [] : ["The queue writes exports and imports in batches, and the database has no [{$batches}] table: run `php artisan make:queue-batches-table` and migrate."]),
+            ...($transfers === [] ? [] : $this->batches()),
             ...($hasReceipts ? [] : ['An import keeps what came of each row in ['.ImportReceipts::TABLE.'], which the database lacks: run `php artisan vendor:publish --tag=halogen-migrations` and migrate.']),
         ];
+    }
+
+    /** @return list<string> */
+    public function batches(): array
+    {
+        $table = config()->string('queue.batching.table', 'job_batches');
+        $database = config('queue.batching.database');
+
+        return $this->databases->connection(is_string($database) ? $database : null)->getSchemaBuilder()->hasTable($table)
+            ? []
+            : ["Exports, imports and queued actions run in batches, and the database has no [{$table}] table: run `php artisan make:queue-batches-table` and migrate."];
     }
 
     /**

@@ -68,6 +68,7 @@ final readonly class PanelDefinition
         public array $widgets,
         public PanelPlugins $plugins,
         public Look $look,
+        public bool $isBroadcasting,
     ) {}
 
     /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */

@@ -24,16 +24,20 @@ php artisan serve --port=8071
 
 Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 
+- `php artisan queue:work --queue=default,mail` runs the queued actions, the imports, the exports and the broadcasts.
+- For live updates, set `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of the [broadcasting guide](https://laravel.com/docs/13.x/broadcasting#reverb), and run `php artisan reverb:start`. Without Reverb the lists poll.
+
 ## Layout
 
 | Path | What it holds |
 |---|---|
 | `app/Providers` | The staff's panel, its gate and the names of the polymorphic types |
-| `app/Admin` | The panel's resources and the desks that group them, with what the staff run (`Actions`), the Settings page (`Pages`) in its cluster (`Clusters`), and the map's field, column and entry (`Components`) |
+| `app/Admin` | The panel's resources and the desks that group them, with what the staff run (`Actions`), the Settings page and the records' own pages (`Pages`) in its cluster (`Clusters`), and the map's field, column and entry (`Components`) |
 | `app/Admin/Items`, `app/Admin/Blocks` | The items of a meetup's lineup and of an issue, and the card that a post shows of a meetup, with its view in `resources/views/blocks` |
 | `plugins/redirects` | The Redirects plugin, a package of its own that Composer installs from its path |
 | `themes/forge` | The house style that both panels lay over their stylesheet, a copy of the Rust Forge's |
-| `routes/web.php`, `app/Http` | The website's preview of a post, with its view in `resources/views/posts` |
+| `routes/web.php`, `app/Http` | The website's preview of a post, with its view in `resources/views/posts`, its login and the link that confirms a reader's address |
+| `app/Events` | What the mailing tells the panel's lists |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
 | `lang/vi.json`, `resources/messages` | The magazine's own words in Vietnamese, and what it calls its columns and reworded messages. CI copies both from the Rust Forge |
 | `public/build` | A link to the build of the components and the theme that every Forge shares, from `rust/examples/demo/resources` |
@@ -54,4 +58,6 @@ The tests start each time from the seed, on SQLite in memory.
 - `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run. `visits/icon-drawings` reads the icons that `npm run copies` writes to the package, as CI does before the tests.
 - `RedirectsTest` holds what the plugin keeps, and who reaches it.
 - `ActionsTest` runs the desks' actions, with the services that they call faked.
+- `ListsTest`, `RecordPagesTest` and `SubscribersTest` cover Top writers and the archive, a colleague's contact details, and the readers' double opt-in.
+- `RealtimeTest` reads what each page follows, and what a write, a send and a published post broadcast.
 - `ResourcesTest` holds the magazine's own rules, and `UploadsTest` those of its files. The seed's files are on fake disks, which every test shares.

@@ -54,8 +54,10 @@ final readonly class RelatedUrls
     {
         $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
         // What its resource's scope leaves out has no page there.
-        $reached = $resource->scopedQuery()->findMany(array_unique($keys))->getDictionary();
+        $parents = $resource->parentResource();
+        $reached = $resource->scopedQuery()->with($parents === null ? [] : [(string) $resource->resolveParentRelationship()?->name()])->findMany(array_unique($keys))->getDictionary();
         $urls = array_map(fn (Model $one): ?string => match (true) {
+            $parents !== null && (($parent = $resource->parentOf($one)) === null || ! $this->access->allows($parents, 'view', $parent)) => null,
             $this->access->allows($resource, 'view', $one) => $this->resources->url($resource, 'show', $one, isAbsolute: true),
             $this->access->allows($resource, 'update', $one) => $this->resources->url($resource, 'edit', $one, isAbsolute: true),
             default => null,

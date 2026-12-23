@@ -7,11 +7,10 @@ namespace Halogen\Widgets;
 use Closure;
 use Halogen\Action\Input;
 use Halogen\Action\Page;
-use Halogen\Eloquent\Conditions;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Resource;
 use Halogen\Schema\TableQuery;
-use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -29,6 +28,7 @@ final readonly class Context
      * @param  Model|null  $subject  The record of a View or an edit page.
      * @param  string  $filter  The chart's choice of its `filters()`.
      * @param  (Closure(): TableQuery)|null  $list
+     * @param  \Halogen\Resource<*>|null  $resource  The one that the page is of, under the parent in its URL.
      */
     public function __construct(
         public Input $filters = new NoFilters,
@@ -39,6 +39,7 @@ final readonly class Context
         /** @internal */
         public ?string $range = null,
         private ?Closure $list = null,
+        private ?Resource $resource = null,
     ) {}
 
     /**
@@ -61,7 +62,8 @@ final readonly class Context
     }
 
     /**
-     * The records that the user reaches: those of the tenant, narrowed as the model's resource does.
+     * The records that the user reaches: those of the tenant, narrowed as the model's resource does. A nested
+     * resource's own pages reach those of their parent alone.
      *
      * @template TModel of Model
      *
@@ -71,7 +73,7 @@ final readonly class Context
     public function scope(Builder $query): Builder
     {
         $model = $query->getModel()::class;
-        $resource = app(PanelResources::class)->ofModel($model);
+        $resource = $this->resource?->model() === $model ? $this->resource : app(PanelResources::class)->ofModel($model);
 
         if ($resource === null) {
             return app(PanelDefinition::class)->tenant === null
@@ -79,10 +81,8 @@ final readonly class Context
                 : throw new LogicException("No resource of the panel says which {$model} belongs to the tenant. Add one, or compute the figure from a model that has one.");
         }
 
-        /** @var Builder<TModel> $narrowed */
-        $narrowed = Conditions::narrowed($query, fn (Builder $query): Builder => $resource->query($query));
-
-        return app(TenantOwnership::class)->scope($resource, $narrowed);
+        /** @var \Halogen\Resource<TModel> $resource */
+        return $resource->scoped($query);
     }
 
     /**
@@ -92,7 +92,7 @@ final readonly class Context
      */
     public function picking(string $filter, ?string $range): self
     {
-        return new self($this->filters, $this->page, $this->subject, $filter, $range, $this->list);
+        return new self($this->filters, $this->page, $this->subject, $filter, $range, $this->list, $this->resource);
     }
 
     /** @internal */

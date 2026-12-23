@@ -6,6 +6,7 @@ namespace Halogen\Transfers;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Http\NestedResources;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -32,7 +33,8 @@ final readonly class PanelSession
     public function __construct(private Application $app, private Panels $panels, private CurrentTenant $tenant) {}
 
     /**
-     * Runs a part of the user's transfer once the panel, the tenant and the owner of related records still admit them.
+     * Runs a job of the user's once the panel, the tenant, the parent of nested records and the owner of related ones still
+     * admit them.
      *
      * @template TResult
      *
@@ -51,9 +53,14 @@ final readonly class PanelSession
             if ($at->tenant !== null) {
                 $this->tenant->set($this->app->make(Membership::class)->find($user, $at->tenant) ?? throw new AuthorizationException);
             }
-            $resource = $at->relation === null || $at->owner === null
-                ? $this->app->make(PanelResources::class)->get($at->resource)
-                : $this->app->make(ManagerAccess::class)->open($at->resource, $at->owner, $at->relation);
+            $resources = $this->app->make(PanelResources::class);
+            $resource = $resources->get($at->lens === null ? $at->resource : PanelResources::lensName($at->resource, $at->lens));
+            if ($at->parent !== null) {
+                $resource = $this->app->make(NestedResources::class)->under($resource, $at->parent);
+            }
+            if ($at->relation !== null && $at->owner !== null) {
+                $resource = $this->app->make(ManagerAccess::class)->open($resources->bind($resource), $at->owner, $at->relation);
+            }
 
             return $run($resource, $user);
         });

@@ -203,7 +203,9 @@ final readonly class ActionSchema
         $own = $bound->own();
         [$icon, $isDestroying, $isConfirmed] = match (true) {
             ! $shown instanceof BuiltinAction => [null, false, $own->isConfirmed ?? false],
-            $bound->name === 'delete' => [Icon::Trash, true, true],
+            $bound->name === 'delete' => [Icon::Trash, true, ! $this->access->keepsDeleted($resource)],
+            $bound->name === 'force-delete' => [Icon::Trash, true, true],
+            $bound->name === 'restore' => [Icon::RotateCcw, false, false],
             $bound->name === 'replicate' => [Icon::Copy, false, true],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
             $bound->name === 'create' => [Icon::Plus, false, false],
@@ -243,6 +245,7 @@ final readonly class ActionSchema
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
             outlined: $shown->isOutlined ?: Absent::Property,
+            queued: $own?->isQueued ? true : Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
             requiresPasswordConfirmation: $own?->isPasswordConfirmed ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
