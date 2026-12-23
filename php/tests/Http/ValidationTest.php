@@ -233,6 +233,11 @@ it('fills other fields as a live field changes, and writes nothing', function ()
     postJson('/community/bookings/form-state', ['action' => 'create', 'field' => 'title', 'state' => ['price' => '5']])->assertOk()
         ->assertExactJson(['state' => ['price' => 0, 'starts_at' => '2026-03-11T03:00:00Z']]);
     expect($booking->refresh()->capacity)->toBe(4)->and(DB::table('bookings')->count())->toBe(1);
+
+    /** @var CommunityTestCase $this */
+    $bookings = $this->panel('community')->resource(BookingResource::class);
+    $bookings->formState('member_id', ['member_id' => $member->id])->assertOk()->assertJsonPath('state.capacity', 36);
+    $bookings->formState('member_id', ['member_id' => $member->id], $booking)->assertOk()->assertJsonPath('state.capacity', 36);
 });
 
 it('changes no field that the user may not, and answers for no other', function () {

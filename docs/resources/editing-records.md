@@ -20,29 +20,37 @@ By default, the Edit page offers **View** and **Delete** above the form.:rust[ *
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/orders.go#resources/pages/edit-page-5]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/app/Pages/Cancel/OrderResource.php#resources/pages/edit-page-5]{meta='title="app/Admin/OrderResource.php"'}
+
+::include[../../php/examples/shop/docs/app/Pages/Cancel/CancelOrder.php#resources/pages/edit-page-5]{meta='title="app/Admin/Actions/CancelOrder.php"'}
+
 ::include[../../php/examples/shop/docs/app/Policies/OrderPolicy.php#resources/pages/edit-page-5]{meta='title="app/Policies/OrderPolicy.php"'}
 
 Include **Delete** in the list if you want to keep it. Here the action checks the order's status before letting someone cancel it.
 
 ## Locking the form
 
-Sometimes your team may still need to open an order after it's delivered. Use :rust[`form_locked`]:go[`FormLockedFunc`] to tell them why they can't change it:
+Sometimes your team may still need to open an order after it's delivered. Use :rust[`form_locked`]:go[`FormLockedFunc`]:php[`formLocked`] to tell them why they can't change it:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-6]{meta='title="src/admin/resources/orders.rs" preview="Order 10042 with a warning that it was delivered above read-only Shipping country and Notes fields."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/orders.go#resources/pages/edit-page-6]{meta='title="admin/orders.go"'}
 
-Return :rust[`None`]:go[`"", nil`] to let the user edit the order. Otherwise, Halogen shows the reason above a read-only form.
+::include[../../php/examples/shop/docs/app/Pages/Locked/OrderResource.php#resources/pages/edit-page-6]{meta='title="app/Admin/OrderResource.php"'}
+
+Return :rust[`None`]:go[`"", nil`]:php[`null`] to let the user edit the order. Otherwise, Halogen shows the reason above a read-only form.
 
 What if the order is delivered while someone is typing? Halogen checks the lock again inside the update transaction, before validating the form. A locked order returns `409`. [Actions](../actions/index.md) still check their own permissions.
 
 ## Saving one section
 
-If your team updates stock often, you may give pricing and inventory their own Save button. Add :rust[`SaveSectionAction`]:go[`NewSaveSectionAction`] to the section's :rust[`footer_actions`]:go[`FooterActions`]:
+If your team updates stock often, you may give pricing and inventory their own Save button. Add :rust[`SaveSectionAction`]:go[`NewSaveSectionAction`]:php[`SaveSectionAction`] to the section's :rust[`footer_actions`]:go[`FooterActions`]:php[`footerActions`]:
 
 ::include[../../rust/examples/shop/docs/resources/src/pages.rs#resources/pages/edit-page-7]{meta='title="src/admin/resources/products.rs" preview="Pulse Sport Earbuds with a Save button beneath Price and Stock in the Pricing and inventory section."'}
 
 ::include[../../go/examples/shop/docs/resources/pages/edit-page/admin/products.go#resources/pages/edit-page-7]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/app/Pages/OneSection/ProductResource.php#resources/pages/edit-page-7]{meta='title="app/Admin/ProductResource.php"'}
 
 The button submits the section's fields and the record's version. Halogen validates the section, runs the [save hooks](lifecycle-hooks.md) and checks for [conflicting edits](#stale-saves). The page stays open and any changes to the description stay in the form.
 
@@ -168,6 +176,8 @@ Submit two edits with the same version. Check that Sam sees Olivia's note and th
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/stale-saves/tests/conflicts_test.go#resources/lifecycle-hooks/stale-saves-4]{meta='title="tests/conflicts_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/ConflictTest.php#resources/lifecycle-hooks/stale-saves-4]{meta='title="tests/Feature/ConflictTest.php"'}
+
 ## Available methods
 
 These methods control the Edit page and its saves.
@@ -176,8 +186,8 @@ These methods control the Edit page and its saves.
 |---|---|---|---|---|
 | Permission | `update` | `Update` | `update` | Decide who may edit the record. |
 | Header | `edit_header_actions` | `EditHeaderActions` | `editHeaderActions` | Replace View and Delete. |
-| Lock | `form_locked` | `FormLockedFunc` | | Explain why the form is read-only and refuse updates. |
-| Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | | Save one section on Edit. |
+| Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Explain why the form is read-only and refuse updates. |
+| Section | `footer_actions`, `SaveSectionAction` | `FooterActions`, `NewSaveSectionAction` | `footerActions`, `SaveSectionAction` | Save one section on Edit. |
 | Width | `max_width` | `MaxWidth` | `maxWidth` | Set the form's width. |
 | Destination | `edit_page_redirect`, `resource_edit_page_redirect` | `EditPageRedirectFunc`, `ResourceEditPageRedirect` | | Choose a page for this resource or the panel. |
 | Confirmation | `saved_notification` | `SavedNotificationFunc` | | Change or omit the notification. |

@@ -164,7 +164,7 @@ final class Placement
     }
 
     /**
-     * Leaves it out of a page narrower than this, which doesn't load its data either.
+     * Leaves it out of a page narrower than this. A chart there doesn't load its data either.
      *
      * @return $this
      */

@@ -5,18 +5,15 @@ declare(strict_types=1);
 namespace Halogen\Form;
 
 use Closure;
-use Illuminate\Support\Str;
 
 /** @internal */
 trait TakesText
 {
-    use TakesNull;
+    use TakesNull, TrimsText;
 
     private ?int $minLength = null;
 
     private ?int $maxLength = null;
-
-    private ?bool $isTrimmed = null;
 
     /** @var list<string> */
     private array $stripped = [];
@@ -165,22 +162,6 @@ trait TakesText
         return $this;
     }
 
-    /** Drops the space around the text, where the panel's form defaults keep it. */
-    public function trim(): static
-    {
-        $this->isTrimmed = true;
-
-        return $this;
-    }
-
-    /** Keeps the space around the text, which every text field but a password drops. */
-    public function withoutTrim(): static
-    {
-        $this->isTrimmed = false;
-
-        return $this;
-    }
-
     /** Drops each of these from the text before the rules read it, such as the separators of a number. */
     public function stripCharacters(string $character, string ...$others): static
     {
@@ -194,9 +175,8 @@ trait TakesText
         if (! is_string($value) || $this->isWriteOnly()) {
             return $value;
         }
-        $text = str_replace($this->stripped, '', $value);
 
-        return $this->isTrimmed ?? FormDefaults::current()->isTrimmed ? Str::trim($text) : $text;
+        return $this->trimmed(str_replace($this->stripped, '', $value));
     }
 
     /** @return list<string|Closure> */

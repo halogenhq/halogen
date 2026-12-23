@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Halogen\Events\PageActionRan;
 use Halogen\Events\PageSaved;
+use Halogen\Testing\HalogenPage;
 use Halogen\Tests\Fixtures\Models\Status;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\SettingsData;
@@ -27,6 +28,7 @@ it('shows what a page mounts to those who may read it, and why they can\'t save 
     actingAs(user('admin'));
     $page = get('/studio/site/settings')->assertOk();
     propsOf($page, 'PagesShowProps');
+    HalogenPage::from($page)->assertFormFieldVisible('name')->assertFormFieldDoesNotExist('unknown');
     expect($page->inertiaProps('page'))->toMatchArray(['slug' => 'site/settings', 'title' => 'Settings', 'submit' => true])
         ->and($page->inertiaProps('page.headerActions.0.name'))->toBe('purge-cache')
         ->and($page->inertiaProps('record'))->toBe([

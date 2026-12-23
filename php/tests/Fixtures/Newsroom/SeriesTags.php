@@ -12,6 +12,7 @@ use Halogen\Action\EditAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
+use Halogen\Form\FormState;
 use Halogen\Form\TextInput;
 use Halogen\RelationManager;
 use Halogen\Table\Table;
@@ -27,7 +28,8 @@ final class SeriesTags extends RelationManager
 
     public function form(Columns $columns): Form
     {
-        return Form::make([TextInput::make($columns->name)->required()->unique()->maxLength(120)]);
+        return Form::make([TextInput::make($columns->name)->required()->unique()->maxLength(120)
+            ->afterStateUpdated(fn (FormState $state) => $state->set($columns->name, trim((string) $state->get($columns->name), '#')))]);
     }
 
     public function table(Columns $columns): Table

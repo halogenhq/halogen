@@ -139,11 +139,13 @@ If the request changes a field that the user may not change, Halogen ignores tha
 
 ### Hiding several fields
 
-You may put the fields in a section, and call :rust[`visible_for`]:go[`VisibleFor`] once on the section:
+You may put the fields in a section, and call :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] once on the section:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/field-authorization-3]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/field-authorization/admin/shipment.go#users-and-access/authorization/field-authorization-3]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Authorization/Shipment/OrderResource.php#users-and-access/authorization/field-authorization-3]{meta='title="app/Admin/OrderResource.php"'}
 
 ### Setting a value on the server
 
@@ -157,19 +159,31 @@ Some values shouldn't come from the browser, such as the time an order was place
 
 ### Locking a whole form or table
 
-To stop every change to some records, such as delivered orders, use the resource's :rust[`form_locked`]:go[`FormLockedFunc`] method. It returns the reason, or :rust[`None`]:go[an empty string] to leave the form open. The page on [editing records](../resources/editing-records.md) shows an example. A save on a locked record gets a `409`. Deleting it and running its actions are still up to the policy.
+To stop every change to some records, such as delivered orders, use the resource's :rust[`form_locked`]:go[`FormLockedFunc`]:php[`formLocked`] method. It returns the reason, or :rust[`None`]:go[an empty string]:php[`null`] to leave the form open. :rust[The page on [editing records](../resources/editing-records.md) shows an example.]:go[The page on [editing records](../resources/editing-records.md) shows an example.]:php[The page on [conditional fields](../forms/conditional-fields.md#locking-the-whole-form) shows an example.] A save on a locked record gets a `409`. Deleting it and running its actions are still up to the policy.
 
-To let some users read a table without its actions, use the table's :rust[`read_only_for`]:go[`ReadOnlyFor`] method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
+:::rust
+To let some users read a table without its actions, use the table's `read_only_for` method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
+:::
+
+:::go
+To let some users read a table without its actions, use the table's `ReadOnlyFor` method. The rows then have no checkboxes or buttons, and running one of the actions gets a `403`. An action that the View or Edit page also offers still runs. The [table layout page](../tables/layout.md) shows an example.
+:::
+
+:::php
+To let some users read a table without its actions, refuse the ability of each action in the policy.
+:::
 
 ## Validating by user [#add-user-dependent-validation]
 
-A user may be allowed to edit an order, but not to choose every status. You may add rules that depend on the user with the resource's :rust[`rules`]:go[`RulesFunc`] method. In this example, only an admin may cancel an order:
+A user may be allowed to edit an order, but not to choose every status. :rust[You may add rules that depend on the user with the resource's `rules` method.]:go[You may add rules that depend on the user with the resource's `RulesFunc` method.]:php[Pass a closure that looks at the user to the field's `rule` method.] In this example, only an admin may cancel an order:
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/authorization.rs#users-and-access/authorization/2]{meta='title="src/admin/resources/orders.rs" preview="A Status select with Cancelled chosen, and an error below it saying that the selected status is invalid."'}
 
 ::include[../../go/examples/shop/docs/users-and-access/authorization/admin/orders.go#users-and-access/authorization/2]{meta='title="admin/orders.go"'}
 
-These rules run after the field's own rules. The method also receives the saved order, or :rust[`None`]:go[`nil`] on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.
+::include[../../php/examples/shop/docs/app/Authorization/Cancelling/OrderResource.php#users-and-access/authorization/2]{meta='title="app/Admin/OrderResource.php"'}
+
+:rust[These rules run after the field's own rules. The method also receives the saved order, or `None` on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.]:go[These rules run after the field's own rules. The method also receives the saved order, or `nil` on the Create page. If a rule names a field that isn't in the form, the panel fails to boot.]:php[This is a Laravel closure rule. You may also pass a [rule](../forms/validation.md) object of your own, which can be used in several forms.]
 
 ## Reading and granting abilities [#list-the-abilities-that-the-panel-checks]
 
@@ -281,8 +295,8 @@ These belong to a resource:
 | Policy | `policy` | `Policy` | The model's policy | Decide what each user may do. |
 | Records | `query` | `QueryFunc` | `query` | Choose the records that a user reaches. |
 | Your own query | `scoped_query` | `ScopedQuery` | `scopedQuery` | Start a query from the records that a user reaches. |
-| Rules | `rules` | `RulesFunc` |  | Add validation that depends on the user. |
-| Lock | `form_locked` | `FormLockedFunc` |  | Stop changes to some records. |
+| Rules | `rules` | `RulesFunc` | A field's `rule` | Add validation that depends on the user. |
+| Lock | `form_locked` | `FormLockedFunc` | `formLocked` | Stop changes to some records. |
 
 These belong to fields, columns, entries and tables:
 

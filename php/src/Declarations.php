@@ -587,6 +587,12 @@ final class Declarations
                 $this->problems[] = "{$at}: a layout edits the related record of [{$field->name()}], which only the form of a resource's own create and edit pages can. Edit it there, or in its own resource.";
             }
         }
+        foreach ($resource instanceof PageResource ? $form->fields : [] as $field) {
+            $settings = $field instanceof ChoosesRecords ? $field->relatedRecords()?->settings : null;
+            if ($settings !== null && ($settings->createsOption || $settings->editsOption || $settings->opensTable)) {
+                $this->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
+            }
+        }
         $this->drawn($at, [...$form->fields, ...$form->layouts(), ...$form->entries()]);
         $abilities = [];
         foreach ($form->layouts() as $layout) {

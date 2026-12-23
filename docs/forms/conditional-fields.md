@@ -121,6 +121,8 @@ You don't need to repeat a condition on each field. Put the fields in a [group](
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/products.go#forms/expressions/5]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/forms/conditional-fields.php#forms/expressions/5]{meta='title="app/Admin/ProductResource.php"'}
+
 If the group is hidden, its fields save nothing and aren't validated. The exception is a field that [keeps its value](#keeping-the-value-of-a-hidden-field).
 
 ### Combining a page and a condition
@@ -171,13 +173,15 @@ The server ignores a value sent for a disabled field, so the record keeps its ow
 
 ### Locking the whole form
 
-You may also call :rust[`disabled_when`]:go[`DisabledWhen`] on the form. In this example, nobody can edit an order that was delivered or cancelled:
+:rust[You may also call `disabled_when` on the form.]:go[You may also call `DisabledWhen` on the form.]:php[To lock the form of a record, return a reason from the `formLocked` method of the resource, or `null` to leave the form open.] In this example, nobody can edit an order that was delivered or cancelled:
 
 ::include[../../rust/examples/shop/docs/forms/src/expressions/mod.rs#forms/expressions/9]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/admin/orders.go#forms/expressions/9]{meta='title="admin/orders.go"'}
 
-This condition reads the saved record rather than what someone types, and only on the edit page. While it holds, the page has no Save button and the server refuses an update. If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.
+::include[../../php/examples/shop/docs/app/Forms/Locked/OrderResource.php#forms/expressions/9]{meta='title="app/Admin/OrderResource.php"'}
+
+:rust[This condition]:go[This condition]:php[This method] reads the saved record rather than what someone types, and only on the edit page. While :rust[it holds]:go[it holds]:php[the form is locked], the page has no Save button and the server refuses an update. :rust[If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.]:go[If you'd like to give a reason, lock the form [from the resource](../resources/editing-records.md) instead.]:php[Your team sees the reason above the fields.]
 
 ## Options that depend on another field [#dependent-options]
 
@@ -236,7 +240,7 @@ Your function may also change other fields on the page. In this example, a parce
 
 Pass `false` to the last three to undo an earlier call. The field's own conditions still apply, so this can't show a field that :rust[`visible_when`]:go[`VisibleWhen`]:php[`visibleWhen`] hides.
 
-:rust[If the create and edit pages should behave differently, call `operation` to find out which one is open.]:go[If the create and edit pages should behave differently, call `Operation` to find out which one is open.]
+:rust[If the create and edit pages should behave differently, call `operation` to find out which one is open.]:go[If the create and edit pages should behave differently, call `Operation` to find out which one is open.]:php[If the create and edit pages should behave differently, read `operation` to find out which one is open.]
 
 :::warning
 These four methods only change the page. When the form is saved, Halogen checks the field's own options, rules and conditions. If a value must be refused, also add a condition or a [rule](validation.md) to the field.
@@ -250,6 +254,12 @@ Inside a [repeater](repeater.md), your function receives the item that changed. 
 
 ::include[../../go/examples/shop/docs/forms/expressions/live-fields/admin/order_items.go#forms/expressions/live-fields-3]{meta='title="admin/order_items.go"'}
 
+::include[../../php/examples/shop/docs/forms/repeater.php#forms/expressions/live-fields-3]{meta='title="app/Admin/OrderResource.php"'}
+
+:::php
+In the function, a column of the item reads and sets the field of that item.
+:::
+
 ### Filling a field in an action
 
 Live fields work in the form of an [action](../actions/modals.md) too. In this example, choosing UPS starts the tracking number with `1Z`:
@@ -258,6 +268,10 @@ Live fields work in the form of an [action](../actions/modals.md) too. In this e
 
 ::include[../../go/examples/shop/docs/forms/expressions/live-fields/admin/ship_with_carrier.go#forms/expressions/live-fields-4]{meta='title="admin/ship_with_carrier.go"'}
 
+::include[../../php/examples/shop/docs/app/Forms/ShipInput.php#forms/expressions/live-fields-4]{meta='title="app/Admin/Actions/ShipInput.php"'}
+
+::include[../../php/examples/shop/docs/app/Forms/ShipWithCarrier.php#forms/expressions/live-fields-4]{meta='title="app/Admin/Actions/ShipWithCarrier.php"'}
+
 ### Testing a live field
 
 You may test the function without a browser. Set a value and check what the form fills in:
@@ -265,6 +279,8 @@ You may test the function without a browser. Set a value and check what the form
 ::include[../../rust/examples/shop/docs/forms/tests/samples/expressions.rs#forms/expressions/live-fields-5]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/expressions/live-fields/tests/orders_test.go#forms/expressions/live-fields-5]{meta='title="tests/orders_test.go"'}
+
+::include[../../php/examples/shop/tests/OrderFormTest.php#forms/expressions/live-fields-5]{meta='title="tests/Feature/OrderFormTest.php"'}
 
 ## Changing a value before or after the form [#transforming-values]
 
@@ -344,7 +360,7 @@ These methods use a condition or change a value:
 | Visibility | `visible_when`, `hidden_when` | `VisibleWhen`, `HiddenWhen` | `visibleWhen`, `hiddenWhen` | Show or hide a field or a layout. |
 | Hidden value | `dehydrated_when_hidden` | `DehydratedWhenHidden` | `dehydratedWhenHidden` | Save a field that a condition hides. |
 | Required | `required_when` | `RequiredWhen` | `requiredWhen` | Require a value. |
-| Disabled | `disabled_when` | `DisabledWhen` | `disabledWhen` | Disable a field, or lock the form. |
+| Disabled | `disabled_when` | `DisabledWhen` | `disabledWhen`, `formLocked` | Disable a field, or lock the form. |
 | Before validation | `dehydrate_state_with` | `DehydrateStateFunc` | `dehydrateStateUsing` | Change what the rules check. |
 | After validation | `mutate_dehydrated_state_with` | `MutateDehydratedStateFunc` | `mutateDehydratedStateUsing` | Change what is saved. |
 | On opening | `after_state_hydrated` | `AfterStateHydrated` | `formatStateUsing` | Change the saved value first. |
@@ -358,4 +374,4 @@ These methods belong to a live field and the form its function receives:
 | Timing | `live`, `live_on_blur`, `live_debounced` | `Live`, `LiveOnBlur`, `LiveDebounced` | `liveOnBlur`, `liveDebounced` | Send at each change, on leaving or after a pause. |
 | Values | `get`, `set` | `Get`, `Set` | `get`, `set` | Read or change a field. |
 | Appearance | `set_options`, `set_hidden`, `set_disabled`, `set_required` | `SetOptions`, `SetHidden`, `SetDisabled`, `SetRequired` | `setOptions`, `setHidden`, `setDisabled`, `setRequired` | Change a field on the page. |
-| Page | `operation` | `Operation` |  | Tell the create page from the edit page. |
+| Page | `operation` | `Operation` | `operation` | Tell the create page from the edit page. |

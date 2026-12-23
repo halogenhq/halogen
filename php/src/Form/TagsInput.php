@@ -19,12 +19,13 @@ use Illuminate\Contracts\Validation\Rule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Stringable;
 
 final class TagsInput extends Field
 {
-    use TakesNull, TakesSeveral;
+    use TakesNull, TakesSeveral, TrimsText;
 
     private ?string $separator = null;
 
@@ -188,8 +189,7 @@ final class TagsInput extends Field
         if (! is_array($value)) {
             return $value;
         }
-        $tags = array_map(fn (mixed $tag): mixed => is_string($tag) ? trim($tag) : $tag, $value);
-        $kept = array_filter($tags, fn (mixed $tag): bool => $tag !== null && $tag !== '');
+        $kept = self::filled(array_map(fn (mixed $tag): mixed => is_string($tag) ? $this->trimmed($tag) : $tag, $value));
 
         return array_is_list($value) ? array_values($kept) : $kept;
     }
@@ -197,7 +197,7 @@ final class TagsInput extends Field
     public function hydrate(mixed $value, Model $record): mixed
     {
         if ($this->separator !== null) {
-            return is_string($value) && $this->separator !== '' ? $this->clean(explode($this->separator, $value)) : [];
+            return is_string($value) && $this->separator !== '' ? array_values(self::filled(array_map(Str::trim(...), explode($this->separator, $value)))) : [];
         }
 
         return is_array($value) ? array_map(fn (mixed $tag): mixed => is_scalar($tag) ? (string) $tag : $tag, array_values($value)) : $value;
@@ -219,6 +219,15 @@ final class TagsInput extends Field
             "needs a list from the model: cast it to 'array', or keep the tags in a text with `TagsInput::separated()`." => $this->separator === null && ! ModelCast::isJson($this->cast()),
             'separates its tags with nothing but space, which a tag may hold.' => $this->separator !== null && trim($this->separator) === '',
         ]));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $tags
+     * @return array<array-key, mixed>
+     */
+    private static function filled(array $tags): array
+    {
+        return array_filter($tags, fn (mixed $tag): bool => $tag !== null && $tag !== '');
     }
 
     protected function hasDefault(): bool

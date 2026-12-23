@@ -13,11 +13,13 @@ related:
 
 You test a panel like the rest of your Laravel application: send a request as a user, then check the response and the database. Halogen adds helpers that know about resources, tables, forms and actions.
 
-This test creates two orders and opens the **Pending** tab as a staff member. Only one of them should be there:
+This test :rust[creates]:go[creates]:php[takes] two orders and opens the **Pending** tab as a staff member. Only one of them should be there:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/index.rs#test-and-deploy/index/2]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/index/tests/orders_test.go#test-and-deploy/index/2]{meta='title="tests/orders_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/PendingOrdersTest.php#test-and-deploy/index/2]{meta='title="tests/Feature/PendingOrdersTest.php"'}
 
 Check which order is there as well as how many. If you only count, the test also passes when the list shows the wrong one.
 
@@ -31,9 +33,15 @@ Your application needs a function that starts it for a test. This one runs your 
 Your tests need a client of your application. This one runs your migrations and your seeder in a database that only the test uses:
 :::
 
+:::php
+Your tests extend a base class. This one runs your migrations and your seeder, and undoes what each test writes:
+:::
+
 ::include[../../rust/examples/shop/src/testing.rs#test-and-deploy/set-up-tests/3]{meta='title="src/testing.rs"'}
 
 ::include[../../go/examples/shop/tests/tests.go#test-and-deploy/set-up-tests/3]{meta='title="tests/tests.go"'}
+
+::include[../../php/examples/shop/docs/app/Testing/TestCase.php#test-and-deploy/set-up-tests/3]{meta='title="tests/TestCase.php"'}
 
 :::rust
 Set `DATABASE_URL` in `.env.testing`. On PostgreSQL or MySQL, each test gets a copy of the database, so its user must be allowed to create databases.
@@ -44,6 +52,18 @@ Each `#[laravel::test]` calls `create` for you. The `create_with` function serve
 :::go
 By default, Shop's tests use SQLite in memory. If you set `DATABASE_URL` to PostgreSQL or MySQL, each test gets a copy of the database, so its user must be allowed to create databases. All tests of a package must name the same seeder.
 :::
+
+::::php
+Shop's tests use SQLite in memory. To use another database, set `DB_CONNECTION` and `DB_DATABASE` in `phpunit.xml`.
+
+:::warning
+`RefreshDatabase` runs `migrate:fresh` first, which deletes every table. Give your tests a database of their own.
+:::
+
+The samples on these pages use [Pest](https://pestphp.com). In `tests/Pest.php`, `pest()->extend(TestCase::class)->in('Feature')` tells Pest which class your tests extend.
+
+The samples read their records from Shop's seeder. You may also create them with your own factories.
+::::
 
 ### Adding the helpers
 
@@ -66,9 +86,21 @@ Each test file imports two preludes. Laravel's brings the application and its re
 The helpers are in the package `halogenhq.dev/halogen/halogentest`. They check everything they read against the shape the browser expects: the pages, their messages and errors, and the JSON of the HTTP API. Use `ReadList` for a list, `ReadFormPage` for a form and `ReadPage` for any other page:
 :::
 
+:::php
+The helpers check everything they read against the shape the browser expects, and need a package for it:
+
+```sh
+composer require opis/json-schema --dev
+```
+
+The trait `Halogen\Testing\InteractsWithPanels` adds `$this->panel()` to your tests. Call `resource` on it, then the page to open. The page has the assertions:
+:::
+
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/set_up_tests.rs#test-and-deploy/set-up-tests/1]{meta='title="tests/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/set-up-tests/tests/orders_test.go#test-and-deploy/set-up-tests/1]{meta='title="tests/orders_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/OrdersPageTest.php#test-and-deploy/set-up-tests/1]{meta='title="tests/Feature/OrdersPageTest.php"'}
 
 :::rust
 The browser sometimes asks for one part of a page again. To test such a request, add Inertia's headers and read the answer with `assert_halogen_partial_reload`. The `x-inertia-version` header must hold the panel's `asset_version`, or the panel answers `409`.
@@ -82,6 +114,14 @@ Check the status of a response before you read its page. Laravel's own `AssertIn
 Then run your tests with `go test ./...`. You may look up each helper in the [reference of `halogentest`](https://pkg.go.dev/halogenhq.dev/halogen/halogentest).
 :::
 
+:::php
+The `@var` line tells your editor and PHPStan what `$this` is. The tests run without it.
+
+For a page that isn't part of a resource, use `$this->panel()->get('settings')` with its path in the panel. You may also read any response of Laravel's with `HalogenPage::from`.
+
+Then run your tests with `php artisan test`.
+:::
+
 ## Testing as each role
 
 Most mistakes in a panel are about who may do what. Test a page as two roles and compare what they get. In Shop, everyone may read the customers, but only an admin may delete one:
@@ -90,7 +130,9 @@ Most mistakes in a panel are about who may do what. Test a page as two roles and
 
 ::include[../../go/examples/shop/docs/test-and-deploy/set-up-tests/tests/customers_test.go#test-and-deploy/set-up-tests/5]{meta='title="tests/customers_test.go"'}
 
-If you leave out :rust[`acting_as`]:go[`ActingAs`], the request comes from a guest.
+::include[../../php/examples/shop/tests/Samples/CustomerRolesTest.php#test-and-deploy/set-up-tests/5]{meta='title="tests/Feature/CustomerRolesTest.php"'}
+
+If you leave out :rust[`acting_as`]:go[`ActingAs`]:php[`actingAs`], the request comes from a guest. :php[When one test changes the user, empty the session first, because it belongs to the user before.]
 
 ### Testing another panel
 
@@ -102,20 +144,30 @@ If your application has several panels, name one with `panel`, as in `app.haloge
 You name a panel by its address, such as `/warehouse/orders`. In a panel with tenants, the address holds the store, such as `/admin/north/orders`. The user must belong to that store.
 :::
 
+:::php
+If your application has several panels, name one by its ID, as in `$this->panel('warehouse')`. In a panel with tenants, also name the store, as in `$this->panel(tenant: $store)`. The user must belong to that store.
+:::
+
 ## Checking the whole panel
 
 ### Starting the panel
 
-Halogen checks your panel when your application starts. It refuses two resources with the same address, or a filter on a column that doesn't exist. The installer writes a test for this:
+:rust[Halogen checks your panel when your application starts.]:go[Halogen checks your panel when your application starts.]:php[Halogen can check your whole panel at once.] It refuses two resources with the same address, or a filter on a column that doesn't exist. The installer writes a test for this:
 
 ::include[../../rust/examples/shop/tests/panel_boots.rs#test-and-deploy/set-up-tests/smoke-tests-3]{meta='title="tests/panel_boots.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/set-up-tests/smoke-tests/tests/panel_test.go#test-and-deploy/set-up-tests/smoke-tests-3]{meta='title="tests/panel_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/AdminPanelTest.php#test-and-deploy/set-up-tests/smoke-tests-3]{meta='title="tests/Feature/AdminPanelTest.php"'}
+
 If you have several panels, check each one.
 
 :::go
 You may also check one resource with `AssertResourceBoots`. To read its fields and columns as a user sees them, pass that user's context to `ResourceSchema`, as in `client.ActingAs(&staff).Context()`. Without a user, it returns every field.
+:::
+
+:::php
+The test also compares your panel with your policies and your migrated tables. When it fails, it lists every problem.
 :::
 
 ### Trying every page of a resource [#smoke-tests]
@@ -177,6 +229,15 @@ export DATABASE_URL="${E2E_DATABASE_URL:?}"
 ```
 :::
 
+:::php
+```sh
+npm run build
+export DB_CONNECTION=pgsql DB_URL="${E2E_DATABASE_URL:?}"
+php artisan migrate:fresh --seed --force
+php artisan serve --port=8001
+```
+:::
+
 Set `baseURL` to `http://127.0.0.1:8001` in Playwright's configuration, and run the tests in another terminal:
 
 ```sh
@@ -187,7 +248,7 @@ You may start from Shop's [test of an order](https://github.com/halogenhq/haloge
 
 ### Starting the server from Playwright
 
-Playwright can start the server itself, as Shop's [configuration](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/docs/test-and-deploy/set-up-tests/e2e/playwright.config.ts) does. Copy it, then build the application and fill the database as above, but don't start the server. :rust[In the copy, replace `./shop-e2e` with the path of your own binary, such as `target/debug/shop`.]
+Playwright can start the server itself, as Shop's [configuration](https://github.com/halogenhq/halogen/blob/main/go/examples/shop/docs/test-and-deploy/set-up-tests/e2e/playwright.config.ts) does. Copy it, then build the application and fill the database as above, but don't start the server. :rust[In the copy, replace `./shop-e2e` with the path of your own binary, such as `target/debug/shop`.]:php[In the copy, replace the command with `php artisan serve --port=${port}` and pass the database in `DB_CONNECTION` and `DB_URL`.]
 
 The configuration reads the port and the database from two variables:
 
@@ -213,14 +274,14 @@ A few things help these tests:
 
 ## Available methods
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Start a request | `app.halogen()` | `client.ActingAs` | Begin a request to the panel. |
-| Another panel | `panel` | The address | Choose the panel. |
-| Tenant | `tenant` | The address | Choose the store. |
-| Read a page | `assert_halogen` | `ReadPage`, `ReadList`, `ReadFormPage` | Check the page's shape and read it. |
-| Part of a page | `assert_halogen_partial_reload`, `asset_version` | | Read what the browser asks for again. |
-| Panel | `assert_panel_boots` | `AssertPanelBoots` | Check that the panel starts. |
-| Resource | | `AssertResourceBoots`, `ResourceSchema` | Check one resource, or read its schema. |
-| Whole resource | `assert_resource_smoke` | `AssertResourceSmoke` | List, create, edit and delete a record. |
-| Nested resource | `assert_nested_resource_smoke` | `AssertNestedResourceSmoke` | Do the same under a parent. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Start a request | `app.halogen()` | `client.ActingAs` | `$this->panel()` | Begin a request to the panel. |
+| Another panel | `panel` | The address | `panel('warehouse')` | Choose the panel. |
+| Tenant | `tenant` | The address | `panel(tenant: $store)` | Choose the store. |
+| Read a page | `assert_halogen` | `ReadPage`, `ReadList`, `ReadFormPage` | `get`, `resource`, `HalogenPage::from` | Check the page's shape and read it. |
+| Part of a page | `assert_halogen_partial_reload`, `asset_version` | | | Read what the browser asks for again. |
+| Panel | `assert_panel_boots` | `AssertPanelBoots` | `assertPanelBoots` | Check that the panel starts. |
+| Resource | | `AssertResourceBoots`, `ResourceSchema` | | Check one resource, or read its schema. |
+| Whole resource | `assert_resource_smoke` | `AssertResourceSmoke` | | List, create, edit and delete a record. |
+| Nested resource | `assert_nested_resource_smoke` | `AssertNestedResourceSmoke` | | Do the same under a parent. |

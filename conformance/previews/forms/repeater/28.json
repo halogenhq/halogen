@@ -20,7 +20,7 @@
                     {
                         "component": "Select",
                         "name": "product_id",
-                        "label": "Product id",
+                        "label": "Product",
                         "required": true,
                         "relationship": {
                             "titleAttribute": "name"

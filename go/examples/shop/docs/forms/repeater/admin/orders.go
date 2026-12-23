@@ -15,6 +15,7 @@ func ItemsForm(o *models.Order) *form.Form {
 				return []form.Component{
 					form.NewSelect(&i.ProductID).
 						Relationship(&i.Product, "name").
+						Label("Product").
 						Searchable().
 						Required(),
 					form.NewTextInput(&i.Quantity).Required().MinValue(1),

@@ -386,6 +386,7 @@ final class Repeater extends ListField
             "labels its items by [{$label}], which they have no field of." => $label !== null && ! in_array($label, $names, true),
             'has an action on ['.implode('], [', $acted).'], which its items have no field of.' => $acted !== [],
             'starts with fewer items than none.' => $this->defaultItems !== null && $this->defaultItems < 0,
+            'starts with more items than its maxItems() takes.' => $this->defaultItems !== null && $this->maxItems !== null && $this->defaultItems > $this->maxItems,
             'keeps the order of its items in their list: drop `orderColumn()`.' => $this->order !== null && $this->relation === null,
             'edits the rows of a join table, which have no order: drop `orderColumn()`.' => $this->order !== null && $this->isJoinTable,
             'writes no related records for its hooks: start it with `Repeater::hasMany()`.' => $this->hooks !== [] && ($this->relation === null || $this->isJoinTable),

@@ -25,23 +25,31 @@ A text column shows a value from each record. For example, to show the order num
 
 You may change how the value looks without changing what you store. For example, a status can appear as a badge and a total as an amount in dollars.
 
-See [columns](columns.md) for headings, visibility and links. You may also show [related or calculated values](relationship-columns.md) and [summarize a column](grouping.md) in the table footer.
+See [columns](columns.md) for headings, visibility and links. You may also show [related or calculated values](relationship-columns.md):rust[ and [summarize a column](grouping.md) in the table footer]:go[ and [summarize a column](grouping.md) in the table footer].
 
 ## Adding a second line
 
-You may show another field below the value using :rust[`description`]:go[`Description`]. Here, the shipping country appears below the order number:
+You may show another field below the value using :rust[`description`]:go[`Description`]:php[`description`]. Here, the shipping country appears below the order number:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/9]{meta='preview="A Number column with each order number over its shipping country in muted text, such as 10263 over United States."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/9]{meta='title="admin/columns.go"'}
 
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/9]{meta='title="app/Admin/OrderResource.php"'}
+
 If a user can't see that field, Halogen leaves out the description.
 
-Sometimes the second line depends on several fields. You may pass a function to :rust[`description_with`]:go[`DescriptionFunc`]. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
+:::rust
+Sometimes the second line depends on several fields. You may pass a function to `description_with`. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/28]{meta='preview="Order 10263 with Shipped to United States below it and 10264 without a second line."'}
+:::
+
+:::go
+Sometimes the second line depends on several fields. You may pass a function to `DescriptionFunc`. It runs on the server for each record, like every function you pass to a column. In this example, the destination appears only after the order has shipped:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/28]{meta='title="admin/columns.go"'}
+:::
 
 ## Adding text before or after a value
 
@@ -99,19 +107,15 @@ By default, badges are gray. You may choose a color for the whole column using :
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/25]{meta='title="app/Admin/CustomerResource.php"'}
 
-:::rust
-If your team knows a value by another name, pass the stored value and its label to `labels`:
+If your team knows a value by another name, pass the stored value and its label to :rust[`labels`]:go[`Labels`]:php[`labels`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/27]{meta='preview="A Featured column reading Featured for the headphones and Not featured for the earbuds."'}
-:::
-
-:::go
-If your team knows a value by another name, pass the stored value and its label to `Labels`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/27]{meta='title="admin/columns.go"'}
-:::
 
-:rust[You may also give each value its own color using `colors`. In this example, each status supplies both its label and its color:]:go[You may also give each value its own color using `Colors`. In this example, each status supplies both its label and its color:]:php[If your team knows a value by another name, pass a label for each stored value to `labels`. You may also give each value its own color using `colors`:]
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/27]{meta='title="app/Admin/ProductResource.php"'}
+
+You may also give each value its own color using :rust[`colors`]:go[`Colors`]:php[`colors`]. In this example, each status supplies both its label and its color:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/26]{meta='preview="A Status column of badges with the statuses’ labels and colors: Shipped in the primary color, Processing in blue and Pending in amber."'}
 
@@ -231,17 +235,13 @@ If the time matters too, use :rust[`date_time`]:go[`DateTime`]:php[`dateTime`]:
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-3]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-To show only the time, use `time`:
+To show only the time, use :rust[`time`]:go[`Time`]:php[`time`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-4]{meta='preview="A Placed at column with the times alone: 9:30 AM, 2:12 PM and 8:47 AM."'}
-:::
-
-:::go
-To show only the time, use `Time`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-4]{meta='title="admin/orders.go"'}
-:::
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-4]{meta='title="app/Admin/OrderResource.php"'}
 
 :rust[The field must hold the right kind of value. For example, an order number is a string, so you can't format it as a date and time:]:go[The field must hold the right kind of value. For example, an order number is a string, so you can't format it as a date and time:]:php[The column must hold the right kind of value. For example, an order number is a string, so the panel doesn't start if you format it as a date and time.]
 
@@ -269,17 +269,21 @@ Keep the number as text and use :rust[`Order::placed_at`]:go[`&o.PlacedAt`]:php[
 
 ### Choosing how much detail to show
 
-By default, dates use the medium style and times use the short style. To spell out the month, use :rust[`date_style`]:go[`DateStyle`] with the long style:
+By default, dates use the medium style and times use the short style. To spell out the month, use :rust[`date_style`]:go[`DateStyle`]:php[`dateStyle`] with the long style:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-6]{meta='preview="A Placed at column with the dates written out: November 14, 2026, November 20, 2026 and November 21, 2026."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-6]{meta='title="admin/orders.go"'}
 
-To include seconds, use :rust[`time_style`]:go[`TimeStyle`] with the medium style:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-6]{meta='title="app/Admin/OrderResource.php"'}
+
+To include seconds, use :rust[`time_style`]:go[`TimeStyle`]:php[`timeStyle`] with the medium style:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-7]{meta='preview="A Placed at column with dates and times to the second, such as Nov 14, 2026, 9:30:00 AM."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-7]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-7]{meta='title="app/Admin/OrderResource.php"'}
 
 ### Showing how long ago something happened
 
@@ -293,37 +297,47 @@ When your team checks a queue, the age of an order may matter more than the date
 
 ### Showing another format on hover
 
-You may show a second format when someone hovers over the cell or focuses it. For example, use :rust[`date_tooltip`]:go[`DateTooltip`] to pair a relative time with the date:
+You may show a second format when someone hovers over the cell or focuses it. For example, use :rust[`date_tooltip`]:go[`DateTooltip`]:php[`dateTooltip` with `DateFormat::Date`] to pair a relative time with the date:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-8]
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-8]{meta='title="admin/orders.go"'}
 
-To include the exact time as well, use :rust[`date_time_tooltip`]:go[`DateTimeTooltip`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-8]{meta='title="app/Admin/OrderResource.php"'}
+
+To include the exact time as well, :rust[use `date_time_tooltip`]:go[use `DateTimeTooltip`]:php[leave out the format]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-9]
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-9]{meta='title="admin/orders.go"'}
 
-If the cell already shows the date, use :rust[`time_tooltip`]:go[`TimeTooltip`] to show the time on hover:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-9]{meta='title="app/Admin/OrderResource.php"'}
+
+If the cell already shows the date, use :rust[`time_tooltip`]:go[`TimeTooltip`]:php[`DateFormat::Time`] to show the time on hover:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-10]
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-10]{meta='title="admin/orders.go"'}
 
-Or you may show the exact date and time in the cell and use :rust[`since_tooltip`]:go[`SinceTooltip`] for the relative time:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-10]{meta='title="app/Admin/OrderResource.php"'}
+
+Or you may show the exact date and time in the cell and use :rust[`since_tooltip`]:go[`SinceTooltip`]:php[`DateFormat::Since`] for the relative time:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-11]
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-11]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-11]{meta='title="app/Admin/OrderResource.php"'}
+
 ### Choosing a time zone
 
-By default, timestamps use the panel's [time zone](../panels/languages.md#time-zones), which is UTC unless you change it. If your team ships from one warehouse, you may prefer its local time for one column. Pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:
+By default, timestamps use the panel's [time zone](../panels/languages.md#time-zones), which is :rust[UTC]:go[UTC]:php[your application's] unless you change it. If your team ships from one warehouse, you may prefer its local time for one column. Pass an IANA time zone name to :rust[`timezone`]:go[`Timezone`]:php[`timezone`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-12]{meta='preview="A Shipped at column with 10263’s shipping time in Berlin, Nov 15, 2026, 5:05 PM, and dashes for the orders not shipped."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-12]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-12]{meta='title="app/Admin/OrderResource.php"'}
 
 A calendar date or a clock time alone has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
@@ -349,33 +363,21 @@ If you store a two-letter country code such as `US`, use :rust[`country_name`]:g
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-country-name]{meta='title="app/Admin/CustomerResource.php"'}
 
-:::rust
-For a currency code such as `USD`, `currency_name` shows the currency's name and code:
+For a currency code such as `USD`, :rust[`currency_name`]:go[`CurrencyName`]:php[`currencyName`] shows the currency's name and code:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-currency]{meta='preview="An order currency shown as US Dollar (USD)."'}
-:::
-
-:::go
-For a currency code such as `USD`, `CurrencyName` shows the currency's name and code:
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/codes.go#tables/text-column/text-formatting-currency]{meta='title="admin/codes.go"'}
-:::
 
-:::rust
-You may also show the name of a language using `language_name` and a time zone with its UTC offset using `time_zone_name`:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-currency]{meta='title="app/Admin/OrderResource.php"'}
+
+You may also show the name of a language using :rust[`language_name`]:go[`LanguageName`]:php[`languageName`] and a time zone with its UTC offset using :rust[`time_zone_name`]:go[`TimeZoneName`]:php[`timeZoneName`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-team]{meta='preview="Spanish and Vietnamese beside the time zones for Madrid and Ho Chi Minh City with their offsets."'}
-:::
-
-:::go
-You may also show the name of a language using `LanguageName` and a time zone with its UTC offset using `TimeZoneName`:
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/codes.go#tables/text-column/text-formatting-team]{meta='title="admin/codes.go"'}
-:::
 
-:::php
-For a currency code such as `USD`, `currencyName` shows the currency's name and code. You may also show the name of a language using `languageName` and a time zone with its UTC offset using `timeZoneName`.
-:::
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-team]{meta='title="app/Admin/UserResource.php"'}
 
 If the browser doesn't recognize a code, the cell shows the stored value.
 
@@ -389,19 +391,15 @@ By default, text stays on one line. You may limit a note to its first 60 charact
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/14]{meta='title="app/Admin/OrderResource.php"'}
 
-:::rust
-To stop at a word boundary, use `words` instead. Hovering over shortened text shows the full value:
+To stop at a word boundary, use :rust[`words`]:go[`Words`]:php[`words`] instead. Hovering over shortened text shows the full value:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/15]{meta='preview="The first twelve words of a delivery note followed by an ellipsis."'}
-:::
-
-:::go
-To stop at a word boundary, use `Words` instead. Hovering over shortened text shows the full value:
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/15]{meta='title="admin/columns.go"'}
-:::
 
-:php[Hovering over shortened text shows the full value.] If your team needs to read the whole note, let it continue onto another line using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/15]{meta='title="app/Admin/OrderResource.php"'}
+
+If your team needs to read the whole note, let it continue onto another line using :rust[`wrap`]:go[`Wrap`]:php[`wrap`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/16]{meta='preview="A Notes column with 10263’s delivery note wrapped over several lines, and dashes for the orders without notes."'}
 
@@ -417,61 +415,77 @@ To allow wrapping up to a certain number of lines, use :rust[`line_clamp`]:go[`L
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/17]{meta='title="app/Admin/OrderResource.php"'}
 
-:rust[All three limits must be positive, and a cell may show up to 255 lines.]:go[All three limits must be positive, and a cell may show up to 255 lines.]:php[Both limits must be positive, and a cell may show up to 255 lines.]
+All three limits must be positive, and a cell may show up to 255 lines.
 
 ### Changing the size, weight and font
 
-The table uses small text by default. To fit a product code into less space, you may change its :rust[`size`]:go[`Size`]:
+The table uses small text by default. To fit a product code into less space, you may change its :rust[`size`]:go[`Size`]:php[`size`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/18]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in extra-small text."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/18]{meta='title="admin/columns.go"'}
 
-Use :rust[`weight`]:go[`Weight`] to draw attention to the product name:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/18]{meta='title="app/Admin/ProductResource.php"'}
+
+Use :rust[`weight`]:go[`Weight`]:php[`weight`] to draw attention to the product name:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/19]{meta='preview="A Name column with Aria Wireless Headphones and Pulse Sport Earbuds in semibold type."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/19]{meta='title="admin/columns.go"'}
 
-If your team compares codes, a monospace font can help them spot a single different character. Choose one using :rust[`font_family`]:go[`FontFamily`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/19]{meta='title="app/Admin/ProductResource.php"'}
+
+If your team compares codes, a monospace font can help them spot a single different character. Choose one using :rust[`font_family`]:go[`FontFamily`]:php[`fontFamily`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/mod.rs#tables/text-column/20]{meta='preview="A Sku column with AUD-1001 and AUD-1002 in a monospace font."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/admin/columns.go#tables/text-column/20]{meta='title="admin/columns.go"'}
 
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/20]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Showing a list
 
-By default, the column separates items with commas. Use :rust[`list`]:go[`List`] to put each item on its own line:
+:rust[By default, the column separates items with commas. Use `list`]:go[By default, the column separates items with commas. Use `List`]:php[If the field holds a list, use the `list` method] to put each item on its own line:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-18]{meta='preview="A Files column listing each product’s photo paths one per line, three for the headphones and one for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-18]{meta='title="admin/products.go"'}
 
-To put a bullet before each item, use :rust[`bulleted`]:go[`Bulleted`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-18]{meta='title="app/Admin/ProductResource.php"'}
+
+To put a bullet before each item, use :rust[`bulleted`]:go[`Bulleted`]:php[`bulleted`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-19]{meta='preview="A Files column listing each product’s photo paths as bullet points, three for the headphones and one for the earbuds."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-19]{meta='title="admin/products.go"'}
 
-If you store the items in one string, pass the text between them to :rust[`separator`]:go[`Separator`]. Here, each part of a delivery note gets a badge:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-19]{meta='title="app/Admin/ProductResource.php"'}
+
+If you store the items in one string, pass the text between them to :rust[`separator`]:go[`Separator`]:php[`separator`]. Here, each part of a delivery note gets a badge:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-22]{meta='preview="A Notes column with Leave at the front desk and Ring the bell twice in two gray badges, and dashes for the other orders."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/orders.go#tables/text-column/text-formatting-22]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-22]{meta='title="app/Admin/OrderResource.php"'}
+
 ### Limiting the number of items
 
-You may show just the first few items using :rust[`limit_list`]:go[`LimitList`]. Pass a positive number and Halogen counts how many items are left:
+You may show just the first few items using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]. Pass a positive number and Halogen counts how many items are left:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-20]{meta='preview="A Files column with the headphones’ first two photo paths followed by and 1 more, and the earbuds’ single path."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-20]{meta='title="admin/products.go"'}
 
-To let users reveal the remaining items and hide them again, use :rust[`expandable_limited_list`]:go[`ExpandableLimitedList`]:
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-20]{meta='title="app/Admin/ProductResource.php"'}
+
+To let users reveal the remaining items and hide them again, use :rust[`expandable_limited_list`]:go[`ExpandableLimitedList`]:php[`expandableLimitedList`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-21]{meta='preview="An Images column with the headphones’ first two photo paths and a Show 1 more link, and the earbuds’ single path."'}
 
 ::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/products.go#tables/text-column/text-formatting-21]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-21]{meta='title="app/Admin/ProductResource.php"'}
 
 ## Showing formatted text
 
@@ -622,7 +636,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Value | `TextColumn::new` | `NewTextColumn` | `TextColumn::make` | Read a field from the record. |
-| Second line | `description`, `description_with` | `Description`, `DescriptionFunc` |  | Show another field or a description for this row. |
+| Second line | `description`, `description_with` | `Description`, `DescriptionFunc` | `description` | Show another field or a description for this row. |
 | Affixes | `prefix`, `suffix` | `Prefix`, `Suffix` | `prefix`, `suffix` | Put text before or after a value. |
 | Missing values | `placeholder`, `default` | `Placeholder`, `Default` | `placeholder`, `default` | Show muted text or format a fallback. |
 | Badge | `badge` | `Badge` | `badge` | Put a badge around the value. |
@@ -632,17 +646,17 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Numbers | `numeric`, `money` | `Numeric`, `Money` | `numeric`, `money` | Set decimal places or a currency. |
 | Scale | `divide_by`, `compact` | `DivideBy`, `Compact` |  | Change units or shorten large numbers. |
 | Locale | `locale` | `Locale` |  | Choose a number format by language tag. |
-| Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `since` | Show a date, time, both or a relative time. |
-| Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` |  | Set the length of each part. |
-| Time on hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` |  | Show a second format on hover or focus. |
-| Time zone | `timezone` | `Timezone` |  | Use a named zone for timestamps. |
+| Dates | `date`, `date_time`, `time`, `since` | `Date`, `DateTime`, `Time`, `Since` | `date`, `dateTime`, `time`, `since` | Show a date, time, both or a relative time. |
+| Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | `dateStyle`, `timeStyle` | Set the length of each part. |
+| Time on hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | `dateTooltip` | Show a second format on hover or focus. |
+| Time zone | `timezone` | `Timezone` | `timezone` | Use a named zone for timestamps. |
 | Phone numbers | `phone` | `Phone` | `phone` | Group a phone number and link it to a call. |
 | Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | `countryName`, `currencyName`, `languageName`, `timeZoneName` | Show names in place of codes. |
-| Length | `limit`, `words` | `Limit`, `Words` | `limit` | Cut after a number of characters or words. |
+| Length | `limit`, `words` | `Limit`, `Words` | `limit`, `words` | Cut after a number of characters or words. |
 | Lines | `wrap`, `line_clamp` | `Wrap`, `LineClamp` | `wrap`, `lineClamp` | Wrap freely or up to a line count. |
-| Type | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` |  | Choose the size, weight and font. |
-| Items | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` |  | Put items on separate lines, add bullets or split text. |
-| Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` |  | Count the remaining items or let users reveal them. |
+| Type | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | `size`, `weight`, `fontFamily` | Choose the size, weight and font. |
+| Items | `list`, `bulleted`, `separator` | `List`, `Bulleted`, `Separator` | `list`, `bulleted`, `separator` | Put items on separate lines, add bullets or split text. |
+| Long lists | `limit_list`, `expandable_limited_list` | `LimitList`, `ExpandableLimitedList` | `limitList`, `expandableLimitedList` | Count the remaining items or let users reveal them. |
 | Rich text | `markdown`, `html` | `Markdown`, `HTML` |  | Show sanitized Markdown or HTML. |
 | Search | `without_search_folding`, `searchable_individually`, `without_global_search` | `WithoutSearchFolding`, `SearchableIndividually`, `WithoutGlobalSearch` | `searchable` | Keep case and accents or use a separate search box. |
 | Order | `sort_collation` | `SortCollation` |  | Choose how the database compares text. |
