@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Eloquent;
 
 use Halogen\Schema\Interval;
+use Halogen\Table\Collation;
+use Halogen\Table\Nulls;
+use Halogen\Table\Ordering;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\MySqlConnection;
@@ -60,9 +63,34 @@ final class Dialect
             default => $fold === null ? "{$text} like ?" : "{$fold}({$text}) like ?",
         };
         $term = $fold === null ? self::composed($term) : SearchFolding::fold($term);
-        $pattern = ($startsWith ? '' : '%').strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']).($endsWith ? '' : '%');
+        $pattern = ($startsWith ? '' : '%').self::escaped($term).($endsWith ? '' : '%');
 
         $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), [$pattern], $boolean);
+    }
+
+    /**
+     * Keeps the rows whose column contains the term as it is written.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function whereContainsExactly(Builder $query, string $column, string $term, string $boolean = 'and'): void
+    {
+        $text = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        $engine = self::engine($query);
+        if ($engine === 'sqlite') {
+            // Its `like` leaves the case of ASCII letters aside.
+            $query->whereRaw(new Sql("instr({$text}, ?) > 0"), [$term], $boolean);
+
+            return;
+        }
+        $like = match ($engine) {
+            'pgsql' => "cast({$text} as text) like ?",
+            'mysql', 'mariadb' => "convert({$text} using utf8mb4) collate utf8mb4_bin like ?",
+            default => "{$text} like ?",
+        };
+        $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), ['%'.self::escaped($term).'%'], $boolean);
     }
 
     /** A term whose letters and marks are one character, as text is stored and as an index or a `like` of MySQL compares it. */
@@ -195,23 +223,23 @@ final class Dialect
     }
 
     /**
-     * Orders by a column of the model, with the rows without a value last in both directions and the case of text aside,
-     * and in a way that an index of the column serves.
+     * Orders by a column of the model, with the rows without a value last in both directions and the case of text aside
+     * unless the ordering says so, and in a way that an index of the column serves.
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
      */
-    public static function orderBy(Builder $query, string $column, SortDirection $direction): void
+    public static function orderBy(Builder $query, string $column, SortDirection $direction, Ordering $ordering = new Ordering): void
     {
         $model = $query->getModel();
         $sql = self::comparable($query, $column);
         // MySQL alone finds the index behind the nulls of a column that takes none.
-        if (self::putsNullsFirst($query, $direction) && (self::engine($query) === 'mysql' || TableColumns::takesNull($model, $column))) {
-            $query->orderBy(new Sql("{$sql} is null"));
+        if (self::engine($query) === 'mysql' || TableColumns::takesNull($model, $column)) {
+            self::placeNulls($query, $sql, $direction, $ordering->nulls);
         }
-        $isText = self::engine($query) === 'sqlite' && TableColumns::isText($model, $column);
-        $query->orderBy(new Sql($isText ? self::caseless($query, $sql) : $sql), $direction);
+        $isText = str_contains($column, '->') || ($ordering->collation === Collation::Binary || self::engine($query) === 'sqlite') && TableColumns::isText($model, $column);
+        $query->orderBy(new Sql($isText ? self::collated($query, $sql, $ordering->collation) : $sql), $direction);
     }
 
     /**
@@ -222,12 +250,10 @@ final class Dialect
      * @param  Builder<TModel>  $query
      * @param  list<mixed>  $bindings
      */
-    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = []): void
+    public static function orderByValue(Builder $query, string $sql, SortDirection $direction, array $bindings = [], Ordering $ordering = new Ordering): void
     {
-        if (self::putsNullsFirst($query, $direction)) {
-            $query->orderBy(new Sql("{$sql} is null"))->getQuery()->addBinding($bindings, 'order');
-        }
-        $query->orderBy(new Sql(self::caseless($query, $sql)), $direction)->getQuery()->addBinding($bindings, 'order');
+        self::placeNulls($query, $sql, $direction, $ordering->nulls, $bindings);
+        $query->orderBy(new Sql(self::collated($query, $sql, $ordering->collation)), $direction)->getQuery()->addBinding($bindings, 'order');
     }
 
     /**
@@ -277,9 +303,16 @@ final class Dialect
      *
      * @param  Builder<TModel>  $query
      */
-    public static function caseless(Builder $query, string $sql): string
+    public static function collated(Builder $query, string $sql, Collation $collation): string
     {
-        return self::engine($query) === 'sqlite' ? "{$sql} collate nocase" : $sql;
+        $isBinary = $collation === Collation::Binary;
+
+        return match (self::engine($query)) {
+            'sqlite' => $sql.($isBinary ? ' collate binary' : ' collate nocase'),
+            'pgsql' => $isBinary ? "{$sql} collate \"C\"" : $sql,
+            'mysql', 'mariadb' => $isBinary ? "convert({$sql} using utf8mb4) collate utf8mb4_bin" : $sql,
+            default => $sql,
+        };
     }
 
     /**
@@ -341,6 +374,26 @@ final class Dialect
             'mysql', 'mariadb' => $mysql,
             default => throw new LogicException('A trend groups its rows on PostgreSQL, MySQL, MariaDB or SQLite.'),
         };
+    }
+
+    /**
+     * Orders the rows without a value apart, where the engine puts them on the other end itself.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<mixed>  $bindings
+     */
+    private static function placeNulls(Builder $query, string $sql, SortDirection $direction, Nulls $nulls, array $bindings = []): void
+    {
+        if (self::putsNullsFirst($query, $direction) !== ($nulls === Nulls::First)) {
+            $query->orderBy(new Sql("{$sql} is null"), $nulls === Nulls::First ? 'desc' : 'asc')->getQuery()->addBinding($bindings, 'order');
+        }
+    }
+
+    private static function escaped(string $term): string
+    {
+        return strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']);
     }
 
     /**

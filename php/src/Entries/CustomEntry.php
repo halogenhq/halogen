@@ -13,6 +13,8 @@ use Halogen\Schema\EntryBase;
 use Halogen\Schema\Map;
 use Halogen\Support\DrawnByHost;
 use Halogen\Table\Computed;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 /** Shows a value in a component of the host's own, which its asset module registers under the component's name. */
 final class CustomEntry extends Entry implements DrawnByHost
@@ -46,6 +48,21 @@ final class CustomEntry extends Entry implements DrawnByHost
     public static function computed(string $name, string $component, Closure $state): self
     {
         $entry = new self(new Computed($name, $state));
+        $entry->component = $component;
+
+        return $entry;
+    }
+
+    /**
+     * Shows what a call loads for the record, by its key, as from another service. A custom column takes the same closure.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(Collection<int, TModel>): iterable<array-key, mixed>  $load
+     */
+    public static function loaded(string $name, string $component, Closure $load): self
+    {
+        $entry = new self(Computed::loaded($name, $load));
         $entry->component = $component;
 
         return $entry;

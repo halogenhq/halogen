@@ -6,11 +6,14 @@ namespace App\Admin;
 
 use App\Enums\ProductStatus;
 use App\Models\Product;
+use App\Plugins\ReorderPoints;
+use Halogen\Ai\AiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Form\CodeEditor;
+use Halogen\Form\CustomField;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\Form;
 use Halogen\Form\KeyValue;
@@ -29,6 +32,8 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\UntranslatedFilter;
+
+use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Product> */
 final class ProductResource extends Resource
@@ -68,6 +73,14 @@ final class ProductResource extends Resource
             TextInput::make($product->price)->prefix('$')->required()->minValue(0)->moneyMask(),
             TextInput::make($product->sku)->label('SKU')->required()->maxLength(32)->unique(),
             TextInput::make($product->stock)->minValue(0)->default(0)->suffix('units'),
+            // #region extending/build-a-plugin/reorder-point-field
+            CustomField::related($product->input('reorder_below'), new ReorderPoints, 'StockAlertsReorderPoint')
+                ->label('Reorder below')
+                ->helperText("Units. Empty for the shop's threshold.")
+                ->rule('min:1')
+                ->visibleFor('create')
+                ->disabledWhen(field($product->status)->eq(ProductStatus::Archived)),
+            // #endregion extending/build-a-plugin/reorder-point-field
             TreeSelect::relationship($product->category->name, $product->category->parent_id)->label('Category')->required(),
             Select::belongsToMany($product->tags->name)->preload()->pivotData(['curated' => true]),
             TextInput::make($product->sale_price)->prefix('$')->nullable()->minValue(0),
@@ -101,6 +114,11 @@ final class ProductResource extends Resource
             TextEntry::make($product->sku)->label('SKU')->copyable(),
             TextEntry::make($product->price)->money('USD'),
             TextEntry::make($product->stock)->numeric()->suffix(' units'),
+            TextEntry::loaded('reorder_below', (new ReorderPoints)->load(...))
+                ->label('Reorder below')
+                ->suffix(' units')
+                ->placeholder("The shop's threshold")
+                ->visibleFor('create'),
         ]);
     }
 
@@ -120,6 +138,10 @@ final class ProductResource extends Resource
             TextColumn::relationship($product->category->name)->label('Category'),
             TextColumn::make($product->price)->money('USD')->sortable(),
             TextColumn::make($product->stock)->numeric()->suffix(' units')->sortable(),
+            TextColumn::loaded('reorder_below', (new ReorderPoints)->load(...))
+                ->label('Reorder below')
+                ->placeholder('Default')
+                ->visibleFor('create'),
             TextColumn::make($product->status)
                 ->badge()
                 ->labels(ProductStatus::labels())
@@ -133,5 +155,11 @@ final class ProductResource extends Resource
             UntranslatedFilter::make($product->summary)->label('Summary not translated into'),
             // #endregion forms/translatable-fields/filter
         ]);
+    }
+
+    /** AI clients read the catalog and edit a product, such as its reorder point. */
+    public function ai(Columns $product): AiAccess
+    {
+        return AiAccess::read()->update();
     }
 }

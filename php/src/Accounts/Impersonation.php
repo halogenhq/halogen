@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Halogen\Accounts;
 
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Http\Answers;
 use Halogen\Http\Catalog;
 use Halogen\Http\PanelAccess;
 use Halogen\Http\PanelGuard;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
 use Illuminate\Auth\Access\Response;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Routing\UrlGenerator;
@@ -36,7 +36,7 @@ final readonly class Impersonation
         private Panels $panels,
         private PanelGuard $guard,
         private PanelAccess $access,
-        private Gate $gate,
+        private Answers $answers,
         private SecondFactorSession $factors,
         private UrlGenerator $url,
         private Dispatcher $events,
@@ -134,7 +134,7 @@ final readonly class Impersonation
 
         return $panel !== null && $panel->accounts->impersonates && $user instanceof HasImpersonation && $user->canImpersonate()
             && hash_equals($held['password'], $this->guard->guard()->hashPasswordForCookie($user->getAuthPassword()))
-            && $this->gate->forUser($user)->allows($panel->access);
+            && (new PanelAccess($panel, $this->answers))->admits($user);
     }
 
     /**

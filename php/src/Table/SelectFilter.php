@@ -9,6 +9,7 @@ use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\TableColumns;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\OptionSettings;
@@ -18,6 +19,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\SelectFilter as Schema;
 use Halogen\Schema\SelectOption;
 use Halogen\Support\EnumLabels;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,6 +33,9 @@ final class SelectFilter extends ValueFilter
 
     /** @var array<string>|null */
     private ?array $options = null;
+
+    /** @var Closure(Authenticatable): array<string>|null */
+    private ?Closure $optionsUsing = null;
 
     /** @var list<string> */
     private array $defaults = [];
@@ -157,6 +162,22 @@ final class SelectFilter extends ValueFilter
     public function options(array $options): self
     {
         $this->options = $options;
+
+        return $this;
+    }
+
+    /**
+     * Loads the options for the user, after the records of each visit. Any value of the column filters the list, whether or
+     * not it's among them.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): array<string>  $options  The labels, by the value that the column holds.
+     */
+    public function optionsUsing(Closure $options): self
+    {
+        /** @var Closure(Authenticatable): array<string> $options */
+        $this->optionsUsing = $options;
 
         return $this;
     }
@@ -297,10 +318,16 @@ final class SelectFilter extends ValueFilter
         return OfferedRecords::of($this->column, $settings);
     }
 
-    /** @internal Whether the list reads the first related records with the page. */
+    /** @internal Whether the list loads the options with its records. */
     public function loadsOptions(): bool
     {
-        return $this->column instanceof RelatedColumn && (! $this->isSearchable || $this->isPreloaded);
+        return $this->optionsUsing !== null || $this->column instanceof RelatedColumn && (! $this->isSearchable || $this->isPreloaded);
+    }
+
+    /** @internal The filter with the options of the user. A guest has none. */
+    public function withOptionsOf(?Authenticatable $user): self
+    {
+        return $this->optionsUsing === null ? $this : $this->withLoaded($user === null ? [] : ($this->optionsUsing)($user), false);
     }
 
     /**
@@ -363,8 +390,9 @@ final class SelectFilter extends ValueFilter
 
         return array_keys(array_filter([
             'needs a column that the model casts to a backed enum' => $this->isEnum && $this->options === null,
-            'has no options' => ! $isRelationship && ! $isFound && ! $this->isEnum && ($this->options ?? []) === [],
+            'has no options' => ! $isRelationship && ! $isFound && ! $this->isEnum && $this->optionsUsing === null && ($this->options ?? []) === [],
             'takes no options() beside its relationship' => $isRelationship && $this->options !== null,
+            'takes optionsUsing() on a column alone, without options(), enum() or searchResultsUsing()' => $this->optionsUsing !== null && (! $this->column instanceof ModelColumn || $this->options !== null || $isFound),
             'has several default() values without multiple()' => count($this->defaults) > 1 && ! $this->isMultiple,
             'offers no '.implode(' or ', $unknown).' for its default()' => $unknown !== [] && ($isRelationship || $this->options !== null),
             "can't have an emptyOption() with multiple()" => $this->hasEmptyOption && $this->isMultiple,
@@ -385,6 +413,13 @@ final class SelectFilter extends ValueFilter
             $relation = $this->column->belongsTo();
 
             return Conditions::takesKey($relation->getRelated(), $relation->getOwnerKeyName(), $value);
+        }
+
+        if ($this->optionsUsing !== null && $this->column instanceof ModelColumn) {
+            $cases = EnumLabels::ofColumn($this->column);
+
+            // PostgreSQL refuses to compare a number with text.
+            return $cases !== null ? isset($cases[$value]) : TableColumns::isText($this->column->holder(), $this->column->name()) || preg_match('/^-?\d{1,18}$/', $value) === 1;
         }
 
         return array_key_exists($value, $this->options ?? []);

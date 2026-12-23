@@ -14,6 +14,8 @@ use App\Admin\Plugins\StockAlerts;
 use App\Admin\ProductResource;
 use App\Admin\ProductTranslations;
 use App\Admin\TagResource;
+use App\Plugins\ProductReorderPoints;
+use Halogen\Mcp\Mcp;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -26,6 +28,8 @@ final class AdminPanelProvider extends PanelProvider
             ->brandName('Shop')
             ->renderer(React::class)
             ->accessFor('view-panel')
+            ->accessTokens()
+            ->mcp(Mcp::make())
             // #region forms/translatable-fields/panel
             // The store sells in English and Vietnamese, whatever language the team reads.
             ->contentLocale('en', 'English')
@@ -41,7 +45,7 @@ final class AdminPanelProvider extends PanelProvider
                 TagResource::class,
             ])
             ->pages([ShopDashboard::class])
-            ->plugins([StockAlerts::make()]);
+            ->plugins([ProductReorderPoints::make(), StockAlerts::make()]);
     }
 }
 // #endregion panels/index/1

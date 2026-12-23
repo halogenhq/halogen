@@ -7,6 +7,7 @@ namespace App\Admin;
 use App\Admin\Actions\ChangeRole;
 use App\Admin\Actions\RegenerateApiToken;
 use App\Admin\Actions\ResetMultiFactorAuthentication;
+use App\Admin\Pages\AccessPage;
 use App\Admin\Pages\ContactDetailsPage;
 use App\Admin\RelationManagers\StaffBeats;
 use App\Admin\RelationManagers\StaffPosts;
@@ -253,7 +254,7 @@ final class StaffResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::page(ContactDetailsPage::class)];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::page(ContactDetailsPage::class), SubNavigationPage::page(AccessPage::class)];
     }
 
     public function relationManagers(): array

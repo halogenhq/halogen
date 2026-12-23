@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Tables\Tracking;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
@@ -295,5 +296,11 @@ return [
                 $customer->phone,
             ]),
         // #endregion infolists/text-entry/peek-with
+    ]),
+    'infolists/text-entry/delivery' => Infolist::make([
+        TextEntry::make($order->number),
+        // #region infolists/text-entry/delivery
+        TextEntry::loaded('delivery', Tracking::deliveries(...))->placeholder('Not with the carrier'),
+        // #endregion infolists/text-entry/delivery
     ]),
 ];

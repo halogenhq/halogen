@@ -133,7 +133,7 @@ If the server refuses the move, the card goes back and the user reads why. If th
 
 ### Refusing a move
 
-Some moves may be wrong even for a user who can edit the order. For example, only an admin should reopen an order that has been delivered. The :rust[`can_move_with`]:go[`CanMoveFunc`]:php[`canMoveUsing`] method receives :rust[the record, the old value, the new value and the user]:go[the record, the old value, the new value and the user]:php[the record as it's stored and the new value]:
+Some moves may be wrong even for a user who can edit the order. For example, only an admin should reopen an order that has been delivered. The :rust[`can_move_with`]:go[`CanMoveFunc`]:php[`canMoveUsing`] method receives :rust[the record, the old value, the new value and the user]:go[the record, the old value, the new value and the user]:php[the record as it's stored, the new value and the user]:
 
 ::include[../../rust/examples/shop/docs/tables/src/board.rs#tables/board/can-move]{meta='title="src/admin/resources/orders.rs"'}
 
@@ -142,7 +142,7 @@ Some moves may be wrong even for a user who can edit the order. For example, onl
 ::include[../../php/examples/shop/docs/tables/board.php#tables/board/can-move]{meta='title="app/Admin/OrderResource.php"'}
 
 :::php
-Return `true` or `false` if the user doesn't need a reason. If you do need the new value, add it as the second argument, as in `fn (Order $order, OrderStatus $to)`.
+Return `true` or `false` if the user doesn't need a reason.
 :::
 
 Halogen asks this function after the policy. It also asks it when someone changes the status in a [select column](editable-columns.md#select-column), but not when they save the edit form. If the rule must hold there too, put it in the policy.

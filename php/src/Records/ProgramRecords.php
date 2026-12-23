@@ -434,7 +434,7 @@ final readonly class ProgramRecords
             return FormTree::map($fields, $values, fn (FieldAt $file): array => $file->field instanceof FileUpload && ! $file->field->storage()->isPublic() ? [$file->field->name() => null] : []);
         }
         // A closure or a hook may read what the resource withholds, so the record speaks for itself.
-        $own = array_filter($fields, fn (Field $field): bool => ! $field->isWriteOnly() && ! $field->isInput() && ! $field instanceof ListField && $field->column instanceof ModelColumn);
+        $own = array_filter($fields, fn (Field $field): bool => ! $field->isWriteOnly() && ! $field->isInput() && $field->related === null && ! $field instanceof ListField && $field->column instanceof ModelColumn);
         $links = Links::of($fields);
         $translated = array_values(array_map(fn (Field $field): string => $field->name(), array_filter($own, fn (Field $field): bool => $field->isTranslatable())));
         $names = array_diff(array_map(fn (Field $field): string => $field->name(), $own), array_keys($links), $translated);
@@ -443,6 +443,7 @@ final readonly class ProgramRecords
             ...array_combine($translated, array_map(fn (string $name): object => (object) Translations::current()->all($record, $name), $translated)),
             ...$this->values->attributes($record, array_values($names)),
             ...array_map(fn ($link): array => Links::keys($record, $link), $links),
+            ...$this->values->related($record, $fields),
         ];
     }
 

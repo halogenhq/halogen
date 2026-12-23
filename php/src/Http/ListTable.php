@@ -17,6 +17,7 @@ use Halogen\Table\Calendar;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
 use Halogen\Table\Group;
+use Halogen\Table\Ordering;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
@@ -135,7 +136,13 @@ final class ListTable
      */
     private static function in(ModelColumn $column, string $locale): ModelColumn
     {
-        return new ModelColumn($column->model(), "{$column->name()}->{$locale}");
+        return new ModelColumn($column->model(), "{$column->name()}->{$locale}", isExact: $column->isExact);
+    }
+
+    /** How the list orders by the column of a name, where the user may sort by it. */
+    public function orderingOf(string $name): Ordering
+    {
+        return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->ordering() ?? new Ordering;
     }
 
     /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> */

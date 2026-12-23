@@ -154,13 +154,13 @@ trait AssertsTable
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertHeaderActionVisible(UrlAction|string $action): self
     {
-        return $this->assertHolds('header action', WireNames::action($action), [...$this->names('headerActions'), ...$this->names('resource.table.headerActions')]);
+        return $this->assertHolds('header action', WireNames::action($action), $this->headerActions());
     }
 
     /** @param UrlAction|class-string<HasDefinition<*, *>|BuiltinAction>|string $action */
     public function assertHeaderActionHidden(UrlAction|string $action): self
     {
-        return $this->assertLacks('header action', WireNames::action($action), [...$this->names('headerActions'), ...$this->names('resource.table.headerActions')]);
+        return $this->assertLacks('header action', WireNames::action($action), $this->headerActions());
     }
 
     /** @return list<string> The route keys of the records, in their order. */
@@ -214,6 +214,29 @@ trait AssertsTable
         $names = is_array($allowed) ? $allowed[WireNames::key($record)] ?? [] : [];
 
         return is_array($names) ? $names : [];
+    }
+
+    /** @return list<string> Those that the user sees. A page of the panel has no header of a resource, so nothing is told of its actions. */
+    private function headerActions(): array
+    {
+        $table = $this->table();
+        $headers = array_filter(['headerActions', 'resource.table.headerActions'], fn (string $path): bool => Arr::has($table, $path));
+        Assert::assertNotSame([], $headers, $this->told('has no header of a resource. For a page or a dashboard, use assertPageActionVisible() or assertPageActionHidden()'));
+
+        return $this->shown(array_merge([], ...array_map($this->names(...), array_values($headers))));
+    }
+
+    /**
+     * The header hides an action without a state. A relation manager sends only those that the user may run, and no states.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    private function shown(array $names): array
+    {
+        $states = $this->table()['actionStates'] ?? null;
+
+        return is_array($states) ? array_values(array_filter($names, fn (string $name): bool => array_key_exists($name, $states))) : $names;
     }
 
     /** @return list<string> The names of a list of actions, columns or filters, with those inside its groups. */

@@ -796,6 +796,20 @@ describe('filters', () => {
         expect(router.get).toHaveBeenCalled();
     });
 
+    it.each(['sheet', 'dialog'])('scrolls the filters alone in a %s, whose heading and Apply stay', async (shown) => {
+        if (shown === 'sheet') onPhone();
+        renderTable(undefined, { filters: [stage, featured], filtersLayout: 'modal' } as Partial<Resource['table']>);
+        await act(() => vi.dynamicImportSettled());
+        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+        const dialog = await screen.findByRole('dialog', { name: t('table.filters.label') });
+        expect(dialog.dataset.presentation).toBe(shown);
+        const body = dialog.querySelector<HTMLElement>('.modal-body')!;
+        expect(within(body).getByRole('combobox', { name: 'Stage' })).not.toBeNull();
+        expect(within(body).queryByRole('heading')).toBeNull();
+        expect(within(body).queryByRole('button', { name: t('table.filters.apply') })).toBeNull();
+        expect(within(dialog).getByRole('button', { name: t('table.filters.apply') })).not.toBeNull();
+    });
+
     it('lays the filters above the table in the columns that the table sets', async () => {
         renderTable(undefined, {
             filters: [stage],

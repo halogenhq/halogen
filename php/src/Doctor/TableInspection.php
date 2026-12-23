@@ -159,7 +159,8 @@ final readonly class TableInspection
         $table = $this->resource->resolveTable();
         $name = $this->model->getTable();
         $problems = [];
-        $order = $this->defaultOrder($table->defaultSort);
+        $isPlain = array_all($table->defaultSort, fn (Sort $level): bool => array_all($table->columns, fn (Column $column): bool => ! $column->isSortable || $column->name() !== $level->name || $column->ordering()->isDefault()));
+        $order = $isPlain ? $this->defaultOrder($table->defaultSort) : null;
         if ($order !== null && ! $this->leadsAnIndex(array_keys($order))) {
             $index = implode(', ', array_map(fn (string $column, string $direction): string => $column.$direction, array_keys($order), $order));
             $problems[] = "[{$name}] holds {$this->rows} rows with no index in the list's default order, so each page sorts the rows it matches: index ({$index}).";

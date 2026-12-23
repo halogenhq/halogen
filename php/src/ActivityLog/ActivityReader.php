@@ -11,6 +11,7 @@ use Halogen\Eloquent\Conditions;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
 use Halogen\Form\Layout;
+use Halogen\Http\Answers;
 use Halogen\Http\Catalog;
 use Halogen\Http\NoRecord;
 use Halogen\Http\OptionalScroll;
@@ -32,7 +33,6 @@ use Halogen\Schema\ActivityPage;
 use Halogen\Schema\ActivityRestoredFrom;
 use Halogen\Support\Name;
 use Halogen\Tenancy\CurrentTenant;
-use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -63,7 +63,7 @@ final readonly class ActivityReader
         private RecordValues $values,
         private SharedPanel $shared,
         private CurrentTenant $tenant,
-        private Gate $gate,
+        private Answers $answers,
     ) {}
 
     /** @return Builder<ActivityLogEntry> */
@@ -101,7 +101,7 @@ final readonly class ActivityReader
         return [
             'hasActivity' => true,
             'activity' => $this->timeline($request, $resource, $record),
-            ...($ability === null || ! $this->gate->allows($ability) ? [] : ['activityUrl' => route("halogen.{$this->panel->id}.activity.index", [
+            ...($ability === null || ! $this->answers->inspect($ability)->allowed() ? [] : ['activityUrl' => route("halogen.{$this->panel->id}.activity.index", [
                 ...($tenant === null ? [] : ['tenant' => $this->panel->tenancy->keyOf($tenant)]),
                 'filter' => ['resource' => [$resource->declaredPath()]],
                 'search' => self::text($record->getKey()),

@@ -57,6 +57,14 @@ trait NamesColumns
         return $this;
     }
 
+    /** Searches the text as it is, which tells upper and lower case and accents apart, as for codes. */
+    public function withoutSearchFolding(): self
+    {
+        $this->isExact = true;
+
+        return $this;
+    }
+
     /** Leaves the column to its own search. */
     public function withoutListSearch(): self
     {

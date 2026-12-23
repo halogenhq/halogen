@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\SearchFolding;
+use Halogen\Table\Collation;
+use Halogen\Table\Nulls;
+use Halogen\Table\Ordering;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\TestCase;
@@ -92,3 +95,32 @@ it('puts the records without a value last in both directions', function () {
         expect($query->pluck('title')->all())->toBe($titles);
     }
 });
+
+it('compares codes as they are written in the SQL of the engine', function (string $driver, string $version, string $where, string $ascending, string $descending) {
+    Cache::shouldReceive('remember')->andReturn(['title' => ['nullable' => true, 'text' => true]]);
+    config(['database.connections.other' => ['driver' => $driver, 'database' => 'blog', 'prefix' => '']]);
+    DB::connection('other')->setPdo(server($version));
+
+    $search = Post::on('other');
+    Dialect::whereContainsExactly($search, 'title', '50%');
+    expect($search->toSql())->toEndWith("where {$where}")->and($search->getBindings())->toBe([$driver === 'sqlite' ? '50%' : '%50!%%']);
+
+    foreach ([[SortDirection::Ascending, $ascending], [SortDirection::Descending, $descending]] as [$direction, $order]) {
+        $sort = Post::on('other');
+        Dialect::orderBy($sort, 'title', $direction, new Ordering(Nulls::First, Collation::Binary));
+        expect($sort->toSql())->toEndWith("order by {$order}");
+    }
+})->with([
+    'SQLite' => ['sqlite', '3.50.0', 'instr("posts"."title", ?) > 0', '"posts"."title" collate binary asc', '"posts"."title" is null desc, "posts"."title" collate binary desc'],
+    'PostgreSQL' => ['pgsql', '18.0', "cast(\"posts\".\"title\" as text) like ? escape '!'", '"posts"."title" is null desc, "posts"."title" collate "C" asc', '"posts"."title" collate "C" desc'],
+    'MySQL' => ['mysql', '8.4.0', "convert(`posts`.`title` using utf8mb4) collate utf8mb4_bin like ? escape '!'", 'convert(`posts`.`title` using utf8mb4) collate utf8mb4_bin asc', '`posts`.`title` is null desc, convert(`posts`.`title` using utf8mb4) collate utf8mb4_bin desc'],
+]);
+
+it('tells the case and the accents of an exact search apart', function (string $term, bool $isFound) {
+    $ada = User::query()->create(['name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'password' => 'secret-password'])->id;
+    Post::query()->forceCreate(['author_id' => $ada, 'title' => 'SKU-50%_Phở']);
+    $query = Post::query();
+    Dialect::whereContainsExactly($query, 'title', $term);
+
+    expect($query->count())->toBe($isFound ? 1 : 0);
+})->with([['SKU-50%', true], ['Phở', true], ['sku-50%', false], ['Pho', false], ['50_', false]]);

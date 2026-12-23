@@ -566,21 +566,25 @@ The function runs on the server. Return :rust[`None`]:go[nil]:php[`null`] to sho
 
 ## Loading a value from another service
 
-If the value comes from another service, use :rust[`TextEntry::loaded`]:go[`entries.NewLoadedTextEntry`]. The first function returns the key to look up, and the second one loads the values. Here, the carrier knows where the parcel is:
+If the value comes from another service, use :rust[`TextEntry::loaded`]:go[`entries.NewLoadedTextEntry`]:php[`TextEntry::loaded`]. :rust[The first function returns the key to look up, and the second one loads the values.]:go[The first function returns the key to look up, and the second one loads the values.]:php[Its function loads the values, as `Tracking::deliveries` does on [Relationship Columns](../tables/relationship-columns.md).] Here, the carrier knows where the parcel is:
 
 ::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/delivery]{meta='title="src/admin/resources/orders.rs" preview="Order 10263 beside a delivery that reads Out for delivery."'}
 
 ::include[../../go/examples/shop/docs/infolists/text-entry/admin/deliveries.go#infolists/text-entry/delivery]{meta='title="admin/orders.go"'}
 
-The second function, `deliveries`, receives a list of keys and returns a value for each. This lets you share it with a [column that loads a page of values](../tables/relationship-columns.md) at once. On the View page, the list holds one key. If the answer leaves the key out, the entry shows its placeholder.
+::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/delivery]{meta='title="app/Admin/OrderResource.php"'}
 
-If a [plugin](../plugins/index.md) stores a value in its own table, you may show it using :rust[`TextEntry::related`]:go[`entries.NewRelatedTextEntry`]. :rust[Pass the plugin's related value as the type and its name as the argument.]:go[Pass a pointer to the model's field that the plugin fills.] Here, the products show the reorder point of a stock plugin in both a column and an entry:
+:rust[The second function, `deliveries`, receives a list of keys and returns a value for each.]:go[The second function, `deliveries`, receives a list of keys and returns a value for each.]:php[The function receives a list of records and returns their values by ID.] This lets you share it with a [column that loads a page of values](../tables/relationship-columns.md) at once. On the View page, the list holds one :rust[key]:go[key]:php[record]. If the answer leaves the :rust[key]:go[key]:php[record] out, the entry shows its placeholder.
+
+If a [plugin](../plugins/index.md) stores a value in its own table, you may show it using :rust[`TextEntry::related`]:go[`entries.NewRelatedTextEntry`]:php[`TextEntry::loaded`]. :rust[Pass the plugin's related value as the type and its name as the argument.]:go[Pass a pointer to the model's field that the plugin fills.]:php[Pass the `load` method of the plugin's related value.] Here, the products show the reorder point of a stock plugin in both a column and an entry:
 
 ::include[../../rust/examples/shop/docs/extending/src/custom_components.rs#extending/custom-components/related-columns]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/custom-components/admin/reorder_points.go#extending/custom-components/related-columns]{meta='title="admin/products.go"'}
 
-The entry gets its value through the plugin's form field, so the resource's form needs that field. A user who can't see the field doesn't see the value here either.
+::include[../../php/examples/shop/docs/app/RelatedValues/ReorderedProductResource.php#extending/custom-components/related-columns]{meta='title="app/Admin/ProductResource.php"'}
+
+:rust[The entry gets its value through the plugin's form field, so the resource's form needs that field. A user who can't see the field doesn't see the value here either.]:go[The entry gets its value through the plugin's form field, so the resource's form needs that field. A user who can't see the field doesn't see the value here either.]:php[The entry doesn't know about the plugin's form field. If only some users may see the field, give the entry the same `visibleFor`.]
 
 ## Available methods
 
@@ -613,4 +617,4 @@ A text entry also has the [methods that entries share](entries.md).
 | Related card | `peek`, `peek_with` | `Peek`, `PeekFunc` | `peek`, `peekUsing` | Show more of the related record in a card. |
 | Summary | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | `NewCountTextEntry`, `NewSumTextEntry`, `NewAvgTextEntry`, `NewExistsTextEntry` | `TextEntry::count`, `TextEntry::sum`, `TextEntry::avg`, `TextEntry::exists` | Count, add up, average or check related records. |
 | Calculation | `TextEntry::computed` | `NewComputedTextEntry` | `TextEntry::computed` | Work out a value from the record. |
-| Loading | `TextEntry::loaded`, `TextEntry::related` | `NewLoadedTextEntry`, `NewRelatedTextEntry` | | Load a value by key or from a plugin's table. |
+| Loading | `TextEntry::loaded`, `TextEntry::related` | `NewLoadedTextEntry`, `NewRelatedTextEntry` | `TextEntry::loaded` | Load a value by key or from a plugin's table. |

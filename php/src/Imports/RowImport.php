@@ -16,6 +16,8 @@ use Halogen\Http\RecordForm;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
+use Halogen\RelatedValues\Check;
+use Halogen\RelatedValues\ImportsValue;
 use Halogen\Resource;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -160,6 +162,12 @@ final readonly class RowImport
                 if (! $column->isBlankIgnored) {
                     $values[$offered->name] = null;
                 }
+
+                continue;
+            }
+            $related = $offered->field->related;
+            if ($related !== null) {
+                $values[$offered->name] = $related instanceof ImportsValue ? $related->import($text, new Check($offered->name, true)) : null;
 
                 continue;
             }

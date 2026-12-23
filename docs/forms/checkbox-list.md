@@ -249,11 +249,19 @@ Implement `RelatedValue` for your type, set `OPTIONS` to `true` and return the o
 Your type must implement `form.RelatedValue`, with its `Load` and `Save` methods, and `form.RelatedOptioner`, with its `Options` method. Then pass it to `form.NewRelatedCheckboxList` with a pointer to a field tagged `db:"-"`:
 :::
 
+:::php
+Extend `RelatedValue`, implement the `OffersOptions` interface and return the options from its `options` method. Then pass a name and your value to `CheckboxList::related`:
+:::
+
 ::include[../../rust/examples/shop/docs/forms-fields/src/checkbox_list/mod.rs#forms/checkbox-list/related]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/checkbox-list/admin/products.go#forms/checkbox-list/related]{meta='title="admin/products.go"'}
 
-:rust[`load`]:go[`Load`] returns the saved values of each record, and :rust[`save`]:go[`Save`] receives the values that your team checked. Halogen saves them in the same transaction as the record, so a failure undoes both.
+::include[../../php/examples/shop/docs/app/RelatedValues/Options/TagSlugs.php#forms/checkbox-list/related]{meta='title="app/Admin/TagSlugs.php"'}
+
+::include[../../php/examples/shop/docs/forms/checkbox-list.php#forms/checkbox-list/related]{meta='title="app/Admin/ProductResource.php"'}
+
+:rust[`load`]:go[`Load`]:php[`load`] returns the saved values of each record, and :rust[`save`]:go[`Save`]:php[`save`] receives the values that your team checked. Halogen saves them in the same transaction as the record, so a failure undoes both.
 
 The options can differ for each record and user. In this example, only an admin can add the "On sale" tag.
 
@@ -265,9 +273,13 @@ Build the list with `RelatedOptions::new`. Add options with its `options` method
 `Options` returns a `schema.CheckboxListOptions`. Its `Options` field holds the options, and its `OptionGroups` field holds the ones under a heading. You may give an option a line of text with its `Description` field. To stop anyone from checking an option, add its value to `DisabledOptions`.
 :::
 
-If a value isn't offered or is disabled, nobody can add it. A record that already holds the value may keep it. Halogen checks this first, then calls the :rust[`check`]:go[`Check`] method of your type, if you wrote one.
+:::php
+Build the list with `Options::make`. It takes labels by value, or options from `Option::make`. Add options under a heading with `group`. You may give an option a line of text with `description`, or stop anyone from checking it with `disabled`.
+:::
 
-These lists take their options from your type alone, so methods such as :rust[`options`, `option_groups`, `descriptions` and `disabled_options_with`]:go[`Options`, `OptionGroups`, `Descriptions` and `DisabledOptionsFunc`] don't apply to them.
+If a value isn't offered or is disabled, nobody can add it. A record that already holds the value may keep it. Halogen checks this first, then calls the :rust[`check`]:go[`Check`]:php[`check`] method of your type, if you wrote one.
+
+These lists take their options from your type alone, so methods such as :rust[`options`, `option_groups`, `descriptions` and `disabled_options_with`]:go[`Options`, `OptionGroups`, `Descriptions` and `DisabledOptionsFunc`]:php[`options`, `optionGroups`, `descriptions` and `disabledOptionsUsing`] don't apply to them.
 
 ## Available methods
 
@@ -286,4 +298,4 @@ This table lists every method on this page. A checkbox list also has the [method
 | Fill direction | `grid_direction` | `GridDirection` | `gridDirection` | Fill the columns across or down. |
 | Search | `searchable` | `Searchable` | `searchable` | Filter the options by their label. |
 | Related records | `CheckboxList::belongs_to_many` | `NewBelongsToManyCheckboxList` | `CheckboxList::belongsToMany` | Save the choice through a join table. |
-| Custom storage | `CheckboxList::related` | `NewRelatedCheckboxList` |  | Load the options and save the choice in your own code. |
+| Custom storage | `CheckboxList::related` | `NewRelatedCheckboxList` | `CheckboxList::related` | Load the options and save the choice in your own code. |
