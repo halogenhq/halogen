@@ -741,10 +741,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
 - **Passport 13 isn't the server.** Passport 13.14 on `league/oauth2-server` failed each of P54's OAuth cases that the task ran against it. It binds no token to a resource (RFC 8707), sends no `iss` (RFC 9207), reads no Client ID Metadata Document, registers no client and serves no metadata. It takes PKCE's `plain`, and answers errors in its own words. A consent of its own is an active token's scopes, so none is kept for a server or a tenant. Its routes, its key pair and its views are one for the application and not one for a panel. Halogen's own server covers the whole of it (D38).
 - **`oauth(OAuthServer::make())`** serves it in `src/Ai/OAuth`, on four tables. Codes and tokens are opaque, and the tables keep their SHA-256. A consent belongs to a panel, a user, a client and a server, so tables that two panels share mix nothing.
-- **A token works** at the URL that it was asked for alone. `ProgramCredentials` compares it with the URL that the request called.
-- **A client's document** is read over HTTPS from a public address, which `CURLOPT_RESOLVE` pins to the one that was checked. No redirect, no proxy, 5 KB and 5 seconds.
+- **One address:** the issuer, the servers' URLs and their metadata come from `app.url`, whatever host a request names, and another host gets a 421. A panel's own domain takes its place once PHP has one.
+- **A token works** at the URL that it was asked for alone.
+- **A consent that loses a scope or a tenant** ends the client's tokens at that panel, and a refresh reads the consent again. A code that comes twice ends the tokens that it gave.
+- **A client's document** is read over HTTPS from a public address, which `CURLOPT_RESOLVE` pins to the one that was checked, so it needs `ext-curl`. Its host is a plain ASCII name. No redirect, no proxy, 5 KB and 5 seconds.
 - **`AiAccess`** places the section on the profile. The View page of the panel's users shows it to whom the policy's `revokeAiAccess` lets, and `accessTokens()` and `oauth()` add its two routes there.
 - **The events:** `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked` and `AiScopeElevated`. `halogen:prune` deletes what stopped working over a day ago.
+- **The second factor:** the consent page, a new token and the profile's section wait for a passed factor and a required set-up, and the first two for a recent confirmation. A token works on without them, as its user's password change leaves it.
 - **Left:** The consent page refuses an impersonator once PHP has impersonation (T78.37). No page sends an ability's name yet, so the conversion of camel case waits for the first that does.
 
 **T78.49 notes**
@@ -754,8 +757,10 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The tools** in `src/Ai/Tools` name no protocol, so the assistant takes them (T78.51). They read and write through `src/Records`, as the API does.
 - **A confirmation** is sealed with the user, the credential, the panel, the tenant and the arguments, and works once.
 - **`identityProvider()`** on `OAuthServer` is Enterprise-Managed Authorization, for this server alone. `firebase/php-jwt` verifies the signature, and Halogen checks the claims. A user is linked by a verified address, then by the provider's subject in `halogen_oauth_identities`.
-- **The HTTP cases** of the server pass but four. `blank-choice` and `oauth-metadata` have a `php` entry.
-- **Left:** `search-records`, with the global search (T78.35), and the three cases that sign in an admin by a recovery code. `tests/McpTest.php` asserts what they ask for. The groups and summaries of a list come with the table's own, the origin of a logged change with the activity log (T78.35), and `tools-run-under-a-title` waits for the roles' page (T78.45). `oauth-consent-while-impersonating` waits for T78.37.
+- **The HTTP cases** of the server pass but two. `blank-choice` and `oauth-metadata` have a `php` entry.
+- **`search-records`** finds what the panel's palette does (T78.35), and no value that a resource withholds.
+- **The origin** of a change is `Halogen\Events\Origin`: Laravel's hidden context carries the server, the client's name and the token's ID to the listeners, the queued run and the activity log, whose readers see the name alone.
+- **Left:** The groups and summaries of a list come with the table's own. `tools-run-under-a-title` waits for the roles' page (T78.45), and `oauth-consent-while-impersonating` for T78.37.
 
 **T78.50 notes**
 - **`api()`** on the panel serves what each resource's own `api()` opens, under the tenant and the parent that its pages have. `withoutUi()` leaves the panel no page, and `ResourceWithoutPages` leaves a resource none.
@@ -765,8 +770,10 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The limits** count a user's calls across their tokens, and an address's before its token is read.
 - **A route keeps its controller,** and Octane keeps the route, so `ApiCall`, which holds the token's grant, is a method's argument and never a constructor's.
 - **`GET {api}/openapi.json`** and `halogen:openapi` write one document for every user, in English.
-- **The cases** with an admin's recovery code pass once T78.35 confirms one. Until then `tests/ApiTest.php` asserts what they ask for. The media case waits for the media resource (T78.39).
-- **Left:** `/search`, with the global search (T78.35).
+- **`Api::search()`** serves `/search`, off by default, over the resources that tell a program all that their pages do.
+- **A withheld field** closes its search, filters, tabs, sorts and relations, its foreign key's included. The closure of a `QueryFilter`, a tab, a lens or a computed column can still read it. T78.52 says so in the docs, and that `APP_URL` must be right.
+- **The writes** are the resource's own: `createRecord()`, `saveRecord()`, `deleteRecord()` and a `deleteUsing()`.
+- **Left:** The media case waits for the media resource (T78.39).
 
 **T78.51 notes**
 - **P56 in PHP** on `laravel/ai`: the assistant's runs, approvals, conversations and screens, with The Forge's scripted provider from `script.json` as Rust's and Go's.

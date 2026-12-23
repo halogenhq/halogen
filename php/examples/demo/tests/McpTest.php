@@ -38,42 +38,6 @@ function client(Role $role, ?Grant $grant = null, string $panel = 'admin'): Clos
     ], ['Authorization' => "Bearer {$token}", 'Mcp-Protocol-Version' => '2026-07-28', 'Mcp-Method' => 'tools/call', 'Mcp-Name' => $tool])->assertOk();
 }
 
-it('publishes the ready posts by the version that the list gave', function () {
-    $desk = client(Role::Admin);
-    $ready = $desk('list-records', ['resource' => 'posts', 'filters' => ['stage' => ['ready'], 'published' => false], 'per_page' => 1])
-        ->assertJsonMissingPath('result.structuredContent.records.0.attributes.fee');
-    $post = Post::query()->whereKey($ready->json('result.structuredContent.records.0.key'))->sole();
-    $run = ['resource' => 'posts', 'action' => 'publish-selected', 'keys' => [$post->id]];
-
-    $desk('run-action', $run)->assertJsonPath('result.structuredContent.error', 'invalid');
-    $run['versions'] = [$post->id => $ready->json('result.structuredContent.records.0.version')];
-    $asked = $desk('run-action', $run)->assertJsonPath('result.resultType', 'input_required');
-    expect($post->refresh()->published)->toBeFalse();
-    $desk('run-action', $run, $asked)->assertJsonPath('result.isError', false);
-    expect($post->refresh()->published)->toBeTrue();
-});
-
-it('takes a tag off a post once its editor said yes, and tags it again', function () {
-    $desk = client(Role::Admin, Grant::make(AiScope::Read, AiScope::Write)->only(['posts']));
-    $link = ['resource' => 'posts', 'relationship' => 'tags', 'record' => '1'];
-    $desk('describe-resources', ['resource' => 'posts'])
-        ->assertJsonPath('result.structuredContent.resources.0.relationships', [['name' => 'tags', 'label' => 'Tags', 'relatedResource' => null, 'actions' => ['attach', 'detach'], 'input' => null]]);
-
-    $desk('run-action', [...$link, 'action' => 'detach', 'keys' => ['2']])->assertJsonPath('result.structuredContent.error', 'not_found');
-    $detach = [...$link, 'action' => 'detach', 'keys' => ['1']];
-    $asked = $desk('run-action', $detach)->assertJsonPath('result.inputRequests.confirm.params.message', 'Detach “Rust” (Post “Rust 1.92 in practice”, Tags)?');
-    $desk('run-action', $detach, $asked)->assertJsonPath('result.structuredContent.outcomes.0.outcome', 'succeeded');
-    $desk('run-action', [...$link, 'action' => 'attach', 'keys' => ['1']])->assertJsonPath('result.structuredContent.outcomes.0.outcome', 'succeeded');
-});
-
-it('refuses a text that names none of the choices', function () {
-    $desk = client(Role::Admin);
-    $post = ['resource' => 'posts', 'key' => '5'];
-    $version = $desk('get-record', $post)->json('result.structuredContent.version');
-
-    $desk('update-record', [...$post, 'version' => $version, 'values' => ['visibility' => '   ']])->assertJsonPath('result.structuredContent.fields', ['visibility' => ['The visibility field is required.']]);
-});
-
 it('tells no client what a writer earns, a token of the staff or where a commenter writes from', function () {
     $desk = client(Role::Admin);
     $names = fn (string $slug): mixed => $desk('describe-resources', ['resource' => $slug])->json('result.structuredContent.resources.0.fields.*.name');
