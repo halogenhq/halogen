@@ -379,6 +379,11 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         (footer.fill)(record, user, values)
     }
 
+    /// Whether the modal's content shows files by signed URLs.
+    pub(crate) fn shows_private_files(&self) -> bool {
+        self.record_modal.has_private_files()
+    }
+
     pub(super) async fn modal(
         &self,
         user: &U,
@@ -545,6 +550,7 @@ impl<U: Send + Sync + 'static> RecordAction<U> {
         let RunInput {
             values: mut input,
             check,
+            ..
         } = input;
         let Run { runner, form, .. } = self.running()?;
         let form = form.as_ref();

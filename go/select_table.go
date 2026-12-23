@@ -70,6 +70,9 @@ func (pg *resourcePages) relationLinkTable(r *web.Request) *web.Response {
 // The table of related that a relationship select opens to choose from: the page of the records of base that the
 // request's query asks for, as the user may see them.
 func (p *panel) selectTable(r *web.Request, related *resource, base rows.Rows, records *bind.Records) *web.Response {
+	if err := p.refusesReached(r, related); err != nil {
+		return web.Fail(err)
+	}
 	declared, err := related.declaredFor(r)
 	if err != nil {
 		return web.Fail(err)

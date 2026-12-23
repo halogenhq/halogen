@@ -617,6 +617,9 @@ pub(crate) trait Members<U>: Send + Sync {
 
     fn identify<'a>(&'a self, request: &'a mut Request, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, ()>;
 
+    /// Whether `user` may access the tenant that `request` was identified under.
+    fn is_member<'a>(&'a self, request: &'a Request, user: &'a U) -> BoxFuture<'a, bool>;
+
     fn default_segment<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Option<String>>;
 
     fn memberships<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Vec<Membership>>;
@@ -649,6 +652,15 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
             Identified::of(&tenant, attribute)?.enter();
             request.extensions_mut().insert(tenant);
             Ok(())
+        })
+    }
+
+    fn is_member<'a>(&'a self, request: &'a Request, user: &'a U) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            match request.extension::<T>() {
+                Some(tenant) => user.can_access_tenant(tenant).await,
+                None => Ok(false),
+            }
         })
     }
 

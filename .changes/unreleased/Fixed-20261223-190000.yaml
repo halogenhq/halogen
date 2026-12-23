@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A bulk action and a relationship's detach or dissociate take a record's key only as Halogen writes it: `+7` or `07` for `7` is rejected. In Go, each spelling ran the action on the record again. A selection of every match that leaves out more records than a run may take is refused. In Rust, an export and a bulk action left out only the first of them."
+time: 2026-12-23T19:00:00.000000+07:00
