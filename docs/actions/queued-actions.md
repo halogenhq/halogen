@@ -12,7 +12,6 @@ filament: Action
 api:
   rust: halogen::ActionDefinition::queued
   go: halogenhq.dev/halogen/action.Definition.Queued
-  php: Halogen\Action\Definition::queued
 ---
 
 ## Introduction
@@ -25,11 +24,11 @@ Call :rust[`queued`]:go[`Queued`]:php[`queued`] in the definition. For example, 
 
 ::include[../../go/examples/shop/docs/actions/queued-actions/admin/archive_selected.go#actions/queued-actions/1]{meta='title="admin/archive_selected.go"'}
 
-::include[../../php/examples/shop/docs/app/QueuedActions/ArchiveSelected.php#actions/queued-actions/1]{meta='title="app/Admin/Actions/ArchiveSelected.php"'}
+::include[../../php/examples/shop/docs/app/Queued/ArchiveSelected.php#actions/queued-actions/1]{meta='title="app/Admin/ArchiveSelected.php"'}
 
 When someone runs it, a toast says the work has started. Progress appears below the top bar, and a notification tells them how it ended.
 
-That notification is stored in your database, so turn on [database notifications](../panels/notifications.md) for the panel. The panel won't start with a queued action and nowhere to store its notifications. You also need a running [queue worker](../production/queues-and-files.md).
+That notification is stored in your database, so turn on [database notifications](../panels/notifications.md) for the panel. The panel won't start with a queued action and nowhere to store its notifications. You also need a running [queue worker](../production/queues-and-files.md):php[ and Laravel's `job_batches` table, which a new application has].
 
 ## Choosing what to queue
 
@@ -60,10 +59,6 @@ How the work is split depends on the kind of bulk action:
 
 Each job is tried once. If it fails, it doesn't start again by itself.
 
-:::php
-The jobs run as a [batch](https://laravel.com/docs/queues#job-batching). Laravel's own migration of the `jobs` table creates the `job_batches` table too. If your application lacks it, run `php artisan make:queue-batches-table` and migrate.
-:::
-
 ## Choosing a queue and a time limit [#queue-and-timeout]
 
 A long backup may hold up shorter work. Use :rust[`queue`]:go[`Queue`]:php[`queue`] to give it a queue of its own, which also puts the action in the background. A job may take one minute by default, so raise that with :rust[`timeout`]:go[`Timeout`]:php[`timeout`]:
@@ -72,33 +67,31 @@ A long backup may hold up shorter work. Use :rust[`queue`]:go[`Queue`]:php[`queu
 
 ::include[../../go/examples/shop/docs/actions/queued-actions/admin/back_up.go#actions/queued-actions/queue]{meta='title="admin/back_up.go"'}
 
-::include[../../php/examples/shop/docs/app/QueuedActions/BackUpOrders.php#actions/queued-actions/queue]{meta='title="app/Admin/Actions/BackUpOrders.php"'}
+::include[../../php/examples/shop/docs/app/Queued/BackUp.php#actions/queued-actions/queue]{meta='title="app/Admin/BackUp.php"'}
 
 Then start a worker for that queue:
 
-::::rust
+:::rust
 ```shell
 laravel queue:work --queue=backups
 ```
-::::
+:::
 
-::::go
+:::go
 ```shell
 laravel queue:work --queue=backups
 ```
-::::
+:::
 
-::::php
+:::php
 ```shell
 php artisan queue:work --queue=backups
 ```
 
-:::warning
-The queue connection hands a job to a second worker after its `retry_after`, which is 90 seconds by default. Set it above your longest time limit in `config/queue.php`. The panel won't start otherwise.
+Laravel starts a job again once the `retry_after` of the queue connection has passed. Set it to more seconds than the longest time limit, or the panel's test fails.
 :::
-::::
 
-The time limit may be from one second to one day. :rust[Any other value panics at startup.]:go[Zero keeps the default. Any other value outside that range stops the panel from starting.]:php[You pass it in seconds, and any other value throws an exception.] When the time is up, the job stops and its open transaction is rolled back.
+The time limit may be from one second to one day. :rust[Any other value panics at startup.]:go[Zero keeps the default. Any other value outside that range stops the panel from starting.]:php[Any other value throws an exception.] When the time is up, the job stops and its open transaction is rolled back.
 
 What this means for a selection depends on how the action runs:
 
@@ -117,7 +110,17 @@ This counts runs that are waiting as well as running. Each panel and each [tenan
 
 Some time may pass between the click and the job. Halogen checks access and the input before it queues anything, then checks again inside the job. If the user has left the team or an order has moved out of their reach, that work doesn't happen.
 
-:rust[The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.]:go[The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.]:php[The input waits in your queue encrypted with the key of your application, and stays there if the job fails. Don't ask for a secret in a queued action, because your handler would receive it long after the user typed it.]
+:::rust
+The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.
+:::
+
+:::go
+The input waits in your queue as plain text, and stays there if the job fails. Don't ask for a password or another secret in a queued action.
+:::
+
+:::php
+The input waits in your queue encrypted. If the action asks the user to [confirm their password](modals.md), the password isn't part of it.
+:::
 
 A job on a selection checks each record. If the user may no longer use the panel or the tenant at all, the job stops. The same happens in two other cases:
 
@@ -140,19 +143,19 @@ At the end, the page refreshes and the notification arrives. For a selection, it
 
 ## Limiting how often an action runs [#rate-limits]
 
-A customer shouldn't get the same email ten times. Use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] to set how often one user may run an action. Here it's three times an hour for each order. The toast that explains the limit comes from :rust[`rate_limited_notification_with`]:go[`RateLimitedNotificationFunc`]:php[`rateLimitedNotificationUsing`], which receives :rust[the time left]:go[the time left]:php[the seconds left]:
+A customer shouldn't get the same email ten times. Use :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] to set how often one user may run an action. Here it's three times an hour for each order. The toast that explains the limit comes from :rust[`rate_limited_notification_with`]:go[`RateLimitedNotificationFunc`]:php[`rateLimitedNotificationUsing`], which receives the time left:
 
 ::include[../../rust/examples/shop/docs/actions/src/queued_actions.rs#actions/queued-actions/rate-limits-1]{meta='title="src/admin/actions/resend_confirmation.rs" preview="A warning toast saying Three confirmations an hour, with the line Resend this one in 40 minutes."'}
 
 ::include[../../go/examples/shop/docs/actions/queued-actions/ratelimits/resend_confirmation.go#actions/queued-actions/rate-limits-1]{meta='title="admin/resend_confirmation.go"'}
 
-::include[../../php/examples/shop/docs/app/QueuedActions/ResendConfirmation.php#actions/queued-actions/rate-limits-1]{meta='title="app/Admin/Actions/ResendConfirmation.php"'}
+::include[../../php/examples/shop/docs/app/Queued/RateLimits/ResendConfirmation.php#actions/queued-actions/rate-limits-1]{meta='title="app/Admin/ResendConfirmation.php"'}
 
 This works for any action, queued or not. Without a message of your own, the toast says how many seconds are left. The answer to the request is `429`.
 
-This sample lets everyone on the team send the email. Check your own policy in :rust[`authorize`]:go[`Authorize`]:php[`ability`].
+This sample lets everyone on the team send the email. :rust[Check your own policy in `authorize`.]:go[Check your own policy in `Authorize`.]:php[Name an ability of your own policy in `ability`.]
 
-Choose the period with :rust[`Limit::per_minute`, `Limit::per_hour`, `Limit::per_day`]:go[`rate.PerMinute`, `rate.PerHour`, `rate.PerDay`]:php[`Limit::perMinute`, `Limit::perHour`, `Limit::perDay`], or :rust[`Limit::per`]:go[`rate.Per`]:php[`new Limit(maxAttempts: 3, decaySeconds: 600)`] for any other.
+Choose the period with :rust[`Limit::per_minute`, `Limit::per_hour`, `Limit::per_day`]:go[`rate.PerMinute`, `rate.PerHour`, `rate.PerDay`]:php[`Limit::perMinute`, `Limit::perHour`, `Limit::perDay`], or :rust[`Limit::per`]:go[`rate.Per`]:php[`new Limit`] for any other.
 
 :::rust
 Call `rate_limit` before `rate_limited_notification_with`. The other order panics.
@@ -163,7 +166,7 @@ You may call the two in any order. The panel won't start with a message and no l
 :::
 
 :::php
-You may call the two in any order. Halogen counts for each user, so it leaves out a `by` that you set on the limit.
+Halogen counts for each user itself, so it leaves out the `by` of the limit.
 :::
 
 ### Understanding what counts

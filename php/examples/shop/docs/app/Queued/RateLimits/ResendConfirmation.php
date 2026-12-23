@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docs\QueuedActions;
+namespace Docs\Queued\RateLimits;
 
 // #region actions/queued-actions/rate-limits-1
 use App\Mail\OrderConfirmation;
@@ -32,14 +32,9 @@ final class ResendConfirmation extends Action
     {
         return $action->icon(Icon::MailCheck)
             ->rateLimit(Limit::perHour(3))
-            ->rateLimitedNotificationUsing(fn (int $seconds): Notification => self::tooSoon((int) ceil($seconds / 60)));
-    }
-
-    public static function tooSoon(int $minutes): Notification
-    {
-        return Notification::make('Three confirmations an hour')
-            ->body("Resend this one in {$minutes} minutes.")
-            ->status(Status::Warning);
+            ->rateLimitedNotificationUsing(fn (int $seconds): Notification => Notification::make('Three confirmations an hour')
+                ->body('Resend this one in '.(int) ceil($seconds / 60).' minutes.')
+                ->status(Status::Warning));
     }
 
     public function handle(Model $record, Input $input): ActionResult

@@ -2,18 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Docs\QueuedActions;
+namespace Docs\Queued;
 
-use App\Models\Order;
 use Halogen\Action\ActionResult;
 use Halogen\Action\Definition;
 use Halogen\Action\Input;
 use Halogen\Action\NoInput;
 use Halogen\Action\PageAction;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Artisan;
 
 /** @extends PageAction<NoInput> */
-final class BackUpOrders extends PageAction
+final class BackUp extends PageAction
 {
     public function ability(): string
     {
@@ -31,8 +30,8 @@ final class BackUpOrders extends PageAction
 
     public function handle(Input $input): ActionResult
     {
-        Storage::put('backups/orders.json', Order::query()->get()->toJson());
+        Artisan::call('backup:run');
 
-        return ActionResult::success('The orders are backed up.');
+        return ActionResult::success('The backup is ready.');
     }
 }

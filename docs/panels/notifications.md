@@ -56,7 +56,7 @@ In a hook or a handler, use the :rust[`send`]:go[`Send`]:php[`send`] method. In 
 
 ::include[../../php/examples/shop/docs/app/Notifications/ProductResource.php#panels/notifications/toasts-2]{meta='title="app/Admin/ProductResource.php"'}
 
-You may send several during one request. They appear on the next page, in the order you sent them. Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`]:php[`send`] does nothing. Use the bell or a broadcast there.
+You may send several during one request. They appear on the next page, in the order you sent them. Outside a request of the panel, such as in a queued job, there is no page to show it on, so :rust[`send`]:go[`Send`]:php[`send`] does nothing. Use the bell:rust[ or a broadcast]:go[ or a broadcast] there.
 
 When a save fails, Halogen shows a toast by itself. You may [change its text](index.md#errors). Validation errors appear on the fields instead.
 
@@ -344,7 +344,7 @@ A broadcast shows a toast in every tab where the user has the panel open, whiche
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/panel.go#panels/notifications/broadcast-1]{meta='title="admin/panel.go"'}
 
-::include[../../php/examples/shop/docs/app/Notifications/Snippets.php#panels/notifications/broadcast-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+::include[../../php/examples/shop/docs/app/Realtime/Snippets.php#panels/notifications/broadcast-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 A user who has closed the panel never sees a broadcast. If the message matters, store it first, then send it with :rust[`broadcast`]:go[`Broadcast`]:php[`broadcast`]. The bell's count is updated at the same moment:
 
@@ -352,17 +352,17 @@ A user who has closed the panel never sees a broadcast. If the message matters, 
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/stock.go#panels/notifications/broadcast-2]{meta='title="admin/stock.go"'}
 
-::include[../../php/examples/shop/docs/notifications/StockAlerts.php#panels/notifications/broadcast-2]{meta='title="app/Notifications/StockAlerts.php"'}
+::include[../../php/examples/shop/docs/notifications/LiveStock.php#panels/notifications/broadcast-2]{meta='title="app/Notifications/LiveStock.php"'}
 
 If the broadcast fails, the stored message is still there.
 
-Each broadcast goes to one user, on a channel that nobody else can read. :rust[To reach several, send it to each of them:]:go[To reach several, send it to each of them:]:php[To reach several, pass all of them:]
+Each broadcast goes to one user, on a channel that nobody else can read. To reach several, :rust[send it to each of them]:go[send it to each of them]:php[pass them all]:
 
 ::include[../../rust/examples/shop/docs/panels/src/notifications.rs#panels/notifications/broadcast-4]{meta='title="src/admin/stock.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/notifications/broadcast/admin/sold_out.go#panels/notifications/broadcast-4]{meta='title="admin/sold_out.go"'}
 
-::include[../../php/examples/shop/docs/notifications/StockAlerts.php#panels/notifications/broadcast-4]{meta='title="app/Notifications/StockAlerts.php"'}
+::include[../../php/examples/shop/docs/notifications/LiveStock.php#panels/notifications/broadcast-4]{meta='title="app/Notifications/LiveStock.php"'}
 
 You may test a broadcast like this:
 

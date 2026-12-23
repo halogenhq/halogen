@@ -36,8 +36,8 @@ For example, this row menu lets your team read an order in a side sheet, edit it
 | Edit | `EditAction` | `NewEditAction` | `EditAction` | `update` |
 | Copy | `ReplicateAction` | `NewReplicateAction` | `ReplicateAction` | `view` and `create`, then `replicate` if there is one |
 | Delete | `DeleteAction`, `DeleteBulkAction` | `NewDeleteAction`, `NewDeleteBulkAction` | `DeleteAction`, `DeleteBulkAction` | `delete`, for each record |
-| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | | `restore`, for each record |
-| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | | `force_delete`, for each record |
+| Restore | `RestoreAction`, `RestoreBulkAction` | `NewRestoreAction`, `NewRestoreBulkAction` | `RestoreAction`, `RestoreBulkAction` | `restore`, for each record |
+| Delete for good | `ForceDeleteAction`, `ForceDeleteBulkAction` | `NewForceDeleteAction`, `NewForceDeleteBulkAction` | `ForceDeleteAction`, `ForceDeleteBulkAction` | `force_delete`, for each record |
 
 The names that contain `Bulk` go in the toolbar and run on the [selected records](bulk-actions.md). The others go in a row, a menu or the header of a record's page.
 
@@ -128,9 +128,15 @@ If your resource [keeps deleted records](../resources/deleting-records.md), **De
 If your resource [keeps deleted records](../resources/deleting-records.md), **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
 :::
 
+:::php
+If your resource [keeps deleted records](../resources/deleting-records.md) and its policy has `restore`, **Delete** runs right away, because the toast offers to restore the record. You may also list actions that restore a record or delete it permanently. Put the ones for a single record in the row and the `Bulk` ones in the toolbar:
+:::
+
 ::include[../../rust/examples/shop/docs/resources-data/src/soft_deletes.rs#resources/listing-records/restore]{meta='title="src/admin/resources/customers.rs" preview="The Customers list with Ethan Carter selected and Restore, Delete and Force delete buttons above the table."'}
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/app/Trash/CustomerResource.php#resources/listing-records/restore]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::rust
 In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
@@ -141,7 +147,7 @@ In a row, both appear only on deleted records, so add the [filter that finds the
 :::
 
 :::php
-If someone selects every record that a list matches, they also type how many there are.
+In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
 :::
 
 ## Customizing a built-in action

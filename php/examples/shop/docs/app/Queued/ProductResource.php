@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Docs\QueuedActions;
+namespace Docs\Queued;
 
 use App\Models\Product;
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
@@ -17,6 +18,11 @@ final class ProductResource extends Resource
 {
     protected string $model = Product::class;
 
+    public function recordTitle(Columns $product): Column
+    {
+        return $product->name;
+    }
+
     public function form(Columns $product): Form
     {
         return Form::make([
@@ -26,6 +32,8 @@ final class ProductResource extends Resource
 
     public function table(Columns $product): Table
     {
-        return Table::make([TextColumn::make($product->name)])->toolbarActions([ArchiveSelected::class]);
+        return Table::make([
+            TextColumn::make($product->name)->searchable(),
+        ])->toolbarActions([ArchiveSelected::class]);
     }
 }

@@ -18,17 +18,12 @@ final class ShopDashboard extends Dashboard
         return 'view-panel';
     }
 
-    public function slug(): string
-    {
-        return '';
-    }
-
     public function widgets(): array
     {
         return [
             ShopOverview::make()->eager()->live(Order::class),
             OrdersByStatus::make()->live(Order::class),
-            RevenuePerWeek::class,
+            RevenuePerWeek::make(),
         ];
     }
 }

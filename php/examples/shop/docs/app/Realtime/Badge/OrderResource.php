@@ -28,13 +28,6 @@ final class OrderResource extends Resource implements HasNavigationBadge
         return $order->number;
     }
 
-    public function navigationBadge(): ?NavigationBadge
-    {
-        $pending = $this->scopedQuery()->where('status', OrderStatus::Pending)->count();
-
-        return $pending === 0 ? null : new NavigationBadge((string) $pending, Color::Warning);
-    }
-
     public function form(Columns $order): Form
     {
         return Form::make([
@@ -47,6 +40,13 @@ final class OrderResource extends Resource implements HasNavigationBadge
         return Table::make([
             TextColumn::make($order->number),
         ]);
+    }
+
+    public function navigationBadge(): ?NavigationBadge
+    {
+        $pending = $this->scopedQuery()->where('status', OrderStatus::Pending)->count();
+
+        return $pending === 0 ? null : new NavigationBadge((string) $pending, Color::Warning);
     }
 }
 // #endregion panels/realtime/live-data-7

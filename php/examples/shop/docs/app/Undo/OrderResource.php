@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace Docs\Realtime\Refresh;
+namespace Docs\Undo;
 
-// #region panels/realtime/live-data-1
 use App\Models\Order;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -34,11 +33,9 @@ final class OrderResource extends Resource
     public function table(Columns $order): Table
     {
         return Table::make([
-            TextColumn::make($order->number)->prefix('#')->searchable(),
-            TextColumn::make($order->status)->badge(),
+            TextColumn::make($order->number)->searchable(),
         ])
-            // The team ships from this list together, and each sees the others' work go.
-            ->autoRefresh();
+            ->recordActions([CancelOrder::class, ReopenOrder::class])
+            ->toolbarActions([MarkSelectedAsShipped::class]);
     }
 }
-// #endregion panels/realtime/live-data-1

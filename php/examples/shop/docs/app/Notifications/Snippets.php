@@ -63,15 +63,4 @@ final class Snippets
             ->databaseNotificationsPosition(DatabaseNotificationsPosition::Sidebar);
         // #endregion panels/notifications/database-11
     }
-
-    public static function broadcasting(): Panel
-    {
-        // #region panels/notifications/broadcast-1
-        return Panel::make('admin')
-            ->renderer(React::class)
-            ->accessFor('view-panel')
-            ->databaseNotifications()
-            ->broadcasting();
-        // #endregion panels/notifications/broadcast-1
-    }
 }

@@ -42,7 +42,7 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 
 ### Reading a record, its history and the trash
 
-:rust[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:go[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:php[The `view` ability is optional. In this example, the staff can't open an archived product:]
+:rust[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:go[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:php[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product:]
 
 ::include[../../rust/examples/shop/docs/users-and-access/src/policies.rs#users-and-access/policies/records]{meta='title="src/models/product.rs"'}
 
@@ -65,7 +65,8 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 :::
 
 :::php
-Without it, the users who may edit a record may also read it.
+- `view` opens a record to read it. Without it, the users who may edit a record may also read it.
+- `restore` and `forceDelete` take a record out of the trash, or remove it for good. You need them if your resource offers the actions that [restore records](../resources/deleting-records.md) or delete them for good.
 :::
 
 ### Working with the whole list
@@ -76,12 +77,28 @@ These abilities are about the list, so they don't receive a record:
 
 ::include[../../go/examples/shop/docs/users-and-access/policies/admin/categories.go#users-and-access/policies/lists]{meta='title="admin/categories.go"'}
 
-- :rust[`reorder`]:go[`Reorder`] lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
-- :rust[`export`]:go[`Export`] downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
-- :rust[`import`]:go[`Import`] adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
-- :rust[`share_views`]:go[`ShareViews`] shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
+::include[../../php/examples/shop/docs/app/Policies/CategoryPolicy.php#users-and-access/policies/lists]{meta='title="app/Policies/CategoryPolicy.php"'}
 
-Importing also asks :rust[`create`]:go[`Create`] or :rust[`update`]:go[`Update`] for each row of the file.
+:::rust
+- `reorder` lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
+- `export` downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
+- `import` adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
+- `share_views` shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
+:::
+
+:::go
+- `Reorder` lets a user [drag the rows](../tables/reordering.md) into another order. You need it if the table is reorderable.
+- `Export` downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
+- `Import` adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
+- `ShareViews` shares a [saved view](../tables/tabs-and-saved-views.md) with the team. Without it, nobody may share one.
+:::
+
+:::php
+- `export` downloads the list as a [file](../resources/exporting.md). Without it, everyone who may see the list may export it. A user who can't see the list can't export it either way.
+- `import` adds records from a [file](../resources/importing.md). Without it, the users who may create a record may import. If the import only updates records, the users who may see the list may run it.
+:::
+
+Importing also asks :rust[`create`]:go[`Create`]:php[`create`] or :rust[`update`]:go[`Update`]:php[`update`] for each row of the file.
 
 ### Discussing a record
 
@@ -136,12 +153,13 @@ A page of your own asks two questions: who may open it, and who may save its for
 | Page | Open | Save |
 |---|---|---|
 | [Page with a form](../panels/custom-pages.md#access) | `ability` | `submitAbility` |
+| [Page of a record](../resources/record-pages.md) | `ability`, after the resource's own check | `submitAbility` |
 | [Page with your own component](../panels/custom-pages.md) | `ability` | A check in each handler |
 :::
 
 To open a page, a user must pass :rust[its `policy`, or the `authorize` method of a page with your own component. Users]:go[the function that you give to `NewPage`, or the page's `VisibleFor` or `Authorize` method. Users]:php[its `ability`. The policy of the model in `abilityModel` answers it, or a gate if the page names no model. Users] who are refused don't see the page in the sidebar.
 
-To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`]. If you leave it out, everyone who may open the page may save it. :rust[On the page of a record, the default is the users who may edit the record.]:go[On the page of a record, the default is the users who may edit the record.] A user who may open the page but not save it sees the form without being able to change it.
+To save the form, they must also pass :rust[`authorize_submit`]:go[`SubmitFor`]:php[`submitAbility`]. If you leave it out, everyone who may open the page may save it. :rust[On the page of a record, the default is the users who may edit the record.]:go[On the page of a record, the default is the users who may edit the record.]:php[On the page of a record, the default is the users who may edit the record.] A user who may open the page but not save it sees the form without being able to change it.
 
 A handler only runs for a user who may also open the page. The pages linked in the table show an example of each.
 
@@ -246,10 +264,10 @@ These depend on what the resource offers:
 
 | Option | Rust | Go | PHP | Without it |
 |---|---|---|---|---|
-| Trash | `restore`, `force_delete` | `Restore`, `ForceDelete` |  | Needed with soft deletes. |
+| Trash | `restore`, `force_delete` | `Restore`, `ForceDelete` | `restore`, `forceDelete` | Needed with soft deletes. |
 | Order | `reorder` | `Reorder` |  | Needed for a reorderable table. |
 | View | `view` | `View` | `view` | Users who may edit may read. |
-| Copy | `replicate` | `Replicate` |  | Users who may read a record and create one may copy it. They always need both. |
+| Copy | `replicate` | `Replicate` | `replicate` | Users who may read a record and create one may copy it. They always need both. |
 | History | `view_activity` | `ViewActivity` |  | Users who may read may see it. |
 | Export | `export` | `Export` | `export` | Users who may list may export. They always need the list. |
 | Import | `import` | `Import` | `import` | Users who may create may import. If it only updates, users who may list may. |

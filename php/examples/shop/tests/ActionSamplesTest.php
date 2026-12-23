@@ -23,7 +23,6 @@ use Docs\Actions;
 use Docs\BulkActions;
 use Docs\Modals;
 use Docs\Policies;
-use Docs\QueuedActions;
 use Docs\Results;
 use Docs\Users;
 use Halogen\Action\BoundActions;
@@ -168,8 +167,6 @@ it('declares what a resource can place', function (string $action) {
     BulkActions\Titles\MarkSelectedAsShipped::class,
     Modals\ChangeCustomer::class,
     Modals\Content\CancelOrder::class,
-    QueuedActions\ArchiveSelected::class,
-    QueuedActions\ResendConfirmation::class,
     Results\BookPickup::class,
     Results\CheckParcel::class,
     Results\ShipWithCarrier::class,

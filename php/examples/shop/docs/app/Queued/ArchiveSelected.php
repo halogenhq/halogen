@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Docs\QueuedActions;
+namespace Docs\Queued;
 
 // #region actions/queued-actions/1
 use App\Enums\ProductStatus;

@@ -229,11 +229,7 @@ final class PanelResources
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
-        return $this->resources[$class]
-            ?? $this->bound[$class]
-            // The container may build another class than the panel lists, whose name a queued job then keeps.
-            ?? array_find($this->resources, fn (Resource $resource): bool => $resource::class === $class)
-            ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+        return $this->resources[$class] ?? $this->bound[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
     }
 
     /**

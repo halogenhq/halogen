@@ -92,7 +92,7 @@ If the action makes a file, call :rust[`downloads`]:go[`Downloads`]:php[`downloa
 
 The browser first gets a link that works once and only for a short time. Your handler runs when the browser follows it, after another access check. No toast appears.
 
-Only an action on one record can download:rust[, and it can't be [queued](queued-actions.md)]:go[, and it can't be [queued](queued-actions.md)].
+Only an action on one record can download, and it can't be [queued](queued-actions.md).
 
 ## Running an action from a toast
 
@@ -184,31 +184,37 @@ The panel sends the version for you. A request from your own code that leaves it
 
 ## Offering undo [#undo]
 
-If your action changes fields that are on the resource's form, Halogen can put them back for you. Call :rust[`undoable`]:go[`Undoable`]:php[`undoable`] in the definition:
+:rust[If your action changes fields that are on the resource's form, Halogen can put them back for you.]:go[If your action changes fields that are on the resource's form, Halogen can put them back for you.]:php[If your action changes columns of the record, Halogen can put them back for you.] Call :rust[`undoable`]:go[`Undoable`]:php[`undoable`] in the definition:
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/undo-1]{meta='title="src/admin/actions/mark_as_shipped.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/results/undo/ship.go#actions/results/undo-1]{meta='title="admin/ship.go"'}
 
-The toast has an **Undo** button. For this action, the form needs both the status and the shipping time, or only one of them comes back.
+::include[../../php/examples/shop/docs/app/Undo/MarkSelectedAsShipped.php#actions/results/undo-1]{meta='title="app/Admin/MarkSelectedAsShipped.php"'}
+
+The toast has an **Undo** button. :rust[For this action, the form needs both the status and the shipping time, or only one of them comes back.]:go[For this action, the form needs both the status and the shipping time, or only one of them comes back.]:php[Here it brings back both the status and the shipping time.]
 
 Only the person who ran the action can undo it. The offer works once and lasts ten minutes, or until the toast closes. After that, the answer is `404`. Anyone else who tries gets a `404` too.
 
-Before it restores anything, Halogen checks that the user may update the record, that the values are still valid and that nobody changed the record since. In a selection, it restores the records it can and counts the others.
+Before it restores anything, Halogen checks that the user may update the record:rust[, that the values are still valid]:go[, that the values are still valid] and that nobody changed the record since. In a selection, it restores the records it can and counts the others.
 
-The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes. A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.
+The records are restored in one transaction. If something unexpected fails, none of them change, and the user may try again within the same ten minutes.:rust[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]:go[ A [resource without a database table](../resources/custom-data-sources.md) saves each record on its own, so some may already be restored.]
 
 Hidden values, such as a password, can't come back. Halogen never keeps their old value.
 
-:::warning
-If you turn off version checks with :rust[`without_version_check`]:go[`WithoutVersionCheck`]:php[`withoutVersionCheck`], undo may overwrite a change someone made after the action.
+:::rust
+If you turn off version checks with `without_version_check`, undo may overwrite a change someone made after the action.
 :::
 
-Undo works for actions on a record or a selection. It isn't offered in a relation manager whose resource is nested under a parent.
+:::go
+If you turn off version checks with `WithoutVersionCheck`, undo may overwrite a change someone made after the action.
+:::
+
+Undo works for actions on a record or a selection. It isn't offered :rust[in a relation manager whose resource is nested under a parent]:go[in a relation manager whose resource is nested under a parent]:php[for an action [on the queue](queued-actions.md)].
 
 ### Writing your own undo
 
-Halogen only restores the record's own form fields. It can't take back an email, a file, a password or a change to another record.
+Halogen only restores the record's own :rust[form fields]:go[form fields]:php[columns]. It can't take back an email, a file, a password or a change to another record.
 
 If cancelling an order also puts its items back in stock, write a second action that does the opposite. Pass it to :rust[`undo`]:go[`Undo`]:php[`undo`] on the result:
 
@@ -216,11 +222,15 @@ If cancelling an order also puts its items back in stock, write a second action 
 
 ::include[../../go/examples/shop/docs/actions/results/undo/cancel.go#actions/results/undo-2]{meta='title="admin/cancel.go"'}
 
+::include[../../php/examples/shop/docs/app/Undo/CancelOrder.php#actions/results/undo-2]{meta='title="app/Admin/CancelOrder.php"'}
+
+::include[../../php/examples/shop/docs/app/Undo/ReopenOrder.php#actions/results/undo-2]{meta='title="app/Admin/ReopenOrder.php"'}
+
 Add both actions to the resource, or to the relation manager whose rows offer the first. The second one must run on one record, without fields or a download. Halogen checks its policy before showing the button and again when someone presses it.
 
-Reopening takes the items out of stock again. If someone bought them in the meantime, the action stops with "There isn't enough stock to reopen this order.". Turn on :rust[`database_transactions`]:go[`DatabaseTransactions`]:php[`databaseTransactions`] so that the stock and the status change together.
+Reopening takes the items out of stock again. If someone bought them in the meantime, the action stops with "There isn't enough stock to reopen this order.". :rust[Turn on `database_transactions` so that the stock and the status change together.]:go[Turn on `DatabaseTransactions` so that the stock and the status change together.]:php[Each action runs in a transaction, so the stock and the status change together.]
 
-If the action is also :rust[`undoable`]:go[`Undoable`]:php[`undoable`], the toast offers your own action. The automatic undo would only put the fields back and leave the stock as it is.
+If the action is also :rust[`undoable`]:go[`Undoable`]:php[`undoable`], the toast offers your own action. The automatic undo would only put the :rust[fields]:go[fields]:php[columns] back and leave the stock as it is.
 
 ### Restoring a deleted record
 
@@ -246,5 +256,5 @@ List :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] a
 | Instant change | `optimistic`, `optimistic_with` | `Optimistic`, `OptimisticFunc` | `optimistic`, `optimisticUsing` | Change the row before the server answers. |
 | Columns to change | `RowPatch::new`, `set` | `action.NewRowPatch`, `Set` | `RowPatch::make`, `set` | List the values the row shows. |
 | Version check | `requires_version` | `RequiresVersion` | `requiresVersion` | Stop if the record changed since the user saw it. |
-| Automatic undo | `undoable` | `Undoable` | | Offer to restore the form's fields. |
-| Your own undo | `undo` | `Undo` | | Offer an action that does the opposite. |
+| Automatic undo | `undoable` | `Undoable` | `undoable` | Offer to restore the form's fields. |
+| Your own undo | `undo` | `Undo` | `undo` | Offer an action that does the opposite. |
