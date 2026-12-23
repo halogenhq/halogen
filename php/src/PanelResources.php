@@ -193,6 +193,12 @@ final class PanelResources
         return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->lens() === null);
     }
 
+    /** @return array<class-string, \Halogen\Resource<Model>> The pages, the lenses and what holds the panel's own actions too. */
+    public function everything(): array
+    {
+        return $this->resources;
+    }
+
     /** @param class-string $class The resource's. */
     public static function lensName(string $class, string $lens): string
     {

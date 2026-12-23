@@ -213,7 +213,7 @@ it('loads the options of a filter for its user after the records', function () {
     repair(['title' => 'Lamp', 'notes' => 'L-1']);
     $props = bench();
 
-    expect(data_get($props, 'resource.table.filters.0'))->toMatchArray(['name' => 'notes'])->not->toHaveKey('options')
+    expect(data_get($props, 'resource.table.filters.0'))->toMatchArray(['name' => 'notes'])->and(data_get($props, 'resource.table.filters.0'))->not->toHaveKey('options')
         ->and(data_get($props, 'filters.0.options'))->toBe(['K-1' => "Ada Lovelace's kettles"])
         ->and(data_get(bench('filter[notes]=L-1'), 'records.data.*.title'))->toBe(['Lamp'])
         ->and(tableProblems(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->filters([SelectFilter::make($repair->notes)->options(['a' => 'A'])->optionsUsing(fn (): array => [])])))->toHaveCount(1);

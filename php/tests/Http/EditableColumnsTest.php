@@ -6,6 +6,7 @@ use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\TextEntry;
 use Halogen\Events\RecordUpdated;
+use Halogen\Panels;
 use Halogen\Table\Board;
 use Halogen\Table\Calendar;
 use Halogen\Table\CheckboxColumn;
@@ -106,6 +107,12 @@ it('writes nothing for a user whom the table is read-only for', function () {
     switchTo(user('writer', 'writer@example.com'));
     writeCell($repair, 'paid', false)->assertForbidden();
     expect($repair->refresh()->paid)->toBeTrue();
+
+    // A role that holds every check isn't kept from writing.
+    switchTo(user('editor', 'editor@example.com'));
+    app(Panels::class)->get('workshop')->extensions->authorizers = [fn (): bool => true];
+    writeCell($repair, 'paid', false)->assertRedirect();
+    expect($repair->refresh()->paid)->toBeFalse();
 });
 
 it('refuses a write over a version that another one replaced', function () {

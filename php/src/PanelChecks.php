@@ -8,6 +8,7 @@ use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
+use Halogen\Authorization\AbilityList;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
@@ -59,6 +60,7 @@ final readonly class PanelChecks
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
+            ...$this->container->make(AbilityList::class, ['panel' => $panel, 'resources' => $resources])->problems(),
             ...CollaborationProblems::of($panel, $resources),
             ...$modules->problems(),
             ...$panel->look->fileProblems(),

@@ -20,6 +20,7 @@ use Halogen\Ai\ProgramSettings;
 use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
+use Halogen\Authorization\PolicyAbility;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
@@ -439,6 +440,22 @@ final class Panel
     {
         $this->plugins->hostSets(__FUNCTION__);
         $this->access = $ability;
+
+        return $this;
+    }
+
+    /**
+     * Runs before each check of a policy or of the gate, for a user logged in: true allows, false refuses, and null leaves it to
+     * the policy. The first that answers wins, and none receives the record.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser, PolicyAbility): ?bool  $authorize
+     */
+    public function authorizeUsing(Closure $authorize): self
+    {
+        /** @var Closure(Authenticatable, PolicyAbility): ?bool $authorize */
+        $this->extensions->authorizers[] = $authorize;
 
         return $this;
     }

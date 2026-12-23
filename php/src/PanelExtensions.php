@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Authorization\PolicyAbility;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Routing\Router;
 
 /**
@@ -25,6 +27,9 @@ final class PanelExtensions
 
     /** @var list<Closure(Router): mixed> */
     public array $authenticatedRoutes = [];
+
+    /** @var list<Closure(Authenticatable, PolicyAbility): ?bool> */
+    public array $authorizers = [];
 
     /** @var list<Closure(PanelInfo): void> */
     public array $boot = [];
