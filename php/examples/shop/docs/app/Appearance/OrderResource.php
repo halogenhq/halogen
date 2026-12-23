@@ -25,10 +25,12 @@ final class OrderResource extends Resource
         return $order->number;
     }
 
+    // #region resources/pages/5
     public function maxContentWidth(): Width
     {
         return Width::Full;
     }
+    // #endregion resources/pages/5
 
     public function form(Columns $order): Form
     {

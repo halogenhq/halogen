@@ -37,7 +37,7 @@ This page covers four kinds of filters. There is also a [query builder](query-bu
 :::
 
 :::php
-This page covers four kinds of filters.
+This page covers four kinds of filters. There is also a filter for [deleted records](../resources/deleting-records.md).
 :::
 
 ## Select filter [#select-filter]
