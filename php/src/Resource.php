@@ -34,6 +34,7 @@ use Halogen\Support\Name;
 use Halogen\Table\Computed;
 use Halogen\Table\Lens;
 use Halogen\Table\Table;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\TenantOwnership;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
@@ -752,7 +753,10 @@ abstract class Resource
         $resources = app(PanelResources::class);
         $resource = $resources->get(static::class);
 
-        return $resources->url($resource, 'record-action', $record, ['action' => app(ResourceActions::class)->runnable($resource, $action)]);
+        $tenant = app(CurrentTenant::class)->get();
+        $tenancy = app(PanelDefinition::class)->tenancy;
+
+        return $resources->url($resource, 'record-action', $record, ['action' => app(ResourceActions::class)->runnable($resource, $action), ...$tenancy->named($tenant === null ? null : $tenancy->keyOf($tenant))]);
     }
 
     /**
