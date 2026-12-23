@@ -8,10 +8,10 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
-| `src/Form`, `src/Table` | The builders of fields, columns and filters, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Form`, `src/Table` | The builders of fields, columns and filters, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Console`, `stubs` | `halogen:install`, `make:halogen-resource` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
 | `src/Icons`, `src/Widgets` | An icon picker's search and drawings, an icon set's rules and a stat's ranges |
-| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options and writes, the pages' shared props, the bundle and the root view |
+| `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields and writes, the pages' shared props, the bundle and the root view |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
 | `src/Events` | What a listener may log: a record's write and a refusal. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `HalogenPage`, `InteractsWithPanels` and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
@@ -54,7 +54,10 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
-- **Clean a value in `Field::clean()`,** which runs before conditions, rules and `unique`. `hydrate()` and `dehydrate()` convert between the model's value and the wire's.
+- **Clean a value in `Field::clean()`,** which runs before conditions, rules and `unique`. `hydrate()` and `dehydrate()` convert between the model's value and the wire's. The host's closures of `HasState` run around them, and read and return JSON's values.
+- **Validate and authorize a write in `RecordSave`, or in `OptionSave` for an option form,** which the container resolves before the controller. A Precognition request ends there, so whatever writes or counts stays out of it.
+- **Read a submitted form through `SubmittedForm`** in a rule that compares fields. A message may show another field's value only where the user sees that field.
+- **Read a form's texts as they were typed.** `TakesText` trims them, and Laravel's `TrimStrings` skips the routes that take a form, which `HalogenServiceProvider` names. Otherwise `withoutTrim()` would do nothing.
 - **Write a wire type by hand** as a `final readonly class` that extends `WireObject`, with the definition's name and the wire's property names. `tests/Contract` compares each with its definition.
   - A property that may be absent takes `Absent`. An object whose keys are data is a `Map`.
   - `TAGS` holds the constants that every value writes, such as `component`. `SPREADS` names the properties whose own properties the wire holds in their place, such as a field's `fieldBase`.

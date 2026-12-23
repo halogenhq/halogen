@@ -14,15 +14,21 @@ use Halogen\Schema\CustomColor;
 use Halogen\Schema\SplitKey;
 use Halogen\Schema\TagsInput as Schema;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Contracts\Validation\Rule;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use Stringable;
 
 final class TagsInput extends Field
 {
     use TakesNull, TakesSeveral;
 
     private ?string $separator = null;
+
+    /** @var list<string|Closure|Rule|ValidationRule|Stringable> */
+    private array $tagRules = [];
 
     /** @var list<string> */
     private array $suggestions = [];
@@ -72,6 +78,14 @@ final class TagsInput extends Field
     public function suggestions(string ...$suggestions): self
     {
         $this->suggestions = [...$this->suggestions, ...array_values($suggestions)];
+
+        return $this;
+    }
+
+    /** Runs rules of Laravel's or of your own on each tag, as `tagRules('alpha_dash', 'max:30')` does. */
+    public function tagRules(string|Closure|Rule|ValidationRule|Stringable ...$rules): self
+    {
+        $this->tagRules = [...$this->tagRules, ...array_values($rules)];
 
         return $this;
     }
@@ -150,6 +164,12 @@ final class TagsInput extends Field
                 $fail('validation.string')->translate();
             }
         }];
+    }
+
+    public function itemRules(mixed $value): array
+    {
+        // A longer list fails before any rule reads a tag of it.
+        return is_array($value) && count($value) <= $this->maxItemsForProcessing ? $this->tagRules : [];
     }
 
     public function defaults(): array

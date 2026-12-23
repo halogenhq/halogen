@@ -16,5 +16,6 @@ interface FormComponent
     /** @return non-empty-list<Field> */
     public function fields(): array;
 
-    public function toSchema(): BuiltinComponent;
+    /** @param non-empty-list<Field> $fields Its fields as the user sees them. */
+    public function toSchema(array $fields): BuiltinComponent;
 }

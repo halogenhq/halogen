@@ -339,4 +339,9 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Options from other fields | `options_with(parents, closure)` | `optionsUsing(fn (string $country) => [...], $venue->country)`, whose fields come last, since PHP takes a variable number of arguments there |
 | Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Server closures | `label_with` | `labelUsing`, Laravel PHP's suffix |
+| State that a save changes | `dehydrate_state_with`, `mutate_dehydrated_state_with` | `dehydrateStateUsing()`, before validation, and `mutateDehydratedStateUsing()`, after it |
+| A form's input without a column | `TextInput::new(StaffInput::password_confirmation)`, a struct of inputs | `TextInput::make($user->input('password_confirmation'))`. `mutateBeforeCreate()` and `mutateBeforeSave()` read it among the values, and nothing stores it |
+| A live field | A field with `after_state_updated` | The same: `afterStateUpdated()` makes it live, and `liveOnBlur()` or `liveDebounced()` says when it sends |
+| Another model's column | `exists_in(Member::handle)` | `existsIn((new Columns(Member::class))->handle)` |
+| Rules of a value | `Rule::alpha_dash()` | Laravel's own, such as `'alpha_dash'`, `Rule::in([])` or a rule object, in `rule()` and `tagRules()` |
 | Enums | `Operation::Edit` | `Operation::Edit`, a backed enum in `Halogen\Schema` |

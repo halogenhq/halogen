@@ -47,9 +47,15 @@ final class Catalog
     /** @param array<string, string|int> $replace */
     public function message(string $key, array $replace = []): string
     {
+        return self::fill($this->messages[$key] ?? $key, $replace);
+    }
+
+    /** @param array<string, string|int> $replace */
+    public static function fill(string $message, array $replace): string
+    {
         $names = array_map(fn (string $name): string => ":{$name}", array_keys($replace));
 
-        return strtr($this->messages[$key] ?? $key, array_combine($names, array_map(strval(...), $replace)));
+        return strtr($message, array_combine($names, array_map(strval(...), $replace)));
     }
 
     public function choice(string $key, int $count): string

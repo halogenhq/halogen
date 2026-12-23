@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
+/** @property Collection<int, Audience> $audiences */
 #[Hidden(['stream_key'])]
 final class Meetup extends Model
 {

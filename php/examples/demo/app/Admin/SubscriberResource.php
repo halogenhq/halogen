@@ -9,8 +9,10 @@ use App\Models\Subscriber;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\CheckboxList;
 use Halogen\Form\Form;
 use Halogen\Form\Hidden;
+use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
@@ -19,6 +21,7 @@ use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Illuminate\Support\Str;
 
 /** @extends \Halogen\Resource<Subscriber> */
 final class SubscriberResource extends Resource
@@ -45,9 +48,18 @@ final class SubscriberResource extends Resource
                 ->unique()
                 ->placeholder('reader@example.com')
                 ->suffixIcon(Icon::Mail)
+                // A reader can't subscribe twice in two cases.
+                ->dehydrateStateUsing(fn (string $email): string => Str::lower($email))
                 ->columnSpanFull(),
             TextInput::make($subscriber->first_name)->required()->maxLength(100),
             TextInput::make($subscriber->last_name)->nullable()->maxLength(100),
+            Select::enum($subscriber->status)->required()->default(SubscriberStatus::Pending),
+            Select::language($subscriber->locale)->label(__('Language'))->only('en', 'vi')->default('en'),
+            CheckboxList::make($subscriber->interests)
+                ->label(__('Editions'))
+                ->options(array_map(__(...), Subscriber::EDITIONS))
+                ->columns(2)
+                ->columnSpanFull(),
             Hidden::make($subscriber->source)->default('panel'),
         ]);
     }

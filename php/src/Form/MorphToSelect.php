@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
-use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Relation;
 use Halogen\Schema\Absent;
@@ -19,7 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /** Chooses the record of a polymorphic relation: its type, then one of that type's records. */
-final class MorphToSelect implements FormComponent, OpensRecords
+final class MorphToSelect implements FormComponent
 {
     private string $label;
 
@@ -51,6 +50,8 @@ final class MorphToSelect implements FormComponent, OpensRecords
             $select->type->options([$type->name() => $type->resolvedLabel()]);
             $select->key->types[$type->name()] = $type->offered();
         }
+        // The record takes two thirds of the row.
+        $select->key->columnSpan(2);
         $select->key->typeName = $typeColumn;
         $select->key->typeAttribute = $select->type->attribute();
 
@@ -76,7 +77,7 @@ final class MorphToSelect implements FormComponent, OpensRecords
     public function nullable(): self
     {
         $this->type->nullable();
-        $this->type->requiredWith($this->key);
+        $this->type->pairWith($this->key);
         $this->key->isNullable = true;
 
         return $this;
@@ -137,6 +138,16 @@ final class MorphToSelect implements FormComponent, OpensRecords
         return $this->both(fn (Field $field) => $field->visibleFor($ability));
     }
 
+    public function visibleOn(Operation ...$operations): self
+    {
+        return $this->both(fn (Field $field) => $field->visibleOn(...$operations));
+    }
+
+    public function editableFor(string $ability): self
+    {
+        return $this->both(fn (Field $field) => $field->editableFor($ability));
+    }
+
     public function columnSpan(int $columns): self
     {
         $this->columnSpan = Responsive::counts($columns);
@@ -167,12 +178,6 @@ final class MorphToSelect implements FormComponent, OpensRecords
         return $this;
     }
 
-    /** @internal */
-    public function grant(Closure $grant): void
-    {
-        $this->key->grant($grant);
-    }
-
     /**
      * @internal
      *
@@ -183,20 +188,22 @@ final class MorphToSelect implements FormComponent, OpensRecords
         return [$this->type, $this->key];
     }
 
-    /** @internal */
-    public function toSchema(): FusedGroup
+    /**
+     * @internal
+     *
+     * @param  non-empty-list<Field>  $fields
+     */
+    public function toSchema(array $fields): FusedGroup
     {
-        $this->key->columnSpan(2);
         $key = $this->key->base();
 
         return new FusedGroup(
-            children: [$this->type->toSchema(), $this->key->toSchema()],
+            children: array_map(fn (Field $field) => $field->toSchema(), $fields),
             label: $this->label,
             visibility: new Visibility($key->hiddenOn, $key->hiddenWhen, $key->visibleWhen),
             columnOrder: $this->columnOrder ?? Absent::Property,
             columnSpan: $this->columnSpan ?? Absent::Property,
             columnStart: $this->columnStart ?? Absent::Property,
-            // The record takes two thirds of the row.
             columns: Responsive::columns(3),
         );
     }

@@ -121,6 +121,45 @@ final class DateTimePicker extends Field
         return $this;
     }
 
+    /** Takes a value after today or after this moment, as the form validates. */
+    public function afterDate(RelativeDate $date): self
+    {
+        return $this->relativeTo($date, RuleKind::After);
+    }
+
+    public function beforeDate(RelativeDate $date): self
+    {
+        return $this->relativeTo($date, RuleKind::Before);
+    }
+
+    /**
+     * Takes a value after another field's, which leaves it free while it has none.
+     *
+     * @param  Column<Model, DateTimeInterface>  $column
+     */
+    public function after(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::After, fn (int $order): bool => $order > 0);
+    }
+
+    /** @param Column<Model, DateTimeInterface> $column */
+    public function afterOrEqual(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::AfterOrEqual, fn (int $order): bool => $order >= 0);
+    }
+
+    /** @param Column<Model, DateTimeInterface> $column */
+    public function before(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::Before, fn (int $order): bool => $order < 0);
+    }
+
+    /** @param Column<Model, DateTimeInterface> $column */
+    public function beforeOrEqual(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::BeforeOrEqual, fn (int $order): bool => $order <= 0);
+    }
+
     public function prefixIcon(Icon|CustomIcon $icon): self
     {
         $this->prefixIcon = $icon;
@@ -184,17 +223,19 @@ final class DateTimePicker extends Field
         ];
     }
 
-    public function rulesBeside(array $sent, array $stored): array
+    public function rulesBeside(SubmittedForm $form): array
     {
+        $rules = parent::rulesBeside($form);
         $other = $this->start ?? $this->end;
         if ($other === null) {
-            return [];
+            return $rules;
         }
-        $value = ($sent + $stored)[$other->name()] ?? null;
+        $value = $form->values->get($other->name());
         // The end words a range that runs backwards, unless this write leaves it as it is.
-        $compares = $this->start !== null || ! array_key_exists($other->name(), $sent);
+        $compares = $this->start !== null || ! $form->isSent($other->name());
 
         return [
+            ...$rules,
             ...(blank($value) ? [] : [new RequiredWith($other->attribute())]),
             ...(is_string($value) && $value !== '' && $compares ? [$this->startsBefore($other, $value)] : []),
         ];
@@ -272,6 +313,45 @@ final class DateTimePicker extends Field
         $moment = Date::parse($value, 'UTC');
 
         return $this->picksTime() && $this->hasTimezone ? $moment->setTimezone($this->timezone ?? config()->string('app.timezone')) : $moment;
+    }
+
+    /**
+     * @param  Column<Model, DateTimeInterface>  $column
+     * @param  Closure(int): bool  $holds
+     */
+    private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self
+    {
+        return $this->beside($column, $kind, fn (mixed $own, mixed $other): bool => is_string($own) && is_string($other)
+            && strtotime($own) !== false && strtotime($other) !== false
+            && ! $holds(Date::parse($own, 'UTC') <=> Date::parse($other, 'UTC')));
+    }
+
+    /** @param RuleKind::After|RuleKind::Before $kind */
+    private function relativeTo(RelativeDate $date, RuleKind $kind): self
+    {
+        $this->addRule(function (string $attribute, mixed $value, Closure $fail) use ($date, $kind): void {
+            assert(is_string($value));
+            $order = $this->order($value, $date);
+            if ($kind === RuleKind::After ? $order <= 0 : $order >= 0) {
+                $fail($this->refusal($kind, ['date' => Catalog::current()->message("validation.relative.{$date->value}")]));
+            }
+        });
+
+        return $this;
+    }
+
+    private function order(string $value, RelativeDate $date): int
+    {
+        $now = Date::now($this->timezone ?? config()->string('app.timezone'));
+        $isDay = ! $this->picksTime();
+        if ($isDay || $date === RelativeDate::Today) {
+            $order = $this->shown($value)->format('Y-m-d') <=> $now->format('Y-m-d');
+
+            return $order === 0 && $date === RelativeDate::Now ? -1 : $order;
+        }
+
+        // A wall time compares by its digits.
+        return $this->hasTimezone ? Date::parse($value, 'UTC') <=> $now : Date::parse($value, 'UTC')->format(self::WALL) <=> $now->format(self::WALL);
     }
 
     /** @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void */

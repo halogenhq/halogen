@@ -258,12 +258,15 @@ final class Declarations
             }
         }
         $before = count($this->problems);
-        $this->column($at, $holder, $name, $item->accepts());
+        if (! $item instanceof Field || ! $item->isInput()) {
+            $this->column($at, $holder, $name, $item->accepts());
+        }
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
         }
         if ($item instanceof Field && count($this->problems) === $before) {
-            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $item->problems()));
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", [...$item->misuses(), ...$item->problems()]));
+            $this->others($at, $resource, $item);
             $this->nullability($at, $model, $item);
             foreach ($item instanceof MorphKey ? $item->types : ($item instanceof ChoosesRecords ? array_filter([$item->relatedRecords()]) : []) as $offered) {
                 if ($item instanceof MorphKey && $this->resourceOf($offered->model) === null) {
@@ -281,12 +284,34 @@ final class Declarations
             return;
         }
 
-        if ($item->ability !== null) {
+        foreach (array_filter([$item->ability, $item instanceof Field ? $item->editableAbility : null]) as $ability) {
             $policy = $this->gate->getPolicyFor($model);
             if (! is_object($policy)) {
-                $this->problems[] = "{$at} asks for the ability [{$item->ability}], and ".$model::class.' has no policy.';
-            } elseif (! is_callable([$policy, $item->ability])) {
-                $this->problems[] = "{$at} asks for the ability [{$item->ability}], which ".$policy::class.' lacks.';
+                $this->problems[] = "{$at} asks for the ability [{$ability}], and ".$model::class.' has no policy.';
+            } elseif (! is_callable([$policy, $ability])) {
+                $this->problems[] = "{$at} asks for the ability [{$ability}], which ".$policy::class.' lacks.';
+            }
+        }
+    }
+
+    /**
+     * The columns that a field's rules read beside its own.
+     *
+     * @param  Resource<*>  $resource
+     */
+    private function others(string $at, Resource $resource, Field $field): void
+    {
+        $others = $field->reads === [] ? [] : array_filter($resource->resolveForm()->fields, $this->isNamed(...));
+        foreach ($field->reads as $column) {
+            if ($column->model() !== $resource->model() || ! array_any($others, fn (Field $other): bool => $other->name() === $column->name())) {
+                $this->problems[] = "{$at} has a rule that reads [{$column->name()}], and the form has no field of it.";
+            }
+        }
+        foreach ($field->lookups as $lookup) {
+            if ($lookup->column !== null) {
+                $this->column("{$at}: {$lookup->kind->value} [{$lookup->column->name()}]", $lookup->column->holder(), $lookup->column->name(), ValueKind::cases());
+            } elseif ($field->isInput()) {
+                $this->problems[] = "{$at} is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.";
             }
         }
     }

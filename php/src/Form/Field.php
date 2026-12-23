@@ -11,18 +11,20 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Schema\BuiltinComponent;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Derive;
 use Halogen\Schema\DeriveFrom;
 use Halogen\Schema\DeriveTemplate;
 use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
+use Halogen\Schema\FieldSlot;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Support\Name;
 use Halogen\Support\Responsive;
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -30,11 +32,13 @@ use function Illuminate\Support\enum_value;
 
 abstract class Field
 {
+    use HasRules, HasState;
+
     public private(set) ?string $ability = null;
 
-    public private(set) bool $isRequired = false;
+    public private(set) ?string $editableAbility = null;
 
-    public private(set) bool $isUnique = false;
+    public private(set) bool $isRequired = false;
 
     /** @var list<Operation> */
     private array $requiredOn = [];
@@ -44,6 +48,9 @@ abstract class Field
 
     /** @var list<Operation> */
     private array $hiddenOn = [];
+
+    /** @var list<Operation> */
+    private array $visibleOn = [];
 
     private bool $isDisabled = false;
 
@@ -70,6 +77,22 @@ abstract class Field
     private ?string $hint = null;
 
     private Icon|CustomIcon|null $hintIcon = null;
+
+    private ?string $hintIconTooltip = null;
+
+    private Color|CustomColor|null $hintColor = null;
+
+    /** @var list<Slot> */
+    private array $afterLabel = [];
+
+    /** @var list<Slot> */
+    private array $belowContent = [];
+
+    private bool $hasInlineLabel = false;
+
+    private bool $hasRequiredMark = true;
+
+    private ?bool $isLivelyValidated = null;
 
     private bool $hasAutofocus = false;
 
@@ -106,15 +129,13 @@ abstract class Field
     abstract public function rules(): array;
 
     /**
-     * The rules that read other fields.
+     * The rules of a choice whose options depend on the form's values.
      *
      * @internal
      *
-     * @param  array<string, mixed>  $sent
-     * @param  array<string, mixed>  $stored
-     * @return list<string|Closure|ValidationRule>
+     * @return list<Closure>
      */
-    public function rulesBeside(array $sent, array $stored): array
+    public function choiceRules(SubmittedForm $form): array
     {
         return [];
     }
@@ -142,6 +163,30 @@ abstract class Field
     public function hiddenLabel(): static
     {
         $this->hasHiddenLabel = true;
+
+        return $this;
+    }
+
+    /** Puts the label beside the input rather than above it. */
+    public function inlineLabel(): static
+    {
+        $this->hasInlineLabel = true;
+
+        return $this;
+    }
+
+    /** Adds a note after the label, such as who sees the value. */
+    public function afterLabel(Slot $slot): static
+    {
+        $this->afterLabel[] = $slot;
+
+        return $this;
+    }
+
+    /** Adds a note under the input, or the count of its characters. */
+    public function belowContent(Slot $slot): static
+    {
+        $this->belowContent[] = $slot;
 
         return $this;
     }
@@ -174,6 +219,22 @@ abstract class Field
         return $this;
     }
 
+    /** Turns the hint's icon into a button that shows this text. */
+    public function hintIconTooltip(string $tooltip): static
+    {
+        $this->hintIconTooltip = $tooltip;
+
+        return $this;
+    }
+
+    /** The color of the hint and of its icon. */
+    public function hintColor(Color|CustomColor $color): static
+    {
+        $this->hintColor = $color;
+
+        return $this;
+    }
+
     public function autofocus(): static
     {
         $this->hasAutofocus = true;
@@ -195,6 +256,7 @@ abstract class Field
         return $this;
     }
 
+    /** It takes the place of an earlier one, and of what `requiredIf()` and the like added. */
     public function requiredWhen(Expr $condition): static
     {
         $this->requiredWhen = $condition;
@@ -202,10 +264,25 @@ abstract class Field
         return $this;
     }
 
-    /** Refuses a value that another record has. */
-    public function unique(): static
+    /** Leaves out the mark beside a required field's label. */
+    public function withoutRequiredMark(): static
     {
-        $this->isUnique = true;
+        $this->hasRequiredMark = false;
+
+        return $this;
+    }
+
+    /** Checks the value on the server once the user leaves the field, rather than when they save. */
+    public function liveValidation(): static
+    {
+        $this->isLivelyValidated = true;
+
+        return $this;
+    }
+
+    public function withoutLiveValidation(): static
+    {
+        $this->isLivelyValidated = false;
 
         return $this;
     }
@@ -247,6 +324,14 @@ abstract class Field
         return $this;
     }
 
+    /** Shows the field on these pages alone. */
+    public function visibleOn(Operation ...$operations): static
+    {
+        $this->visibleOn = self::add($this->visibleOn, $operations);
+
+        return $this;
+    }
+
     public function hiddenWhen(Expr $condition): static
     {
         $this->hiddenWhen = $condition;
@@ -272,6 +357,14 @@ abstract class Field
     public function visibleFor(string $ability): static
     {
         $this->ability = $ability;
+
+        return $this;
+    }
+
+    /** Lets only the users whom the policy's ability allows change the field. The others see it disabled. */
+    public function editableFor(string $ability): static
+    {
+        $this->editableAbility = $ability;
 
         return $this;
     }
@@ -432,7 +525,13 @@ abstract class Field
     /** @internal */
     public function writesOn(Operation $operation): bool
     {
-        return ! $this->isDisabled && ! $this->isReadOnly && ! in_array($operation, [...$this->hiddenOn, ...$this->disabledOn], true);
+        return ! $this->isDisabled && ! $this->isReadOnly && $this->showsOn($operation) && ! in_array($operation, $this->disabledOn, true);
+    }
+
+    /** @internal */
+    public function showsOn(Operation $operation): bool
+    {
+        return ! in_array($operation, $this->hiddenOperations(), true);
     }
 
     /** @internal */
@@ -449,10 +548,26 @@ abstract class Field
     public function mayWriteNull(): bool
     {
         // A blank password on an edit keeps the record's.
-        $operations = $this->isWriteOnly() ? [Operation::Create] : [Operation::Create, Operation::Edit];
+        $operations = $this->isInput() ? [] : ($this->isWriteOnly() ? [Operation::Create] : [Operation::Create, Operation::Edit]);
 
         return ($this->blank() === null || $this->isWriteOnly()) && ! $this->hasDefault() && $this->requiredWhen === null
             && array_any($operations, fn (Operation $operation): bool => $this->writesOn($operation) && ! $this->requiresOn($operation));
+    }
+
+    /**
+     * What the field's own setters ask for that they can't have, for the boot check.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function misuses(): array
+    {
+        return array_keys(array_filter([
+            'counts its characters after its label: do it under the input, with `belowContent()`.' => array_any($this->afterLabel, fn (Slot $slot): bool => $slot->countsCharacters()),
+            'waits to send its state, and has no `afterStateUpdated()` that reads it.' => $this->live !== null && $this->afterStateUpdated === null,
+            'gives its hint\'s icon a tooltip without a `hintIcon()`.' => $this->hintIconTooltip !== null && $this->hintIcon === null,
+        ]));
     }
 
     /**
@@ -472,13 +587,16 @@ abstract class Field
     {
         $isRequired = $this->requiresOn(Operation::Create) && $this->requiresOn(Operation::Edit);
         $default = $this->defaults();
+        $hiddenOn = $this->hiddenOperations();
         $flag = fn (bool $isSet): bool|Absent => $isSet ? true : Absent::Property;
 
         return new FieldBase(
             label: $this->resolvedLabel(),
             name: $this->name(),
             required: $isRequired,
+            afterLabel: self::slots($this->afterLabel),
             autofocus: $flag($this->hasAutofocus),
+            belowContent: self::slots($this->belowContent),
             columnOrder: $this->columnOrder ?? Absent::Property,
             columnSpan: $this->columnSpan ?? Absent::Property,
             columnStart: $this->columnStart ?? Absent::Property,
@@ -490,16 +608,22 @@ abstract class Field
             disabledWhen: $this->disabledWhen ?? Absent::Property,
             helperText: $this->helperText ?? Absent::Property,
             hiddenLabel: $flag($this->hasHiddenLabel),
-            hiddenOn: $this->hiddenOn === [] ? Absent::Property : $this->hiddenOn,
+            hiddenOn: $hiddenOn === [] ? Absent::Property : $hiddenOn,
             hiddenWhen: $this->hiddenWhen ?? Absent::Property,
             hint: $this->hint ?? Absent::Property,
+            hintColor: $this->hintColor ?? Absent::Property,
             hintIcon: $this->hintIcon ?? Absent::Property,
+            hintIconTooltip: $this->hintIconTooltip ?? Absent::Property,
+            inlineLabel: $flag($this->hasInlineLabel),
+            live: $this->liveField(),
+            liveValidation: $this->isLivelyValidated ?? Absent::Property,
             placeholder: $this->placeholder ?? Absent::Property,
             readOnly: $flag($this->isReadOnly),
             requiredOn: $isRequired || $this->requiredOn === [] ? Absent::Property : $this->requiredOn,
             requiredWhen: $this->requiredWhen ?? Absent::Property,
             visibleTo: $flag($this->ability !== null),
             visibleWhen: $this->visibleWhen ?? Absent::Property,
+            withoutRequiredMark: $flag(! $this->hasRequiredMark),
         );
     }
 
@@ -510,10 +634,19 @@ abstract class Field
      */
     public function attribute(): string
     {
+        if ($this->validationAttribute !== null) {
+            return $this->validationAttribute;
+        }
         $label = $this->resolvedLabel();
 
         // `ID` stays as it is.
         return Str::isMatch('/^.\p{Lu}/u', $label) ? $label : Str::lcfirst($label);
+    }
+
+    /** @internal Whether the form takes the value and no record holds it. */
+    public function isInput(): bool
+    {
+        return $this->column instanceof Column && $this->column->isInput;
     }
 
     protected function setDefault(mixed $value): static
@@ -550,6 +683,23 @@ abstract class Field
         $cast = $this->cast();
 
         return $cast === null ? null : ValueKind::ofCast($cast);
+    }
+
+    /**
+     * @param  list<Slot>  $slots
+     * @return list<FieldSlot>|Absent
+     */
+    private static function slots(array $slots): array|Absent
+    {
+        return $slots === [] ? Absent::Property : array_map(fn (Slot $slot): FieldSlot => $slot->toSchema(), $slots);
+    }
+
+    /** @return list<Operation> */
+    private function hiddenOperations(): array
+    {
+        $others = $this->visibleOn === [] ? [] : array_filter(Operation::cases(), fn (Operation $operation): bool => ! in_array($operation, $this->visibleOn, true));
+
+        return self::add($this->hiddenOn, $others);
     }
 
     /**

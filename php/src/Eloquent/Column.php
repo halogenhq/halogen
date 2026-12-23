@@ -12,10 +12,14 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class Column
 {
-    /** @param class-string<TModel> $model */
+    /**
+     * @param  class-string<TModel>  $model
+     * @param  bool  $isInput  Whether the form takes the value and no record holds it.
+     */
     public function __construct(
         private string $model,
         private string $name,
+        public bool $isInput = false,
     ) {}
 
     /** @return class-string<TModel> */

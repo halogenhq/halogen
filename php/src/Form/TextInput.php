@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Form;
 
+use Closure;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
@@ -19,6 +20,7 @@ use Halogen\Schema\TextInput as Schema;
 use Halogen\Schema\TextInputType;
 use Halogen\Support\Codes;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 final class TextInput extends Field
@@ -34,6 +36,8 @@ final class TextInput extends Field
 
     private bool $isPassword = false;
 
+    public private(set) bool $isCurrentPassword = false;
+
     private bool $isRevealable = false;
 
     private int|float|null $minValue = null;
@@ -41,6 +45,12 @@ final class TextInput extends Field
     private int|float|null $maxValue = null;
 
     private int|float|null $step = null;
+
+    private int|float|null $multipleOf = null;
+
+    // The setters that compare it with another field's number.
+    /** @var array<string, Column<Model, mixed>> */
+    private array $compared = [];
 
     private ?string $prefix = null;
 
@@ -180,6 +190,30 @@ final class TextInput extends Field
         return $this;
     }
 
+    /**
+     * Takes the password of the user who saves the form, five tries a minute, and never writes it. Require it too, since
+     * a blank one isn't checked:
+     *
+     *     TextInput::make($user->input('current_password'))->password()->currentPassword()->required()
+     */
+    public function currentPassword(): self
+    {
+        $this->isCurrentPassword = true;
+        $this->autocomplete = Autocomplete::CurrentPassword;
+
+        return $this;
+    }
+
+    /** Takes the value that the form's `{name}_confirmation` field has, which an `input()` of the form is. */
+    public function confirmed(): self
+    {
+        return $this->beside(
+            new Column($this->column->model(), "{$this->name()}_confirmation", isInput: true),
+            RuleKind::Confirmed,
+            fn (mixed $own, mixed $other): bool => $own !== $other,
+        );
+    }
+
     public function revealable(): self
     {
         $this->isRevealable = true;
@@ -207,6 +241,42 @@ final class TextInput extends Field
         $this->step = $step;
 
         return $this;
+    }
+
+    /** Takes a multiple of the number, which the input's arrows step by unless `step()` says otherwise. */
+    public function multipleOf(int|float $number): self
+    {
+        $this->multipleOf = $number;
+
+        return $this;
+    }
+
+    /**
+     * Takes a number greater than another field's, which leaves it free while it has none.
+     *
+     * @param  Column<Model, int|float|string>  $column
+     */
+    public function gt(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::Gt, fn (int $order): bool => $order > 0);
+    }
+
+    /** @param Column<Model, int|float|string> $column */
+    public function gte(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::Gte, fn (int $order): bool => $order >= 0);
+    }
+
+    /** @param Column<Model, int|float|string> $column */
+    public function lt(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::Lt, fn (int $order): bool => $order < 0);
+    }
+
+    /** @param Column<Model, int|float|string> $column */
+    public function lte(Column $column): self
+    {
+        return $this->comparedWith($column, RuleKind::Lte, fn (int $order): bool => $order <= 0);
     }
 
     public function prefix(string $prefix): self
@@ -259,13 +329,14 @@ final class TextInput extends Field
             },
             maxLength: $this->maxLength ?? Absent::Property,
             maxValue: $this->maxValue ?? Absent::Property,
+            minLength: $this->minLength ?? Absent::Property,
             minValue: $this->minValue ?? Absent::Property,
             nullable: $this->isNullable ? true : Absent::Property,
-            pattern: $this->mask === null ? Absent::Property : '^'.$this->maskPattern('\u').'$',
+            pattern: $this->pattern(...($this->mask === null ? [] : ['^'.$this->maskPattern('\u').'$'])) ?? Absent::Property,
             prefix: $this->prefix ?? Absent::Property,
             prefixIcon: $this->prefixIcon ?? Absent::Property,
             revealable: $this->isRevealable ? true : Absent::Property,
-            step: $this->step ?? Absent::Property,
+            step: $this->step ?? $this->multipleOf ?? Absent::Property,
             suffix: $this->suffix ?? Absent::Property,
             suffixIcon: $this->suffixIcon ?? Absent::Property,
             type: match (true) {
@@ -293,9 +364,10 @@ final class TextInput extends Field
                 default => [],
             },
             ...($this->mask === null ? [] : ['regex:/^'.$this->maskPattern('\x').'$/uD']),
-            ...($this->maxLength === null ? [] : ["max:{$this->maxLength}"]),
+            ...$this->lengthRules($this->isNumber()),
             ...($this->minValue === null ? [] : ["min:{$this->minValue}"]),
             ...($this->maxValue === null ? [] : ["max:{$this->maxValue}"]),
+            ...($this->multipleOf === null ? [] : ["multiple_of:{$this->multipleOf}"]),
         ];
     }
 
@@ -309,20 +381,45 @@ final class TextInput extends Field
         return $this->isPassword;
     }
 
+    protected function isScalar(mixed $value): bool
+    {
+        return is_string($value) || $this->isNumber() && (is_int($value) || is_float($value));
+    }
+
     public function problems(): array
     {
-        $isBounded = $this->minValue !== null || $this->maxValue !== null || $this->step !== null;
+        $isBounded = $this->minValue !== null || $this->maxValue !== null || $this->step !== null || $this->multipleOf !== null;
+        $isNumber = $this->kind() === ValueKind::Number;
+        $hasLength = $this->minLength !== null || $this->maxLength !== null;
 
-        return array_keys(array_filter([
-            "is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`." => $isBounded && ! $this->isNumber(),
-            "is a number, which `maxLength()` can't bound: use `maxValue()`." => $this->maxLength !== null && $this->isNumber(),
+        return [...$this->patternProblems(), ...array_keys(array_filter([
+            "is text, which `minValue()`, `maxValue()`, `step()` and `multipleOf()` can't bound: use `maxLength()`, or make it `numeric()`." => $isBounded && ! $this->isNumber(),
+            "is a number, which `minLength()` and `maxLength()` can't bound: use `minValue()` and `maxValue()`." => $hasLength && $isNumber,
+            'is a number, which '.Arr::join($this->textRules, ', ', ' and ')." can't read." => $this->textRules !== [] && $isNumber,
+            'compares numbers with '.Arr::join(array_keys($this->compared), ', ', ' and ').', and isn\'t one: make it `numeric()`.' => $this->compared !== [] && ! $this->isNumber(),
+            'takes the current password without masking it: call `password()` too.' => $this->isCurrentPassword && ! $this->isPassword,
             'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
             'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
             "has the currency [{$this->currency}], which isn't an ISO 4217 code." => $this->currency !== null && ! Codes::isCurrency($this->currency),
             'reveals a password that it doesn\'t mask: call `password()` too.' => $this->isRevealable && ! $this->isPassword,
-            "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword
+            "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword && ! $this->isCurrentPassword && ! $this->isInput()
                 && ! Str::startsWith((string) $this->cast(), ['hashed', 'encrypted']),
-        ]));
+        ]))];
+    }
+
+    /**
+     * @param  Column<Model, int|float|string>  $column
+     * @param  Closure(int): bool  $holds
+     */
+    private function comparedWith(Column $column, RuleKind $kind, Closure $holds): self
+    {
+        $this->compared["{$kind->value}()"] = $column;
+
+        return $this->beside($column, $kind, function (mixed $own, mixed $other) use ($holds): bool {
+            $order = Condition::order($own, $other);
+
+            return $order !== null && ! $holds($order);
+        }, form: '.numeric');
     }
 
     /** @param '\u'|'\x' $escape How the browser's pattern and PHP's each write a character by its code point. */
