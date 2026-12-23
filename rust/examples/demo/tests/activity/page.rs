@@ -389,6 +389,8 @@ async fn a_page_shows_its_saves_to_who_may_open_it(app: Application) -> laravel:
 }
 
 async fn log_in(user: Option<&User>, times: usize) -> laravel::Result<()> {
+    // The entries' IDs hold the time to the millisecond, so a later login has a greater one.
+    std::thread::sleep(std::time::Duration::from_millis(2));
     for _ in 0..times {
         ActivityEntry::record(NewActivity {
             user: json!(user.map(|user| user.id)),
@@ -425,38 +427,64 @@ async fn a_titles_page_shows_the_logins_of_its_own_staff(app: Application) -> la
 
     let (author, editor) = (author.id.to_string(), editor.id.to_string());
     let everyone = vec![author.as_str(), editor.as_str()];
-    for (title, sizes, users) in [
-        (&forge, [25, 25, 6], everyone),
-        (&anvil, [25, 1, 0], vec![editor.as_str()]),
+    // A page asks for the titles of the people whose logins it reads.
+    for (title, sizes, checks, users) in [
+        (&forge, [25, 25, 6], [1, 2, 2], everyone),
+        (&anvil, [25, 1, 0], [2, 2, 2], vec![editor.as_str()]),
     ] {
+        let path = format!("/admin/{}/activity", title.slug);
         let mut seen = Vec::new();
-        for (number, size) in (1..).zip(sizes) {
+        for ((number, size), checks) in (1..).zip(sizes).zip(checks) {
             let asked = Queries::matching(|sql| names(sql, "publication_user"));
             let page = app
-                .get(format!("/admin/{}/activity?page={number}", title.slug))
+                .get(format!("{path}?page={number}"))
                 .acting_as_past_challenge(&admin)
                 .await
                 .assert_halogen();
-            assert_eq!(asked.count(), 2, "each of the two users is asked for once");
+            assert_eq!(asked.count(), checks, "page {number} of {}", title.name);
             let rows = page.prop("records.data").and_then(Value::as_array).expect("the rows");
             assert_eq!(rows.len(), size, "page {number} of {}", title.name);
             seen.extend(rows.iter().filter_map(|row| row["user_id"].as_str().map(str::to_owned)));
-            let filters = page
-                .prop("resource.table.filters")
-                .and_then(Value::as_array)
-                .expect("the filters");
-            let mut offered: Vec<&str> = filters
-                .iter()
-                .filter(|filter| filter["name"] == "user_id")
-                .flat_map(|filter| filter["options"].as_object().expect("the options").keys())
-                .map(String::as_str)
-                .collect();
-            offered.sort_unstable();
-            assert_eq!(offered, users, "the users that {} offers", title.name);
         }
         seen.sort_unstable();
         seen.dedup();
         assert_eq!(seen, users, "the logins that {} shows", title.name);
+
+        let offered = async |query: &str| {
+            let options = app
+                .get(format!("{path}/filters/user_id/options?{query}"))
+                .acting_as_past_challenge(&admin)
+                .await;
+            options.assert_ok();
+            let options = options.json();
+            let keys = options.as_array().expect("the options").iter();
+            let mut keys: Vec<String> = keys
+                .filter_map(|option| option["value"].as_str().map(str::to_owned))
+                .collect();
+            keys.sort_unstable();
+            keys
+        };
+        assert_eq!(offered("").await, users, "the users that {} offers", title.name);
+        assert_eq!(offered(&format!("values[]={author}&values[]={editor}")).await, users);
+        assert_eq!(offered("search=nobody-has-this-name").await, Vec::<String>::new());
+        let shown = async |query: String| {
+            let page = app
+                .get(format!("{path}?{query}"))
+                .acting_as_past_challenge(&admin)
+                .await
+                .assert_halogen();
+            page.prop("records.data")
+                .and_then(Value::as_array)
+                .expect("the rows")
+                .len()
+        };
+        let by_author = if users.contains(&author.as_str()) { 25 } else { 0 };
+        assert_eq!(shown(format!("filter[user_id][]={author}")).await, by_author);
+        assert_eq!(shown("filter[user_id][]=999999".to_owned()).await, 0);
+        assert_eq!(
+            shown(format!("filter[user_id][]=999999&filter[user_id][]={editor}")).await,
+            25
+        );
     }
     Ok(())
 }
