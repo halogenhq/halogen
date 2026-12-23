@@ -30,4 +30,9 @@ return new class extends Migration
             $table->softDeletes();
         });
     }
+
+    public function down(): void
+    {
+        array_map(Schema::dropIfExists(...), ['papers', 'binders']);
+    }
 };

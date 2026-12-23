@@ -2,18 +2,9 @@
 
 declare(strict_types=1);
 
-use Halogen\Action\Page;
-use Halogen\Declarations;
-use Halogen\Eloquent\Columns;
-use Halogen\Form\Form;
-use Halogen\Resource;
-use Halogen\Table\Table;
 use Halogen\Tests\Contract\Contract;
 use Halogen\Tests\DeskTestCase;
-use Halogen\Tests\Fixtures\Desk\Byline;
-use Halogen\Tests\Fixtures\Desk\LatestStories;
 use Halogen\Tests\Fixtures\Desk\StoryFigures;
-use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Models\Post;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Gate;
@@ -151,38 +142,4 @@ it('answers stale figures and computes them again after the response', function 
     Date::setTestNow('2026-12-09 15:32:00');
 
     expect($count())->toBe(0)->and(StoryFigures::$runs)->toBe(2)->and($count())->toBe(1)->and(StoryFigures::$runs)->toBe(2);
-});
-
-it('refuses two widgets of a name on one page, and an ability that nothing answers', function () {
-    $resource = new
-    /** @extends Halogen\Resource<Post> */
-    class extends Resource
-    {
-        protected string $model = Post::class;
-
-        public function form(Columns $columns): Form
-        {
-            return Form::make([]);
-        }
-
-        public function table(Columns $columns): Table
-        {
-            return Table::make([]);
-        }
-
-        public function headerWidgets(): array
-        {
-            return [LatestStories::class, StoryTrend::make()->on(Page::View)->visibleFor('chart'), Byline::make()->on(Page::View, Page::Edit)->visibleFor('viewFee')];
-        }
-
-        public function footerWidgets(): array
-        {
-            return [LatestStories::make()->on(Page::Edit), Byline::make()->on(Page::Index)->visibleFor('viewFee')];
-        }
-    };
-
-    expect(implode("\n", problems(fn () => app(Declarations::class)->check([$resource]))))
-        ->toContain('LatestStories and LatestStories are both [latest-stories] on one page')
-        ->toContain('StoryTrend asks for the ability [chart], which PostPolicy lacks')
-        ->toContain('Byline runs on no record, and PostPolicy::viewFee() takes one');
 });

@@ -91,10 +91,12 @@ final class UserNotifications
     public function page(Authenticatable $user, Request $request): OptionalScroll
     {
         $metadata = null;
-        $page = function () use ($user, $request, &$metadata): array {
+        $cursor = $this->cursor($request);
+        $page = function () use ($user, $cursor, &$metadata): array {
             $found = $this->of($user)->orderByDesc('created_at')->orderByDesc('id')
-                ->cursorPaginate(self::PER_PAGE, cursorName: self::CURSOR, cursor: $this->cursor($request));
-            $metadata = new ScrollMetadata(self::CURSOR, $found->previousCursor()?->encode(), $found->nextCursor()?->encode(), $this->cursor($request)?->encode() ?? 1);
+                // Null would read the request's own.
+                ->cursorPaginate(self::PER_PAGE, cursorName: self::CURSOR, cursor: $cursor ?? '');
+            $metadata = new ScrollMetadata(self::CURSOR, $found->previousCursor()?->encode(), $found->nextCursor()?->encode(), $cursor?->encode() ?? 1);
             $data = array_map(fn (DatabaseNotification $row): array => array_filter([
                 'id' => $row->getKey(),
                 'createdAt' => $this->moment($row, 'created_at'),
