@@ -9,6 +9,7 @@ use Halogen\Http\ActionStates;
 use Halogen\Http\Catalog;
 use Halogen\I18n\Words;
 use Halogen\PanelDefinition;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -54,6 +55,6 @@ final readonly class AccountDeletion
             throw str_starts_with((string) $refused->getCode(), '23') ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused) : $refused;
         }
         $id = $user->getAuthIdentifier();
-        event(new AccountDeleted($this->panel->id, is_int($id) || is_string($id) ? $id : null, request()->ip()));
+        Dispatch::event(new AccountDeleted($this->panel->id, is_int($id) || is_string($id) ? $id : null, request()->ip()));
     }
 }

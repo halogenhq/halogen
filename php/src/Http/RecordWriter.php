@@ -24,6 +24,7 @@ use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Support\Dispatch;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
@@ -90,7 +91,7 @@ final readonly class RecordWriter
             return [$record, [...$links, ...self::toldOf($resource, $lists)]];
         });
         if ($record->wasRecentlyCreated) {
-            event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
+            Dispatch::event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
         }
 
         return $record;
@@ -165,7 +166,7 @@ final readonly class RecordWriter
         });
         [$record, $changes] = $saved;
         if ($changes !== []) {
-            event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $record;
@@ -223,7 +224,7 @@ final readonly class RecordWriter
 
             return [$record, $changes];
         });
-        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
     }
@@ -260,7 +261,7 @@ final readonly class RecordWriter
             return [$record, $changes];
         });
         [$record, $changes] = $saved;
-        event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
+        Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
     }
@@ -314,7 +315,7 @@ final readonly class RecordWriter
             return [$record, $changes, $result];
         });
         if ($changes !== []) {
-            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
+            Dispatch::event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
         }
 
         return $result;
@@ -344,7 +345,7 @@ final readonly class RecordWriter
                 ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused)
                 : $refused;
         }
-        event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
+        Dispatch::event(new RecordDeleted($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id()));
     }
 
     /** @param \Halogen\Resource<Model> $resource */
