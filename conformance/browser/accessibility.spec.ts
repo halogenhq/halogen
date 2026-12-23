@@ -403,7 +403,13 @@ function faintIndicators(page: Page, focus = false) {
                 }
                 if (!ring || !ringed) return [`${name(element)} shows no focus`];
                 const back = behind(ringed);
-                const value = ratio(over(rgba(ring), back), back);
+                // A ring at half strength may surround a boundary that takes the ring's colour in full.
+                const style = getComputedStyle(ringed);
+                const border = rgba(style.borderTopColor);
+                const takesRing =
+                    Number.parseFloat(style.borderTopWidth) > 0 &&
+                    String(border) === String(rgba(style.getPropertyValue('--ring')));
+                const value = ratio(over(takesRing ? border : rgba(ring), back), back);
                 return value >= 2.995 ? [] : [`${name(element)}'s focus ring ${value.toFixed(2)}:1`];
             }
 

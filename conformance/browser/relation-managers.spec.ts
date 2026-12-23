@@ -6,7 +6,7 @@
 // then not; attaches the "Rust" tag to it and detaches it; and deletes it.
 import type { Page } from '@playwright/test';
 
-import { expect, records, staff, test, toast } from './support';
+import { expect, records, runRowAction, staff, test, toast } from './support';
 
 test.use({ storageState: staff('admin') });
 
@@ -68,7 +68,7 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await expect(rows(page).first(), 'the created post shows in the table').toContainText(title);
 
     // Edit in a modal, which starts from the record's values.
-    await rows(page).first().getByRole('button', { name: 'Edit' }).click();
+    await runRowAction(rows(page).first(), 'Edit');
     const edit = page.getByRole('dialog');
     await expect(edit.getByLabel('Title'), "the edit modal holds the post's title").toHaveValue(title);
     await edit.getByLabel('Title').fill(renamed);
