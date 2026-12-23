@@ -1,11 +1,8 @@
 {
     "description": "The HTTP cases that The Forge in PHP doesn't pass yet, each with the task of roadmap/phases/p78-php.md that gives what it asks for. A case that passes fails the suite until it leaves this list.",
     "missing": [
-        { "case": "accounts/confirmation", "phase": "T78.35" },
-        { "case": "accounts/confirmation-throttle-by-user", "phase": "T78.35" },
         { "case": "accounts/impersonation", "phase": "T78.37" },
         { "case": "accounts/impersonation-throttle-by-network", "phase": "T78.37" },
-        { "case": "accounts/second-factor-confirmation", "phase": "T78.35" },
         { "case": "actions/every-match-of-a-hidden-filter", "phase": "T78.30" },
         { "case": "actions/modal-form-state", "phase": "T78.18" },
         { "case": "actions/replicate", "phase": "T78.18" },
@@ -52,11 +49,6 @@
         { "case": "assistant/rename-and-delete", "phase": "T78.51" },
         { "case": "assistant/run-and-stop", "phase": "T78.51" },
         { "case": "assistant/shows-the-quarter", "phase": "T78.51" },
-        { "case": "authentication/challenge", "phase": "T78.35" },
-        { "case": "authentication/emailed-code-throttle", "phase": "T78.35" },
-        { "case": "authentication/passkey-login", "phase": "T78.35" },
-        { "case": "authentication/passkeys", "phase": "T78.35" },
-        { "case": "authentication/recovery-code", "phase": "T78.35" },
         { "case": "discussions/collaborative-draft-sync", "phase": "T78.38" },
         { "case": "discussions/mention-of-a-non-reader", "phase": "T78.38" },
         { "case": "editable-columns/category", "phase": "T78.30" },

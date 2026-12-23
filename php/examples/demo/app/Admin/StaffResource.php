@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use App\Admin\Actions\ChangeRole;
+use App\Admin\Actions\ResetMultiFactorAuthentication;
 use App\Admin\RelationManagers\StaffBeats;
 use App\Admin\RelationManagers\StaffPosts;
 use App\Admin\RelationManagers\StaffReviews;
 use App\Enums\Role;
 use App\Models\User;
+use App\Notifications\Invitation;
 use DateTimeZone;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
@@ -17,6 +19,7 @@ use Halogen\Action\EditAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Entries\TextEntry;
 use Halogen\Files\FileVisibility;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\FileUpload;
@@ -29,6 +32,7 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
+use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
 use Halogen\Table\ImageColumn;
@@ -138,6 +142,13 @@ final class StaffResource extends Resource
                             ->label(__('Confirm password'))
                             ->password(),
                     ]),
+                    Section::make(__('Multi-factor authentication'))->description(__('Set up on their own profile.'))->icon(Icon::ShieldCheck)->schema([
+                        TextEntry::computed('multi_factor_authentication', fn (User $member): string => $member->hasSecondFactor() ? 'on' : 'off')
+                            ->label(__('Second factor'))
+                            ->badge()
+                            ->labels(['on' => __('Set up'), 'off' => __('Not set up')])
+                            ->colors(['on' => Color::Success, 'off' => Color::Warning]),
+                    ]),
                 ]),
                 Tab::make(__('Beats'))->key('beats')->icon(Icon::Folder)->badgeCount($user->categories)->schema([
                     CheckboxList::belongsToMany($user->categories->name)
@@ -173,7 +184,7 @@ final class StaffResource extends Resource
                 ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
-        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, DeleteAction::make()])]);
+        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, ResetMultiFactorAuthentication::class, DeleteAction::make()])]);
     }
 
     public function recordSubNavigation(): array
@@ -205,6 +216,8 @@ final class StaffResource extends Resource
     public function afterCreate(Model $user): void
     {
         $user->publications()->attach(app(CurrentTenant::class)->get());
+        // The colleague reads no language yet, so the mail is in the admin's.
+        $user->notify(new Invitation($user->role)->locale(app()->getLocale()));
     }
 
     public function beforeDelete(Model $user): void

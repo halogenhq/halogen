@@ -15,6 +15,12 @@ final class AdminPolicy
         return true;
     }
 
+    /** Admins and editors publish, change the settings and keep the staff, so a leaked password alone never gets in as one. */
+    public function requiresMultiFactorAuthentication(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     /** An admin closes a staff account, and a freelance writer deletes theirs in the portal. */
     public function deleteOwnAccount(User $user): Response
     {

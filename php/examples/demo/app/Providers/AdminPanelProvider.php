@@ -22,6 +22,9 @@ use App\Admin\VenueResource;
 use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
+use Halogen\Accounts\AppAuthentication;
+use Halogen\Accounts\EmailAuthentication;
+use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\AssetModule;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\MenuItem;
@@ -48,6 +51,12 @@ final class AdminPanelProvider extends PanelProvider
             ->emailVerification()
             ->profile(ProfilePage::class)
             ->accountDeletionFor('delete-own-account')
+            ->multiFactorAuthentication(MultiFactorAuthentication::make()
+                ->app(AppAuthentication::make()->recoverable())
+                ->email(EmailAuthentication::make())
+                ->passkeys()
+                ->requiredFor('requires-multi-factor-authentication'))
+            ->passkeyLogin()
             ->formDefaults(FormDefaults::make()->withoutSeconds())
             // The newsroom's zone. A colleague elsewhere reads their own.
             ->timezone('Asia/Ho_Chi_Minh')
