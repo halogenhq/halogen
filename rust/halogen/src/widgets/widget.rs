@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::db::Builder;
+use laravel::http::Request;
 use laravel::inertia::{self, LiveListener, Props};
 use laravel::model::Model;
 use laravel::time::ZonedDateTimeArithmetic;
@@ -419,8 +420,9 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
 
     /// Caches the widget's data through `cache::flexible`: for `fresh`, the cached data shows as it
     /// is, and until `stale` it still shows while it is computed again in the background. The cache
-    /// key holds the widget, the page's validated filters, its table query or record, the user,
-    /// whose query scope the data follows, and in a panel with tenants, the request's tenant.
+    /// key holds the widget, the page, its validated filters, its table query or record, the user,
+    /// whose query scope the data follows, the locale, the time zone, and in a panel with tenants, the
+    /// request's tenant.
     pub fn cache(
         mut self,
         fresh: impl Into<ZonedDateTimeArithmetic>,
@@ -790,7 +792,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         filters: Arc<F>,
         location: Location,
         resource: Option<PageResource<U>>,
-        query_string: String,
+        (path, query_string): (String, String),
     ) -> laravel::Result<Value> {
         let Some((fresh, stale)) = self.options.cache else {
             return resolve(
@@ -813,6 +815,9 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             crate::tenancy::ownership::cache_scope(),
             // The data holds the locale's words.
             crate::i18n::locale(),
+            crate::i18n::timezone_name(),
+            // The links of a table's pages lead back to the page, whose path tells a nested resource's parent too.
+            path,
         ))?;
         // The whole digest: two users' keys that met would show one the other's data.
         let key = cache_key("halogen:widget", &[&panel.name(), self.type_name, &shown]);
@@ -898,7 +903,14 @@ impl<U: PanelUser, F: Input + Sync> LoneWidget<U> for WidgetConfiguration<U, F> 
             }
             let filters = Arc::new(F::decode(filters)?);
             let data = self
-                .data(panel, user, filters, Location::Dashboard, None, query_string)
+                .data(
+                    panel,
+                    user,
+                    filters,
+                    Location::Dashboard,
+                    None,
+                    (String::new(), query_string),
+                )
                 .await?;
             Ok(Some(data))
         })
@@ -926,8 +938,9 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
     widgets: &[WidgetConfiguration<U, F>],
     filters: Arc<F>,
     (location, resource): (Location, Option<&PageResource<U>>),
-    query_string: &str,
+    request: &Request,
 ) -> laravel::Result<(Vec<schema::Widget>, Props)> {
+    let (path, query_string) = (request.uri().path(), request.uri().query().unwrap_or_default());
     let mut schemas = Vec::new();
     let mut props = Props::new();
     if widgets.is_empty() {
@@ -948,13 +961,10 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             !listeners.is_empty(),
         ));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(panel), user.clone());
-        let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
+        let (filters, location) = (Arc::clone(&filters), location.clone());
+        let url = (path.to_owned(), query_string.to_owned());
         let resource = resource.cloned();
-        let prop = inertia::lazy(async move || {
-            widget_
-                .data(panel, user, filters, location, resource, query_string)
-                .await
-        });
+        let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, resource, url).await);
         let prop = match (widget.options.eager, widget.loads_when_visible()) {
             (true, _) => prop,
             (false, true) => prop.optional(),
@@ -1001,7 +1011,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
     user: &U,
     resource: &PageResource<U>,
     location: Location,
-    query_string: &str,
+    request: &Request,
 ) -> laravel::Result<Props> {
     let filters = Arc::new(());
     let header = resource.schema().header_widgets();
@@ -1011,7 +1021,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
         header,
         Arc::clone(&filters),
         (location.clone(), Some(resource)),
-        query_string,
+        request,
     )
     .await?;
     let (footer, footer_data) = props(
@@ -1020,7 +1030,7 @@ pub(crate) async fn resource_props<U: PanelUser>(
         resource.schema().footer_widgets(),
         filters,
         (location, Some(resource)),
-        query_string,
+        request,
     )
     .await?;
     Ok(header_data
