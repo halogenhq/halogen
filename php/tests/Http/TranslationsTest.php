@@ -17,6 +17,7 @@ use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Testing\FakeTranslations;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Lexicon\Term;
@@ -358,4 +359,14 @@ it('logs a change under its language, and puts one language back', function () {
     getJson("{$url}?field=name.vi")->assertUnprocessable();
     postJson($url, ['fields' => ['summary.vi']])->assertRedirect();
     expect($term->refresh()->summary)->toEqual(['en' => 'A line', 'vi' => 'Dấu']);
+});
+
+it('keeps the translations in the column with a fake in the place of the driver', function () {
+    app()->instance(TermTranslations::class, FakeTranslations::make()->translates(Term::class, 'summary')->fallback('vi'));
+    lexicon();
+    $term = newTerm('Kerning', ['vi' => 'Khoảng cách chữ']);
+
+    expect(get('/lexicon/terms')->assertOk()->inertiaProps('records.data.0.summary'))->toBe('Khoảng cách chữ');
+    translate($term, ['en' => 'Letter spacing', 'vi' => ''])->assertRedirect();
+    expect($term->refresh()->summary)->toBe(['en' => 'Letter spacing']);
 });

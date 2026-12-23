@@ -2,7 +2,7 @@
 
 Shop is the store that Halogen's docs build. This directory is its PHP application, on [Laravel](https://laravel.com). Its team, catalog, customers and orders are those of [Rust Shop](../../../rust/examples/shop/README.md) and [Go Shop](../../../go/examples/shop/README.md), so you can try an example in any language with the same records.
 
-[P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves. Shop has the panel at `/admin` with the lists and forms of six resources.
+[P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves. Shop has the panel at `/admin` with the lists and forms of six resources, and Stock alerts, the plugin that the docs build.
 
 ## Run the store
 
@@ -35,7 +35,6 @@ A page of `docs/` shows a region of a PHP file, between `// #region <id>` and `/
 | `app`, `config` | Shop itself. A few pages show its own files |
 | `docs/actions`, `docs/customization`, `docs/forms`, `docs/infolists`, `docs/panels`, `docs/resources`, `docs/tables`, `docs/widgets` | One file for each page. It returns the form, the table, the infolist, the actions, the notifications or the widgets of each sample |
 | `docs/app` | The samples that are whole classes, such as a panel, a resource, an action or a policy |
-| `docs/plugins` | The Stock alerts and Low stock plugins of the docs |
 | `docs/themes/soft`, `docs/svelte` | A theme and a renderer, each as a package would hold it |
 | `docs/models`, `docs/mail`, `docs/notifications`, `docs/routes`, `docs/database` | The models, the mail, the notifications, the scheduled tasks, the tables and the factories that only the samples use, with the reader's own migrations in `docs/database/samples` |
 

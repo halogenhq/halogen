@@ -293,7 +293,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
-| T78.47 | **PH11's pages.** | `docs/**`'s PHP text | in part, see the notes |
+| T78.47 | **PH11's pages.** | `docs/**`'s PHP text, `php/src/Testing/Fake*`, `php/stubs/package/compatibility.yml.stub`, `php/examples/shop/app/Admin/Plugins` | done, see the notes |
 | T78.48 | **AI access (P54).** See the notes below. | `php/src/Ai/**` | done |
 | T78.49 | **The MCP server (P55).** See the notes below. | `php/src/Mcp/**`, `php/src/Ai/Tools/**` | done |
 | T78.50 | **The HTTP API (P59),** with its OpenAPI document and API-only panels. | `php/src/Api/**` | done |
@@ -862,7 +862,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A bar's maximum** stays on the server where the user doesn't see the column that holds it.
 - **`disabledWhen()`** locks the resource's own form over the saved record, as in Rust and Go. An update writes no field, and `formLocked()` is what gives a reason and refuses every write.
 - **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
-- **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset. A plugin may set it where the panel doesn't. `plugins/build-a-plugin` lists it with `formDefaults()` once T78.47 writes the page.
+- **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset. A plugin may set it where the panel doesn't. `plugins/build-a-plugin` lists it with `formDefaults()`.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
 - **A value kept in another table:** `RelatedValue`, an abstract class with `cast()`, `load()` and `save()`. `check()`, `version()`, `replicate()`, `schema()` and `problems()` have defaults, and `SearchesOptions`, `OffersOptions` and `ImportsValue` are interfaces. `CustomField::related()` and `CheckboxList::related()` take one, with the field named by `input()`. Tags, Media library and Permissions (T78.45) build on it.
 - **`cast()` stands for the type** that Rust and Go read from the value's own: the wire, the rules, the API and MCP read it, and `schema()` says more of an array.
@@ -886,7 +886,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`assertThemeConforms`** runs the rules and the contrast pairs that Rust and Go run, from copies of core's `theme-contract.json` and `contrast.json`.
 - **`assertPluginConforms`** takes a plugin's ID, on a panel of the application that adds it. The boot check answers for its schema's version, and each `panel()` visit of a test checks its resources against the contract.
 - **In The Forge:** both assertions, over the house theme and the Redirects plugin.
-- **For the tasks that own them:** a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
+- **For the task that owns it:** the commands' reference (T78.44).
 
 **T78.43 notes**
 - **Placed:** the website, with its posts, its readers' comments and the house style; the desks' last actions, which are Send test, Schedule a meetup, Upload slides, Download fee statement and Rebuild the search index; and the demo's login, which starts filled in.
@@ -917,7 +917,11 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left for its task:** the posts' missing columns (T78.30). `php/examples/demo/tests/dev-mcp-known-missing.json` lists what each case lacks, and a case that gains it fails until its entry goes.
 
 **T78.47 notes**
-- **Done:** `getting-started/ai-coding-agents`.
+- **Pages:** `getting-started/ai-coding-agents`, `plugins/build-a-plugin`, and the rest of `plugins/publish-a-plugin` and `testing/plugins-and-apis`. Two sections of `plugins/build-a-plugin` wait for T78.42: `resourcesUsing()` and a value in another table.
+- **Shop** has Stock alerts in its panel, the plugin that Rust Shop and Go Shop have, without the products' own limits (T78.42).
+- **Fakes:** `FakeGlobalSearchProvider`, `FakeTranslations` and `FakeIdentityProvider`. The container gives the first two in the place of the class that the panel names.
+- **`compatibility.yml`** is in each package that the generators write. Its PHP job waits while `composer.json` has `repositories` or requires a branch.
+- **For T78.53:** the plugin directory's `compatibility.yml@v2` takes `rust` and `go` alone. It has to take `php` before the first release with PHP, since each package's job starts once the package requires that release.
 
 **T78.48 notes**
 - **P54 in PHP:** personal access tokens and their scopes, the OAuth 2.1 server with consents and dynamic client registration, Enterprise-Managed Authorization, the challenges, the profile's AI access section, the step-up, the security events and the prune command.
