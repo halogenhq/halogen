@@ -27,6 +27,10 @@ use Illuminate\Support\Carbon;
  * @property bool $sponsored
  * @property float|null $fee
  * @property int|null $reading_time
+ * @property int $fee_cents
+ * @property int $views
+ * @property int $position
+ * @property Carbon $created_at
  * @property int $author_id
  * @property string|null $accent_color
  * @property string|null $content

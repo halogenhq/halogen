@@ -825,6 +825,15 @@ final class Declarations
             $this->problems[] = "{$at}: two columns are [{$name}].";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $table->problems()));
+        if ($table->expansion !== null) {
+            $this->entries("{$at}: expand()", $resource, $table->expansion, isModal: true);
+        }
+        if ($table->emptyState !== null) {
+            $this->drawn[] = [$at, $table->emptyState->component, false];
+        }
+        if ($table->readOnlyAbility !== null) {
+            $this->itemAbility("{$at}: readOnlyFor()", $resource, $table->readOnlyAbility);
+        }
         foreach ($table->defaultSort as $level) {
             $this->named($resource, "{$at}: defaultSort()", $level->column);
         }
@@ -1315,6 +1324,13 @@ final class Declarations
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
         foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
             $this->problems[] = self::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions.";
+        }
+        $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['table() recordActions'] ?? []);
+        foreach (isset($bound['table() recordActions']) ? $resource->resolveTable()->columns : [] as $column) {
+            $class = $column instanceof TextColumn ? $column->clickAction() : null;
+            if ($class !== null && ! in_array($class, $handlers, true)) {
+                $this->problems[] = self::at($resource)."::table(): [{$column->name()}] runs {$class}, which isn't among recordActions().";
+            }
         }
         $this->keys(self::at($resource).": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
         $this->keys(self::at($resource).": the create page's", $bound['createHeaderActions()'] ?? [], $save);

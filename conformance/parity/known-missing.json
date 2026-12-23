@@ -5,7 +5,6 @@
         { "language": "php", "file": "board", "phase": "P78" },
         { "language": "php", "file": "calendar", "phase": "P78" },
         { "language": "php", "file": "codes", "phase": "P78" },
-        { "language": "php", "file": "column-presentation", "phase": "P78" },
         { "language": "php", "file": "editable-columns", "phase": "P78" },
         { "language": "php", "file": "filter-forms", "phase": "P78" },
         { "language": "php", "file": "icon-counts", "phase": "P78" },
@@ -22,12 +21,7 @@
         { "language": "php", "file": "sparkline-column", "phase": "P78" },
         { "language": "php", "file": "sparkline-entry", "phase": "P78" },
         { "language": "php", "file": "summaries", "phase": "P78" },
-        { "language": "php", "file": "table-cards", "phase": "P78" },
         { "language": "php", "file": "table-counts", "phase": "P78" },
-        { "language": "php", "file": "table-layout", "phase": "P78" },
-        { "language": "php", "file": "table-lazy-loaded", "phase": "P78" },
-        { "language": "php", "file": "table-options", "phase": "P78" },
-        { "language": "php", "file": "table-pagination", "phase": "P78" },
         { "language": "php", "file": "table-query", "phase": "P78" },
         { "language": "php", "file": "tables", "phase": "P78" }
     ]

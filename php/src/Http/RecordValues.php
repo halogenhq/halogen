@@ -19,6 +19,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\CellState;
+use Halogen\Schema\Color;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
@@ -46,7 +47,7 @@ final readonly class RecordValues
      * @param  list<Column>  $columns
      * @param  array<string, CellState>  $links  Those of the cells that lead to a related record.
      */
-    public function row(Resource $resource, Model $record, array $columns, array $links = []): ResourceRecord
+    public function row(Resource $resource, Model $record, array $columns, array $links = [], ?Color $color = null): ResourceRecord
     {
         $names = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
@@ -64,9 +65,12 @@ final readonly class RecordValues
             } else {
                 $values[$column->name()] = $this->of($record, $source);
             }
-            $url = $column instanceof TextColumn && $column->url !== null ? ($column->url)($record) : null;
-            if (is_string($url) && $url !== '' && SafeUrl::isSafe($url)) {
-                $cells[$column->name()] = new CellState(url: $url);
+            if ($column instanceof TextColumn && $column->rendersHtml()) {
+                $values[$column->name()] = $column->render($values[$column->name()] ?? null);
+            }
+            $cell = $column->cell($record);
+            if ($cell !== null) {
+                $cells[$column->name()] = $cell->over($cells[$column->name()] ?? null);
             }
         }
 
@@ -77,7 +81,7 @@ final readonly class RecordValues
             }
         }
 
-        return $this->record($resource, $record, $values, $cells);
+        return $this->record($resource, $record, $values, $cells, $color);
     }
 
     /**
@@ -157,13 +161,13 @@ final readonly class RecordValues
      * @param  array<mixed>  $values
      * @param  array<string, CellState>  $cells
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = []): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells));
+        return new ResourceRecord($attributes, title: $isShown ? Absent::Property : $this->title($resource, $record) ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), color: $color ?? Absent::Property);
     }
 
     /**

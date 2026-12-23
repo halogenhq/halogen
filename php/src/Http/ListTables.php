@@ -30,7 +30,7 @@ final readonly class ListTables
      */
     public function of(Resource $resource, ?Sort $sort = null): ListTable
     {
-        $table = $resource->resolveTable();
+        $table = $this->access->table($resource);
         [$open, $closed] = $this->columns($resource, $table);
         $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
         $shown = array_map(fn (Column $column): string => $column->name(), $open);

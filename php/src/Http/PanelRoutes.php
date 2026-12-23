@@ -19,6 +19,7 @@ use Halogen\Http\Controllers\EditorController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
+use Halogen\Http\Controllers\ListController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\OptionFormController;
@@ -162,6 +163,7 @@ final readonly class PanelRoutes
             ]),
             'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'record-view' => $router->get("{$slug}/{record}/record-view", [ResourceController::class, 'recordView']),
+            'expansion' => $router->get("{$slug}/{record}/expansion", [ListController::class, 'expansion']),
             'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware($live),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware($live),
             'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),

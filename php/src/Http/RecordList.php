@@ -9,6 +9,8 @@ use Halogen\Action\BoundActions;
 use Halogen\Icons\IconDrawings;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
+use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
@@ -53,6 +55,7 @@ final class RecordList
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>|null  $records  Fewer of the resource's records, already in the user's reach.
      * @param  string|null  $namespace  What the query string keeps the list's state under.
+     * @param  int|null  $perPage  How many records a widget shows, in place of one of the table's page sizes.
      */
     public function __construct(
         private readonly Resource $resource,
@@ -65,6 +68,7 @@ final class RecordList
         private readonly BoundActions $toolbarActions,
         private readonly ?Builder $records = null,
         private readonly ?string $namespace = null,
+        private readonly ?int $perPage = null,
     ) {}
 
     /** @return array<string, mixed> */
@@ -96,7 +100,9 @@ final class RecordList
         return array_map(function (Model $record, int $at) use ($byRecord, $links): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
-            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? []);
+            $color = $this->table->declared->recordColor === null ? null : ($this->table->declared->recordColor)($record);
+
+            return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)), $links[$at] ?? [], $color instanceof Color ? $color : null);
         }, $this->models(), array_keys($this->models()));
     }
 
@@ -142,8 +148,25 @@ final class RecordList
         $names = array_map(fn (Column $column): string => $column->name(), array_filter($this->table->columns, fn (Column $column): bool => $column instanceof IconColumn && $column->namesIcon()));
         $values = $names === [] ? [] : array_map(fn (ResourceRecord $row): array => array_intersect_key($row->attributes, array_flip($names)), $this->rows());
         $named = array_filter(Arr::flatten($values), is_string(...));
+        $cells = array_map(fn (ResourceRecord $row): Map|Absent => $row->cells, $this->rows());
 
-        return IconDrawings::in($this->actions(), array_map(Icon::tryFrom(...), array_values($named))) ?? new Map;
+        return IconDrawings::in($this->actions(), $cells, array_map(Icon::tryFrom(...), array_values($named))) ?? new Map;
+    }
+
+    /**
+     * Where each row leads, or null where the table itself decides nothing of it.
+     *
+     * @return Map<string|null>|null
+     */
+    public function urls(): ?Map
+    {
+        $url = $this->table->declared->recordUrl;
+
+        return $url === null ? null : $this->each(function (Model $record) use ($url): ?string {
+            $leads = $url($record);
+
+            return is_string($leads) && $leads !== '' && SafeUrl::isSafe($leads) ? $leads : null;
+        });
     }
 
     /**
@@ -254,9 +277,8 @@ final class RecordList
     {
         $query = ListRecords::matching($this->resource, $this->records ?? $this->resource->scopedQuery(), $this->table, $this->asked);
         $pagination = $this->table->declared->pagination;
-        $perPage = $this->asked->perPage ?? $this->table->declared->defaultPageSize();
-
-        if ($pagination === Pagination::Cursor) {
+        $perPage = $this->perPage ?? $this->table->declared->perPage($this->asked->perPage);
+        if ($pagination->isByCursor()) {
             $ordered = ListRecords::sortedForCursor($this->resource, ListRecords::loaded($this->resource, $query, $this->table), $this->table, $this->asked);
 
             // Without a cursor Laravel reads one from the query string, where anyone writes what they want.
@@ -264,7 +286,7 @@ final class RecordList
             return $ordered->cursorPaginate($perPage, cursorName: Str::random(), cursor: $this->asked->cursor);
         }
         $asked = $this->asked->page ?? 1;
-        if ($pagination === Pagination::Simple) {
+        if ($pagination === Pagination::Simple || $pagination === Pagination::None) {
             /** @var Paginator<int, Model> $page */
             $page = $this->ordered($query)->simplePaginate($perPage, pageName: $this->pageName(), page: min($asked, self::MAX_PAGE));
 

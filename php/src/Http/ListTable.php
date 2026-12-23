@@ -73,6 +73,12 @@ final readonly class ListTable
         return new self($this->declared, array_values(array_filter($columns)), $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
     }
 
+    /** @param list<Column> $columns The same columns, with what only the schema knows. */
+    public function withColumns(array $columns): self
+    {
+        return new self($this->declared, $columns, $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+    }
+
     /** The table on numbered pages, whichever way the resource's own list pages. */
     public function numbered(): self
     {

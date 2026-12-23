@@ -47,7 +47,7 @@ final readonly class WidgetTables
         $table = $this->tables->of($resource, $shown->sort);
         $size = $shown->opens['per_page'] ?? null;
 
-        if (is_string($size) && ! in_array((int) $size, $table->declared->pageSizes, true)) {
+        if (is_string($size) && ! in_array((int) $size, $table->declared->pageSizes(), true)) {
             throw new LogicException("A widget shows {$size} records of {$resource->slug()} on a page, which its table doesn't offer. Add the size with `paginated()`, or give `limit()`.");
         }
 
@@ -57,7 +57,7 @@ final readonly class WidgetTables
         $list = new RecordList(
             $resource,
             $table,
-            $shown->isPaginated ? $asked : $asked->first($shown->limit),
+            $shown->isPaginated ? $asked : $asked->first(),
             $this->access,
             $this->values,
             $this->states,
@@ -65,6 +65,7 @@ final readonly class WidgetTables
             BoundActions::none(),
             $shown->narrow === null ? null : Conditions::narrowed($resource->scopedQuery(), $shown->narrow),
             $namespace,
+            $shown->isPaginated ? null : $shown->limit,
         );
         $icons = $list->iconNodes();
 

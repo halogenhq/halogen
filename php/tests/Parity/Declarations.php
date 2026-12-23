@@ -25,6 +25,8 @@ use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Actions;
 use Halogen\Form\Checkbox;
 use Halogen\Form\CheckboxList;
@@ -62,28 +64,40 @@ use Halogen\Schema\Color;
 use Halogen\Schema\ColorFormat;
 use Halogen\Schema\ContainerSize;
 use Halogen\Schema\CustomColor;
+use Halogen\Schema\DateStyle;
 use Halogen\Schema\Derive;
 use Halogen\Schema\DropdownPlacement;
 use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\FontFamily;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\GridDirection;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconPosition;
+use Halogen\Schema\IconSize;
 use Halogen\Schema\Language;
 use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\Operation;
 use Halogen\Schema\PanelLayout;
 use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\RecordActionsPosition;
+use Halogen\Schema\RecordClick;
 use Halogen\Schema\SelectPosition;
 use Halogen\Schema\SplitKey;
+use Halogen\Schema\TableDensity;
+use Halogen\Schema\TextSize;
 use Halogen\Schema\Width;
+use Halogen\Table\ColorColumn;
 use Halogen\Table\Column as TableColumn;
+use Halogen\Table\ColumnGroup;
 use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Panel;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\Split;
+use Halogen\Table\Stack;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
@@ -600,6 +614,54 @@ final class Declarations
                     IconColumn::boolean($post->featured)->trueIcon(Icon::Star)->trueColor(new CustomColor('teal')),
                 ]),
             ],
+            'column-presentation' => [
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->size(TextSize::Lg)->weight(FontWeight::Bold)->cardTitle(),
+                    TextColumn::make($post->slug)->fontFamily(FontFamily::Mono)->cardMeta(),
+                    TextColumn::make($post->content)->markdown()->lineClamp(2)->cardMeta(),
+                    TextColumn::make($post->excerpt)->words(3),
+                    TextColumn::make($post->created_at)->since()->dateTooltip(),
+                    TextColumn::make($post->published_at)->dateTime()->dateStyle(DateStyle::Long)->timezone('America/New_York'),
+                    TextColumn::make($post->tags)->bulleted()->limitList(1)->expandableLimitedList(),
+                    TextColumn::make($post->keywords)->separator()->badge()->cardBadge(),
+                    TextColumn::make($post->fee_cents)->label('Fee')->money('USD')->divideBy(100),
+                    TextColumn::make($post->views)->numeric()->compact()->locale('en-US'),
+                ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title)->descriptionUsing(fn (Post $post): ?string => $post->excerpt),
+                    TextColumn::make($post->status)->badge()->colorUsing(fn (): Color => Color::Warning)->iconUsing(fn (): Icon => Icon::Clock),
+                    IconColumn::boolean($post->featured)->tooltipUsing(fn (): string => 'On the front page'),
+                ]),
+                self::columns(fn (Columns $post): array => [
+                    TextColumn::make($post->title),
+                    IconColumn::make($post->channels)->icons(['email' => Icon::Mail, 'web' => Icon::Globe])->size(IconSize::Lg)->wrap(),
+                    ImageColumn::make($post->gallery)->decorative()->stacked()->limit(2)->imageWidth(32)->square()->ring(3)->overlap(12)->wrap(),
+                    ColorColumn::make($post->accent_color)->copyable(),
+                ]),
+            ],
+            'table-options' => [
+                self::list(fn (Columns $post): Table => Table::make([
+                    TextColumn::make($post->title),
+                    ColumnGroup::make('Publishing', [IconColumn::boolean($post->published), TextColumn::make($post->status)->action(Archive::class)])->wrapHeader(),
+                ])->recordActions([Archive::class])->toolbarActions([])->heading('Moderation queue')->description('What waits for an editor.')
+                    ->striped()->columnBorders()->recordColorUsing(fn (Post $post): ?Color => $post->featured ? Color::Warning : null)),
+                self::titled(fn (Table $table, Columns $post): Table => $table
+                    ->expand(Infolist::make([TextEntry::make($post->excerpt)]))->recordClick(RecordClick::Expand)->expandSingle()),
+            ],
+            'table-layout' => [
+                self::toggled(fn (Table $table): Table => $table->selectable()->density(TableDensity::Comfortable)->withoutQueryPersistence()),
+                self::toggled(fn (Table $table): Table => $table),
+                self::rows(),
+            ],
+            'table-cards' => [self::cards(), self::cards()],
+            'table-pagination' => [
+                self::titled(fn (Table $table): Table => $table->extremePaginationLinks()),
+                self::titled(fn (Table $table): Table => $table->paginated([10, 25])->allPaginationPageOption()),
+                self::toolbar(PublishSelected::class),
+            ],
+            'table-lazy-loaded' => [
+                self::titled(fn (Table $table): Table => $table->lazyLoaded()),
+            ],
             'cell-links' => [
                 self::columns(fn (Columns $post): array => [
                     TextColumn::make($post->title),
@@ -786,6 +848,36 @@ final class Declarations
     private static function stages(Columns $post): SelectFilter
     {
         return SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->multiple();
+    }
+
+    /**
+     * @param  Closure(Table, Columns<Post>): Table  $laidOut
+     * @return resource<Post>
+     */
+    private static function titled(Closure $laidOut): Resource
+    {
+        return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title)])->recordActions([])->toolbarActions([]), $post));
+    }
+
+    /**
+     * @param  Closure(Table): Table  $laidOut
+     * @return resource<Post>
+     */
+    private static function toggled(Closure $laidOut): Resource
+    {
+        return self::list(fn (Columns $post): Table => $laidOut(Table::make([TextColumn::make($post->title), TextColumn::make($post->status)->toggleable()])->recordActions([])->toolbarActions([])));
+    }
+
+    /** @return resource<Post> */
+    private static function cards(): Resource
+    {
+        return self::list(fn (Columns $post): Table => Table::make([
+            Split::make([
+                Stack::make([TextColumn::make($post->title)->sortable()->cardTitle(), TextColumn::make($post->status)->cardMeta()]),
+                TextColumn::make($post->reading_time)->suffix(' min')->grow()->cardMeta(),
+            ])->from(ContainerSize::Sm),
+            Panel::make([TextColumn::make($post->excerpt)])->collapsed(),
+        ])->contentGrid(['default' => 1, 'md' => 2])->recordActions([])->toolbarActions([]));
     }
 
     /** @return resource<Post> */

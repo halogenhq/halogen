@@ -9,7 +9,6 @@ use Halogen\Schema\Map;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\TableQuery;
 use Halogen\Table\Filter;
-use Halogen\Table\Pagination;
 use Halogen\Table\Tab;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -54,7 +53,7 @@ final readonly class ListQuery
         $asked += $opens;
         $perPage = self::whole($asked['per_page'] ?? null);
 
-        $isByCursor = $table->declared->pagination === Pagination::Cursor;
+        $isByCursor = $table->declared->pagination->isByCursor();
         $sort = self::sort($table, self::text($asked['sort'] ?? null) ?? '');
         $order = $request->path()."?{$namespace}?".implode(',', array_map(fn (SortLevel $level): string => ($level->descending ? '-' : '').$level->name, $sort));
         $sealed = $isByCursor ? self::text($asked['cursor'] ?? null) : null;
@@ -62,7 +61,7 @@ final readonly class ListQuery
 
         return new self(
             page: $isByCursor ? null : self::whole($asked['page'] ?? null),
-            perPage: $perPage === null || in_array($perPage, $table->declared->pageSizes, true) ? $perPage : $table->declared->defaultPageSize(),
+            perPage: $perPage === null || in_array($perPage, $table->declared->pageSizes(), true) ? $perPage : $table->declared->defaultPageSize(),
             search: $table->searched === [] ? null : self::text(mb_substr(self::text($asked['search'] ?? null) ?? '', 0, self::MAX_SEARCH)),
             filters: self::filters($table, $asked),
             sort: $sort,
@@ -73,10 +72,10 @@ final readonly class ListQuery
         );
     }
 
-    /** The first page alone, of so many records. */
-    public function first(?int $records): self
+    /** The first page alone. */
+    public function first(): self
     {
-        return new self(null, $records ?? $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order);
     }
 
     /**

@@ -25,6 +25,7 @@ use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
+use Halogen\Table\Table;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
@@ -63,6 +64,18 @@ final readonly class ResourceAccess
     public function authorize(Resource $resource, string $ability, ?Model $record = null): void
     {
         $this->inspect($resource, $ability, $record)->authorize();
+    }
+
+    /**
+     * The resource's table, without what changes a record for a user whom it is read-only for.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function table(Resource $resource): Table
+    {
+        $table = $resource->resolveTable();
+
+        return $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
     }
 
     /**

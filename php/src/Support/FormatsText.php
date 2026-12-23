@@ -44,6 +44,12 @@ trait FormatsText
 
     private ?NumberFormat $numeric = null;
 
+    private ?int $divisor = null;
+
+    private bool $isCompact = false;
+
+    private ?string $locale = null;
+
     private ?CodeKind $nameOf = null;
 
     private ?PhoneFormat $phone = null;
@@ -146,6 +152,47 @@ trait FormatsText
         $this->numeric = new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property);
 
         return $this;
+    }
+
+    /** Divides the number before it shows, as by 100 for an amount that the column keeps in cents. */
+    public function divideBy(int $divisor): static
+    {
+        if ($divisor < 1) {
+            throw new InvalidArgumentException("divideBy({$divisor}) needs one at least.");
+        }
+        $this->numeric ??= new NumberFormat;
+        $this->divisor = $divisor;
+
+        return $this;
+    }
+
+    /** Shows the number in its short form, as in `1.2K`. */
+    public function compact(): static
+    {
+        $this->numeric ??= new NumberFormat;
+        $this->isCompact = true;
+
+        return $this;
+    }
+
+    /** Writes the number as this BCP 47 locale does, such as `en-US`, wherever the user is. */
+    public function locale(string $locale): static
+    {
+        $this->numeric ??= new NumberFormat;
+        $this->locale = $locale;
+
+        return $this;
+    }
+
+    private function number(NumberFormat $format): NumberFormat
+    {
+        return new NumberFormat(
+            compact: $this->isCompact ?: Absent::Property,
+            currency: $format->currency,
+            decimalPlaces: $format->decimalPlaces,
+            divideBy: $this->divisor ?? Absent::Property,
+            locale: $this->locale ?? Absent::Property,
+        );
     }
 
     /** Shows a country's name in place of its ISO 3166-1 code. */
@@ -384,7 +431,7 @@ trait FormatsText
             lineClamp: $this->lineClamp ?? Absent::Property,
             list: $this->isList ?: Absent::Property,
             nameOf: $this->nameOf ?? Absent::Property,
-            numeric: $this->numeric ?? Absent::Property,
+            numeric: $this->numeric === null ? Absent::Property : $this->number($this->numeric),
             phone: $this->phone ?? Absent::Property,
             prefix: $this->prefix ?? Absent::Property,
             separator: $this->separator ?? Absent::Property,

@@ -54,6 +54,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\DeferProp;
 use Inertia\Inertia;
 use Inertia\OnceProp;
 use Inertia\OptionalProp;
@@ -100,6 +101,7 @@ final readonly class ResourceController
         $table = $this->tables->of($this->resource);
         $toolbar = $this->actions->ofToolbar($this->resource);
         $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
+        $read = fn (Closure $prop): Closure|DeferProp => $table->declared->isLazyLoaded ? Inertia::defer($prop) : $prop;
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
         return Inertia::render(PageComponent::ResourcesIndex->value, [
@@ -108,13 +110,14 @@ final readonly class ResourceController
             ...$this->headerProps(Page::Index, null, array_values($pageActions)),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
-            'records' => $list->records(...),
-            'query' => $list->query(...),
-            'can' => $list->can(...),
-            'recordActions' => $list->actions(...),
-            'recordIconNodes' => $list->iconNodes(...),
-            'bulkActions' => $list->bulkActions(...),
-            'recordVersions' => $list->versions(...),
+            'records' => $read($list->records(...)),
+            'query' => $read($list->query(...)),
+            'can' => $read($list->can(...)),
+            'recordActions' => $read($list->actions(...)),
+            'recordIconNodes' => $read($list->iconNodes(...)),
+            ...($table->declared->recordUrl === null ? [] : ['recordUrls' => $read($list->urls(...))]),
+            'bulkActions' => $read($list->bulkActions(...)),
+            'recordVersions' => $read($list->versions(...)),
             'pageSummaries' => null,
             'allSummaries' => null,
             'tabCounts' => array_any($table->tabs, fn (Tab $tab): bool => $tab->countsRecords) ? Inertia::defer($list->tabCounts(...)) : null,

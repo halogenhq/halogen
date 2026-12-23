@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\BulkAction;
@@ -17,11 +18,18 @@ use Halogen\Action\ResourceAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Entries\Infolist;
+use Halogen\Schema;
+use Halogen\Schema\Color;
+use Halogen\Schema\ColumnLayout;
 use Halogen\Schema\CustomIcon;
+use Halogen\Schema\EmptyStateComponent;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordActionsPosition;
+use Halogen\Schema\RecordClick;
+use Halogen\Schema\TableDensity;
 use Halogen\Schema\Width;
 use Halogen\Support\Responsive;
 use Illuminate\Database\Eloquent\Model;
@@ -112,14 +120,101 @@ final class Table
     /** @internal */
     public private(set) Icon|CustomIcon|null $emptyStateIcon = null;
 
-    /** @param list<Column> $columns */
-    private function __construct(public readonly array $columns)
+    /** @internal */
+    public private(set) ?string $heading = null;
+
+    /** @internal */
+    public private(set) ?string $description = null;
+
+    /** @internal */
+    public private(set) bool $isLazyLoaded = false;
+
+    /** @internal */
+    public private(set) bool $isStriped = false;
+
+    /** @internal */
+    public private(set) bool $hasColumnBorders = false;
+
+    /** @internal */
+    public private(set) bool $isStackedOnMobile = true;
+
+    /** @internal */
+    public private(set) ?TableDensity $density = null;
+
+    /**
+     * @internal
+     *
+     * @var Map<int>|null
+     */
+    public private(set) ?Map $contentGrid = null;
+
+    /** @internal */
+    public private(set) ?RecordClick $recordClick = null;
+
+    /** @internal */
+    public private(set) ?Infolist $expansion = null;
+
+    /** @internal */
+    public private(set) bool $expandsSingle = false;
+
+    /** @internal */
+    public private(set) bool $isSelectable = false;
+
+    /** @internal */
+    public private(set) bool $keepsQuery = true;
+
+    /** @internal */
+    public private(set) bool $offersCreateAnother = true;
+
+    /** @internal */
+    public private(set) bool $isReadOnly = false;
+
+    /** @internal */
+    public private(set) ?string $readOnlyAbility = null;
+
+    /** @internal */
+    public private(set) ?Closure $recordColor = null;
+
+    /** @internal */
+    public private(set) ?Closure $recordUrl = null;
+
+    /** @internal */
+    public private(set) ?string $searchPlaceholder = null;
+
+    /** @internal */
+    public private(set) ?int $searchDebounce = null;
+
+    /** @internal */
+    public private(set) bool $searchesOnBlur = false;
+
+    /** @internal */
+    public private(set) bool $offersAllRecords = false;
+
+    /** @internal */
+    public private(set) bool $hasExtremeLinks = false;
+
+    /** @internal */
+    public private(set) bool $pausesPolling = false;
+
+    /** @internal */
+    public private(set) ?EmptyStateComponent $emptyState = null;
+
+    /**
+     * @internal
+     *
+     * @var list<Column>
+     */
+    public readonly array $columns;
+
+    /** @param list<Laid> $laid */
+    private function __construct(private readonly array $laid)
     {
+        $this->columns = array_merge([], ...array_map(fn (Laid $part): array => $part->columns(), $laid));
         $this->recordActions = [ActionGroup::make([EditAction::make(), DeleteAction::make()])];
         $this->toolbarActions = [DeleteBulkAction::make()];
     }
 
-    /** @param list<Column> $columns */
+    /** @param list<Column|ColumnGroup|CardLayout> $columns With a `Split`, a `Stack` or a `Panel`, the list shows each record as a card. */
     public static function make(array $columns): self
     {
         return new self($columns);
@@ -283,6 +378,7 @@ final class Table
         $table = clone $this;
         $table->recordActions = self::views($this->recordActions);
         $table->toolbarActions = [];
+        $table->isReadOnly = true;
 
         return $table;
     }
@@ -366,6 +462,272 @@ final class Table
         return $this;
     }
 
+    /** A heading over the table, inside its page. */
+    public function heading(string $heading): self
+    {
+        $this->heading = $heading;
+
+        return $this;
+    }
+
+    public function description(string $description): self
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
+    public function striped(): self
+    {
+        $this->isStriped = true;
+
+        return $this;
+    }
+
+    public function columnBorders(): self
+    {
+        $this->hasColumnBorders = true;
+
+        return $this;
+    }
+
+    /** Keeps the rows as rows on a phone, where they scroll sideways, rather than as cards. */
+    public function withoutStackedOnMobile(): self
+    {
+        $this->isStackedOnMobile = false;
+
+        return $this;
+    }
+
+    /** How dense the rows are until the user chooses. */
+    public function density(TableDensity $density): self
+    {
+        $this->density = $density;
+
+        return $this;
+    }
+
+    /** @param int|array<string, int> $columns How many cards show side by side, by the size of their container. */
+    public function contentGrid(int|array $columns): self
+    {
+        $this->contentGrid = Responsive::counts($columns);
+
+        return $this;
+    }
+
+    /** What a click on a row does, in place of opening the record. */
+    public function recordClick(RecordClick $click): self
+    {
+        $this->recordClick = $click;
+
+        return $this;
+    }
+
+    /** Opens each row on what the infolist shows of its record, which loads as the row opens. */
+    public function expand(Infolist $infolist): self
+    {
+        $this->expansion = $infolist;
+
+        return $this;
+    }
+
+    /** Closes the open row as another opens. */
+    public function expandSingle(): self
+    {
+        $this->expandsSingle = true;
+
+        return $this;
+    }
+
+    /** Reads the records after the page shows, for a table whose query is slow. */
+    public function lazyLoaded(): self
+    {
+        $this->isLazyLoaded = true;
+
+        return $this;
+    }
+
+    /** Lets the user select rows without a bulk action, for an action of the row that reads the selection. */
+    public function selectable(): self
+    {
+        $this->isSelectable = true;
+
+        return $this;
+    }
+
+    /** Forgets the list's search, filters, sort and page once the user leaves it. */
+    public function withoutQueryPersistence(): self
+    {
+        $this->keepsQuery = false;
+
+        return $this;
+    }
+
+    /** Leaves "Create & create another" out of the create page. */
+    public function withoutCreateAnother(): self
+    {
+        $this->offersCreateAnother = false;
+
+        return $this;
+    }
+
+    /** Leaves everything that changes a record out for a user with the policy's ability, and refuses it. */
+    public function readOnlyFor(string $ability): self
+    {
+        $this->readOnlyAbility = $ability;
+
+        return $this;
+    }
+
+    /**
+     * The color of each row, or null for none.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (Color|null)  $color
+     */
+    public function recordColorUsing(Closure $color): self
+    {
+        $this->recordColor = $color;
+
+        return $this;
+    }
+
+    /**
+     * Where a click on each row leads, or null for nowhere. The URL's scheme is one of http, https, mailto and tel.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (string|null)  $url
+     */
+    public function recordUrlUsing(Closure $url): self
+    {
+        $this->recordUrl = $url;
+
+        return $this;
+    }
+
+    /** Leaves the rows without a link. Their actions still lead to the record's pages. */
+    public function withoutRecordUrl(): self
+    {
+        $this->recordUrl = fn (): null => null;
+
+        return $this;
+    }
+
+    public function searchPlaceholder(string $placeholder): self
+    {
+        $this->searchPlaceholder = $placeholder;
+
+        return $this;
+    }
+
+    /** Searches once the user has stopped typing for so long, which is 500 without it. */
+    public function searchDebounce(int $milliseconds): self
+    {
+        $this->searchDebounce = $milliseconds;
+
+        return $this;
+    }
+
+    /** Searches once the user leaves the input or presses Enter, rather than as they type. */
+    public function searchOnBlur(): self
+    {
+        $this->searchesOnBlur = true;
+
+        return $this;
+    }
+
+    /** Offers a page of as many records as a selection takes. */
+    public function allPaginationPageOption(): self
+    {
+        $this->offersAllRecords = true;
+
+        return $this;
+    }
+
+    /** Links to the first and the last page, and takes a page that the user types. */
+    public function extremePaginationLinks(): self
+    {
+        $this->hasExtremeLinks = true;
+
+        return $this;
+    }
+
+    /** Shows the records on one page, of up to `maxSelectableRecords()`. */
+    public function withoutPagination(): self
+    {
+        $this->pagination = Pagination::None;
+
+        return $this;
+    }
+
+    /** Lets the user pause and resume `poll()`. */
+    public function pollingToggle(): self
+    {
+        $this->pausesPolling = true;
+
+        return $this;
+    }
+
+    /**
+     * Shows a component of the host's own in an empty list.
+     *
+     * @param  array<string, mixed>  $props
+     */
+    public function emptyState(string $component, array $props = []): self
+    {
+        $this->emptyState = new EmptyStateComponent($component, new Map($props));
+
+        return $this;
+    }
+
+    /**
+     * How each record lays the shown columns out as a card, or null for rows.
+     *
+     * @internal
+     *
+     * @param  list<string>  $shown
+     * @return list<ColumnLayout>|null
+     */
+    public function layout(array $shown): ?array
+    {
+        return array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout)
+            ? array_values(array_filter(array_map(fn (Laid $part): ?ColumnLayout => $part->laid($shown), $this->laid)))
+            : null;
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<string>  $shown
+     * @return list<Schema\ColumnGroup>
+     */
+    public function columnGroups(array $shown): array
+    {
+        return array_values(array_filter(array_map(fn (Laid $part): ?Schema\ColumnGroup => $part instanceof ColumnGroup ? $part->toSchema($shown) : null, $this->laid)));
+    }
+
+    /**
+     * @internal
+     *
+     * @return list<int>
+     */
+    public function pageSizes(): array
+    {
+        return $this->offersAllRecords ? array_values(array_unique([...array_filter($this->pageSizes, fn (int $size): bool => $size < $this->maxSelectableRecords), $this->maxSelectableRecords])) : $this->pageSizes;
+    }
+
+    /** @internal How many records a page holds, where the query string asks for a size that the table may not offer. */
+    public function perPage(?int $asked): int
+    {
+        return match (true) {
+            $this->pagination === Pagination::None => $this->maxSelectableRecords,
+            $asked !== null && in_array($asked, $this->pageSizes(), true) => $asked,
+            default => $this->defaultPageSize(),
+        };
+    }
+
     /** @internal */
     public function defaultPageSize(): int
     {
@@ -384,12 +746,23 @@ final class Table
         $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
         $smallest = $this->pageSizes === [] ? 0 : min($this->pageSizes);
         $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
+        $isLaidOut = array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout);
         $promoted = count(array_filter($this->filters, fn (Filter $filter): bool => $filter->isPromoted));
 
         return array_keys(array_filter([
             'paginated() needs a size of one record at least.' => $smallest < 1,
             "a page of {$largest} records is more than the {$this->maxSelectableRecords} that a selection takes. Lower it, or raise maxSelectableRecords()." => $largest > $this->maxSelectableRecords,
             "defaultPaginationPageOption() [{$this->defaultPageSize}] is none of the page sizes." => $this->defaultPageSize !== null && ! in_array($this->defaultPageSize, $this->pageSizes, true),
+            'a column has a heading of a ColumnGroup, and a card has none. Keep the group, or the Split, the Stack and the Panel.' => $isLaidOut && array_any($this->laid, fn (Laid $part): bool => $part instanceof ColumnGroup),
+            'contentGrid() lays cards side by side, and the table has rows. Lay the columns out in a Split, a Stack or a Panel.' => $this->contentGrid !== null && ! $isLaidOut,
+            'expandSingle() and a click that expands need what a row opens on: call expand().' => $this->expansion === null && ($this->expandsSingle || $this->recordClick === RecordClick::Expand),
+            'expand() takes entries that no fields are among.' => $this->expansion?->hasFields() ?? false,
+            'pollingToggle() needs a poll() to pause.' => $this->pausesPolling && $this->pollingSeconds === null,
+            'searchDebounce() is under zero.' => $this->searchDebounce !== null && $this->searchDebounce < 0,
+            'allPaginationPageOption() needs pages to choose.' => $this->offersAllRecords && $this->pagination === Pagination::None,
+            'extremePaginationLinks() needs numbered pages.' => $this->hasExtremeLinks && $this->pagination !== Pagination::Numbered,
+            'emptyState() takes the place of the heading, the description, the icon and the actions of the empty list.' => $this->emptyState !== null
+                && ($this->emptyStateHeading !== null || $this->emptyStateDescription !== null || $this->emptyStateIcon !== null || $this->emptyStateActions !== []),
             'poll() needs a second at least.' => $this->pollingSeconds !== null && $this->pollingSeconds < 1,
             // A list has room for this many beside its search.
             "{$promoted} filters are promoted(). Keep three at most." => $promoted > 3,
