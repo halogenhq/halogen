@@ -18,6 +18,8 @@ use Halogen\Events\RecordsChanged;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
+use Halogen\Http\PanelStylesheets;
+use Halogen\Http\RenderHooks;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
@@ -155,6 +157,8 @@ trait InteractsWithPanels
                 ...app(Catalogs::class)->problems($definition),
                 ...NavigationProblems::of($definition, $resources),
                 ...$modules->problems(),
+                ...(new PanelStylesheets($definition))->problems(),
+                ...RenderHooks::problems($definition, $modules),
                 ...app(UserNotifications::class)->problems($definition),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),

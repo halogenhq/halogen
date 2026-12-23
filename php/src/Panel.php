@@ -39,6 +39,7 @@ use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use InvalidArgumentException;
 use LogicException;
 
@@ -86,6 +87,8 @@ final class Panel
     /** @var array<string, bool|SubNavigationPosition|Width> */
     private array $shell = [];
 
+    private readonly PanelExtensions $extensions;
+
     private ?string $filesDisk = null;
 
     private int $exportsRetention = 7;
@@ -127,6 +130,7 @@ final class Panel
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
+        $this->extensions = new PanelExtensions;
         $this->notifications = new NotificationSettings;
         $this->globalSearch = new GlobalSearchSettings;
     }
@@ -494,6 +498,61 @@ final class Panel
         return $this;
     }
 
+    /** @param string $path One of the application's own in the public directory, such as `/build/print.css`, after the panel's and the asset modules'. */
+    public function stylesheet(string $path): self
+    {
+        $this->extensions->stylesheets[] = $path;
+
+        return $this;
+    }
+
+    /** @param list<HookComponent> $components Each follows those that its place already renders. */
+    public function renderHooks(array $components): self
+    {
+        $this->extensions->hooks = [...$this->extensions->hooks, ...$components];
+
+        return $this;
+    }
+
+    /**
+     * Adds routes for everyone, guests included, under the panel's path, name and middleware.
+     *
+     * @param  Closure(Router): mixed  $routes
+     */
+    public function routes(Closure $routes): self
+    {
+        $this->extensions->routes[] = $routes;
+
+        return $this;
+    }
+
+    /**
+     * Adds routes for those whom the panel lets in, under the tenant's path in a panel with tenants. They come before the
+     * panel's own, so `posts/calendar` is theirs rather than a post's page.
+     *
+     *     ->authenticatedRoutes(fn (Router $router) => $router->get('broken-links.csv', BrokenLinks::class)->name('broken-links'))
+     *
+     * @param  Closure(Router): mixed  $routes
+     */
+    public function authenticatedRoutes(Closure $routes): self
+    {
+        $this->extensions->authenticatedRoutes[] = $routes;
+
+        return $this;
+    }
+
+    /**
+     * Runs once every service provider has booted.
+     *
+     * @param  Closure(PanelInfo): void  $callback
+     */
+    public function onBoot(Closure $callback): self
+    {
+        $this->extensions->boot[] = $callback;
+
+        return $this;
+    }
+
     /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
@@ -755,6 +814,7 @@ final class Panel
             navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
             sidebar: $this->sidebar ?? Sidebar::make(),
             assetModules: $this->assetModules,
+            extensions: $this->extensions,
             shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
             exportsRetention: $this->exportsRetention,

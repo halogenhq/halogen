@@ -54,6 +54,7 @@ final readonly class PanelDefinition
         public Navigation $navigation,
         public Sidebar $sidebar,
         public array $assetModules,
+        public PanelExtensions $extensions,
         public array $shell,
         public string $filesDisk,
         public int $exportsRetention,
@@ -70,6 +71,11 @@ final readonly class PanelDefinition
         public array $widgets,
         public bool $isBroadcasting,
     ) {}
+
+    public function info(): PanelInfo
+    {
+        return new PanelInfo($this->id, $this->path, $this->guard, $this->tenant, $this->resources, $this->pages);
+    }
 
     public function url(string $path = ''): string
     {

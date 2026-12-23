@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Cluster;
 use Halogen\CustomPage;
@@ -129,6 +130,7 @@ final readonly class PanelRoutes
                     $router->middleware(RedirectMember::class)->group(function (Router $router) use ($panel): void {
                         $this->guests($router, $panel);
                     });
+                    $this->added($router, $panel->extensions->routes);
                     $router->post('logout', LogoutController::class)->name('logout');
                     if ($panel->accounts->multiFactor !== null) {
                         $router->prefix('multi-factor-authentication/challenge')->name('multi-factor-authentication.challenge')->controller(MultiFactorChallengeController::class)->group(function (Router $router): void {
@@ -257,8 +259,17 @@ final readonly class PanelRoutes
         $router->prefix('{tenant}')->middleware(IdentifyTenant::class)->group(fn (Router $router) => $this->pages($router, $panel));
     }
 
+    /** @param list<Closure(Router): mixed> $routes */
+    private function added(Router $router, array $routes): void
+    {
+        foreach ($routes as $register) {
+            $router->group([], $register);
+        }
+    }
+
     private function pages(Router $router, PanelDefinition $panel): void
     {
+        $this->added($router, $panel->extensions->authenticatedRoutes);
         if ($panel->accounts->profile !== null) {
             $router->put('password', [ProfileController::class, 'updatePassword'])->name('password.update');
         }

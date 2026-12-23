@@ -21,6 +21,7 @@ use Halogen\Entries\ShownInfolist;
 use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
+use Halogen\HookComponent;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
@@ -158,8 +159,8 @@ final readonly class ResourceAccess
             && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
     }
 
-    /** Whether the user may see an item of the sidebar or of the user menu. */
-    public function allowsItem(NavigationItem|MenuItem $item): bool
+    /** Whether the user may see an item of the sidebar or of the user menu, or a render hook's component. */
+    public function allowsItem(NavigationItem|MenuItem|HookComponent $item): bool
     {
         return $item->ability === null || $this->gate->inspect($item->ability, $item->abilityModel ?? [])->allowed();
     }

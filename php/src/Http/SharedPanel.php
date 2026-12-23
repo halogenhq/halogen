@@ -66,6 +66,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private LivePages $live,
         private SecondFactors $factors,
         private Palette $palette,
+        private RenderHooks $hooks,
     ) {}
 
     public function auth(): Auth
@@ -105,6 +106,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             globalSearch: $isMember ? $this->palette->toSchema() ?? Absent::Property : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             notificationsPosition: $settings->toasts ?? Absent::Property,
+            renderHooks: $this->hooks->shown($isMember) ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),
         );
 
@@ -132,6 +134,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
         return [
             'navigationBadges' => LivePages::live(Inertia::optional($this->navigationBadges(...)), $isMember ? $this->live->ofNavigation() : []),
+            ...($this->hooks->computesProps() ? ['renderHookProps' => Inertia::optional(fn (): Map => $isMember ? $this->hooks->props($context->request, $user) : new Map)] : []),
             ...($isMember && $this->panel->notifications->isStored ? [
                 'unreadDatabaseNotificationsCount' => LivePages::live(fn (): ?int => $this->notifications->unread($user), $this->live->ofUser($user, BroadcastEvent::HalogenNotification), null),
                 'databaseNotifications' => $this->notifications->page($user, $context->request),

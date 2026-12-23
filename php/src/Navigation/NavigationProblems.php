@@ -141,11 +141,22 @@ final class NavigationProblems
     /** @param class-string<Model>|null $model */
     private function ability(string $at, ?string $ability, ?string $model): void
     {
+        $problem = self::ofAbility($at, $ability, $model);
+        if ($problem !== null) {
+            $this->problems[] = $problem;
+        }
+    }
+
+    /** @param class-string<Model>|null $model */
+    public static function ofAbility(string $at, ?string $ability, ?string $model): ?string
+    {
         $gate = app(Gate::class);
         $policy = $model === null ? null : $gate->getPolicyFor($model);
-        if ($ability !== null && ! $gate->has($ability) && ! (is_object($policy) && is_callable([$policy, $ability]))) {
-            $this->problems[] = "{$at} asks for the ability [{$ability}], which no gate".($model === null ? '' : " and no policy of {$model}").' has.';
+        if ($ability === null || $gate->has($ability) || (is_object($policy) && is_callable([$policy, $ability]))) {
+            return null;
         }
+
+        return "{$at} asks for the ability [{$ability}], which no gate".($model === null ? '' : " and no policy of {$model}").' has.';
     }
 
     private function groupOf(string $class): ?string
