@@ -40,6 +40,7 @@ final class Meetup extends Model
             'ends_at' => 'datetime',
             'registration_closes_at' => 'datetime',
             'online' => 'boolean',
+            'stream_key' => 'encrypted',
             'paid' => 'boolean',
             'hashtags' => 'array',
             'languages' => 'array',

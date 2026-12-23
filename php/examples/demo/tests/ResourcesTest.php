@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use App\Enums\Role;
+use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\User;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 use function Pest\Laravel\actingAs;
@@ -31,6 +33,7 @@ it('creates a record of each resource', function (string $slug, array $input) {
     ['comments', ['post_id' => 1, 'author_name' => 'Ada', 'author_email' => 'ada@example.net', 'body' => 'Thanks']],
     ['categories', ['name' => 'Hardware', 'slug' => 'hardware']],
     ['tags', ['name' => 'Zig', 'handle' => 'zig']],
+    ['meetups', ['title' => 'Rust night', 'starts_at' => '2027-03-01T11:00:00Z', 'venue_id' => 1, 'capacity' => 40, 'reserved_seats' => 4]],
     ['venues', ['name' => 'Hall', 'capacity' => 10, 'address' => '1 Le Loi', 'city' => 'Hue', 'country_code' => 'VN']],
     ['subscribers', ['email' => 'ada@example.net', 'first_name' => 'Ada']],
     ['issues', ['number' => 90, 'subject' => 'Spring']],
@@ -104,4 +107,36 @@ it('lets no member in before they verify their address', function () {
     actingAs(User::query()->where('email', 'invited@example.com')->firstOrFail());
 
     get('/admin/forge')->assertForbidden();
+});
+
+it('keeps a meetup on Hanoi time, and its stream key out of the page and the database', function () {
+    actingAs(persona(Role::Moderator));
+
+    postJson('/admin/forge/meetups', ['title' => 'Rust night', 'starts_at' => '2027-03-01T11:30:00Z', 'online' => true, 'stream_url' => 'https://live.example.com', 'stream_key' => 'rtmp-key', 'venue_id' => 1])->assertStatus(302)->assertSessionHasNoErrors();
+    $meetup = Meetup::query()->where('title', 'Rust night')->firstOrFail();
+    expect($meetup->starts_at->toJSON())->toBe('2027-03-01T11:30:00.000000Z')
+        ->and($meetup->stream_key)->toBe('rtmp-key')
+        ->and($meetup->getRawOriginal('stream_key'))->not->toContain('rtmp-key')
+        ->and($meetup->venue_id)->toBeNull();
+    get("/admin/forge/meetups/{$meetup->id}/edit")->assertOk()->assertSee('Ho_Chi_Minh')->assertDontSee('rtmp-key');
+});
+
+it('refuses a value that another record of the title has', function (string $slug, array $input, string $field) {
+    actingAs(persona(Role::Admin));
+
+    postJson("/admin/forge/{$slug}", $input)->assertUnprocessable()->assertJsonValidationErrorFor($field);
+})->with([
+    ['categories', ['name' => 'News', 'slug' => 'news'], 'slug'],
+    ['tags', ['name' => 'Rust', 'handle' => 'rust'], 'handle'],
+    ['issues', ['number' => 1, 'subject' => 'Spring'], 'number'],
+    ['staff', ['name' => 'Another', 'email' => 'editor@example.com'], 'email'],
+]);
+
+it('labels each enum in the lists, and keeps the confirmed readers first', function () {
+    actingAs(persona(Role::Admin));
+
+    foreach (['posts' => 'In review', 'comments' => 'Pending', 'meetups' => 'Workshop', 'subscribers' => 'Unsubscribed', 'issues' => 'Scheduled', 'staff' => 'Contributor'] as $slug => $label) {
+        get("/admin/forge/{$slug}")->assertOk()->assertSee($label);
+    }
+    get('/admin/forge/subscribers')->assertInertia(fn (AssertableInertia $page) => $page->where('query.filters', ['confirmed_at' => '1', 'status' => 'subscribed'])->etc());
 });

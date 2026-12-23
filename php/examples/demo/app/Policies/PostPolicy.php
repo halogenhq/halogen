@@ -54,6 +54,11 @@ final class PostPolicy
         };
     }
 
+    public function feature(User $user): bool
+    {
+        return $user->role->canEdit();
+    }
+
     public function assignReviewer(User $user): Response
     {
         return $user->role->canEdit()

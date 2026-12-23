@@ -23,7 +23,7 @@ return new class extends Migration
             $table->timestamp('registration_closes_at')->nullable();
             $table->boolean('online')->default(false);
             $table->string('stream_url')->nullable();
-            $table->string('stream_key')->nullable();
+            $table->text('stream_key')->nullable();
             $table->integer('capacity')->nullable();
             $table->integer('reserved_seats')->default(0);
             $table->boolean('paid')->default(false);

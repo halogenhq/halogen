@@ -9,9 +9,12 @@ use App\Models\User;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Builder;
@@ -70,16 +73,19 @@ final class StaffResource extends Resource
     {
         return Form::make([
             TextInput::make($user->name)->required()->maxLength(255),
-            TextInput::make($user->email)->required(),
+            TextInput::make($user->email)->email()->required()->unique(),
+            Textarea::make($user->bio)->rows(3)->nullable()->maxLength(500)->hiddenOn(Operation::Create)->columnSpanFull(),
         ]);
     }
 
     public function table(Columns $user): Table
     {
         return Table::make([
-            TextColumn::make($user->name),
-            TextColumn::make($user->email),
-            TextColumn::make($user->role),
+            TextColumn::make($user->name)->sortable()->searchable(),
+            TextColumn::make($user->email)->sortable()->searchable()->toggleable(),
+            TextColumn::make($user->role)->badge()->labels(Role::options()),
+        ])->filters([
+            TernaryFilter::nullable($user->email_verified_at)->name('verified')->label(__('Email verified')),
         ]);
     }
 

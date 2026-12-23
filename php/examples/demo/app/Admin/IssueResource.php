@@ -12,9 +12,12 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
+use Halogen\Schema\Color;
+use Halogen\Schema\Operation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
+use SortDirection;
 
 /** @extends \Halogen\Resource<Issue> */
 final class IssueResource extends Resource
@@ -34,7 +37,7 @@ final class IssueResource extends Resource
     public function form(Columns $issue): Form
     {
         return Form::make([
-            TextInput::make($issue->number)->required(),
+            TextInput::make($issue->number)->required()->minValue(1)->unique()->disabledOn(Operation::Edit),
             TextInput::make($issue->subject)->required()->maxLength(150),
         ]);
     }
@@ -42,12 +45,15 @@ final class IssueResource extends Resource
     public function table(Columns $issue): Table
     {
         return Table::make([
-            TextColumn::make($issue->number),
-            TextColumn::make($issue->subject),
-            TextColumn::make($issue->status),
-            TextColumn::make($issue->send_at),
-            TextColumn::make($issue->sent_at),
-        ]);
+            TextColumn::make($issue->number)->prefix('#')->sortable(),
+            TextColumn::make($issue->subject)->searchable()->limit(60),
+            TextColumn::make($issue->status)->badge()->labels(IssueStatus::options())->colors([
+                IssueStatus::Scheduled->value => Color::Warning,
+                IssueStatus::Sent->value => Color::Success,
+            ]),
+            TextColumn::make($issue->send_at)->label(__('Sends'))->dateTime()->sortable(),
+            TextColumn::make($issue->sent_at)->label(__('Sent'))->dateTime()->sortable(),
+        ])->defaultSort($issue->number, SortDirection::Descending);
     }
 
     public function beforeSave(Model $issue): void

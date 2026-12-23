@@ -12,6 +12,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
+use Halogen\Schema\Derive;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -39,16 +40,22 @@ final class CategoryResource extends Resource
     {
         return Form::make([
             TextInput::make($category->name)->required()->maxLength(255),
-            TextInput::make($category->slug)->required()->maxLength(255),
-            Select::relationship($category->parent->name),
+            TextInput::make($category->slug)
+                ->deriveFrom($category->name, Derive::Slug)
+                ->hint(__('Follows the name until you edit it'))
+                ->prefix('/categories/')
+                ->required()
+                ->maxLength(255)
+                ->unique(),
+            Select::relationship($category->parent->name)->label(__('Parent')),
         ]);
     }
 
     public function table(Columns $category): Table
     {
         return Table::make([
-            TextColumn::make($category->name),
+            TextColumn::make($category->name)->sortable()->searchable(),
             TextColumn::make($category->slug),
-        ]);
+        ])->defaultSort($category->position);
     }
 }

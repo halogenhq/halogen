@@ -11,6 +11,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Resource;
+use Halogen\Schema\Derive;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -37,16 +38,16 @@ final class TagResource extends Resource
     public function form(Columns $tag): Form
     {
         return Form::make([
-            TextInput::make($tag->name)->required()->maxLength(255),
-            TextInput::make($tag->handle)->required()->maxLength(255),
+            TextInput::make($tag->name)->required()->maxLength(255)->unique(),
+            TextInput::make($tag->handle)->deriveFrom($tag->name, Derive::Lowercase)->prefix('#')->required()->maxLength(255)->unique(),
         ]);
     }
 
     public function table(Columns $tag): Table
     {
         return Table::make([
-            TextColumn::make($tag->name),
-            TextColumn::make($tag->handle),
+            TextColumn::make($tag->name)->sortable()->searchable(),
+            TextColumn::make($tag->handle)->prefix('#')->copyable(),
         ]);
     }
 }

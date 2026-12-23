@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Enums;
 
-enum Role: string
+use Halogen\HasLabel;
+
+enum Role: string implements HasLabel
 {
+    use Labelled;
+
     case Admin = 'admin';
     case Editor = 'editor';
     case Author = 'author';

@@ -4,22 +4,38 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Enums\Stage;
 use App\Models\Post;
 use App\Models\User;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Form\Checkbox;
+use Halogen\Form\DatePicker;
+use Halogen\Form\DateTimePicker;
 use Halogen\Form\Form;
 use Halogen\Form\Select;
+use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
+use Halogen\Schema\Alignment;
+use Halogen\Schema\Color;
+use Halogen\Schema\Derive;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Operation;
 use Halogen\Table\IconColumn;
+use Halogen\Table\SelectFilter;
 use Halogen\Table\Table;
+use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use SortDirection;
+
+use function Halogen\Form\field;
 
 /** @extends \Halogen\Resource<Post> */
 final class PostResource extends Resource
@@ -27,6 +43,9 @@ final class PostResource extends Resource
     protected string $model = Post::class;
 
     private const int MAX_DRAFTS = 20;
+
+    // The day The Forge first went out.
+    private const string FOUNDED_ON = '2019-04-01';
 
     /** Writers reach their own posts alone. */
     public function query(Builder $query): Builder
@@ -58,26 +77,83 @@ final class PostResource extends Resource
     public function form(Columns $post): Form
     {
         return Form::make([
-            TextInput::make($post->title)->required()->maxLength(255),
-            Select::relationship($post->category->name),
-            Select::relationship($post->reviewer->name)->visibleFor('assignReviewer'),
-            TextInput::make($post->reading_time),
-            TextInput::make($post->fee)->visibleFor('viewFee'),
-            Toggle::make($post->published)->visibleFor('publishPosts'),
-            TextInput::make($post->seo_title)->maxLength(255),
+            Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
+            TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
+            Select::relationship($post->category->name)->label(__('Category')),
+            Select::relationship($post->reviewer->name)->label(__('Reviewer'))->visibleFor('assignReviewer'),
+            Textarea::make($post->excerpt)
+                ->rows(3)
+                ->autosize()
+                ->nullable()
+                ->maxLength(500)
+                ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                ->columnSpanFull(),
+            TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+            TextInput::make($post->fee)
+                ->minValue(0)
+                ->suffix('₫')
+                ->helperText(__('What the magazine pays a freelance writer.'))
+                ->visibleFor('viewFee'),
+            Toggle::make($post->published)
+                ->onIcon(Icon::Eye)
+                ->offIcon(Icon::EyeOff)
+                ->onColor(Color::Success)
+                ->visibleFor('publishPosts'),
+            DateTimePicker::make($post->published_at)
+                ->minDate(Carbon::parse(self::FOUNDED_ON))
+                ->visibleWhen(field($post->published)->isTrue())
+                ->visibleFor('publishPosts'),
+            DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
+            Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
+            TextInput::make($post->seo_title)
+                ->label(__('SEO title'))
+                ->deriveFrom($post->title, Derive::Copy)
+                ->nullable()
+                ->maxLength(255)
+                ->helperText(__('Follows the title until edited.')),
+            TextInput::make($post->canonical_url)
+                ->label(__('Canonical URL'))
+                ->url()
+                ->nullable()
+                ->disabled()
+                ->hint(__('Set on import'))
+                ->hintIcon(Icon::Lock),
         ]);
     }
 
     public function table(Columns $post): Table
     {
         return Table::make([
-            TextColumn::make($post->title),
-            TextColumn::make($post->stage),
-            TextColumn::relationship($post->user->name),
-            IconColumn::boolean($post->published),
-            TextColumn::make($post->published_at),
-            TextColumn::make($post->fee)->visibleFor('viewFee'),
-        ]);
+            TextColumn::make($post->id)->label(__('ID'))->sortable()->searchable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->title)->sortable()->searchable(),
+            TextColumn::make($post->slug)->searchable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->stage)->badge()->labels(Stage::options())->colors([
+                Stage::Pitch->value => Color::Gray,
+                Stage::Draft->value => Color::Gray,
+                Stage::InReview->value => Color::Warning,
+                Stage::Ready->value => Color::Success,
+            ])->toggleable(),
+            TextColumn::relationship($post->user->name)->label(__('Author'))->sortable()->searchable(),
+            IconColumn::boolean($post->published)->alignment(Alignment::Center),
+            TextColumn::make($post->published_at)->dateTime()->sortable(),
+            TextColumn::make($post->expires_on)->date()->toggleableHiddenByDefault(),
+            TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
+            TextColumn::make($post->fee)->money('VND')->default(0)->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
+        ])->filters([
+            TernaryFilter::make($post->published),
+            TernaryFilter::nullable($post->cover)
+                ->placeholder(__('With or without a cover'))
+                ->trueLabel(__('With a cover'))
+                ->falseLabel(__('Without a cover')),
+            SelectFilter::enum($post->stage)->multiple()->placeholder(__('Any stage')),
+            SelectFilter::relationship($post->user->name)->label(__('Author')),
+            SelectFilter::relationship($post->category->name)
+                ->label(__('Category'))
+                ->preload()
+                ->emptyOption()
+                ->emptyOptionLabel(__('Uncategorized')),
+        ])->defaultSort($post->id, SortDirection::Descending);
     }
 
     /** Readers read about 200 words a minute, which estimates the time that no editor set. */
@@ -96,7 +172,7 @@ final class PostResource extends Resource
 
     public function mutateBeforeSave(Model $post, array $attributes): array
     {
-        return $post->published_at === null ? $this->published($attributes) : $attributes;
+        return $this->published($attributes + ['published' => $post->published, 'published_at' => $post->published_at]);
     }
 
     public function beforeCreate(Model $post): void
