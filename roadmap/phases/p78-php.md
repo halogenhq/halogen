@@ -267,7 +267,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.18 | **Rich text, Markdown, repeaters and builders (P31, P32).** | `php/src/RichContent/**`, `src/Form/{RichEditor,MarkdownEditor,Repeater,Builder}*` | todo |
 | T78.19 | **Infolists, navigation and pages (P33, P23, P34),** with `make:halogen-page` and `make:halogen-component`. | `php/src/{Entries,Navigation}/**`, `src/Page*` | done but for what the notes leave to other tasks |
 | T78.20 | **PH4's pages and Shop's content,** as T70.16. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
-| T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | todo |
+| T78.21 | **Widgets and notifications (P11, P13),** on Laravel's notifications and the database channel. | `php/src/{Widgets,Notifications}/**` | done but for what the notes leave to other tasks |
 | T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export}/**` | todo |
 | T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | todo |
 | T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
@@ -492,7 +492,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The input** reaches no event, no log line of Halogen's and no session: a refused form flashes none of it. A download waits in the cache encrypted, for five minutes and one visit of the user who ran it. A query that fails still logs its bindings, as Laravel does for any write.
 - **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes a test with `--test`, where Rust's always does, and takes no `--test` beside `--page`.
-- **For the tasks that own them:** a notification's `runUrl` (T78.21), the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
+- **For the tasks that own them:** the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
 - **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
 - **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
 - **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
@@ -536,7 +536,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The cache's purge, the index's rebuild and Invite staff wait for queued actions (T78.34) and invitations (T78.35).
-- **For the tasks that own them:** a host's field that uploads (T78.26); a page's upload, which the boot check refuses, since a page has no record to keep the file for (T78.22, whose profile page needs one); a post's article in its infolist (T78.18); widgets on a page (T78.21); the profile and registration pages (T78.22); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
+- **For the tasks that own them:** a host's field that uploads (T78.26); a page's upload, which the boot check refuses, since a page has no record to keep the file for (T78.22, whose profile page needs one); a post's article in its infolist (T78.18); the profile and registration pages (T78.22); a plugin's asset modules (T78.23); the expanded row, which reads its infolist through `RecordEntries` (T78.29); cells that a component writes (T78.30); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -549,6 +549,18 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Left for their tasks:** the join row's values in the related record's Edit modal (T78.18); the export of a staff member's posts (T78.22); a create that the application replaces, which reuses a tag (T78.31).
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.
+
+**T78.21 notes**
+- **Done, widgets:** stats, charts, tables and custom widgets; counts, sums, averages and extremes with a comparison, ranges and targets; trends from the minute to the year; partitions by a column or a relation; dashboards with filters, the panel's home among them; widgets on a resource's list and its record's pages; `eager()`, `poll()`, `cache()`, `visibleFor()`; `make:halogen-widget`, `make:halogen-dashboard`; and the test kit.
+- **Done, notifications:** toasts with actions, the bell on Laravel PHP's `database` channel, `runUrl()`, `halogen:install --notifications`, and the test kit over `Notification::fake()`.
+- **A dashboard is a page.** `pages()` takes it, with no setter of its own. An empty `slug()` makes it the home, and `widgets()` of the panel adds to the home alone.
+- **A refused filter** leaves the widgets on the filters' defaults, and the form keeps the value with its error. The query string alone sets a filter.
+- **Periods** follow `app.timezone`, and a stat's ranges UTC, as the contract says.
+- **A cached widget** is kept by tenant, locale, zone, filters and the page. Laravel PHP's `Cache::flexible()` refreshes it.
+- **The bell** shows a user their own notifications of the type `halogen`, whichever tenant they were about. They stay until the user removes them. A host prunes the table on its own schedule.
+- **`runUrl()` isn't signed.** The run authorizes, limits and locks as a press on the page does. It refuses an action with a form.
+- **A morph map** that a host enforces names its user model too, since a notification stores the user's type.
+- **Left for their tasks:** a table widget's summaries (T78.30), widgets that follow a record's changes and broadcast toasts (T78.33), and in The Forge `AgendaOverview` (T78.31) and `IssueReach`, which follows a send (T78.34).
 
 **T78.22 notes**
 - **Accounts** run on Laravel PHP's guards, password broker and `MustVerifyEmail`, with `pragmarx/google2fa` and `web-auth/webauthn-lib` where the account pages need them. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
