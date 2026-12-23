@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 
 	"go.laravel.com/db"
@@ -305,6 +306,115 @@ func TestAProgramOfAnUnsubscribedTitleLinksNoneOfWhatNeedsTheSubscription(t *tes
 			if _, documented := operation.Responses["402"]; documented != gated {
 				t.Errorf("%s %s documents a 402: %t", method, path, documented)
 			}
+		}
+	}
+}
+
+type sectionPick struct {
+	CategoryID int64            `json:"category_id"`
+	Category   *models.Category `json:"category,omitzero" model:"belongs_to"`
+}
+
+type beatInput struct {
+	CategoryID int64                  `json:"category_id"`
+	Category   *models.Category       `json:"category,omitzero" model:"belongs_to"`
+	Others     db.JSON[[]sectionPick] `json:"others"`
+}
+
+type giveBeat struct{}
+
+func (giveBeat) Definition(d *action.Definition[models.User, beatInput]) *action.Definition[models.User, beatInput] {
+	return d.Schema(func(in *beatInput) []form.Component {
+		return []form.Component{
+			form.NewSelect(&in.CategoryID).Relationship(&in.Category, "name"),
+			form.NewRepeater(&in.Others).Schema(func(pick *sectionPick) []form.Component {
+				return []form.Component{form.NewSelect(&pick.CategoryID).Relationship(&pick.Category, "name")}
+			}),
+		}
+	})
+}
+
+func (giveBeat) Authorize(context.Context, *models.User, *models.User) error { return nil }
+
+func (giveBeat) Handle(context.Context, *models.User, *models.User, beatInput) (*action.Result, error) {
+	return nil, nil
+}
+
+// Its sections alone need the subscription, and its posts and its staff choose one.
+func sectionsDesk() *halogen.Panel[models.User] {
+	panels := halogen.For[models.User]()
+	posts := panels.NewResource[models.Post]().
+		TenantOwnershipRelationship(func(p *models.Post) *int64 { return &p.PublicationID }).
+		Policy(halogen.Policy[models.Post, models.User]{
+			ViewAny: policies.ViewAnyPosts, View: policies.ViewPost, Create: policies.CreatePost, Update: policies.UpdatePost, Delete: policies.DeletePost,
+		}).
+		Form(func(p *models.Post) *form.Form {
+			return form.New(form.NewTextInput(&p.Title).Required(), form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name"))
+		}).
+		Table(func(p *models.Post) *table.Table {
+			return table.New(
+				table.NewTextInputColumn(&p.Title),
+				table.NewSelectColumn(&p.CategoryID).Relationship(&p.Category, "name"),
+			).
+				Filters(
+					table.NewRelationshipSelectFilter(&p.Category, "name").Searchable(),
+					table.NewRelationshipSelectFilter(&p.Subcategory, "name"),
+				)
+		})
+	staff := panels.NewResource[models.User]().Slug("staff").
+		WithoutTenantScope().
+		Policy(halogen.Policy[models.User, models.User]{
+			ViewAny: policies.ViewAnyStaff, View: policies.ViewStaffMember, Create: policies.InviteStaff, Update: policies.UpdateStaffMember, Delete: policies.DeleteStaffMember,
+		}).
+		Form(func(u *models.User) *form.Form { return form.New(form.NewTextInput(&u.Name).Required()) }).
+		Table(func(u *models.User) *table.Table { return table.New(table.NewTextColumn(&u.Name)) }).
+		RecordActions(action.NewRecordAction(giveBeat{})).
+		RelationManagers(panels.NewRelationManager(func(u *models.User) *[]models.Post { return &u.Posts }).
+			Form(func(p *models.Post) *form.Form {
+				return form.New(form.NewSelect(&p.CategoryID).Relationship(&p.Category, "name").TableSelect())
+			}).
+			Table(func(p *models.Post) *table.Table { return table.New(table.NewTextColumn(&p.Title)) }))
+
+	return halogen.NewPanel("press", policies.ViewPanel).Renderer(react.New()).
+		Tenant[models.Publication]().
+		TenantBillingProvider(subscriptions{}).
+		Resources(posts, staff, admin.Categories().RequiresTenantSubscription())
+}
+
+func TestWhatNeedsTheSubscriptionIsNoOptionWithoutIt(t *testing.T) {
+	client := tests.New(t, withPanel(sectionsDesk()))
+	ctx := client.Context()
+	manager := tests.Staff(t, ctx, models.RoleAdmin)
+	browser := tests.AsUser(client.NewBrowser(), manager)
+	for _, slug := range []string{"forge", "anvil"} {
+		owner := title(t, ctx, slug)
+		create(t, ctx, &models.Category{PublicationID: owner.ID, Name: "Soldering"})
+		post := create(t, ctx, &models.Post{PublicationID: owner.ID, UserID: manager.ID, Title: "Forging in the cold", Slug: slug + "-cold"})
+		posts, member := "/press/"+slug+"/posts", "/press/"+slug+"/staff/"+manager.AuthIdentifier()
+		status := http.StatusOK
+		if slug == "anvil" {
+			status = http.StatusPaymentRequired
+		}
+
+		for _, path := range []string{
+			posts + "/filters/category/options",
+			posts + "/columns/category_id/options",
+			member + "/actions/give-beat/fields/category_id/options",
+			member + "/actions/give-beat/fields/others.category_id/options",
+			member + "/relations/posts/fields/category_id/options",
+			member + "/relations/posts/fields/category_id/table",
+		} {
+			if got := browser.GetJSON(path); got.Status != status {
+				t.Errorf("%s answers %d, want %d", path, got.Status, status)
+			}
+		}
+		// A filter's options that come with the list are left out of it.
+		if got := strings.Contains(browser.Get(posts).AssertOK().Body, "Soldering"); got != (slug == "forge") {
+			t.Errorf("the list of %s holds a section's name: %t", slug, got)
+		}
+		browser.PatchJSON(posts+"/"+strconv.FormatInt(post.ID, 10)+"/columns/title", map[string]any{"value": "Forging in the heat"}).AssertOK()
+		if stored := client.Find[models.Post](post.ID); stored.Title != "Forging in the heat" {
+			t.Errorf("the cell of %s holds %q", slug, stored.Title)
 		}
 	}
 }

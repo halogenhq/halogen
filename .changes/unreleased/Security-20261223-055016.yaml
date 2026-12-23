@@ -1,0 +1,3 @@
+kind: Security
+body: "Without a subscription, a tenant is offered no record of a resource that needs one, wherever a select or a filter of another resource offers it. Filters, select columns, actions' forms and relation managers offered it. This affects panels with tenant billing where only some resources need a subscription."
+time: 2026-12-23T05:50:16.000000+07:00
