@@ -6,7 +6,7 @@ The Forge is Halogen's reference application: a software magazine and its commun
 - [the logins](../../../rust/examples/demo/README.md#logins), each with the password `password`. The PHP panel asks for no second factor;
 - [the coverage map](../../../rust/examples/demo/README.md#coverage-map), which says where the magazine uses each feature and why, with a column for each language.
 
-[P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves, and The Forge serves what it has: the staff's panel at `/admin`, with the lists, the forms and the policies of nine resources.
+[P78](../../../roadmap/phases/p78-php.md) builds the PHP implementation in waves, and The Forge serves what it has: the staff's panel at `/admin`, with the lists, the forms, the actions and the policies of nine resources.
 
 ## Serving the app
 
@@ -28,9 +28,10 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 | Path | What it holds |
 |---|---|
 | `app/Providers` | The staff's panel, its gate and the names of the polymorphic types |
-| `app/Admin` | The panel's resources |
+| `app/Admin`, `app/Admin/Actions` | The panel's resources, and what the staff run on their records |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
 | `database/migrations`, `database/seeders` | The tables, and a seeder for each desk |
+| `config/services.php` | The partners' feed, whose address is `PARTNER_FEED_URL` |
 | `tests` | The application's tests |
 
 ## Running the tests
@@ -44,4 +45,5 @@ vendor/bin/pest
 The tests start each time from the seed, on SQLite in memory.
 
 - `ConformanceTest` answers the shared cases of `conformance/http`. `known-missing.json` lists those that the PHP Forge doesn't answer yet, each with the task of P78 that brings what it asks for. A listed case that passes fails the run.
+- `ActionsTest` runs the desks' actions, with the partners' feed faked.
 - `ResourcesTest` holds the magazine's own rules.

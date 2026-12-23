@@ -54,6 +54,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Read a choice through `FormChoices` and `RelatedRecords`.** The first refuses a field that the user can't choose in, and the second asks the related resource's `viewAny` and query. `RelatedRecords::rule()` checks each key that a write adds.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
+- **Send each icon's drawing** with what names it, through `IconDrawings::in()`. The browser draws no other.
 - **Refuse with an exception.** `Failure` answers it with the error page, or with a toast on the page that sent the write.
 - **Declare a model's column through `Columns`.** A builder states the values that it takes in its `@param`, as `Column<Model, bool>`, and in `accepts()` for the boot check.
 - **Clean a value in `Field::clean()`,** which runs before conditions, rules and `unique`. `hydrate()` and `dehydrate()` convert between the model's value and the wire's.
