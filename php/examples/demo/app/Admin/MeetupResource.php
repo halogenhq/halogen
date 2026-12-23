@@ -11,11 +11,14 @@ use App\Models\Meetup;
 use App\Models\Venue;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
+use Halogen\Form\Callout;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\DateRangePicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\Fieldset;
 use Halogen\Form\Form;
 use Halogen\Form\FormState;
+use Halogen\Form\Group;
 use Halogen\Form\Select;
 use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
@@ -25,6 +28,7 @@ use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Schema\SplitKey;
+use Halogen\Schema\Status;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -63,20 +67,22 @@ final class MeetupResource extends Resource
                     __('Deep dives') => self::levels(Level::Advanced, Level::Masterclass),
                 ])
                 ->disabledOptions(Level::Masterclass),
-            // Venues book their rooms by the quarter hour, and the registration closes on one too.
-            DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
-                ->label(__('When'))
-                ->startLabel(__('Starts at'))
-                ->endLabel(__('Ends at'))
-                ->required()
-                ->timezone(self::TIMEZONE)
-                ->minutesStep(15)
-                ->columnSpanFull(),
-            DateTimePicker::make($meetup->registration_closes_at)
-                ->timezone(self::TIMEZONE)
-                ->minutesStep(15)
-                ->beforeOrEqual($meetup->starts_at)
-                ->helperText(__('Registration closes by the start.')),
+            Group::make()->columns(2)->columnSpanFull()->schema([
+                // Venues book their rooms by the quarter hour, and the registration closes on one too.
+                DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
+                    ->label(__('When'))
+                    ->startLabel(__('Starts at'))
+                    ->endLabel(__('Ends at'))
+                    ->required()
+                    ->timezone(self::TIMEZONE)
+                    ->minutesStep(15)
+                    ->columnSpanFull(),
+                DateTimePicker::make($meetup->registration_closes_at)
+                    ->timezone(self::TIMEZONE)
+                    ->minutesStep(15)
+                    ->beforeOrEqual($meetup->starts_at)
+                    ->helperText(__('Registration closes by the start.')),
+            ]),
             Toggle::make($meetup->online),
             Select::relationship($meetup->venue->name)
                 ->label(__('Venue'))
@@ -90,22 +96,31 @@ final class MeetupResource extends Resource
                         $state->set($meetup->capacity, $venue->capacity);
                     }
                 }),
-            TextInput::make($meetup->stream_url)
-                ->label(__('Stream URL'))
-                ->url()
-                ->startsWith('https://')
-                ->validationAttribute(__('stream address'))
-                ->nullable()
-                ->required()
-                ->visibleWhen(field($meetup->online)->isTrue()),
+            Group::make()->visibleWhen(field($meetup->online)->isTrue())->columnSpanFull()->schema([
+                Callout::make(__('Online meetups are recorded'))->description(__('Attendees agree to the recording when they join the stream.'))->status(Status::Info),
+                TextInput::make($meetup->stream_url)
+                    ->label(__('Stream URL'))
+                    ->url()
+                    ->startsWith('https://')
+                    ->validationAttribute(__('stream address'))
+                    ->nullable()
+                    ->required(),
+            ]),
             TextInput::make($meetup->stream_key)
                 ->password()
                 ->revealable()
                 ->nullable()
                 ->maxLength(255)
-                ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled())),
+                ->visibleWhen(field($meetup->online)->isTrue()->and(field($meetup->stream_url)->filled()))
+                ->columnSpanFull(),
             TextInput::make($meetup->capacity)->minValue(1)->placeholder(__('Unlimited')),
             TextInput::make($meetup->reserved_seats)->minValue(0)->lte($meetup->capacity)->default(0)->visibleWhen(field($meetup->capacity)->filled()),
+            // The organiser sees at once when the sponsors leave no seat for public registration.
+            Callout::make(__('Sponsors hold every seat'))
+                ->description(__('Public registration has no seats left until the capacity grows.'))
+                ->status(Status::Warning)
+                ->visibleWhen(field($meetup->reserved_seats)->gte(field($meetup->capacity)))
+                ->columnSpanFull(),
             Select::boolean($meetup->paid)->label(__('Paid entry'))->default(false),
             TextInput::make($meetup->price)
                 ->money('VND')
@@ -114,14 +129,16 @@ final class MeetupResource extends Resource
                 ->requiredWhen(field($meetup->paid)->isTrue())
                 ->disabledWhen(field($meetup->paid)->isTrue()->not())
                 ->prohibitedUnless($meetup->paid, true),
-            TagsInput::make($meetup->hashtags)
-                ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
-                ->tagPrefix('#')
-                ->splitKeys(SplitKey::Space, SplitKey::Comma)
-                ->color(Color::Info)
-                ->maxItems(6)
-                ->tagRules('alpha_dash', 'max:30'),
-            TagsInput::separated($meetup->keywords, ',')->helperText(__("The event page's meta keywords.")),
+            Fieldset::make(__('Discovery'))->withoutBorder()->columnSpanFull()->schema([
+                TagsInput::make($meetup->hashtags)
+                    ->suggestions('rust', 'laravel', 'react', 'postgres', 'ai')
+                    ->tagPrefix('#')
+                    ->splitKeys(SplitKey::Space, SplitKey::Comma)
+                    ->color(Color::Info)
+                    ->maxItems(6)
+                    ->tagRules('alpha_dash', 'max:30'),
+                TagsInput::separated($meetup->keywords, ',')->helperText(__("The event page's meta keywords.")),
+            ]),
             // The first language is the one that the meetup is held in.
             Select::make($meetup->languages)
                 ->options([
@@ -139,7 +156,7 @@ final class MeetupResource extends Resource
                 ->reorderable()
                 ->default('vi'),
             CheckboxList::enum($meetup->audiences)->descriptions(Audience::descriptions())->columns(2)->bulkToggleable(),
-        ]);
+        ])->columns(2);
     }
 
     public function table(Columns $meetup): Table
@@ -157,8 +174,8 @@ final class MeetupResource extends Resource
                 ->labels([true => __('Streamed'), false => __('In the room only')])
                 ->iconOnly()
                 ->toggleableHiddenByDefault(),
-            TextColumn::make($meetup->starts_at)->dateTime()->sortable(),
-            TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->toggleableHiddenByDefault(),
+            TextColumn::make($meetup->starts_at)->dateTime()->timezone(self::TIMEZONE)->sortable(),
+            TextColumn::make($meetup->ends_at)->label(__('Ends'))->dateTime()->timezone(self::TIMEZONE)->toggleableHiddenByDefault(),
             TextColumn::make($meetup->price)->money('VND')->placeholder(__('Free'))->toggleableHiddenByDefault(),
         ])->defaultSort($meetup->starts_at, SortDirection::Descending);
     }

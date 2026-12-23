@@ -61,7 +61,7 @@ final class SubscriberResource extends Resource
                 ->columns(2)
                 ->columnSpanFull(),
             Hidden::make($subscriber->source)->default('panel'),
-        ]);
+        ])->columns(2);
     }
 
     public function table(Columns $subscriber): Table

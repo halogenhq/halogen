@@ -244,3 +244,33 @@ it('files a post under its section, for verified staff to review', function () {
     actingAs(persona(Role::Contributor));
     getJson('/admin/forge/posts/fields/subcategory_id/options?'.http_build_query(['parent' => $news->id]))->assertForbidden();
 });
+
+it('shows a meetup and an issue on Hanoi time in the list and the form, and the rest in the zone of the reader', function (Role $role, string $zone) {
+    actingAs(persona($role));
+
+    foreach (['meetups' => 'starts_at', 'issues' => 'send_at'] as $slug => $column) {
+        $page = (array) json_decode((string) json_encode(get("/admin/forge/{$slug}")->assertOk()->viewData('page')), true);
+        $columns = data_get($page, 'props.resource.table.columns');
+        expect(data_get($page, 'props.panel.timezone'))->toBe($zone)
+            ->and(collect(is_array($columns) ? $columns : [])->firstWhere('name', $column))->toHaveKey('timezone', 'Asia/Ho_Chi_Minh');
+    }
+})->with([[Role::Editor, 'Asia/Ho_Chi_Minh'], [Role::Viewer, 'Europe/Berlin']]);
+
+it('greets a guest in the language of the browser, and staff in their own', function () {
+    get('/admin/login', ['Accept-Language' => 'vi-VN'])->assertSee('<html lang="vi"', escape: false);
+    get('/admin/login', ['Accept-Language' => 'de'])->assertSee('<html lang="en"', escape: false);
+    actingAs(persona(Role::Editor));
+    get('/admin/forge/posts', ['Accept-Language' => 'en'])->assertSee('<html lang="vi"', escape: false);
+});
+
+it('saves the beats of a colleague, and takes no password for one who is invited', function () {
+    actingAs(persona(Role::Admin));
+    $sections = Category::query()->where('publication_id', 1)->limit(2)->get()->map(fn (Category $section): string => (string) $section->id);
+
+    postJson('/admin/forge/staff', ['name' => 'Ha Vu', 'email' => 'ha@example.com', 'role' => 'author', 'categories' => $sections->all(), 'password' => 'chosen-by-an-admin', 'password_confirmation' => 'chosen-by-an-admin'])
+        ->assertStatus(302)->assertSessionHasNoErrors();
+    $invited = User::query()->where('email', 'ha@example.com')->firstOrFail();
+
+    expect($invited->categories()->allRelatedIds()->all())->toEqualCanonicalizing($sections->all())
+        ->and(Hash::check('chosen-by-an-admin', $invited->password))->toBeFalse();
+});

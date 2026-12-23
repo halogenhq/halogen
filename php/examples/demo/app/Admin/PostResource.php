@@ -15,8 +15,13 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
+use Halogen\Form\Flex;
 use Halogen\Form\Form;
+use Halogen\Form\Grid;
+use Halogen\Form\Group;
+use Halogen\Form\Markdown;
 use Halogen\Form\Radio;
+use Halogen\Form\Section;
 use Halogen\Form\Select;
 use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
@@ -26,6 +31,7 @@ use Halogen\Form\ToggleButtons;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
+use Halogen\Schema\ContainerSize;
 use Halogen\Schema\Derive;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
@@ -86,67 +92,81 @@ final class PostResource extends Resource
         $reviewer = new Columns(User::class);
 
         return Form::make([
-            Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
-            TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
-            ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
-            Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
-            Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
-            Select::make($post->subcategory_id)
-                ->label(__('Subcategory'))
-                ->nullable()
-                ->optionsUsing($this->subcategories(...), $post->category_id)
-                ->editableFor('filePosts'),
-            Select::relationship($post->reviewer->name)
-                ->label(__('Reviewer'))
-                ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
-                ->searchableColumns($reviewer->name, $reviewer->email)
-                ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
-                ->editableFor('assignReviewer')
-                ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
-            Textarea::make($post->excerpt)
-                ->rows(3)
-                ->autosize()
-                ->nullable()
-                ->maxLength(500)
-                ->requiredIf($post->stage, Stage::Ready)
-                ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
-                ->belowContent(Slot::characterCount())
-                ->columnSpanFull(),
-            TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
-            TextInput::make($post->fee)
-                ->money('VND')
-                ->minValue(0)
-                ->helperText(__('What the magazine pays a freelance writer.'))
-                ->visibleFor('viewFee'),
-            Toggle::make($post->published)
-                ->onIcon(Icon::Eye)
-                ->offIcon(Icon::EyeOff)
-                ->onColor(Color::Success)
-                ->editableFor('publishPosts'),
-            DateTimePicker::make($post->published_at)
-                ->minDate(Carbon::parse(self::FOUNDED_ON))
-                ->visibleWhen(field($post->published)->isTrue())
-                ->editableFor('publishPosts'),
-            DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
-            Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
-            Radio::boolean($post->comments_enabled)->label(__('Comments'))->default(true),
-            Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
-            TextInput::make($post->seo_title)
-                ->label(__('SEO title'))
-                ->deriveFrom($post->title, Derive::Copy)
-                ->nullable()
-                ->maxLength(255)
-                ->helperText(__('Follows the title until edited.')),
-            TextInput::make($post->canonical_url)
-                ->label(__('Canonical URL'))
-                ->url()
-                ->nullable()
-                ->disabled()
-                ->hint(__('Set on import'))
-                ->hintColor(Color::Info)
-                ->hintIcon(Icon::Lock)
-                ->hintIconTooltip(__('An imported post points search engines at the address where it first ran.')),
-        ]);
+            // Side by side once the form has 48 rem, which leaves the writing column a readable measure.
+            Flex::make()->from(ContainerSize::ThreeXl)->schema([
+                Section::make(__('Content'))->schema([
+                    Select::relationship($post->user->name)->label(__('Author'))->hiddenOn(Operation::Create)->readOnly(),
+                    TextInput::make($post->title)->required()->maxLength(255)->autofocus(),
+                    Grid::make()->schema([
+                        ToggleButtons::enum($post->stage)->default(Stage::Draft)->grouped(),
+                        Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
+                    ]),
+                    Grid::make()->schema([
+                        Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+                        Select::make($post->subcategory_id)
+                            ->label(__('Subcategory'))
+                            ->nullable()
+                            ->optionsUsing($this->subcategories(...), $post->category_id)
+                            ->editableFor('filePosts'),
+                    ]),
+                    Select::relationship($post->reviewer->name)
+                        ->label(__('Reviewer'))
+                        ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
+                        ->searchableColumns($reviewer->name, $reviewer->email)
+                        ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")
+                        ->editableFor('assignReviewer')
+                        ->visibleWhen(field($post->stage)->isIn([Stage::InReview, Stage::Ready])),
+                    Textarea::make($post->excerpt)
+                        ->rows(3)
+                        ->autosize()
+                        ->nullable()
+                        ->maxLength(500)
+                        ->requiredIf($post->stage, Stage::Ready)
+                        ->helperText(__("The teaser under the headline, which a post needs before it's ready."))
+                        ->belowContent(Slot::characterCount()),
+                    TextInput::make($post->reading_time)->minValue(1)->maxValue(600)->suffix('min'),
+                    TextInput::make($post->fee)
+                        ->money('VND')
+                        ->minValue(0)
+                        ->helperText(__('What the magazine pays a freelance writer.'))
+                        ->visibleFor('viewFee'),
+                ]),
+                Group::make()->withoutGrow()->schema([
+                    Section::make(__('Publishing'))->description(__('When and to whom readers see the post.'))->icon(Icon::Send)->compact()->collapsible()->schema([
+                        Toggle::make($post->published)
+                            ->onIcon(Icon::Eye)
+                            ->offIcon(Icon::EyeOff)
+                            ->onColor(Color::Success)
+                            ->editableFor('publishPosts'),
+                        DateTimePicker::make($post->published_at)
+                            ->minDate(Carbon::parse(self::FOUNDED_ON))
+                            ->visibleWhen(field($post->published)->isTrue())
+                            ->editableFor('publishPosts'),
+                        DatePicker::make($post->expires_on)->helperText(__('The last day the post is shown.')),
+                        Radio::enum($post->visibility)->descriptions(Visibility::descriptions())->default(Visibility::Public)->inline(),
+                        Radio::boolean($post->comments_enabled)->label(__('Comments'))->default(true),
+                        Checkbox::make($post->featured)->helperText(__('Pin the post to the top of the home page.'))->visibleFor('feature'),
+                    ]),
+                    Section::make(__('Search engines'))->icon(Icon::Search)->compact()->collapsed()->schema([
+                        TextInput::make($post->seo_title)
+                            ->label(__('SEO title'))
+                            ->deriveFrom($post->title, Derive::Copy)
+                            ->nullable()
+                            ->maxLength(255)
+                            ->helperText(__('Follows the title until edited.')),
+                        TextInput::make($post->canonical_url)
+                            ->label(__('Canonical URL'))
+                            ->url()
+                            ->nullable()
+                            ->disabled()
+                            ->hint(Markdown::make(__('Set on **import**')))
+                            ->hintColor(Color::Info)
+                            ->hintIcon(Icon::Lock)
+                            ->hintIconTooltip(__('An imported post points search engines at the address where it first ran.')),
+                    ]),
+                ]),
+            ]),
+        ])->tableOfContents();
     }
 
     public function table(Columns $post): Table
