@@ -13,6 +13,7 @@ use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\ClusterController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\EditorController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
@@ -163,6 +164,10 @@ final readonly class PanelRoutes
             'option-form.edit' => $router->get("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'edit']),
             'option-form.update' => $router->patch("{$slug}/fields/{field}/option-form/{key}", [OptionFormController::class, 'update'])->middleware($live),
             'field-table' => $router->get("{$slug}/fields/{field}/table", SelectTableController::class),
+            'field-mentions' => $router->get("{$slug}/fields/{field}/mentions", [EditorController::class, 'mentions']),
+            'block-form' => $router->get("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'form']),
+            'block-form.store' => $router->post("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'preview']),
+            'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'record-action' => $router->post("{$slug}/{record}/actions/{action}", [ActionController::class, 'record'])->middleware($live),
             'record-action.form-state' => $router->post("{$slug}/{record}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
@@ -205,6 +210,10 @@ final readonly class PanelRoutes
                 'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),
                 'form-action' => $router->post("{$slug}/form-actions/{action}", [FormStateController::class, 'run']),
                 'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
+                'field-mentions' => $router->get("{$slug}/fields/{field}/mentions", [EditorController::class, 'mentions']),
+                'block-form' => $router->get("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'form']),
+                'block-form.store' => $router->post("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'preview']),
+                'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             ];
         }
         if ($page instanceof CustomPage) {
@@ -244,6 +253,10 @@ final readonly class PanelRoutes
             'form-state' => $router->post('form-state', [FormStateController::class, 'change'])->middleware($throttle),
             'field-options' => $router->get('fields/{field}/options', [OptionsController::class, 'field']),
             'field-table' => $router->get('fields/{field}/table', SelectTableController::class),
+            'field-mentions' => $router->get('fields/{field}/mentions', [EditorController::class, 'mentions']),
+            'block-form' => $router->get('fields/{field}/blocks/{block}', [EditorController::class, 'form']),
+            'block-form.store' => $router->post('fields/{field}/blocks/{block}', [EditorController::class, 'preview']),
+            'block-preview' => $router->post('fields/{field}/blocks/{block}/preview', [EditorController::class, 'storedPreview']),
             'filter-options' => $router->get('filters/{filter}/options', [OptionsController::class, 'filter']),
             'bulk-action' => $router->post('bulk-actions/{action}', BulkActionController::class)->middleware($live),
             'bulk-action.form-state' => $router->post('bulk-actions/{action}/form-state', [ActionController::class, 'bulkFormState'])->middleware($throttle),

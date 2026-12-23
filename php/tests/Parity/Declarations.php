@@ -136,6 +136,8 @@ final class Declarations
                 ]),
             ],
             ...Layouts::forms(),
+            ...Lists::forms(),
+            ...Editors::forms(),
             'form-actions' => [
                 Form::make([
                     TextInput::make($post->title)->hintAction(ShortenTitle::class),

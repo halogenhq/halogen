@@ -363,7 +363,7 @@ trait FormatsText
     }
 
     /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $of */
-    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of, bool|Absent $wrap): TextFormat
+    private function toFormat(ModelColumn|RelatedColumn|Relation|Aggregate|Computed $of, bool|Absent $wrap, bool $isHtml = false): TextFormat
     {
         return new TextFormat(
             badge: $this->isBadge ?: Absent::Property,
@@ -376,6 +376,7 @@ trait FormatsText
             expandableLimitedList: $this->isExpandable ?: Absent::Property,
             fontFamily: $this->fontFamily ?? Absent::Property,
             format: $this->format ?? Absent::Property,
+            html: $isHtml ?: Absent::Property,
             icon: $this->icon ?? Absent::Property,
             labels: ByValue::of($of, $this->labels, fn (mixed $value, string $label) => new ValueLabel($label, $value)),
             limit: $this->limit ?? Absent::Property,

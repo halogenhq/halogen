@@ -18,7 +18,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * The form as the browser holds it when a live field changes. What a hook changes is what the page shows: a save goes by
- * the fields' own rules and conditions.
+ * the fields' own rules and conditions. In a hook of an item's field, the columns of the item are that item's, and the
+ * columns of the model are the form's own.
  */
 final class FormState
 {
@@ -32,15 +33,13 @@ final class FormState
      * @internal
      *
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<string, Field>  $fields  Those that the user sees.
-     * @param  array<string, mixed>  $values
+     * @param  non-empty-list<FormLevel>  $levels  The form's own last, after the item that the hook runs in and those around it.
      */
     public function __construct(
         public readonly Operation $operation,
         private readonly RecordForm $form,
         private readonly Resource $resource,
-        private readonly array $fields,
-        private readonly array $values,
+        private readonly array $levels,
     ) {}
 
     /**
@@ -53,12 +52,12 @@ final class FormState
      */
     public function get(Column $column): mixed
     {
-        $name = $column->name();
-        $field = $this->fields[$name] ?? null;
-        $value = array_key_exists($name, $this->set) ? $this->set[$name] : $this->values[$name] ?? null;
+        [$name, $level] = [$column->name(), $this->levelOf($column)];
+        $field = $level->fields[$name] ?? null;
+        $values = [...$level->values, ...$this->setIn($level)];
 
         /** @var TValue|null */
-        return $field === null ? null : $this->form->read($this->resource, $field, $value, [...$this->values, ...$this->set]);
+        return $field === null ? null : $this->form->read($this->resource, $field, $values[$name] ?? null, $values);
     }
 
     /**
@@ -71,9 +70,10 @@ final class FormState
      */
     public function set(Column $column, mixed $value): self
     {
-        $field = $this->fields[$column->name()] ?? null;
+        $level = $this->levelOf($column);
+        $field = $level->fields[$column->name()] ?? null;
         if ($field !== null && $field->writesOn($this->operation)) {
-            $this->set[$column->name()] = $this->form->shown($this->resource, $field, $value);
+            $this->set[$level->path.$column->name()] = $this->form->shown($this->resource, $field, $value);
         }
 
         return $this;
@@ -127,11 +127,31 @@ final class FormState
      */
     private function change(Column $column, array $change): self
     {
-        $name = $column->name();
-        if (isset($this->fields[$name])) {
-            $this->changes[$name] = [...$this->changes[$name] ?? [], ...$change];
+        $level = $this->levelOf($column);
+        if (isset($level->fields[$column->name()])) {
+            $path = $level->path.$column->name();
+            $this->changes[$path] = [...$this->changes[$path] ?? [], ...$change];
         }
 
         return $this;
+    }
+
+    /** @param Column<Model|Input, mixed> $column */
+    private function levelOf(Column $column): FormLevel
+    {
+        return array_find($this->levels, fn (FormLevel $level): bool => $level->item === $column->model()) ?? $this->levels[count($this->levels) - 1];
+    }
+
+    /** @return array<string, mixed> */
+    private function setIn(FormLevel $level): array
+    {
+        $set = [];
+        foreach (array_keys($level->fields) as $name) {
+            if (array_key_exists($level->path.$name, $this->set)) {
+                $set[$name] = $this->set[$level->path.$name];
+            }
+        }
+
+        return $set;
     }
 }

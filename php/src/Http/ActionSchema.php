@@ -44,7 +44,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ActionSchema
 {
-    public function __construct(private ResourceAccess $access, private ResourceActions $actions) {}
+    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -127,9 +127,8 @@ final readonly class ActionSchema
     public function fields(Resource $resource, BoundAction $action): array
     {
         $fields = $resource instanceof ManagedResource && $action->definition instanceof LinkAction ? $resource->linkFields($action->definition) : $action->fields;
-        $seen = array_filter($fields, fn (Field $field): bool => $this->access->shows($resource, $field, null));
 
-        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->lock(), $seen));
+        return $this->fields->seen($resource, $fields, null);
     }
 
     /**

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
-use Closure;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
@@ -12,36 +11,30 @@ use Halogen\Files\FileSaves;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
-use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\FormLevel;
 use Halogen\Form\FormState;
+use Halogen\Form\FormTree;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
 use Halogen\Form\Layout;
-use Halogen\Form\Lookup;
-use Halogen\Form\MorphKey;
+use Halogen\Form\RelatedRecord;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
 use Halogen\Form\Step;
 use Halogen\Form\SubmittedForm;
 use Halogen\Form\TextInput;
 use Halogen\Icons\IconDrawings;
-use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\FieldBase;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\SelectOption;
-use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Exists;
-use Illuminate\Validation\Rules\Unique;
 use Illuminate\Validation\ValidationException;
 use SensitiveParameter;
 
@@ -53,12 +46,11 @@ use SensitiveParameter;
 final readonly class RecordForm
 {
     public function __construct(
-        private PanelResources $resources,
-        private ResourceAccess $access,
+        private FormAccess $access,
+        private FormRules $rules,
         private PanelValidator $validator,
         private RelatedRecords $related,
         private RecordValues $values,
-        private TenantOwnership $tenant,
         private CurrentPassword $passwords,
         private FileSaves $files,
     ) {}
@@ -70,16 +62,14 @@ final readonly class RecordForm
      */
     public function fields(Resource $resource, ?Model $record, ?Form $form = null): array
     {
-        $own = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, $record));
-        $own = array_values(array_map(fn (Field $field): Field => $this->locked($resource, $field, $record), $own));
+        $own = $this->access->seen($resource, $resource->resolveForm()->fields, $record);
         if ($form === null) {
             return $own;
         }
         // What the resource's own form keeps from the user stays out of the other form too.
         $names = self::names(array_filter($own, fn (Field $field): bool => $field->writesOn(self::operation($record))));
-        $fields = array_filter($form->fields, fn (Field $field): bool => in_array($field->name(), $names, true) && $this->access->shows($resource, $field, $record));
 
-        return array_values(array_map(fn (Field $field): Field => $this->locked($resource, $field, $record), $fields));
+        return $this->access->seen($resource, array_filter($form->fields, fn (Field $field): bool => in_array($field->name(), $names, true)), $record);
     }
 
     /**
@@ -156,7 +146,7 @@ final readonly class RecordForm
         try {
             $this->validated($resource, $seen, $sent, $record, $only, $stored, $action);
         } catch (ValidationException $invalid) {
-            $errors = array_filter($invalid->errors(), fn (string $path): bool => self::covers($only, $path), ARRAY_FILTER_USE_KEY);
+            $errors = array_filter($invalid->errors(), fn (string $path): bool => CheckedForm::covers($only, $path), ARRAY_FILTER_USE_KEY);
             if ($errors !== []) {
                 throw ValidationException::withMessages($errors);
             }
@@ -189,7 +179,7 @@ final readonly class RecordForm
             if ($step->afterValidation === null || array_intersect($names, array_keys($shown)) === [] || array_diff($only, $names) !== [] || array_diff(array_intersect($names, array_keys($shown)), $only) !== []) {
                 continue;
             }
-            $state = new FormState($operation, $this, $resource, $fields, $values);
+            $state = new FormState($operation, $this, $resource, [new FormLevel($fields, $values)]);
             ($step->afterValidation)($state);
 
             // A 204 has no body.
@@ -238,7 +228,7 @@ final readonly class RecordForm
     public function read(Resource $resource, Field $field, mixed $value, array $values): mixed
     {
         $state = $field->receive($value);
-        $rules = [...$field->rules(), ...$this->choiceRules($field, null, new SubmittedForm($values, [], []))];
+        $rules = [...$field->rules(), ...$this->rules->choices($field, new SubmittedForm($values, [], []))];
         if (blank($state) || $this->validator->make([$field->name() => $state], [$field->name() => ['bail', ...$rules]])->fails()) {
             return null;
         }
@@ -246,7 +236,7 @@ final readonly class RecordForm
         if (is_a($input, Input::class, true)) {
             return InputClass::held($input, $field->name(), $field->store($state));
         }
-        if ($field->isWriteOnly() || $field->isInput()) {
+        if ($field->isWriteOnly() || $field->isInput() || ! is_a($input, Model::class, true)) {
             return $state;
         }
 
@@ -263,12 +253,13 @@ final readonly class RecordForm
         if ($field->isWriteOnly()) {
             return $value;
         }
-        if (is_a($field->column->model(), Input::class, true)) {
+        $model = $field->column->model();
+        if (is_a($model, Input::class, true)) {
             $blank = new ($resource->model());
 
             return $this->values->encode([$field], $this->values->hydrate($blank, [$field], [$field->name() => InputClass::wire($value)]))[$field->name()] ?? null;
         }
-        if ($field->isInput()) {
+        if ($field->isInput() || ! is_a($model, Model::class, true)) {
             return $value;
         }
 
@@ -290,16 +281,13 @@ final readonly class RecordForm
     {
         $isNew = $record === null && $stored === null;
         $operation = $isNew ? Operation::Create : Operation::Edit;
-        // The server alone writes the names of a file field's uploads.
-        $names = array_map(fn (Field $field): ?string => $field instanceof FileUpload ? $field->names?->name() : null, [...$resource->resolveForm()->fields, ...$seen]);
-        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation) && ! in_array($field->name(), $names, true));
-        $names = array_map(fn (Field $field): string => $field->name(), $fields);
-        $fields = array_combine($names, $fields);
-
+        $fields = FormRules::writable($seen, $operation, $resource->resolveForm()->fields);
         $stored ??= $record === null ? [] : $this->values->fields($record, $seen);
         /** @var array<string, mixed> $sent */
         $sent = array_intersect_key($sent, $fields);
         if ($isNew) {
+            // A new record's related one is created too, whatever the browser leaves out of it.
+            $sent = array_filter($sent, fn (mixed $value, string $name): bool => $value !== null || ! $fields[$name] instanceof RelatedRecord, ARRAY_FILTER_USE_BOTH);
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
         foreach ($fields as $name => $field) {
@@ -308,108 +296,21 @@ final readonly class RecordForm
             }
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
-        $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored));
-        if ($states->unsettled !== []) {
-            throw ValidationException::withMessages(Arr::mapWithKeys($states->unsettled, fn (string $name): array => [
-                $name => Catalog::current()->message('validation.unsettled', ['attribute' => $fields[$name]->attribute()]),
-            ]));
-        }
-        $fields = array_diff_key($fields, array_flip($states->excluded));
-        $sent = array_intersect_key($sent, $fields);
-        $labels = array_map(fn (Field $field): string => $field->attribute(), $fields);
-        $submitted = new SubmittedForm($sent, $stored, $labels);
-
-        $rules = [];
-        foreach ($fields as $name => $field) {
-            if (! self::reads($only, $name)) {
-                continue;
-            }
-            $isRequired = $field->requiresOn($operation) || in_array($name, $states->required, true);
-            $keepsValue = ! $isNew && ! self::isCurrentPassword($field) && ! (in_array($name, $states->required, true) && blank($stored[$name] ?? null));
-            $rules[$name] = [
-                'bail',
-                ...($keepsValue ? ['sometimes'] : []),
-                $isRequired ? 'required' : 'nullable',
-                ...$field->rules(),
-                ...$this->choiceRules($field, $record, $submitted),
-                ...($field instanceof FileUpload ? [$this->fileRule($resource, $field, $record, $action)] : []),
-                ...$field->rulesBeside($submitted),
-                ...array_map(fn (Lookup $lookup): Unique|Exists => $this->lookup($resource, $name, $lookup, $record), array_values($field->lookups)),
-            ];
-            $items = $field->itemRules($sent[$name] ?? null);
-            if ($items !== []) {
-                $rules["{$name}.*"] = ['bail', ...$items];
-                $labels["{$name}.*"] = $labels[$name];
-            }
-        }
-        $messages = array_merge([], ...array_map(fn (Field $field): array => $field->messages(), array_values($fields)));
-        /** @var array<string, mixed> $validated */
-        $validated = $this->validator->make($sent, $rules, $messages, $labels)->validate();
+        $set = new RuleSet;
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $record), $record, $only, $action);
+        $submitted = $this->rules->add($set, $form, $fields, $sent);
+        $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
 
         $values = [];
-        foreach ($validated as $name => $value) {
+        // Laravel's own answer drops what no rule names, such as the type of a block.
+        foreach (array_intersect_key($submitted, $set->rules) as $name => $value) {
             $field = $fields[$name];
-            // Laravel's validator runs no rule on a text of spaces alone.
-            $isBlank = $value === null || is_string($value) && trim($value) === '';
-            if (! $isBlank || ! $field->isWriteOnly()) {
-                $values[$name] = $isBlank ? $field->blank() : $field->store($value);
+            if (! $field->isWriteOnly() || ! $field->isLeftBlank($value)) {
+                $values[$name] = $field->storeOrBlank($value);
             }
         }
 
         return $values;
-    }
-
-    /** @param Resource<*> $resource */
-    private function fileRule(Resource $resource, FileUpload $field, ?Model $record, ?BoundAction $action): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) use ($resource, $field, $record, $action): void {
-            $problem = $this->files->problem($resource, $field, $value, $record, $action);
-            if ($problem !== null) {
-                $fail($problem);
-            }
-        };
-    }
-
-    /** @param Resource<*> $resource */
-    private function lookup(Resource $resource, string $name, Lookup $lookup, ?Model $record): Unique|Exists
-    {
-        $model = $lookup->column?->model() ?? $resource->model();
-        $column = $lookup->column?->name() ?? $name;
-        $rule = $lookup->kind === RuleKind::Unique ? Rule::unique($model, $column) : Rule::exists($model, $column);
-        $holder = $model === $resource->model() ? $resource : $this->resources->ofModel($model);
-        if ($holder !== null && $this->tenant->keepsToTenant($holder)) {
-            // A value that another tenant has is free, and the error would tell of it. A record in the trash still has its own.
-            $owned = $this->tenant->scope($holder, (new $model)->newQueryWithoutScopes());
-            $key = $owned->getModel()->getQualifiedKeyName();
-            $rule->where(fn (Builder $query) => $query->whereIn($key, $owned->select($key)->toBase()));
-        }
-        if ($lookup->where !== null) {
-            $rule->where($lookup->where);
-        }
-
-        return $rule instanceof Unique && $record instanceof $model ? $rule->ignore($record) : $rule;
-    }
-
-    /**
-     * The field as the user has it: read-only where the policy lets them see it alone.
-     *
-     * @param  Resource<*>  $resource
-     */
-    private function locked(Resource $resource, Field $field, ?Model $record): Field
-    {
-        return $this->access->edits($resource, $field, $record) ? $field : $field->lock();
-    }
-
-    /** @return list<Closure> */
-    private function choiceRules(Field $field, ?Model $record, SubmittedForm $form): array
-    {
-        $isRelated = $field instanceof ChoosesRecords && ($field->relatedRecords() !== null || $field instanceof MorphKey);
-        // A type that the field doesn't offer has its own refusal, which says it all.
-        if ($field instanceof MorphKey && filled($type = $form->values->get($field->typeName))) {
-            $isRelated = is_string($type) && $field->relatedRecords($type) !== null;
-        }
-
-        return [...$field->choiceRules($form), ...($isRelated ? [$this->related->rule($field, $record, $form)] : [])];
     }
 
     /**
@@ -440,26 +341,6 @@ final readonly class RecordForm
     }
 
     /**
-     * Whether the path is one of those, or under one.
-     *
-     * @param  list<string>|null  $only
-     */
-    private static function covers(?array $only, string $path): bool
-    {
-        return $only === null || array_any($only, fn (string $one): bool => $path === $one || str_starts_with($path, "{$one}."));
-    }
-
-    /**
-     * Whether a path names the field or something in it.
-     *
-     * @param  list<string>|null  $only
-     */
-    private static function reads(?array $only, string $name): bool
-    {
-        return self::covers($only, $name) || array_any($only ?? [], fn (string $one): bool => str_starts_with($one, "{$name}."));
-    }
-
-    /**
      * What names the values that the form starts with: a record's title, an option's label or an icon's drawing. A record
      * that the user can't list goes without a name.
      *
@@ -482,12 +363,24 @@ final readonly class RecordForm
      */
     public function labels(array $fields, array $values): Map
     {
-        $labels = [];
-        foreach ($fields as $field) {
-            $value = $values[$field->name()] ?? null;
-            $label = $field instanceof IconPicker ? IconDrawings::of($value) : $this->chosenLabel($field, $value, $values);
-            if ($label !== null) {
-                $labels[$field->name()] = $label;
+        $labels = $chosen = [];
+        foreach (FormTree::values($fields, $values) as $at) {
+            $isOfItem = $at->path !== $at->field->name();
+            $drawings = $at->field instanceof IconPicker ? IconDrawings::of($at->value) : null;
+            if ($drawings !== null) {
+                $held = $labels[$at->place] ?? null;
+                $labels[$at->place] = $held instanceof Map ? new Map([...$held->entries, ...$drawings->entries]) : $drawings;
+            } elseif ($isOfItem) {
+                // The items' choices are one field's, so the server looks them up at once.
+                $chosen[$at->place] = [$at->field, [...$chosen[$at->place][1] ?? [], ...RelatedRecords::keys($at->value) ?? []]];
+            } elseif (($options = $this->chosen($at->field, RelatedRecords::keys($at->value) ?? [], $values)) !== []) {
+                $labels[$at->place] = is_array($at->value) ? $options : $options[0]->label;
+            }
+        }
+        foreach ($chosen as $place => [$field, $keys]) {
+            $options = $this->chosen($field, array_values(array_unique($keys)), []);
+            if ($options !== []) {
+                $labels[$place] = $options;
             }
         }
 
@@ -495,23 +388,18 @@ final readonly class RecordForm
     }
 
     /**
+     * @param  list<string>  $keys
      * @param  array<string, mixed>  $values
-     * @return list<SelectOption>|string|null
+     * @return list<SelectOption>
      */
-    private function chosenLabel(Field $field, mixed $value, array $values): array|string|null
+    private function chosen(Field $field, array $keys, array $values): array
     {
-        $keys = RelatedRecords::keys($value) ?? [];
         $offered = $field instanceof ChoosesRecords ? $field->relatedRecords(RelatedRecords::type($field, $values)) : null;
-        $options = match (true) {
+
+        return match (true) {
             $offered !== null => $this->related->chosen($offered, $keys),
             $field instanceof Select => $field->labelled($keys),
             default => [],
-        };
-
-        return match (true) {
-            $options === [] => null,
-            is_array($value) => $options,
-            default => $options[0]->label,
         };
     }
 

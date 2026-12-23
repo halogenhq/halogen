@@ -11,8 +11,9 @@ use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
 use Halogen\Files\FileSaves;
 use Halogen\Form\Field;
-use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
+use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
 use Halogen\PanelDefinition;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
@@ -23,6 +24,7 @@ use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -41,6 +43,7 @@ final readonly class RecordWriter
         private RecordValues $values,
         private TenantOwnership $tenant,
         private FileSaves $files,
+        private RelatedItems $items,
     ) {}
 
     /**
@@ -57,8 +60,10 @@ final readonly class RecordWriter
                 $this->access->authorizeSave($resource, null);
             }
             $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
-            [$columns, $links] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
-            $record->forceFill([...$columns, ...($resource instanceof ManagedResource ? $resource->foreignKey() : [])]);
+            [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
+            $this->items->authorizeNew($resource, [...$columns, ...$lists]);
+            [$keys] = $this->precede($resource, $record, $lists);
+            $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : [])]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
@@ -67,10 +72,11 @@ final readonly class RecordWriter
                 $resource->join()?->attach($record);
             }
             $this->link($resource, $record, $links);
+            $this->relate($resource, $record, $lists);
             $resource->afterCreate($record);
             $this->tenant->check($resource, $record);
 
-            return $links;
+            return [...$links, ...self::toldOf($resource, $lists)];
         });
         event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
 
@@ -85,11 +91,11 @@ final readonly class RecordWriter
      */
     public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
     {
-        $fields = $this->form->fields($resource, null);
-        // A value that the user doesn't see on the record would show on their copy, and a file is one record's.
-        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! $field instanceof FileUpload
+        // A value that the user doesn't see on the record would show on their copy, and a file or a related record is one record's.
+        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())
             && $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true)));
-        $values = $this->values->fields($source, $copied);
+        $values = FileSaves::withoutFiles($copied, $this->values->fields($source, $copied));
+        $fields = array_values(array_filter($this->form->fields($resource, null), fn (Field $field): bool => ! $field instanceof RelatedRecord));
         if ($action->mutate !== null) {
             $values = (array) ($action->mutate)($values, $source);
             // The host's closure answers with the dates of the record, and the form checks what a browser sends.
@@ -101,7 +107,7 @@ final readonly class RecordWriter
             }
         }
 
-        return $this->create($resource, $this->form->input($resource, $fields, $values));
+        return $this->create($resource, [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)]);
     }
 
     /**
@@ -115,18 +121,20 @@ final readonly class RecordWriter
         $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request): array {
             $record = $this->lock($resource, $found);
             $this->access->authorizeSave($resource, $record);
+            $this->refuseOvertaken($resource, $record, $request);
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
-            [$columns, $links] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
-            $record->forceFill($columns);
+            [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
+            [$keys, $related] = $this->precede($resource, $record, $lists);
+            $record->forceFill([...$columns, ...$keys]);
             $resource->beforeSave($record);
             $version = $resource->resolveVersion()?->name();
             if ($version !== null) {
                 $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
             }
             $record->saveOrFail();
-            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links)];
+            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
             if ($version !== null) {
                 unset($changes[$version]);
             }
@@ -202,22 +210,134 @@ final readonly class RecordWriter
             return;
         }
 
-        throw new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), $current));
+        throw $this->conflict($resource, $record);
     }
 
     /**
-     * The values of the record's columns, and the keys that each many-to-many field links. An input that no record holds is in neither.
+     * Refuses the values of a related record that another save put another in the place of, before any rule reads them.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     *
+     * @throws StaleRecord
+     */
+    private function refuseOvertaken(Resource $resource, Model $record, Request $request): void
+    {
+        foreach ($this->form->fields($resource, $record) as $field) {
+            $key = $field instanceof RelatedRecord && $field->manager === null && $field->writesOn(Operation::Edit) ? $field->itemForms()[0]->key : null;
+            $sent = $key === null ? null : $request->input("{$field->name()}.{$key}");
+            if ($field instanceof RelatedRecord && is_scalar($sent) && (string) $sent !== RelatedItems::text($this->items->one($record, $field, isLocked: true)?->getKey())) {
+                throw $this->conflict($resource, $record);
+            }
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function conflict(Resource $resource, Model $record): StaleRecord
+    {
+        return new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), RecordVersion::of($resource, $record)));
+    }
+
+    /**
+     * The values of the record's columns, the keys that each many-to-many field links and the items of each list of related
+     * records. An input that no record holds is in none.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
-     * @return array{array<string, mixed>, array<string, list<string>>}
+     * @return array{array<string, mixed>, array<string, list<string>>, array<string, array<array-key, mixed>>}
      */
     private function split(Resource $resource, array $attributes): array
     {
         $attributes = array_diff_key($attributes, array_flip($this->form->inputs($resource)));
         $links = array_intersect_key($attributes, Links::of($resource->resolveForm()->fields));
+        $lists = array_intersect_key($attributes, RelatedItems::of($resource->resolveForm()->fields));
 
-        return [array_diff_key($attributes, $links), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links)];
+        return [array_diff_key($attributes, $links, $lists), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links), array_filter($lists, is_array(...))];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, array<array-key, mixed>>  $lists
+     * @return array<string, array<array-key, mixed>> Those that changed.
+     */
+    private function relate(Resource $resource, Model $record, array $lists): array
+    {
+        $changed = [];
+        foreach (RelatedItems::of($resource->resolveForm()->fields) as $name => $field) {
+            $items = $lists[$name] ?? null;
+            if ($items === null) {
+                continue;
+            }
+            if ($field instanceof RelatedRecord) {
+                /** @var array<string, mixed> $items */
+                if (! $field->isBelongsTo() && $this->items->saveOne($record, $field, $items) !== null) {
+                    $changed[$name] = $items;
+                }
+
+                continue;
+            }
+            /** @var list<array<string, mixed>> $items */
+            if ($this->items->save($record, $field, $items)) {
+                $changed[$name] = $items;
+            }
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Writes the related records whose keys the record holds.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, array<array-key, mixed>>  $lists
+     * @return array{array<string, mixed>, array<string, array<array-key, mixed>>} The keys of those that it created, and the values of those that changed.
+     */
+    private function precede(Resource $resource, Model $record, array $lists): array
+    {
+        $keys = $changed = [];
+        foreach (RelatedItems::of($resource->resolveForm()->fields) as $name => $field) {
+            if ($field instanceof RelatedRecord && $field->isBelongsTo() && isset($lists[$name])) {
+                /** @var array<string, mixed> $item */
+                $item = $lists[$name];
+                $created = $this->items->saveOne($record, $field, $item);
+                if ($created !== null) {
+                    [$keys, $changed[$name]] = [[...$keys, ...$created], $item];
+                }
+            }
+        }
+
+        return [$keys, $changed];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, array<array-key, mixed>>  $lists
+     * @return array<string, array<array-key, mixed>>
+     */
+    private static function toldOf(Resource $resource, array $lists): array
+    {
+        $declared = RelatedItems::of($resource->resolveForm()->fields);
+
+        return Arr::map($lists, fn (array $items, string $name): array => RelatedItems::told($declared[$name], $items));
+    }
+
+    /**
+     * The keys of the related records that the form edits with the record. Its copy shares them, also those out of the
+     * user's reach, whose layout the copy hides from them as the record does.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed>
+     */
+    private function shared(Resource $resource, Model $source, ReplicateAction $action): array
+    {
+        $keys = [];
+        foreach (RelatedItems::of($resource->resolveForm()->fields) as $field) {
+            if ($field instanceof RelatedRecord && $field->isBelongsTo() && ! in_array($field->name(), $action->excluded, true)) {
+                $key = $field->foreignKey();
+                $keys[$key] = $source->getAttribute($key);
+            }
+        }
+
+        return $keys;
     }
 
     /**

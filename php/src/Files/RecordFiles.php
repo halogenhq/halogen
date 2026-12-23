@@ -5,11 +5,18 @@ declare(strict_types=1);
 namespace Halogen\Files;
 
 use Halogen\Action\Input;
+use Halogen\Action\InputClass;
 use Halogen\Eloquent\Column;
 use Halogen\Entries\FileEntry;
 use Halogen\Entries\ImageEntry;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Field;
+use Halogen\Form\FieldAt;
 use Halogen\Form\FileUpload;
+use Halogen\Form\FormTree;
+use Halogen\Form\MarkdownEditor;
+use Halogen\Form\RelatedRecord;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
 use Halogen\Resource;
 use Halogen\Schema\FileDetails;
@@ -17,6 +24,7 @@ use Halogen\Schema\FileViewer;
 use Halogen\Schema\Map;
 use Halogen\Table\ImageColumn;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 
 /**
  * The URLs of a record's files: those of the paths that the same response shows the user, and no other. A file that isn't
@@ -26,7 +34,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class RecordFiles
 {
-    public function __construct(private FileLinks $links, private ResourceAccess $access) {}
+    public function __construct(private FileLinks $links, private ResourceAccess $access, private RelatedItems $items) {}
 
     /**
      * The files of a form's fields, by field and path.
@@ -38,28 +46,71 @@ final readonly class RecordFiles
      */
     public function ofForm(Resource $resource, ?Model $record, array $fields, array $values): array
     {
-        $fields = array_filter($fields, fn (Field $field): bool => $field instanceof FileUpload);
-        $urls = $downloads = $details = [];
-        foreach ($fields as $field) {
-            $paths = FileUpload::paths($values[$field->name()] ?? null);
-            if ($record === null || $paths === [] || ! $this->shows($field->storage(), $resource, $record)) {
-                continue;
-            }
-            $names = $this->names($field->names, $paths, $record);
-            $urls[$field->name()] = new Map(self::each($paths, fn (string $path): string => $this->links->url($field->storage(), $path)));
-            if ($field->isDownloadable) {
-                $downloads[$field->name()] = new Map(self::each($paths, fn (string $path): string => $this->links->downloadUrl($field->storage(), $path, $names[$path] ?? null)));
-            }
-            if ($field->isOpenable) {
-                $details[$field->name()] = new Map(self::each($paths, fn (string $path): FileDetails => $this->links->details($field->storage(), $path, $names[$path] ?? null)));
-            }
-        }
+        [$urls, $downloads, $details] = $this->ofFields($resource, $record, $fields, $values);
+        $isOpenable = array_any(iterator_to_array(FormTree::declared($fields)), fn (Field $field): bool => $field instanceof FileUpload && $field->isOpenable);
 
         return [
-            'downloadUrls' => new Map($downloads),
-            'fileUrls' => new Map($urls),
-            ...(array_any($fields, fn (FileUpload $field): bool => $field->isOpenable) ? ['fileDetails' => new Map($details)] : []),
+            'downloadUrls' => new Map(array_map(fn (array $links): Map => new Map($links), $downloads)),
+            'fileUrls' => new Map(array_map(fn (array $links): Map => new Map($links), $urls)),
+            ...($isOpenable ? ['fileDetails' => new Map(array_map(fn (array $files): Map => new Map($files), $details))] : []),
         ];
+    }
+
+    /**
+     * @param  Resource<*>  $resource
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return array{array<string, array<string, string>>, array<string, array<string, string>>, array<string, array<string, FileDetails>>} The URLs, those of the downloads and what a viewer opens, by the field's place.
+     */
+    private function ofFields(Resource $resource, ?Model $record, array $fields, array $values): array
+    {
+        $urls = $downloads = $details = [];
+        foreach (FormTree::values(array_values(array_filter($fields, fn (Field $field): bool => ! $field instanceof RelatedRecord)), $values) as $at) {
+            $field = $at->field;
+            $paths = $record !== null && $field instanceof HoldsFiles ? $field->filesIn($at->value) : [];
+            // Markdown keeps the public URLs of its images.
+            if ($record === null || ! $field instanceof HoldsFiles || $field instanceof MarkdownEditor || $paths === [] || ! $this->shows($field->storage(), $resource, $record)) {
+                continue;
+            }
+            $urls[$at->place] = ($urls[$at->place] ?? []) + self::each($paths, fn (string $path): string => $this->links->url($field->storage(), $path));
+            if (! $field instanceof FileUpload) {
+                continue;
+            }
+            $names = $this->namesIn($field, $paths, $at, $record);
+            if ($field->isDownloadable) {
+                $downloads[$at->place] = ($downloads[$at->place] ?? []) + self::each($paths, fn (string $path): string => $this->links->downloadUrl($field->storage(), $path, $names[$path] ?? null));
+            }
+            if ($field->isOpenable) {
+                $details[$at->place] = ($details[$at->place] ?? []) + self::each($paths, fn (string $path): FileDetails => $this->links->details($field->storage(), $path, $names[$path] ?? null));
+            }
+        }
+        foreach ($fields as $field) {
+            $related = $record !== null && $field instanceof RelatedRecord && $field->manager === null ? $this->items->one($record, $field) : null;
+            $held = $values[$field->name()] ?? null;
+            if (! $field instanceof RelatedRecord || $related === null || ! is_array($held)) {
+                continue;
+            }
+            // The related record's own policy says who sees its files.
+            $form = $field->itemForms()[0];
+            [$ownUrls, $ownDownloads, $ownDetails] = $this->ofFields($this->items->resourceOf($field), $related, $form->fields, $form->values($held));
+            $under = $form->schemaPath($field->name());
+            $urls += Arr::prependKeysWith($ownUrls, $under);
+            $downloads += Arr::prependKeysWith($ownDownloads, $under);
+            $details += Arr::prependKeysWith($ownDetails, $under);
+        }
+
+        return [$urls, $downloads, $details];
+    }
+
+    /**
+     * An item keeps the names of its files beside them, and a record has them in a column that no field may show.
+     *
+     * @param  list<string>  $paths
+     * @return array<string, string>
+     */
+    private function namesIn(FileUpload $field, array $paths, FieldAt $at, Model $record): array
+    {
+        return $at->path === $field->name() || $field->names === null ? $this->names($field->names, $paths, $record) : FileSaves::namesOf($at->values[$field->names->name()] ?? null, $paths);
     }
 
     /**
@@ -104,13 +155,33 @@ final readonly class RecordFiles
     }
 
     /**
+     * What an entry shows of a rich text, with the URLs of its images.
+     *
+     * @param  Resource<*>|null  $resource
+     * @param  Model|null  $record  Null where the text isn't the record's own.
+     */
+    public function text(?Resource $resource, ?Model $record, TextEntry $entry, mixed $value): mixed
+    {
+        $storage = $entry->storage();
+        $isShown = $storage !== null && $this->shows($storage, $resource, $record);
+
+        return $entry->render($value, fn (string $path): ?string => $isShown ? $this->links->url($storage, $path) : null);
+    }
+
+    /**
      * @param  Column<*, mixed>|null  $column
      * @param  list<string>  $paths
      * @return array<string, string>
      */
     private function names(?Column $column, array $paths, Model|Input $of): array
     {
-        return $column === null || $of instanceof Model && in_array($column->name(), $of->getHidden(), true) ? [] : FileSaves::namesOf($column, $paths, $of);
+        if ($column === null || $of instanceof Model && in_array($column->name(), $of->getHidden(), true)) {
+            return [];
+        }
+
+        $held = $of instanceof Model ? $of->getAttribute($column->name()) : (InputClass::values($of)[$column->name()] ?? null);
+
+        return FileSaves::namesOf($held, $paths);
     }
 
     private function image(FileStorage $storage, string $path, bool $opens, bool $checks): string|FileDetails|null

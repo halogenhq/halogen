@@ -12,6 +12,9 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Files\RecordFiles;
 use Halogen\Form\Field;
 use Halogen\Form\Link;
+use Halogen\Form\ListField;
+use Halogen\Form\RelatedRecord;
+use Halogen\Form\Repeater;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -36,7 +39,7 @@ use Illuminate\Support\Facades\Date;
  */
 final readonly class RecordValues
 {
-    public function __construct(private RecordFiles $files) {}
+    public function __construct(private RecordFiles $files, private RelatedItems $items) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
@@ -169,13 +172,32 @@ final readonly class RecordValues
      */
     private function held(Model $record, array $fields): array
     {
-        $links = Links::of($fields);
+        [$links, $lists] = [Links::of($fields), RelatedItems::of($fields)];
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
 
         return [
-            ...$this->attributes($record, array_values(array_diff($names, array_keys($links)))),
+            ...$this->attributes($record, array_values(array_diff($names, array_keys($links), array_keys($lists)))),
             ...array_map(fn (Link $link): array => Links::keys($record, $link), $links),
+            ...array_map(fn (Repeater|RelatedRecord $list): mixed => $list->withItems($this->items($record, $list)), $lists),
         ];
+    }
+
+    /**
+     * The items of related records, whose fields show the values of each.
+     *
+     * @param  Repeater<*>|RelatedRecord  $list
+     * @return list<array<string, mixed>>
+     */
+    private function items(Model $record, Repeater|RelatedRecord $list): array
+    {
+        $form = $list->itemForms()[0];
+        $names = ListField::namesOfFiles($form->fields);
+
+        return array_map(fn (Model $row): array => [
+            ...($form->key === null ? [] : [$form->key => RecordKey::of($row->getAttribute($form->key))]),
+            ...$this->attributes($row, $names),
+            ...$this->fields($row, $form->fields),
+        ], $this->items->rows($record, $list));
     }
 
     /**
