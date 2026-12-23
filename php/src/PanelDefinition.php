@@ -6,8 +6,8 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountSettings;
-use Halogen\Ai\ProgramSettings;
 use Halogen\ActivityLog\ActivityLogSettings;
+use Halogen\Ai\ProgramSettings;
 use Halogen\Appearance\Look;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
@@ -81,6 +81,8 @@ final readonly class PanelDefinition
         public Look $look,
         public bool $isBroadcasting,
         public ProgramSettings $programs,
+        public RedirectPage $createPageRedirect,
+        public RedirectPage $editPageRedirect,
         public ?int $collaborationDrafts,
         public ?DiscussionSettings $discussions,
         public array $discussionMail,

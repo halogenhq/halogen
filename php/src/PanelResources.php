@@ -8,19 +8,19 @@ use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Action\Input;
+use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
 use Halogen\Ai\Server;
-use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
-use Halogen\Http\ResourceActions;
 use Halogen\Http\PanelActionsPage;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
+use Halogen\Http\ResourceActions;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
@@ -373,6 +373,23 @@ final class PanelResources
         $tenant = $this->tenant->get();
 
         return route("halogen.{$this->panel->id}.{$name}", [...($tenant === null ? [] : ['tenant' => $tenant->getRouteKey()]), ...$parameters], $isAbsolute);
+    }
+
+    /**
+     * @param  class-string<RecordPage<*, *>>  $page
+     * @param  class-string<\Halogen\Resource<*>>|null  $resource
+     */
+    public function recordPageUrl(string $page, Model $record, ?string $resource): string
+    {
+        $listed = array_values(array_filter($this->recordPages(), fn (PageResource $one): bool => $one->declaredClass() === $page && is_a($record, (string) $one->parentResource()?->model())
+            && ($resource === null || $one->parentResource() instanceof $resource)));
+        if (count($listed) !== 1) {
+            throw new LogicException($listed === []
+                ? "No resource of the [{$this->panel->id}] panel lists {$page} among the pages of a ".$record::class.'.'
+                : "Several resources of the [{$this->panel->id}] panel list {$page}. Name one, as in `url(\$record, PostResource::class)`.");
+        }
+
+        return $this->url($listed[0]->under($record), 'index', isAbsolute: true);
     }
 
     /**

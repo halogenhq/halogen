@@ -9,7 +9,6 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
-
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Records\Exposed;

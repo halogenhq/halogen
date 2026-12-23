@@ -11,12 +11,12 @@ use Halogen\Accounts\MultiFactorAuthentication;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
-use Halogen\Ai\OAuthServer;
-use Halogen\Ai\ProgramSettings;
-use Halogen\Api\Api;
 use Halogen\Action\KeyBinding;
 use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\ActivityLog\ActivityLogSettings;
+use Halogen\Ai\OAuthServer;
+use Halogen\Ai\ProgramSettings;
+use Halogen\Api\Api;
 use Halogen\Appearance\Look;
 use Halogen\Appearance\PageUrl;
 use Halogen\Discussions\DiscussionReason;
@@ -153,6 +153,10 @@ final class Panel
     private bool $hasTokens = false;
 
     private int $maxTokenLifetime = ProgramSettings::LONGEST_LIFETIME;
+
+    private RedirectPage $createPageRedirect = RedirectPage::Edit;
+
+    private RedirectPage $editPageRedirect = RedirectPage::Edit;
 
     private bool $keepsDrafts = false;
 
@@ -926,6 +930,24 @@ final class Panel
         return $this;
     }
 
+    /** Where a create leads, unless its resource has a `createPageRedirect()`. The edit page, unless set. */
+    public function resourceCreatePageRedirect(RedirectPage $page): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->createPageRedirect = $page;
+
+        return $this;
+    }
+
+    /** Where a save of an edit page leads, unless its resource has an `editPageRedirect()`. The edit page, unless set. */
+    public function resourceEditPageRedirect(RedirectPage $page): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->editPageRedirect = $page;
+
+        return $this;
+    }
+
     private function accounts(): AccountSettings
     {
         $accounts = new AccountSettings(...$this->accounts);
@@ -1237,6 +1259,8 @@ final class Panel
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
             programs: $programs,
+            createPageRedirect: $this->createPageRedirect,
+            editPageRedirect: $this->editPageRedirect,
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
             discussions: $this->discussions,
             discussionMail: $this->discussionMail,

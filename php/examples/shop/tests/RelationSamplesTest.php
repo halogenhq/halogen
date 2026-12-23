@@ -14,12 +14,15 @@ use App\Enums\Role;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
+use Docs\Hooks\ProductTags;
 use Docs\Models\Note;
 use Docs\Models\Supplier;
 use Docs\Models\Teammate;
 use Docs\Policies\StorePolicy;
+use Docs\RecordPages\ProductResource as ManagedProducts;
 use Docs\Relations;
 use Halogen\Action\AttachAction;
+use Halogen\Action\DetachAction;
 use Halogen\Action\DissociateAction;
 use Halogen\RelationManager;
 use Halogen\Resource;
@@ -237,4 +240,42 @@ it('ships an order from its customer, and keeps a large one for an admin', funct
     $orders->update($order, $values)->assertSaved();
     ServesPanel::signIn(Role::Staff);
     $orders->update($order, $values)->assertInvalid(['total' => 'Only an admin may add an order over $1,000.']);
+});
+
+it('writes a tag of a product through the buttons of its manager', function () {
+    /** @var TestCase $this */
+    $products = new class extends ManagedProducts
+    {
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+
+        public function relationManagers(): array
+        {
+            return [ProductTags::class];
+        }
+    };
+    manages($products, new CategoryResource, new TagResource);
+    $product = Product::query()->firstOrFail();
+    $tags = $this->panel()->resource($products::class)->relationManager(ProductTags::class, $product);
+
+    $tags->store(['name' => 'Gift Idea'])->assertSaved();
+    $tag = $product->tags()->where('name', 'Gift Idea')->firstOrFail();
+    expect($tag->slug)->toBe('gift-idea');
+    $tags->update($tag, ['name' => 'Present'])->assertSaved();
+    expect($tag->refresh()->only('name', 'slug'))->toBe(['name' => 'Present', 'slug' => 'gift-idea']);
+    $tags->callAction(DetachAction::class, $tag)->assertSaved();
+    expect($product->tags()->whereKey($tag)->exists())->toBeFalse();
+});
+
+it('adds an item to the order that the form names', function () {
+    /** @var TestCase $this */
+    $customers = ordered(Relations\Added\CustomerItems::class);
+    $order = buyer()->orders()->firstOrFail();
+    $before = $order->items()->count();
+
+    $this->panel()->resource($customers)->relationManager(Relations\Added\CustomerItems::class, buyer())
+        ->store(['order_id' => $order->id, 'product_id' => Product::query()->firstOrFail()->id, 'quantity' => 2, 'unit_price' => '3'])->assertSaved();
+    expect($order->items()->count())->toBe($before + 1);
 });

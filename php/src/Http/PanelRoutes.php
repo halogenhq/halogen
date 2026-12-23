@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
+use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Ai\OAuth\ConsentController;
 use Halogen\Ai\OAuth\OAuthRoutes;
 use Halogen\Api\ApiRoutes;
-use Closure;
-use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
@@ -18,9 +18,9 @@ use Halogen\Form\RichEditor;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
-use Halogen\Http\Controllers\AiClientController;
 use Halogen\Http\Controllers\ActivityController;
 use Halogen\Http\Controllers\ActivityRestoreController;
+use Halogen\Http\Controllers\AiClientController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;

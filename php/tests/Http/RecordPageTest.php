@@ -11,6 +11,7 @@ use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\InvitePage;
+use Halogen\Tests\Fixtures\Academy\LessonResource;
 use Halogen\Tests\Fixtures\Academy\OutlinePage;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Support\Facades\Event;
@@ -109,4 +110,15 @@ it('registers one of each resource that lists the page', function () {
     $resources = PanelResources::build(app(Panels::class)->get('academy'), app());
 
     expect($resources)->toHaveKey(PageResource::nameOf(CourseResource::class, InvitePage::class));
+});
+
+it('heads the page with what it says of the record, and leads to it from anywhere', function () {
+    $forge = academy();
+    $course = course($forge);
+    $props = wire(propsOf(get("/academy/forge/courses/{$course->id}/outline"), 'PagesShowProps'));
+    expect(data_get($props, 'page.title'))->toBe('Outline of Rust, as RUST')
+        ->and(data_get($props, 'breadcrumbs.*.title'))->toBe(['Courses', 'Rust', 'Outline'])
+        ->and(OutlinePage::url($course))->toBe("http://localhost/academy/forge/courses/{$course->id}/outline")
+        ->and(OutlinePage::url($course, CourseResource::class))->toBe(OutlinePage::url($course))
+        ->and(fn () => OutlinePage::url($course, LessonResource::class))->toThrow(LogicException::class, 'lists');
 });

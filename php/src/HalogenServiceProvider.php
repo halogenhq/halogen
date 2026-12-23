@@ -6,9 +6,9 @@ namespace Halogen;
 
 use Halogen\Accounts\RecentLogin;
 use Halogen\Accounts\SendEmailVerificationNotification;
+use Halogen\ActivityLog\LogSecurityEvents;
 use Halogen\Ai\OAuth\OAuthLimits;
 use Halogen\Api\ApiLimits;
-use Halogen\ActivityLog\LogSecurityEvents;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;

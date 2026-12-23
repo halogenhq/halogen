@@ -74,19 +74,23 @@ The other pages work [as on any resource](labels-and-urls.md#linking).:rust[ You
 
 ## Showing the nested list on the parent's page [#list-the-records-in-a-relation-manager]
 
-You may also show the items below the order's form. :rust[Call `resource` in `relation_managers`]:go[Pass the nested resource to `NewResourceRelationManager`]. You then don't have to write a second form and table:
+You may also show the items below the order's form. :rust[Call `resource` in `relation_managers`]:go[Pass the nested resource to `NewResourceRelationManager`]:php[Pass the nested resource to `ResourceRelationManager::make` in `relationManagers`]. You then don't have to write a second form and table:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/relation-managers/nested-resources-relation-manager]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/nested-resources/manager/orders.go#resources/relation-managers/nested-resources-relation-manager]{meta='title="admin/orders.go"'}
 
-The manager uses the nested resource's table, buttons and policy. Its tab shows the resource's navigation label and icon.
+::include[../../php/examples/shop/docs/app/Nested/Manager/OrderResource.php#resources/relation-managers/nested-resources-relation-manager]{meta='title="app/Admin/OrderResource.php"'}
 
-You may load it with the page or leave it out of one page, as with [any manager](managing-relationships.md#loading-a-table-with-the-page). :rust[Use `resource_with` in place of `resource` to change these options:]:go[Call these methods on the manager:]
+The manager uses the nested resource's table, buttons and policy. Its tab shows the resource's navigation label and icon.:php[ Deleted items stay on the nested list, under its trash filter.]
+
+You may load it with the page or leave it out of one page, as with [any manager](managing-relationships.md#loading-a-table-with-the-page). :rust[Use `resource_with` in place of `resource` to change these options:]:go[Call these methods on the manager:]:php[Call these methods on the manager:]
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/relation_managers.rs#resources/nested-resources/manager-options]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/relation-managers/nested-resources/manager/orders.go#resources/nested-resources/manager-options]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Nested/Options/OrderResource.php#resources/nested-resources/manager-options]{meta='title="app/Admin/OrderResource.php"'}
 
 ## Understanding who can open a nested page
 
@@ -115,6 +119,6 @@ These methods place a resource under a parent and link to it.
 | Sub-navigation | `SubNavigation::resource` | `SubNavigation.Resource` | `SubNavigationPage::resource` | Link to the list from the parent's pages. |
 | Count | `navigation_badge` | `ParentNavigationBadgeFunc` | `navigationBadge` | Show a badge for this parent. |
 | URL | `url` | `Under` | `parent` | Name the parent when you link to a nested page. |
-| Manager | `resource`, `resource_with` | `NewResourceRelationManager` | | Show the nested list on the parent's page. |
-| Loading | `eager` | `Eager` | | Send the manager's table with the page. |
-| Visibility | `hidden_on` | `HiddenOn` | | Leave the manager out of Edit or View. |
+| Manager | `resource`, `resource_with` | `NewResourceRelationManager` | `ResourceRelationManager` | Show the nested list on the parent's page. |
+| Loading | `eager` | `Eager` | `eager` | Send the manager's table with the page. |
+| Visibility | `hidden_on` | `HiddenOn` | `hiddenOn` | Leave the manager out of Edit or View. |

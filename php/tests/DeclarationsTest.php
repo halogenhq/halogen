@@ -6,6 +6,7 @@ use Halogen\Action\Definition;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\DetachAction;
+use Halogen\Action\EditAction;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
 use Halogen\Action\Page;
@@ -994,6 +995,35 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'Relates::joinRowForm(): articles() has no join table.',
         'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
         'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
+    ]);
+});
+
+it('refuses a write that a button could not run, and a pause of no poll', function () {
+    $issues = new class extends IssueResource
+    {
+        public function table(Columns $issue): Table
+        {
+            return Table::make([TextColumn::make($issue->title)])->pollingToggle()
+                ->recordActions([EditAction::make()->saveUsing(fn (Issue $one): bool => $one->saveOrFail()), DeleteAction::make()->deleteUsing(fn (Issue $one): bool => (bool) $one->delete())])
+                ->toolbarActions([]);
+        }
+
+        public function relationManagers(): array
+        {
+            return [];
+        }
+
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+    };
+    $problems = problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$issues, new ArticleResource, new StaffResource], Publication::class));
+
+    expect(array_map(fn (string $problem): string => str_replace($issues::class, 'It', $problem), $problems))->toBe([
+        'It::table(): pollingToggle() needs a poll() to pause.',
+        'It::table() recordActions: [edit] opens the edit page, whose form saves through the resource. Move saveUsing() to It::saveRecord().',
+        'It: its Delete buttons share one URL, and deleteUsing() differs between them. Give each the same closure, or the resource a deleteRecord().',
     ]);
 });
 
