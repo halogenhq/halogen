@@ -59,7 +59,7 @@ final readonly class ActivityRestore
             $field === null || $field->isInput() && ! $field->isWriteOnly() => 'not_kept',
             $field->isWriteOnly(), $change?->masked === true, ActivityRecorder::isSecret($this->record, $name) => 'secret',
             array_any(iterator_to_array(FormTree::declared([$field])), fn (Field $one): bool => $one instanceof FileUpload) => 'file',
-            isset(Links::of([$field])[$name]), isset(RelatedItems::of([$field])[$name]) => 'relation',
+            isset(Links::of([$field])[$name]), isset(RelatedItems::of([$field])[$name]), $field->related !== null => 'relation',
             ! ($this->projection->fields[$name] ?? null)?->writesOn(Operation::Edit) => 'forbidden',
             ! self::keepsEarlier($entry) || $change === null || $change->component === Absent::Property => 'not_kept',
             default => null,

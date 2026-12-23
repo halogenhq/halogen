@@ -62,7 +62,7 @@ final class ImporterMakeCommand extends TransferMakeCommand
 
     private function column(Field $field, string $variable): ?string
     {
-        if ($field->isInput() || $field->isWriteOnly() || $field instanceof FileUpload || $field instanceof Hidden || ! $field->writesOn(Operation::Create)) {
+        if ($field->isInput() || $field->related !== null || $field->isWriteOnly() || $field instanceof FileUpload || $field instanceof Hidden || ! $field->writesOn(Operation::Create)) {
             return null;
         }
         $column = $field->column;

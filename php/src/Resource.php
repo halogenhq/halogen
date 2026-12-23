@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Closure;
 use Halogen\Action\Action;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
@@ -78,6 +79,9 @@ abstract class Resource
     private ?Model $parentRecord = null;
 
     private ?Lens $lens = null;
+
+    /** @var list<Closure(\Halogen\Resource<*>, ResourceAdditions): mixed> */
+    private array $additions = [];
 
     /** @var list<string> */
     private array $withheld = [];
@@ -906,13 +910,43 @@ abstract class Resource
 
     final public function resolveTable(): Table
     {
-        return $this->lens === null ? $this->ownTable() : $this->lens->resolveTable()->defaultingTo($this->hasEditPage(), $this->deletes());
+        if ($this->lens === null) {
+            return $this->ownTable();
+        }
+
+        return $this->added($this->lens->resolveTable()->defaultingTo($this->hasEditPage(), $this->deletes()));
     }
 
     /** @internal */
     final public function ownTable(): Table
     {
-        return $this->table(new Columns($this->model))->defaultingTo($this->hasEditPage(), $this->deletes());
+        return $this->added($this->table(new Columns($this->model))->defaultingTo($this->hasEditPage(), $this->deletes()));
+    }
+
+    private function added(Table $table): Table
+    {
+        return $this->additions === [] ? $table : $table->adding($this->additions());
+    }
+
+    // Built each time, as `table()` is, since its labels are in the user's language.
+    private function additions(): ResourceAdditions
+    {
+        $additions = new ResourceAdditions;
+        foreach ($this->additions as $add) {
+            $add($this, $additions);
+        }
+
+        return $additions;
+    }
+
+    /**
+     * @internal
+     *
+     * @param  list<Closure(\Halogen\Resource<*>, ResourceAdditions): mixed>  $additions
+     */
+    final public function addUsing(array $additions): void
+    {
+        $this->additions = $additions;
     }
 
     /** @internal */
@@ -941,10 +975,10 @@ abstract class Resource
     final public function resolveHeaderActions(Page $page): array
     {
         return match ($page) {
-            Page::Index => $this->indexHeaderActions(),
+            Page::Index => [...$this->indexHeaderActions(), ...$this->additions()->headerActions],
             Page::Create => $this->createHeaderActions(),
-            Page::View => $this->viewHeaderActions(new Columns($this->model)),
-            Page::Edit => $this->editHeaderActions(new Columns($this->model)),
+            Page::View => [...$this->viewHeaderActions(new Columns($this->model)), ...$this->additions()->recordHeaderActions],
+            Page::Edit => [...$this->editHeaderActions(new Columns($this->model)), ...$this->additions()->recordHeaderActions],
         };
     }
 

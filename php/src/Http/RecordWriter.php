@@ -21,6 +21,7 @@ use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\I18n\Translations;
 use Halogen\PanelDefinition;
+use Halogen\RelatedValues\Change;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Conflict;
@@ -57,6 +58,7 @@ final readonly class RecordWriter
         private FileSaves $files,
         private ActivityRecorder $log,
         private RelatedItems $items,
+        private RelatedFields $related,
     ) {}
 
     /**
@@ -64,11 +66,12 @@ final readonly class RecordWriter
      * @param  array<string, mixed>  $attributes
      * @param  ?Form  $form  The form that took them, where it isn't the resource's own.
      * @param  (Closure(Model): Model)|null  $write  The button's own write, in place of the resource's.
+     * @param  (Closure(Model): void)|null  $beside  Writes what else a copy takes of its source.
      */
-    public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null): Model
+    public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null, ?Closure $beside = null): Model
     {
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        [$record, $linked] = StoredRecord::connection($resource, $record)->transaction(function () use ($resource, $record, $attributes, $form, $write): array {
+        [$record, $linked] = StoredRecord::connection($resource, $record)->transaction(function () use ($resource, $record, $attributes, $form, $write, $beside): array {
             $this->hold($resource);
             if ($resource instanceof ManagedResource) {
                 $this->access->authorizeSave($resource, null);
@@ -90,15 +93,17 @@ final readonly class RecordWriter
             }
             $this->link($resource, $record, $links);
             $this->relate($resource, $record, $lists);
+            $related = $this->related->save($resource, $record, $attributes, $record->wasRecentlyCreated);
+            $beside === null || $beside($record);
             $resource->afterCreate($record);
             $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
             // A record that createRecord() found was there before.
             if ($record->wasRecentlyCreated) {
-                $this->log->write($resource, LoggedEvent::Created->value, null, $record);
+                $this->log->write($resource, LoggedEvent::Created->value, null, $record, related: $related);
             }
 
-            return [$record, [...$links, ...self::toldOf($resource, $lists)]];
+            return [$record, [...$links, ...self::toldOf($resource, $lists), ...self::newOf($related)]];
         });
         if ($record->wasRecentlyCreated) {
             Dispatch::event(new RecordCreated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
@@ -116,10 +121,11 @@ final readonly class RecordWriter
     public function replicate(Resource $resource, Model $source, ReplicateAction $action): Model
     {
         // A value that the user doesn't see on the record would show on their copy, and a file or a related record is one record's.
-        $copied = array_values(array_filter($this->form->fields($resource, $source), fn (Field $field): bool => ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())
-            && $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true)));
+        $shown = array_filter($this->form->fields($resource, $source), fn (Field $field): bool => $field->writesOn(Operation::Create) && ! in_array($field->name(), $action->excluded, true));
+        $copied = array_values(array_filter($shown, fn (Field $field): bool => $field->related === null && ! $field->isWriteOnly() && ! ($field instanceof ListField && ! $field->isJson())));
         $values = FileSaves::withoutFiles($copied, $this->values->fields($source, $copied));
-        $fields = array_values(array_filter($this->form->fields($resource, null), fn (Field $field): bool => ! $field instanceof RelatedRecord));
+        $new = $this->form->fields($resource, null);
+        $fields = array_values(array_filter($new, fn (Field $field): bool => ! $field instanceof RelatedRecord && $field->related === null));
         if ($action->mutate !== null) {
             $values = (array) ($action->mutate)($values, $source);
             // The host's closure answers with the dates of the record, and the form checks what a browser sends.
@@ -131,7 +137,14 @@ final readonly class RecordWriter
             }
         }
 
-        return $this->create($resource, [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)]);
+        $written = array_filter(RelatedFields::of($new), fn (Field $field): bool => $field->writesOn(Operation::Create));
+        $related = array_keys(array_intersect_key(RelatedFields::of($shown), $written));
+
+        return $this->create(
+            $resource,
+            [...$this->form->input($resource, $fields, $values), ...$this->shared($resource, $source, $action)],
+            beside: fn (Model $copy) => $this->related->replicate($resource, $source, $copy, $related),
+        );
     }
 
     /**
@@ -164,7 +177,7 @@ final readonly class RecordWriter
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
             $attributes = $resource->mutateBeforeSave($record, $attributes);
             [$columns, $links, $lists] = $this->split($resource, $attributes);
-            [$keys, $related] = $this->precede($resource, $record, $lists);
+            [$keys, $preceding] = $this->precede($resource, $record, $lists);
             $stored = $record->getRawOriginal();
             $record->forceFill([...Translations::current()->write($record, $resource->resolveForm()->fields, $columns), ...$keys]);
             $cell?->check($record, $seen);
@@ -180,7 +193,9 @@ final readonly class RecordWriter
                 $resource->recordStore() === null ? $record->refresh() : StoredRecord::reread($resource, $record);
             }
             $this->settle($resource, $record, $stored);
-            $changes = [...self::changesSince($record, $stored), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
+            $changes = [...self::changesSince($record, $stored), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$preceding, ...$this->relate($resource, $record, $lists)])];
+            $related = $this->related->save($resource, $record, $attributes, false);
+            $changes = [...$changes, ...self::newOf($related)];
             if ($version !== null) {
                 unset($changes[$version]);
             }
@@ -190,7 +205,7 @@ final readonly class RecordWriter
             // A save that counts writes a record with no change too.
             $changes = array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) === [] ? [] : $changes;
             if ($changes !== []) {
-                $this->log->write($resource, ($restoredFrom === null ? LoggedEvent::Updated : LoggedEvent::ValuesRestored)->value, $before, $record, restoredFrom: $restoredFrom);
+                $this->log->write($resource, ($restoredFrom === null ? LoggedEvent::Updated : LoggedEvent::ValuesRestored)->value, $before, $record, restoredFrom: $restoredFrom, related: $related);
             }
 
             return [$record, $changes];
@@ -619,7 +634,7 @@ final readonly class RecordWriter
 
     /**
      * The values of the record's columns, the keys that each many-to-many field links and the items of each list of related
-     * records. An input that no record holds is in none.
+     * records. An input that no record holds is in none, nor is a value that another table does.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, mixed>  $attributes
@@ -627,7 +642,7 @@ final readonly class RecordWriter
      */
     private function split(Resource $resource, array $attributes): array
     {
-        $attributes = array_diff_key($attributes, array_flip($this->form->inputs($resource)));
+        $attributes = array_diff_key($attributes, array_flip($this->form->inputs($resource)), RelatedFields::of($resource->resolveForm()->fields));
         $links = array_intersect_key($attributes, Links::of($resource->resolveForm()->fields));
         $lists = array_intersect_key($attributes, RelatedItems::of($resource->resolveForm()->fields));
 
@@ -710,6 +725,15 @@ final readonly class RecordWriter
         $declared = RelatedItems::of($resource->resolveForm()->fields);
 
         return Arr::map($lists, fn (array $items, string $name): array => RelatedItems::told($declared[$name], $items));
+    }
+
+    /**
+     * @param  array<string, Change>  $changes
+     * @return array<string, mixed>
+     */
+    private static function newOf(array $changes): array
+    {
+        return array_map(fn (Change $change): mixed => $change->new, $changes);
     }
 
     /**

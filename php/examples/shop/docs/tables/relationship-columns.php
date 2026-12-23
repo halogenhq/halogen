@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Product;
+use App\Plugins\ReorderPoints;
 use Docs\Tables\Tracking;
 use Halogen\Eloquent\Columns;
 use Halogen\Table\Table;
@@ -11,6 +13,7 @@ use Halogen\Table\TextColumn;
 
 $customer = new Columns(Customer::class);
 $order = new Columns(Order::class);
+$product = new Columns(Product::class);
 
 // #region tables/relationship-columns/8
 // The store's fraud rules, which take a while to run over an order.
@@ -92,5 +95,13 @@ return [
         // #region tables/relationship-columns/10
         TextColumn::loaded('delivery', Tracking::deliveries(...))->placeholder('Not with the carrier'),
         // #endregion tables/relationship-columns/10
+    ]),
+    'tables/relationship-columns/related' => Table::make([
+        TextColumn::make($product->name),
+        // #region tables/relationship-columns/related
+        TextColumn::loaded('reorder_below', (new ReorderPoints)->load(...))
+            ->label('Reorder below')
+            ->placeholder('Default'),
+        // #endregion tables/relationship-columns/related
     ]),
 ];

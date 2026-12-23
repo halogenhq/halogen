@@ -11,6 +11,7 @@ use Halogen\Table\SelectColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
+use Halogen\Tests\Fixtures\Models\User;
 use Halogen\Tests\Fixtures\Workshop\Repair;
 use Halogen\Tests\Fixtures\Workshop\Stage;
 use Halogen\Tests\WorkshopTestCase;
@@ -68,11 +69,11 @@ it('has a column for each related record that the user lists', function () {
 
 it("moves a card where the board's rule lets it, whether or not a cell shows the column", function () {
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)])->board(Board::enum($repair->stage)->only(Stage::Waiting, Stage::Done)
-        ->canMoveUsing(fn (Repair $repair, Stage $to): Response => $repair->minutes === null && $to === Stage::Done ? Response::deny('Note the minutes first.') : Response::allow())));
+        ->canMoveUsing(fn (Repair $repair, Stage $to, User $user): Response => $repair->minutes === null && $to === Stage::Done ? Response::deny("Note the minutes first, {$user->name}.") : Response::allow())));
     $repair = repair(['stage' => Stage::Waiting]);
     $move = fn (Repair $repair, mixed $to) => patchJson("/workshop/repairs/{$repair->id}/columns/stage", ['value' => $to]);
 
-    $move($repair, 'done')->assertForbidden()->assertJsonPath('message', 'Note the minutes first.');
+    $move($repair, 'done')->assertForbidden()->assertJsonPath('message', 'Note the minutes first, Ada Lovelace.');
     $move($repair, 'on_bench')->assertUnprocessable();
     $move($repair, null)->assertUnprocessable();
     $move($repair, 'waiting')->assertRedirect();

@@ -26,6 +26,7 @@ use Halogen\Action\PageAction;
 use Halogen\Action\RestoreAction;
 use Halogen\Action\RestoreBulkAction;
 use Halogen\Action\UrlAction;
+use Halogen\Authorization\AbilityNames;
 use Halogen\Eloquent\Trash;
 use Halogen\Entries\ShownInfolist;
 use Halogen\Export\Exporter;
@@ -52,7 +53,6 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use ReflectionMethod;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -71,7 +71,7 @@ final readonly class ResourceAccess
         $open = $gate->forUser(null);
         $open->before(fn (?Authenticatable $user): bool => true);
 
-        return new self($open, new Answers($open, app(CurrentTenant::class)), null, isOpen: true);
+        return new self($open, new Answers($open, app(CurrentTenant::class), new AbilityNames($open), isHooked: false), null, isOpen: true);
     }
 
     /** @param Resource<*> $resource */
@@ -183,7 +183,7 @@ final readonly class ResourceAccess
     {
         $table = $resource->resolveTable();
 
-        return ! $this->isOpen && $table->readOnlyAbility !== null && $this->allows($resource, $table->readOnlyAbility) ? $table->readOnly() : $table;
+        return ! $this->isOpen && $table->readOnlyAbility !== null && $this->answers->restricts($table->readOnlyAbility, self::subject($resource, null)) ? $table->readOnly() : $table;
     }
 
     /**
@@ -270,10 +270,8 @@ final readonly class ResourceAccess
     private function takesRecord(Resource $resource, string $ability): bool
     {
         $resource = $resource instanceof SourceResource ? $resource->page : $resource;
-        $policy = $this->gate->getPolicyFor($resource instanceof PageResource ? $resource->abilityModel() ?? $resource->model() : $resource->model());
 
-        return is_object($policy) && method_exists($policy, $ability)
-            && (new ReflectionMethod($policy, $ability))->getNumberOfRequiredParameters() > 1;
+        return (new AbilityNames($this->gate))->of($ability, $resource instanceof PageResource ? $resource->abilityModel() ?? [] : $resource->model())->takesRecord ?? false;
     }
 
     /** Whether the user may see an item of the sidebar or of the user menu, or a render hook's component. */

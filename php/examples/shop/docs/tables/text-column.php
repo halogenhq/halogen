@@ -16,6 +16,7 @@ use Halogen\Schema\FontFamily;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\TextSize;
+use Halogen\Table\Collation;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -333,5 +334,15 @@ return [
         // #region tables/text-column/8
         TextColumn::make($customer->phone)->searchableIndividually()->withoutListSearch(),
         // #endregion tables/text-column/8
+    ]),
+    'tables/text-column/6' => Table::make([
+        // #region tables/text-column/6
+        TextColumn::make($product->sku)->searchable()->withoutSearchFolding(),
+        // #endregion tables/text-column/6
+    ]),
+    'tables/text-column/4' => Table::make([
+        // #region tables/text-column/4
+        TextColumn::make($product->sku)->sortable()->sortCollation(Collation::Binary),
+        // #endregion tables/text-column/4
     ]),
 ];

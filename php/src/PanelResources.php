@@ -87,6 +87,9 @@ final class PanelResources
         foreach ($resources as $class => $resource) {
             self::nest($resource, $class, $resources);
         }
+        foreach ($panel->resources as $class) {
+            $resources[$class]->addUsing($panel->extensions->additions);
+        }
         foreach ($resources as $class => $resource) {
             foreach ($resource->resolveLenses() as $lens) {
                 /** @var class-string $name As `get()` takes one. */
@@ -191,6 +194,12 @@ final class PanelResources
     public function all(): array
     {
         return array_filter($this->resources, fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->lens() === null);
+    }
+
+    /** @return array<class-string, \Halogen\Resource<Model>> The pages, the lenses and what holds the panel's own actions too. */
+    public function everything(): array
+    {
+        return $this->resources;
     }
 
     /** @param class-string $class The resource's. */
