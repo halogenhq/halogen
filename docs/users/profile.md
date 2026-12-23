@@ -179,7 +179,7 @@ Halogen asks each user for the strongest proof they have:
 :::
 
 :::php
-Halogen asks for the user's password. If your application has users without one, they can't confirm until they set it, for example with a [password reset](password-reset.md).
+Halogen asks for the user's password. A user without one, such as one who logs in through Laravel Socialite, needs a recent login. "Remember me" doesn't count as a login here.
 :::
 
 A user may try five times a minute from one network, and 20 times in ten minutes from all networks together. A right answer clears both counts. Wrong answers also count for the network as a whole. This count is separate from its [failed logins](login.md#limit-failed-logins), but has the same limit.
