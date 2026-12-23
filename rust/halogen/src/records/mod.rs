@@ -1229,7 +1229,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
     ) -> Result<RunResult, ResourceError> {
         let action = self.action(name, &target).await?;
         let keys = self.keys(&action, &target).await?;
-        self.run_action(&action, target, keys, input).await
+        self.run_action(&action, target, keys, input, true).await
     }
 
     /// What [`run`](Self::run) answers of the call itself, without running the action, and the action as
@@ -1448,12 +1448,14 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
         Ok(())
     }
 
+    // The outcome names records only where the caller `reads` them.
     pub(crate) async fn run_action(
         &self,
         action: &ExposedAction,
         run: RunTarget,
         keys: Vec<String>,
         input: Map<String, Value>,
+        reads: bool,
     ) -> Result<RunResult, ResourceError> {
         self.refuse_run(action, &run).await?;
         let slug = self.resource().identity().slug().to_owned();
@@ -1508,6 +1510,7 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                 // is still skipped as stale.
                 let versions = version_texts(&versions);
                 self.stale_versions(&keys, &versions).await?;
+                let withholds_titles = !reads || !self.exposure().excluded_fields().is_empty();
                 if action.is_queued {
                     // A run on no record checks the input and counts the run against the rate limit;
                     // the queue's jobs then run it on the selected records.
@@ -1522,8 +1525,9 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         .await?;
                     let records = keys.len();
                     let mut run =
-                        QueuedRun::bulk(self.user, (&slug, &action.name, &action.label), keys, versions, input);
-                    if !self.exposure().excluded_fields().is_empty() {
+                        QueuedRun::bulk(self.user, (&slug, &action.name, &action.label), keys, versions, input)
+                            .naming_viewed();
+                    if withholds_titles {
                         run = run.withholding_titles();
                     }
                     let batch = actions.queue_run(self.user, run).await?;
@@ -1533,9 +1537,10 @@ impl<'a, U: PanelUser> UserRecords<'a, U> {
                         records,
                     });
                 }
-                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, RunInput::new(input));
+                let input = RunInput::new(input).naming_viewed(true);
+                let run = actions.run_bulk_action(self.user, &action.name, &keys, versions, input);
                 let mut outcome = gathered(run).await?;
-                if !self.exposure().excluded_fields().is_empty() {
+                if withholds_titles {
                     outcome.without_titles();
                 }
                 Ok(RunResult::Outcome(outcome))

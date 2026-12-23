@@ -107,6 +107,26 @@ impl<U: PanelUser> AnyPanel<U> {
         Ok(Some(self.unsubscribed_message()))
     }
 
+    /// Lets a select or a filter offer `user` the records of `related`: they may list them, and the context's tenant has
+    /// the subscription that they need, whatever the resource that offers them needs.
+    pub(crate) async fn authorize_offered(&self, user: &U, related: &dyn Resource<U>) -> laravel::Result<()> {
+        if !related.authorization().can_view_any(Some(user)).await? {
+            return Err(laravel::abort(403));
+        }
+        match self.refused_offer(related).await? {
+            Some(message) => Err(laravel::abort_with(402, message)),
+            None => Ok(()),
+        }
+    }
+
+    /// Why the context's tenant is offered no record of `related`, or none when it needs no subscription for them.
+    pub(crate) async fn refused_offer(&self, related: &dyn Resource<U>) -> laravel::Result<Option<String>> {
+        if self.needs_subscription(&[related]) {
+            return self.unsubscribed().await;
+        }
+        Ok(None)
+    }
+
     pub(crate) fn unsubscribed_message(&self) -> String {
         let tenant = super::current().map(|current| current.name).unwrap_or_default();
         self.trans("tenancy.billing.unsubscribed", &[("tenant", &tenant)])

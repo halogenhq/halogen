@@ -13,6 +13,9 @@ pub(crate) async fn select_table<U: PanelUser>(
     narrowing: Narrowing,
     query_string: &str,
 ) -> laravel::Result<SelectTable> {
+    if let Some(message) = panel.refused_offer(resource).await? {
+        return Err(laravel::abort_with(402, message));
+    }
     let mut table = table_schema(resource, Some(user)).await?;
     offer_related(panel, user, resource, &mut table).await?;
     only_choosing(&mut table);

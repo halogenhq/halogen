@@ -607,6 +607,8 @@ func (pg *resourcePages) filterOptions(r *web.Request) *web.Response {
 	return web.JSON(nonNil(found))
 }
 
+// related is the resource of model, whose records a select or a filter offers. The user may list them, and the tenant
+// has the subscription that they need, whatever the resource that offers them needs.
 func (pg *resourcePages) related(r *web.Request, model reflect.Type) (*resource, error) {
 	resource, ok := pg.panel.resourceOf(model)
 	if !ok {
@@ -618,6 +620,9 @@ func (pg *resourcePages) related(r *web.Request, model reflect.Type) (*resource,
 	}
 	if !allowed {
 		return nil, web.Errorf(http.StatusForbidden, "Forbidden")
+	}
+	if err := pg.panel.refusesReached(r, resource); err != nil {
+		return nil, err
 	}
 
 	return resource, nil

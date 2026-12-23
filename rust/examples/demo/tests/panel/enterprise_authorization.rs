@@ -17,8 +17,11 @@ use halogen::store::OauthStore;
 use halogen::testing::prelude::*;
 use halogen::testing::{FakeIdentityProvider, McpResponse, assert_security_event};
 use laravel::event;
+use laravel::foundation::{ApplicationBuilder, Providers};
 use laravel::http::client;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
 
 use crate::support::{forge, staff};
 
@@ -30,13 +33,15 @@ const CLAUDE: &str = "https://claude.ai/oauth/mcp-oauth-client-metadata";
 
 /// The application with enterprise-managed authorization on, trusting the fixture identity provider.
 fn with_identity_provider() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("HALOGEN_MCP_IDP_ISSUER", ISSUER),
-            ("HALOGEN_MCP_IDP_JWKS_URI", JWKS_URI),
-            ("HALOGEN_MCP_IDP_ALGORITHMS", "ES256"),
-        ])
-        .create()
+    trusting(app::testing::configure()).create()
+}
+
+fn trusting(builder: ApplicationBuilder) -> ApplicationBuilder {
+    builder.with_envs([
+        ("HALOGEN_MCP_IDP_ISSUER", ISSUER),
+        ("HALOGEN_MCP_IDP_JWKS_URI", JWKS_URI),
+        ("HALOGEN_MCP_IDP_ALGORITHMS", "ES256"),
+    ])
 }
 
 /// The newsroom's identity provider, which signs ID-JAGs with a key it generated.
@@ -271,6 +276,287 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
         .await
         .assert_redirect_back();
     call(&app, &minh, access_token).await.assert_status(401);
+    Ok(())
+}
+
+/// Sends Claude's request to the admin panel's token endpoint, for its MCP server.
+async fn token(app: &Application, parameters: &[(&str, &str)]) -> TestResponse {
+    let mut form = json!({ "client_id": CLAUDE, "resource": MCP });
+    for (name, value) in parameters {
+        form[*name] = json!(value);
+    }
+    app.post("/admin/oauth/token").form(form).await
+}
+
+/// The provider's grants differ by session, so one that asks for less ends no other.
+#[laravel::test(app = with_identity_provider)]
+async fn a_token_of_the_provider_s_holds_what_it_was_issued_for_until_its_hour_ends(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let bearer = async |jti: &str, scope: &str| {
+        let assertion = id_jag(&idp, jti, "00u-minh", &minh.email, scope);
+        let issued = token(&app, &[("grant_type", JWT_BEARER), ("assertion", &assertion)]).await;
+        issued
+            .assert_ok()
+            .assert_json_path("scope", scope)
+            .assert_json_path("expires_in", 3600);
+        let issued = issued.json();
+        assert!(issued.get("refresh_token").is_none());
+        issued["access_token"].as_str().unwrap().to_owned()
+    };
+    let wide = bearer("1", "read write:posts").await;
+    let narrow = bearer("2", "read").await;
+    let kit = app.halogen();
+    let newsroom = kit.tenant(&forge);
+    newsroom
+        .mcp(&minh)
+        .token(&wide)
+        .tools()
+        .await
+        .assert_listed([Tool::GetRecord, Tool::UpdateRecord]);
+    newsroom
+        .mcp(&minh)
+        .token(&narrow)
+        .tools()
+        .await
+        .assert_listed([Tool::GetRecord])
+        .assert_not_listed([Tool::UpdateRecord]);
+    token(&app, &[("grant_type", "refresh_token"), ("refresh_token", &wide)])
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+
+    app.travel(61.minutes());
+    for ended in [&wide, &narrow] {
+        call(&app, &minh, ended).await.assert_status(401);
+    }
+    Ok(())
+}
+
+#[laravel::test(app = with_identity_provider)]
+async fn the_provider_s_grant_never_widens_what_the_user_s_own_tokens_refresh_to(
+    app: Application,
+) -> laravel::Result<()> {
+    const CALLBACK: &str = "https://claude.ai/api/mcp/auth_callback";
+    // RFC 7636's example verifier, and its `S256` challenge (appendix B).
+    const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+    const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let provide = async |jti: &str| {
+        let assertion = id_jag(&idp, jti, "00u-minh", &minh.email, "read write:posts");
+        let provided = token(&app, &[("grant_type", JWT_BEARER), ("assertion", &assertion)]).await;
+        provided.assert_ok().assert_json_path("scope", "read write:posts");
+        let provided = provided.json();
+        assert!(provided.get("refresh_token").is_none());
+        provided["access_token"].as_str().unwrap().to_owned()
+    };
+    provide("1").await;
+
+    // Minh allows Claude to read, on the consent page, which the provider's grant doesn't answer for them.
+    let encoded = |value: &str| value.replace(':', "%3A").replace('/', "%2F");
+    let page = app
+        .get(format!(
+            "/admin/oauth/authorize?response_type=code&client_id={}&redirect_uri={}&code_challenge={CHALLENGE}\
+             &code_challenge_method=S256&state=xyz&resource={}&scope=read+write%3Aposts",
+            encoded(CLAUDE),
+            encoded(CALLBACK),
+            encoded(MCP),
+        ))
+        .acting_as_past_challenge(&minh)
+        .await;
+    let request = page.assert_ok().assert_inertia().page().props["request"].clone();
+    let answer = app
+        .post("/admin/oauth/authorize")
+        .acting_as_past_challenge(&minh)
+        .with_password_confirmed(&minh)
+        .with_cookies_from(&page)
+        .json(json!({ "request": request, "allow": true, "scopes": ["read"], "resources": [], "tenants": [] }))
+        .await;
+    let location = answer.assert_status(303).header("location").unwrap();
+    let code = location.split_once("code=").unwrap().1.split('&').next().unwrap();
+    let own = token(
+        &app,
+        &[
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", CALLBACK),
+            ("code_verifier", VERIFIER),
+        ],
+    )
+    .await;
+    own.assert_ok().assert_json_path("scope", "read");
+    let own = own.json()["refresh_token"].as_str().unwrap().to_owned();
+
+    let provided = provide("2").await;
+    let refresh = [("grant_type", "refresh_token"), ("refresh_token", own.as_str())];
+    token(&app, &[refresh[0], refresh[1], ("scope", "read write:posts")])
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_scope");
+    app.travel(61.minutes());
+    call(&app, &minh, &provided).await.assert_status(401);
+    token(&app, &refresh)
+        .await
+        .assert_ok()
+        .assert_json_path("scope", "read");
+    Ok(())
+}
+
+/// The application also answers on the subdomains of `APP_URL`'s host, where another server may be a client of the same
+/// identity provider.
+#[laravel::test(app = with_identity_provider)]
+async fn an_assertion_is_for_the_panel_at_the_application_s_url_whatever_the_request_s_host(
+    app: Application,
+) -> laravel::Result<()> {
+    const OTHER: &str = "http://staging.localhost";
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let now = laravel::now().timestamp().as_second();
+    let present = async |jti: &str, aud: &str, resource: &str| {
+        let assertion = idp.id_jag(json!({
+            "jti": jti,
+            "sub": "00u-minh",
+            "email": minh.email,
+            "email_verified": true,
+            "aud": aud,
+            "resource": resource,
+            "client_id": CLAUDE,
+            "exp": now + 300,
+            "iat": now,
+            "scope": "read write",
+        }));
+        app.post(format!("{OTHER}/admin/oauth/token"))
+            .form(json!({ "grant_type": JWT_BEARER, "client_id": CLAUDE, "assertion": assertion }))
+            .await
+    };
+    let (other, other_mcp) = (format!("{OTHER}/admin"), format!("{OTHER}/admin/mcp"));
+    for (jti, aud, resource) in [
+        ("1", other.as_str(), other_mcp.as_str()),
+        ("2", AUTHORIZATION_SERVER, other_mcp.as_str()),
+    ] {
+        present(jti, aud, resource)
+            .await
+            .assert_status(400)
+            .assert_json_path("error", "invalid_grant");
+    }
+
+    // The panel's own assertion works there, for the panel's own server.
+    let issued = present("3", AUTHORIZATION_SERVER, MCP).await;
+    issued.assert_ok();
+    let access_token = issued.json()["access_token"].as_str().unwrap().to_owned();
+    call(&app, &minh, &access_token).await.assert_ok();
+
+    // Its metadata offers the grant only where an assertion for that very server works.
+    let grants = async |issuer: &str| {
+        let root = issuer.trim_end_matches("/admin");
+        let metadata = app
+            .get(format!("{root}/.well-known/oauth-authorization-server/admin"))
+            .await;
+        metadata.assert_ok().assert_json_path("issuer", issuer);
+        metadata.json()["grant_types_supported"].clone()
+    };
+    assert_eq!(
+        grants(AUTHORIZATION_SERVER).await,
+        json!(["authorization_code", "refresh_token", JWT_BEARER])
+    );
+    assert_eq!(grants(&other).await, json!(["authorization_code", "refresh_token"]));
+    Ok(())
+}
+
+fn at_a_url_with_a_path() -> Application {
+    trusting(app::testing::configure().with_envs([("APP_URL", "HTTP://LocalHost:80/shop")])).create()
+}
+
+#[laravel::test(app = at_a_url_with_a_path)]
+async fn an_assertion_is_for_the_origin_of_the_application_s_url_however_it_is_written(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    app.get("http://localhost/.well-known/oauth-authorization-server/admin")
+        .await
+        .assert_json_path("issuer", AUTHORIZATION_SERVER)
+        .assert_json_path(
+            "grant_types_supported",
+            json!(["authorization_code", "refresh_token", JWT_BEARER]),
+        );
+    let issued = app
+        .post("http://localhost/admin/oauth/token")
+        .form(json!({
+            "grant_type": JWT_BEARER,
+            "client_id": CLAUDE,
+            "assertion": id_jag(&idp, "1", "00u-minh", &minh.email, "read"),
+        }))
+        .await;
+    issued.assert_ok();
+    let access_token = issued.json()["access_token"].as_str().unwrap().to_owned();
+    // The panel isn't under the URL's path, where the test client would send the call.
+    app.post("http://localhost/admin/forge/mcp")
+        .token(&access_token)
+        .json(json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/list",
+            "params": { "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            } },
+        }))
+        .header("accept", "application/json, text/event-stream")
+        .header("mcp-protocol-version", "2026-07-28")
+        .header("mcp-method", "tools/list")
+        .await
+        .assert_ok();
+    Ok(())
+}
+
+fn on_a_domain() -> Application {
+    trusting(app::testing::configure().with_envs([("APP_URL", "https://Example.com:8443/shop")]))
+        .with_providers(|providers| {
+            *providers = Providers::default();
+            providers.add(admin::panel().domain("desk.example.com"));
+            providers.add(app::write::panel());
+        })
+        .create()
+}
+
+#[laravel::test(app = on_a_domain)]
+async fn an_assertion_for_a_panel_on_its_domain_takes_its_scheme_and_port_from_the_application_s_url(
+    app: Application,
+) -> laravel::Result<()> {
+    let idp = identity_provider();
+    let _http = serve(&idp);
+    let minh = staff(Role::Editor).await?;
+    let now = laravel::now().timestamp().as_second();
+    for (origin, accepted) in [
+        ("http://desk.example.com", false),
+        ("https://desk.example.com", false),
+        ("https://desk.example.com:8443", true),
+    ] {
+        let assertion = idp.id_jag(json!({
+            "jti": origin,
+            "sub": "00u-minh",
+            "email": minh.email,
+            "email_verified": true,
+            "aud": format!("{origin}/admin"),
+            "client_id": CLAUDE,
+            "exp": now + 300,
+            "iat": now,
+            "scope": "read",
+        }));
+        app.post("http://desk.example.com/admin/oauth/token")
+            .form(json!({ "grant_type": JWT_BEARER, "client_id": CLAUDE, "assertion": assertion }))
+            .await
+            .assert_status(if accepted { 200 } else { 400 });
+    }
     Ok(())
 }
 

@@ -2,10 +2,15 @@
 //! pending comments, all but the ones it flags, in one call with her personal access token, and hears
 //! what it did with each.
 
+use std::collections::BTreeMap;
+
 use app::admin::actions::ApproveSelected;
 use app::admin::resources::CommentResource;
-use app::models::{Comment, CommentStatus, Role};
+use app::models::{Comment, CommentStatus, Role, User};
+use halogen::action::RecordOutcome;
 use halogen::ai::{Scope, Tool};
+use halogen::json::Map;
+use halogen::records::{RecordSelection, RunResult, RunTarget};
 use halogen::testing::prelude::*;
 use laravel::http::Method;
 use laravel::model::create;
@@ -89,6 +94,61 @@ async fn the_sweep_hears_which_part_of_its_selection_the_queue_doesn_t_take(app:
     api.action::<ApproveSelected>(json!({ "selection": { "keys": ["1"] }, "input": "yes" }))
         .await
         .assert_problem(422, "/input");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_selection_runs_on_a_record_once_by_the_key_as_it_is_written(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Counting to seven").await?;
+    let key = pending_comment(&post).await?.id.to_string();
+    let left_out = pending_comment(&post).await?;
+    let api = app
+        .halogen()
+        .tenant(&forge)
+        .api(&moderator)
+        .scopes([Scope::Read, Scope::Actions]);
+
+    let answer = api
+        .action::<ApproveSelected>(json!({
+            "selection": { "keys": [format!("+{key}"), format!("0{}", left_out.id), &key] },
+        }))
+        .await;
+    answer.assert_ok();
+    let records = answer.json()["records"].clone();
+    for (at, outcome) in ["rejected", "rejected", "succeeded"].into_iter().enumerate() {
+        assert_eq!(records[at]["outcome"], outcome, "{records}");
+    }
+    assert_eq!(Comment::find_or_fail(left_out.id).await?.status, CommentStatus::Pending);
+
+    // The application's code sends a space that the HTTP API trims.
+    let other = pending_comment(&post).await?.id.to_string();
+    let spaced = format!(" {}", left_out.id);
+    let outcome = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || {
+            let panel = halogen::panel::<User>().await?;
+            let comments = panel.records(&moderator, "comments").await?;
+            let target = RunTarget::Records {
+                selection: RecordSelection::Keys(vec![spaced.clone(), other.clone()]),
+                versions: BTreeMap::new(),
+            };
+            match comments.run("approve-selected", target, Map::new()).await? {
+                RunResult::Outcome(outcome) => Ok(outcome),
+                ran => unreachable!("{ran:?}"),
+            }
+        })
+        .await?;
+    assert_eq!(outcome.outcome(&spaced), Some(&RecordOutcome::Rejected(None)));
+    assert_eq!(outcome.outcome(&other), Some(&RecordOutcome::Succeeded));
+    assert_eq!(Comment::find_or_fail(left_out.id).await?.status, CommentStatus::Pending);
+
+    let except: Vec<String> = (1..=501).map(|key| key.to_string()).collect();
+    api.action::<ApproveSelected>(json!({ "selection": { "all": true, "read": "pending", "except": except } }))
+        .await
+        .assert_problem(422, "/selection");
     Ok(())
 }
 

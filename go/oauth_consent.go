@@ -103,7 +103,7 @@ func (p *panel) showConsent(r *web.Request) *web.Response {
 	}
 	resources := consentResources(offer)
 	props := pages.OAuthAuthorize{
-		Client: schema.OAuthClientInfo{Name: client.Name, Host: client.Host(), LogoURI: client.LogoURI, ClientURI: client.ClientURI},
+		Client: schema.OAuthClientInfo{Name: client.Name, Host: client.HostAt(pending.RedirectURI), LogoURI: client.LogoURI, ClientURI: client.ClientURI},
 		Server: schema.OAuthServer{URL: target.url, Label: p.doorLabel(r, target)},
 		URL:    p.rootURL(r) + authorizePath, Request: id, RedirectURI: pending.RedirectURI, IsStepUp: len(granted) > 0,
 		Scopes: p.consentScopes(r, pending.Grant, granted, offer.scopes), Resources: resources, SelectedResources: []string{},

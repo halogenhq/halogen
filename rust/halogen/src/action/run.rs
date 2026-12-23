@@ -32,17 +32,26 @@ use crate::{PanelUser, PolicyAbility};
 pub struct RunInput {
     pub(crate) values: Map<String, Value>,
     pub(crate) check: Option<Precognition>,
+    // Whether a bulk run's outcome names only the records that its user may view, as what a program reads does.
+    pub(crate) names_viewed: bool,
 }
 
 impl RunInput {
     /// The run of `values`.
     pub fn new(values: Map<String, Value>) -> Self {
-        Self { values, check: None }
+        Self {
+            values,
+            ..Self::default()
+        }
     }
 
     /// The run that a request sends, with `check`, what its Precognition headers ask, which its handler reads.
     pub(crate) fn sent(values: Map<String, Value>, check: Option<Precognition>) -> Self {
-        Self { values, check }
+        Self {
+            values,
+            check,
+            ..Self::default()
+        }
     }
 
     /// The run of `values` that checks them as the run would, and runs nothing.
@@ -50,7 +59,12 @@ impl RunInput {
         Self {
             values,
             check: Some(Precognition::whole()),
+            ..Self::default()
         }
+    }
+
+    pub(crate) fn naming_viewed(self, names_viewed: bool) -> Self {
+        Self { names_viewed, ..self }
     }
 
     /// The modal's values, by field.
@@ -233,7 +247,9 @@ pub(crate) async fn validated<U: Send + Sync + 'static>(
     user: &U,
     input: RunInput,
 ) -> laravel::Result<Map<String, Value>> {
-    let RunInput { values: input, check } = input;
+    let RunInput {
+        values: input, check, ..
+    } = input;
     let check = check.as_ref();
     let Some(form) = form else {
         Precognition::stop(check)?;
