@@ -182,12 +182,17 @@ it('puts what a full-text search finds best first, until the user sorts', functi
         return;
     }
     Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
-    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->sortable()])->searchMode(SearchMode::FullText)->defaultSort($repair->title));
+    repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->sortable(), TextColumn::relationship($repair->mechanic->name)->searchable()])
+        ->searchMode(SearchMode::FullText)->defaultSort($repair->title, SortDirection::Descending));
     foreach (['Kettle and the radio', 'Lamp lamp lamp', 'A lamp', 'Radio'] as $title) {
         repair(['title' => $title]);
     }
+    foreach (['Clock', 'Watch', 'Bell'] as $title) {
+        repair(['title' => $title, 'mechanic_id' => mechanic('Ada')->id]);
+    }
 
     expect(found('search=lamp'))->toBe(['Lamp lamp lamp', 'A lamp'])
+        ->and(found('search=ada'))->toBe(['Watch', 'Clock', 'Bell'])
         ->and(data_get(bench('search=lamp'), 'query'))->not->toHaveKey('sort.0')
         ->and(found('search=lamp&sort=title'))->toBe(['A lamp', 'Lamp lamp lamp'])
         ->and(found('search=the+radio'))->toHaveCount(2);

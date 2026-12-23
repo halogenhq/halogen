@@ -11,6 +11,7 @@ use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
 use Halogen\Schema\ListLayout;
+use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
 use Halogen\Table\FieldsFilter;
 use Halogen\Table\Group;
@@ -96,18 +97,20 @@ final class ListRecords
         if ($group !== null) {
             self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending);
         }
+        // The records that are as relevant, such as those found by a related column, follow the list's own order.
+        $levels = $asked->isByRelevance ? $table->defaultSort() : $asked->sort;
         if ($asked->isByRelevance) {
             [$words] = Dialect::fullTextWords($query, ListSearch::terms($asked->search ?? ''));
             Dialect::orderByRelevance($query, ListSearch::indexed($table->searched), $words, $table->declared->searchLanguage, $table->declared->searchVector?->name());
         }
-        foreach ($asked->sort as $level) {
+        foreach ($levels as $level) {
             foreach ($table->sortOf($level->name) as $column) {
                 self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
             }
         }
 
         // Without a last level that no two records share, an engine may show a record on two pages and another on none.
-        return $query->orderBy($query->getModel()->getQualifiedKeyName(), self::lastDirection($asked));
+        return $query->orderBy($query->getModel()->getQualifiedKeyName(), self::lastDirection($levels, $asked));
     }
 
     /**
@@ -153,7 +156,7 @@ final class ListRecords
             $query->addSelect("{$name} as halogen_sort_{$at}")->orderBy("halogen_sort_{$at}", $direction);
         }
 
-        return $query->addSelect("{$query->getModel()->getQualifiedKeyName()} as halogen_sort_key")->orderBy('halogen_sort_key', self::lastDirection($asked));
+        return $query->addSelect("{$query->getModel()->getQualifiedKeyName()} as halogen_sort_key")->orderBy('halogen_sort_key', self::lastDirection($asked->sort, $asked));
     }
 
     /**
@@ -202,10 +205,13 @@ final class ListRecords
         return array_map(fn (int $at): int => (int) (is_numeric($row["count_{$at}"] ?? null) ? $row["count_{$at}"] : 0), array_keys($queries));
     }
 
-    /** @return 'asc'|'desc' */
-    private static function lastDirection(ListQuery $asked): string
+    /**
+     * @param  list<SortLevel>  $levels
+     * @return 'asc'|'desc'
+     */
+    private static function lastDirection(array $levels, ListQuery $asked): string
     {
-        return (array_last($asked->sort) ?? $asked->group)?->descending ? 'desc' : 'asc';
+        return (array_last($levels) ?? $asked->group)?->descending ? 'desc' : 'asc';
     }
 
     /**
