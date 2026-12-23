@@ -5,19 +5,14 @@ declare(strict_types=1);
 namespace Halogen\Assistant;
 
 use Closure;
-use Halogen\Ai\Grant;
-use Halogen\Ai\Program;
-use Halogen\Ai\Tools\Toolbox;
 use Halogen\Http\Catalog;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
-use Halogen\Schema\AiScope;
 use Halogen\Schema\ApprovalAnswer;
 use Halogen\Schema\MessageChunk;
+use Halogen\Screens\ScreenTool;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Contracts\Container\Container;
-use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Date;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -30,7 +25,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 final readonly class Answering
 {
     public function __construct(
-        private Container $container,
+        private Toolboxes $toolboxes,
         private PanelDefinition $panel,
         private PanelResources $resources,
         private AssistantAccess $access,
@@ -86,13 +81,11 @@ final readonly class Answering
     /** @param list<SharedItem> $shared */
     private function calls(Authenticatable $user, Conversation|string|null $conversation, array $shared): Calls
     {
-        abort_unless($user instanceof EloquentModel, 404);
-        $id = $conversation instanceof Conversation ? $conversation->id : $conversation;
-        $key = $user->getAuthIdentifier();
-        $program = new Program($user, Grant::make(...AiScope::cases()), 'assistant:'.(is_scalar($key) ? $key : ''), '', '');
+        $id = (string) ($conversation instanceof Conversation ? $conversation->id : $conversation);
+        $toolbox = $this->toolboxes->of($user);
         $path = trim("{$this->panel->path}/assistant/conversations/{$id}", '/');
 
-        return new Calls(new Toolbox($this->container, $program, $this->panel->assistant->actions ?? []), $this->panel, $this->resources, $path, $shared);
+        return new Calls($toolbox, $this->panel, $this->resources, new ScreenTool($toolbox->screens(), $this->resources, $id), $path, $shared);
     }
 
     private function limit(Authenticatable $user): void

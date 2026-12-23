@@ -101,8 +101,12 @@ final class Partition
         return $this->values(new Calculation(Figure::Max, $column));
     }
 
-    /** @return list<PartitionValue> */
-    private function values(Calculation $calculation): array
+    /**
+     * @internal
+     *
+     * @return list<PartitionValue>
+     */
+    public function values(Calculation $calculation): array
     {
         return $this->by instanceof RelatedColumn ? $this->ofRelated($calculation, $this->by) : $this->ofValues($calculation, $this->by);
     }

@@ -37,9 +37,13 @@ final readonly class Model
         if (! in_array($driver, self::DRIVERS, true)) {
             return Lab::tryFrom($driver) === null ? null : "the assistant doesn't speak to the driver [{$driver}]: use anthropic, openai or openai-compatible";
         }
-        $key = $provider->providerCredentials()['key'] ?? null;
 
-        return $driver === 'openai-compatible' || filled($key) ? null : 'it has no key';
+        return self::lacksKey($provider) ? 'it has no key' : null;
+    }
+
+    public static function lacksKey(TextProvider $provider): bool
+    {
+        return in_array($provider->driver(), ['anthropic', 'openai'], true) && blank($provider->providerCredentials()['key'] ?? null);
     }
 
     /**

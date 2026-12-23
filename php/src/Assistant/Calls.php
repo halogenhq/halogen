@@ -23,6 +23,7 @@ use Halogen\Schema\ProposalRecord;
 use Halogen\Schema\SharedContextLabel;
 use Halogen\Schema\ToolSummary;
 use Halogen\Schema\ToolUndo;
+use Halogen\Screens\ScreenTool;
 use Halogen\Support\Dispatch;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -52,12 +53,13 @@ final readonly class Calls
     private const int SENT_CHARACTERS = 1000;
 
     /** @param list<SharedItem> $shared */
-    public function __construct(private Toolbox $toolbox, private PanelDefinition $panel, private PanelResources $resources, private string $path, private array $shared) {}
+    public function __construct(private Toolbox $toolbox, private PanelDefinition $panel, private PanelResources $resources, private ScreenTool $screens, private string $path, private array $shared) {}
 
     /** @return list<ModelTool> In a fixed order, which a provider's prompt cache holds. */
     public function tools(): array
     {
         $tools = array_map(fn (array $offered): ModelTool => new ModelTool($offered[0]->value, $offered[0]->description(), $offered[0]->input($offered[1])), $this->toolbox->offered());
+        $tools[] = $this->screens->definition();
         if ($this->shared !== []) {
             $tools[] = new ModelTool(
                 self::SHARED_CONTEXT,
@@ -111,6 +113,7 @@ final readonly class Calls
         return match (true) {
             $name === self::SHARED_CONTEXT => $catalog->message('assistant.calls.get_shared_context'),
             $name === self::SUGGEST_EDITS => $catalog->message('assistant.calls.suggest_edits'),
+            $name === ScreenTool::NAME => $catalog->message('assistant.calls.show_screen'),
             $tool === null => null,
             $tool === Tool::DescribeResources => $catalog->message('assistant.calls.describe_resources'),
             $tool === Tool::SearchRecords => $catalog->message('assistant.calls.search_records', ['query' => $arguments->text('query')]),
@@ -140,6 +143,11 @@ final readonly class Calls
                 $suggestions = $this->toolbox->forms()->suggest($form->resource(), $form->key(), $form->parent(), $form->values(), self::suggested($sent));
 
                 return CallOutcome::ran($this->result($id, $name, $suggestions), $suggestions);
+            }
+            if ($name === ScreenTool::NAME) {
+                [$figures, $screen] = $this->screens->show($id, $sent);
+
+                return CallOutcome::ran($this->result($id, $name, $figures), $screen);
             }
             $tool = Tool::tryFrom($name) ?? throw new ToolError('not_found', "No tool `{$name}` is open to you.");
             $reply = $this->toolbox->call($tool, $sent, Approval::ofEveryWrite($isApproved));

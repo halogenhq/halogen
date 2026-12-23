@@ -6,6 +6,7 @@ namespace Halogen\Testing;
 
 use Closure;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\Assistant\Toolboxes;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
@@ -13,11 +14,15 @@ use Halogen\Schema\GlobalSearchResult;
 use Halogen\Schema\GlobalSearchResultAction;
 use Halogen\Schema\GlobalSearchResultDetail;
 use Halogen\Schema\GlobalSearchResultGroup;
+use Halogen\Screens\Fault;
+use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Tenant;
+use Halogen\Transfers\PanelSession;
 use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
 use LogicException;
@@ -59,6 +64,23 @@ final readonly class PanelTester
     public function assistant(): AssistantTester
     {
         return new AssistantTester($this->send, $this->url('assistant/conversations'));
+    }
+
+    /**
+     * Reads a screen as the assistant's `show-screen` does for the user, without a conversation and a provider. A part's
+     * `dataUrl` is its path, such as `parts[0]`.
+     *
+     * @param  array<string, mixed>  $screen  What the tool takes.
+     */
+    public function resolveScreen(Authenticatable $user, array $screen): ScreenResolution
+    {
+        return app(PanelSession::class)->within($this->panel, app()->getLocale(), function () use ($user, $screen): ScreenResolution {
+            app(CurrentTenant::class)->set($this->tenant);
+            Auth::setUser($user);
+            $read = app(Toolboxes::class)->of($user)->screens()->read($screen);
+
+            return new ScreenResolution($read->view('', fn (int $part): string => "parts[{$part}]"), array_map(fn (Fault $fault): array => ['path' => $fault->path, 'message' => $fault->message], $read->faults));
+        });
     }
 
     /** A page by its path under the panel, and under the tenant where it has one. */

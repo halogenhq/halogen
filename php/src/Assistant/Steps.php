@@ -93,6 +93,12 @@ final class Steps
         ]);
     }
 
+    /** @return list<CallResult> */
+    public function allResults(): array
+    {
+        return array_merge($this->results, ...array_map(fn (Turn $turn): array => $turn->results, $this->turns));
+    }
+
     /** @return list<FrozenCall> */
     public function waiting(): array
     {

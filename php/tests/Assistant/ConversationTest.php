@@ -16,6 +16,7 @@ use Halogen\Tests\WireTestCase;
 use Illuminate\Http\Request;
 use Illuminate\Session\Store;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Sleep;
@@ -87,7 +88,7 @@ it('reads what the user shares again, as the user', function () {
         ->shareRecord('tags', 1);
     $answer = $chat->send('What is this?')->assertToolCalled('get-shared-context');
 
-    $fake->assertOffered(['describe-resources', 'list-records', 'get-record', 'search-records', 'create-record', 'update-record', 'delete-record', 'run-action', 'get-shared-context', 'suggest-edits'])
+    $fake->assertOffered(['describe-resources', 'list-records', 'get-record', 'search-records', 'create-record', 'update-record', 'delete-record', 'run-action', 'show-screen', 'get-shared-context', 'suggest-edits'])
         ->assertPrompted('The user shares a record of `articles`; a record of `articles`; the list of `articles` as they see it; records that they selected in `issues`; the form of `articles` that they are editing; a record of `tags`: call get-shared-context to read it.')
         ->assertPrompted('Unsaved words')->assertPrompted('Borrowing')
         ->assertNotPrompted('Lending')->assertNotPrompted('July')->assertNotPrompted('Smuggled')->assertNotPrompted('secret-in-the-address');
@@ -204,6 +205,27 @@ it('keeps no copy of what an earlier answer read', function () {
     expect($result())->toHaveKey('records');
     $chat->send('Third');
     expect($result())->not->toHaveKey('records');
+});
+
+it('forgets the conversations that nobody went on with, and the days that no budget reads', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $this->fakeAssistant(Reply::text('One.')->usage(5, 1), Reply::text('Two.')->usage(5, 1));
+    foreach ([$desk->forge, $desk->anvil] as $tenant) {
+        $this->panel('aide', $tenant)->assistant()->send('Hello');
+    }
+    Conversation::query()->where('panel', "aide/{$desk->forge->id}")->update(['last_message_at' => now()->subDays(91)]);
+    Conversation::query()->create(['panel' => 'aide-de-camp', 'user_id' => $desk->ada->id, 'title' => 'Another panel\'s', 'last_message_at' => now()->subYear()]);
+    Artisan::call('halogen:prune');
+
+    expect(Artisan::output())->toContain('Deleted 1 conversations with the [aide] panel\'s assistant.')
+        ->and(Conversation::query()->pluck('panel')->sort()->values()->all())->toBe(['aide-de-camp', "aide/{$desk->anvil->id}"])
+        ->and(ConversationMessage::query()->count())->toBe(2)
+        ->and(DB::table('halogen_conversation_tokens')->count())->toBe(1);
+    travel(3)->days();
+    Artisan::call('halogen:prune');
+    expect(DB::table('halogen_conversation_tokens')->count())->toBe(0);
 });
 
 it('has nothing where the user\'s role may not open it', function () {

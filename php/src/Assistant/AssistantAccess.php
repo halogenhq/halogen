@@ -25,13 +25,30 @@ final readonly class AssistantAccess
     /** Whether the user talks to it here. Who acts as another reads none of their conversations. */
     public function admits(Request $request, Authenticatable $user): bool
     {
+        return $this->opens($request) && $this->model($user) !== null;
+    }
+
+    /** Whether the user opens the saved screens, which stay while the provider is off. */
+    public function opensScreens(Request $request): bool
+    {
+        return $this->panel->keepsScreens && $this->opens($request);
+    }
+
+    public function sharesScreens(): bool
+    {
+        $ability = $this->panel->assistant?->shareAbility;
+
+        return $ability !== null && $this->answers->inspect($ability)->allowed();
+    }
+
+    private function opens(Request $request): bool
+    {
         $assistant = $this->panel->assistant;
 
         return $assistant !== null
             && ! $this->impersonation->isActive($request)
             && ($this->panel->tenant === null || $this->tenant->get() !== null)
-            && ($assistant->ability === null || $this->answers->inspect($assistant->ability)->allowed())
-            && $this->model($user) !== null;
+            && ($assistant->ability === null || $this->answers->inspect($assistant->ability)->allowed());
     }
 
     public function model(Authenticatable $user): ?Model

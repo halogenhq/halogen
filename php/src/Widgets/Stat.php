@@ -82,6 +82,19 @@ final class Stat
     }
 
     /**
+     * @internal
+     *
+     * @template TOf of Model
+     *
+     * @param  Builder<TOf>  $query
+     * @return self<TOf>
+     */
+    public static function calculated(string $label, Builder $query, Calculation $calculation): self
+    {
+        return new self($label, [$calculation, $query]);
+    }
+
+    /**
      * @template TOf of Model
      *
      * @param  Builder<TOf>  $query

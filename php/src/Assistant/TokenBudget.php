@@ -36,6 +36,12 @@ final readonly class TokenBudget
         }
     }
 
+    /** Drops the days before today, which no budget reads. A user's day may still go on elsewhere, so it keeps one more. */
+    public function prune(): void
+    {
+        $this->connection()->table(self::TABLE)->where('panel', $this->panel->id)->where('day', '<', $this->now()->subDay()->toDateString())->delete();
+    }
+
     public function secondsLeft(): int
     {
         $now = $this->now();

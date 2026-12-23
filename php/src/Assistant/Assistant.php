@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Halogen\Assistant;
 
 use Closure;
+use Halogen\Action\Input;
 use Halogen\Action\PageAction;
 use Halogen\Action\ResourceAction;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use InvalidArgumentException;
 use Laravel\Ai\Contracts\Providers\TextProvider;
@@ -67,6 +71,16 @@ final class Assistant
      * @var list<class-string<ResourceAction<*, *>>>
      */
     public private(set) array $actions = [];
+
+    /** @internal */
+    public private(set) ?string $shareAbility = null;
+
+    /**
+     * @internal
+     *
+     * @var list<OfferedWidget<*>>
+     */
+    public private(set) array $widgets = [];
 
     /** @internal */
     public private(set) int $rateLimit = 10;
@@ -170,6 +184,32 @@ final class Assistant
     public function action(string $action): self
     {
         $this->actions[] = $action;
+
+        return $this;
+    }
+
+    /**
+     * Offers a widget to the screens that the assistant composes, by its name.
+     *
+     * @template TFilters of Input
+     *
+     * @param  class-string<Widget<TFilters>>|Placement<TFilters>  $widget
+     * @param  class-string<TFilters>|null  $filters  What the model fills in, where the widget reads any.
+     */
+    public function widget(string|Placement $widget, ?string $filters = null): self
+    {
+        $this->widgets[] = new OfferedWidget(is_string($widget) ? new Placement($widget) : $widget, $filters ?? NoFilters::class);
+
+        return $this;
+    }
+
+    /**
+     * Lets those whom the ability allows share the screens that they saved with everyone who may open the assistant. Nobody
+     * does unless set.
+     */
+    public function shareScreensFor(string $ability): self
+    {
+        $this->shareAbility = $ability;
 
         return $this;
     }

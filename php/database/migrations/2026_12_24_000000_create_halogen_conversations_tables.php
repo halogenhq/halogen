@@ -42,10 +42,24 @@ return new class extends Migration
             $table->unsignedBigInteger('tokens')->default(0);
             $table->unique(['user_id', 'panel', 'day']);
         });
+
+        Schema::create('halogen_screens', function (Blueprint $table): void {
+            $table->ulid('id')->primary();
+            $table->string('panel');
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->text('title');
+            $table->longText('screen');
+            $table->boolean('shared')->default(false);
+            $table->boolean('pinned')->default(false);
+            $table->timestamps();
+            $table->index(['panel', 'user_id']);
+            $table->index(['panel', 'shared']);
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('halogen_screens');
         Schema::dropIfExists('halogen_conversation_tokens');
         Schema::dropIfExists('halogen_conversation_messages');
         Schema::dropIfExists('halogen_conversations');

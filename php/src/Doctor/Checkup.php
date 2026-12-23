@@ -6,6 +6,7 @@ namespace Halogen\Doctor;
 
 use Halogen\Ai\ServerAddress;
 use Halogen\AssetModule;
+use Halogen\Assistant\AssistantProblems;
 use Halogen\Files\Uploads;
 use Halogen\Http\PageResource;
 use Halogen\Http\PolicyMethods;
@@ -63,7 +64,7 @@ final readonly class Checkup
 
         return [
             'id' => $panel->id,
-            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel)],
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel), ...self::assistant($panel)],
             'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
             'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
             'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
@@ -134,6 +135,14 @@ final readonly class Checkup
             "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),
             'The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost: set `SESSION_DRIVER` to a store on the server, such as `database`.' => $isProduction && config('session.driver') === 'cookie',
         ])));
+    }
+
+    /** @return list<Finding> */
+    private static function assistant(PanelDefinition $panel): array
+    {
+        $problem = AssistantProblems::unconfigured($panel);
+
+        return $problem === null ? [] : [new Finding($problem)];
     }
 
     /**

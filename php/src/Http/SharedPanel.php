@@ -34,6 +34,7 @@ use Halogen\Schema\PanelUser;
 use Halogen\Schema\Sidebar;
 use Halogen\Schema\TenantItem;
 use Halogen\Schema\UserMenu;
+use Halogen\Screens\ScreensNavigation;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\HasCurrentTenantLabel;
@@ -81,6 +82,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private Palette $palette,
         private RenderHooks $hooks,
         private AssistantAccess $assistantAccess,
+        private ScreensNavigation $screens,
     ) {}
 
     public function auth(Request $request): Auth
@@ -138,7 +140,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             ...$this->panel->look->props(),
             ...$this->panel->shell,
             ...($isMember ? ['creatableResources' => self::kept('creatableResources', $this->creatable(...))] : []),
-            ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => $this->navigation->groups($user))] : []),
+            ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => [...$this->navigation->groups($user), ...$this->screens->groups($request)])] : []),
             ...($user === null ? [] : ['userMenu' => self::kept('userMenu', fn (): UserMenu => $isMember ? $this->navigation->userMenu($user) : new UserMenu)]),
         ];
     }
@@ -191,8 +193,10 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
         return $assistant === null || ! $this->assistantAccess->admits($request, $user) ? Absent::Property : new AssistantPanel(
             "{$this->path()}/assistant/conversations",
+            canShareScreens: $this->panel->keepsScreens && $this->assistantAccess->sharesScreens() ?: Absent::Property,
             description: $assistant->description ?? Absent::Property,
             keyBindings: $assistant->keyBindings,
+            screensUrl: $this->panel->keepsScreens ? "{$this->path()}/screens" : Absent::Property,
             suggestions: $assistant->suggestionsFor($user) ?: Absent::Property,
         );
     }

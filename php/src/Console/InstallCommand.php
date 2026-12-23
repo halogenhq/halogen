@@ -12,6 +12,7 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Ai\AiManager;
 
 use function Laravel\Prompts\text;
 
@@ -28,6 +29,7 @@ final class InstallCommand extends Command
     {--discussions : Keeps the discussions of records and pages, which need the notifications}
     {--collaboration : Keeps the drafts of the rich editors that several people write in together}
     {--ai : Lets users make access tokens for AI clients and scripts}
+    {--assistant : Gives the panel an assistant, and keeps its conversations and screens. Needs laravel/ai}
     {--renderer= : The class of the renderer that draws the panel}';
 
     protected $description = 'Create an admin panel';
@@ -47,6 +49,11 @@ final class InstallCommand extends Command
                 return self::SUCCESS;
             }
         }
+        if ($this->option('assistant') && ! class_exists(AiManager::class)) {
+            $this->components->error('The assistant runs on Laravel AI: run [composer require laravel/ai].');
+
+            return self::FAILURE;
+        }
         $renderer = $this->renderer();
         if ($renderer === null) {
             return self::FAILURE;
@@ -61,16 +68,19 @@ final class InstallCommand extends Command
             '{{ rendererClass }}' => $renderer,
             '{{ renderer }}' => class_basename($renderer),
             '{{ userClass }}' => $user,
+            '{{ imports }}' => $this->option('assistant') ? "use Halogen\\Assistant\\Assistant;\n" : '',
             '{{ user }}' => class_basename($user),
             '{{ ability }}' => "open-{$id}",
             '{{ id }}' => $id,
-            '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}()", array_keys(array_filter([
+            '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}".(str_ends_with($setter, ')') ? '' : '()'), array_keys(array_filter([
                 'databaseNotifications' => $hasNotifications,
                 'activityLog' => $this->option('activity-log'),
                 'discussions' => $this->option('discussions'),
                 'collaborationDrafts' => $this->option('collaboration'),
                 'accessTokens' => $this->option('ai'),
                 'savedViews' => $this->option('saved-views'),
+                'assistant(Assistant::make()->provider(config()->string(\'ai.default\')))' => $this->option('assistant'),
+                'screens' => $this->option('assistant'),
             ])))),
         ]);
         if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
@@ -97,7 +107,7 @@ final class InstallCommand extends Command
             }
         }
 
-        foreach (array_filter(['activity-log', 'discussions', 'collaboration', 'ai'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+        foreach (array_filter(['activity-log', 'discussions', 'collaboration', 'ai', 'assistant'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
             $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
             $this->components->info("The migrations for --{$kept} published.");
         }

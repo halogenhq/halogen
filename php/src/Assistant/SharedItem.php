@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Assistant;
 
+use Illuminate\Support\Str;
+
 /**
  * Something of the panel that the user's message shares, by reference. The server reads it again as the user.
  *
@@ -41,7 +43,7 @@ final readonly class SharedItem
         $isKey = fn (mixed $key): bool => is_int($key) || is_string($key);
         $checks = [
             'resource' => is_string(...),
-            'id' => is_string(...),
+            'id' => fn (mixed $id): bool => is_string($id) && Str::isUlid($id),
             'key' => $isKey,
             'parent' => $isKey,
             'query' => fn (mixed $query): bool => is_string($query) && strlen($query) <= self::LONGEST_QUERY,

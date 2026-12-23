@@ -96,6 +96,7 @@ final readonly class PanelDefinition
         public LanguageSettings $languages,
         public ProgramSettings $programs,
         public ?Assistant $assistant,
+        public bool $keepsScreens,
         public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,

@@ -20,9 +20,11 @@ use Halogen\Schema\TextState;
 use Halogen\Schema\ToolCallRecord;
 use Halogen\Schema\UndoneCall;
 use Halogen\Schema\UndoneRun;
+use Halogen\Screens\ScreenTool;
 use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -112,9 +114,8 @@ final readonly class Conversations
     /** What the provider received of a call, while the conversation keeps it. */
     public function call(Conversation $conversation, string $id): ToolCallRecord
     {
-        [, $position] = explode('-', $id) + [1 => ''];
-        $steps = Steps::read($conversation->messages()->where('position', ctype_digit($position) ? (int) $position : -1)->firstOrFail()->steps);
-        $results = array_merge($steps->results, ...array_map(fn (Turn $turn): array => $turn->results, $steps->turns));
+        $steps = $this->stepsOf($conversation, $id);
+        $results = $steps->allResults();
         foreach ($steps->turns as $turn) {
             foreach ($turn->calls as $call) {
                 if ($call->id === $id) {
@@ -125,6 +126,28 @@ final readonly class Conversations
             }
         }
         abort(404);
+    }
+
+    /**
+     * The screen that a call showed the user, as the model wrote it. An earlier answer's calls keep theirs, and one that was
+     * refused showed none.
+     *
+     * @return array<string, mixed>
+     */
+    public function screen(Conversation $conversation, string $id): array
+    {
+        $steps = $this->stepsOf($conversation, $id);
+        $call = array_find(array_merge([], ...array_map(fn (Turn $turn): array => $turn->calls, $steps->turns)), fn (ToolTurn $call): bool => $call->id === $id && $call->name === ScreenTool::NAME);
+        $result = array_find($steps->allResults(), fn (CallResult $result): bool => $result->id === $id);
+
+        return $call === null || $result === null || $result->hasFailed ? abort(404) : $call->arguments;
+    }
+
+    private function stepsOf(Conversation $conversation, string $call): Steps
+    {
+        [, $position] = explode('-', $call) + [1 => ''];
+
+        return Steps::read($conversation->messages()->where('position', ctype_digit($position) ? (int) $position : -1)->firstOrFail()->steps);
     }
 
     /**
@@ -206,6 +229,21 @@ final readonly class Conversations
             $conversation->messages()->delete();
             $conversation->delete();
         });
+    }
+
+    /** Deletes those of the panel, in every tenant, whose last message is older than the days. */
+    public static function prune(PanelDefinition $panel, int $days): int
+    {
+        $deleted = 0;
+        Conversation::query()->where(fn (Builder $query): Builder => $query->where('panel', $panel->id)->orWhereLike('panel', addcslashes($panel->id, '%_\\').'/%'))
+            ->where('last_message_at', '<', Date::now()->subDays($days))->select('id')
+            ->chunkById(500, function (Collection $conversations) use (&$deleted): void {
+                $ids = $conversations->modelKeys();
+                ConversationMessage::query()->whereIn('conversation_id', $ids)->delete();
+                $deleted += (int) Conversation::query()->whereKey($ids)->toBase()->delete();
+            });
+
+        return $deleted;
     }
 
     /** Lets the conversation of an answer take its next message, unless the answer waits for the user. */

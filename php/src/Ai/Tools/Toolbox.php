@@ -7,6 +7,7 @@ namespace Halogen\Ai\Tools;
 use Halogen\Action\ResourceAction;
 use Halogen\Ai\Program;
 use Halogen\Records\Exposed;
+use Halogen\Screens\ScreenReader;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -69,6 +70,11 @@ final readonly class Toolbox
             Tool::UpdateRecord => $this->container->make(RecordTools::class, $with)->update($asked, $approval),
             Tool::DeleteRecord => $this->container->make(RecordTools::class, $with)->delete($asked, $approval),
         };
+    }
+
+    public function screens(): ScreenReader
+    {
+        return $this->container->make(ScreenReader::class, ['reach' => $this->reach]);
     }
 
     /**

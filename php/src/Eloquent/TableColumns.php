@@ -25,10 +25,16 @@ final class TableColumns
 
     public static function isText(Model $model, string $column): bool
     {
-        return self::of($model)[$column]['text'] ?? true;
+        return in_array(self::kind($model, $column), [ValueKind::Text, null], true);
     }
 
-    /** @return array<string, array{nullable: bool, text: bool}> */
+    /** Null where the engine's type doesn't tell. */
+    public static function kind(Model $model, string $column): ?ValueKind
+    {
+        return ValueKind::tryFrom(self::of($model)[$column]['kind'] ?? '');
+    }
+
+    /** @return array<string, array{nullable: bool, kind: string|null}> */
     private static function of(Model $model): array
     {
         $connection = $model->getConnection();
@@ -37,7 +43,7 @@ final class TableColumns
             'halogen.columns:'.hash('sha256', (string) json_encode([$connection->getName(), $connection->getDatabaseName(), $connection->getTablePrefix(), $model->getTable()])),
             self::SECONDS,
             fn (): array => array_map(
-                fn (array $column): array => ['nullable' => $column['nullable'], 'text' => in_array(ValueKind::ofColumn($column), [ValueKind::Text, null], true)],
+                fn (array $column): array => ['nullable' => $column['nullable'], 'kind' => ValueKind::ofColumn($column)?->value],
                 array_column($connection->getSchemaBuilder()->getColumns($model->getTable()), null, 'name'),
             ),
         );

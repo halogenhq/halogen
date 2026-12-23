@@ -20,7 +20,7 @@ final class AidePanelProvider extends PanelProvider
     {
         return Panel::make('aide')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)
             ->activityLog()
-            ->assistant(self::$assistant ?? Assistant::make())
+            ->assistant(self::$assistant ?? Assistant::make())->screens()
             ->resources([AideArticleResource::class, WiredIssueResource::class, WiredSeriesResource::class, WiredTagResource::class, StaffResource::class]);
     }
 }

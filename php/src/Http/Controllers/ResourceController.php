@@ -36,6 +36,7 @@ use Halogen\Http\RecordNeighbours;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
+use Halogen\Http\RecordViews;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedItems;
 use Halogen\Http\RelatedRecords;
@@ -62,7 +63,6 @@ use Halogen\Schema\PageHeading;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordNavigation;
-use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\SavedViews;
@@ -254,33 +254,12 @@ final readonly class ResourceController
     }
 
     /** What a View page shows, for a modal over the list. */
-    public function recordView(string $record): JsonResponse
+    public function recordView(string $record, RecordViews $views): JsonResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
-        $infolist = $this->resource->resolveInfolist();
-        if ($infolist !== null) {
-            $viewed = $this->entries->infolist($this->resource, $infolist, $found);
-            $lazy = array_map(fn (string $section): EntryStates => $this->entries->section($this->resource, $infolist, $found, $section), array_combine($viewed->lazy, $viewed->lazy));
 
-            return response()->json(new RecordView(
-                entryUrls: $viewed->states->urls,
-                record: $this->values->viewed($this->resource, $found, $viewed->states),
-                resource: $this->schema->of($this->resource, $this->access->form($this->resource, [], $found), $this->tables->of($this->resource), viewed: $viewed),
-                lazyEntries: $lazy === [] ? Absent::Property : new Map($lazy),
-            ))->header('Cache-Control', 'no-store');
-        }
-        $fields = $this->form->fields($this->resource, $found);
-        $states = $this->entries->form($this->resource, $this->resource->resolveForm()->entries(), $found, Operation::View);
-        $values = $this->values->form($this->resource, $found, $fields, $states->values->entries);
-
-        return response()->json(new RecordView(
-            ...$this->files->ofForm($this->resource, $found, $fields, $values->attributes),
-            entryUrls: $states->urls,
-            record: $values,
-            resource: $this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, $found), $this->tables->of($this->resource)),
-            optionLabels: $this->form->optionLabels($fields, $found),
-        ))->header('Cache-Control', 'no-store');
+        return response()->json($views->of($this->resource, $found))->header('Cache-Control', 'no-store');
     }
 
     public function edit(Request $request, string $record): InertiaResponse
