@@ -1,8 +1,10 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::Ident;
 
-pub(super) fn change_items(resource: &Ident) -> TokenStream {
+use super::Declaration;
+
+pub(super) fn change_items(declaration: &Declaration) -> TokenStream {
+    let (resource, hooks) = (declaration.resource, declaration.hooks());
     quote! {
         /// The record's key, as the write events carry it.
         fn key_value(record: &ResourceModel) -> ::laravel::Result<Value> {
@@ -10,15 +12,9 @@ pub(super) fn change_items(resource: &Ident) -> TokenStream {
             ::halogen::macro_support::attribute_of(record, key)
         }
 
-        /// What a write changed in the columns of the form's fields, from the record `before` to
-        /// the record `after`.
-        fn changes(
-            before: ::core::option::Option<&ResourceModel>,
-            after: ::core::option::Option<&ResourceModel>,
-        ) -> ::laravel::Result<::std::vec::Vec<::halogen::events::FieldChange>> {
-            let before = before.map(|record| ::halogen::ErasedRecord::new(::core::stringify!(#resource), record));
-            let after = after.map(|record| ::halogen::ErasedRecord::new(::core::stringify!(#resource), record));
-            ::halogen::macro_support::changes(model_facts(), write_facts(), before.as_ref(), after.as_ref())
+        /// The resource's form, whose passwords a write's event leaves out.
+        fn form_spec() -> ::halogen::macro_support::FormSpec {
+            ::halogen::macro_support::FormSpec::from(<#resource as #hooks>::form(::halogen::form::Form::new()))
         }
     }
 }

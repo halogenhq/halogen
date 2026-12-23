@@ -8,6 +8,7 @@ use super::writer::Writer;
 use super::writes::{WriteFacts, changes};
 use crate::RecordAbility;
 use crate::events::{FieldChange, Origin, RecordDeleted, RecordUpdated};
+use crate::form::spec::FormSpec;
 use crate::form::word;
 use crate::macro_support::dispatch_write;
 use crate::model_database::is_referenced;
@@ -90,6 +91,8 @@ pub struct Deleting<'a> {
     pub model: &'a ModelFacts,
     /// The resource's writes.
     pub writes: &'a WriteFacts,
+    /// The resource's form.
+    pub form: &'a FormSpec,
 }
 
 impl<'a> Deleting<'a> {
@@ -99,6 +102,7 @@ impl<'a> Deleting<'a> {
             slug: engine.slug(),
             model: engine.query()?.model(),
             writes: edit.writes,
+            form: edit.form,
         })
     }
 }
@@ -106,14 +110,19 @@ impl<'a> Deleting<'a> {
 /// Deletes the record that `hooks` holds between the `before_delete` and `after_delete` hooks, and
 /// dispatches [`RecordDeleted`] as `writer`'s. The record's files go once the delete commits.
 pub async fn delete(deleting: Deleting<'_>, writer: &dyn Writer, hooks: &mut dyn RecordDelete) -> laravel::Result<()> {
-    let Deleting { slug, model, writes } = deleting;
+    let Deleting {
+        slug,
+        model,
+        writes,
+        form,
+    } = deleting;
     let files = match hooks.record() {
         Some(record) => writer.record_files(None, model, &record).await?,
         None => RecordFiles::default(),
     };
     let reported = |record: &ErasedRecord<'_>| {
         Ok((
-            changes(model, writes, Some(record), None)?,
+            changes(model, writes, form, Some(record), None)?,
             model.record().key_of(record)?,
         ))
     };
@@ -183,7 +192,12 @@ pub async fn restore(
     written_by: laravel::Result<(String, Value, Origin)>,
     record: ErasedRecord<'static>,
 ) -> laravel::Result<()> {
-    let Deleting { slug, model, writes } = deleting;
+    let Deleting {
+        slug,
+        model,
+        writes,
+        form,
+    } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let before = model.record().copy(&record)?;
     let restored = Trace::new(slug, "restore").write((trash.restore)(record)).await?;
@@ -194,7 +208,7 @@ pub async fn restore(
         key: model.record().key_of(&restored)?,
         actor,
         origin,
-        changes: changes(model, writes, Some(&before), Some(&restored))?,
+        changes: changes(model, writes, form, Some(&before), Some(&restored))?,
     })
     .await
 }
@@ -206,10 +220,15 @@ pub async fn force_delete(
     writer: &dyn Writer,
     record: ErasedRecord<'static>,
 ) -> laravel::Result<()> {
-    let Deleting { slug, model, writes } = deleting;
+    let Deleting {
+        slug,
+        model,
+        writes,
+        form,
+    } = deleting;
     let trash = writes.trash.as_ref().ok_or_else(|| no_trash(slug))?;
     let files = writer.record_files(None, model, &record).await?;
-    let changes = changes(model, writes, Some(&record), None)?;
+    let changes = changes(model, writes, form, Some(&record), None)?;
     let key = model.record().key_of(&record)?;
     in_use(
         Trace::new(slug, "force-delete")
