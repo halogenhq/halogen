@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "Editors browse the article images on the private disk. The library searches file names without regard to case and orders the matches by name. A list whose resource declares no actions has a menu of Edit and Delete on each row, and Delete for the selected rows. A writer cannot browse it.",
+    "description": "Editors browse the article images on the private disk. The library searches file names without regard to case and orders the matches by name. A list whose resource declares no actions has a menu of Edit and Delete on each row, and Delete for the selected rows. Each row shows its picture to an editor, through a URL that expires, and so does the image's edit page. The board browses the names without the pictures, since it may open no image. A writer cannot browse it.",
     "persona": "editor",
     "steps": [
         {
@@ -19,11 +19,46 @@
                     },
                     "records": {
                         "data": [
-                            { "name": "hanoi-meetup-crowd.jpg", "size": "$any", "modified_at": "$any", "$etc": true },
+                            {
+                                "name": "hanoi-meetup-crowd.jpg",
+                                "image": { "name": "hanoi-meetup-crowd.jpg", "viewer": "image", "url": "$any", "expiresAt": "$any", "$etc": true },
+                                "size": "$any", "modified_at": "$any",
+                                "$etc": true
+                            },
                             { "name": "hanoi-meetup-room.jpg", "size": "$any", "modified_at": "$any", "$etc": true }
                         ],
                         "total": 2, "per_page": 50, "$etc": true
                     },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media/hanoi-meetup-room.jpg/edit" },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Edit",
+                "props": {
+                    "resource": {
+                        "form": {
+                            "components": {
+                                "$contains": [{ "component": "FileUpload", "name": "image", "image": true, "disabled": true, "$etc": true }]
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "record": { "image": "posts/hanoi-meetup-room.jpg", "$etc": true },
+                    "fileUrls": { "image": { "posts/hanoi-meetup-room.jpg": "$any" } },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/media", "query": { "search": "room" }, "persona": "viewer" },
+            "response": {
+                "status": 200, "component": "Halogen/Resources/Index",
+                "props": {
+                    "records": { "data": [{ "name": "hanoi-meetup-room.jpg", "image": null, "$etc": true }], "$etc": true },
                     "$etc": true
                 }
             }

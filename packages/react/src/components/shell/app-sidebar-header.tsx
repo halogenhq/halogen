@@ -76,7 +76,7 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
     return (
         <header
             data-halogen-topbar=""
-            className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page"
+            className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page pointer-coarse:gap-4"
         >
             <RenderHook hook="topbarStart" />
             {toggle && <SidebarToggle />}
@@ -117,8 +117,10 @@ export const AppSidebarHeader = memo(function AppSidebarHeader({
                     withTitle={isHeadingPast && isSidebarHidden}
                 />
             )}
-            <div className="ms-auto flex shrink-0 items-center gap-2">
-                <EnvironmentBadge />
+            {/* On a coarse pointer the gaps keep the hit areas of the bar's 28 px buttons from overlapping. */}
+            <div className="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:gap-4">
+                {/* A phone's bar keeps its room for the page's name: the sidebar over the page shows the badge. */}
+                <EnvironmentBadge chip="max-sm:hidden" className="max-sm:absolute" />
                 <RenderHook hook="globalSearchBefore" />
                 <SearchField onOpen={onSearch} />
                 <RenderHook hook="globalSearchAfter" />
@@ -171,7 +173,7 @@ function ToggleDivider({ className }: { className?: string }) {
         <Separator
             decorative
             orientation="vertical"
-            className={cn('me-2 data-vertical:h-4 data-vertical:self-center', className)}
+            className={cn('me-2 pointer-coarse:me-0 data-vertical:h-4 data-vertical:self-center', className)}
         />
     );
 }
@@ -181,8 +183,7 @@ function ToggleDivider({ className }: { className?: string }) {
 const CRUMB = 'w-20 min-w-auto basis-[max-content]';
 
 // A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the page above stands for
-// them, named by that crumb's title alone, which the arrow reads as back, and the toggle's divider goes with them when
-// nothing stands for them there. `withTitle` shows the page's name where no crumb does, for the eye alone, since the
+// them, named by that crumb's title alone, which the arrow reads as back. `withTitle` shows the page's name where no crumb does, for the eye alone, since the
 // heading has it, and leaves the link its arrow.
 export function PageBreadcrumbs({
     title,
@@ -206,7 +207,7 @@ export function PageBreadcrumbs({
 
     return (
         <>
-            {afterToggle && <ToggleDivider className={back || withTitle ? undefined : 'max-sm:hidden'} />}
+            {afterToggle && <ToggleDivider className="max-sm:hidden" />}
             {crumbs.length > 0 && (
                 <Breadcrumb
                     data-halogen-breadcrumbs=""
@@ -235,11 +236,12 @@ export function PageBreadcrumbs({
             )}
             {back?.href && (
                 // It gives way to the bar's buttons, which the button's own `shrink-0` wouldn't. A title without room for
-                // a word of it wraps out of the button's one line, which leaves the arrow.
+                // a word of it wraps out of the button's one line, which leaves the arrow. The cut takes a hit area too, so
+                // the button itself is a coarse pointer's target.
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden sm:hidden"
+                    className="min-w-7 shrink flex-wrap content-start justify-start gap-y-0 overflow-hidden px-1.5 sm:hidden pointer-coarse:h-control pointer-coarse:min-w-control"
                     aria-label={t('layout.back', { title: back.title })}
                     render={<PanelLink href={back.href} />}
                 >

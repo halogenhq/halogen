@@ -102,7 +102,7 @@ impl<M: 'static> Table<M> {
             .into_iter()
             .filter_map(|column| self.spec.add_column(column))
             .collect();
-        self.spec.column_groups.push(group.to_schema(names));
+        self.spec.column_groups.push(group.into_spec(names));
         self
     }
 

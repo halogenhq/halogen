@@ -257,6 +257,13 @@ export function useRowsContext({
                     </div>
                 );
             },
+            hooks: (row) =>
+                hasRowHooks && (
+                    <div className="flex items-center justify-end gap-3">
+                        <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
+                        <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
+                    </div>
+                ),
             hasPrimaryAction: hasPrimary,
             menus,
             menuItems: (row, group, trigger) =>

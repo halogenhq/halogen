@@ -68,3 +68,18 @@ export function backCrumb(
         .filter((crumb, index) => crumb.href && !isCluster(crumb.href, index))
         .at(-1);
 }
+
+// The record that a page of its own, such as its comments, sits under: the crumb right above the page, which every tab
+// is under too, or a crumb that leads nowhere, as of a record without a View page. A cluster's crumb is no tab itself.
+export function recordCrumb(
+    crumbs: readonly BreadcrumbItem[],
+    tabs: readonly Pick<SubNavigationItem, 'url'>[] = [],
+): BreadcrumbItem | undefined {
+    const crumb = crumbs.at(-2);
+    if (!crumb || crumbs.length < 3 || tabs.length === 0) return undefined;
+    const { href } = crumb;
+    if (!href) return crumb;
+    const isRecord =
+        tabs.some((tab) => tab.url === href) && tabs.every(({ url }) => url === href || url.startsWith(`${href}/`));
+    return isRecord ? crumb : undefined;
+}

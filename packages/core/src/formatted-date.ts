@@ -59,6 +59,23 @@ export function formatDate(
     return { text: date.toLocaleString(locale, { ...styles[format], ...zone }), machine, full };
 }
 
+// The day of a date or a moment, for a place with no room for more: its year only when it isn't this one.
+export function formatDay(
+    value: string,
+    { locale, timeZone, now = Date.now() }: Pick<DateOptions, 'locale' | 'timeZone' | 'now'>,
+): FormattedDate | null {
+    const date = formatDate(value, { format: 'date', locale, timeZone, now });
+    if (!date || !/^\d{4}-/.test(date.machine)) return null;
+    // A calendar date and a wall time name their own day, which they hold as UTC.
+    const isNamed = !date.machine.endsWith('Z');
+    const zone = { timeZone: isNamed ? 'UTC' : timeZone };
+    const at = new Date(isNamed && date.machine.length > 10 ? `${date.machine}Z` : date.machine);
+    const year = new Intl.DateTimeFormat('en', { year: 'numeric', ...zone });
+    const isThisYear = year.format(at) === new Intl.DateTimeFormat('en', { year: 'numeric', timeZone }).format(now);
+    const text = isThisYear ? at.toLocaleDateString(locale, { month: 'short', day: 'numeric', ...zone }) : date.text;
+    return { ...date, text };
+}
+
 // The moment when the clocks of `timeZone`, or else the browser's, show the wall time that `wall` holds as UTC.
 function inZone(wall: Date, timeZone?: string): Date {
     const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })

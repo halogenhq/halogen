@@ -12,11 +12,13 @@ type Props = {
     selectPage: ReactNode;
     // Under the page's top bar as the list scrolls, but in a dialog, whose rows scroll under its own heading.
     sticky: boolean;
+    // Under a board, whose cards then stay in place as it shows, at the window's end.
+    below?: boolean;
 };
 
 // Cards have no header to hold the page's checkbox and the selection's bar, so a row over them does. It shows before a
 // record is selected too, so that selecting one moves no card.
-export function SelectionStrip({ selection, bar, selectPage, sticky }: Props) {
+export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Props) {
     const t = useTranslator();
     return (
         <WithSnapshot source={selection} select={isSelecting}>
@@ -24,11 +26,14 @@ export function SelectionStrip({ selection, bar, selectPage, sticky }: Props) {
                 const selecting = !!bar && selected;
                 return (
                     <div
-                        data-list-selection={selecting && sticky ? '' : undefined}
+                        data-list-selection={selecting && sticky && !below ? '' : undefined}
                         className={cn(
                             'flex h-9 min-w-0 items-center gap-2',
                             !selectPage && !selecting && 'hidden',
-                            selecting && sticky && 'sticky top-(--sticky-offset) z-sticky bg-background',
+                            selecting && sticky && !below && 'sticky top-(--sticky-offset) z-sticky bg-background',
+                            selecting &&
+                                below &&
+                                'sticky bottom-4 z-sticky h-auto rounded-xl border bg-popover p-1.5 shadow-lg',
                         )}
                     >
                         {selectPage && (
