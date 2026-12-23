@@ -633,7 +633,7 @@ impl SecurityEvent for PasswordResetRequested {
     }
 }
 
-/// A user set a new password through a reset link, which logged them out of their other sessions and
+/// A user set a new password through a reset link, which logs them out of their other sessions and
 /// ends their access tokens and connected clients. Logged at `info`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct PasswordReset {
