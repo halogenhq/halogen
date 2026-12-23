@@ -24,7 +24,7 @@ it('mails a new reader the link that confirms their address', function () {
 
     get("/subscriptions/{$reader->id}/confirm")->assertForbidden();
     get(URL::signedRoute('subscriptions.confirm', $reader))->assertOk();
-    expect($reader->refresh())->status->toBe(SubscriberStatus::Subscribed)->confirmed_at->not->toBeNull();
+    expect($reader->refresh()->status)->toBe(SubscriberStatus::Subscribed)->and($reader->confirmed_at)->not->toBeNull();
 });
 
 it('mails none whom the team subscribes, or who needs no email', function (array $input) {

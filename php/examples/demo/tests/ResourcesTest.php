@@ -304,6 +304,7 @@ it("shows a post's pages as tabs, and its header without them", function () {
             ['label' => 'Edit', 'url' => "/admin/forge/posts/{$post->id}/edit", 'icon' => 'pencil', 'isActive' => $page === 'edit'],
             ['label' => 'Comments', 'url' => "/admin/forge/posts/{$post->id}/comments", 'icon' => 'message-square', 'isActive' => false],
             ['label' => 'Tags', 'url' => "/admin/forge/posts/{$post->id}/tags", 'icon' => 'tags', 'isActive' => false],
+            ['label' => 'SEO preview', 'url' => "/admin/forge/posts/{$post->id}/seo-preview", 'icon' => 'search', 'isActive' => false],
         ])
         ->where('headerActions', fn (Collection $actions) => ! $actions->pluck('name')->contains($page === 'view' ? 'edit' : 'view'));
 
