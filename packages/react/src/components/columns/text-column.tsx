@@ -220,7 +220,10 @@ export function TextColumnCell({
             {!isBlank(descriptionValue) && (
                 <span
                     data-cell-description=""
-                    className={cn('text-xs text-muted-foreground', truncate ? 'truncate' : CELL_DESCRIPTION)}
+                    className={cn(
+                        'text-xs font-normal text-muted-foreground',
+                        truncate ? 'truncate' : CELL_DESCRIPTION,
+                    )}
                 >
                     {valueText(descriptionValue)}
                 </span>

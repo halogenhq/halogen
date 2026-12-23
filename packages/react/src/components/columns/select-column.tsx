@@ -1,16 +1,16 @@
 import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core';
+import { SelectTrigger } from '@ui-sdk/react/select';
+import { ChevronDownIcon } from 'lucide-react';
 import { useId, useState, type Ref } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
-import { quietSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { ComboboxEmpty, ComboboxNote } from '@/components/patterns/combobox-empty';
 import { PopupSearch } from '@/components/patterns/popup-search';
 import { Combobox, ComboboxContent, ComboboxItem, ComboboxList, ComboboxTrigger } from '@/components/ui/combobox';
-import { SelectButton } from '@/components/patterns/select';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button, type ButtonProps } from '@/components/patterns/button';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectValue } from '@/components/ui/select';
 import { useListAnnouncement } from '@/hooks/use-list-announcement';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // What a cleared choice reads as, unless the column has a placeholder of its own.
@@ -98,16 +98,9 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
     return (
         <CellControl error={error} fills>
             <Select items={items} value={chosen} onValueChange={choose} disabled={disabled}>
-                <SelectTrigger
-                    size="sm"
-                    aria-label={column.label}
-                    aria-invalid={!!error}
-                    className={cn(
-                        'w-full group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
-                        quietSurface,
-                    )}
-                >
+                <SelectTrigger aria-label={column.label} aria-invalid={!!error} render={<CellButton />}>
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
+                    <ChevronDownIcon aria-hidden="true" />
                 </SelectTrigger>
                 <SelectContent className={POPUP}>
                     <SelectGroup>
@@ -235,6 +228,18 @@ function RelationshipCell({
     );
 }
 
+// A column of selects would be a column of boxes, so a cell's trigger is a ghost button that starts its text where the
+// cells of the other columns do.
+function CellButton(props: ButtonProps) {
+    return (
+        <Button
+            {...props}
+            variant="ghost"
+            className="-ms-2.75 h-7 w-[calc(100%+--spacing(2.75))] justify-between font-normal"
+        />
+    );
+}
+
 // The column names the button. Its current choice describes it, so a change of value doesn't rename the control.
 function CellTrigger({
     ref,
@@ -249,20 +254,7 @@ function CellTrigger({
 }) {
     const valueId = useId();
     return (
-        <ComboboxTrigger
-            ref={ref}
-            aria-describedby={valueId}
-            aria-invalid={invalid}
-            render={
-                <SelectButton
-                    size="sm"
-                    className={cn(
-                        'group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
-                        quietSurface,
-                    )}
-                />
-            }
-        >
+        <ComboboxTrigger ref={ref} aria-describedby={valueId} aria-invalid={invalid} render={<CellButton />}>
             <span className="sr-only">{label}</span>
             <span id={valueId} aria-hidden="true" className="truncate">
                 {value}

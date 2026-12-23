@@ -93,32 +93,35 @@ async function openMenu(trigger: HTMLElement) {
 
 describe('rowSlots', () => {
     const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
-    const view: Action = { name: 'view', label: 'View', requiresConfirmation: false };
 
-    it('shows the first action that is no danger and no page the row opens inline, and the rest in a menu', () => {
-        expect(rowSlots([edit, feature, archive, destroy], true)).toEqual({
-            primary: feature,
-            menu: { group: [edit, archive, destroy] },
+    it('keeps the actions in the menu, but the first that the table gives a view of its own', () => {
+        const button: Action = { ...feature, view: 'button' };
+        expect(rowSlots([edit, feature, destroy])).toEqual({ menu: { group: [edit, feature, destroy] } });
+        expect(rowSlots([edit, button, { ...archive, view: 'link' }, destroy])).toEqual({
+            primary: button,
+            menu: { group: [edit, { ...archive, view: 'link' }, destroy] },
         });
-        expect(rowSlots([destroy], true)).toEqual({ menu: { group: [destroy] } });
     });
 
-    it('shows the built-in Edit inline in a table whose rows open nothing', () => {
-        expect(rowSlots([edit, destroy], false).primary).toBe(edit);
-        expect(rowSlots([view, edit], true).primary).toBeUndefined();
+    it('never shows a destructive action beside the menu', () => {
+        const items: Action[] = [
+            { ...destroy, view: 'button' },
+            { ...archive, color: 'danger', view: 'link' },
+        ];
+        expect(rowSlots(items)).toEqual({ menu: { group: items } });
     });
 
     it('keeps a single group as the menu, and shows joined buttons inline', () => {
         const group = { group: [edit, destroy], label: 'More' };
         const joined = { group: [archive, feature], buttonGroup: true };
-        expect(rowSlots([group], true)).toEqual({ menu: group });
-        expect(rowSlots([joined, group], true)).toEqual({ primary: joined, menu: group });
+        expect(rowSlots([group])).toEqual({ menu: group });
+        expect(rowSlots([joined, group])).toEqual({ primary: joined, menu: group });
     });
 });
 
 describe('RowActions', () => {
     function renderRow(states: Record<string, RecordActionState>, selected: string[] = []) {
-        const items: ActionItem[] = [publish, edit, destroy];
+        const items: ActionItem[] = [{ ...publish, view: 'link' }, edit, destroy];
         function Row() {
             const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
@@ -131,7 +134,7 @@ describe('RowActions', () => {
                         recordUrl="/admin/posts/1"
                         runner={runner}
                         view="link"
-                        slots={rowSlots(items, true)}
+                        slots={rowSlots(items)}
                         reserved={{ primary: true, menu: true }}
                         selected={{ isEmpty: selected.length === 0, keys: () => selected }}
                     />
@@ -151,7 +154,13 @@ describe('RowActions', () => {
 
     it("posts the table's selection in the input of an action that reads it, and waits for one", async () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        const copy: Action = { ...archive, name: 'copy', label: 'Copy', selectedRecordsField: 'posts' };
+        const copy: Action = {
+            ...archive,
+            name: 'copy',
+            label: 'Copy',
+            view: 'link',
+            selectedRecordsField: 'posts',
+        };
         function Row({ selected }: { selected: string[] }) {
             const runner = useActionRunner({ slug: 'posts', resourceUrl: '/admin/posts' });
             return (
@@ -163,7 +172,7 @@ describe('RowActions', () => {
                     recordUrl="/admin/posts/1"
                     runner={runner}
                     view="link"
-                    slots={rowSlots([copy], true)}
+                    slots={rowSlots([copy])}
                     reserved={{ primary: true, menu: false }}
                     selected={{ isEmpty: selected.length === 0, keys: () => selected }}
                 />
@@ -762,16 +771,16 @@ describe('ActionTrigger', () => {
                     recordUrl="/admin/posts/1"
                     runner={runner}
                     view="link"
-                    slots={rowSlots([action], true)}
+                    slots={rowSlots([action])}
                     reserved={{ primary: true, menu: false }}
                     inline
                 />
             );
         }
-        const { rerender } = render(<Card action={archive} />);
+        const { rerender } = render(<Card action={{ ...archive, view: 'link' }} />);
         const classes = screen.getByRole('button', { name: 'Archive' }).className.split(' ');
         expect(classes.filter((name) => name.startsWith('color-'))).toEqual([]);
-        rerender(<Card action={{ ...archive, color: 'success' }} />);
+        rerender(<Card action={{ ...archive, view: 'link', color: 'success' }} />);
         expect(screen.getByRole('button', { name: 'Archive' }).className).toContain('color-success');
     });
 

@@ -148,10 +148,8 @@ export function useRowsContext({
             ),
         [resource.table.recordActions],
     );
-    // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
-    // View only show inline where no row opens its record, as in a table without a record URL.
-    const rowsOpenRecords = records.data.some((record) => rules.rowTarget(record) !== null);
-    const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
+    // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills.
+    const slots = useMemo(() => rowSlots(rowItems), [rowItems]);
     const folded = useMemo(() => foldedSlots(slots), [slots]);
     const menus = useMemo(() => {
         const items = [slots.primary, slots.menu, folded.menu].filter((item) => item !== undefined);
@@ -250,7 +248,7 @@ export function useRowsContext({
                 ));
                 if (!hasRowHooks) return actions;
                 return (
-                    <div className="flex items-center justify-end gap-3">
+                    <div className="flex items-center justify-end gap-1">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         {actions}
                         <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
@@ -259,7 +257,7 @@ export function useRowsContext({
             },
             hooks: (row) =>
                 hasRowHooks && (
-                    <div className="flex items-center justify-end gap-3">
+                    <div className="flex items-center justify-end gap-1">
                         <RenderHook hook="tableRecordActionsBefore" recordKey={row.key} />
                         <RenderHook hook="tableRecordActionsAfter" recordKey={row.key} />
                     </div>

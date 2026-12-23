@@ -72,20 +72,16 @@ const SortableInstructions = lazyExport(() => import('@/components/fields/sortab
 export const SKELETON_ROWS = 5;
 
 // A checkbox is smaller than WCAG's 24px target, so its cell keeps that much space clear around it.
-const SELECT_CELL = 'w-10 min-w-10 ps-(--cell-padding)';
+const SELECT_CELL = 'w-8 min-w-8';
 
 // `text-align` moves a cell's text and its inline boxes, and auto margins a block that the cell holds alone, as an icon
 // or a control's placeholder. A cell with a checkbox gets back the end padding that the registry drops for the
 // selection's, so that the box lines up with its heading.
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
-    center: 'text-center [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
-    end: 'text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
+    center: 'text-center [&:has([role=checkbox])]:pe-2 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
+    end: 'text-end [&:has([role=checkbox])]:pe-2 [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
 };
-
-// 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
-const CELL_PADDING = '[--cell-padding:--spacing(3)] data-tight:[--cell-padding:--spacing(2)]';
-const CELL = 'px-(--cell-padding)';
 
 const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     start: 'align-top',
@@ -102,7 +98,7 @@ const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]
 
 // Above the rows' pinned cells (z-1), and its own pinned cells above the cells that scroll under them.
 const HEADER =
-    'relative z-2 [&_th]:translate-y-(--table-head-offset) [&_th]:bg-card [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
+    'relative z-2 [&_th]:translate-y-(--table-head-offset) [&_th]:bg-background [&_th:not([data-pinned])]:relative [&_th:not([data-pinned])]:z-3';
 
 // The selection's bar, over the columns' names but not the checkbox before them, and above the header's own layers.
 const COVER =
@@ -216,7 +212,7 @@ export function DataTableGrid({
         id: column.id,
         props: {
             ...pinnedProps(column),
-            className: cn(cellClassName(column), pinnedClassName(column, 'z-1', 'bg-card')),
+            className: cn(cellClassName(column), pinnedClassName(column, 'z-1', 'bg-background')),
             style: cellStyle(column),
         },
     }));
@@ -274,15 +270,10 @@ export function DataTableGrid({
                 <Button
                     tabIndex={tabIndex}
                     variant="ghost"
-                    size="sm"
-                    // The button's margin takes back its padding and border, so its label lines
-                    // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
-                    // its arrows before it, so it lines up with the values' end whether the arrows show or not.
-                    className={cn(
-                        'px-1.75',
-                        column?.alignment === 'end' ? '-me-2 flex-row-reverse' : '-ms-2',
-                        direction && 'text-foreground',
-                    )}
+                    // The button's margin takes back its padding and border, so its label lines up with the cells below.
+                    // An end-aligned label ends the button, its arrows before it, so it lines up with the values' end
+                    // whether the arrows show or not.
+                    className={cn(column?.alignment === 'end' ? '-me-2.75 flex-row-reverse' : '-ms-2.75')}
                     onClick={header.column.getToggleSortingHandler()}
                 >
                     <table.FlexRender header={header} />
@@ -294,7 +285,7 @@ export function DataTableGrid({
             // The list's own order may start with a column that the user can't sort by.
             <span
                 className={cn(
-                    'inline-flex items-center gap-1 text-foreground [&_svg]:size-3.5',
+                    'inline-flex items-center gap-1.5 [&_svg]:size-4',
                     column?.alignment === 'end' && 'flex-row-reverse',
                 )}
             >
@@ -313,12 +304,10 @@ export function DataTableGrid({
                 data-select-head={header.column.id === SELECT ? '' : undefined}
                 {...pinnedProps(header.column)}
                 className={cn(
-                    CELL,
-                    'text-muted-foreground',
                     rowSpan && 'align-bottom',
                     header.column.id === SELECT ? SELECT_CELL : columnClassName(column),
                     column?.wrapHeader && 'whitespace-normal',
-                    pinnedClassName(header.column, 'z-4', 'bg-card'),
+                    pinnedClassName(header.column, 'z-4', 'bg-background'),
                 )}
                 style={cellStyle(header.column)}
                 aria-sort={
@@ -421,14 +410,17 @@ export function DataTableGrid({
             <div
                 ref={frame}
                 data-halogen-density={layout.density}
-                className="group/table @container relative isolate overflow-hidden rounded-xl border bg-card"
+                className="group/table @container relative isolate overflow-hidden rounded-md border bg-background"
             >
                 {!startEdge && <ScrollShadow side="start" />}
                 {!endEdge && <ScrollShadow side="end" />}
                 {bar && (
                     <div
                         ref={cover}
-                        className={cn('flex border-b bg-card px-3 has-[>:empty]:hidden', headless ? 'h-10' : COVER)}
+                        className={cn(
+                            'flex border-b bg-background px-2 has-[>:empty]:hidden',
+                            headless ? 'h-10' : COVER,
+                        )}
                     >
                         <div ref={bar.ref} className="flex min-w-0 flex-1" />
                     </div>
@@ -436,7 +428,7 @@ export function DataTableGrid({
                 <Table
                     ref={tableRef}
                     aria-busy={loading}
-                    className={cn(CELL_PADDING, ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
+                    className={cn(ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
                 >
                     {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
                     <caption tabIndex={-1} className="sr-only">
@@ -456,8 +448,7 @@ export function DataTableGrid({
                                             colSpan={span.columns}
                                             scope="colgroup"
                                             className={cn(
-                                                CELL,
-                                                'h-8 text-muted-foreground',
+                                                'h-8',
                                                 ALIGNMENTS[span.group.alignment ?? 'center'],
                                                 span.group.wrapHeader && 'whitespace-normal',
                                             )}
@@ -524,7 +515,7 @@ function NameRow({ spans, children }: { spans: boolean; children: ReactNode }) {
 function PlainGroupRow({ columns, title }: { columns: number; title: ReactNode }) {
     return (
         <TableRow className="hover:bg-transparent">
-            <TableCell colSpan={columns} className={cn(CELL, 'h-10 bg-muted')}>
+            <TableCell colSpan={columns} className="h-10 bg-muted">
                 {title}
             </TableCell>
         </TableRow>
@@ -589,7 +580,7 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
             };
         },
         // A pinned column's cells cover the cells that scroll under them, and its edge draws a hairline and a shadow
-        // while some do: a shadow alone barely shows on a dark card.
+        // while some do: a shadow alone barely shows on a dark surface.
         pinnedClassName: (column: TableColumn, layer: string, surface: string) => {
             const side = column.getIsPinned();
             if (!side) return undefined;
@@ -598,13 +589,12 @@ function cellStyles({ schemaColumns, columnSizing, startEdge, endEdge }: CellLay
         },
         cellClassName: (column: TableColumn) =>
             column.id === ACTIONS
-                ? cn(CELL, 'w-px text-end whitespace-nowrap')
+                ? 'w-px text-end whitespace-nowrap'
                 : column.id === SELECT
                   ? SELECT_CELL
                   : column.id === EXPAND
-                    ? 'w-10 ps-(--cell-padding) pe-0'
+                    ? 'w-9 pe-0'
                     : cn(
-                          CELL,
                           columnClassName(schemaColumns.get(column.id)),
                           verticalAlignment(schemaColumns.get(column.id)),
                       ),
@@ -678,8 +668,7 @@ const RecordTableRow = memo(
                             onClick={click}
                             // At least the density's row height.
                             className={cn(
-                                'group/row h-10 has-[[data-row-link]]:cursor-pointer',
-                                ROW_STATES,
+                                'group/row h-10 has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer',
                                 tint,
                                 state.clicks && 'cursor-pointer',
                             )}
@@ -704,14 +693,10 @@ const RecordTableRow = memo(
 
 type ColumnHeader = Header<ListFeatures, ResourceRecord, unknown>;
 
-// Opaque, over the registry row's translucent hover, so that the pinned cells can take it. A selected row keeps the
-// hover's step, which a striped table's rows never take.
-const ROW_STATES =
-    'hover:bg-muted has-aria-expanded:bg-muted has-[[data-loading]]:bg-muted data-[state=selected]:bg-muted';
-
-// The card's, or its row's own while the row is in one of `ROW_STATES`, so the whole row shows one state.
+// The registry's row fills half of `--muted` on hover, which would let the cells that scroll under a pinned one show
+// through. The cell draws the same fill as an image over its own opaque surface.
 const PINNED_CELL =
-    'bg-card group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
+    'bg-background bg-linear-to-r from-transparent to-transparent group-hover/row:from-muted/50 group-hover/row:to-muted/50 group-has-aria-expanded/row:from-muted/50 group-has-aria-expanded/row:to-muted/50 group-has-[[data-loading]]/row:from-muted/50 group-has-[[data-loading]]/row:to-muted/50 group-data-[state=selected]/row:from-muted group-data-[state=selected]/row:to-muted';
 
 const PIN_EDGE = {
     start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-black/5 after:opacity-0 after:transition-opacity after:duration-100 rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
@@ -747,7 +732,7 @@ function SkeletonRows({ rows, columns, label }: { rows: number; columns: number;
     return Array.from({ length: rows }, (_, row) => (
         <TableRow key={row} aria-hidden={row > 0 ? true : undefined} className="hover:bg-transparent">
             {Array.from({ length: columns }, (_, column) => (
-                <TableCell key={column} className={CELL}>
+                <TableCell key={column}>
                     <Skeleton className="h-4 w-full max-w-48" />
                     {row === 0 && column === 0 && <span className="sr-only">{label}</span>}
                 </TableCell>

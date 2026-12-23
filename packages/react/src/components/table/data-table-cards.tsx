@@ -25,6 +25,7 @@ import { useFileViewer } from '@/components/files/use-file-viewer';
 import { GridLayout } from '@/components/fields/grid';
 import { Button } from '@/components/patterns/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Item, ItemActions, ItemContent, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { WithSnapshot } from '@/hooks/use-snapshot';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -120,30 +121,31 @@ export function CardBox({
                 {(selected) => (
                     // The click only widens the target of the card's own link and checkbox, which take the keys.
                     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-                    <Box
+                    <Item
+                        variant={selected ? 'muted' : 'outline'}
+                        render={<Box />}
                         data-record-row={state.key}
                         data-state={selected ? 'selected' : undefined}
                         onMouseDown={click}
                         onMouseUp={click}
                         onClick={click}
                         className={cn(
-                            '@container group/card relative flex min-w-0 flex-col gap-2 [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full rounded-lg border bg-card px-3 py-2.5 text-sm transition-colors duration-100 has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-muted data-[state=selected]:border-primary',
+                            '@container group/card relative min-w-0 has-[[data-loading]]:bg-muted/50 has-[[data-row-link]]:cursor-pointer [&_[data-cell-values]]:min-w-0 [&_[data-cell-values]]:flex-wrap [&_[data-cell-values]_img]:max-w-full',
                             rows.tint(state.record, 0),
                             state.clicks && 'cursor-pointer',
                             className,
                         )}
                     >
                         {children}
-                    </Box>
+                    </Item>
                 )}
             </WithSnapshot>
         </RowContext>
     );
 }
 
-// The actions float at the end of the first line, a line high and centred on it, so the lines below take the card's
-// width. As a table's row does, a card renders again only when what it shows changes, and the selection renders the
-// card's box and its checkbox alone.
+// As a table's row does, a card renders again only when what it shows changes, and the selection renders the card's box
+// and its checkbox alone.
 export const RecordCard = memo(
     function RecordCard({ state, columns, layout, linkColumn, selectable }: CardProps) {
         const rows = use(RowsContext)!;
@@ -155,34 +157,26 @@ export const RecordCard = memo(
         ) : (
             selectable && <span aria-hidden="true" className="size-4 shrink-0" />
         );
-        const actions = (
-            <>
-                {rows.expands && rows.expandToggle(state, true)}
-                {rows.actions(state, 'inline')}
-            </>
-        );
         const content = (
             <>
-                <div className="flex min-w-0 items-start gap-2">
-                    {/* As a row keeps its checkbox's cell, so that the card's image and lines start where the others' do. */}
-                    {checkbox}
-                    {image && <CardImage column={image} value={record[image.name]} />}
-                    <div className="min-w-0 flex-1 flow-root">
-                        <div className="float-end -my-0.5 ms-2 flex items-center gap-1 empty:hidden pointer-coarse:gap-2.5">
-                            {actions}
-                        </div>
-                        {/* Blocks rather than a flex column, which would keep beside the actions all the way down. */}
-                        <div className="space-y-1">
-                            {layout?.length ? (
-                                layout.map((part, index) => (
-                                    <Part key={index} part={part} columns={byName} record={record} />
-                                ))
-                            ) : (
-                                <Placed columns={columns} linkColumn={linkColumn} record={record} />
-                            )}
-                        </div>
-                    </div>
-                </div>
+                {/* As a row keeps its checkbox's cell, so that the card's image and lines start where the others' do. */}
+                {checkbox && <ItemMedia className="self-start pt-0.5">{checkbox}</ItemMedia>}
+                {image && (
+                    <ItemMedia>
+                        <CardImage column={image} value={record[image.name]} />
+                    </ItemMedia>
+                )}
+                <ItemContent className="min-w-0">
+                    {layout?.length ? (
+                        layout.map((part, index) => <Part key={index} part={part} columns={byName} record={record} />)
+                    ) : (
+                        <Placed columns={columns} linkColumn={linkColumn} record={record} />
+                    )}
+                </ItemContent>
+                <ItemActions className="gap-1 self-start empty:hidden">
+                    {rows.expands && rows.expandToggle(state, true)}
+                    {rows.actions(state, 'inline')}
+                </ItemActions>
                 {rows.expansion(state)}
             </>
         );
@@ -284,13 +278,13 @@ function Placed({
         <>
             {title && (
                 // A word longer than the card breaks at its edge: the cell's inline boxes keep to the title's width
-                // rather than to their longest word. Beside the actions, a flex row keeps to the room that they leave.
-                <div
+                // rather than to their longest word.
+                <ItemTitle
                     data-column={title.name}
-                    className="flex min-w-0 font-medium wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
+                    className="max-w-full wrap-break-word [&_*]:max-w-full [&_*]:min-w-0 [&_[data-cell-description]]:line-clamp-1"
                 >
                     {cardCell(title, record)}
-                </div>
+                </ItemTitle>
             )}
             {description && (
                 <div data-column={description.name} className="flex min-w-0 text-muted-foreground">
@@ -302,7 +296,7 @@ function Placed({
                 // On the values' first lines, which a value of two lines would leave if its label were centred on it.
                 // The gap keeps the tooltip of one line 24 px clear of a control on the next, and a link is 24 px high, as
                 // the row's controls can be right under it, on a line that stays as high as its text.
-                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs [&_a]:-my-1 [&_a]:min-h-6">
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 [&_a]:-my-1 [&_a]:min-h-6">
                     {/* First, so that the badges of a list's cards line up. */}
                     {badge && (
                         <div className="flex min-w-0">

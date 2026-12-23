@@ -38,7 +38,7 @@ export function DataTableSummaryRow({ cells, schemaColumns, heading, values }: R
                 <TableCell key={id} {...props} />
             ))}
             {first > start && (
-                <TableHead scope="row" colSpan={first - start} className="px-(--cell-padding) text-muted-foreground">
+                <TableHead scope="row" colSpan={first - start} className="text-muted-foreground">
                     {heading}
                 </TableHead>
             )}
@@ -87,7 +87,7 @@ export function DataTableSummary({
 }: Omit<RowProps, 'heading' | 'values'> & { summaries: FooterSummaries; label: string }) {
     const t = useTranslator();
     return (
-        <TableFooter className="bg-card">
+        <TableFooter className="bg-background">
             {summaries.page && (
                 <DataTableSummaryRow {...row} heading={t('table.summary.page')} values={summaries.page} />
             )}

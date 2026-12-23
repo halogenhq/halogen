@@ -17,7 +17,6 @@ type Props = {
     label: string;
 };
 
-// The padding keeps the selected tab's bar, 5 px under the tab, inside the scrolling list; h-9 keeps the tab 26 px.
 export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props) {
     const t = useTranslator();
     const [row, setRow] = useState<HTMLDivElement | null>(null);
@@ -29,10 +28,9 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
     return (
         <TabsList
             ref={setRow}
-            variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-9"
+            className="max-w-full justify-start overflow-x-auto"
         >
             {tabs.map((tab) => {
                 const count = counts?.[tab.name];

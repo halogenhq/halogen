@@ -48,7 +48,7 @@ export const BoardCard = memo(
             );
         };
         return (
-            <CardBox state={state} as="div" className="gap-1">
+            <CardBox state={state} as="div" className="flex-col flex-nowrap items-stretch gap-1 bg-card">
                 <div className="flex min-w-0 items-start gap-2">
                     {image && <CardImage column={image} value={record[image.name]} />}
                     {title && (

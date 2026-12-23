@@ -2,16 +2,14 @@ import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { SearchIcon, XIcon } from 'lucide-react';
 import { useRef, type ComponentProps } from 'react';
 import { AliasedIcon } from '@/components/icon';
-import { Button } from '@/components/patterns/button';
-import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Kbd } from '@/components/ui/kbd';
 import { useKeyBindings, useSingleKeyShortcuts } from '@/hooks/use-key-bindings';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 const KEYS = '/';
 
-type Props = Pick<ComponentProps<typeof Input>, 'onBlur' | 'onKeyDown' | 'placeholder'> & {
+type Props = Pick<ComponentProps<typeof InputGroupInput>, 'onBlur' | 'onKeyDown' | 'placeholder'> & {
     value: string;
     onValueChange: (value: string) => void;
     onClear: () => void;
@@ -39,13 +37,8 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
     );
     const showsKey = hasShortcut && singleKeys;
     return (
-        <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">
-            <AliasedIcon
-                alias="tablesSearchField"
-                fallback={SearchIcon}
-                className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
+        <InputGroup className="min-w-0 flex-1 basis-40 @md/list:max-w-sm">
+            <InputGroupInput
                 {...input}
                 ref={field}
                 value={value}
@@ -59,31 +52,31 @@ export function ListSearch({ value, onValueChange, onClear, hasShortcut, onKeyDo
                 aria-label={t('table.search')}
                 aria-keyshortcuts={showsKey ? hint.ariaKeyshortcuts : undefined}
                 maxLength={1000}
-                className={cn('h-8 ps-8 text-ellipsis', value !== '' ? 'pe-8' : showsKey && 'pointer-fine:pe-9')}
+                className="text-ellipsis"
             />
+            <InputGroupAddon>
+                <AliasedIcon alias="tablesSearchField" fallback={SearchIcon} aria-hidden="true" />
+            </InputGroupAddon>
             {value !== '' ? (
-                <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    className="absolute end-1 top-1/2 -translate-y-1/2 text-muted-foreground"
-                    aria-label={t('table.clear_search')}
-                    onClick={() => {
-                        onClear();
-                        field.current?.focus();
-                    }}
-                >
-                    <XIcon aria-hidden="true" />
-                </Button>
+                <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                        size="icon-xs"
+                        aria-label={t('table.clear_search')}
+                        onClick={() => {
+                            onClear();
+                            field.current?.focus();
+                        }}
+                    >
+                        <XIcon aria-hidden="true" />
+                    </InputGroupButton>
+                </InputGroupAddon>
             ) : (
                 showsKey && (
-                    <Kbd
-                        aria-hidden="true"
-                        className="absolute end-1.5 top-1/2 hidden -translate-y-1/2 pointer-fine:inline-flex"
-                    >
-                        {hint.text}
-                    </Kbd>
+                    <InputGroupAddon align="inline-end" className="hidden pointer-fine:flex">
+                        <Kbd aria-hidden="true">{hint.text}</Kbd>
+                    </InputGroupAddon>
                 )
             )}
-        </div>
+        </InputGroup>
     );
 }

@@ -87,7 +87,7 @@ describe('DataTableTabs', () => {
         expect(screen.getByRole('tab', { name: /^Drafts/ }).textContent).toBe('Drafts10000');
     });
 
-    it('draws line tabs, whose counts are status badges, colored only by their badge color', () => {
+    it('draws a tab’s count as a status badge, colored only by their badge color', () => {
         render(
             <TabsRoot value="all">
                 <DataTableTabs
@@ -98,7 +98,6 @@ describe('DataTableTabs', () => {
                 />
             </TabsRoot>,
         );
-        expect(screen.getByRole('tablist', { name: 'Posts tabs' }).getAttribute('data-variant')).toBe('line');
         const color = (count: string) =>
             screen.getByText(count).closest('[data-halogen-badge]')?.getAttribute('data-halogen-color');
         expect(color('4')).toBe('warning');

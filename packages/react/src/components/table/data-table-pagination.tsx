@@ -14,6 +14,7 @@ import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
+import { Pagination, PaginationContent, PaginationEllipsis, PaginationItem } from '@/components/ui/pagination';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
@@ -28,9 +29,9 @@ type Props = {
     onChange: (changes: PaginationChanges) => void;
 };
 
-// The pager is a band of its own at the density's small control height. Its buttons keep its muted text, as its page
-// links do, so that the current page alone reads in the foreground. A page turned brings the table's top into view and
-// the focus to its caption, so that a long page doesn't open at its bottom.
+// A page turned brings the table's top into view and the focus to its caption, so that a long page doesn't open at its
+// bottom. The pages are the registry's pagination with buttons in place of its links: a turn visits the list in place, and
+// its state isn't all in the address.
 export function DataTablePagination({ records, resource, searchCapped = false, label, onChange }: Props) {
     const { table } = resource;
     const t = useTranslator();
@@ -121,71 +122,77 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
                         </div>
                     )}
                     {pager && (
-                        <nav aria-label={label} className="flex items-center gap-1">
-                            {table.extremePaginationLinks && (
-                                <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    className="text-muted-foreground"
-                                    aria-label={t('table.pagination.first')}
-                                    disabled={!extremes.first}
-                                    onClick={() => extremes.first && turn(extremes.first)}
-                                >
-                                    <ChevronsLeftIcon className="rtl:rotate-180" />
-                                </Button>
-                            )}
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-muted-foreground"
-                                disabled={!previous}
-                                onClick={() => previous && turn(previous)}
-                            >
-                                <ChevronLeftIcon className="rtl:rotate-180" />
-                                <span className={turnLabel}>{t('table.pagination.previous')}</span>
-                            </Button>
-                            {pages && (
-                                <>
-                                    <span className="px-1 @5xl:hidden @max-xs:px-0">
+                        <Pagination aria-label={label} className="mx-0 w-auto">
+                            <PaginationContent className="gap-1">
+                                {table.extremePaginationLinks && (
+                                    <PaginationItem>
+                                        <Button
+                                            variant="outline"
+                                            size="icon-sm"
+                                            aria-label={t('table.pagination.first')}
+                                            disabled={!extremes.first}
+                                            onClick={() => extremes.first && turn(extremes.first)}
+                                        >
+                                            <ChevronsLeftIcon className="rtl:rotate-180" />
+                                        </Button>
+                                    </PaginationItem>
+                                )}
+                                <PaginationItem>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!previous}
+                                        onClick={() => previous && turn(previous)}
+                                    >
+                                        <ChevronLeftIcon data-icon="inline-start" className="rtl:rotate-180" />
+                                        <span className={turnLabel}>{t('table.pagination.previous')}</span>
+                                    </Button>
+                                </PaginationItem>
+                                {pages && (
+                                    <PaginationItem className="px-1 @5xl:hidden @max-xs:px-0">
                                         {t('table.pagination.page', {
                                             page: pages.current_page,
                                             pages: Math.max(pages.last_page, 1),
                                         })}
-                                    </span>
-                                    <PageLinks records={pages} onChange={turn} />
-                                </>
-                            )}
-                            {numbered && !pages && (
-                                <span className="px-1">
-                                    {t('table.pagination.current_page', {
-                                        page: numbered.current_page,
-                                    })}
-                                </span>
-                            )}
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="text-muted-foreground"
-                                disabled={!next}
-                                onClick={() => next && turn(next)}
-                            >
-                                <span className={turnLabel}>{t('table.pagination.next')}</span>
-                                <ChevronRightIcon className="rtl:rotate-180" />
-                            </Button>
-                            {table.extremePaginationLinks && 'last_page' in records && capped === null && (
-                                <Button
-                                    variant="outline"
-                                    size="icon-sm"
-                                    className="text-muted-foreground"
-                                    aria-label={t('table.pagination.last')}
-                                    disabled={!extremes.last}
-                                    onClick={() => extremes.last && turn(extremes.last)}
-                                >
-                                    <ChevronsRightIcon className="rtl:rotate-180" />
-                                </Button>
-                            )}
-                            {pages && leavesPagesOut(pages.links) && <PageJump records={pages} onChange={turn} />}
-                        </nav>
+                                    </PaginationItem>
+                                )}
+                                {pages && <PageLinks records={pages} onChange={turn} />}
+                                {numbered && !pages && (
+                                    <PaginationItem className="px-1">
+                                        {t('table.pagination.current_page', { page: numbered.current_page })}
+                                    </PaginationItem>
+                                )}
+                                <PaginationItem>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!next}
+                                        onClick={() => next && turn(next)}
+                                    >
+                                        <span className={turnLabel}>{t('table.pagination.next')}</span>
+                                        <ChevronRightIcon data-icon="inline-end" className="rtl:rotate-180" />
+                                    </Button>
+                                </PaginationItem>
+                                {table.extremePaginationLinks && 'last_page' in records && capped === null && (
+                                    <PaginationItem>
+                                        <Button
+                                            variant="outline"
+                                            size="icon-sm"
+                                            aria-label={t('table.pagination.last')}
+                                            disabled={!extremes.last}
+                                            onClick={() => extremes.last && turn(extremes.last)}
+                                        >
+                                            <ChevronsRightIcon className="rtl:rotate-180" />
+                                        </Button>
+                                    </PaginationItem>
+                                )}
+                                {pages && leavesPagesOut(pages.links) && (
+                                    <PaginationItem className="hidden @6xl:block">
+                                        <PageJump records={pages} onChange={turn} />
+                                    </PaginationItem>
+                                )}
+                            </PaginationContent>
+                        </Pagination>
                     )}
                 </div>
             </div>
@@ -193,42 +200,30 @@ export function DataTablePagination({ records, resource, searchCapped = false, l
     );
 }
 
-// The first and last links are the previous and next pages, which have their own buttons. The current page is marked by
-// a muted fill, weight and text colour together, never by a fill alone. The fill is the table's hover step, since the
-// accent barely shows on the page's background.
+// The first and last links are the previous and next pages, which have their own buttons.
 function PageLinks({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
     const t = useTranslator();
-    return (
-        <ul className="hidden items-center gap-1 @5xl:flex">
-            {records.links.slice(1, -1).map((link: PaginatorLink, index) => {
-                const page = link.page;
-                return (
-                    <li key={page ?? `gap-${index}`}>
-                        {page ? (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className={cn(
-                                    'min-w-7',
-                                    link.active &&
-                                        'bg-muted font-semibold text-foreground hover:bg-muted dark:hover:bg-muted',
-                                )}
-                                aria-label={t('table.pagination.go_to_page', { page })}
-                                aria-current={link.active ? 'page' : undefined}
-                                onClick={() => !link.active && onChange(pageTurn(records, page))}
-                            >
-                                {page}
-                            </Button>
-                        ) : (
-                            <span aria-hidden="true" className="px-1">
-                                …
-                            </span>
-                        )}
-                    </li>
-                );
-            })}
-        </ul>
-    );
+    return records.links.slice(1, -1).map((link: PaginatorLink, index) => {
+        const page = link.page;
+        return (
+            <PaginationItem key={page ?? `gap-${index}`} className="hidden @5xl:block">
+                {page ? (
+                    <Button
+                        variant={link.active ? 'outline' : 'ghost'}
+                        size="sm"
+                        className="min-w-7"
+                        aria-label={t('table.pagination.go_to_page', { page })}
+                        aria-current={link.active ? 'page' : undefined}
+                        onClick={() => !link.active && onChange(pageTurn(records, page))}
+                    >
+                        {page}
+                    </Button>
+                ) : (
+                    <PaginationEllipsis className="size-7" />
+                )}
+            </PaginationItem>
+        );
+    });
 }
 
 function PageJump({ records, onChange }: { records: Paginator; onChange: (changes: PaginationChanges) => void }) {
@@ -244,7 +239,7 @@ function PageJump({ records, onChange }: { records: Paginator; onChange: (change
             value={text}
             placeholder={t('table.pagination.jump')}
             aria-label={t('table.pagination.jump')}
-            className="hidden h-7 w-28 @6xl:block"
+            className="h-7 w-28"
             onValueChange={setText}
             onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;

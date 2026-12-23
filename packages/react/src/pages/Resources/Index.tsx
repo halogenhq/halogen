@@ -255,6 +255,7 @@ const PageActions = memo(function PageActions({
             actions={headerActions}
             states={actionStates}
             deepLinks
+            foldsActions
             primary={
                 canCreate &&
                 (simple ? (

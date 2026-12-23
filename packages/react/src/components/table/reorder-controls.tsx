@@ -50,7 +50,7 @@ export function ReorderToggle({ reordering, onToggle, inTableOrder }: ToggleProp
 export function ReorderHead({ rowSpan }: { rowSpan?: number }) {
     const t = useTranslator();
     return (
-        <TableHead rowSpan={rowSpan} className="w-10 ps-(--cell-padding)">
+        <TableHead rowSpan={rowSpan} className="w-9">
             <span className="sr-only">{t('forms.fields.sortable.column')}</span>
         </TableHead>
     );

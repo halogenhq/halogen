@@ -71,16 +71,13 @@ export function RecordActions(props: Props) {
 
 export type RowSlots = { primary?: ActionItem; menu?: ActionGroup };
 
-// The row opens its record, so the built-in Edit and View go in the trailing menu, unless the table's rows open
-// nothing. One action may show inline: the first that isn't a danger action, or a group that joins its buttons, so that
-// a row never shows a destructive link.
-export function rowSlots(items: ActionItem[], rowsOpenRecords: boolean): RowSlots {
+// A row's actions go in its trailing menu. One may show beside it: the first that the table gives a view of its own, or
+// a group that joins its buttons, but never a destructive one.
+export function rowSlots(items: ActionItem[]): RowSlots {
     const primary = items.find((item) =>
         'group' in item
             ? item.buttonGroup === true
-            : item.color !== 'danger' &&
-              builtinName(item) !== 'delete' &&
-              !(rowsOpenRecords && (builtinName(item) === 'edit' || builtinName(item) === 'view')),
+            : !!item.view && item.color !== 'danger' && builtinName(item) !== 'delete',
     );
     const rest = items.filter((item) => item !== primary);
     if (rest.length === 0) return { primary };
@@ -127,7 +124,7 @@ export function RowActions(props: RowProps) {
         );
     };
     return (
-        <div className="flex items-center justify-end gap-3 [&_[data-halogen-button=link]]:text-sm">
+        <div className="flex items-center justify-end gap-1">
             {slot(slots.primary, reserved.primary, (item) => trigger(item, 0, drawn))}
             {slot(slots.menu, reserved.menu, (item) => trigger(item, 1, drawn))}
         </div>

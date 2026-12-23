@@ -64,11 +64,11 @@ export function DataTableReorder({ resource, base, rows, cells, instructions, cl
                                     data-record-row=""
                                     data-halogen-table-row=""
                                     data-halogen-state="unselected"
-                                    className="h-10 bg-card"
+                                    className="h-10 bg-background"
                                 />
                             }
                         >
-                            <TableCell data-halogen-table-cell="" className="w-10 ps-(--cell-padding) pe-0">
+                            <TableCell data-halogen-table-cell="" className="w-9 pe-0">
                                 <SortableHandle
                                     value={key}
                                     label={recordTitle(resource, row.original)}

@@ -44,8 +44,6 @@ const DataTablePolling = lazyExport(() => import('@/components/table/data-table-
 
 // Only a list that promotes some of its filters shows them.
 const PromotedFilters = lazyExport(() => import('@/components/filters/promoted-filters'), 'PromotedFilters');
-// Only a list with a board or a calendar shows it.
-const ListLayoutSwitch = lazyExport(() => import('@/components/table/list-layout-switch'), 'ListLayoutSwitch');
 
 // How often a live list polls in a panel that no Reverb server reaches, in milliseconds.
 const LIVE_POLLING = 15_000;
@@ -160,7 +158,7 @@ export function ListToolbar({
     // that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
     const live = !embedded ? resource.table.live : undefined;
     const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
-    // The Display button holds the sort, the group and the columns.
+    // The Display button holds the layout, the sort, the group and the columns.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';
     // A board's cards show the columns with a place on them, but for the one that its columns say.
@@ -171,26 +169,26 @@ export function ListToolbar({
             (column) => column.toggleable && (!board || (!!column.card && column.name !== board.column)),
         );
     const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
-    const displaysMore =
+    const displays =
+        hasLayouts ||
         (!inCalendar && shownColumns.some((column) => column.sortable)) ||
         (!query.layout && !!resource.table.groups?.length) ||
         managesColumns ||
         (narrow && !!viewsMenu);
-    const display =
-        hasLayouts || displaysMore
-            ? {
-                  table: resource.table,
-                  columns: shownColumns,
-                  sort: query.sort,
-                  onSort,
-                  layout: query.layout ?? undefined,
-                  onLayout: hasLayouts ? onListLayout : undefined,
-                  group: query.group,
-                  onGroup,
-                  columnManager: managesColumns ? { layout, measure, title, onChange: onLayout } : undefined,
-                  viewsMenu: narrow ? viewsMenu : undefined,
-              }
-            : undefined;
+    const display = displays
+        ? {
+              table: resource.table,
+              columns: shownColumns,
+              sort: query.sort,
+              onSort,
+              layout: query.layout ?? undefined,
+              onLayout: hasLayouts ? onListLayout : undefined,
+              group: query.group,
+              onGroup,
+              columnManager: managesColumns ? { layout, measure, title, onChange: onLayout } : undefined,
+              viewsMenu: narrow ? viewsMenu : undefined,
+          }
+        : undefined;
     const promoted = promotedFilters(resource.table);
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
     // A row with nothing to show takes no room, while it keeps the polling and the bulk actions mounted.
@@ -209,7 +207,6 @@ export function ListToolbar({
         <>
             {embedded?.actions && <div className="@xl/list:hidden">{embedded.actions}</div>}
             <div className={cn('flex min-h-8 min-w-0 items-center gap-2', !showsControls && 'hidden')}>
-                {!narrow && viewsMenu}
                 <RenderHook hook="tableToolbarStart" />
                 {resource.table.searchable && (
                     <ListSearch
@@ -283,26 +280,8 @@ export function ListToolbar({
                         </Suspense>
                     )}
                     {reorder && <ReorderToggle {...reorder} />}
-                    {hasLayouts && (
-                        <div className="hidden @2xl/list:block">
-                            <Suspense fallback={<Skeleton aria-hidden="true" className="h-8 w-20" />}>
-                                <ListLayoutSwitch
-                                    compact
-                                    table={resource.table}
-                                    layout={query.layout ?? undefined}
-                                    onLayout={onListLayout}
-                                />
-                            </Suspense>
-                        </div>
-                    )}
-                    {display && (
-                        <DisplayPopover
-                            {...display}
-                            sheet={narrow}
-                            // The toolbar's own switch leaves a button that holds nothing else empty.
-                            className={cn(!displaysMore && '@2xl/list:hidden')}
-                        />
-                    )}
+                    {!narrow && viewsMenu}
+                    {display && <DisplayPopover {...display} sheet={narrow} />}
                     <RenderHook hook="tableToolbarEnd" />
                 </div>
             </div>
@@ -316,7 +295,7 @@ export function ListToolbar({
                             placeholder={t('table.search_column', { label: column.label })}
                             aria-label={t('table.search_column', { label: column.label })}
                             maxLength={1000}
-                            className="h-8 max-w-48 min-w-0 flex-1 basis-32 text-ellipsis"
+                            className="max-w-48 min-w-0 flex-1 basis-32 text-ellipsis"
                         />
                     ))}
                 </div>

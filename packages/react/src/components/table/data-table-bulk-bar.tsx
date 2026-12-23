@@ -229,14 +229,17 @@ export function DataTableBulkBar({
         ),
     });
 
-    // The actions that run on no record, alone or in groups of their own, show when the user may run them.
+    // The actions that run on no record show when the user may run them: one that the table gives a view of its own beside
+    // the search, a group of them as its own menu, and the others in the toolbar's menu.
     const own = (action: Action) => (action.resourceAction && states[action.name] ? [action] : []);
     const items = resource.table.toolbarActions.flatMap((item, index): ToolbarItem[] => {
         const actions = 'group' in item ? actionsOf(item.group) : [item];
         const shown = actions.flatMap(own);
         // A group of bulk actions too gives its bulk actions to the selection bar, and its others to the toolbar.
         if (!('group' in item) || !actions.every((action) => action.resourceAction))
-            return shown.map((action) => actionItem(action, states[action.name], false));
+            return shown
+                .filter((action) => !!action.view)
+                .map((action) => actionItem(action, states[action.name], false));
         if (!shown.length) return [];
         return [
             {
@@ -262,6 +265,13 @@ export function DataTableBulkBar({
             },
         ];
     });
+    const inMenu = resource.table.toolbarActions
+        .flatMap((item) => {
+            const actions = 'group' in item ? actionsOf(item.group) : [item];
+            const isOwnMenu = 'group' in item && actions.every((action) => action.resourceAction);
+            return isOwnMenu ? [] : actions.flatMap(own);
+        })
+        .filter((action) => !action.view);
     const offered = actionsOf(resource.table.toolbarActions).filter(
         (action) => !action.resourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
     );
@@ -300,8 +310,20 @@ export function DataTableBulkBar({
     );
     return (
         <>
-            {items.length > 0 && (
-                <Toolbar items={items} label={t('table.actions.label')} className="min-w-8 flex-1 justify-end" />
+            {(items.length > 0 || inMenu.length > 0) && (
+                <Toolbar
+                    items={items}
+                    menuEnd={
+                        inMenu.length > 0 &&
+                        inMenu.map((action) => (
+                            <Fragment key={action.name}>
+                                {actionItem(action, states[action.name], false).menuItem}
+                            </Fragment>
+                        ))
+                    }
+                    label={t('table.actions.label')}
+                    className="min-w-8 flex-1 justify-end"
+                />
             )}
             {place && selectionBar && createPortal(selectionBar, place)}
             {resourceActions.dialog}

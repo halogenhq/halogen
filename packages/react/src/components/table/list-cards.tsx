@@ -58,7 +58,7 @@ export function ListCards({
     const t = useTranslator();
     const summaries = use(SummariesContext);
     const placeholder = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
-    if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
+    if (isEmpty) return loading ? placeholder : <div className="rounded-md border">{empty}</div>;
     const summarized = columns.filter((column) => summarizers(column).length > 0);
     const summed = (group: RecordGroup) =>
         summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0;

@@ -4,7 +4,6 @@ import { Suspense } from '@/components/suspense';
 import { Button } from '@/components/patterns/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
@@ -14,16 +13,13 @@ const DataTableDisplay = lazyExport(() => import('@/components/table/data-table-
 type Props = ComponentProps<typeof DataTableDisplay> & {
     // A phone's window shows it as a bottom sheet.
     sheet: boolean;
-    className?: string;
 };
 
-export function DisplayPopover({ sheet, className, ...display }: Props) {
+export function DisplayPopover({ sheet, ...display }: Props) {
     const t = useTranslator();
     return (
         <Popover presentation={sheet ? 'sheet' : 'popover'}>
-            <PopoverTrigger
-                render={<Button variant="outline" className={cn('@max-md/list:w-8 @max-md/list:px-0', className)} />}
-            >
+            <PopoverTrigger render={<Button variant="outline" className="@max-md/list:w-8 @max-md/list:px-0" />}>
                 <Settings2Icon aria-hidden="true" />
                 <span className="@max-md/list:sr-only">{t('table.display')}</span>
             </PopoverTrigger>

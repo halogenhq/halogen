@@ -94,6 +94,8 @@ type BarProps = {
     primary?: ReactNode;
     // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the row.
     controls?: ReactNode;
+    // Keeps the actions that set no view of their own in the "More" menu, as a list's page does.
+    foldsActions?: boolean;
     // A bar that isn't the page's, as a relation manager's, names itself apart from the page header's.
     label?: string;
     className?: string;
@@ -107,6 +109,7 @@ export function HeaderActionBar({
     choice,
     primary,
     controls,
+    foldsActions = false,
     label,
     className,
 }: BarProps) {
@@ -132,7 +135,9 @@ export function HeaderActionBar({
             onRun={() => run(action, more.current)}
         />
     );
-    const toolbar: ToolbarItem[] = slots.rest.map((item) =>
+    const inMenu = foldsActions ? slots.rest.filter((item) => !('group' in item) && !item.view) : [];
+    const shown = slots.rest.filter((item) => !inMenu.includes(item));
+    const toolbar: ToolbarItem[] = shown.map((item) =>
         'group' in item
             ? {
                   key: groupKey(item),
@@ -161,7 +166,8 @@ export function HeaderActionBar({
     const filled =
         slots.primary && trigger(slots.primary, { color: slots.primary.color ?? 'primary', outlined: false });
     const end = primary ?? filled;
-    const { folded, destructive } = slots;
+    const { destructive } = slots;
+    const folded = inMenu.length > 0 ? [{ group: inMenu }, ...slots.folded] : slots.folded;
     if (toolbar.length === 0 && !end && !controls && folded.length === 0 && destructive.length === 0) return null;
     const menuEnd = (folded.length > 0 || destructive.length > 0) && (
         <>
@@ -271,6 +277,7 @@ type ResourceHeaderProps = {
     choice?: PrimaryChoice;
     // Whether the page's address may name one of the actions.
     deepLinks?: boolean;
+    foldsActions?: boolean;
     className?: string;
 };
 
@@ -290,6 +297,7 @@ export function ResourceHeaderActions({
     primary,
     choice = 'auto',
     deepLinks,
+    foldsActions,
     className,
 }: ResourceHeaderProps) {
     const panel = usePanel();
@@ -321,6 +329,7 @@ export function ResourceHeaderActions({
                 run={run}
                 choice={primary ? 'none' : choice}
                 primary={primary}
+                foldsActions={foldsActions}
                 className={className}
             />
             {runner.modal}
