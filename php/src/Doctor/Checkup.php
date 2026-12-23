@@ -1,0 +1,176 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Doctor;
+
+use Halogen\Ai\ServerAddress;
+use Halogen\AssetModule;
+use Halogen\Files\Uploads;
+use Halogen\Http\PageResource;
+use Halogen\Http\PolicyMethods;
+use Halogen\InvalidDeclarations;
+use Halogen\PanelChecks;
+use Halogen\PanelDefinition;
+use Halogen\PanelResources;
+use Halogen\Panels;
+use Halogen\Plugin;
+use Halogen\Support\JsonFiles;
+use Halogen\Support\PackageVersion;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Throwable;
+
+/**
+ * A panel against the migrated database, its disk and what production needs: what `halogen:doctor` reports, and the
+ * readiness route answers with.
+ *
+ * @phpstan-type PluginReport array{id: string, name: class-string<Plugin>, version: string|null, schema: int, assetModules: list<array{module: string, renderer: string|null}>}
+ * @phpstan-type ResourceReport array{slug: string, policy: list<array{ability: string, method: string}>, findings: list<Finding>}
+ * @phpstan-type PanelReport array{id: string, findings: list<Finding>, plugins: list<PluginReport>, themes: list<array{id: string, contract: int}>, iconSets: list<array{id: string}>, resources: list<ResourceReport>, untranslated?: non-empty-list<array{locale: string, words: non-empty-list<string>}>}
+ *
+ * @internal
+ */
+final readonly class Checkup
+{
+    public function __construct(private Application $app, private PanelChecks $checks, private Panels $panels, private PolicyMethods $methods, private UntranslatedWords $words, private JsonFiles $files) {}
+
+    /** Whether the database has what the panel reads, and its disk takes a file. */
+    public function isReady(PanelDefinition $panel): bool
+    {
+        return ! array_any($this->declared($panel, PanelResources::build($panel, $this->app)), fn (Finding $finding): bool => $finding->isBlocker)
+            && $this->disk($panel) === [];
+    }
+
+    /** @return array{panels: list<PanelReport>, problems: int} */
+    public function reports(): array
+    {
+        $reports = array_map($this->report(...), $this->panels->all());
+
+        return ['panels' => $reports, 'problems' => array_sum(array_map(
+            fn (array $report): int => count($report['findings']) + array_sum(array_map(fn (array $resource): int => count($resource['findings']), $report['resources'])),
+            $reports,
+        ))];
+    }
+
+    /** @return PanelReport */
+    private function report(PanelDefinition $panel): array
+    {
+        $resources = PanelResources::build($panel, $this->app);
+        $untranslated = $this->words->of($panel);
+
+        return [
+            'id' => $panel->id,
+            'findings' => [...$this->declared($panel, $resources), ...$this->disk($panel), ...$this->settings($panel)],
+            'plugins' => array_map(fn (Plugin $plugin): array => self::plugin($panel, $plugin), array_values($panel->plugins->all)),
+            'themes' => array_values(array_map(fn ($theme): array => ['id' => $theme->id, 'contract' => $theme->contract], $panel->look->presets)),
+            'iconSets' => array_values(array_map(fn ($set): array => ['id' => $set->id], $panel->look->iconSets)),
+            'resources' => $this->resources($resources, $panel->tenant),
+            ...($untranslated === [] ? [] : ['untranslated' => $untranslated]),
+        ];
+    }
+
+    /**
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @return list<Finding>
+     */
+    private function declared(PanelDefinition $panel, array $resources): array
+    {
+        $blockers = $this->checks->tables($panel, $resources);
+        try {
+            $this->checks->run($panel, $resources, withSchema: true);
+        } catch (InvalidDeclarations $invalid) {
+            $blockers = [...$blockers, ...$invalid->missing];
+
+            return array_map(fn (string $problem): Finding => new Finding($problem, in_array($problem, $blockers, true)), $invalid->problems);
+        }
+
+        return [];
+    }
+
+    /** @return list<Finding> */
+    private function disk(PanelDefinition $panel): array
+    {
+        $path = Uploads::DIRECTORY.'/doctor-probe';
+        try {
+            $disk = Storage::disk($panel->filesDisk);
+            if (! $disk->put($path, '') || ! $disk->delete($path)) {
+                throw new RuntimeException("The disk [{$panel->filesDisk}] took no file.");
+            }
+        } catch (Throwable $error) {
+            // It may hold the disk's credentials, which only the log keeps.
+            report($error);
+
+            return [new Finding("The disk [{$panel->filesDisk}], where the panel's uploads wait, can't be written to: the application's log has the error.", isBlocker: true)];
+        }
+
+        return [];
+    }
+
+    /** @return list<Finding> */
+    private function settings(PanelDefinition $panel): array
+    {
+        $published = $panel->renderer === null ? '' : "vendor/halogen-{$panel->renderer->id}";
+        $isStale = $panel->renderer !== null && is_file(public_path("{$published}/manifest.json")) && hash_file('xxh128', public_path("{$published}/manifest.json")) !== hash_file('xxh128', "{$panel->renderer->directory}/manifest.json");
+        $isProduction = ! $this->app->environment('local', 'testing');
+        $uncached = array_keys(array_filter([
+            'config' => ! $this->app->configurationIsCached(),
+            'events' => ! $this->app->eventsAreCached(),
+            'routes' => ! $this->app->routesAreCached(),
+            'halogen' => ! $this->files->isCached(),
+        ]));
+        $address = ServerAddress::url('');
+        $queue = config()->string('queue.default');
+        $mailer = config()->string('mail.default');
+        $mails = $panel->discussionMail !== [] || $panel->accounts->resetsPasswords() || $panel->accounts->verifiesEmail;
+
+        return array_map(fn (string $text): Finding => new Finding($text), array_keys(array_filter([
+            "The files of the panel in [public/{$published}] belong to another release: run `php artisan vendor:publish --tag=halogen-assets --force`." => $isStale,
+            'The application has no cache of ['.implode('], [', $uncached).'], which each request builds again: run `php artisan optimize` in each release.' => $isProduction && $uncached !== [],
+            "The default queue [{$queue}] is `sync`, so queued actions, exports, imports and notifications run inside the request." => $isProduction && config("queue.connections.{$queue}.driver") === 'sync',
+            "The default mailer [{$mailer}] sends nothing, so nobody gets the panel's emails: set `MAIL_MAILER` to one that delivers." => $isProduction && $mails && in_array(config("mail.mailers.{$mailer}.transport"), ['array', 'log'], true),
+            "`APP_URL` is [{$address}], and apps connect to the panel's servers at that address alone: set it to the public one, with `https`." => $isProduction && ($panel->programs->mcp !== null || $panel->programs->oauth !== null) && ! str_starts_with($address, 'https://'),
+            'The sessions live in a cookie, which browsers keep only up to 4 KB, so what a write flashes can be lost: set `SESSION_DRIVER` to a store on the server, such as `database`.' => $isProduction && config('session.driver') === 'cookie',
+        ])));
+    }
+
+    /**
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     * @param  class-string<Model>|null  $tenants
+     * @return list<ResourceReport>
+     */
+    private function resources(array $resources, ?string $tenants): array
+    {
+        $reports = [];
+        foreach ($resources as $resource) {
+            if ($resource instanceof PageResource || $resource->lens() !== null) {
+                continue;
+            }
+            $model = new ($resource->model());
+            $hasTable = $model->getConnection()->getSchemaBuilder()->hasTable($model->getTable());
+            $reports[] = [
+                'slug' => $resource->slug(),
+                'policy' => $this->methods->ofResource($resource),
+                'findings' => $hasTable ? (new TableInspection($resource, $tenants))->findings() : [],
+            ];
+        }
+
+        return $reports;
+    }
+
+    /** @return PluginReport */
+    private static function plugin(PanelDefinition $panel, Plugin $plugin): array
+    {
+        $modules = array_filter($panel->assetModules, fn (AssetModule $module): bool => $module->plugin === $plugin->id());
+
+        return [
+            'id' => $plugin->id(),
+            'name' => $plugin::class,
+            'version' => PackageVersion::holding($plugin),
+            'schema' => $plugin->schema(),
+            'assetModules' => array_values(array_map(fn (AssetModule $module): array => ['module' => $module->url, 'renderer' => $module->renderer], $modules)),
+        ];
+    }
+}

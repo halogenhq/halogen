@@ -160,6 +160,8 @@ final class Panel
 
     private int $maxTokenLifetime = ProgramSettings::LONGEST_LIFETIME;
 
+    private bool $hasReadinessRoute = false;
+
     private RedirectPage $createPageRedirect = RedirectPage::Edit;
 
     private RedirectPage $editPageRedirect = RedirectPage::Edit;
@@ -804,6 +806,15 @@ final class Panel
         return $this;
     }
 
+    /** Lets the user leave a form with changes that they didn't save, without a question. */
+    public function withoutUnsavedChangesAlerts(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->shell['withoutUnsavedChangesAlerts'] = true;
+
+        return $this;
+    }
+
     public function withoutBreadcrumbs(): self
     {
         $this->plugins->sets(__FUNCTION__);
@@ -1132,7 +1143,7 @@ final class Panel
      */
     public function accessTokens(): self
     {
-        $this->plugins->sets(__FUNCTION__);
+        $this->plugins->hostSets(__FUNCTION__);
         $this->hasTokens = true;
 
         return $this;
@@ -1141,6 +1152,7 @@ final class Panel
     /** The most days before a token expires. 90, unless set. */
     public function maxTokenLifetime(int $days): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         if ($days < 1) {
             throw new InvalidArgumentException('A token lives for at least a day.');
         }
@@ -1152,7 +1164,7 @@ final class Panel
     /** Serves what the resources' `api()` opens as an HTTP API, with its OpenAPI document. */
     public function api(Api $api): self
     {
-        $this->plugins->sets(__FUNCTION__);
+        $this->plugins->hostSets(__FUNCTION__);
         $this->api = $api;
 
         return $this;
@@ -1163,7 +1175,7 @@ final class Panel
      */
     public function mcp(Mcp $mcp): self
     {
-        $this->plugins->sets(__FUNCTION__);
+        $this->plugins->hostSets(__FUNCTION__);
         $this->mcp = $mcp;
 
         return $this;
@@ -1175,7 +1187,7 @@ final class Panel
      */
     public function oauth(OAuthServer $server): self
     {
-        $this->plugins->sets(__FUNCTION__);
+        $this->plugins->hostSets(__FUNCTION__);
         $this->oauth = $server;
 
         return $this;
@@ -1184,8 +1196,20 @@ final class Panel
     /** Serves programs alone: the panel has no page, no login and no renderer. */
     public function withoutUi(): self
     {
-        $this->plugins->sets(__FUNCTION__);
+        $this->plugins->hostSets(__FUNCTION__);
         $this->hasUi = false;
+
+        return $this;
+    }
+
+    /**
+     * Answers `GET {path}/ready` with a 204 once the database has the tables and the columns that the panel reads and its
+     * disk takes a file, and with a 503 before. A load balancer asks it, without a session and six times a minute at most,
+     * and `halogen:doctor` tells what is wrong.
+     */
+    public function readinessRoute(): self
+    {
+        $this->hasReadinessRoute = true;
 
         return $this;
     }
@@ -1446,6 +1470,7 @@ final class Panel
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
             programs: $programs,
+            hasReadinessRoute: $this->hasReadinessRoute,
             createPageRedirect: $this->createPageRedirect,
             editPageRedirect: $this->editPageRedirect,
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,

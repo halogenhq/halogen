@@ -18,6 +18,11 @@ final class PostResource extends Resource
 {
     protected string $model = Post::class;
 
+    public function hasStickyFormActions(): bool
+    {
+        return false;
+    }
+
     /** @param Closure(Table): Table $table */
     public function __construct(private readonly Closure $table) {}
 

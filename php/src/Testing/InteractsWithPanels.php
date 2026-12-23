@@ -4,35 +4,25 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
-use Halogen\Accounts\AccountProblems;
-use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactor\AppFactor;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Action\HasDefinition;
 use Halogen\ActivityLog\ActivityLogEntry;
-use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Appearance\Stylesheet;
 use Halogen\Appearance\ThemeCheck;
 use Halogen\AssetModule;
 use Halogen\Broadcasting\Channels;
-use Halogen\Collaboration\CollaborationProblems;
 use Halogen\Declarations;
 use Halogen\Discussions\DeliverMessage;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionUsers;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
-use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\HookComponent;
-use Halogen\Http\AssetModules;
-use Halogen\Http\PanelStylesheets;
-use Halogen\Http\RenderHooks;
-use Halogen\Http\UserNotifications;
-use Halogen\I18n\Catalogs;
 use Halogen\Icons\IconSet;
 use Halogen\InvalidDeclarations;
-use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
+use Halogen\PanelChecks;
 use Halogen\PanelDefinition;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
@@ -42,7 +32,6 @@ use Halogen\Resource;
 use Halogen\Runs\ActionRun;
 use Halogen\Schema\IconAlias;
 use Halogen\Theme;
-use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -239,33 +228,14 @@ trait InteractsWithPanels
 
     private static function booted(string $panel): Declarations
     {
-        $problems = '';
-        $declarations = app(Declarations::class);
+        [$declarations, $problems] = [null, ''];
         try {
             $definition = app(Panels::class)->get($panel);
-            $resources = PanelResources::build($definition, app());
-            $modules = new AssetModules($definition);
-            $declarations->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
-                ...AccountProblems::of($definition),
-                ...PaletteProblems::of($definition, app()),
-                ...app(Catalogs::class)->problems($definition),
-                ...NavigationProblems::of($definition, $resources),
-                ...CollaborationProblems::of($definition, $resources),
-                ...CollaborationProblems::migrated($definition),
-                ...$modules->problems(),
-                ...$definition->look->fileProblems(),
-                ...(new PanelStylesheets($definition))->problems(),
-                ...RenderHooks::problems($definition, $modules),
-                ...app(UserNotifications::class)->problems($definition),
-                ...app(TransferProblems::class)->declared($definition, $resources),
-                ...app(TransferProblems::class)->migrated($definition, $resources),
-                ...app(ActivityProblems::class)->declared($definition, $resources),
-                ...app(ActivityProblems::class)->migrated($definition),
-            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->allowsPublicFilesDisk, $definition->look->colors()->registered(), $definition->accounts->impersonates ? $definition->userModel() : null);
+            $declarations = app(PanelChecks::class)->run($definition, PanelResources::build($definition, app()), withSchema: true);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }
-        Assert::assertSame('', $problems, $problems);
+        Assert::assertNotNull($declarations, $problems);
 
         return $declarations;
     }

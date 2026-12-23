@@ -7,6 +7,7 @@ namespace Halogen\Transfers;
 use Closure;
 use Halogen\Accounts\EmailVerification;
 use Halogen\Accounts\MultiFactor\SecondFactors;
+use Halogen\Http\Answers;
 use Halogen\Http\NestedResources;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
@@ -31,7 +32,7 @@ final readonly class PanelSession
 {
     use Localizable;
 
-    public function __construct(private Application $app, private Panels $panels, private CurrentTenant $tenant) {}
+    public function __construct(private Application $app, private Panels $panels, private CurrentTenant $tenant, private Answers $answers) {}
 
     /**
      * Runs a job of the user's once the panel, the tenant, the parent of nested records and the owner of related ones still
@@ -104,6 +105,7 @@ final readonly class PanelSession
         $own = Auth::guard($panel->guard);
         $member = $own->hasUser() ? $own->user() : null;
         $this->tenant->set(null);
+        $this->answers->begin(isRead: false);
         $this->app->forgetInstance(PanelResources::class);
         try {
             return $this->withLocale($locale, $run);

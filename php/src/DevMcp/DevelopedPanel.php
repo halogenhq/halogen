@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Halogen\DevMcp;
 
-use Composer\InstalledVersions;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
@@ -17,7 +16,9 @@ use Halogen\Http\ActionSchema;
 use Halogen\Http\FormChoices;
 use Halogen\Http\ListTables;
 use Halogen\Http\PanelNavigation;
+use Halogen\Http\PolicyMethods;
 use Halogen\Http\RecordForm;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
@@ -36,11 +37,11 @@ use Halogen\Schema\EntryStates;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Support\PackageVersion;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Database\Eloquent\Model;
-use ReflectionClass;
 use stdClass;
 
 /**
@@ -65,6 +66,7 @@ final readonly class DevelopedPanel
         private FormChoices $choices,
         private PanelNavigation $navigation,
         private PolicyMethods $methods,
+        private RelatedItems $items,
         private CurrentTenant $tenant,
         private ProgramActions $programs,
         private FieldSchemas $schemas,
@@ -78,7 +80,7 @@ final readonly class DevelopedPanel
             'path' => '/'.trim($this->panel->path, '/'),
             ...($this->panel->renderer === null ? [] : ['renderer' => $this->panel->renderer->id]),
             'tenancy' => $this->panel->tenant !== null,
-            'plugins' => array_map(fn (Plugin $plugin): array => ['id' => $plugin->id(), 'name' => class_basename($plugin), 'version' => self::version($plugin)], array_values($this->panel->plugins->all)),
+            'plugins' => array_map(fn (Plugin $plugin): array => ['id' => $plugin->id(), 'name' => class_basename($plugin), 'version' => PackageVersion::holding($plugin)], array_values($this->panel->plugins->all)),
             'resources' => array_map($this->resourceSummary(...), array_values($this->resources->all())),
         ];
     }
@@ -125,7 +127,7 @@ final readonly class DevelopedPanel
                 ...array_map(fn (Placement $placed): array => $widget($placed, 'header'), WidgetProps::placed($resource->headerWidgets())),
                 ...array_map(fn (Placement $placed): array => $widget($placed, 'footer'), WidgetProps::placed($resource->footerWidgets())),
             ],
-            'abilities' => $this->methods->ofComponents($resource),
+            'abilities' => $this->methods->ofComponents($resource, $this->items),
             'jsonSchemas' => $this->jsonSchemas($resource),
         ]);
     }
@@ -293,20 +295,5 @@ final readonly class DevelopedPanel
 
         /** @var array<string, mixed> */
         return (array) (new Redaction(rtrim(config()->string('app.url'), '/')))->of($written);
-    }
-
-    /** The version of the Composer package that holds the plugin, or null for the application's own. */
-    private static function version(Plugin $plugin): ?string
-    {
-        $file = (string) (new ReflectionClass($plugin))->getFileName();
-        $root = InstalledVersions::getRootPackage()['name'];
-        foreach (InstalledVersions::getInstalledPackages() as $package) {
-            $path = $package === $root ? null : InstalledVersions::getInstallPath($package);
-            if ($path !== null && str_starts_with($file, realpath($path).DIRECTORY_SEPARATOR)) {
-                return InstalledVersions::getPrettyVersion($package);
-            }
-        }
-
-        return null;
     }
 }

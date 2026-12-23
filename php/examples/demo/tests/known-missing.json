@@ -2,7 +2,6 @@
     "description": "The HTTP cases that The Forge in PHP doesn't pass yet, each with the task of roadmap/phases/p78-php.md that gives what it asks for. A case that passes fails the suite until it leaves this list.",
     "missing": [
         { "case": "api/record-without-a-view-page", "phase": "T78.39" },
-        { "case": "assets/documents", "phase": "T78.27" },
         { "case": "assistant/a-message-declines-the-proposal", "phase": "T78.51" },
         { "case": "assistant/an-earlier-answers-call-reads-as-emptied", "phase": "T78.51" },
         { "case": "assistant/another-users-conversation", "phase": "T78.51" },
@@ -40,7 +39,6 @@
         { "case": "screens/copy-a-shared-screen", "phase": "T78.51" },
         { "case": "screens/save-replace-and-delete", "phase": "T78.51" },
         { "case": "screens/title-length", "phase": "T78.51" },
-        { "case": "security/endpoint-throttle-by-network", "phase": "T78.27" },
         { "case": "tenancy/portal-drafts", "phase": "T78.39" },
         { "case": "tenancy/registration-page-shell", "phase": "T78.39" },
         { "case": "writes/translated-preheader", "phase": "T78.39" }

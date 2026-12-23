@@ -10,6 +10,7 @@ use Halogen\Ai\Grant;
 use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\AuthorizationDenied;
+use Halogen\Http\Answers;
 use Halogen\Schema\AiScope;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\SelectFilter;
@@ -31,6 +32,7 @@ use Halogen\Tests\Fixtures\Wire\CommentLine;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\Fixtures\Wire\WiredArticleResource;
 use Halogen\Tests\WireTestCase;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -301,6 +303,61 @@ it('serves a panel without pages', function () {
     get('/feed/login')->assertNotFound();
     get('/feed/posts')->assertNotFound();
     WireTestCase::wire($token, 'GET', '/feed/api/posts')->assertOk();
+});
+
+it("opens a plugin's resource under the scopes and the policies of the panel's own", function () {
+    $desk = new Desk;
+    Tag::query()->create(['name' => 'Metals', 'publication_id' => $desk->forge->id]);
+    $reads = WireTestCase::token($desk->ada, 'feed');
+
+    WireTestCase::wire($reads, 'GET', '/feed/api/links-tags')->assertOk()->assertJsonPath('data.0.name', 'Metals');
+    WireTestCase::wire($reads, 'POST', '/feed/api/links-tags', ['name' => 'Ink'])->assertNotFound();
+    WireTestCase::wire(WireTestCase::token($desk->ada, 'feed', Grant::make(AiScope::Read)->only(['posts'])), 'GET', '/feed/api/links-tags')->assertForbidden();
+    expect(getJson('/feed/api/links-tags')->status())->toBe(401);
+    Gate::before(fn (Editor $user, string $ability): ?bool => $ability === 'viewAny' ? false : null);
+    WireTestCase::wire($reads, 'GET', '/feed/api/links-tags')->assertForbidden();
+});
+
+it('asks the policies again for each call, user and tenant', function () {
+    $desk = new Desk;
+    $asked = [];
+    Gate::before(function (Editor $user, string $ability) use ($desk, &$asked): ?bool {
+        if ($ability !== 'viewAny') {
+            return null;
+        }
+        $asked[] = $user->id.' in '.app(CurrentTenant::class)->get()?->getKey();
+
+        return $user->is($desk->ada) && app(CurrentTenant::class)->get()?->is($desk->forge) === true;
+    });
+    $desk->ada->publications()->syncWithoutDetaching([$desk->anvil->id]);
+    $other = WireTestCase::editor('editor', $desk->forge);
+    [$ada, $second, $theirs] = [WireTestCase::token($desk->ada), WireTestCase::token($desk->ada), WireTestCase::token($other)];
+
+    WireTestCase::wire($ada, 'GET', '/wire/forge/api/articles')->assertOk();
+    WireTestCase::wire($theirs, 'GET', '/wire/forge/api/articles')->assertForbidden();
+    WireTestCase::wire($second, 'GET', '/wire/anvil/api/articles')->assertForbidden();
+    WireTestCase::wire($second, 'GET', '/wire/forge/api/articles')->assertOk();
+    expect(array_values(array_unique($asked)))->toBe(["{$desk->ada->id} in {$desk->forge->id}", "{$other->id} in {$desk->forge->id}", "{$desk->ada->id} in {$desk->anvil->id}"]);
+
+    Gate::before(fn (Editor $user, string $ability): ?bool => $ability === 'open-admin' ? false : null);
+    WireTestCase::wire($ada, 'GET', '/wire/forge/api/articles')->assertForbidden();
+});
+
+it('keeps an answer for the user and the tenant that it was asked for', function () {
+    $desk = new Desk;
+    [$answers, $tenant, $count] = [app(Answers::class), app(CurrentTenant::class), 0];
+    Gate::define('publish', function (Editor $user) use ($tenant, $desk, &$count): bool {
+        $count++;
+
+        return $user->is($desk->ada) && $tenant->get()?->is($desk->forge) === true;
+    });
+    $allows = fn (Editor $user, Publication $in): bool => tap($answers, fn () => $tenant->set($in))->inspect('publish', user: $user)->allowed();
+    $other = WireTestCase::editor('editor', $desk->forge);
+
+    $answers->begin(isRead: true);
+    expect([$allows($desk->ada, $desk->forge), $allows($desk->ada, $desk->anvil), $allows($other, $desk->forge), $allows($desk->ada, $desk->forge)])->toBe([true, false, false, true])->and($count)->toBe(3);
+    $answers->begin(isRead: false);
+    expect([$allows($desk->ada, $desk->forge), $allows($desk->ada, $desk->forge)])->toBe([true, true])->and($count)->toBe(5);
 });
 
 it("writes a resource without pages through the host's own classes", function () {

@@ -87,6 +87,7 @@ final readonly class PanelDefinition
         public Look $look,
         public bool $isBroadcasting,
         public ProgramSettings $programs,
+        public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,
         public ?int $collaborationDrafts,

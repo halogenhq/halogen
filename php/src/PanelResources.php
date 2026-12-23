@@ -4,29 +4,16 @@ declare(strict_types=1);
 
 namespace Halogen;
 
-use Halogen\Accounts\AccountProblems;
-use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Action\Input;
-use Halogen\ActivityLog\ActivityProblems;
-use Halogen\Ai\ProgramProblems;
 use Halogen\Ai\Server;
-use Halogen\Collaboration\CollaborationProblems;
-use Halogen\GlobalSearch\PaletteProblems;
-use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
 use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\PanelActionsPage;
-use Halogen\Http\PanelStylesheets;
-use Halogen\Http\RenderHooks;
-use Halogen\Http\ResourceActions;
-use Halogen\I18n\Catalogs;
-use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
-use Halogen\Transfers\TransferProblems;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -43,7 +30,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
+    private const array RESERVED = ['access-tokens', 'ai-clients', 'api', 'auth', 'broadcasting', 'confirm-password', 'csp-reports', 'database-notifications', 'email-change', 'forgot-password', 'global-search', 'impersonation', 'lang', 'login', 'logout', 'mcp', 'multi-factor-authentication', 'oauth', 'password', 'queued-runs', 'ready', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -56,15 +43,10 @@ final class PanelResources
         private readonly CurrentTenant $tenant,
         private readonly RelationManagers $managers,
         Container $container,
-        Declarations $declarations,
-        Catalogs $catalogs,
-        TransferProblems $transfers,
-        ActivityProblems $activity,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...ProgramProblems::of($panel, $this->resources, $this->managers, $container->make(ResourceActions::class)), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...(new PanelStylesheets($panel))->problems(), ...RenderHooks::problems($panel, $modules), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
+            $container->make(PanelChecks::class)->run($panel, $this->resources);
         }
     }
 

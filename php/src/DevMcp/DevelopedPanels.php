@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\DevMcp;
 
 use Closure;
+use Halogen\Doctor\Checkup;
 use Halogen\Eloquent\Conditions;
 use Halogen\Form\Field;
 use Halogen\Http\PanelAccess;
@@ -34,6 +35,14 @@ final readonly class DevelopedPanels
     public function list(): array
     {
         return array_map(fn (PanelDefinition $panel): array => $this->in($panel, fn (): array => $this->app->make(DevelopedPanel::class)->summary()), $this->panels->all());
+    }
+
+    /** @return array<string, mixed> */
+    public function checkup(): array
+    {
+        $this->app->forgetScopedInstances();
+
+        return $this->app->make(Checkup::class)->reports();
     }
 
     /** @return array<string, mixed> */

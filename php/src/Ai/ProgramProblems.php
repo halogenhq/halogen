@@ -7,6 +7,11 @@ namespace Halogen\Ai;
 use Firebase\JWT\JWT;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
+use Halogen\Ai\OAuth\Client;
+use Halogen\Ai\OAuth\Code;
+use Halogen\Ai\OAuth\Consent;
+use Halogen\Ai\OAuth\Identity;
+use Halogen\Ai\OAuth\Token;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\PanelDefinition;
@@ -16,6 +21,7 @@ use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
 use Halogen\ResourceWithoutPages;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -65,6 +71,20 @@ final class ProgramProblems
         }
 
         return $problems;
+    }
+
+    /** @return list<string> The tables that the panel's tokens need and the database lacks. */
+    public static function migrated(PanelDefinition $panel): array
+    {
+        $tables = [
+            ...($panel->programs->hasTokens ? ['halogen_access_tokens'] : []),
+            ...($panel->programs->oauth === null ? [] : array_map(fn (string $class): string => (new $class)->getTable(), [Client::class, Consent::class, Identity::class, Code::class, Token::class])),
+        ];
+
+        return array_values(array_map(
+            fn (string $table): string => "The database has no table [{$table}]: run `php artisan vendor:publish --tag=halogen-ai-migrations`, then `php artisan migrate`.",
+            array_filter($tables, fn (string $table): bool => ! Schema::hasTable($table)),
+        ));
     }
 
     /**

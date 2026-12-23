@@ -42,6 +42,7 @@ use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
 use Halogen\Table\Table;
+use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -60,7 +61,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 final readonly class ResourceAccess
 {
     /** @param bool $isOpen Whether what the policy decides for each record shows without one. */
-    public function __construct(private Gate $gate, private bool $isOpen = false) {}
+    public function __construct(private Gate $gate, private Answers $answers, private bool $isOpen = false) {}
 
     /** What the code declares, before any policy narrows it. */
     public static function open(Gate $gate): self
@@ -68,7 +69,7 @@ final readonly class ResourceAccess
         $open = $gate->forUser(null);
         $open->before(fn (?Authenticatable $user): bool => true);
 
-        return new self($open, isOpen: true);
+        return new self($open, new Answers($open, app(CurrentTenant::class)), isOpen: true);
     }
 
     /** @param Resource<*> $resource */
@@ -81,7 +82,7 @@ final readonly class ResourceAccess
             $holder = $resource->parentResource();
 
             if ($record === null || $holder === null) {
-                return $this->gate->inspect($asked, $resource->abilityModel() ?? []);
+                return $this->answers->inspect($asked, $resource->abilityModel() ?? []);
             }
             $answer = $this->ofRecord($holder, $record, $asked);
             $locked = $ability === 'update' && $answer->allowed() ? $holder->formLocked($record) : null;
@@ -95,7 +96,7 @@ final readonly class ResourceAccess
             $ability = 'update';
         }
 
-        return $this->gate->inspect($ability, $record ?? $resource->model());
+        return $this->answers->inspect($ability, $record ?? $resource->model());
     }
 
     /**
@@ -107,7 +108,7 @@ final readonly class ResourceAccess
     {
         $view = $this->inspect($resource, 'view', $record);
 
-        return $view->denied() || $asked === 'view' ? $view : $this->gate->inspect($asked, $record);
+        return $view->denied() || $asked === 'view' ? $view : $this->answers->inspect($asked, $record);
     }
 
     /** @param Resource<*> $resource */
@@ -227,7 +228,7 @@ final readonly class ResourceAccess
         $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
 
         return $ability === null || $this->isOpen || ($record !== null || ! $this->takesRecord($resource, $ability))
-            && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
+            && $this->answers->inspect($ability, self::subject($resource, $record))->allowed();
     }
 
     /** @param Resource<*> $resource */
@@ -243,7 +244,7 @@ final readonly class ResourceAccess
     /** Whether the user may see an item of the sidebar or of the user menu, or a render hook's component. */
     public function allowsItem(NavigationItem|MenuItem|HookComponent $item): bool
     {
-        return $item->ability === null || $this->gate->inspect($item->ability, $item->abilityModel ?? [])->allowed();
+        return $item->ability === null || $this->answers->inspect($item->ability, $item->abilityModel ?? [])->allowed();
     }
 
     /**
@@ -385,9 +386,9 @@ final readonly class ResourceAccess
             $shown instanceof ExportAction, $shown instanceof ExportBulkAction => $this->exports($resource),
             $shown instanceof ImportAction => $this->imports($resource, $resource->resolveImporter()),
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
-            $action->handler instanceof PageAction => $this->gate->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
-            $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),
-            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->gate->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
+            $action->handler instanceof PageAction => $this->answers->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
+            $action->handler !== null => $this->answers->inspect($action->handler->ability(), self::subject($resource, $record)),
+            $shown instanceof UrlAction => $shown->ability === null ? Response::allow() : $this->answers->inspect($shown->ability, $shown->abilityModel ?? self::subject($resource, $record)),
             $action->isBuiltin('replicate') => $this->replicates($resource, $record),
             $shown instanceof ImpersonateAction => app(Impersonation::class)->inspect(request(), Auth::user(), $record instanceof Authenticatable ? $record : null),
             // Each record of a link is asked about as it links.
@@ -446,7 +447,7 @@ final readonly class ResourceAccess
         return match (true) {
             $ability === null => Response::allow(),
             $record === null && $this->takesRecord($resource, $ability) => Response::deny(),
-            default => $this->gate->inspect($ability, self::subject($resource, $record)),
+            default => $this->answers->inspect($ability, self::subject($resource, $record)),
         };
     }
 

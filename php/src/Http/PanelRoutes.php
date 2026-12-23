@@ -15,8 +15,6 @@ use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Discussions\DiscussionAccess;
-use Halogen\Form\Field;
-use Halogen\Form\RichEditor;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\AccessTokenController;
 use Halogen\Http\Controllers\ActionController;
@@ -58,6 +56,7 @@ use Halogen\Http\Controllers\PasskeyLoginController;
 use Halogen\Http\Controllers\PasswordResetController;
 use Halogen\Http\Controllers\ProfileController;
 use Halogen\Http\Controllers\QueuedRunController;
+use Halogen\Http\Controllers\ReadinessController;
 use Halogen\Http\Controllers\RegistrationController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
@@ -74,6 +73,7 @@ use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\AuthorizePage;
 use Halogen\Http\Middleware\BindParent;
 use Halogen\Http\Middleware\BindRelationManager;
+use Halogen\Http\Middleware\CompressResponse;
 use Halogen\Http\Middleware\ConfirmBeforeFactorChange;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\EndRefusedImpersonation;
@@ -117,6 +117,7 @@ final readonly class PanelRoutes
     // Never the host's `web` group. Its own Inertia middleware would set another asset version, and answer every visit
     // to the panel with a 409.
     private const array STACK = [
+        CompressResponse::class,
         SendContentSecurityPolicy::class,
         EncryptCookies::class,
         AddQueuedCookiesToResponse::class,
@@ -152,6 +153,10 @@ final readonly class PanelRoutes
         }
         if ($panel->programs->oauth !== null) {
             $this->oauth->register($panel);
+        }
+        if ($panel->hasReadinessRoute) {
+            $this->router->get("{$panel->path}/ready", ReadinessController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.ready")
+                ->middleware(ThrottleRequests::using('halogen.ready'));
         }
         if ($panel->renderer === null) {
             return;
@@ -518,7 +523,8 @@ final readonly class PanelRoutes
         if (DiscussionAccess::has($panel, $resource)) {
             $routes += self::discussion($router, "{$slug}/{record}");
         }
-        if ($panel->collaborationDrafts !== null && array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof RichEditor && $field->isShared())) {
+        // A form is built when a route reaches it, and never here: the boot of a worker would keep what it reads for the first request.
+        if ($panel->collaborationDrafts !== null) {
             $routes['collaboration'] = $router->get("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'show']);
             $routes['collaboration.store'] = $router->post("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'store']);
         }

@@ -127,6 +127,7 @@ final class AdminPanelProvider extends PanelProvider
             ->contentSecurityPolicy(Directive::ImgSrc, ['https://tile.openstreetmap.org'])
             ->contentSecurityPolicyReportToPanel()
             ->broadcasting()
+            ->readinessRoute()
             ->discussions('name', 'email')
             // A writer away from the panel hears that the desk asks for them. A reply waits under the bell.
             ->discussionMail(DiscussionReason::Mention)
