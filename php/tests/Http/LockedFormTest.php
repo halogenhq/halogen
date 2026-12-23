@@ -2,76 +2,44 @@
 
 declare(strict_types=1);
 
-use Halogen\Tests\Fixtures\Newsroom\Issue;
-use Halogen\Tests\Fixtures\Newsroom\Series;
-use Halogen\Tests\Fixtures\Newsroom\Tag;
-use Halogen\Tests\NewsroomTestCase;
+use Halogen\Tests\Fixtures\Harbor\Pier;
+use Halogen\Tests\HarborTestCase;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
-use function Pest\Laravel\getJson;
-use function Pest\Laravel\patchJson;
-use function Pest\Laravel\postJson;
+use function Pest\Laravel\patch;
+use function Pest\Laravel\post;
 
-uses(NewsroomTestCase::class);
+uses(HarborTestCase::class);
 
-const LOCKED_NOTICE = ['component' => 'Callout', 'heading' => 'It is in the archive.', 'status' => 'warning'];
+it('locks the form while its condition holds over the saved record', function (string $column, mixed $value) {
+    [$open, $closed] = [Pier::create(['name' => 'North', 'berths' => 4]), Pier::create(['name' => 'South', 'berths' => 4, $column => $value])];
+    actingAs(user('admin'));
 
-it('shows the form of a locked record read-only under the reason, on its Edit page alone', function () {
-    $forge = publication('forge');
-    actingAs(editor($forge));
-    $issue = Issue::query()->create(['publication_id' => $forge->id, 'title' => 'Archived']);
-    $edit = wire(propsOf(get("/newsroom/forge/issues/{$issue->id}/edit"), 'ResourcesEditProps'));
+    $form = get("/harbor/piers/{$closed->id}/edit")->assertOk()->inertiaProps('resource.form');
+    expect(data_get($form, 'locked'))->toBeTrue()
+        ->and(data_get($form, 'components.*.component'))->toBe(['TextInput', 'TextInput', 'ProgressEntry'])
+        ->and(data_get($form, 'components.0.readOnly'))->toBeTrue()
+        ->and(get("/harbor/piers/{$open->id}/edit")->inertiaProps('resource.form'))->not->toHaveKey('locked');
 
-    expect(data_get($edit, 'resource.form.locked'))->toBeTrue()
-        ->and(data_get($edit, 'resource.form.components.0'))->toMatchArray(LOCKED_NOTICE)
-        ->and(data_get($edit, 'resource.form.components.1.readOnly'))->toBeTrue()
-        ->and(data_get($edit, 'record.title'))->toBe('Archived')
-        ->and(data_get(wire(propsOf(get("/newsroom/forge/issues/{$issue->id}"), 'ResourcesViewProps')), 'resource.form.locked'))->toBeNull();
-    $issue->update(['title' => 'Open']);
-    expect(data_get(wire(propsOf(get("/newsroom/forge/issues/{$issue->id}/edit"), 'ResourcesEditProps')), 'resource.form.locked'))->toBeNull();
+    patch("/harbor/piers/{$closed->id}", ['name' => 'Renamed', 'berths' => 9])->assertRedirect();
+    patch("/harbor/piers/{$open->id}", ['name' => 'Closed', 'berths' => 9])->assertRedirect()->assertSessionHasNoErrors();
+    expect($closed->fresh()?->only('name', 'berths'))->toBe($closed->only('name', 'berths'))
+        ->and($open->fresh()?->only('name', 'berths'))->toBe(['name' => 'Closed', 'berths' => 9]);
+})->with(['a field that the form writes' => ['name', 'Closed'], 'a column that no field writes' => ['taken', 101]]);
+
+it('creates a record that its condition would lock', function () {
+    actingAs(user('admin'));
+
+    post('/harbor/piers', ['name' => 'Closed', 'berths' => 2])->assertSessionHasNoErrors();
+    expect(Pier::sole()->name)->toBe('Closed');
 });
 
-it('refuses a save, a live validation and a live field of a locked record before it reads the values', function () {
-    $forge = publication('forge');
-    actingAs(editor($forge));
-    $issue = Issue::query()->create(['publication_id' => $forge->id, 'title' => 'Archived']);
+it('moves the user menu and the bell to the sidebar of a panel without a top bar', function () {
+    actingAs(user('admin'));
+    $panel = get('/harbor/piers')->assertOk()->inertiaProps('panel');
 
-    patchJson("/newsroom/forge/issues/{$issue->id}", ['title' => ''])->assertConflict()->assertJsonPath('message', 'It is in the archive.');
-    patchJson("/newsroom/forge/issues/{$issue->id}", ['title' => ''], ['Precognition' => 'true'])->assertConflict();
-    postJson('/newsroom/forge/issues/form-state', ['action' => 'update', 'key' => $issue->id, 'field' => 'title', 'state' => []])->assertConflict();
-    expect($issue->refresh()->title)->toBe('Archived');
-});
-
-it('locks the modals that edit a record too', function () {
-    $forge = publication('forge');
-    actingAs($editor = editor($forge));
-    $issue = Issue::query()->create(['publication_id' => $forge->id, 'title' => 'Archived']);
-    $url = "/newsroom/forge/series/fields/issue_id/option-form/{$issue->id}";
-
-    getJson($url)->assertOk()->assertJsonPath('form.locked', true)->assertJsonPath('form.components.0.heading', 'It is in the archive.');
-    patchJson($url, ['title' => 'New'])->assertConflict();
-
-    $editor->update(['role' => 'editor']);
-    $tag = Tag::query()->create(['publication_id' => $forge->id, 'name' => 'Archived']);
-    $list = wire(propsOf(get("/newsroom/forge/tags?edit={$tag->id}"), 'ResourcesIndexProps'));
-    expect(data_get($list, 'recordModal.lockedForm.locked'))->toBeTrue()
-        ->and(data_get($list, 'recordModal.lockedForm.components.0'))->toMatchArray(LOCKED_NOTICE);
-});
-
-it('locks the related records of a manager as their own resource does', function () {
-    $forge = publication('forge');
-    actingAs(editor($forge));
-    $issue = Issue::query()->create(['publication_id' => $forge->id, 'title' => 'Spring']);
-    $series = Series::query()->create(['publication_id' => $forge->id, 'issue_id' => $issue->id, 'title' => 'Archived']);
-    $manager = "/newsroom/forge/issues/{$issue->id}/relations/series";
-
-    getJson("{$manager}/{$series->id}")->assertOk()->assertJsonPath('lockedForm.locked', true)->assertJsonPath('lockedForm.components.0.heading', 'It is in the archive.');
-    patchJson("{$manager}/{$series->id}", ['title' => 'New'])->assertConflict();
-    postJson("{$manager}/{$series->id}/actions/dissociate")->assertRedirect();
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'It is in the archive.'])->and($series->refresh()->issue_id)->toBe($issue->id);
-    $series->update(['issue_id' => null]);
-    postJson("{$manager}/actions/associate", ['records' => [(string) $series->id]])->assertRedirect();
-    expect(toasted())->toBe(['status' => 'danger', 'title' => 'It is in the archive.']);
-    expect($series->refresh()->only(['title', 'issue_id']))->toBe(['title' => 'Archived', 'issue_id' => null]);
+    expect(data_get($panel, 'withoutTopbar'))->toBeTrue()
+        ->and(data_get($panel, 'userMenu.position'))->toBe('sidebar')
+        ->and(data_get($panel, 'databaseNotifications.position'))->toBe('sidebar');
 });

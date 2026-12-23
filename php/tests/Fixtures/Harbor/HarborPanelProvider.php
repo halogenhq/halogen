@@ -12,6 +12,6 @@ final class HarborPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('harbor')->renderer(PlainRenderer::class)->accessFor('open-harbor')->resources([PierResource::class, BoatResource::class]);
+        return Panel::make('harbor')->renderer(PlainRenderer::class)->accessFor('open-harbor')->withoutTopbar()->databaseNotifications()->resources([PierResource::class, BoatResource::class]);
     }
 }

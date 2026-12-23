@@ -73,7 +73,7 @@ final readonly class RelationManagerController
         return response()->json([
             'record' => $this->values->form($this->resource, $found, $fields, $entries->values->entries),
             'optionLabels' => $this->form->optionLabels($fields, $found),
-            ...($shown?->lockReason === null ? [] : ['lockedForm' => $form->toSchema($shown)]),
+            ...($shown?->isLocked === true ? ['lockedForm' => $form->toSchema($shown)] : []),
         ])->header('Cache-Control', 'no-store');
     }
 

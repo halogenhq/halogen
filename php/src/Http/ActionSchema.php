@@ -45,7 +45,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ActionSchema
 {
-    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions) {}
+    public function __construct(private ResourceAccess $access, private FormAccess $fields, private ResourceActions $actions, private RecordForm $form) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -75,9 +75,9 @@ final readonly class ActionSchema
      */
     public function editForm(Resource $resource, array $fields, Model $record): ShownForm
     {
-        $reason = $resource->formLocked($record);
-
-        return $reason === null ? $this->form($resource, $fields, $record) : $this->access->form($resource, $fields, $record, lockReason: $reason);
+        return $this->form->isLocked($resource, $record)
+            ? $this->access->form($resource, $fields, $record, isLocked: true, lockReason: $resource->formLocked($record))
+            : $this->form($resource, $fields, $record);
     }
 
     /**

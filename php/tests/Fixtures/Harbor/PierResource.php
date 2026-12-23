@@ -19,6 +19,8 @@ use Halogen\Schema\Interval;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
+use function Halogen\Form\field;
+
 /** @extends \Halogen\Resource<Pier> */
 final class PierResource extends Resource
 {
@@ -35,7 +37,7 @@ final class PierResource extends Resource
             TextInput::make($pier->name)->required(),
             TextInput::make($pier->berths)->numeric()->visibleFor('viewBerths'),
             ProgressEntry::make($pier->taken)->max($pier->berths),
-        ]);
+        ])->disabledWhen(field($pier->name)->eq('Closed')->or(field($pier->taken)->gt(100)));
     }
 
     public function infolist(Columns $pier): Infolist

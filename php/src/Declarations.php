@@ -731,6 +731,9 @@ final class Declarations
                 $this->problems[] = "{$at}: [{$field->name()}] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().";
             }
         }
+        if ($form->disabledWhen !== null && ($isModal || $isItem || $resource instanceof PageResource || ! $isPage && ! $resource instanceof ManagedResource)) {
+            $this->problems[] = "{$at}: disabledWhen() reads the record that a resource's own form saves, and this form saves none. Disable its fields.";
+        }
         $this->colors($at, $form);
         $this->drawn($at, [...$form->fields, ...$form->layouts(), ...$form->entries()]);
         $abilities = [];
