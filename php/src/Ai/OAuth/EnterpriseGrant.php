@@ -43,7 +43,7 @@ final readonly class EnterpriseGrant
             throw $refusal;
         }
         $key = UserKey::of($user);
-        $tokens = $this->server->issueFor($key, $client, $assertion->grant, $assertion->issuer, $this->panel->url('mcp'));
+        $tokens = $this->server->issueFor($key, $client, $assertion->grant, $assertion->issuer, $this->panel->serverUrl('mcp'));
         event(new AiClientAuthorized($this->panel->id, $key->id, $client->client_id, $assertion->grant->abilities(), null, $assertion->issuer));
 
         return $tokens;

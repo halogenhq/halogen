@@ -44,6 +44,7 @@
         "openspout/openspout": "<5.16.1"
     },
     "suggest": {
+        "ext-curl": "Reads the documents of AI clients and the keys of an identityProvider().",
         "firebase/php-jwt": "Verifies what an identityProvider() signs (^7.3).",
         "giggsey/libphonenumber-for-php-lite": "Reads the phone numbers of a PhoneInput (^9.0.40).",
         "openspout/openspout": "Writes and reads the Excel workbooks of exports and imports (^5.16.1).",

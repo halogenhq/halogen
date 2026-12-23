@@ -22,12 +22,12 @@ final readonly class Doors
         foreach ($this->panel->programs->servers() as $server) {
             // The API of a panel with tenants answers under them alone. A token for the MCP server's own URL works under each.
             if ($this->panel->tenant === null || $server === Server::Mcp) {
-                $doors[] = new Door($this->panel->url($server->value), $server, null);
+                $doors[] = new Door($this->panel->serverUrl($server->value), $server, null);
             }
             foreach ($tenants as $tenant) {
                 $key = $tenant->getRouteKey();
                 if (is_scalar($key)) {
-                    $doors[] = new Door($this->panel->url(rawurlencode((string) $key)."/{$server->value}"), $server, $tenant);
+                    $doors[] = new Door($this->panel->serverUrl(rawurlencode((string) $key)."/{$server->value}"), $server, $tenant);
                 }
             }
         }

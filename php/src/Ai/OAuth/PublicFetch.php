@@ -8,6 +8,7 @@ use GuzzleHttp\Psr7\DroppingStream;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\IpUtils;
 
 /**
@@ -46,10 +47,13 @@ final readonly class PublicFetch
     {
         $parts = parse_url($url);
         $host = trim($parts['host'] ?? '', '[]');
-        if (($parts['scheme'] ?? '') !== 'https' || $host === '') {
-            throw new FetchRefused("`{$url}` isn't an HTTPS URL");
-        }
         $isLiteral = filter_var($host, FILTER_VALIDATE_IP) !== false;
+        if (($parts['scheme'] ?? '') !== 'https' || ! $isLiteral && ! self::isName($host)) {
+            throw new FetchRefused("`{$url}` isn't an HTTPS URL of a plain host name");
+        }
+        if (! $this->dns->isPinned()) {
+            throw new RuntimeException('Halogen reads the documents of AI clients and identity providers with curl: install the PHP extension ext-curl.');
+        }
         $addresses = $isLiteral ? [$host] : $this->dns->addresses($host);
         if ($addresses === []) {
             throw new FetchUnavailable("`{$url}` couldn't be reached");
@@ -92,6 +96,12 @@ final readonly class PublicFetch
 
         /** @var array<string, mixed> $document */
         return ['body' => $document, 'fresh' => self::freshness($response->header('Cache-Control'))];
+    }
+
+    /** Whether curl looks up the name as it is written: it decodes any other, and reads a number as an address. */
+    public static function isName(string $host): bool
+    {
+        return strlen($host) <= 253 && preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/iD', $host) === 1;
     }
 
     private static function freshness(string $header): int

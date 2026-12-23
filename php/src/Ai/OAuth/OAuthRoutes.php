@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Ai\OAuth;
 
 use Halogen\Api\ApiLimits;
+use Halogen\Api\Middleware\RefuseOtherHosts;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\PanelDefinition;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -24,9 +25,9 @@ final readonly class OAuthRoutes
 
     public function register(PanelDefinition $panel): void
     {
-        $serve = ServePanel::class.":{$panel->id}";
+        $serve = [ServePanel::class.":{$panel->id}", RefuseOtherHosts::class];
         $this->router->get(rtrim(self::METADATA."/{$panel->path}", '/'), ServerMetadataController::class)
-            ->middleware([$serve, ThrottleRequests::using(ApiLimits::OF_METADATA)])
+            ->middleware([...$serve, ThrottleRequests::using(ApiLimits::OF_METADATA)])
             ->name("halogen.{$panel->id}.oauth.metadata");
         $this->router->prefix(ltrim("{$panel->path}/oauth", '/'))->name("halogen.{$panel->id}.oauth.")->middleware($serve)->group(function (Router $router) use ($panel): void {
             $paths = [

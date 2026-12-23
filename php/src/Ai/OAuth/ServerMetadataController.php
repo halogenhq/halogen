@@ -17,15 +17,15 @@ final class ServerMetadataController
 {
     public function __invoke(PanelDefinition $panel): JsonResponse
     {
-        $issuer = $panel->url();
+        $issuer = $panel->serverUrl();
         $isEnterprise = ($panel->programs->oauth->identityProvider ?? null) !== null;
 
         return new JsonResponse([
             'issuer' => $issuer,
-            'authorization_endpoint' => $panel->url('oauth/authorize'),
-            'token_endpoint' => $panel->url('oauth/token'),
-            'revocation_endpoint' => $panel->url('oauth/revoke'),
-            ...($panel->programs->oauth->registersClients ?? false ? ['registration_endpoint' => $panel->url('oauth/register')] : []),
+            'authorization_endpoint' => $panel->serverUrl('oauth/authorize'),
+            'token_endpoint' => $panel->serverUrl('oauth/token'),
+            'revocation_endpoint' => $panel->serverUrl('oauth/revoke'),
+            ...($panel->programs->oauth->registersClients ?? false ? ['registration_endpoint' => $panel->serverUrl('oauth/register')] : []),
             'scopes_supported' => array_column(AiScope::cases(), 'value'),
             'response_types_supported' => ['code'],
             'response_modes_supported' => ['query'],

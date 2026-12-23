@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Api;
 
+use Halogen\Ai\ServerAddress;
 use Halogen\PanelDefinition;
 use Halogen\Schema\AiScope;
 use Illuminate\Http\JsonResponse;
@@ -22,8 +23,8 @@ final readonly class MetadataController
     public function __invoke(Request $request): JsonResponse
     {
         return new JsonResponse([
-            'resource' => url(ApiRoutes::root($request)),
-            'authorization_servers' => $this->panel->programs->oauth === null ? [] : [$this->panel->url()],
+            'resource' => ServerAddress::url(ApiRoutes::root($request)),
+            'authorization_servers' => $this->panel->programs->oauth === null ? [] : [$this->panel->serverUrl()],
             'scopes_supported' => array_column(AiScope::cases(), 'value'),
             'bearer_methods_supported' => ['header'],
             'resource_name' => $this->panel->brand().($request->route('server') === 'mcp' ? '' : ' API'),

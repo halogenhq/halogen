@@ -10,6 +10,7 @@ use Halogen\Api\MetadataController;
 use Halogen\Api\Middleware\AnswerProblems;
 use Halogen\Api\Middleware\AuthenticateProgram;
 use Halogen\Api\Middleware\LimitBody;
+use Halogen\Api\Middleware\RefuseOtherHosts;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\UseLocale;
 use Halogen\Mcp\Middleware\ChallengeScope;
@@ -40,12 +41,13 @@ final readonly class McpRoutes
         $paths = ['mcp' => $root, ...($panel->tenant === null ? [] : ['tenant-mcp' => ltrim("{$panel->path}/{tenant}/mcp", '/')])];
         foreach ($paths as $name => $path) {
             $this->router->get(Challenge::METADATA."/{$path}", MetadataController::class)
-                ->middleware([ServePanel::class.":{$panel->id}", ThrottleRequests::using(ApiLimits::OF_METADATA)])
+                ->middleware([ServePanel::class.":{$panel->id}", RefuseOtherHosts::class, ThrottleRequests::using(ApiLimits::OF_METADATA)])
                 ->setDefaults(['root' => $path, 'server' => 'mcp'])
                 ->name("halogen.{$panel->id}.{$name}-metadata");
             $this->router->middleware([
                 ServePanel::class.":{$panel->id}",
                 AnswerProblems::class,
+                RefuseOtherHosts::class,
                 ThrottleRequests::using(ApiLimits::OF_NETWORK),
                 RefuseForeignOrigins::class,
                 LimitBody::class,

@@ -107,14 +107,14 @@ final readonly class Assertions
         $latest = $now + self::LEEWAY;
         $problem = match (true) {
             $issuer !== $provider->issuer => 'the assertion\'s issuer isn\'t the trusted one',
-            $audience !== $this->panel->url() => 'the assertion\'s audience isn\'t this authorization server alone',
+            $audience !== $this->panel->serverUrl() => 'the assertion\'s audience isn\'t this authorization server alone',
             $provider->tenant !== null && $tenant !== $provider->tenant => 'the assertion\'s tenant isn\'t the trusted one',
             $for !== $client->client_id => 'the assertion is for another client',
             $expires + self::LEEWAY <= $now => 'the assertion expired',
             $expires > $latest + self::LONGEST => 'the assertion is valid for longer than an hour',
             $issued > $latest || $starts !== null && $starts > $latest => 'the assertion isn\'t valid yet',
             $id === '' || $subject === '' => 'the assertion has no jti or no subject',
-            $resource !== null && $resource !== $this->panel->url('mcp') => 'the assertion is for another resource',
+            $resource !== null && $resource !== $this->panel->serverUrl('mcp') => 'the assertion is for another resource',
             default => null,
         };
         if ($problem !== null) {

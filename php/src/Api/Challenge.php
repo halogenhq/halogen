@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Api;
 
+use Halogen\Ai\ServerAddress;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +43,6 @@ final class Challenge
         $tenant = $route instanceof Route ? $route->originalParameter('tenant') : null;
         abort_unless(is_string($root), Response::HTTP_NOT_FOUND);
 
-        return url(self::METADATA.'/'.str_replace('{tenant}', rawurlencode((string) $tenant), $root));
+        return ServerAddress::url(self::METADATA.'/'.str_replace('{tenant}', rawurlencode((string) $tenant), $root));
     }
 }

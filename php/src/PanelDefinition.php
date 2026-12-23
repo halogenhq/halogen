@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Accounts\AccountSettings;
 use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Ai\ProgramSettings;
+use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\Look;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
@@ -114,6 +115,12 @@ final readonly class PanelDefinition
     public function url(string $path = ''): string
     {
         return url(trim("{$this->path}/{$path}", '/'));
+    }
+
+    /** As the panel's clients know it, whichever host the request names. */
+    public function serverUrl(string $path = ''): string
+    {
+        return ServerAddress::url("{$this->path}/{$path}");
     }
 
     /** Where a guest logs in. A panel without a login page leaves it to the application's, which the panel's own URL leads to. */

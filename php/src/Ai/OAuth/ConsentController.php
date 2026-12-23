@@ -50,7 +50,7 @@ final readonly class ConsentController
             abort(400, $error->getMessage());
         }
         $redirectUri = $asked->get('redirect_uri');
-        abort_unless(in_array($redirectUri, $client->redirect_uris, true), 400, 'The `redirect_uri` isn\'t one that the client registered.');
+        abort_unless(RedirectUri::isAmong($redirectUri, $client->redirect_uris), 400, 'The `redirect_uri` isn\'t one that the client registered.');
         $user = $this->user();
         $doors = $this->doors->of($user);
         try {
@@ -131,7 +131,7 @@ final readonly class ConsentController
         }
 
         return [
-            'client' => new OauthClientInfo($client->host(), $client->name, $client->client_uri ?? Absent::Property, $client->logo_uri ?? Absent::Property),
+            'client' => new OauthClientInfo($client->is_registered ? Client::hostOf($pending->redirectUri) : $client->host(), $client->name, $client->client_uri ?? Absent::Property, $client->logo_uri ?? Absent::Property),
             'isStepUp' => $granted !== [],
             'redirectUri' => $pending->redirectUri,
             'request' => $id,
@@ -179,7 +179,7 @@ final readonly class ConsentController
     private function sendBack(Request $request, string $redirectUri, string $state, array $answer): Response
     {
         abort_unless(RedirectUri::isOne($redirectUri), 400);
-        $url = RedirectUri::answer($redirectUri, $state, $this->panel->url(), $answer);
+        $url = RedirectUri::answer($redirectUri, $state, $this->panel->serverUrl(), $answer);
         // A visit can't follow a redirect to another site.
         $response = $request->inertia() ? Inertia::location($url) : redirect()->away($url, 303);
         $response->headers->set('Cache-Control', 'no-store');

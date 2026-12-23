@@ -59,6 +59,7 @@ function jwk(string $name = 'first', array $changes = []): array
 function publishes(array ...$keys): void
 {
     $dns = Mockery::mock(Dns::class);
+    $dns->allows('isPinned')->andReturnTrue();
     $dns->allows('addresses')->andReturn(['93.184.215.14']);
     app()->instance(Dns::class, $dns);
     Http::preventStrayRequests();
@@ -206,9 +207,29 @@ it('keeps the tenants that the user limited the client to', function () {
 it('waits for a provider whose keys can\'t be fetched', function () {
     [$ada, $client] = [verified((new Desk)->ada), agent()];
     $dns = Mockery::mock(Dns::class);
+    $dns->allows('isPinned')->andReturnTrue();
     $dns->allows('addresses')->andReturn([]);
     app()->instance(Dns::class, $dns);
 
     present($client, assertion($client, $ada))->assertStatus(503)->assertJsonPath('error', 'temporarily_unavailable');
     present($client, '')->assertStatus(400)->assertJsonPath('error', 'invalid_request');
+});
+
+it('takes an assertion for the application\'s own address alone', function () {
+    publishes(jwk());
+    [$ada, $client] = [verified((new Desk)->ada), agent()];
+    $sent = http_build_query(['grant_type' => EnterpriseGrant::TYPE, 'client_id' => $client, 'assertion' => assertion($client, $ada, ['aud' => 'https://staging.example/wire'])]);
+    $server = ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'];
+
+    call('POST', 'https://staging.example/wire/oauth/token', server: $server, content: $sent)->assertStatus(421);
+    call('POST', 'http://localhost/wire/oauth/token', server: $server, content: $sent)->assertStatus(400)->assertJsonPath('error', 'invalid_grant');
+});
+
+it('ends the tokens of a provider that takes a scope back', function () {
+    publishes(jwk());
+    [$ada, $client] = [verified((new Desk)->ada), agent()];
+    present($client, assertion($client, $ada))->assertOk();
+    present($client, assertion($client, $ada, ['scope' => 'read']))->assertOk();
+
+    expect(Token::query()->whereNull('revoked_at')->sole()->grant()->abilities())->toBe(['read']);
 });

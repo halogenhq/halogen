@@ -47,7 +47,7 @@ final readonly class AccountAccess
     {
         $segment = $this->tenant->get()?->getRouteKey();
 
-        return $this->panel->programs->mcp === null ? Absent::Property : $this->panel->url((is_scalar($segment) ? rawurlencode((string) $segment).'/' : '').'mcp');
+        return $this->panel->programs->mcp === null ? Absent::Property : $this->panel->serverUrl((is_scalar($segment) ? rawurlencode((string) $segment).'/' : '').'mcp');
     }
 
     /** @param string $page The URL of the user's View page. */

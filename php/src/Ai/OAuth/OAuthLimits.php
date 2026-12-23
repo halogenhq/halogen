@@ -28,10 +28,10 @@ final class OAuthLimits
         return Limit::perMinute(10)->by((string) $request->ip());
     }
 
-    /** Counted once the client is known, so that made-up IDs neither spend a client's budget nor fill the cache. */
-    public static function hit(Client $client): void
+    /** Counted for a refresh token that stands, so that nobody else spends a user's budget with the client's public ID. */
+    public static function hit(Token $token): void
     {
-        $key = "halogen.oauth.client:{$client->id}";
+        $key = 'halogen.oauth.refresh:'.hash('sha256', serialize([$token->panel, $token->oauth_client_id, $token->user_type, $token->user_id]));
         if (! RateLimiter::attempt($key, self::PER_MINUTE, static fn (): bool => true)) {
             throw new ThrottleRequestsException('Too Many Attempts.', headers: ['Retry-After' => RateLimiter::availableIn($key), 'Cache-Control' => 'no-store']);
         }

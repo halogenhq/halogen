@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string $resource The URL where it works (RFC 8707).
  * @property string $token_hash
  * @property string|null $refresh_hash
+ * @property string|null $code_hash The code that it came from, over every refresh.
  * @property Carbon $expires_at
  * @property Carbon|null $refresh_expires_at
  * @property Carbon|null $revoked_at
@@ -38,7 +39,7 @@ final class Token extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['token_hash', 'refresh_hash'];
+    protected $hidden = ['token_hash', 'refresh_hash', 'code_hash'];
 
     protected $casts = ['abilities' => 'json', 'tenants' => 'json', 'expires_at' => 'datetime', 'refresh_expires_at' => 'datetime', 'revoked_at' => 'datetime'];
 

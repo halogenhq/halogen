@@ -6,7 +6,10 @@ use Halogen\Ai\AccessTokens;
 use Halogen\Ai\Grant;
 use Halogen\Ai\OAuth\Client;
 use Halogen\Ai\OAuth\Code;
+use Halogen\Ai\OAuth\Consent;
 use Halogen\Ai\OAuth\Dns;
+use Halogen\Ai\OAuth\FetchRefused;
+use Halogen\Ai\OAuth\PublicFetch;
 use Halogen\Ai\OAuth\Token;
 use Halogen\Events\AccessTokenCreated;
 use Halogen\Events\AccessTokenRevoked;
@@ -257,6 +260,7 @@ it('reads a client\'s metadata document from a public address alone', function (
     signIn($desk->ada);
     $url = 'https://app.example/client.json';
     $dns = Mockery::mock(Dns::class);
+    $dns->allows('isPinned')->andReturnTrue();
     $dns->allows('addresses')->andReturnValues([['93.184.215.14', '10.0.0.1'], ['93.184.215.14']]);
     app()->instance(Dns::class, $dns);
     Http::preventStrayRequests();
@@ -318,4 +322,122 @@ it('lets whom the policy names end another user\'s access', function () {
     delete("{$staff}/access-tokens/{$token->id}")->assertNotFound();
     delete("{$staff}/ai-clients/{$row->id}")->assertRedirect();
     WireTestCase::wire($connected['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+});
+
+it('answers at the application\'s own host, whichever the request names', function () {
+    $desk = new Desk;
+    $client = registered();
+    $token = tokensFor($desk->ada, $client)['access_token'];
+    $on = fn (string $method, string $path, array $server = []): TestResponse => call($method, "https://other.example{$path}", server: ['CONTENT_TYPE' => 'application/x-www-form-urlencoded', 'HTTP_ACCEPT' => 'application/json', ...$server]);
+
+    get('/.well-known/oauth-authorization-server/wire')->assertOk()->assertJsonPath('issuer', 'http://localhost/wire');
+    foreach (['/.well-known/oauth-authorization-server/wire', '/.well-known/oauth-protected-resource/wire/forge/api', '/.well-known/oauth-protected-resource/wire/mcp', authorizeUrl($client)] as $path) {
+        $on('GET', $path)->assertStatus(421);
+    }
+    foreach (['/wire/oauth/token', '/wire/oauth/revoke', '/wire/oauth/register', '/wire/forge/mcp', '/wire/oauth/authorize'] as $path) {
+        $on('POST', $path, ['HTTP_AUTHORIZATION' => "Bearer {$token}"])->assertStatus(421);
+    }
+    $on('GET', '/wire/forge/api/articles')->assertHeader('WWW-Authenticate', 'Bearer resource_metadata="http://localhost/.well-known/oauth-protected-resource/wire/forge/api", scope="read"');
+});
+
+it('ends the tokens of a consent that loses a scope', function () {
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    $chosen = answered(authorizeUrl($client, ['scope' => 'read write']), ['scopes' => ['read', 'write'], 'tenants' => [(string) $desk->forge->id]]);
+    /** @var array{access_token: string, refresh_token: string} $tokens */
+    $tokens = exchange($client, $chosen['code'])->assertOk()->json();
+    // The step-up asks for a scope more, and the user keeps the client to one, in each of their tenants.
+    answered(authorizeUrl($client, ['scope' => 'read delete']), ['scopes' => ['read']]);
+
+    WireTestCase::wire($tokens['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $tokens['refresh_token']])->assertJsonPath('error', 'invalid_grant');
+});
+
+it('gives no token beyond the consent as it is now', function () {
+    $desk = new Desk;
+    $client = registered();
+    $tokens = tokensFor($desk->ada, $client, 'read write');
+    Consent::query()->sole()->update(['abilities' => ['read']]);
+
+    askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $tokens['refresh_token']])->assertJsonPath('error', 'invalid_grant');
+    expect(Token::query()->whereNull('revoked_at')->count())->toBe(0);
+});
+
+it('shows where the user goes back to', function () {
+    $desk = new Desk;
+    $id = postJson('/wire/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => ['https://claude.ai/callback', 'https://second.example/callback']])->assertCreated()->json('client_id');
+    assert(is_string($id));
+    signIn($desk->ada);
+    $page = HalogenPage::from(get(authorizeUrl($id, ['redirect_uri' => 'https://second.example/callback']))->assertOk());
+
+    expect(data_get($page->props, 'client.host'))->toBe('second.example')
+        ->and(Client::query()->sole()->host())->toBe('claude.ai, second.example');
+});
+
+it('sends an app on the user\'s machine back to whichever port it listens on', function () {
+    $desk = new Desk;
+    $id = postJson('/wire/oauth/register', ['redirect_uris' => ['http://127.0.0.1/callback', 'https://app.example/callback']])->assertCreated()->json('client_id');
+    assert(is_string($id));
+    signIn($desk->ada);
+    get(authorizeUrl($id, ['redirect_uri' => 'http://127.0.0.1:51234/callback']))->assertOk();
+    foreach (['http://127.0.0.1:51234/other', 'http://127.0.0.1:51234@evil.example/callback', 'http://127.0.0.1.evil.example/callback', 'http://localhost:51234/callback', 'https://app.example:8443/callback'] as $uri) {
+        get(authorizeUrl($id, ['redirect_uri' => $uri]))->assertStatus(400);
+    }
+});
+
+it('reads a document at a plain host name alone', function (string $url) {
+    $desk = new Desk;
+    signIn($desk->ada);
+    $dns = Mockery::mock(Dns::class);
+    $dns->allows('isPinned')->andReturnTrue();
+    $dns->allows('addresses')->andReturn(['93.184.215.14']);
+    app()->instance(Dns::class, $dns);
+    Http::preventStrayRequests();
+    Http::fake();
+
+    get(authorizeUrl($url))->assertStatus(400);
+    expect(fn () => app(PublicFetch::class)->json($url, 100))->toThrow(FetchRefused::class);
+    Http::assertNothingSent();
+})->with(['https://a%2eb.example/client.json', 'https://bücher.example/client.json', 'https://app.example./client.json', 'https://0x7f.1/client.json', 'https://2130706433/client.json', 'https://a_b.example/client.json']);
+
+it('reads no document without curl', function () {
+    $dns = Mockery::mock(Dns::class);
+    $dns->allows('isPinned')->andReturnFalse();
+    $dns->allows('addresses')->andReturn(['93.184.215.14']);
+    app()->instance(Dns::class, $dns);
+    Http::fake();
+
+    expect(fn () => app(PublicFetch::class)->json('https://app.example/client.json', 100))->toThrow(RuntimeException::class, 'ext-curl');
+    Http::assertNothingSent();
+});
+
+it('counts the refreshes of a user\'s own tokens alone', function () {
+    $desk = new Desk;
+    $client = registered();
+    $tokens = tokensFor($desk->ada, $client);
+    $refresh = fn (string $token, string $address): TestResponse => call('POST', '/wire/oauth/token', server: ['CONTENT_TYPE' => 'application/x-www-form-urlencoded', 'REMOTE_ADDR' => $address],
+        content: http_build_query(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $token]));
+    for ($at = 0; $at < 60; $at++) {
+        $refresh('unknown', '198.51.100.7')->assertStatus(400);
+    }
+    $refresh('unknown', '198.51.100.7')->assertStatus(429);
+
+    $refresh($tokens['refresh_token'], '198.51.100.8')->assertOk();
+});
+
+it('ends what a code gave once it comes again', function () {
+    $desk = new Desk;
+    $client = registered();
+    signIn($desk->ada);
+    $code = answered(authorizeUrl($client), [])['code'];
+    /** @var array{access_token: string, refresh_token: string} $first */
+    $first = exchange($client, $code)->assertOk()->json();
+    $other = tokensFor($desk->ada, registered())['access_token'];
+    /** @var array{access_token: string} $second */
+    $second = askToken(['grant_type' => 'refresh_token', 'client_id' => $client, 'refresh_token' => $first['refresh_token']])->assertOk()->json();
+    exchange($client, $code)->assertJsonPath('error', 'invalid_grant');
+
+    WireTestCase::wire($second['access_token'], 'GET', '/wire/forge/api/articles')->assertUnauthorized();
+    WireTestCase::wire($other, 'GET', '/wire/forge/api/articles')->assertOk();
 });

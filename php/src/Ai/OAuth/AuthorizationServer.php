@@ -86,9 +86,11 @@ final readonly class AuthorizationServer
     /** Keeps the user's answer over what they allowed before. */
     public function allow(UserKey $user, Client $client, Server $server, Grant $answer): void
     {
-        $earlier = $this->consent($user, $client, $server);
+        $stored = $this->consents($user)->whereBelongsTo($client)->where('server', $server)->first();
+        $earlier = $stored?->issuer === null ? $stored?->grant() : null;
         if ($earlier === null) {
             $this->keep($user, $client, $server, $answer, null);
+            $this->endPast($user, $client, $stored?->grant(), $answer);
             event(new AiClientAuthorized($this->panel->id, $user->id, $client->client_id, $answer->abilities(), $answer->tenants, null));
 
             return;
@@ -98,12 +100,17 @@ final readonly class AuthorizationServer
         // An answer for further tenants drops the earlier scopes, which its page didn't show, rather than take them there.
         $consent = $widens ? $answer : $answer->with($earlier);
         $this->keep($user, $client, $server, $consent, null);
-        if (! $earlier->reachesNoFurther($consent)) {
-            // The client's tokens reach the tenants that the user just took from it.
-            $this->tokens($user, $client)->update(['revoked_at' => Date::now()]);
-        }
+        $this->endPast($user, $client, $earlier, $consent);
         if (! $added->isEmpty()) {
             event(new AiScopeElevated($this->panel->id, $user->id, $client->client_id, $added->abilities(), $added->tenants));
+        }
+    }
+
+    /** Ends the client's tokens where they may do what the user just took from it, a scope or a tenant. */
+    private function endPast(UserKey $user, Client $client, ?Grant $earlier, Grant $consent): void
+    {
+        if ($earlier !== null && ! $earlier->isWithin($consent)) {
+            $this->tokens($user, $client)->update(['revoked_at' => Date::now()]);
         }
     }
 
@@ -139,7 +146,7 @@ final readonly class AuthorizationServer
     }
 
     /**
-     * The code is spent before its checks, so a failed exchange uses it up.
+     * The code is spent before its checks, so a failed exchange uses it up. One that comes again ends the tokens that it gave.
      *
      * @return array<string, int|string> The endpoint's answer.
      *
@@ -147,22 +154,24 @@ final readonly class AuthorizationServer
      */
     public function exchange(Client $client, #[SensitiveParameter] string $secret, string $redirectUri, #[SensitiveParameter] string $verifier, string $resource): array
     {
-        $code = Code::query()->where('code_hash', Secret::hash($secret))->where('panel', $this->panel->id)->first();
-        // Of two requests with one code, the one whose delete finds the row has it.
-        if ($code === null || Code::query()->whereKey($code->id)->delete() === 0) {
+        $hash = Secret::hash($secret);
+        $code = Code::query()->where('code_hash', $hash)->where('panel', $this->panel->id)->first();
+        // In one transaction, so that the loser of two requests, whose delete finds no row, finds the winner's token.
+        $minted = $code === null ? null : DB::transaction(fn (): array|OAuthError|null => Code::query()->whereKey($code->id)->delete() === 0 ? null : match (true) {
+            $code->oauth_client_id !== $client->id => OAuthError::grant('the code was issued to another client'),
+            ! $code->expires_at->isFuture() => OAuthError::grant('the code expired'),
+            $code->redirect_uri !== $redirectUri => OAuthError::grant('the redirect URI isn\'t the authorization request\'s'),
+            ! AuthorizationRequest::verifies($code->code_challenge, $verifier) => OAuthError::grant('the code verifier doesn\'t match the code challenge'),
+            $code->resource !== $resource => OAuthError::target('the resource isn\'t the authorization request\'s'),
+            default => $this->mint($code->user(), $client, $code->grant(), $resource, code: $hash),
+        });
+        if ($minted === null) {
+            Token::query()->where('panel', $this->panel->id)->where('code_hash', $hash)->whereNull('revoked_at')->update(['revoked_at' => Date::now()]);
+
             throw OAuthError::grant('the code is invalid or was used');
         }
-        match (true) {
-            $code->oauth_client_id !== $client->id => throw OAuthError::grant('the code was issued to another client'),
-            ! $code->expires_at->isFuture() => throw OAuthError::grant('the code expired'),
-            $code->redirect_uri !== $redirectUri => throw OAuthError::grant('the redirect URI isn\'t the authorization request\'s'),
-            ! AuthorizationRequest::verifies($code->code_challenge, $verifier) => throw OAuthError::grant('the code verifier doesn\'t match the code challenge'),
-            $code->resource !== $resource => throw OAuthError::target('the resource isn\'t the authorization request\'s'),
-            default => null,
-        };
-        [$token, $answer] = $this->mint($code->user(), $client, $code->grant(), $resource);
 
-        return $this->held($token, $client, $answer);
+        return $minted instanceof OAuthError ? throw $minted : $this->held($minted[0], $client, $minted[1]);
     }
 
     /**
@@ -190,10 +199,11 @@ final readonly class AuthorizationServer
         if ($narrower !== null && ! $narrower->isWithin($grant)) {
             throw OAuthError::make('invalid_scope', 'a refresh can\'t widen the grant');
         }
+        OAuthLimits::hit($token);
         // In one transaction, so that the loser of two refreshes, which revokes the client's tokens, finds the winner's.
         $minted = DB::transaction(fn (): ?array => Token::query()->whereKey($token->id)->whereNull('revoked_at')->update(['revoked_at' => Date::now()]) === 0
             ? null
-            : $this->mint($token->user(), $client, $narrower ?? $grant, $token->resource));
+            : $this->mint($token->user(), $client, $narrower ?? $grant, $token->resource, code: $token->code_hash));
 
         return $minted === null ? throw $this->replayed($token, $client) : $this->held($minted[0], $client, $minted[1]);
     }
@@ -248,7 +258,9 @@ final readonly class AuthorizationServer
     {
         $own = $this->consent($user, $client, Server::Mcp);
         if ($own === null) {
+            $earlier = $this->consents($user)->whereBelongsTo($client)->where('server', Server::Mcp)->first()?->grant();
             $this->keep($user, $client, Server::Mcp, $grant, $issuer);
+            $this->endPast($user, $client, $earlier, $grant);
         }
         // The tenants that the user limited the client to hold, whoever grants it access.
         [$token, $answer] = $this->mint($user, $client, $own === null ? $grant : $grant->inTenants($own->tenants), $resource, isRefreshed: false);
@@ -257,7 +269,7 @@ final readonly class AuthorizationServer
     }
 
     /** @return array{Token, array<string, int|string>} */
-    private function mint(UserKey $user, Client $client, Grant $grant, string $resource, bool $isRefreshed = true): array
+    private function mint(UserKey $user, Client $client, Grant $grant, string $resource, bool $isRefreshed = true, ?string $code = null): array
     {
         [$access, $refresh] = [Secret::make(), Secret::make()];
         $token = Token::query()->create([
@@ -268,6 +280,7 @@ final readonly class AuthorizationServer
             ...Token::columns($grant),
             'token_hash' => Secret::hash($access),
             'refresh_hash' => $isRefreshed ? Secret::hash($refresh) : null,
+            'code_hash' => $code,
             'expires_at' => Date::now()->addMinutes(self::ACCESS_MINUTES),
             'refresh_expires_at' => $isRefreshed ? Date::now()->addDays(self::REFRESH_DAYS) : null,
         ]);
@@ -291,7 +304,9 @@ final readonly class AuthorizationServer
     {
         $server = $this->doors->serverOf($token->resource);
         $consent = $server === null ? null : $this->consents($token->user())->whereBelongsTo($client)->where('server', $server)->first();
-        if ($consent !== null && $token->grant()->reachesNoFurther($consent->grant())) {
+        // An identity provider's word on the scopes stands beside the user's own consent, which keeps the tenants.
+        $isWithin = $consent !== null && ($token->refresh_hash === null ? $token->grant()->reachesNoFurther($consent->grant()) : $token->grant()->isWithin($consent->grant()));
+        if ($isWithin) {
             return $answer;
         }
         Token::query()->whereKey($token->id)->update(['revoked_at' => Date::now()]);

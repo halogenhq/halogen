@@ -7,6 +7,12 @@ namespace Halogen\Ai\OAuth;
 /** @internal */
 class Dns
 {
+    /** Whether a connection goes to the address that was checked, which only curl is told. */
+    public function isPinned(): bool
+    {
+        return extension_loaded('curl');
+    }
+
     /** @return list<string> Every address of the host, IPv4 and IPv6. */
     public function addresses(string $host): array
     {

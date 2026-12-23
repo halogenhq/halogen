@@ -9,6 +9,7 @@ use Halogen\Accounts\MultiFactorAuthenticationProvider;
 use Halogen\Ai\OAuth\ConsentController;
 use Halogen\Ai\OAuth\OAuthRoutes;
 use Halogen\Api\ApiRoutes;
+use Halogen\Api\Middleware\RefuseOtherHosts;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
@@ -290,8 +291,10 @@ final readonly class PanelRoutes
     private function inside(Router $router, PanelDefinition $panel): void
     {
         if ($panel->programs->oauth !== null) {
-            $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
-            $router->post('oauth/authorize', [ConsentController::class, 'store'])->name('oauth.authorize.store');
+            $router->middleware(RefuseOtherHosts::class)->group(function (Router $router): void {
+                $router->get('oauth/authorize', [ConsentController::class, 'show'])->name('oauth.authorize');
+                $router->post('oauth/authorize', [ConsentController::class, 'store'])->name('oauth.authorize.store');
+            });
         }
         if ($panel->tenant === null) {
             $this->pages($router, $panel);

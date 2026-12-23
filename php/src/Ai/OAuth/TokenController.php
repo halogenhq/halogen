@@ -22,7 +22,6 @@ final class TokenController
         // does the server read one.
         $isAsserted = $sent->get('grant_type') === EnterpriseGrant::TYPE && ($panel->programs->oauth->identityProvider ?? null) !== null;
         $client = $isAsserted ? $server->client($sent->get('client_id')) : $server->knownClient($sent->get('client_id'));
-        OAuthLimits::hit($client);
         $resource = rtrim($sent->get('resource'), '/');
         $tokens = match ($sent->get('grant_type')) {
             'authorization_code' => match (true) {

@@ -33,10 +33,10 @@ final class Client extends Model
 
     protected $casts = ['redirect_uris' => 'json', 'is_registered' => 'boolean'];
 
-    /** The host that the consent page shows beside the name that the client gives itself. */
+    /** Whose the client is, beside the name that it gives itself: the host of its document, or each that it registered. */
     public function host(): string
     {
-        return self::hostOf($this->is_registered ? $this->redirect_uris[0] ?? '' : $this->client_id);
+        return implode(', ', array_unique(array_map(self::hostOf(...), $this->is_registered ? $this->redirect_uris : [$this->client_id])));
     }
 
     public static function hostOf(string $url): string

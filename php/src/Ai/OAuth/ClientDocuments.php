@@ -23,13 +23,13 @@ final readonly class ClientDocuments
 
     public function __construct(private PublicFetch $fetch) {}
 
-    /** HTTPS with a host, no user info, a path other than / without dot segments, and no fragment. */
+    /** HTTPS with a host name, no user info, a path other than / without dot segments, and no fragment. */
     public static function isUrl(string $clientId): bool
     {
         $parts = parse_url($clientId);
         $path = $parts['path'] ?? '';
 
-        return ($parts['scheme'] ?? '') === 'https' && ($parts['host'] ?? '') !== '' && ! isset($parts['user'], $parts['pass']) && ! isset($parts['user'])
+        return ($parts['scheme'] ?? '') === 'https' && PublicFetch::isName($parts['host'] ?? '') && ! isset($parts['user'], $parts['pass']) && ! isset($parts['user'])
             && ! str_contains($clientId, '#') && preg_match('/[\s\\\\\x00-\x1f\x7f]/', $clientId) === 0
             && strlen($path) > 1 && array_intersect(['.', '..'], explode('/', $path)) === [];
     }

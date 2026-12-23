@@ -54,6 +54,7 @@ return new class extends Migration
             $this->grant($table);
             $table->string('token_hash', 64)->unique();
             $table->string('refresh_hash', 64)->nullable()->unique();
+            $table->string('code_hash', 64)->nullable()->index();
             $table->timestamp('expires_at')->index();
             $table->timestamp('refresh_expires_at')->nullable();
             $table->timestamp('revoked_at')->nullable()->index();
