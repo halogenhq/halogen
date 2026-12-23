@@ -96,11 +96,13 @@ Only an action on one record can download:rust[, and it can't be [queued](queued
 
 ## Running an action from a toast
 
-A toast may offer the next step. For example, once a payment arrives, your team may want to ship the order. :rust[Use `run` on the toast's button with the resource, the action and the order's number:]:go[Get the action's address from the resource's `RunURL` and pass it to the button's `RunURL`:]
+A toast may offer the next step. For example, once a payment arrives, your team may want to ship the order. :rust[Use `run` on the toast's button with the resource, the action and the order's number:]:go[Get the action's address from the resource's `RunURL` and pass it to the button's `RunURL`:]:php[Get the action's address from the resource's `runUrl` and pass it to the button's `runUrl`:]
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/2]{meta='title="src/payments.rs"'}
 
 ::include[../../go/examples/shop/docs/actions/results/payments/payments.go#actions/results/2]{meta='title="payments/payments.go"'}
+
+::include[../../php/examples/shop/docs/app/Notifications/Messages.php#actions/results/2]
 
 This works for actions without fields. Halogen checks access and the rate limit when someone presses the button, not when you send the toast. Use :rust[`close`]:go[`Close`]:php[`close`] to close the toast at the same time.
 
@@ -238,7 +240,7 @@ List :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] a
 | Next page | `redirect`, `redirect_external` | `Redirect`, `RedirectExternal` | `redirect`, `redirectExternal` | Open a page in the panel or outside it. |
 | Another tab | `open_in_new_tab` | `OpenInNewTab` | `openInNewTab` | Open that page in a tab of its own. |
 | File | `downloads`, `download` | `Downloads`, `action.Download` | `downloads`, `download` | Send a file. |
-| Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | | Run an action from a toast. |
+| Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | `runUrl`, `close` | Run an action from a toast. |
 | Data | `data` | `Data` | | Add values for scripts and assistants. |
 | Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | | Report a change Halogen can't see. |
 | Instant change | `optimistic`, `optimistic_with` | `Optimistic`, `OptimisticFunc` | `optimistic`, `optimisticUsing` | Change the row before the server answers. |

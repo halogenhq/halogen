@@ -130,7 +130,7 @@ Register the resource by adding `->resources([ProductResource::class])` to the p
 The policy denies everything, so nobody sees the products yet. Return `true` from its `viewAny`, `view`, `create`, `update` and `delete` methods.
 :::
 
-Start your application with :rust[`laravel dev`]:go[`laravel dev`]:php[`composer run dev`], open `/admin` and choose **Products**. The list is empty, and the form already works.
+Start your application with :rust[`laravel dev`]:go[`laravel dev`]:php[`php artisan serve`], open `/admin` and choose **Products**. The list is empty, and the form already works.
 
 ## Changing the form
 
@@ -187,7 +187,20 @@ The generated test opens the list and the form, and creates, edits and deletes a
 :::
 
 :::php
-A test keeps the panel working while you change it. Create one with [Pest](https://pestphp.com):
+A test keeps the panel working while you change it. This one uses [Pest](https://pestphp.com). If your application doesn't have it, add it with its Laravel plugin:
+
+```sh
+composer require pestphp/pest pestphp/pest-plugin-laravel --dev --with-all-dependencies
+vendor/bin/pest --init
+```
+
+Halogen's test helpers check each page that they open against a JSON schema, and need a package for it:
+
+```sh
+composer require opis/json-schema --dev
+```
+
+Then create the test:
 
 ```sh
 php artisan make:test ProductResourceTest --pest

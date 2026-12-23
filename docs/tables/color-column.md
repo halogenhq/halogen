@@ -22,7 +22,7 @@ A color column shows a swatch beside a CSS color such as `#2563eb`. You may pass
 
 ::include[../../php/examples/shop/docs/tables/color-column.php#tables/color-column/swatches]{meta='title="app/Admin/ProductResource.php"'}
 
-The text helps your team tell similar shades apart. If the field holds a single color, you may also let your team [search](searching.md) for its code :rust[using `searchable`]:go[using `Searchable`]:php[by passing the field to the table's `searchable` method]. You may change the heading using the :rust[`label`]:go[`Label`]:php[`label`] method, as you can on [other columns](columns.md).
+The text helps your team tell similar shades apart. If the field holds a single color, you may also let your team [search](searching.md) for its code :rust[using `searchable`]:go[using `Searchable`]:php[using `searchable`]. You may change the heading using the :rust[`label`]:go[`Label`]:php[`label`] method, as you can on [other columns](columns.md).
 
 ## Copying several colors
 

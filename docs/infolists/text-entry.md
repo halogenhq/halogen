@@ -264,7 +264,7 @@ By default, a timestamp uses the [panel's time zone](../panels/languages.md#time
 
 ::include[../../php/examples/shop/docs/infolists/text-entry.php#infolists/text-entry/22]{meta='title="app/Admin/OrderResource.php"'}
 
-A calendar date or a time of day has no time zone to convert. :rust[Halogen rejects a time zone on either kind of field.]:go[Halogen rejects a time zone on either kind of field.]:php[Leave out `timezone` for either one.]
+A calendar date or a time of day has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
 ## Showing phone numbers
 

@@ -25,6 +25,14 @@ final class ColorColumn extends Column
         return new self($column);
     }
 
+    /** The list's search looks in the column's text. */
+    public function searchable(): self
+    {
+        $this->isSearchable = true;
+
+        return $this;
+    }
+
     /** Adds a button that copies the color. */
     public function copyable(): self
     {
@@ -44,6 +52,15 @@ final class ColorColumn extends Column
     public function accepts(): array
     {
         return [ValueKind::Text, ValueKind::Json];
+    }
+
+    public function problems(): array
+    {
+        return [
+            ...parent::problems(),
+            ...($this->isSearchable && $this->column instanceof ModelColumn && $this->column->cast() !== null && ValueKind::ofCast($this->column->cast()) === ValueKind::Json
+                ? ["can't be searchable(), since it holds a list, which the search finds no text in."] : []),
+        ];
     }
 
     public function toSchema(CardRole|Absent $card): Schema

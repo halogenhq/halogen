@@ -153,7 +153,8 @@ final class TextColumn extends Column
             return [ValueKind::Number];
         }
 
-        return ($this->isList || $this->isBulleted || $this->listLimit !== null) && $this->column instanceof ModelColumn ? [ValueKind::Json] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date];
+        return ($this->isList || $this->isBulleted || $this->listLimit !== null) && $this->column instanceof ModelColumn ? [ValueKind::Json]
+            : ($this->showsMoment() ? [ValueKind::Date] : [ValueKind::Text, ValueKind::Number, ValueKind::Boolean, ValueKind::Date]);
     }
 
     public function problems(): array

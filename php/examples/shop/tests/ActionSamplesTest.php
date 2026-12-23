@@ -24,6 +24,7 @@ use Docs\BulkActions;
 use Docs\Modals;
 use Docs\Policies;
 use Docs\Results;
+use Docs\Users;
 use Halogen\Action\BoundActions;
 use Halogen\Action\Fail;
 use Halogen\Action\HasDefinition;
@@ -134,6 +135,8 @@ it('shows the button and the modal that its preview shows', function (string $ac
     [Modals\Restock::class, 'actions/modals/1'],
     [Modals\CancelOrder::class, 'actions/modals/confirmation-1'],
     [Modals\Heading\CancelOrder::class, 'actions/modals/confirmation-3'],
+    [Modals\RefundOrder::class, 'actions/modals/confirmation-4'],
+    [Users\Profile\CancelOrder::class, 'users-and-access/profile/password-confirmation-1'],
     [Modals\Fixed\ChangeCustomer::class, 'actions/modals/3'],
     [Modals\AddPhotos::class, 'actions/modals/4'],
     [Modals\TakePhoneOrder::class, 'actions/modals/5'],

@@ -6,6 +6,7 @@ namespace Halogen\Support;
 
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
 use Halogen\I18n\Timezone;
@@ -359,7 +360,26 @@ trait FormatsText
         return array_keys(array_filter([
             'has a limitList() of no values.' => $this->listLimit !== null && $this->listLimit < 1,
             'has expandableLimitedList() without a limitList().' => $this->isExpandable && $this->listLimit === null,
+            'shows a date alone, which no time zone shifts: drop `timezone()`.' => $this->timezone !== null && $this->showsDay(),
         ]));
+    }
+
+    // A text may hold the time of day that a TimePicker writes.
+    private function showsMoment(): bool
+    {
+        return $this->timezone !== null || $this->dateStyle !== null || $this->dateTooltip !== null
+            || in_array($this->format, [DateFormat::Date, DateFormat::DateTime, DateFormat::Since], true);
+    }
+
+    private function showsDay(): bool
+    {
+        $of = $this->column;
+
+        return match (true) {
+            $of instanceof ModelColumn => ModelCast::isDay($of->cast()),
+            $of instanceof RelatedColumn && $of->relationType() !== null => ModelCast::isDay(ModelCast::of($of->holder(), $of->name())),
+            default => false,
+        };
     }
 
     /** @param ModelColumn<*, mixed>|RelatedColumn<*, mixed>|Relation<*>|Aggregate|Computed $of */

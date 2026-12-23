@@ -216,6 +216,7 @@ final class TextEntry extends Entry
             $this->column instanceof Aggregate => [ValueKind::Number],
             ($this->isList || $this->isBulleted) && $this->column instanceof ModelColumn => [ValueKind::Json],
             $this->separator !== null => [ValueKind::Text],
+            $this->showsMoment() => [ValueKind::Date],
             default => ValueKind::cases(),
         };
     }

@@ -155,6 +155,14 @@ it('moves the menus', function (Panel $panel, string $prop, mixed $value) {
     [fn (): Panel => Snippets::userMenu(), 'userMenu.position', 'sidebar'],
 ]);
 
+it('names the user with their role, beside their picture', function () {
+    ServesPanel::serve(Snippets::identity());
+    ServesPanel::signIn(Role::Staff);
+    $staff = member(Role::Staff);
+
+    expect(get('/admin')->assertOk()->inertiaProps('auth.user'))->toMatchArray(['name' => "{$staff->name} (Staff)", 'avatarUrl' => "/avatars/{$staff->id}.png"]);
+});
+
 it('folds a group from the start', function () {
     ServesPanel::serve(Snippets::collapsed()->resources([Items\ProductResource::class, Items\CategoryResource::class]));
     ServesPanel::signIn(Role::Staff);

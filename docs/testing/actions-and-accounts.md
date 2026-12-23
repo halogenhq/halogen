@@ -229,7 +229,9 @@ This test checks a notification that waits [behind the bell](../panels/notificat
 
 ::include[../../go/examples/shop/docs/panels/notifications/database/tests/stock_test.go#panels/notifications/database-13]{meta='title="tests/stock_test.go"'}
 
-To check that a user received nothing, use :rust[`assert_database_notification_not_sent`]:go[`AssertDatabaseNotificationNotSent`].
+::include[../../php/examples/shop/tests/Samples/SoldOutTest.php#panels/notifications/database-13]{meta='title="tests/Feature/SoldOutTest.php"'}
+
+To check that a user received nothing, use :rust[`assert_database_notification_not_sent`]:go[`AssertDatabaseNotificationNotSent`]:php[`assertDatabaseNotificationNotSent`].
 
 ### Checking a live message
 
@@ -324,7 +326,9 @@ Some pages [ask for the password again](../users/profile.md). Until they have it
 
 ::include[../../go/examples/shop/docs/users-and-access/profile/password-confirmation/admin/password_test.go#users-and-access/profile/password-confirmation-3]{meta='title="tests/password_test.go"'}
 
-To start after this step, use :rust[`with_password_confirmed`]:go[`WithPasswordConfirmed`].
+::include[../../php/examples/shop/tests/Samples/ConfirmPasswordTest.php#users-and-access/profile/password-confirmation-3]{meta='title="tests/Feature/ConfirmPasswordTest.php"'}
+
+:rust[To start after this step, use `with_password_confirmed`.]:go[To start after this step, use `WithPasswordConfirmed`.]:php[To test what comes after this step, send the password first, as here. The rest of the test then counts as confirmed.]
 
 ### Changing an email address
 
@@ -340,7 +344,7 @@ To confirm the address of somebody who just registered, use `VerificationLink`.
 
 ### Deleting an account and revoking tokens
 
-A profile may let users [delete their account](../users/profile.md) or manage their [access tokens](../ai-and-api/access-tokens.md). :rust[Read these sections of the page with `account_deletion` and `ai_access`. Each is `None` when the page doesn't show it.]:go[Read the tokens and apps on the page with `ReadAIAccess`. The section that deletes the account is in `accountDeletion`, which you may read with `AssertProp`.]
+A profile may let users [delete their account](../users/profile.md#delete-the-account):rust[ or manage their [access tokens](../ai-and-api/access-tokens.md)]:go[ or manage their [access tokens](../ai-and-api/access-tokens.md)]. :rust[Read these sections of the page with `account_deletion` and `ai_access`. Each is `None` when the page doesn't show it.]:go[Read the tokens and apps on the page with `ReadAIAccess`. The section that deletes the account is in `accountDeletion`, which you may read with `AssertProp`.]:php[The section is in the `accountDeletion` property of the page, which you may read with `inertiaProps`. It has a `denial` when the user may not. To delete the account, confirm the password, then send a `DELETE` request to the profile's address.]
 
 ### Acting as another user
 

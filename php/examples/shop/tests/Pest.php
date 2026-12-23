@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\Role;
 use App\Models\User;
+use Tests\ServesPanel;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->in('.');
@@ -24,4 +25,10 @@ function decoded(mixed $value): array
 function member(Role $role): User
 {
     return User::query()->where('role', $role)->oldest('id')->firstOrFail();
+}
+
+/** @param class-string<Halogen\Resource<*>> $resource */
+function servesTransfers(string $resource): void
+{
+    ServesPanel::serve(ServesPanel::panel()->databaseNotifications()->resources([$resource]));
 }

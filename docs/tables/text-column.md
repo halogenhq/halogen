@@ -339,7 +339,7 @@ By default, timestamps use the panel's [time zone](../panels/languages.md#time-z
 
 ::include[../../php/examples/shop/docs/tables/text-column.php#tables/text-column/text-formatting-12]{meta='title="app/Admin/OrderResource.php"'}
 
-A calendar date or a clock time alone has no time zone to convert.:rust[ Halogen rejects a time zone on either kind of field.]:go[ Halogen rejects a time zone on either kind of field.]
+A calendar date or a clock time alone has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
 ## Showing phone numbers
 

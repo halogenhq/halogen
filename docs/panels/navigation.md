@@ -288,7 +288,7 @@ If you don't want breadcrumbs, you may remove them from every page using :rust[`
 
 ## The user menu [#user-menu]
 
-The user menu opens from the user's picture. :rust[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.]:go[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.]:php[It holds the choice between light and dark and the logout button.]
+The user menu opens from the user's picture. :rust[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.]:go[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, the languages and the logout button.]:php[It holds a link to the [profile page](../users/profile.md) if there is one, the choice between light and dark, and the logout button.]
 
 You may add links and actions to it using :rust[`user_menu_items`]:go[`UserMenuItems`]:php[`userMenuItems`]. The items of each call form a group of their own:
 
@@ -324,11 +324,13 @@ The [languages page](languages.md) explains how to translate the panel and save 
 
 ### Changing the name and picture
 
-By default, Halogen reads the user's `name`, or the field they log in with if there is no name. For the picture it reads `avatar_url`, and shows the user's initials if it is empty. You may change both using :rust[`user_name_with`]:go[`UserNameFunc`] and :rust[`user_avatar_with`]:go[`UserAvatarFunc`]:
+:rust[By default, Halogen reads the user's `name`, or the field they log in with if there is no name. For the picture it reads `avatar_url`, and shows the user's initials if it is empty.]:go[By default, Halogen reads the user's `name`, or the field they log in with if there is no name. For the picture it reads `avatar_url`, and shows the user's initials if it is empty.]:php[By default, Halogen reads the user's `name`, or their `email` if there is no name, and shows their initials in place of a picture.] You may change both using :rust[`user_name_with`]:go[`UserNameFunc`]:php[`userNameUsing`] and :rust[`user_avatar_with`]:go[`UserAvatarFunc`]:php[`userAvatarUsing`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/navigation.rs#panels/navigation/user-menu-3]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/panels/navigation/user-menu/admin/identity.go#panels/navigation/user-menu-3]{meta='title="admin/identity.go"'}
+
+::include[../../php/examples/shop/docs/app/Navigation/Snippets.php#panels/navigation/user-menu-3]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 ### Moving or removing the menu
 
@@ -369,7 +371,7 @@ These methods belong to the panel:
 | Cluster menu | `sub_navigation_position` | `SubNavigationPosition` | `subNavigationPosition` | Place it at the start, at the end or as tabs. |
 | Breadcrumbs | `without_breadcrumbs` | `WithoutBreadcrumbs` | `withoutBreadcrumbs` | Remove them from every page. |
 | User menu | `user_menu_items`, `user_menu_position`, `without_user_menu` | `UserMenuItems`, `UserMenuPosition`, `WithoutUserMenu` | `userMenuItems`, `userMenuPosition` | Add items, move the menu or remove it. |
-| Identity | `user_name_with`, `user_avatar_with` | `UserNameFunc`, `UserAvatarFunc` | | Choose the user's name and picture. |
+| Identity | `user_name_with`, `user_avatar_with` | `UserNameFunc`, `UserAvatarFunc` | `userNameUsing`, `userAvatarUsing` | Choose the user's name and picture. |
 
 These belong to groups, items and menu links:
 

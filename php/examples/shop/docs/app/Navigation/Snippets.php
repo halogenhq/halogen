@@ -6,6 +6,7 @@ namespace Docs\Navigation;
 
 use App\Admin\CustomerResource;
 use App\Admin\OrderResource;
+use App\Models\User;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Panel;
 use Halogen\React\React;
@@ -74,5 +75,16 @@ final class Snippets
             ->accessFor('view-panel')
             ->userMenuPosition(UserMenuPosition::Sidebar);
         // #endregion panels/navigation/user-menu-position
+    }
+
+    public static function identity(): Panel
+    {
+        // #region panels/navigation/user-menu-3
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->userNameUsing(fn (User $user): string => "{$user->name} ({$user->role->name})")
+            ->userAvatarUsing(fn (User $user): string => "/avatars/{$user->id}.png");
+        // #endregion panels/navigation/user-menu-3
     }
 }
