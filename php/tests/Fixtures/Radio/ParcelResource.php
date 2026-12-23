@@ -14,9 +14,11 @@ use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 use Halogen\Resource;
 use Halogen\Schema\NavigationBadge;
+use Halogen\Table\Board;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderStatus;
 use Halogen\Tests\Fixtures\Depot\Pack;
@@ -56,7 +58,7 @@ final class ParcelResource extends Resource implements HasNavigationBadge
 
     public function table(Columns $order): Table
     {
-        return Table::make([TextColumn::make($order->reference)->sortable(), TextColumn::make($order->email)])
+        return Table::make([TextColumn::make($order->reference)->sortable(), TextInputColumn::make($order->email)])->defaultSort($order->total)->withoutPagination()->reorderable($order->total)->recordUrlUsing(fn (Order $order): string => "/parcels/{$order->reference}")->board(Board::make($order->email)->columns(['desk@example.com' => 'Desk']))
             ->tabs([Tab::make('open')->filter($order->status, OrderStatus::Open)->badgeCount(), Tab::make('all')])
             ->toolbarActions([Pack::class])
             ->poll(30)

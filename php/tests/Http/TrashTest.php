@@ -7,11 +7,15 @@ use Halogen\Action\RestoreAction;
 use Halogen\Eloquent\Columns;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
+use Halogen\Table\Board;
 use Halogen\Table\Table;
+use Halogen\Table\TextInputColumn;
 use Halogen\Table\TrashedFilter;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
+use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\Lesson;
+use Halogen\Tests\Fixtures\Academy\Open;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Newsroom\TagResource;
@@ -82,6 +86,12 @@ function coursesOf(string $query = ''): array
 {
     /** @var list<string> */
     return data_get(courses($query), 'records.data.*.title');
+}
+
+/** @param Closure(Columns<Course>): Table $table */
+function tableOfCourses(Closure $table): void
+{
+    CourseResource::$table = $table;
 }
 
 /** The URL of the only action in the only toast. */
@@ -315,4 +325,40 @@ it('refuses the trash of a model that has none', function () {
     };
 
     expect(substr_count(faults([$tags]), 'keeps no deleted record. Use SoftDeletes on the model.'))->toBe(2);
+});
+
+describe('the cells of a list with the trash', function () {
+    beforeEach(function () {
+        tableOfCourses(fn (Columns $course): Table => Table::make([TextInputColumn::make($course->title)])->filters([TrashedFilter::make()])->recordActions([Open::class])
+            ->defaultSort($course->position)->withoutPagination()->reorderable($course->position)->board(Board::make($course->title)->columns(['Rust' => 'Rust', 'Go' => 'Go'])));
+    });
+
+    it('writes one and moves a card of a trashed record as its edit page does, and orders none', function () {
+        $forge = academy('chief');
+        [$kept, $gone] = [course($forge, 'Kept', ['position' => 1]), trashed($forge)];
+        $path = "courses/{$gone->id}/columns/title";
+
+        teach("{$path}?filter[trashed]=0", ['value' => 'Zig'], 'patch')->assertRedirect();
+        expect($gone->refresh()->title)->toBe('Zig');
+        teach("{$path}?layout=board&filter[trashed]=0", ['value' => 'Go'], 'patch')->assertRedirect();
+        expect($gone->refresh()->only('title', 'position'))->toBe(['title' => 'Go', 'position' => 0])->and($gone->trashed())->toBeTrue();
+
+        teach('courses/reorderings', ['keys' => [(string) $gone->id, (string) $kept->id]])->assertNotFound();
+        expect([$gone->refresh()->position, $kept->refresh()->position])->toBe([0, 1]);
+
+        become('proofreader');
+        teach($path, ['value' => 'Rust'], 'patch')->assertForbidden();
+        expect($gone->refresh()->title)->toBe('Go');
+    });
+
+    it('keeps what a cell wrote after the run that an undo takes back', function () {
+        $course = course(academy());
+        teach("courses/{$course->id}/actions/open");
+        $url = offeredByToast('undo');
+        teach("courses/{$course->id}/columns/title", ['value' => 'Go'], 'patch')->assertRedirect();
+        expect(data_get(toasted(), 'actions.*.name'))->toBe(['view']);
+
+        from('/academy/forge/courses')->post($url);
+        expect($course->refresh()->only('title', 'stage'))->toBe(['title' => 'Go', 'stage' => 'open']);
+    });
 });

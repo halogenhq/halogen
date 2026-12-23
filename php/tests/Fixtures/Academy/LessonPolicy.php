@@ -23,6 +23,11 @@ final class LessonPolicy
         return $user->role !== 'proofreader';
     }
 
+    public function reorder(Editor $user): bool
+    {
+        return $user->role !== 'proofreader';
+    }
+
     public function delete(Editor $user, Lesson $lesson): bool
     {
         return $user->role !== 'proofreader';

@@ -22,6 +22,8 @@ final class InstallCommand extends Command
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
     {--saved-views : Keeps the views that each user saves of a list}
+    {--discussions : Keeps the discussions of records and pages, which need the notifications}
+    {--collaboration : Keeps the drafts of the rich editors that several people write in together}
     {--renderer= : The class of the renderer that draws the panel}';
 
     protected $description = 'Create an admin panel';
@@ -39,6 +41,7 @@ final class InstallCommand extends Command
             return self::FAILURE;
         }
         $user = $this->user();
+        $hasNotifications = $this->option('notifications') || $this->option('discussions');
         $name = Str::studly($id);
         $provider = "{$this->laravel->getNamespace()}Providers\\{$name}PanelProvider";
 
@@ -51,8 +54,12 @@ final class InstallCommand extends Command
             '{{ user }}' => class_basename($user),
             '{{ ability }}' => "open-{$id}",
             '{{ id }}' => $id,
-            '{{ notifications }}' => $this->option('notifications') ? "\n            ->databaseNotifications()" : '',
-            '{{ savedViews }}' => $this->option('saved-views') ? "\n            ->savedViews()" : '',
+            '{{ notifications }}' => implode('', array_map(fn (string $setter): string => "\n            ->{$setter}()", array_keys(array_filter([
+                'databaseNotifications' => $hasNotifications,
+                'discussions' => $this->option('discussions'),
+                'collaborationDrafts' => $this->option('collaboration'),
+                'savedViews' => $this->option('saved-views'),
+            ])))),
         ]);
         if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
             $this->components->warn("Register [{$provider}] with the application's other providers.");
@@ -62,7 +69,7 @@ final class InstallCommand extends Command
             '{{ id }}' => $id,
         ]);
         $this->analysis($files);
-        if ($this->option('notifications')) {
+        if ($hasNotifications) {
             // It refuses a table that a migration creates already.
             $this->callSilently('make:notifications-table') === self::SUCCESS
                 ? $this->components->info('The migration of the [notifications] table created.')
@@ -73,9 +80,14 @@ final class InstallCommand extends Command
             if ($files->glob($this->laravel->databasePath('migrations/*_create_saved_views_table.php')) !== []) {
                 $this->components->warn('The [saved_views] table has a migration, which stays as it is.');
             } else {
-                $this->callSilently('vendor:publish', ['--tag' => 'halogen-saved-views']);
+                $this->callSilently('vendor:publish', ['--tag' => 'halogen-saved-views-migrations']);
                 $this->components->info('The migration of the [saved_views] table created.');
             }
+        }
+
+        foreach (array_filter(['discussions', 'collaboration'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {
+            $this->callSilently('vendor:publish', ['--tag' => "halogen-{$kept}-migrations"]);
+            $this->components->info("The migration of the panel's {$kept} published.");
         }
 
         $this->components->info((new Name($id))->label()." is at [/{$id}].");

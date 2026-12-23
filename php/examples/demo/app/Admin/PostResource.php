@@ -139,6 +139,12 @@ class PostResource extends Resource
         };
     }
 
+    /** The writer and the reviewer talk a post over beside its text. */
+    public function hasDiscussions(): bool
+    {
+        return true;
+    }
+
     public function recordTitle(Columns $post): Column
     {
         return $post->title;
@@ -279,6 +285,7 @@ class PostResource extends Resource
     {
         return RichEditor::make($post->content)
             ->nullable()
+            ->collaborative()
             ->disabledWhen(field($post->stage)->eq(Stage::Ready))
             ->hint(__('Locked while the post is Ready.'))
             ->toolbarButtons([
@@ -391,11 +398,11 @@ class PostResource extends Resource
             TextInputColumn::make($post->reading_time)->suffix('min')->visibleFrom(ContainerSize::ThreeXl)->toggleableHiddenByDefault(),
             TextColumn::make($post->submitted_at)->label(__('Submitted'))->since()->sortable()->toggleableHiddenByDefault(),
             TextColumn::make($post->fee)->money('VND')->default(0)->summarize(Sum::make()->label(__('Fees')))->visibleFor('viewFee')->toggleableHiddenByDefault(),
+            TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
             // A post that draws abuse closes its comments from the list.
             CheckboxColumn::make($post->comments_enabled)->label(__('Comments open'))->toggleableHiddenByDefault(),
             // Covers are landscape, as the website crops them.
             ImageColumn::make($post->cover)->alt(__('Cover'))->disk('local')->imageWidth(48)->imageHeight(32)->toggleableHiddenByDefault(),
-            TextColumn::count($post->comments)->label(__('Comments'))->numeric(0),
             TextColumn::make($post->created_at)->label(__('Created'))->dateTime()->sortable()->toggleableHiddenByDefault(),
         ])->filters([
             TernaryFilter::make($post->published),

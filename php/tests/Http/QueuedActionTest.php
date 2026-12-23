@@ -2,11 +2,19 @@
 
 declare(strict_types=1);
 
+use Halogen\Action\ExportBulkAction;
+use Halogen\Eloquent\Columns;
 use Halogen\Events\BulkActionRan;
 use Halogen\Http\BulkOutcome;
 use Halogen\Runs\ActionRun;
 use Halogen\Runs\ChunkOutcome;
 use Halogen\Runs\RunAction;
+use Halogen\Schema\SearchMode;
+use Halogen\Table\Group;
+use Halogen\Table\NumberConstraint;
+use Halogen\Table\QueryBuilder;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Depot\Order;
 use Halogen\Tests\Fixtures\Depot\OrderResource;
@@ -58,6 +66,13 @@ function packing(array $keys, string $note = 'Mind the glass', string $action = 
 function textOf(mixed $text): string
 {
     return is_string($text) ? $text : '';
+}
+
+/** @param Closure(Table): Table $narrowed What the table adds. */
+function ordersWith(Closure $narrowed): void
+{
+    $order = new Columns(Order::class);
+    OrderResource::$table = fn (): Table => $narrowed(Table::make([TextColumn::make($order->reference)->searchable()->sortable()])->defaultSort($order->reference)->toolbarActions([ExportBulkAction::make(), Pack::class]));
 }
 
 /** The job that waits first, as the worker reads it. */
@@ -281,4 +296,32 @@ it('tells the test kit what it queued', function () {
     packing(orders($publication, 150));
     DepotTestCase::assertActionQueued(OrderResource::class, Pack::class, 2);
     expect(fn () => DepotTestCase::assertActionQueued(OrderResource::class, PackTogether::class))->toThrow('batch');
+});
+
+it('reads the records that the list shows, as an export does', function (Closure $narrowed, string $query) {
+    ordersWith($narrowed);
+    [$publication] = depot();
+    foreach (['Ant', 'Bee', 'Cat', 'Bat'] as $at => $reference) {
+        order($publication, $reference, ['total' => $at + 1, 'note' => $at === 3 ? 'late' : 'early']);
+    }
+    order(publication('courier'), 'Bug', ['total' => 4]);
+    /** @var list<string> $listed */
+    $listed = data_get(wire(propsOf(get("/depot/forge/orders?{$query}"), 'ResourcesIndexProps')), 'records.data.*.reference');
+    expect($listed)->not->toBe([])->and(count($listed))->toBeLessThan(4);
+
+    $rows = streamed(export(['query' => $query, 'format' => 'csv', 'columns' => ['reference']]));
+    expect(array_column(array_slice($rows, 1), 0))->toBe($listed);
+
+    send("/depot/forge/orders/bulk-actions/pack?{$query}", ['all' => true, 'input' => ['note' => 'x', 'password' => 'secret-password']])->assertSessionHasNoErrors();
+    work();
+    expect(Order::query()->where('status', OrderStatus::Sent)->pluck('reference')->all())->toEqualCanonicalizing($listed);
+})->with(function (): array {
+    $order = new Columns(Order::class);
+
+    return [
+        'the rules of a builder' => [fn (Table $table): Table => $table->filters([QueryBuilder::make()->constraints([NumberConstraint::make($order->total)])]), http_build_query(['filter' => ['builder' => [['constraint' => 'total', 'operator' => 'is_min', 'value' => '3']]]])],
+        'a group' => [fn (Table $table): Table => $table->groups([Group::make($order->note)]), 'group=-note&search=b&sort=-reference'],
+        "an engine's keys" => [fn (Table $table): Table => $table->searchEngine(fn (): array => Order::query()->whereIn('reference', ['Bee', 'Cat', 'Bug'])->get()->map(fn (Order $order): int => $order->id)->all()), 'search=anything'],
+        'the full text' => [fn (Table $table): Table => $table->searchMode(SearchMode::FullText), 'search=bee'],
+    ];
 });

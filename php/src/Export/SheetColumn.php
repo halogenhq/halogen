@@ -44,6 +44,12 @@ final readonly class SheetColumn
         return $this->own?->state !== null ? null : $this->own->column ?? $this->shown?->column;
     }
 
+    /** The list's column whose values one call loads for many records, where the file shows them. */
+    public function loaded(): ?Column
+    {
+        return $this->shown?->load !== null && $this->source() === $this->shown->column ? $this->shown : null;
+    }
+
     public function isProtected(): bool
     {
         return $this->own->isProtected ?? true;

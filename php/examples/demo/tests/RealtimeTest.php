@@ -38,7 +38,7 @@ it('keeps the moderators\' queue, its count and its badge live', function () {
     actAs(Role::Moderator);
     $comments = ['halogen.admin.forge.comments' => ['RecordsChanged']];
 
-    expect(followed('/admin/forge/comments', 'records'))->toBe($comments)
+    expect(followed('/admin/forge/comments?page=1', 'tabCounts'))->toBe($comments)
         ->and(followed('/admin/forge', 'widget:audience-overview'))->toBe($comments)
         ->and(followed('/admin/forge', 'navigationBadges'))->toBe(['halogen-navigation.admin.forge' => ['halogen.navigation-badges']]);
 

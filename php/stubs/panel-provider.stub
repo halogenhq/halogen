@@ -20,7 +20,7 @@ class {{ class }} extends PanelProvider
     {
         return Panel::make('{{ id }}')
             ->renderer({{ renderer }}::class)
-            ->accessFor('{{ ability }}'){{ notifications }}{{ savedViews }}
+            ->accessFor('{{ ability }}'){{ notifications }}
             ->resources([
                 //
             ]);

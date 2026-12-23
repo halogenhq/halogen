@@ -55,7 +55,10 @@ final class HalogenServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([ActionMakeCommand::class, ClusterMakeCommand::class, ComponentMakeCommand::class, DashboardMakeCommand::class, ExporterMakeCommand::class, ImporterMakeCommand::class, InstallCommand::class, PageMakeCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class, WidgetMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
-            $this->publishesMigrations([dirname(__DIR__).'/database/migrations' => $this->app->databasePath('migrations')], 'halogen-migrations');
+            foreach (['halogen-migrations' => '2026_12_23_000000_create_halogen_import_rows_table', 'halogen-discussions-migrations' => '2026_12_23_000000_create_halogen_discussion_messages_table', 'halogen-collaboration-migrations' => '2026_12_23_000000_create_halogen_collaboration_drafts_table', 'halogen-saved-views-migrations' => '2026_01_01_000000_create_saved_views_table'] as $tag => $migration) {
+                $file = "migrations/{$migration}.php";
+                $this->publishesMigrations([dirname(__DIR__)."/database/{$file}" => $this->app->databasePath($file)], $tag);
+            }
         }
     }
 

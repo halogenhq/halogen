@@ -38,21 +38,35 @@ final readonly class LazyValues
     {
         $rows = array_map(fn (): array => [], $records);
         foreach ($records === [] ? [] : $columns as $column) {
-            $loaded = $column->load === null ? null : ($column->load)(new Collection($records));
-            $loaded = is_iterable($loaded) ? iterator_to_array($loaded) : null;
+            $loaded = $column->load === null ? [] : $this->loaded($column, $records);
             foreach ($records as $at => $record) {
                 if (! $this->access->shows($resource, $column, $this->access->decidesByRecord($resource, $column) ? $record : null)) {
                     continue;
                 }
-                $key = $record->getKey();
-                $value = $column->load === null
-                    ? ($column->column instanceof Computed ? $this->values->of($record, $column->column) : null)
-                    : $this->values->computed(is_int($key) || is_string($key) ? $loaded[$key] ?? null : null);
+                $value = $column->load !== null ? $loaded[$at] : ($column->column instanceof Computed ? $this->values->of($record, $column->column) : null);
                 $rows[$at][$column->name()] = $column->present($value);
             }
         }
 
         return $rows;
+    }
+
+    /**
+     * What the column's one call loads for each of the records.
+     *
+     * @param  list<Model>  $records
+     * @return list<mixed>
+     */
+    public function loaded(Column $column, array $records): array
+    {
+        $loaded = $column->load === null || $records === [] ? null : ($column->load)(new Collection($records));
+        $loaded = is_iterable($loaded) ? iterator_to_array($loaded) : [];
+
+        return array_map(function (Model $record) use ($loaded): mixed {
+            $key = $record->getKey();
+
+            return $this->values->computed(is_int($key) || is_string($key) ? $loaded[$key] ?? null : null);
+        }, $records);
     }
 
     /**

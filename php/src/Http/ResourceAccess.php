@@ -31,6 +31,7 @@ use Halogen\Form\ShownForm;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
+use Halogen\Page;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\EntryAction;
@@ -440,6 +441,33 @@ final readonly class ResourceAccess
         }
 
         return $answer->allowed() && $this->hasMethod($resource->model(), 'replicate') ? $this->inspect($resource, 'replicate', $record) : $answer;
+    }
+
+    /**
+     * Whether the user posts in the discussion of a record that they read. The policy's `discuss()` decides, where it has one.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function discusses(Resource $resource, Model $record): bool
+    {
+        return ! $this->hasMethod($resource->model(), 'discuss') || $this->allows($resource, 'discuss', $record);
+    }
+
+    /**
+     * Whether the user edits and deletes the others' messages: the policy's `moderateDiscussion()`, or the ability that a
+     * page names. Nobody does without it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function moderates(Resource $resource, ?Model $record = null): bool
+    {
+        if ($resource instanceof PageResource) {
+            $ability = $resource->page instanceof Page ? $resource->page->moderateDiscussionAbility() : null;
+
+            return $ability !== null && $this->allows($resource, $ability);
+        }
+
+        return $record !== null && $this->hasMethod($resource->model(), 'moderateDiscussion') && $this->allows($resource, 'moderateDiscussion', $record);
     }
 
     /** @param class-string<Model> $model */

@@ -24,6 +24,11 @@ final class OrderPolicy
         return $order->status === OrderStatus::Sent ? Response::deny('It left the depot.') : Response::allow();
     }
 
+    public function reorder(User $user): bool
+    {
+        return $user->role === 'admin';
+    }
+
     public function delete(User $user, Order $order): bool
     {
         return false;

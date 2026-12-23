@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Academy;
 
+use Closure;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
@@ -24,6 +25,9 @@ use Halogen\Table\TextColumn;
 /** @extends \Halogen\Resource<Lesson> */
 final class LessonResource extends Resource implements HasNavigationBadge
 {
+    /** @var (Closure(Columns<Lesson>): Table)|null */
+    public static ?Closure $table = null;
+
     protected string $model = Lesson::class;
 
     public function parentRelationship(Columns $lesson): Relation
@@ -60,7 +64,7 @@ final class LessonResource extends Resource implements HasNavigationBadge
 
     public function table(Columns $lesson): Table
     {
-        return Table::make([TextColumn::make($lesson->title)->searchable()->sortable()])
+        return self::$table !== null ? (self::$table)($lesson) : Table::make([TextColumn::make($lesson->title)->searchable()->sortable()])
             ->recordActions([EditAction::make(), Finish::class, DeleteAction::make()])
             ->toolbarActions([DeleteBulkAction::make()]);
     }

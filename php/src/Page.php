@@ -66,6 +66,18 @@ abstract class Page extends PanelPage
         return [];
     }
 
+    /** Whether the page has a discussion, which the panel's `discussions()` keeps. Each tenant has its own. */
+    public function hasDiscussions(): bool
+    {
+        return false;
+    }
+
+    /** The ability of those who edit and delete the others' messages. Nobody does unless it is set. */
+    public function moderateDiscussionAbility(): ?string
+    {
+        return null;
+    }
+
     /** @return class-string<TData> */
     final public function data(): string
     {
