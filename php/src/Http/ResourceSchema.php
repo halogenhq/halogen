@@ -125,7 +125,7 @@ final readonly class ResourceSchema
      */
     public function inWidget(Resource $resource, ListTable $table, BoundActions $rows): Schema
     {
-        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table->asRows(), $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), $this->actionSchema->of($resource, $rows), [], []));
     }
 
     /**

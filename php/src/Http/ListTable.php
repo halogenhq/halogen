@@ -226,6 +226,15 @@ final class ListTable
         return $table;
     }
 
+    /** The table for its calendar alone, on another page than the resource's own list. */
+    public function asCalendar(): self
+    {
+        $table = $this->asRows();
+        $table->calendar = $this->calendar;
+
+        return $table;
+    }
+
     /** The table that a form chooses from: numbered pages without groups, whatever the resource's own list does. */
     public function numbered(): self
     {
