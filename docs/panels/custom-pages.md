@@ -283,6 +283,8 @@ A count on the item comes from `NavigationBadgeFunc`. If the page belongs to a p
 
 :::php
 A count on the item comes from [`navigationBadge`](navigation.md#showing-a-count). A page may also have a `navigationParentItem` and a `navigationActiveIcon`.
+
+Your team may also [discuss a page](collaboration.md#discussions).
 :::
 
 :::rust
@@ -496,7 +498,7 @@ These belong to a page made of :rust[fields, tables and widgets]:go[fields, tabl
 | Width | `max_content_width` | `MaxContentWidth` | `maxContentWidth` | Limit the width of the content. |
 | Activity log | `without_activity_log` | `WithoutActivityLog` | | Leave the page out. |
 | Subscription | `requires_tenant_subscription` | `RequiresTenantSubscription`, `WithoutTenantSubscription` | | Require one, or make an exception. |
-| Discussion | `discussions`, `moderate_discussion` | `Discussions`, `ModerateDiscussionFor` | | Let users [discuss the page](collaboration.md#discussions). |
+| Discussion | `discussions`, `moderate_discussion` | `Discussions`, `ModerateDiscussionFor` | `hasDiscussions`, `moderateDiscussionAbility` | Let users [discuss the page](collaboration.md#discussions). |
 | Links | `url`, `url_in` | `URL`, `URLIn` | `url` | Link to the page. |
 
 These belong to a page you draw yourself:

@@ -107,6 +107,11 @@ final class PageResource extends Resource
         return $this->page->requiresTenantSubscription();
     }
 
+    public function hasDiscussions(): bool
+    {
+        return $this->page instanceof Page && $this->page->hasDiscussions();
+    }
+
     public function isSimple(): bool
     {
         return true;

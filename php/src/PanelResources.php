@@ -7,6 +7,7 @@ namespace Halogen;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Action\Input;
+use Halogen\Collaboration\CollaborationProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\ReadRecordPage;
@@ -65,7 +66,7 @@ final class PanelResources
         $this->resources = self::build($panel, $container);
         if ($checks && config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...$transfers->declared($panel, $this->resources), ...$tenancy->problems(), ...$translations->problems($this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...CollaborationProblems::of($panel, $this->resources), ...$modules->problems(), ...$panel->look->fileProblems(), ...$transfers->declared($panel, $this->resources), ...$tenancy->problems(), ...$translations->problems($this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered());
         }
     }
 

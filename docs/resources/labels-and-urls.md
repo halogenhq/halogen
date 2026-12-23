@@ -133,9 +133,15 @@ By default, each registration allows creation. Return `false` from `has_create_p
 Call `Clone` before changing the slug, labels or query so the Orders list keeps its settings. You may also give the copy its own `Table` and `IndexHeaderActions`. Use `WithoutCreatePage` to remove creation from the queue:
 :::
 
+:::php
+Extend your resource and give the new class its own slug, labels and query. Your resource can't be `final` then. You may also give the queue its own `table` and `indexHeaderActions`. Return `false` from `hasCreatePage` to remove creation from it:
+:::
+
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/7]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/queue/orders.go#resources/labels-and-urls/7]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Labels/Queue/PackingQueue.php#resources/labels-and-urls/7]{meta='title="app/Admin/PackingQueue.php"'}
 
 :::rust
 Register the default with `resource`. Call `OrderResource::with_configuration(OrderList::Packing)` and pass the result to `configured_resource`. Use `configured_url` to link to it in the admin panel or `configured_url_in` to choose another panel:
@@ -145,9 +151,15 @@ Register the default with `resource`. Call `OrderResource::with_configuration(Or
 Register both resources using `Resources`. Call `IndexURL` on the queue to link to it in the current panel, or `IndexURLIn` to choose another panel:
 :::
 
+:::php
+Register both resources using `resources`. Links to an order from other parts of the panel open the one you register first. Call `PackingQueue::indexUrl()` to link to the queue:
+:::
+
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/8]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/queue/panel.go#resources/labels-and-urls/8]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Labels/Queue/Snippets.php#resources/labels-and-urls/8]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 ## Linking to a resource [#linking]
 
@@ -229,7 +241,7 @@ A [tenant](../users/tenancy.md) may change the path or the host. Outside a reque
 :::
 
 :::php
-In a panel with [tenants](../users/tenancy.md), pass the tenant to `route` too, as in `route('halogen.admin.orders.index', ['tenant' => $store])`.
+In a panel with [tenants](../users/tenancy.md), pass the tenant to `route` too, as in `route('halogen.admin.orders.index', ['tenant' => $store])`. A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: pass it as `parent` to `indexUrl` or `createUrl`.
 :::
 
 For a [simple resource](listing-records.md#simple-resources), :rust[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:go[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:php[the methods link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]
@@ -262,14 +274,20 @@ If an action needs no input, you may run it directly from a notification using `
 
 ### Filling in a form from a link [#prefill]
 
-If someone starts an order from a customer page, you already know which customer to select. Use :rust[`create_url_with`]:go[`CreateURL`] to fill in the customer on Create:
+If someone starts an order from a customer page, you already know which customer to select. Use :rust[`create_url_with`]:go[`CreateURL`]:php[`createUrl`] to fill in the customer on Create:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/linking-5]{meta='title="src/admin/links.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/admin/links.go#resources/labels-and-urls/linking-5]{meta='title="admin/links.go"'}
 
+::include[../../php/examples/shop/docs/app/Labels/NewOrderLinks.php#resources/labels-and-urls/linking-5]{meta='title="app/Admin/NewOrderLinks.php"'}
+
 :::warning
 Anyone who sees the URL can read `fill[customer_id]`. Only put values in the URL that you are happy to share. Halogen validates the submitted values when the user saves.
+:::
+
+:::php
+A link fills in only the fields that the user may write. It never fills in a password, a file or a field that holds a list.
 :::
 
 ## Registering routes [#routes]
@@ -331,15 +349,15 @@ These methods name resources, build links and keep paths stable across the panel
 | Title | `record_title_attribute`, `record_title` | `RecordTitleAttribute`, `RecordTitleFunc` | `recordTitle` | Use a column or compose a title. |
 | Scope | `query` | `QueryFunc` | `query` | Load relationships or restrict a registration. |
 | Headings | `page_heading`, `record_heading` | `PageHeadingFunc`, `RecordHeadingFunc` |  | Customize the title, heading, subheading and breadcrumb. |
-| Configuration | `configuration`, `configured_table`, `has_create_page` | `Clone`, `Table`, `WithoutCreatePage` |  | Vary the list and creation by registration. |
-| Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` |  | Register the default and the alternative. |
-| Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` |  | Link to the queue. |
+| Configuration | `configuration`, `configured_table`, `has_create_page` | `Clone`, `Table`, `WithoutCreatePage` | `table`, `hasCreatePage` | Vary the list and creation by registration. |
+| Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` | `resources` | Register the default and the alternative. |
+| Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` | `indexUrl` | Link to the queue. |
 | Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | `indexUrl`, `createUrl`, `viewUrl`, `editUrl` | Build a link to a resource page. |
-| [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` |  | Link to a manager's page of a record. |
-| Nested page | `url` | `Under` |  | Name the parent when you link to a nested page. |
+| [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` | `relationUrl` | Link to a manager's page of a record. |
+| Nested page | `url` | `Under` | `parent` | Name the parent when you link to a nested page. |
 | Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | `route` | Choose the panel explicitly. |
 | Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` | `route` | Open a modal or run an action from a notification. |
-| Initial values | `create_url_with` | `CreateURL` |  | Fill in a field from the link. |
+| Initial values | `create_url_with` | `CreateURL` | `createUrl` | Fill in a field from the link. |
 | Route key | `#[model(route_key = …)]` | `RouteKeyName` | `getRouteKeyName` | Choose the value that identifies a record. |
 | Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` |  | Check whether a tenant may use a path. |
 | Middleware | `middleware`, `auth_middleware` | `Middleware`, `AuthMiddleware` |  | Run middleware on all routes or on those behind the login. |

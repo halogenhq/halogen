@@ -68,24 +68,10 @@ Halogen takes the records one by one, in the order they were ticked. With every 
 
 If you use :rust[`requires_version`]:go[`RequiresVersion`]:php[`requiresVersion`], a record that [changed since the user selected it](results-and-undo.md#requiring-the-version-the-user-saw) stays behind. This needs rows that were ticked one by one, so it doesn't work with every match selected.
 
-::::rust
 :::warning
 After 20 seconds, Halogen doesn't start on another record. It lets the current one finish and leaves the rest as they were. If a run may take longer, [put it on the queue](queued-actions.md).
 
 This limit doesn't apply when you [change all records or none](#changing-all-records-or-none) or [handle the selection in one call](#handling-the-selection-in-one-call).
-:::
-::::
-
-::::go
-:::warning
-After 20 seconds, Halogen doesn't start on another record. It lets the current one finish and leaves the rest as they were. If a run may take longer, [put it on the queue](queued-actions.md).
-
-This limit doesn't apply when you [change all records or none](#changing-all-records-or-none) or [handle the selection in one call](#handling-the-selection-in-one-call).
-:::
-::::
-
-:::php
-A run lasts as long as its records take, so keep the selection within your server's time limit. [Limit it](#limiting-the-selection) if one record is slow.
 :::
 
 ### Skipping a record

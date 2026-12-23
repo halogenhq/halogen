@@ -8,6 +8,9 @@ use Closure;
 use Halogen\Cluster;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
+use Halogen\Discussions\DiscussionAccess;
+use Halogen\Form\Field;
+use Halogen\Form\RichEditor;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\ActionController;
 use Halogen\Http\Controllers\BroadcastingController;
@@ -15,9 +18,11 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\ClusterController;
+use Halogen\Http\Controllers\CollaborationController;
 use Halogen\Http\Controllers\ConfirmPasswordController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
+use Halogen\Http\Controllers\DiscussionController;
 use Halogen\Http\Controllers\EditorController;
 use Halogen\Http\Controllers\EmailVerificationController;
 use Halogen\Http\Controllers\ExportController;
@@ -244,7 +249,7 @@ final readonly class PanelRoutes
                 in_array($class, $open, true) && $resource instanceof PageResource => $router->withoutMiddleware(RequireTenantSubscription::class)->group(fn (Router $router) => $this->page($router, $class, $resource, $panel)),
                 $resource instanceof PageResource => $this->page($router, $class, $resource, $panel),
                 $resource->lens() !== null => $this->lens($router, $class, $resource, $resource->lens()),
-                default => $this->resource($router, $class, $resource),
+                default => $this->resource($router, $class, $resource, $panel),
             };
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
@@ -278,15 +283,15 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function resource(Router $router, string $class, Resource $resource): void
+    private function resource(Router $router, string $class, Resource $resource, PanelDefinition $panel): void
     {
         $parent = $resource->parentResource();
         if ($parent === null) {
-            $this->records($router, $class, $resource, $resource->path());
+            $this->records($router, $class, $resource, $resource->path(), $panel);
 
             return;
         }
-        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->records($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}"));
+        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->records($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}", $panel));
     }
 
     /**
@@ -315,7 +320,7 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function records(Router $router, string $class, Resource $resource, string $slug): void
+    private function records(Router $router, string $class, Resource $resource, string $slug, PanelDefinition $panel): void
     {
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
@@ -356,6 +361,13 @@ final readonly class PanelRoutes
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
         ];
+        if (DiscussionAccess::has($panel, $resource)) {
+            $routes += self::discussion($router, "{$slug}/{record}");
+        }
+        if ($panel->collaborationDrafts !== null && array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field instanceof RichEditor && $field->isShared())) {
+            $routes['collaboration'] = $router->get("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'show']);
+            $routes['collaboration.store'] = $router->post("{$slug}/{record}/fields/{field}/collaboration", [CollaborationController::class, 'store']);
+        }
         foreach ($this->managers->pages($resource) as $manager) {
             $routes["relation.{$manager->slug()}"] = $router->get("{$slug}/{record}/{$manager->slug()}", RelationPageController::class)->defaults('relation', $manager->name);
         }
@@ -410,6 +422,9 @@ final readonly class PanelRoutes
                 'block-preview' => $router->post("{$slug}/fields/{field}/blocks/{block}/preview", [EditorController::class, 'storedPreview']),
             ];
         }
+        if (DiscussionAccess::has($panel, $resource)) {
+            $routes += self::discussion($router, $slug);
+        }
         if ($class === $panel->accounts->profile && $panel->accounts->deletesAccounts) {
             $routes['destroy'] = $router->delete($slug, [ProfileController::class, 'destroy']);
         }
@@ -429,6 +444,22 @@ final readonly class PanelRoutes
             $route->middleware(AuthorizePage::class.":{$class}");
         }
         self::name($routes, $class, $resource);
+    }
+
+    /**
+     * Those of a record's discussion, or of a page's.
+     *
+     * @return array<string, Route>
+     */
+    private static function discussion(Router $router, string $under): array
+    {
+        return [
+            'discussion.index' => $router->get("{$under}/discussion", [DiscussionController::class, 'index']),
+            'discussion.store' => $router->post("{$under}/discussion", [DiscussionController::class, 'store']),
+            'discussion.mentions' => $router->get("{$under}/discussion/mentions", [DiscussionController::class, 'mentions']),
+            'discussion.update' => $router->patch("{$under}/discussion/{message}", [DiscussionController::class, 'update']),
+            'discussion.destroy' => $router->delete("{$under}/discussion/{message}", [DiscussionController::class, 'destroy']),
+        ];
     }
 
     /**

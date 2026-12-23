@@ -53,8 +53,6 @@
         { "case": "authentication/passkey-login", "phase": "T78.35" },
         { "case": "authentication/passkeys", "phase": "T78.35" },
         { "case": "authentication/recovery-code", "phase": "T78.35" },
-        { "case": "discussions/collaborative-draft-sync", "phase": "T78.38" },
-        { "case": "discussions/mention-of-a-non-reader", "phase": "T78.38" },
         { "case": "editable-columns/category", "phase": "T78.30" },
         { "case": "editable-columns/cell-refused", "phase": "T78.30" },
         { "case": "editable-columns/cell-write", "phase": "T78.30" },

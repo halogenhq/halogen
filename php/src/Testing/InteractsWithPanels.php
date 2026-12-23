@@ -8,7 +8,11 @@ use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Action\HasDefinition;
 use Halogen\Broadcasting\Channels;
+use Halogen\Collaboration\CollaborationProblems;
 use Halogen\Declarations;
+use Halogen\Discussions\DeliverMessage;
+use Halogen\Discussions\DiscussionReason;
+use Halogen\Discussions\DiscussionUsers;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
 use Halogen\Http\AssetModules;
@@ -83,6 +87,17 @@ trait InteractsWithPanels
         Event::assertDispatched(RecordsChanged::class, fn (RecordsChanged $sent): bool => in_array($sent->resource, $slugs, true) && in_array($record->getKey(), $sent->keys, false));
     }
 
+    /** Asserts that `Bus::fake()` kept a message of a discussion for the user, for the reason. */
+    public static function assertDiscussionDelivered(Model&Authenticatable $user, DiscussionReason $reason): void
+    {
+        Bus::assertDispatched(DeliverMessage::class, fn (DeliverMessage $job): bool => (string) $job->delivery->user === DiscussionUsers::keyOf($user) && $job->delivery->reason === $reason);
+    }
+
+    public static function assertDiscussionNotDelivered(Model&Authenticatable $user): void
+    {
+        Bus::assertNotDispatched(DeliverMessage::class, fn (DeliverMessage $job): bool => (string) $job->delivery->user === DiscussionUsers::keyOf($user));
+    }
+
     /**
      * The resource or the page as each panel that has it places it.
      *
@@ -113,6 +128,8 @@ trait InteractsWithPanels
                 ...AccountProblems::of($definition),
                 ...app(Catalogs::class)->problems($definition),
                 ...NavigationProblems::of($definition, $resources),
+                ...CollaborationProblems::of($definition, $resources),
+                ...CollaborationProblems::migrated($definition),
                 ...$modules->problems(),
                 ...$definition->look->fileProblems(),
                 ...app(UserNotifications::class)->problems($definition),

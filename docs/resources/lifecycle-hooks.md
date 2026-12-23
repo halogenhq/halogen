@@ -22,7 +22,7 @@ Use :rust[`before_delete`]:go[`BeforeDelete`]:php[`beforeDelete`] to check for p
 
 ::include[../../php/examples/shop/docs/app/Hooks/CustomerResource.php#resources/lifecycle-hooks/1]{meta='title="app/Admin/CustomerResource.php"'}
 
-The [policy](../users/policies.md) decides who may delete a customer. The hook checks whether the customer's orders allow the deletion to go ahead.:rust[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:go[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:php[ A `409` keeps the user on the page and shows them your message.]
+The [policy](../users/policies.md) decides who may delete a customer. The hook checks whether the customer's orders allow the deletion to go ahead.:rust[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:go[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good.]:php[ It runs whether a delete [moves the customer to the trash](deleting-records.md) or removes them for good. A `409` keeps the user on the page and shows them your message.]
 
 ## Changing the values a form shows
 
@@ -75,7 +75,7 @@ Use `FormWithExtra` to declare [extra input](../forms/fields.md). Read it inside
 :::
 
 :::php
-Declare the [extra input](../forms/fields.md) with the `input` method of the columns. The values that `mutateBeforeCreate` and `mutateBeforeSave` receive hold it too, and Halogen doesn't write it to the record. In another hook, read it from the request:
+Declare the [extra input](../forms/fields.md) with the `input` method of the columns. Halogen doesn't write it to the record. Once the record is saved, `onInputs` receives it by name. It runs after `afterCreate` and `afterSave`, so ask the order whether it was created just then:
 :::
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/extra_inputs.rs#forms/field-basics/extra-inputs-1]{meta='title="src/admin/resources/orders.rs"'}
@@ -167,7 +167,7 @@ When the user submits a form, Halogen runs these checks and hooks in order:
 2. It validates the fields. For an update, it then checks the [submitted version](#stale-saves).
 3. It calls the hook that changes the validated values.
 4. It runs the before hook, writes the record and saves its related values.
-5. It runs the after hook.
+5. It runs the after hook, then `onInputs` if the form has extra input.
 
 After the transaction, Halogen dispatches `RecordCreated`, `RecordUpdated` or `RecordDeleted`, which you find in `Halogen\Events`. An edit that changes nothing dispatches no event.
 :::
@@ -214,13 +214,15 @@ If changing a few values isn't enough, you may perform the database operation yo
 
 ### Creating a record
 
-Use :rust[`create_record`]:go[`CreateRecordFunc`] to supply values the form doesn't ask for. Return the record you created so Halogen can open its page.
+Use :rust[`create_record`]:go[`CreateRecordFunc`]:php[`createRecord`] to supply values the form doesn't ask for. :php[It receives the order with the form's values, before it's saved. ]Return the record you created so Halogen can open its page.
 
 For example, the store may assign the next order number on the server:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-1]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/lifecycle-hooks/replacing-writes/admin/orders.go#resources/lifecycle-hooks/replacing-writes-1]{meta='title="admin/orders.go"'}
+
+::include[../../php/examples/shop/docs/app/Hooks/Numbered/OrderResource.php#resources/lifecycle-hooks/replacing-writes-1]{meta='title="app/Admin/OrderResource.php"'}
 
 :::warning
 Two people placing orders at the same time can read the same last number. If your store accepts concurrent orders, allocate numbers with a database sequence or a locked counter and enforce uniqueness in the database.
@@ -283,7 +285,7 @@ Choose the hook for the operation and the values you need.
 | Fill | `mutate_before_fill` | `MutateBeforeFill` | `mutateBeforeFill` | Change the starting values without saving them. |
 | Validated input | `mutate_before_create`, `mutate_before_save` | `MutateBeforeCreate`, `MutateBeforeSave` | `mutateBeforeCreate`, `mutateBeforeSave` | Change the values before a write. |
 | Values | `FormData::get`, `insert` | `Record`, `Get`, `Set` |  | Read and change submitted fields. |
-| Extra input | `input` | `FormWithExtra`, `form.Extra` | `input` | Read form values outside the model. |
+| Extra input | `input` | `FormWithExtra`, `form.Extra` | `input`, `onInputs` | Read form values outside the model. |
 | Hidden value | `Hidden::fill_on_create` | `FillOnCreateFunc` |  | Supply a value on creation. |
 | Create | `before_create`, `after_create` | `BeforeCreate`, `AfterCreate` | `beforeCreate`, `afterCreate` | Check creation or use the created record. |
 | Save | `before_save`, `after_save` | `BeforeSave`, `AfterSave` | `beforeSave`, `afterSave` | Work with the stored or saved record. |
@@ -291,5 +293,5 @@ Choose the hook for the operation and the values you need.
 | Order | `before_reorder`, `after_reorder` | `BeforeReorder`, `AfterReorder` |  | Check the requested order or read saved positions. |
 | Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` |  | Set the panel default or opt out. |
 | Commit | `db::after_commit` | `db.AfterCommit` | `DB::afterCommit` | Wait for a successful commit. |
-| Resource | `create_record`, `save_record`, `delete_record` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` |  | Replace a model operation. |
+| Resource | `create_record`, `save_record`, `delete_record` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` | `createRecord` | Replace a model operation. |
 | One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` |  | Replace a manager's creation, a modal save or one deletion. |
