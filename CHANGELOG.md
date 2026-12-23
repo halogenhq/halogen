@@ -4,6 +4,10 @@ All notable changes to `halogen-translatable` are documented in this file. The f
 
 ## [Unreleased]
 
+### Added
+
+- `halogen/translatable` brings the translation driver to Halogen for Laravel PHP, over spatie/laravel-translatable, for every model that uses `HasTranslations`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Changed
