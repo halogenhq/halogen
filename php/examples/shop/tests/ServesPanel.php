@@ -37,7 +37,7 @@ final class ServesPanel
         };
         $provider->boot(app(Panels::class), app(PanelRoutes::class));
         Route::getRoutes()->refreshNameLookups();
-        TestCase::assertPanelBoots();
+        TestCase::assertPanelBoots($provider->panel()->definition()->id);
     }
 
     // Another user's session holds the hash of that user's password.

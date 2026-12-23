@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Docs\Models;
 
+// #region resources/relation-managers/4
 // #region forms/repeater/join-rows
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -21,3 +22,4 @@ final class Supply extends Pivot
     }
 }
 // #endregion forms/repeater/join-rows
+// #endregion resources/relation-managers/4

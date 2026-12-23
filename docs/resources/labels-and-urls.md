@@ -171,12 +171,14 @@ Use `IndexURL`, `CreateURL`, `ViewURL` or `EditURL`. Pass the record to View and
 :::
 
 :::php
-The pages are named routes. Each name holds the panel's ID and the resource's slug, as in `halogen.admin.orders.index`. The other pages end in `create`, `show` and `edit`. For View and Edit, pass the record, as in `route('halogen.admin.orders.edit', ['record' => $order])`.
+Use `indexUrl`, `createUrl`, `viewUrl` or `editUrl` on the resource. Pass the record to View and Edit so Halogen can read its route key. The first two also take a query string:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/routes-2]{meta='title="src/admin/links.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/routes/admin/links.go#resources/labels-and-urls/routes-2]{meta='title="admin/links.go"'}
+
+::include[../../php/examples/shop/docs/app/Labels/OrderLinks.php#resources/labels-and-urls/routes-2]{meta='title="app/Admin/OrderLinks.php"'}
 
 :::rust
 The compiler checks the key's type. For example, a product uses its slug, so passing its numeric ID fails:
@@ -209,12 +211,14 @@ By default, links use the request's panel. Pass a panel to `IndexURLIn`, `Create
 :::
 
 :::php
-The route's name says which panel it belongs to. In the warehouse panel, for example, the list of orders is `halogen.warehouse.orders.index`.
+These methods link within the panel of the request. To link from elsewhere, such as a queued job or another panel, use the name of the route. It holds the panel's ID and the resource's slug:
 :::
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/linking-3]{meta='title="src/admin/links.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/admin/links.go#resources/labels-and-urls/linking-3]{meta='title="admin/links.go"'}
+
+::include[../../php/examples/shop/docs/app/Labels/WarehouseLinks.php#resources/labels-and-urls/linking-3]{meta='title="app/Admin/WarehouseLinks.php"'}
 
 :::rust
 A [tenant](../users/tenancy.md) may change the path or the host. A [nested resource](nested-resources.md#linking-from-elsewhere) also needs its parent: pass the parent's route key as the first argument of `url`.
@@ -225,20 +229,32 @@ A [tenant](../users/tenancy.md) may change the path or the host. Outside a reque
 :::
 
 :::php
-In a panel with [tenants](../users/tenancy.md), pass the tenant too, as in `route('halogen.admin.orders.index', ['tenant' => $store])`.
+In a panel with [tenants](../users/tenancy.md), pass the tenant to `route` too, as in `route('halogen.admin.orders.index', ['tenant' => $store])`.
 :::
 
-For a [simple resource](listing-records.md#simple-resources), :rust[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:go[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:php[link to the list and add `?create=1` or `?edit={key}` to open the modal.]
+For a [simple resource](listing-records.md#simple-resources), :rust[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:go[the helpers link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]:php[the methods link to the list with `?create=1` or `?edit={key}` to open the corresponding modal.]
 
 ### Opening an action
 
-Use :rust[`action_url`]:go[`ActionURL`] to open an action's modal. For example, a link in an email may take the user to the shipping action for one order:
+:rust[Use `action_url` to open an action's modal.]:go[Use `ActionURL` to open an action's modal.]:php[To open an action's modal, link to the list. Put the action's ID in `action` and the record in `record`.] For example, a link in an email may take the user to the shipping action for one order:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/linking-4]{meta='title="src/mail/to_ship.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/linking/mail/to_ship.go#resources/labels-and-urls/linking-4]{meta='title="mail/to_ship.go"'}
 
-If an action needs no input, you may run it directly from a notification using :rust[`NotificationAction::run`]:go[`RunURL`]. :go[The resource's `RunURL` builds the URL, and the button's `RunURL` runs the action when the user clicks it. The resource must offer the action:]:rust[For example, the team may ship an order as soon as it's paid:]
+::include[../../php/examples/shop/docs/mail/OrderToShip.php#resources/labels-and-urls/linking-4]{meta='title="app/Mail/OrderToShip.php"'}
+
+:::php
+The ID is the name of the action's class in kebab case, unless you [set another](../actions/index.md#keeping-an-actions-address).
+:::
+
+:::rust
+If an action needs no input, you may run it directly from a notification using `NotificationAction::run`. For example, the team may ship an order as soon as it's paid:
+:::
+
+:::go
+If an action needs no input, you may run it directly from a notification using `RunURL`. The resource's `RunURL` builds the URL, and the button's `RunURL` runs the action when the user clicks it. The resource must offer the action:
+:::
 
 ::include[../../rust/examples/shop/docs/actions/src/results.rs#actions/results/2]{meta='title="src/payments.rs"'}
 
@@ -318,11 +334,11 @@ These methods name resources, build links and keep paths stable across the panel
 | Configuration | `configuration`, `configured_table`, `has_create_page` | `Clone`, `Table`, `WithoutCreatePage` |  | Vary the list and creation by registration. |
 | Registration | `resource`, `with_configuration`, `configured_resource` | `Resources` |  | Register the default and the alternative. |
 | Registration links | `configured_url`, `configured_url_in` | `IndexURL`, `IndexURLIn` |  | Link to the queue. |
-| Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | `route` | Build a link to a resource page. |
+| Page | `url` | `IndexURL`, `CreateURL`, `ViewURL`, `EditURL` | `indexUrl`, `createUrl`, `viewUrl`, `editUrl` | Build a link to a resource page. |
 | [Related records](record-pages.md#linking-to-the-related-records) | `relation_url`, `relation_url_in` | `RelationURL`, `RelationURLIn` |  | Link to a manager's page of a record. |
 | Nested page | `url` | `Under` |  | Name the parent when you link to a nested page. |
 | Other panel | `url_in` | `IndexURLIn`, `CreateURLIn`, `ViewURLIn`, `EditURLIn` | `route` | Choose the panel explicitly. |
-| Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` |  | Open a modal or run an action from a notification. |
+| Action | `action_url`, `NotificationAction::run` | `ActionURL`, `RunURL` | `route` | Open a modal or run an action from a notification. |
 | Initial values | `create_url_with` | `CreateURL` |  | Fill in a field from the link. |
 | Route key | `#[model(route_key = …)]` | `RouteKeyName` | `getRouteKeyName` | Choose the value that identifies a record. |
 | Tenant paths | `tenancy::is_reserved_slug` | `tenancy.IsReservedSlug` |  | Check whether a tenant may use a path. |
