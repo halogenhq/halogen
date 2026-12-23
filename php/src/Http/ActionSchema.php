@@ -45,7 +45,7 @@ final readonly class ActionSchema
 
     /**
      * The fields of an action's modal that the user sees, which are the only ones that a run reads. One that they may not
-     * change is disabled.
+     * change is read-only.
      *
      * @param  \Halogen\Resource<*>  $resource
      * @return list<Field>
@@ -54,7 +54,7 @@ final readonly class ActionSchema
     {
         $seen = array_filter($action->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null));
 
-        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->disabled(), $seen));
+        return array_values(array_map(fn (Field $field): Field => $this->access->edits($resource, $field, null) ? $field : $field->readOnly(), $seen));
     }
 
     /**

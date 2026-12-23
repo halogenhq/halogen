@@ -326,13 +326,13 @@ final readonly class RecordForm
     }
 
     /**
-     * The field as the user has it: disabled where the policy lets them see it alone.
+     * The field as the user has it: read-only where the policy lets them see it alone.
      *
      * @param  Resource<*>  $resource
      */
     private function locked(Resource $resource, Field $field, ?Model $record): Field
     {
-        return $this->access->edits($resource, $field, $record) ? $field : $field->disabled();
+        return $this->access->edits($resource, $field, $record) ? $field : $field->readOnly();
     }
 
     /** @return list<Closure> */

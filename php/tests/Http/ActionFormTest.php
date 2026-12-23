@@ -106,7 +106,7 @@ it('locks a modal\'s field from a user who may not change it, with what it opens
         $actions = collect((array) data_get(wire(propsOf(get("/desk/stories/{$post->id}/edit"), 'ResourcesEditProps')), 'headerActions'));
         $field = collect((array) data_get($actions->firstWhere('name', 'sign'), 'schema'))->firstWhere('name', 'author_id');
 
-        return data_get($field, 'disabled') === true;
+        return data_get($field, 'readOnly') === true;
     };
 
     $options()->assertForbidden();
