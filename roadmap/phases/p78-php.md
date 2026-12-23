@@ -892,6 +892,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Placed:** the website, with its posts, its readers' comments and the house style; the desks' last actions, which are Send test, Schedule a meetup, Upload slides, Download fee statement and Rebuild the search index; and the demo's login, which starts filled in.
 - **The browser suite** runs with `HALOGEN_LANGUAGE=php`. `playwright.config.ts` seeds The Forge and serves it on `php -S` with eight workers, 300 seconds a request and debug off. The `e2e` label runs it in CI.
 - **Reverb** takes the `array` cache there. It polls the cache for a restart every five seconds, and ended when the seed had just dropped the cache's table.
+- **`Section::key()`** names a lazy section whose heading is translated, as a tab's `key()` does. PHP's heading reaches the section in the reader's language, and the key goes in the page's requests.
+- **`roles.spec.ts`** and the Operations half of `reflow.spec.ts` don't run until T78.45 brings the Permissions and Operations plugins (`missing` and `hasOperations` in `forge.ts`).
 - **`server-rendering.spec.ts`** doesn't run until T78.42 decides on server rendering. That row of the map stays empty, and so does the spans', which PHP's panel doesn't write.
 - **A plugin's `authenticatedRoutes`** sit outside the tenant, as in the other languages.
 - **A translatable field's change** is one change for each language in the activity log, and a restore puts one language back.
