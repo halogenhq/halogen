@@ -19,6 +19,7 @@ final readonly class HalogenPage
     use AssertsCustomProps;
     use AssertsForm;
     use AssertsTable;
+    use AssertsWidgets;
 
     /** @param list<string> $onceProps */
     private function __construct(
@@ -167,7 +168,7 @@ final readonly class HalogenPage
             default => Operation::Create,
         };
 
-        return new ReadForm((array) $this->prop('resource.form.components'), $operation->value, is_array($record) ? $record : null);
+        return new ReadForm((array) ($this->prop('resource.form.components') ?? $this->prop('page.form.components')), $operation->value, is_array($record) ? $record : null);
     }
 
     /** With what an error page says, and never the props, which may hold what a log shouldn't. */

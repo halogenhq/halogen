@@ -87,13 +87,15 @@ Use :rust[`false_color`]:go[`FalseColor`]:php[`falseColor`] to change the color 
 
 ## Showing a stored icon
 
-The record may store the name of an icon, for example one that your team chose with an [icon picker](../forms/icon-picker.md). If the field holds text and you don't call :rust[`icons`]:go[`Icons`], the column draws the icon with that name:
+The record may store the name of an icon, for example one that your team chose with an [icon picker](../forms/icon-picker.md). If the field holds text and you don't call :rust[`icons`]:go[`Icons`]:php[`icons`], the column draws the icon with that name:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/stored]{meta='title="src/admin/resources/categories.rs" preview="Headphones, a speaker and a watch, each beside the name of its category."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/categories.go#tables/icon-column/stored]{meta='title="admin/categories.go"'}
 
-The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`. A screen reader reads the name in words. If no icon has that name, its place stays empty.
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/stored]{meta='title="app/Admin/CategoryResource.php"'}
+
+The name may be a [Lucide](https://lucide.dev/icons/) icon, such as `headphones`:rust[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]:go[, or one of [your own](../panels/appearance.md#icon-sets), such as `custom:shop-icons-mark`]. A screen reader reads the name in words. If no icon has that name, its place stays empty.
 
 ## Naming the icons
 
@@ -191,11 +193,13 @@ You can't sort by a list. The functions in [Using the whole record](#using-the-w
 
 ## Checking for related records
 
-To show whether a customer has ever placed an order, use :rust[`IconColumn::exists`]:go[`table.NewExistsIconColumn`]. It shows a check if the customer has any orders and a cross otherwise:
+To show whether a customer has ever placed an order, use :rust[`IconColumn::exists`]:go[`table.NewExistsIconColumn`]:php[`IconColumn::exists`]. It shows a check if the customer has any orders and a cross otherwise:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/mod.rs#tables/icon-column/17]{meta='preview="A Has ordered column with a green check for Ethan Carter and a gray cross for Poppy Turner."'}
 
 ::include[../../go/examples/shop/docs/tables/icon-column/admin/customers.go#tables/icon-column/17]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/icon-column.php#tables/icon-column/17]{meta='title="app/Admin/CustomerResource.php"'}
 
 :::go
 The customer model holds the answer in a field tagged `model:"exists=orders"`.
@@ -229,4 +233,4 @@ An icon column also has the [methods that columns share](columns.md).
 | Boolean colors | `true_color`, `false_color` | `TrueColor`, `FalseColor` | `trueColor`, `falseColor` | Change either color. |
 | Record | `icon_with`, `color_with`, `tooltip_with` | `IconFunc`, `ColorFunc`, `TooltipFunc` |  | Choose an icon, color or tooltip for each row. |
 | List | `IconColumn::list`, `wrap` | `NewIconColumn`, `Wrap` |  | Show an icon for each item and allow wrapping. |
-| Relationship | `IconColumn::exists` | `NewExistsIconColumn` |  | Show whether any related record exists. |
+| Relationship | `IconColumn::exists` | `NewExistsIconColumn` | `IconColumn::exists` | Show whether any related record exists. |

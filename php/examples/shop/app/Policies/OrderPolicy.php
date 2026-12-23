@@ -31,6 +31,13 @@ final class OrderPolicy
         return true;
     }
 
+    public function ship(User $user, Order $order): Response
+    {
+        return $order->status->isOpen()
+            ? Response::allow()
+            : Response::deny('Only a pending or processing order ships.');
+    }
+
     public function delete(User $user, Order $order): Response
     {
         return $user->isAdmin() ? Response::allow() : Response::deny('Only an admin deletes an order.');

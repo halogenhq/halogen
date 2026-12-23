@@ -16,6 +16,7 @@ use Halogen\Action\KeyBinding;
 use Halogen\Action\LinkAction;
 use Halogen\Action\Modal;
 use Halogen\Action\SaveSectionAction;
+use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
@@ -165,6 +166,17 @@ final readonly class ActionSchema
     }
 
     /**
+     * What the dialog of an export or an import asks for.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<Component>|Absent
+     */
+    public function options(Resource $resource, ?BoundAction $options): array|Absent
+    {
+        return $options === null ? Absent::Property : ($this->modal($resource, $options) ?: Absent::Property);
+    }
+
+    /**
      * What the user sees of the action's modal.
      *
      * @param  \Halogen\Resource<*>  $resource
@@ -197,6 +209,7 @@ final readonly class ActionSchema
             $bound->name === 'replicate' => [Icon::Copy, false, true],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
             $bound->name === 'create' => [Icon::Plus, false, false],
+            $shown instanceof TransferAction => [$bound->name === 'export' ? Icon::Download : Icon::Upload, false, false],
             $shown instanceof LinkAction => [Icon::Link, false, false],
             $bound->name === 'detach', $bound->name === 'dissociate' => [Icon::LinkOff, true, true],
             default => [Icon::Eye, false, false],
@@ -232,7 +245,9 @@ final readonly class ActionSchema
             openUrlInNewTab: $shown instanceof UrlAction && $shown->opensInNewTab ? true : Absent::Property,
             optimistic: $own?->optimistic === null ? Absent::Property : new Map(($own->optimistic)(new Columns($resource->model()))->values),
             outlined: $shown->isOutlined ?: Absent::Property,
+            queued: $own?->isQueued ? true : Absent::Property,
             recordModal: $isFooter || $bound->footers !== [] || $own?->fill !== null || $own?->modalHeadingOf !== null || $own?->modalDescriptionOf !== null || $own?->content !== null ? true : Absent::Property,
+            requiresPasswordConfirmation: $own?->isPasswordConfirmed ? true : Absent::Property,
             requiresVersion: $bound->isVersioned() ? true : Absent::Property,
             resourceAction: ! $shown instanceof BuiltinAction && in_array($bound->kind, [ActionKind::Resource, ActionKind::PageUrl], true) ? true : Absent::Property,
             schema: $components === [] ? Absent::Property : $components,

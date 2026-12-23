@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Action\BoundAction;
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\FooterAction;
@@ -39,11 +40,13 @@ use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationLinks;
 use Halogen\Resource;
+use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionModal;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Schema\Status;
+use Halogen\Support\RecordKey;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +75,8 @@ final readonly class ActionController
         private RecordForm $records,
         private RecordValues $values,
         private RecordEntries $entries,
+        private PasswordConfirmation $confirmation,
+        private ActionQueue $queue,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -81,6 +86,7 @@ final readonly class ActionController
     {
         $bound = $asked->action;
         $found = $asked->record ?? throw new LogicException('The route of a record\'s action names its record.');
+        $this->confirmation->checkAction($request, $bound, (string) RecordKey::of($found->getRouteKey()));
         if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
             return $this->manage($this->resource, $writer, $saved, $links, $bound, $found);
         }
@@ -103,9 +109,15 @@ final readonly class ActionController
             $this->throttle->attempt($this->resource, $bound, $found);
         }
         $sent = $request->request->all();
-        $input = $this->form->submitted($this->resource, $bound, $sent);
         $version = $request->query('version');
         $version = is_string($version) && $version !== '' ? $version : null;
+        if ($bound->own()?->isQueued) {
+            $key = (string) RecordKey::of($found->getRouteKey());
+            $this->queue->start($this->resource, $bound, [$key], $sent, $version === null ? [] : [$key => $version]);
+
+            return $this->answer->back($this->resource);
+        }
+        $input = $this->form->submitted($this->resource, $bound, $sent);
         if ($isDownload) {
             return Inertia::location($this->downloads->pend($this->resource, $bound, $found, $this->form->kept($this->resource, $bound, $sent), $version));
         }
@@ -118,6 +130,7 @@ final readonly class ActionController
     public function resource(Request $request, ActionRequest $asked, RelationLinks $links): Response
     {
         $bound = $asked->action;
+        $this->confirmation->checkAction($request, $bound);
         if ($this->resource instanceof ManagedResource && $bound->definition instanceof BuiltinAction) {
             // Create opens a form, which `store` takes.
             abort_unless($bound->definition instanceof LinkAction, 404);
@@ -126,6 +139,11 @@ final readonly class ActionController
             return $this->told($bound->name === 'attach' ? 'relation_managers.attached' : 'relation_managers.associated');
         }
         $this->throttle->attempt($this->resource, $bound);
+        if ($bound->own()?->isQueued) {
+            $this->queue->start($this->resource, $bound, [], $request->request->all());
+
+            return $this->answer->back($this->resource);
+        }
         $input = $this->form->submitted($this->resource, $bound, $request->request->all());
 
         return $this->answer->of($request, $this->resource, $this->runner->onResource($this->resource, $bound, $input));

@@ -24,8 +24,11 @@ final readonly class ListTables
 {
     public function __construct(private ResourceAccess $access) {}
 
-    /** @param \Halogen\Resource<*> $resource */
-    public function of(Resource $resource): ListTable
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Sort|null  $sort  What a widget sorts by in place of the table's own.
+     */
+    public function of(Resource $resource, ?Sort $sort = null): ListTable
     {
         $table = $resource->resolveTable();
         [$open, $closed] = $this->columns($resource, $table);
@@ -59,8 +62,24 @@ final readonly class ListTables
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
             $this->searchLabels($columns, $extra),
-            array_values(array_filter($table->defaultSort, fn (Sort $level): bool => $level->column instanceof Aggregate ? in_array($level->column->name(), $shown, true) : $isOpen($level->column))),
+            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column instanceof Aggregate ? in_array($level->column->name(), $shown, true) : $isOpen($level->column))),
         );
+    }
+
+    /**
+     * The names of the columns and the fields that the policy keeps from the user, on some records at least.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<string>
+     */
+    public function withheld(Resource $resource): array
+    {
+        $items = [...$resource->resolveTable()->columns, ...$resource->resolveForm()->fields];
+
+        return array_values(array_map(
+            fn (Column|Field $item): string => $item->name(),
+            array_filter($items, fn (Column|Field $item): bool => ! $this->access->shows($resource, $item, null)),
+        ));
     }
 
     /**

@@ -53,7 +53,7 @@ function statusesUnder(Course $course, string $lesson = 'intro'): array
         if (! str_starts_with($name, 'halogen.academy.courses.lessons.')) {
             continue;
         }
-        $path = strtr($route->uri(), ['{tenant}' => 'forge', '{parent}' => (string) $course->id, '{record}' => $lesson, '{field}' => 'companion_id', '{action}' => str_contains($name, 'bulk') ? 'delete' : 'finish', '{token}' => str_repeat('a', 40), '{key}' => '1', '{filter}' => 'x', '{block}' => 'x']);
+        $path = strtr($route->uri(), ['{tenant}' => 'forge', '{parent}' => (string) $course->id, '{record}' => $lesson, '{field}' => 'companion_id', '{action}' => str_contains($name, 'bulk') ? 'delete' : 'finish', '{token}' => str_repeat('a', 40), '{key}' => '1', '{filter}' => 'x', '{block}' => 'x', '{import}' => str_repeat('0', 26), '{file}' => str_repeat('0', 26).'.csv']);
         $input = str_contains($name, 'bulk') ? ['keys' => [$lesson], 'input' => []] : ['title' => 'Changed', 'slug' => 'changed'];
         $statuses[substr($name, 32)] = teach(substr($path, strlen('academy/forge/')), $input, $route->methods()[0])->getStatusCode();
     }

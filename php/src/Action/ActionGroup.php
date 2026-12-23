@@ -24,6 +24,26 @@ final class ActionGroup extends Trigger implements Item
         return new self($items);
     }
 
+    /**
+     * Those of the class among the items and in their groups.
+     *
+     * @internal
+     *
+     * @template TItem of object
+     *
+     * @param  array<mixed>  $items
+     * @param  class-string<TItem>  $class
+     * @return list<TItem>
+     */
+    public static function within(array $items, string $class): array
+    {
+        return array_merge([], ...array_values(array_map(fn (mixed $item): array => match (true) {
+            $item instanceof self => self::within($item->items, $class),
+            $item instanceof $class => [$item],
+            default => [],
+        }, $items)));
+    }
+
     public function dropdownPlacement(DropdownPlacement $placement): self
     {
         $this->dropdownPlacement = $placement;

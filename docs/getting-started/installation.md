@@ -233,11 +233,11 @@ laravel dev
 
 :::php
 ```sh
-composer run dev
+php artisan serve
 ```
 :::
 
-Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first :rust[[resource](quickstart.md)]:go[[resource](quickstart.md)]:php[[resource](../resources/index.md)].
+Open `/admin` on your application's address and sign in. You will see an empty panel, ready for its first [resource](quickstart.md).
 
 ## Choosing who may open the panel
 

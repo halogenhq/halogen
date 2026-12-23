@@ -4,14 +4,32 @@ declare(strict_types=1);
 
 namespace Halogen\Testing;
 
+use Halogen\Accounts\AccountProblems;
+use Halogen\Accounts\AccountResource;
+use Halogen\Action\HasDefinition;
+use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
+use Halogen\Events\NotificationBroadcast;
+use Halogen\Events\RecordsChanged;
 use Halogen\Http\AssetModules;
+use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\NavigationProblems;
+use Halogen\Notifications\StoredNotification;
+use Halogen\PanelDefinition;
+use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Resource;
+use Halogen\Runs\ActionRun;
+use Halogen\Transfers\TransferProblems;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 
@@ -27,6 +45,60 @@ trait InteractsWithPanels
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
     }
 
+    /** Asserts that `Notification::fake()` kept a message of the title for the user's bell. */
+    public static function assertDatabaseNotificationSent(Model $user, string $title): void
+    {
+        Notification::assertSentTo($user, StoredNotification::class, fn (StoredNotification $sent): bool => ($sent->message['title'] ?? null) === $title);
+    }
+
+    public static function assertDatabaseNotificationNotSent(Model $user): void
+    {
+        Notification::assertNotSentTo($user, StoredNotification::class);
+    }
+
+    /**
+     * Asserts that `Bus::fake()` kept a run of a queued action.
+     *
+     * @param  class-string<\Halogen\Resource<*>|PanelPage>  $on  The resource or the page that the action is on.
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  int|null  $jobs  How many: one for each 100 records of a selection, or a single one.
+     */
+    public static function assertActionQueued(string $on, string $action, ?int $jobs = null): void
+    {
+        $names = array_map(fn (Resource $place): string => ActionRun::nameOf($place->declaredPath(), WireNames::action($action)), self::placed($on));
+        Bus::assertBatched(fn (PendingBatchFake $batch): bool => in_array($batch->name, $names, true) && ($jobs === null || $batch->jobs->count() === $jobs));
+    }
+
+    /**
+     * Asserts that the panel told the open pages of a write of the record, once `Event::fake([RecordsChanged::class])` keeps
+     * the event. A fake of every event would keep the write's own from the panel too.
+     *
+     * @param  class-string<\Halogen\Resource<*>>  $on
+     */
+    public static function assertRecordBroadcast(string $on, Model $record): void
+    {
+        $slugs = array_map(fn (Resource $resource): ?string => $resource->around($record)?->path(), self::placed($on));
+        Event::assertDispatched(RecordsChanged::class, fn (RecordsChanged $sent): bool => in_array($sent->resource, $slugs, true) && in_array($record->getKey(), $sent->keys, false));
+    }
+
+    /**
+     * The resource or the page as each panel that has it places it.
+     *
+     * @param  class-string<\Halogen\Resource<*>|PanelPage>  $class
+     * @return list<\Halogen\Resource<Model>>
+     */
+    private static function placed(string $class): array
+    {
+        return array_values(array_filter(array_map(fn (PanelDefinition $panel): ?Resource => PanelResources::build($panel, app())[$class] ?? null, app(Panels::class)->all())));
+    }
+
+    /** Asserts that `Event::fake([NotificationBroadcast::class])` kept a toast of the title for the user's open pages. */
+    public static function assertNotificationBroadcast(Model&Authenticatable $user, string $title): void
+    {
+        $channel = Channels::user(app(Panels::class), $user);
+        Event::assertDispatched(NotificationBroadcast::class, fn (NotificationBroadcast $sent): bool => $sent->channel === $channel && ($sent->message['title'] ?? null) === $title);
+    }
+
     /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
@@ -35,7 +107,15 @@ trait InteractsWithPanels
             $definition = app(Panels::class)->get($panel);
             $resources = PanelResources::build($definition, app());
             $modules = new AssetModules($definition);
-            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [...app(Catalogs::class)->problems($definition), ...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules, $definition->filesDisk);
+            app(Declarations::class)->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
+                ...AccountProblems::of($definition),
+                ...app(Catalogs::class)->problems($definition),
+                ...NavigationProblems::of($definition, $resources),
+                ...$modules->problems(),
+                ...app(UserNotifications::class)->problems($definition),
+                ...app(TransferProblems::class)->declared($definition, $resources),
+                ...app(TransferProblems::class)->migrated($definition, $resources),
+            ], $modules, $definition->filesDisk, $definition->notifications->isStored);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

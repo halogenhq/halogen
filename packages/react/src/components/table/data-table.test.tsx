@@ -39,7 +39,7 @@ function resource(position?: RecordActionsPosition, table: Partial<Resource['tab
             filters: [],
             filtersLayout: 'dropdown',
             recordActions: [{ type: 'action', name: 'edit', label: 'Edit', isBuiltin: true }],
-            toolbarActions: [{ type: 'action', name: 'delete', label: 'Delete selected', isBuiltin: true }],
+            toolbarActions: [{ type: 'action', name: 'delete', label: 'Delete', isBuiltin: true }],
             headerActions: [],
             paginationPageOptions: [10],
             defaultPaginationPageOption: 10,
@@ -1219,7 +1219,7 @@ describe('pages and selection', () => {
             { records: { ...records, total: 40, last_page: 4 } as unknown as Records },
         );
         fireEvent.click(within(table).getAllByRole('checkbox')[0]);
-        fireEvent.click(await screen.findByRole('button', { name: 'Select all 40 posts' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Select all 40' }));
         const bar = screen.getByRole('region', { name: 'Selected posts' });
         expect(within(bar).getByText('All 40 posts selected')).not.toBeNull();
         fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
@@ -1252,7 +1252,7 @@ describe('pages and selection', () => {
         fireEvent.click(few.getByRole('button', { name: 'Cancel' }));
         await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Select all 1204 posts' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Select all 1204' }));
         const all = await confirm();
         const input = all.getByRole('textbox', { name: 'Type 1,204 to confirm' });
         const submit = all.getByRole('button', { name: 'Delete 1204 posts' });
@@ -1337,8 +1337,8 @@ describe('the toolbar', () => {
             groups: [{ name: 'status', label: 'Status' }],
         } as Partial<Resource['table']>);
         const search = screen.getByRole('textbox', { name: t('table.search') });
-        const display = screen.getByRole('button', { name: t('table.display') });
         const row = search.parentElement?.parentElement;
+        const display = screen.getByRole('button', { name: t('table.display') });
         expect(display.parentElement?.parentElement).toBe(row);
         expect(row?.className).not.toContain('wrap');
         expect(screen.queryByRole('combobox', { name: t('table.sort.label') })).toBeNull();
@@ -1578,22 +1578,23 @@ describe('the selection as the assistant shares it', () => {
 });
 
 describe('the selection bar', () => {
-    // B4, U4: the bulk actions show only once records are selected, in the bar that takes the toolbar's row.
-    it('takes the toolbar’s row while records are selected, with the bulk actions, and gives it back as it clears', async () => {
+    // B4, U4: the bulk actions show only once records are selected, over the table's header, and the toolbar stays.
+    it('covers the table’s header while records are selected, and leaves the toolbar in place', async () => {
         const table = renderTable(undefined, { searchable: true });
         await act(() => vi.dynamicImportSettled());
-        expect(screen.queryByRole('button', { name: 'Delete selected' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
         expect(document.querySelector('.invisible')).toBeNull();
         const search = screen.getByRole('textbox', { name: t('table.search') });
-        const row = search.parentElement?.parentElement;
 
         fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
         const bar = await screen.findByRole('region', { name: 'Selected posts' });
-        expect(bar.parentElement).toBe(row);
+        const frame = table.closest('[data-halogen-density]');
+        expect(frame?.contains(bar)).toBe(true);
+        expect(table.contains(bar), 'beside the table, whose rows and cells it is none of').toBe(false);
         expect(within(bar).getByText('1 selected')).not.toBeNull();
-        expect(within(bar).getByRole('button', { name: 'Delete selected' })).not.toBeNull();
-        expect(screen.queryByRole('textbox', { name: t('table.search') })).toBeNull();
-        // The bar pads its controls, which take the small height, so they stay inside its edge, and under a coarse
+        expect(within(bar).getByRole('button', { name: 'Delete' })).not.toBeNull();
+        expect(screen.getByRole('textbox', { name: t('table.search') })).toBe(search);
+        // The bar's controls take the small height, so they stay inside the header's, and under a coarse
         // pointer's target, which their hit areas take.
         const small = (name: string) => {
             const classes = within(bar).getByRole('button', { name, hidden: true }).className.split(' ');
@@ -1603,20 +1604,38 @@ describe('the selection bar', () => {
                 classes.includes('hit-area')
             );
         };
-        expect(small('Delete selected')).toBe(true);
+        expect(small('Delete')).toBe(true);
         expect(small(t('actions.more'))).toBe(true);
         expect(small(t('table.selection.clear'))).toBe(true);
 
-        // Its row sticks under the top bar while the user scrolls to pick more.
-        expect(row!.className.split(' ')).toEqual(
-            expect.arrayContaining(['sticky', 'top-(--sticky-offset)', 'bg-background']),
-        );
-
         fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
         expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
-        expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
-        expect(row!.className, 'and the search row stays in the flow').not.toContain('sticky');
-        expect(document.activeElement?.tagName).toBe('CAPTION');
+        expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: t('table.selection.select_page') }));
+    });
+
+    it('keeps the columns’ names under it, whose sort buttons the focus skips meanwhile', async () => {
+        const table = renderTable(undefined, {
+            columns: [{ ...column('title', 'Title'), sortable: true }, column('status', 'Status')],
+        } as Partial<Resource['table']>);
+        const sort = () => within(table).getByRole('button', { name: 'Title' });
+        expect(sort().tabIndex).toBe(0);
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        await screen.findByRole('region', { name: 'Selected posts' });
+        expect(sort().tabIndex).toBe(-1);
+        expect(within(table).getByRole('columnheader', { name: 'Title' })).not.toBeNull();
+    });
+
+    it('clears with Escape from a row, whose focus stays, and leaves a field its own', async () => {
+        const table = renderTable(undefined, { searchable: true });
+        const checkbox = within(within(table).getAllByRole('row')[1]).getByRole('checkbox');
+        checkbox.focus();
+        fireEvent.click(checkbox);
+        await screen.findByRole('region', { name: 'Selected posts' });
+        fireEvent.keyDown(screen.getByRole('textbox', { name: t('table.search') }), { key: 'Escape' });
+        expect(screen.queryByRole('region', { name: 'Selected posts' })).not.toBeNull();
+        fireEvent.keyDown(checkbox, { key: 'Escape' });
+        expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+        expect(document.activeElement).toBe(checkbox);
     });
 
     // User report: the Comments' Pending tab, which holds no deleted comment, offered to restore and delete for good.

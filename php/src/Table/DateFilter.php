@@ -9,6 +9,7 @@ use DateTimeInterface;
 use DateTimeZone;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\ModelCast;
+use Halogen\Eloquent\Moments;
 use Halogen\Eloquent\ValueKind;
 use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
@@ -64,8 +65,7 @@ final class DateFilter extends Filter
         [$from, $until] = explode('..', is_string($value) ? $value : '..', 2);
         $model = $query->getModel();
         $column = $query->qualifyColumn((string) $this->column?->name());
-        // SQLite compares dates as text, so a bound has no more digits than what Eloquent stores.
-        $stored = fn (DateTimeImmutable $at): string => $this->isOfDays() ? $at->format('Y-m-d') : (string) $model->fromDateTime($at->setTimezone(new DateTimeZone(config()->string('app.timezone'))));
+        $stored = fn (DateTimeImmutable $at): string => $this->isOfDays() ? $at->format('Y-m-d') : Moments::stored($model, $at);
 
         $first = $this->first($from);
         if ($first !== null) {

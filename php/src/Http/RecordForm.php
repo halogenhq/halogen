@@ -60,11 +60,13 @@ final readonly class RecordForm
     /**
      * @param  Resource<*>  $resource
      * @param  ?Form  $form  A form of some of the resource's fields, in place of its own.
+     * @param  list<string>  $imported  The fields that an import writes, which a page may only show.
      * @return list<Field>
      */
-    public function fields(Resource $resource, ?Model $record, ?Form $form = null): array
+    public function fields(Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $own = $this->access->seen($resource, $resource->resolveForm()->fields, $record);
+        $fields = array_map(fn (Field $field): Field => in_array($field->name(), $imported, true) ? $field->open() : $field, $resource->resolveForm()->fields);
+        $own = $this->access->seen($resource, $fields, $record);
         if ($form === null) {
             return $own;
         }
@@ -93,11 +95,12 @@ final readonly class RecordForm
      * An update may leave a field out, which keeps its value.
      *
      * @param  Resource<*>  $resource
+     * @param  list<string>  $imported
      * @return array<string, mixed>
      */
-    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null): array
+    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null, array $imported = []): array
     {
-        $seen = $this->fields($resource, $record, $form);
+        $seen = $this->fields($resource, $record, $form, $imported);
 
         return array_diff_key($this->validated($resource, $seen, $request->all(), $record), self::passwords([...$resource->resolveForm()->fields, ...$seen]));
     }
@@ -297,6 +300,7 @@ final readonly class RecordForm
     private function validated(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record, ?array $only = null, ?array $stored = null, ?BoundAction $action = null): array
     {
         $isNew = $record === null && $stored === null;
+        $holder = $record ?? ($stored === null ? null : NoRecord::holding($stored));
         $operation = $isNew ? Operation::Create : Operation::Edit;
         $fields = FormRules::writable($seen, $operation, $resource->resolveForm()->fields);
         $stored ??= $record === null ? [] : $this->values->fields($record, $seen);
@@ -314,7 +318,7 @@ final readonly class RecordForm
         }
         $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->receive($value), $sent, array_keys($sent)));
         $set = new RuleSet;
-        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $record), $record, $only, $action);
+        $form = new CheckedForm($resource, $operation, $seen, $stored, $this->files->held($seen, $holder), $record, $only, $action);
         $submitted = $this->rules->add($set, $form, $fields, $sent);
         $this->validator->make($submitted, $set->rules, $set->messages, $set->labels)->validate();
 

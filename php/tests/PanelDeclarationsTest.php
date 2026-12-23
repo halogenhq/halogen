@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Halogen\AssetModule;
+use Halogen\Dashboard;
 use Halogen\Declarations;
 use Halogen\Http\AssetModules;
 use Halogen\InvalidDeclarations;
@@ -11,8 +12,24 @@ use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Panel;
 use Halogen\PanelResources;
+use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\UserResource;
+use Halogen\Tests\Fixtures\Campus\CampusCourses;
+use Halogen\Tests\Fixtures\Campus\CampusLessons;
+use Halogen\Tests\Fixtures\Campus\LessonDashboard;
+use Halogen\Tests\Fixtures\Dashboards\DeskDashboard;
+use Halogen\Tests\Fixtures\Dashboards\Faulty\BrokenDashboard;
+use Halogen\Tests\Fixtures\Dashboards\NewsroomDashboard;
+use Halogen\Tests\Fixtures\Dashboards\Visitors;
+use Halogen\Tests\Fixtures\Depot\DepotIssue;
+use Halogen\Tests\Fixtures\Depot\Faulty\BrokenOrderResource;
+use Halogen\Tests\Fixtures\Depot\Order;
+use Halogen\Tests\Fixtures\Depot\StockDashboard;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Halogen\Tests\Fixtures\Radio\ParcelResource;
+use Halogen\Tests\Fixtures\Radio\RadioDashboard;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
@@ -24,6 +41,7 @@ use Halogen\Tests\Fixtures\Studio\SiteCluster;
 use Halogen\Tests\Fixtures\Studio\SketchResource;
 use Halogen\Tests\Fixtures\Studio\StoryResource;
 use Halogen\Tests\StudioTestCase;
+use Halogen\Transfers\TransferProblems;
 
 uses(StudioTestCase::class);
 
@@ -34,9 +52,9 @@ function panelProblems(Panel $panel): array
     $resources = PanelResources::build($definition, app());
     $modules = new AssetModules($definition);
     try {
-        app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules);
+        app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules, hasBell: $definition->notifications->isStored);
     } catch (InvalidDeclarations $invalid) {
-        return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\'], '', $problem), $invalid->problems);
+        return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\', 'Halogen\Tests\Fixtures\Dashboards\\'], '', $problem), $invalid->problems);
     }
 
     return [];
@@ -53,7 +71,6 @@ it('lists what keeps a page from its place, its form or its handlers', function 
         'Faulty\ReleasePage::form(): FileEntry [cover] shows files of a private disk, whose links go to those who may view the record that holds them. A page has none.',
         'Faulty\ReleasePage::form(): TextInput [version] asks for the ability [see-version], which no gate has.',
         "Faulty\ReleasePage::form(): a page's form keeps [version] for what version() answers. Name the field otherwise.",
-        'Faulty\ReleasePage::form(): FileUpload [cover] uploads a file, which a page has no record to keep for. Upload it on a resource\'s form, or in the modal of one of its actions.',
         "Faulty\NotesPage::form(): only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.",
         'Faulty\NotesPage::form(): [notes] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.',
         'Faulty\BoardPage::component() names [Halogen/Dashboard]. Give the name that the host registers its component under, outside `Halogen/`.',
@@ -95,6 +112,12 @@ it('lists what the sidebar and the user menu cannot show', function () {
     ]);
 });
 
+it('refuses to move a navigation that it takes away', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->topNavigation()->withoutNavigation();
+
+    expect(panelProblems($panel))->toBe(['topNavigation() moves the navigation that withoutNavigation() takes away. Keep one of them.']);
+});
+
 it('lists what keeps the components of the host from loading', function () {
     $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')
         ->resources([SketchResource::class])->pages([CalendarPage::class])
@@ -115,4 +138,89 @@ it('lists what keeps the components of the host from loading', function () {
         "SketchResource::form() shows the component [Dial], which no module of assetModules() lists: register it in one, and name it in the module's components().",
         "CalendarPage::component() shows the component [Calendar], which no module of assetModules() lists: register it in one, and name it in the module's pages().",
     ]);
+});
+
+it('lists what keeps a dashboard from its place, its filters or its widgets', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->pages([BrokenDashboard::class]);
+
+    expect(panelProblems($panel))->toBe([
+        'Faulty\BrokenDashboard::columns() has a grid of 0, 2 columns: give 1 to 255.',
+        'Faulty\BrokenDashboard::filtersForm(): [author_id] opens a form or a table of its options, which only the form of a resource does. Drop createOptionForm(), editOptionForm() and tableSelect().',
+        'Faulty\BrokenDashboard::filtersForm(): [limit] runs afterStateUpdated(), and filters are in the page\'s URL alone.',
+        'Faulty\BrokenDashboard::filtersForm(): [cover] uploads a file, and filters are in the page\'s URL alone.',
+        'Faulty\BrokenDashboard::filtersForm(): Select [author_id]: the panel has no resource of Halogen\Tests\Fixtures\Models\User, whose query and policy say which records it offers.',
+        'Faulty\BrokenDashboard::filtersForm(): Faulty\BrokenFilters takes a value that its field has no default for, and the page opens without one. Let it be null, or give it a default.',
+        'Faulty\BrokenDashboard::widgets(): PendingComments and PendingComments are both [pending-comments] on one page, which keeps their state by it. Drop one, or give it a `name()` of its own.',
+        'Faulty\BrokenDashboard::widgets(): PendingComments asks for the ability [see-comments], which no gate has. Name the model whose policy to ask.',
+        'Faulty\BrokenDashboard::widgets(): PendingComments is placed with on(), which is for the pages of a resource.',
+        'Faulty\BrokenDashboard::withoutPanelWidgets() leaves out Visitors, which the panel\'s widgets() don\'t add to this page.',
+    ]);
+});
+
+it('gives a panel one home, outside every cluster', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+    $home = new class extends Dashboard
+    {
+        public function slug(): string
+        {
+            return '';
+        }
+
+        public function ability(): string
+        {
+            return 'open-admin';
+        }
+
+        public function widgets(): array
+        {
+            return [];
+        }
+    };
+
+    expect(fn () => PanelResources::build((clone $panel)->pages([NewsroomDashboard::class, $home::class])->definition(), app()))->toThrow(LogicException::class, 'has the slug [], which')
+        ->and(fn () => PanelResources::build((clone $panel)->pages([DeskDashboard::class])->widgets([Visitors::class])->definition(), app()))->toThrow(LogicException::class, 'has widgets() and no home');
+});
+
+it('lists what keeps an export and an import from their files', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([BrokenOrderResource::class]);
+
+    $definition = $panel->definition();
+    $resources = PanelResources::build($definition, app());
+    config(['filesystems.disks.public' => ['driver' => 'local', 'root' => storage_path('app/public'), 'url' => '/storage', 'visibility' => 'public']]);
+
+    expect(array_map(fn (string $problem): string => str_replace(BrokenOrderResource::class, '', $problem), array_slice(panelProblems($panel), 1)))->toBe([
+        '::export(): two formats are [csv].',
+        '::export(): two columns are [reference].',
+        '::export(): [packer__password] would tell what '.Editor::class.' hides.',
+        '::export(): [title] names a column of '.DepotIssue::class.", but the resource's model is ".Order::class.'.',
+        '::import(): [total] is no field that the form writes, which an import writes through.',
+        "::import(): [email] has a fallback(), which only a relationship's column takes.",
+        "::import(): [packer.name] finds a record by its title, and the form's field offers none. Make it a Select::relationship().",
+        '::import(): resolveRecord() finds records by [note], which the import has no column of.',
+        '::import(): options() asks for [password], and a queue keeps neither a file nor a password.',
+    ])
+        ->and(app(TransferProblems::class)->declared($definition, $resources))->toBe(['The queue tells the user under the bell that an import or a queued export ended: add databaseNotifications() to the [faulty] panel.'])
+        ->and(app(TransferProblems::class)->declared($panel->databaseNotifications()->definition(), $resources))->toBe([
+            "The files of exports and imports are on [public], a public disk, where anyone reads them. Name a private one with `fileDisk()`, or with the panel's `filesDisk()`.",
+        ]);
+});
+
+it('lists what queued actions lack around them', function () {
+    config(['queue.default' => 'database', 'queue.connections.database.retry_after' => 80]);
+    $panel = fn (): Panel => Panel::make('stock')->renderer(PlainRenderer::class)->accessFor('open-admin')->pages([StockDashboard::class]);
+    expect(array_values(array_filter(panelProblems($panel()), fn (string $problem): bool => str_contains($problem, '[recount]'))))->toHaveCount(1)
+        ->and(implode(panelProblems($panel())))->toContain('[recount] runs on the queue, and tells its user how it ended under the bell: add databaseNotifications() to the panel.')
+        ->and(implode(panelProblems($panel()->databaseNotifications())))->not->toContain('recount');
+    config(['queue.connections.database.retry_after' => 60]);
+    expect(implode(panelProblems($panel()->databaseNotifications())))->toContain("[recount] may run for 60 seconds, and the queue [database] takes its job for lost after 60: raise the connection's `retry_after`.");
+});
+
+it('lists what keeps a list or a widget from following a change', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin');
+
+    expect(panelProblems($panel->pages([RadioDashboard::class])))->toContain('Halogen\Tests\Fixtures\Radio\RadioDashboard::widgets(): ParcelFigures is live() with '.Order::class.', whose records no resource of the panel lists.')
+        ->and(panelProblems($panel->resources([ParcelResource::class])))->toContain(ParcelResource::class.'::table(): liveOnChannel(): [parcels.{tenant}] holds `{tenant}`, and the panel has none. Drop it.')
+        ->and(panelProblems(Panel::make('campus')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([CampusCourses::class, CampusLessons::class])->pages([LessonDashboard::class])->databaseNotifications()))
+        ->toContain(LessonDashboard::class.'::widgets(): LessonFigures is live() with '.Lesson::class.', whose lists are each under a parent record and told of apart. Leave it out.')
+        ->toContain(LessonDashboard::class.'::widgets(): LessonTable shows the table of '.CampusLessons::class.", whose records have their pages under a parent record. Show another resource's.");
 });

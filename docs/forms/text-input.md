@@ -235,19 +235,23 @@ Before changing an email address, you may ask for the signed-in user's password.
 
 ## Keeping a secret [#secret]
 
-For a setting such as a payment gateway key, you may use :rust[`Secret`]:go[`form.Secret`]. Halogen masks the field and its entry in the activity log. The form never sends the saved key back to the browser, and leaving the field blank keeps that key:
+:rust[For a setting such as a payment gateway key, you may use `Secret`. Halogen masks the field and its entry in the activity log.]:go[For a setting such as a payment gateway key, you may use `form.Secret`. Halogen masks the field and its entry in the activity log.]:php[For a setting such as a payment gateway key, you may use the `password` method, which masks the field.] The form never sends the saved key back to the browser, and leaving the field blank keeps that key:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/payment-gateway-key]{meta='title="src/admin/pages/settings.rs" preview="An empty Payment gateway key input with a reminder that leaving it blank keeps the current key."'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/payment-gateway-key]{meta='title="admin/settings.go"'}
 
-Use :rust[`Secret::new`]:go[`form.NewSecret`] to wrap a value and :rust[`is_empty`]:go[`IsZero`] to check whether it contains any text. Call :rust[`expose`]:go[`Expose`] only where you need the original text, such as when configuring the gateway:
+::include[../../php/examples/shop/docs/forms/text-input.php#forms/text-input/payment-gateway-key]{meta='title="app/Admin/SettingsPage.php"'}
+
+:rust[Use `Secret::new` to wrap a value and `is_empty` to check whether it contains any text. Call `expose` only where you need the original text, such as when configuring the gateway:]:go[Use `form.NewSecret` to wrap a value and `IsZero` to check whether it contains any text. Call `Expose` only where you need the original text, such as when configuring the gateway:]:php[Cast the column to `encrypted` in your model so Laravel encrypts the key before storing it. The panel won't start without this cast. List the column in `$hidden` too, to keep the key out of the model's JSON:]
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/text_input/mod.rs#forms/text-input/secret]{meta='title="src/admin/pages/settings.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/text-input/admin/inputs.go#forms/text-input/secret]{meta='title="admin/settings.go"'}
 
-A secret serializes as plain text. If you write your own settings store, encrypt the value when you store it.
+::include[../../php/examples/shop/docs/app/Models/GatewaySettings.php#forms/text-input/secret]{meta='title="app/Models/GatewaySettings.php"'}
+
+:rust[A secret serializes as plain text. If you write your own settings store, encrypt the value when you store it.]:go[A secret serializes as plain text. If you write your own settings store, encrypt the value when you store it.]:php[Reading the property in your own code returns the original text.]
 
 ## Adding text or an icon beside the input
 

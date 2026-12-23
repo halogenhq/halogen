@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Accounts;
+
+use Halogen\Events\AccountDeleted;
+use Halogen\Http\ActionStates;
+use Halogen\Http\Catalog;
+use Halogen\I18n\Words;
+use Halogen\PanelDefinition;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use LogicException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
+
+/** @internal */
+final readonly class AccountDeletion
+{
+    public function __construct(private PanelDefinition $panel, private Gate $gate) {}
+
+    /** Why the user may not delete their account, or null where they may. */
+    public function denial(Authenticatable $user): ?string
+    {
+        $ability = $this->panel->accounts->deletionAbility;
+        $answer = $ability === null ? null : $this->gate->forUser($user)->inspect($ability, $user);
+
+        return $answer === null || $answer->allowed() ? null : ActionStates::reason($answer) ?? Words::text('This action is unauthorized.');
+    }
+
+    public function delete(Authenticatable $user): void
+    {
+        if (! $user instanceof Model) {
+            throw new LogicException('The panel deletes the account of an Eloquent model alone, and '.$user::class.' is none.');
+        }
+        try {
+            $user->getConnection()->transaction(function () use ($user): void {
+                $held = $user->newQueryWithoutScopes()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
+                $denial = $this->denial($held);
+                if ($denial !== null) {
+                    throw new AuthorizationException($denial);
+                }
+                if ($this->panel->accounts->onDeletion !== null) {
+                    ($this->panel->accounts->onDeletion)($held);
+                }
+                if ($held->delete() !== true) {
+                    throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
+                }
+            });
+        } catch (QueryException $refused) {
+            throw str_starts_with((string) $refused->getCode(), '23') ? new ConflictHttpException(Catalog::current()->message('resources.in_use'), $refused) : $refused;
+        }
+        $id = $user->getAuthIdentifier();
+        event(new AccountDeleted($this->panel->id, is_int($id) || is_string($id) ? $id : null, request()->ip()));
+    }
+}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Actions\ChangeRole;
 use App\Admin\Pages\ContactDetailsPage;
 use App\Admin\RelationManagers\StaffBeats;
 use App\Admin\RelationManagers\StaffPosts;
@@ -11,6 +12,10 @@ use App\Admin\RelationManagers\StaffReviews;
 use App\Enums\Role;
 use App\Models\User;
 use DateTimeZone;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\DeleteAction;
+use Halogen\Action\EditAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Files\FileVisibility;
@@ -171,7 +176,7 @@ final class StaffResource extends Resource
                 ->queryUsing(fn (Builder $query, array $zones) => in_array(self::NEWSROOM, $zones, true)
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
-        ]);
+        ])->recordActions([ActionGroup::make([ViewAction::make(), EditAction::make(), ChangeRole::class, DeleteAction::make()])]);
     }
 
     /** The editors thank the quarter's busiest writers at the newsroom's meeting. */

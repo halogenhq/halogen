@@ -19,9 +19,11 @@ final readonly class NestedResources
     public function __construct(private PanelResources $resources, private ResourceAccess $access) {}
 
     /**
-     * @param  \Halogen\Resource<Model>  $resource
+     * @template TResource of \Halogen\Resource<Model>
+     *
+     * @param  TResource  $resource
      * @param  string  $key  The parent's in the URL. One in the trash takes no visit.
-     * @return \Halogen\Resource<Model>
+     * @return TResource
      */
     public function under(Resource $resource, string $key): Resource
     {
@@ -39,7 +41,24 @@ final readonly class NestedResources
      */
     public function at(string $path): ?Resource
     {
-        foreach ($this->resources->all() as $resource) {
+        return $this->find($this->resources->all(), $path);
+    }
+
+    /** The page whose `slug` on the wire is the path, such as `settings`, or `posts/6/seo` for a record's. */
+    public function page(string $path): ?PageResource
+    {
+        return $this->find([...$this->resources->pages(), ...$this->resources->recordPages()], $path);
+    }
+
+    /**
+     * @template TResource of \Halogen\Resource<Model>
+     *
+     * @param  array<TResource>  $resources
+     * @return TResource|null
+     */
+    private function find(array $resources, string $path): ?Resource
+    {
+        foreach ($resources as $resource) {
             $parent = $resource->parentResource();
             if ($parent === null) {
                 if ($resource->path() === $path) {

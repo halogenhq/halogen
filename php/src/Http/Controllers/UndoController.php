@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Http\Catalog;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\SavedRecord;
@@ -40,6 +41,7 @@ final readonly class UndoController
         private Undos $undos,
         private RecordWriter $writer,
         private SavedRecord $saved,
+        private WriteAnnouncer $announcer,
         #[RouteParameter('resource')] string $resource,
         #[RouteParameter('token')] private string $token,
     ) {
@@ -51,18 +53,19 @@ final readonly class UndoController
         [$undos, $ends] = $this->undos->claim($this->resource, $this->token);
         $written = [];
         $kept = $refused = 0;
-        try {
-            (new ($this->resource->model()))->getConnection()->transaction(function () use ($undos, &$written, &$kept, &$refused): void {
-                foreach ($undos as $undo) {
-                    try {
-                        $written[] = $this->writer->undo($this->resource, $undo);
-                    } catch (StaleRecord) {
-                        $kept++;
-                    } catch (Throwable $failure) {
-                        self::isRefusal($failure) ? $refused++ : throw $failure;
-                    }
+        $run = function () use ($undos, &$written, &$kept, &$refused): void {
+            foreach ($undos as $undo) {
+                try {
+                    $written[] = $this->writer->undo($this->resource, $undo);
+                } catch (StaleRecord) {
+                    $kept++;
+                } catch (Throwable $failure) {
+                    self::isRefusal($failure) ? $refused++ : throw $failure;
                 }
-            });
+            }
+        };
+        try {
+            $this->announcer->gather(fn () => (new ($this->resource->model()))->getConnection()->transaction($run));
         } catch (Throwable $failure) {
             $isKept = $this->undos->giveBack($this->resource, $this->token, $undos, $ends);
             report($failure);

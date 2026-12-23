@@ -1,0 +1,291 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Events\ExportDownloaded;
+use Halogen\Tests\DepotTestCase;
+use Halogen\Tests\Fixtures\Depot\DepotIssue;
+use Halogen\Tests\Fixtures\Depot\Order;
+use Halogen\Tests\Fixtures\Depot\OrderResource;
+use Halogen\Tests\Fixtures\Depot\OrderStatus;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Newsroom\Publication;
+use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
+
+use function Pest\Laravel\artisan;
+use function Pest\Laravel\from;
+use function Pest\Laravel\get;
+use function Pest\Laravel\postJson;
+
+uses(DepotTestCase::class);
+
+/** @return array{Publication, Editor} */
+function depot(string $role = 'admin', string $slug = 'forge'): array
+{
+    $publication = Publication::query()->where('slug', $slug)->first() ?? publication($slug);
+    $editor = editor($publication);
+    $editor->forceFill(['role' => $role])->save();
+    switchTo($editor);
+
+    return [$publication, $editor];
+}
+
+/** @param array<string, mixed> $attributes */
+function order(Publication $publication, string $reference, array $attributes = []): Order
+{
+    return Order::query()->create(['publication_id' => $publication->id, 'reference' => $reference, 'email' => strtolower($reference).'@example.com', ...$attributes])->refresh();
+}
+
+/**
+ * @param  array<mixed>  $asked
+ * @return TestResponse<Response>
+ */
+function export(array $asked = [], string $list = 'forge/orders'): TestResponse
+{
+    return from("http://localhost/depot/{$list}")->post("/depot/{$list}/exports", $asked, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('depot')]);
+}
+
+/**
+ * @param  TestResponse<Response>  $answer
+ * @return list<list<string>> The rows of the file that the browser downloads next.
+ */
+function streamed(TestResponse $answer): array
+{
+    $url = (string) $answer->assertStatus(409)->headers->get('X-Inertia-Location');
+
+    return rowsOf(get($url)->assertOk()->assertHeader('Content-Type', 'text/csv; charset=utf-8')->streamedContent());
+}
+
+/** @return list<list<string>> */
+function rowsOf(string $csv): array
+{
+    expect($csv)->toStartWith("\u{FEFF}");
+    $lines = array_filter(explode("\r\n", substr($csv, 3)), fn (string $line): bool => $line !== '');
+
+    return array_values(array_map(fn (string $line): array => array_map(strval(...), str_getcsv($line, escape: '')), $lines));
+}
+
+/** What waits in the queue. The suite is past the memory that a worker of its own stops at. */
+function work(): void
+{
+    artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+}
+
+/** @return array<string, mixed> What the bell's last message says. */
+function told(Editor $editor): array
+{
+    /** @var array<string, mixed> */
+    return $editor->notifications()->latest('id')->sole()->data;
+}
+
+function fileOf(Editor $editor): string
+{
+    $url = data_get(told($editor), 'actions.0.url');
+
+    return is_string($url) ? $url : '';
+}
+
+it('offers the columns that the user sees, and those of its own', function () {
+    [$publication] = depot('editor');
+    order($publication, 'F-1');
+    $schema = wire(propsOf(get('/depot/forge/orders'), 'ResourcesIndexProps'));
+    $exporter = data_get($schema, 'resource.table.exporter');
+
+    expect(data_get($exporter, 'columns'))->toBe([
+        ['label' => 'Reference', 'name' => 'reference', 'selected' => true],
+        ['label' => 'Email', 'name' => 'email', 'selected' => true],
+        ['label' => 'Status', 'name' => 'status', 'selected' => true],
+        ['label' => 'Total (EUR)', 'name' => 'total', 'selected' => true],
+        ['label' => 'Weight', 'name' => 'weight', 'selected' => true],
+        ['label' => 'Packer', 'name' => 'packer__name', 'selected' => true],
+        ['label' => 'Sent on', 'name' => 'sent_on', 'selected' => true],
+        ['label' => 'Paid at', 'name' => 'paid_at', 'selected' => true],
+        ['label' => 'Note', 'name' => 'note'],
+        ['label' => 'Labels', 'name' => 'tags', 'selected' => true],
+        ['label' => 'Is gift', 'name' => 'is_gift', 'selected' => true],
+        ['label' => 'Formula', 'name' => 'formula', 'selected' => true],
+    ])
+        ->and(data_get($exporter, 'formats'))->toBe(['csv', 'xlsx'])
+        ->and(data_get($exporter, 'options.0.name'))->toBe('mask')
+        // The toolbar has the export.
+        ->and(array_column((array) data_get($schema, 'headerActions'), 'label'))->toBe(['Count stock', 'Import'])
+        ->and(data_get($schema, 'resource.table.toolbarActions.0.name'))->toBe('export');
+
+    depot('freelancer');
+    $schema = wire(propsOf(get('/depot/forge/orders'), 'ResourcesIndexProps'));
+    expect(data_get($schema, 'resource.table.exporter'))->toBeNull()->and(array_column((array) data_get($schema, 'headerActions'), 'name'))->not->toContain('export');
+});
+
+it('streams what the list shows, for a spreadsheet to read', function () {
+    Event::fake([ExportDownloaded::class]);
+    [$publication, $editor] = depot();
+    order($publication, 'F-2', ['status' => OrderStatus::Sent, 'total' => 123450, 'weight' => 2, 'packer_id' => $editor->id, 'sent_on' => '2026-12-01', 'paid_at' => '2026-12-02 03:04:05', 'tags' => ['a', 'b'], 'is_gift' => true, 'cost' => 7]);
+    order($publication, 'F-1', ['email' => '=HYPERLINK("x")@example.com']);
+    order(publication('mill'), 'M-1');
+
+    $rows = streamed(export(['query' => 'sort=-reference']));
+
+    expect($rows)->toBe([
+        ['Reference', 'Email', 'Status', 'Total (EUR)', 'Weight', 'Cost', 'Packer', 'Sent on', 'Paid at', 'Labels', 'Is gift', 'Formula'],
+        ['F-2', 'f-2@example.com', 'On its way', '123450', '2.0 kg', '7', 'Ada Lovelace', '2026-12-01', '2026-12-02T03:04:05Z', 'a | b', 'true', '=1+1'],
+        ['F-1', '\'=HYPERLINK("x")@example.com', 'To pack', '0', '', '', '', '', '', '', 'false', '=1+2'],
+    ]);
+    Event::assertDispatched(fn (ExportDownloaded $event): bool => $event->panel === 'depot' && $event->resource === OrderResource::class && $event->actor === $editor->id);
+});
+
+it('takes the columns, the search, the filters and the ticked records', function () {
+    [$publication] = depot();
+    $orders = array_map(fn (string $reference): Order => order($publication, $reference, ['status' => $reference === 'F-3' ? OrderStatus::Sent : OrderStatus::Open]), ['F-1', 'F-2', 'F-3', 'G-1']);
+    $foreign = order(publication('mill'), 'M-1');
+    $columns = ['columns' => ['reference']];
+
+    expect(array_merge(...streamed(export([...$columns, 'query' => '?search=F-&filter[status]=open']))))->toBe(['Reference', 'F-1', 'F-2'])
+        ->and(array_merge(...streamed(export([...$columns, 'keys' => [(string) $orders[3]->id, (string) $foreign->id, 'nope']]))))->toBe(['Reference', 'G-1'])
+        ->and(array_merge(...streamed(export([...$columns, 'except' => [(string) $orders[0]->id]]))))->toBe(['Reference', 'F-2', 'F-3', 'G-1'])
+        ->and(streamed(export(['columns' => ['email', 'reference'], 'keys' => [(string) $orders[0]->id], 'options' => ['mask' => true]])))->toBe([['Reference', 'Email'], ['F-1', 'f**************']]);
+});
+
+it('refuses columns, formats and options that it does not offer', function (array $asked, string $field) {
+    depot('editor');
+    export($asked)->assertRedirect('http://localhost/depot/forge/orders')->assertSessionHasErrors($field);
+})->with([
+    'an unknown column' => [['columns' => ['password']], 'columns'],
+    'one that the policy keeps' => [['columns' => ['cost']], 'columns'],
+    'no column' => [['columns' => []], 'columns'],
+    'an unknown format' => [['format' => 'pdf'], 'format'],
+    'an option' => [['options' => ['mask' => 'sometimes']], 'options.mask'],
+    'too many ticks' => [['keys' => array_map(strval(...), range(1, 1001))], 'keys'],
+]);
+
+it('writes no more than the page showed where the list reads only a part of its query', function () {
+    [$publication] = depot();
+    order($publication, 'F-1');
+    export(['query' => 'filter[gone]=1'])->assertRedirect();
+    expect(toasted()['status'] ?? null)->toBe('danger');
+});
+
+it('asks the policy, the session and the signature for a file', function () {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    $url = (string) export()->headers->get('X-Inertia-Location');
+    get(str_replace('signature=', 'signature=0', $url))->assertForbidden();
+    get(strtok($url, '?') ?: '')->assertForbidden();
+
+    depot();
+    get($url)->assertNotFound();
+    switchTo($editor);
+    $editor->forceFill(['role' => 'freelancer'])->save();
+    get($url)->assertForbidden();
+    $editor->forceFill(['role' => 'admin'])->save();
+    get($url)->assertOk();
+    get($url)->assertNotFound();
+
+    $url = (string) export()->headers->get('X-Inertia-Location');
+    Date::setTestNow(now()->addMinutes(6));
+    get($url)->assertForbidden();
+
+    depot('freelancer');
+    export()->assertForbidden();
+    postJson('/depot/forge/orders/actions/export')->assertNotFound();
+});
+
+it('counts the exports of each user', function () {
+    [$publication] = depot();
+    order($publication, 'F-1');
+    foreach (range(1, 10) as $time) {
+        export()->assertStatus(409);
+    }
+    postJson('/depot/forge/orders/exports')->assertTooManyRequests()->assertHeader('Retry-After');
+    depot();
+    export()->assertStatus(409);
+});
+
+it('writes a workbook from the queue, and tells its user', function () {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1', ['total' => 1250, 'email' => '=1+1@example.com', 'weight' => '3.5', 'note' => str_repeat('a', 255)]);
+    export(['format' => 'xlsx', 'columns' => ['reference', 'email', 'total', 'weight', 'formula']])->assertRedirect('http://localhost/depot/forge/orders');
+    expect(toasted()['title'] ?? null)->toBe('Export started');
+
+    $message = told($editor);
+    $url = fileOf($editor);
+    expect($message)->toMatchArray(['title' => 'Export ready', 'body' => '1 row exported.', 'status' => 'success'])->and($url)->toMatch('~^/depot/forge/orders/exports/[0-9A-Za-z]{26}\.xlsx$~');
+    $answer = get($url)->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')->assertDownload('orders.xlsx');
+
+    $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+    file_put_contents($path, $answer->streamedContent());
+    $archive = new ZipArchive;
+    $archive->open($path);
+    $sheet = (string) $archive->getFromName('xl/worksheets/sheet1.xml');
+    expect($sheet)->not->toContain('<f>')->toContain('ySplit="1"')->toContain('<v>1250</v>')
+        ->and(implode($sheet, [(string) $archive->getFromName('xl/sharedStrings.xml')]))->not->toContain("'=1+1");
+
+    // Its parts are gone, and its name says nothing to another user.
+    expect(Storage::disk('local')->allFiles())->toHaveCount(1);
+    depot();
+    get($url)->assertNotFound();
+    switchTo($editor);
+    $editor->forceFill(['role' => 'freelancer'])->save();
+    get($url)->assertForbidden();
+    $editor->forceFill(['role' => 'admin'])->save();
+    $editor->publications()->detach();
+    get($url)->assertNotFound();
+});
+
+it('queues a file that is too large to wait for', function () {
+    OrderResource::$maxRows = 1;
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    order($publication, 'F-2');
+    export(['columns' => ['reference']])->assertRedirect();
+    // A second click starts no other.
+    export(['columns' => ['reference']])->assertRedirect();
+
+    expect(rowsOf(get(fileOf($editor))->streamedContent()))->toBe([['Reference'], ['F-1'], ['F-2']]);
+});
+
+it('keeps a file for the panel\'s days alone', function () {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    export(['format' => 'xlsx']);
+    $url = fileOf($editor);
+    Date::setTestNow(now()->addDays(2)->addMinute());
+    get($url)->assertStatus(410)->assertSee('2 days');
+    touch(Storage::disk('local')->path(Storage::disk('local')->allFiles()[0]), now()->subDays(3)->getTimestamp());
+    artisan('halogen:prune');
+    expect(Storage::disk('local')->allFiles())->toBe([]);
+});
+
+it('stops the queue where the user lost their access since', function (Closure $lose) {
+    [$publication, $editor] = depot();
+    order($publication, 'F-1');
+    config(['queue.default' => 'database']);
+    export(['format' => 'xlsx']);
+    $lose($editor);
+    work();
+
+    expect(told($editor))->toMatchArray(['title' => 'Export failed', 'status' => 'danger'])->and(Storage::disk('local')->allFiles())->toBe([]);
+})->with([
+    'the export' => [fn (Editor $editor) => $editor->forceFill(['role' => 'freelancer'])->save()],
+    'the panel' => [fn (Editor $editor) => $editor->forceFill(['role' => 'reader'])->save()],
+    'the tenant' => [fn (Editor $editor) => $editor->publications()->detach()],
+    'a column of it' => [fn (Editor $editor) => $editor->forceFill(['role' => 'editor'])->save()],
+]);
+
+it('exports related records within their owner', function () {
+    [$publication] = depot();
+    $issue = DepotIssue::query()->create(['publication_id' => $publication->id, 'title' => 'June']);
+    order($publication, 'F-1', ['issue_id' => $issue->id]);
+    order($publication, 'F-2', ['issue_id' => $issue->id]);
+    order($publication, 'F-3');
+    $list = "forge/issues/{$issue->id}/relations/orders";
+    expect(array_column((array) data_get(manager("/depot/forge/issues/{$issue->id}/edit?relation=orders", 'orders'), 'resource.table.headerActions'), 'name'))->toBe(['create', 'import', 'export']);
+
+    expect(streamed(export(['columns' => ['reference'], 'query' => 'orders[search]=F-2'], $list)))->toBe([['Reference'], ['F-2']]);
+    export([], $list)->assertSessionHasErrors('columns');
+    $other = DepotIssue::query()->create(['publication_id' => publication('mill')->id, 'title' => 'June']);
+    export([], "forge/issues/{$other->id}/relations/orders")->assertNotFound();
+});

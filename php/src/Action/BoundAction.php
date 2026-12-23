@@ -52,7 +52,7 @@ final readonly class BoundAction
     public function label(): string
     {
         return $this->definition->label ?? ($this->definition instanceof BuiltinAction
-            ? Catalog::current()->message('actions.'.str_replace('-', '_', $this->name))
+            ? Catalog::current()->message(($this->definition instanceof TransferAction ? 'table.' : 'actions.').str_replace('-', '_', $this->name))
             : Words::text((new Name($this->name))->label()));
     }
 
@@ -153,6 +153,7 @@ final readonly class BoundAction
         $isRecordless = ! $this->isOnRecords() && $this->kind !== ActionKind::Form;
         $asksRecord = fn (?Closure $closure): bool => $closure !== null && (new ReflectionFunction($closure))->getNumberOfRequiredParameters() > 0;
         $problems = [
+            'is no ID for an address: name() it with lowercase letters, digits and hyphens.' => $own?->name !== null && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $own->name) !== 1,
             'has no URL: name it with url() or urlUsing().' => $this->definition instanceof UrlAction && $this->definition->url === null,
             'runs on no record, and its closure takes one.' => $isRecordless && ($asksRecord($this->definition->visible)
                 || $asksRecord($own?->disabled) || $asksRecord($this->pageBadge())
@@ -160,6 +161,9 @@ final readonly class BoundAction
             'can\'t download a file: one record\'s action alone can.' => $own?->isDownload && $this->kind !== ActionKind::Record,
             'takes files, which an action on one record or on none can, and one that downloads can\'t.' => ! $this->takesUploads()
                 && array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles()),
+            'has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().' => $own !== null && ! $own->isQueued && ($own->timeout !== null || $own->isExclusive),
+            'runs on the queue, after the request: it can\'t download a file, take an upload or change its row at once.' => $own !== null && $own->isQueued
+                && ($own->isDownload || $own->optimistic !== null || $own->optimisticOf !== null || array_any(iterator_to_array(FormTree::declared($this->fields)), fn (Field $field): bool => $field instanceof HoldsFiles && $field->takesFiles())),
             'can\'t be atomic(): it runs once.' => $own?->isAtomic && ! $this->handler instanceof BulkAction,
             'is undoable(), which takes the change of a record back: it runs on none, or answers with a file.' => $own?->isUndoable && ($isRecordless || $own->isDownload),
             'has requiresVersion(), and runs on no record.' => $isRecordless && $this->isVersioned(),

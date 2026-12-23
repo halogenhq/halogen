@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Imports;
+
+use Generator;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The rows of a CSV file as they are, in the encoding and with the separator that its bytes tell.
+ *
+ * @internal
+ */
+final readonly class CsvRows
+{
+    private const array SEPARATORS = [',', ';', "\t", '|'];
+
+    /**
+     * @return Generator<int, list<string>>
+     *
+     * @throws ValidationException
+     */
+    public static function of(string $bytes, int $headerOffset, int $maxColumns): Generator
+    {
+        $text = self::decoded($bytes);
+        $separator = self::separator($text, $headerOffset);
+        $sep = preg_quote($separator, '/');
+        $quoted = '/\G"((?:[^"]|"")*+)"(?='.$sep.'|\r?\n|\r?\z)/';
+        $length = strlen($text);
+        $row = [];
+        for ($at = 0; $at < $length || $row !== [];) {
+            if (($text[$at] ?? '') === '"') {
+                // One that text follows, or that nothing closes, holds another cell than the file meant.
+                if (preg_match($quoted, $text, $cell, 0, $at) !== 1) {
+                    throw RefusedFile::because('unreadable');
+                }
+                $row[] = str_replace('""', '"', $cell[1]);
+                $at += strlen($cell[0]);
+            } else {
+                $end = $at + strcspn($text, "{$separator}\n", $at);
+                $cell = substr($text, $at, $end - $at);
+                $row[] = ($text[$end] ?? "\n") === "\n" ? rtrim($cell, "\r") : $cell;
+                $at = $end;
+            }
+            if (count($row) > $maxColumns) {
+                throw RefusedFile::because('too_many_columns', ['max' => $maxColumns]);
+            }
+            if (($text[$at] ?? '') === $separator) {
+                $at++;
+                if ($at < $length) {
+                    continue;
+                }
+                $row[] = '';
+            }
+            yield $row;
+            $row = [];
+            $at += ($text[$at] ?? '') === "\r" ? 2 : 1;
+        }
+    }
+
+    private static function decoded(string $bytes): string
+    {
+        return match (true) {
+            str_starts_with($bytes, "\xEF\xBB\xBF") => mb_scrub(substr($bytes, 3), 'UTF-8'),
+            str_starts_with($bytes, "\xFF\xFE") => mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16LE'),
+            str_starts_with($bytes, "\xFE\xFF") => mb_convert_encoding(substr($bytes, 2), 'UTF-8', 'UTF-16BE'),
+            mb_check_encoding($bytes, 'UTF-8') => $bytes,
+            default => mb_convert_encoding($bytes, 'UTF-8', 'Windows-1252'),
+        };
+    }
+
+    /** The one that the header has the most of outside its quotes. */
+    private static function separator(string $text, int $headerOffset): string
+    {
+        $start = (string) preg_replace('/"[^"]*+"/', '', substr($text, 0, 1024 * 1024));
+        $lines = array_values(array_filter(explode("\n", $start), fn (string $line): bool => trim($line) !== ''));
+        $counts = array_map(fn (string $separator): int => substr_count($lines[$headerOffset] ?? '', $separator), self::SEPARATORS);
+
+        return self::SEPARATORS[(int) array_search(max($counts), $counts, true)];
+    }
+}

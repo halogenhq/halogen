@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Accounts\AccountProblems;
+use Halogen\Accounts\AccountResource;
 use Halogen\Action\Input;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
@@ -15,6 +17,7 @@ use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Transfers\TransferProblems;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -31,7 +34,7 @@ use LogicException;
 final class PanelResources
 {
     // The panel's own pages.
-    private const array RESERVED = ['lang', 'login', 'logout', 'uploads', 'user-menu'];
+    private const array RESERVED = ['broadcasting', 'confirm-password', 'database-notifications', 'forgot-password', 'lang', 'login', 'logout', 'password', 'queued-runs', 'register', 'reset-password', 'uploads', 'user-menu', 'verify-email'];
 
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
@@ -46,11 +49,12 @@ final class PanelResources
         Container $container,
         Declarations $declarations,
         Catalogs $catalogs,
+        TransferProblems $transfers,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
         }
     }
 
@@ -65,10 +69,16 @@ final class PanelResources
             $resource = $container->make($class);
             $resources[$class] = $resource;
         }
-        foreach ($panel->pages as $class) {
+        $hasHome = false;
+        foreach (array_filter([...$panel->pages, $panel->accounts->profile]) as $class) {
             /** @var PanelPage $page */
             $page = $container->make($class);
-            $resources[$class] = new PageResource($page);
+            $isHome = $page instanceof Dashboard && $page->isHome();
+            $hasHome = $hasHome || $isHome;
+            $resources[$class] = new PageResource($page, $isHome ? $panel->widgets : []);
+        }
+        if ($panel->widgets !== [] && ! $hasHome) {
+            throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
         }
         foreach ($resources as $class => $resource) {
             self::nest($resource, $class, $resources);
@@ -100,6 +110,16 @@ final class PanelResources
             if ($cluster !== null) {
                 self::requireKebab(Cluster::of($cluster)->slug(), $cluster);
                 self::claim($slugs, Cluster::of($cluster)->slug(), $cluster);
+            }
+            if ($resource instanceof PageResource && $resource->page instanceof Dashboard && $resource->page->isHome()) {
+                if ($cluster !== null) {
+                    throw new LogicException("{$class} is the panel's home, which joins no cluster. Give it a `slug()`.");
+                }
+                foreach (['', 'actions', 'fields'] as $slug) {
+                    self::claim($slugs, $slug, $class);
+                }
+
+                continue;
             }
             self::requireKebab($resource->slug(), $class);
             self::claim($slugs, self::listPath($resource), $class);
@@ -198,6 +218,12 @@ final class PanelResources
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->page instanceof UserMenuPage);
     }
 
+    /** @return array<class-string, PageResource> Those of a resource's records. */
+    public function recordPages(): array
+    {
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() !== null);
+    }
+
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
@@ -251,7 +277,9 @@ final class PanelResources
         }
         $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
 
-        return $this->route($isMenu ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...self::parentParameter($resource, $record), ...$parameters], $isAbsolute);
+        $isHome = $verb === 'index' && $resource->path() === '';
+
+        return $this->route($isMenu || $isHome ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...self::parentParameter($resource, $record), ...$parameters], $isAbsolute);
     }
 
     /**
@@ -277,7 +305,7 @@ final class PanelResources
     /** @param \Halogen\Resource<Model> $resource */
     public static function routeName(Resource $resource): string
     {
-        return str_replace('/', '.', $resource->declaredPath());
+        return $resource->declaredPath() === '' ? 'dashboard' : str_replace('/', '.', $resource->declaredPath());
     }
 
     /** @param array<string, mixed> $parameters */

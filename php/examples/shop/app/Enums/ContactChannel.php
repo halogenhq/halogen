@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Enums;
 
 use Halogen\HasLabel;
+use Halogen\Schema\Icon;
 
 enum ContactChannel: string implements HasLabel
 {
@@ -19,5 +20,21 @@ enum ContactChannel: string implements HasLabel
             self::Sms => 'SMS',
             self::Phone => 'Phone',
         };
+    }
+
+    /** @return array<string, Icon> */
+    public static function icons(): array
+    {
+        return [
+            self::Email->value => Icon::Mail,
+            self::Sms->value => Icon::MessageSquare,
+            self::Phone->value => Icon::Phone,
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function labels(): array
+    {
+        return array_column(array_map(fn (self $channel): array => [$channel->value, $channel->label()], self::cases()), 1, 0);
     }
 }

@@ -50,6 +50,8 @@ it('writes code that analysis accepts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class])->assertSuccessful();
     foreach (['Article', 'User', 'Form'] as $model) {
         ScratchTestCase::command('make:halogen-resource', ['model' => $model])->assertSuccessful();
+        ScratchTestCase::command('make:halogen-exporter', ['model' => $model, '--generate' => true, '--xlsx' => true])->assertSuccessful();
+        ScratchTestCase::command('make:halogen-importer', ['model' => $model])->assertSuccessful();
         ScratchTestCase::command('make:halogen-action', ['name' => "Mark{$model}", '--model' => $model])->assertSuccessful();
         ScratchTestCase::command('make:halogen-action', ['name' => "Note{$model}", '--model' => $model, '--input' => true])->assertSuccessful();
         ScratchTestCase::command('make:halogen-action', ['name' => "Mark{$model}s", '--model' => $model, '--bulk' => true, '--input' => true])->assertSuccessful();
@@ -57,6 +59,8 @@ it('writes code that analysis accepts', function () {
     foreach (['articles', 'bookmarks'] as $relation) {
         ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => $relation])->assertSuccessful();
     }
+    ScratchTestCase::command('make:halogen-page', ['name' => 'Profile', '--profile' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-page', ['name' => 'SignUp', '--registration' => true])->assertSuccessful();
     $root = dirname(__DIR__, 2);
     File::put(base_path('autoload.php'), "<?php\n\n(require '{$root}/vendor/autoload.php')->addPsr4('App\\\\', __DIR__.'/app');\n");
     File::put(base_path('phpstan.neon'), "includes:\n    - {$root}/extension.neon\nparameters:\n    level: max\n    parseModelCastsMethod: true\n    paths: [app/Admin, app/Providers]\n    tmpDir: storage/phpstan\n    databaseMigrationsPath: [{$root}/tests/Fixtures/Scratch/migrations]\n");

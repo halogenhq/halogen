@@ -26,11 +26,11 @@ Keep real code in the application. Put reusable definitions in a module that oth
 | Sample | Under `rust/examples/shop/` | Under `go/examples/shop/` | Under `php/examples/shop/` |
 |---|---|---|---|
 | Application | `src/`, `database/` or `tests/` | `admin/`, `bootstrap/`, `models/`, `database/` or the relevant package | `app/`, `database/` or `tests/` |
-| Alternative declaration | `docs/<group>/src/<page>.rs` | `docs/<section>/<page>/<package>/` | `docs/<section>/<page>.php` for a field or a column, `docs/app/` for a class |
-| Test shown on a page | `docs/<group>/tests/samples/<page>.rs` or an app test | A `_test.go` file alongside the example | `tests/` |
-| Test of a sample the page leaves out | A test target in the owning crate | `tests/samples/` | `tests/DocsTest.php` |
+| Alternative declaration | `docs/<group>/src/<page>.rs` | `docs/<section>/<page>/<package>/` | `docs/<section>/<page>.php` for a field, a column, an entry, a widget or a list of actions, `docs/app/` for a class |
+| Test shown on a page | `docs/<group>/tests/samples/<page>.rs` or an app test | A `_test.go` file alongside the example | `tests/Samples/` |
+| Test of a sample the page leaves out | A test target in the owning crate | `tests/samples/` | `tests/DocsTest.php`, or a test of the section such as `tests/ActionSamplesTest.php` |
 | Shared database cases | `tests/samples.rs` | `tests/samplecases/` | `tests/ConformanceTest.php` |
-| Preview comparisons | `docs/previews/tests/` | `tests/scenes/` | `tests/SamplesTest.php` |
+| Preview comparisons | `docs/previews/tests/` | `tests/scenes/` | `tests/SamplesTest.php`, `tests/ActionSamplesTest.php` and `tests/WidgetSamplesTest.php` |
 
 ### Rust
 
@@ -46,7 +46,7 @@ Match the package name the reader uses. Give incompatible declarations separate 
 
 ### PHP
 
-A file of `docs/forms` or `docs/tables` is a page's. It returns the form or the table of each sample by its region's ID, and `SamplesTest` compares each with its scene. A sample that is a class goes under `docs/app`, in a namespace of its own, so that two pages may each have a `CustomerResource`. Laravel finds a model's table and policy by the class's short name. Add the class to `DocsTest`, which boots it and checks what the page says of it.
+A file of `docs/forms`, `docs/tables`, `docs/infolists` or `docs/actions` is a page's. It returns the form, the table, the infolist or the actions of each sample by its region's ID, and `SamplesTest` or `ActionSamplesTest` compares each with its scene. A sample that is a class goes under `docs/app`, in a namespace of its own, so that two pages may each have a `CustomerResource`. Laravel finds a model's table and policy by the class's short name. Add the class to `DocsTest` or to its section's test, which boots it and checks what the page says of it. `ServesPanel` serves it in Shop's panel.
 
 Take a model, a table or a mail that only the samples need from `docs/models`, `docs/database` and `docs/mail`. Put the marker above the first `use`, since Pint sorts the imports below it.
 

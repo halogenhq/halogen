@@ -145,7 +145,7 @@ test("the comments queue's tabs, remembered query and filter", async ({ page, ru
         .toBeGreaterThan(5);
 });
 
-test("on a phone, the selection bar takes the toolbar's row, and selecting moves no card", async ({ page }) => {
+test("on a phone, the selection bar shows in the row above the cards, and selecting moves no card", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/forge/comments?group=');
     // A phone shows the queue as cards.

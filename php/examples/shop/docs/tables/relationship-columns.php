@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Customer;
+use App\Models\Order;
+use Halogen\Eloquent\Columns;
+use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+
+$customer = new Columns(Customer::class);
+$order = new Columns(Order::class);
+
+return [
+    'tables/relationship-columns/1' => Table::make([
+        // #region tables/relationship-columns/1
+        TextColumn::make($order->number)->searchable(),
+        TextColumn::relationship($order->customer->name)->label('Customer')->sortable()->searchable(),
+        TextColumn::count($order->items)->label('Lines')->sortable(),
+        TextColumn::sum($order->items->quantity)->label('Units'),
+        // #endregion tables/relationship-columns/1
+    ]),
+    'tables/relationship-columns/2' => Table::make([
+        // #region tables/relationship-columns/2
+        TextColumn::relationship($order->customer->name)->label('Customer'),
+        // #endregion tables/relationship-columns/2
+    ]),
+    'tables/relationship-columns/list' => Table::make([
+        TextColumn::make($customer->name),
+        // #region tables/relationship-columns/list
+        TextColumn::relationship($customer->orders->number)->label('Orders')->limitList(2),
+        // #endregion tables/relationship-columns/list
+    ]),
+    'tables/relationship-columns/3' => Table::make([
+        // #region tables/relationship-columns/3
+        TextColumn::count($customer->orders)->label('Orders')->sortable(),
+        // #endregion tables/relationship-columns/3
+    ]),
+    'tables/relationship-columns/5' => Table::make([
+        // #region tables/relationship-columns/5
+        TextColumn::sum($customer->orders->total)->label('Spent')->money('USD'),
+        // #endregion tables/relationship-columns/5
+    ]),
+    'tables/relationship-columns/6' => Table::make([
+        // #region tables/relationship-columns/6
+        TextColumn::avg($customer->orders->total)->label('Average order')->money('USD'),
+        // #endregion tables/relationship-columns/6
+    ]),
+    'tables/relationship-columns/7' => Table::make([
+        // #region tables/relationship-columns/7
+        TextColumn::computed('contact', fn (Customer $customer): string => $customer->phone ?? $customer->email)
+            ->sortableBy($customer->email)
+            ->searchableBy($customer->phone, $customer->email),
+        // #endregion tables/relationship-columns/7
+    ]),
+];

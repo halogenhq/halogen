@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Closure;
+use Halogen\Accounts\AccountSettings;
+use Halogen\Accounts\Login;
+use Halogen\Accounts\Registration;
+use Halogen\Accounts\RequestPasswordReset;
+use Halogen\Accounts\ResetPassword;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
@@ -14,11 +19,17 @@ use Halogen\Navigation\NavigationBuilder;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\Sidebar;
+use Halogen\Notifications\NotificationSettings;
+use Halogen\Schema\DatabaseNotificationsPosition;
+use Halogen\Schema\NotificationsPosition;
 use Halogen\Schema\SubNavigationPosition;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
 use Halogen\Tenancy\HasTenants;
 use Halogen\Tenancy\Tenant;
+use Halogen\Widgets\NoFilters;
+use Halogen\Widgets\Placement;
+use Halogen\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -71,6 +82,8 @@ final class Panel
 
     private ?string $filesDisk = null;
 
+    private int $exportsRetention = 7;
+
     private ?string $locale = null;
 
     /** @var (Closure(Request): ?string)|null */
@@ -86,9 +99,20 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
+    /** @var array{login?: class-string<Login>|null, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure} */
+    private array $accounts = [];
+
+    /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
+    private array $widgets = [];
+
+    private readonly NotificationSettings $notifications;
+
+    private bool $isBroadcasting = false;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
+        $this->notifications = new NotificationSettings;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -140,6 +164,141 @@ final class Panel
         return $this;
     }
 
+    /** @param class-string<Login> $page Takes the place of the panel's login page. */
+    public function login(string $page): self
+    {
+        $this->accounts['login'] = $page;
+
+        return $this;
+    }
+
+    /** Leaves the login to the application's own page, its `login` route, which has to lead back to the intended URL. */
+    public function withoutLogin(): self
+    {
+        $this->accounts['login'] = null;
+
+        return $this;
+    }
+
+    /** Emails a link to a user who forgot their password. The users' model is Laravel's `CanResetPassword`. */
+    public function passwordReset(): self
+    {
+        return $this->passwordResetPages(RequestPasswordReset::class, ResetPassword::class);
+    }
+
+    /**
+     * @param  class-string<RequestPasswordReset>  $request
+     * @param  class-string<ResetPassword>  $reset
+     */
+    public function passwordResetPages(string $request, string $reset): self
+    {
+        $this->accounts['requestPasswordReset'] = $request;
+        $this->accounts['resetPassword'] = $reset;
+
+        return $this;
+    }
+
+    /** @param class-string<Registration<*>> $page Where a guest creates an account. */
+    public function registration(string $page): self
+    {
+        $this->accounts['registration'] = $page;
+
+        return $this;
+    }
+
+    /** Keeps a user out until they open the link sent to their address. The users' model is Laravel's `MustVerifyEmail`. */
+    public function emailVerification(): self
+    {
+        $this->accounts['verifiesEmail'] = true;
+
+        return $this;
+    }
+
+    /** @param class-string<FormPage<*>> $page The user's own page, which leads the user menu and changes their password. */
+    public function profile(string $page): self
+    {
+        $this->accounts['profile'] = $page;
+
+        return $this;
+    }
+
+    /** For how long a confirmed password stands. `auth.password_timeout`, unless set. */
+    public function passwordConfirmation(int $seconds): self
+    {
+        if ($seconds < 1) {
+            throw new InvalidArgumentException('A password confirmation stands for at least a second.');
+        }
+        $this->accounts['confirmationSeconds'] = $seconds;
+
+        return $this;
+    }
+
+    /** Lets a user delete their own account from the profile, once they confirm their password. */
+    public function accountDeletion(): self
+    {
+        $this->accounts['deletesAccounts'] = true;
+
+        return $this;
+    }
+
+    /** Lets those delete their account whom the ability allows. The profile gives the others its reason. */
+    public function accountDeletionFor(string $ability): self
+    {
+        $this->accounts['deletionAbility'] = $ability;
+
+        return $this->accountDeletion();
+    }
+
+    /**
+     * Runs before the user's row goes, in its transaction, such as to hand their records over.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): void  $hook
+     */
+    public function onAccountDeletion(Closure $hook): self
+    {
+        $this->accounts['onDeletion'] = $hook;
+
+        return $this;
+    }
+
+    /**
+     * What the panel calls the user, in place of their `name`.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): string  $name
+     */
+    public function userNameUsing(Closure $name): self
+    {
+        $this->accounts['userName'] = $name;
+
+        return $this;
+    }
+
+    /**
+     * The URL of the user's picture. The panel shows their initials without one.
+     *
+     * @template TUser of Authenticatable
+     *
+     * @param  Closure(TUser): ?string  $url
+     */
+    public function userAvatarUsing(Closure $url): self
+    {
+        $this->accounts['userAvatar'] = $url;
+
+        return $this;
+    }
+
+    /** Takes the button that shows a password out of the panel's own password fields. */
+    public function withoutRevealablePasswords(): self
+    {
+        $this->shell['withoutRevealablePasswords'] = true;
+
+        return $this;
+    }
+
     /** How many logins may fail each minute from one network, which many colleagues may share. Five, unless set. */
     public function loginRateLimit(int $perMinute): self
     {
@@ -177,6 +336,18 @@ final class Panel
     public function pages(array $pages): self
     {
         $this->pages = [...$this->pages, ...$pages];
+
+        return $this;
+    }
+
+    /**
+     * Widgets that the home dashboard shows after its own, such as a plugin's.
+     *
+     * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
+     */
+    public function widgets(array $widgets): self
+    {
+        $this->widgets = [...$this->widgets, ...$widgets];
 
         return $this;
     }
@@ -296,6 +467,17 @@ final class Panel
         return $this;
     }
 
+    /**
+     * How many days the file of a queued export, and that of an import's failed rows, can be downloaded. Seven, unless set.
+     * `halogen:prune` deletes them after that.
+     */
+    public function exportsRetention(int $days): self
+    {
+        $this->exportsRetention = $days > 0 ? $days : throw new InvalidArgumentException('A file is kept for a day at least.');
+
+        return $this;
+    }
+
     /** The panel's language, such as `vi`. The application's, unless set. */
     public function locale(string $locale): self
     {
@@ -364,6 +546,72 @@ final class Panel
         return $this;
     }
 
+    private function accounts(): AccountSettings
+    {
+        $accounts = new AccountSettings(...$this->accounts);
+        if ($accounts->profile === null && ($accounts->deletesAccounts || $accounts->onDeletion !== null)) {
+            throw new LogicException("The [{$this->id}] panel deletes accounts from its profile: name one with `profile()`.");
+        }
+        if ($accounts->onDeletion !== null && ! $accounts->deletesAccounts) {
+            throw new LogicException("The [{$this->id}] panel has `onAccountDeletion()` and deletes no account: add `accountDeletion()` or `accountDeletionFor()`.");
+        }
+
+        return $accounts;
+    }
+
+    /**
+     * Shows a bell with the messages that `Notification::sendToDatabase()` keeps for the user in the table of
+     * `php artisan make:notifications-table`.
+     */
+    public function databaseNotifications(): self
+    {
+        $this->notifications->isStored = true;
+
+        return $this;
+    }
+
+    /** How often an open page counts the unread ones. Every 30 seconds, unless set. */
+    public function databaseNotificationsPollingInterval(int $seconds): self
+    {
+        $this->notifications->pollingInterval = $seconds > 0 ? $seconds : throw new InvalidArgumentException('A page polls at most every second. One that never does is `withoutDatabaseNotificationsPolling()`.');
+
+        return $this;
+    }
+
+    public function withoutDatabaseNotificationsPolling(): self
+    {
+        $this->notifications->pollingInterval = null;
+
+        return $this;
+    }
+
+    public function databaseNotificationsPosition(DatabaseNotificationsPosition $position): self
+    {
+        $this->notifications->bell = $position;
+
+        return $this;
+    }
+
+    /** Where the toasts show. */
+    public function notificationsPosition(NotificationsPosition $position): self
+    {
+        $this->notifications->toasts = $position;
+
+        return $this;
+    }
+
+    /**
+     * Tells the open pages of each write in the panel, through the application's default broadcast connection: lists, the
+     * sidebar's badges, the widgets that follow a model and open forms load again what changed, each under its user's own
+     * checks. Pages listen to a Reverb connection alone, and on any other they poll as they are set to.
+     */
+    public function broadcasting(): self
+    {
+        $this->isBroadcasting = true;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -385,12 +633,17 @@ final class Panel
             assetModules: $this->assetModules,
             shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
+            exportsRetention: $this->exportsRetention,
             locale: $this->locale,
             localeUsing: $this->localeUsing,
             translations: $this->translations,
             timezone: $this->timezone,
             timezoneUsing: $this->timezoneUsing,
             formDefaults: $this->formDefaults,
+            accounts: $this->accounts(),
+            notifications: $this->notifications,
+            widgets: $this->widgets,
+            isBroadcasting: $this->isBroadcasting,
         );
     }
 }

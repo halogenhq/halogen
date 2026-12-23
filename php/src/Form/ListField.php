@@ -305,6 +305,7 @@ abstract class ListField extends Field
         return array_keys(array_filter([
             'takes a count under zero.' => array_any([$this->minItems, $this->maxItems], fn (?int $count): bool => $count !== null && $count < 0) || $this->maxItemsForProcessing < 1,
             'takes more items than its maxItemsForProcessing() reads.' => $this->maxItems !== null && $this->maxItems > $this->maxItemsForProcessing,
+            'takes fewer items at most than its minItems().' => $this->minItems !== null && $this->maxItems !== null && $this->maxItems < $this->minItems,
             "needs a list from the model: cast its column to 'array'." => $this->isJson() && ! ModelCast::isJson($this->cast()),
         ]));
     }

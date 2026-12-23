@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\Broadcasting\LivePages;
 use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
@@ -50,6 +51,8 @@ use Halogen\Schema\Resource as Schema;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
+use Halogen\Widgets\Context;
+use Halogen\Widgets\WidgetProps;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -87,9 +90,11 @@ final readonly class ResourceController
         private SubNavigation $subNavigation,
         private RecordNeighbours $neighbours,
         private ManagerTables $managers,
+        private WidgetProps $widgets,
         private RecordEntries $entries,
         private PanelNavigation $navigation,
         private RelatedItems $items,
+        private LivePages $live,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -109,14 +114,13 @@ final readonly class ResourceController
         $header = $this->headerProps(Page::Index, null, array_values($pageActions));
         $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $above['subNavigation'] ?? []);
 
-        return Inertia::render(PageComponent::ResourcesIndex->value, [
+        return Inertia::render(PageComponent::ResourcesIndex->value, $this->live->ofList($this->resource, [
             'resource' => $this->resource(null, $table),
             ...$above,
             ...$header,
             ...($icons === null ? [] : ['iconNodes' => $icons]),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
-            'footerWidgets' => [],
-            'headerWidgets' => [],
+            ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)),
             ...$this->heading(),
             'records' => $list->records(...),
             'query' => $list->query(...),
@@ -133,7 +137,7 @@ final readonly class ResourceController
                 : null,
             'savedViews' => null,
             ...($this->resource->isSimple() ? ['simple' => true, 'recordModal' => $this->recordModal($request)] : []),
-        ]);
+        ]));
     }
 
     /** @return array{heading?: PageHeading} */
@@ -217,8 +221,11 @@ final readonly class ResourceController
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
 
+        $props = $this->recordProps($request, $found, Page::Edit);
+
         return Inertia::render(PageComponent::ResourcesEdit->value, [
-            ...$this->recordProps($request, $found, Page::Edit),
+            ...$props,
+            ...$this->live->ofRecord($this->resource, $found, $props['record']),
             'canView' => $this->access->allows($this->resource, 'view', $found),
             'formActions' => $this->resource->formLocked($found) === null ? $this->formActions($found) : new Map,
         ]);
@@ -375,8 +382,7 @@ final readonly class ResourceController
             ...$header,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
             ...$tabs,
-            'headerWidgets' => [],
-            'footerWidgets' => [],
+            ...$this->widgets->ofResource($request, $this->resource, new Context(page: $page, subject: $record, resource: $this->resource)),
             ...$managers,
             'entryUrls' => $entries->urls,
             ...$this->neighbours($request, $record, $page),

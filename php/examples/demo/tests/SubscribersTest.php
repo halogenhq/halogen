@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 use App\Enums\Role;
 use App\Enums\SubscriberStatus;
-use App\Mail\ConfirmSubscription;
 use App\Models\Subscriber;
-use Illuminate\Support\Facades\Mail;
+use App\Notifications\ConfirmSubscription;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 
 use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 
 it('mails a new reader the link that confirms their address', function () {
-    Mail::fake();
+    Notification::fake();
     actAs(Role::Moderator);
 
     post('/admin/forge/subscribers', ['email' => 'an@example.com', 'first_name' => "An O'Neil"])->assertRedirect('/admin/forge/subscribers');
 
     $reader = Subscriber::query()->where('email', 'an@example.com')->sole();
-    Mail::assertQueued(ConfirmSubscription::class, fn (ConfirmSubscription $mail): bool => $mail->hasTo('an@example.com'));
-    new ConfirmSubscription($reader)->assertSeeInText("Hi An O'Neil,")->assertSeeInText(URL::signedRoute('subscriptions.confirm', $reader));
+    Notification::assertSentTo($reader, ConfirmSubscription::class);
+    expect((new ConfirmSubscription)->toMail($reader)->greeting)->toBe("Hi An O'Neil,");
 
     get("/subscriptions/{$reader->id}/confirm")->assertForbidden();
     get(URL::signedRoute('subscriptions.confirm', $reader))->assertOk();
@@ -28,10 +28,10 @@ it('mails a new reader the link that confirms their address', function () {
 });
 
 it('mails none whom the team subscribes, or who needs no email', function (array $input) {
-    Mail::fake();
+    Notification::fake();
     actAs(Role::Moderator);
 
     post('/admin/forge/subscribers', ['email' => 'an@example.com', 'first_name' => 'An', ...$input])->assertRedirect('/admin/forge/subscribers');
 
-    Mail::assertNothingQueued();
+    Notification::assertNothingSent();
 })->with([[['send_confirmation' => false]], [['status' => 'subscribed']], [['status' => 'subscribed', 'send_confirmation' => true]]]);

@@ -17,6 +17,7 @@ use App\Admin\Pages\SeoPreviewPage;
 use App\Admin\RelationManagers\PostComments;
 use App\Admin\RelationManagers\PostIssues;
 use App\Admin\RelationManagers\PostTags;
+use App\Admin\Widgets\PostsPerWeek;
 use App\Enums\Role;
 use App\Enums\Stage;
 use App\Enums\Visibility;
@@ -29,6 +30,9 @@ use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ExportAction;
+use Halogen\Action\ImportAction;
+use Halogen\Action\Page;
 use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
@@ -38,6 +42,8 @@ use Halogen\Entries\ImageEntry;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\RepeatableEntry;
 use Halogen\Entries\TextEntry;
+use Halogen\Export\ExportColumn;
+use Halogen\Export\Exporter;
 use Halogen\Form\Checkbox;
 use Halogen\Form\DatePicker;
 use Halogen\Form\DateTimePicker;
@@ -57,7 +63,11 @@ use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
 use Halogen\Form\ToolbarButtonGroup;
+use Halogen\Imports\ImportColumn;
+use Halogen\Imports\Importer;
 use Halogen\Navigation\SubNavigationPage;
+use Halogen\Notification;
+use Halogen\NotificationAction;
 use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
@@ -97,8 +107,6 @@ class PostResource extends Resource
     use RefusesTakenSlug;
 
     protected string $model = Post::class;
-
-    private const int MAX_DRAFTS = 20;
 
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
@@ -415,16 +423,52 @@ class PostResource extends Resource
                     DeleteAction::make(),
                 ]),
             ])
-            ->toolbarActions([PublishSelected::class, DeleteBulkAction::make()])
+            ->toolbarActions([ExportAction::make(), PublishSelected::class, DeleteBulkAction::make()])
             ->emptyStateActions(SyncPartnerFeed::class);
+    }
+
+    /** For the editors' weekly planning and the syndication partners. */
+    public function export(Columns $post): Exporter
+    {
+        return Exporter::make([
+            ExportColumn::make($post->canonical_url)->label(__('Original URL')),
+            ExportColumn::relationship($post->tags->name)->label(__('Tags'))->separator('; '),
+        ]);
+    }
+
+    /**
+     * The partners' syndicated articles, from the spreadsheet that their feeds export. Each is filed by its original URL, so
+     * the same feed again updates the articles.
+     */
+    public function import(Columns $post): ?Importer
+    {
+        return Importer::make([
+            ImportColumn::make($post->title)->requiredMapping()->example('Async traits land'),
+            ImportColumn::make($post->canonical_url)->label(__('Original URL'))->guess('Original URL')->requiredMapping()->example('https://partner.example/async-traits'),
+            ImportColumn::make($post->excerpt)->example('What changes for libraries'),
+            // A partner's section that the magazine lacks files the article under News.
+            ImportColumn::relationship($post->category->name)->label(__('Category'))->guess('Category')->fallback('News')->example('Rust'),
+            ImportColumn::make($post->expires_on)
+                ->label(__('Licence ends'))
+                ->guess('Licence ends')
+                // The partners write a date day first.
+                ->castUsing(fn (string $day): string => (string) preg_replace('~^(\d{1,2})/(\d{1,2})/(\d{4})$~', '$3-$2-$1', $day))
+                ->example('31/12/2026'),
+        ])->resolveRecord($post->canonical_url);
     }
 
     public function indexHeaderActions(): array
     {
         return [
             SyncPartnerFeed::class,
+            ImportAction::make(),
             UrlAction::make('Tags')->label(__('Tags'))->url('tags')->visibleFor('viewAny', Tag::class),
         ];
+    }
+
+    public function headerWidgets(): array
+    {
+        return [PostsPerWeek::make()->on(Page::Index)];
     }
 
     public function recordSubNavigation(): array
@@ -497,17 +541,23 @@ class PostResource extends Resource
     public function beforeCreate(Model $post): void
     {
         $user = Auth::user();
-        if (! $user instanceof User || ! $user->role->isWriter()) {
-            return;
+        if ($user instanceof User && $user->role->isWriter()) {
+            $user->refuseAnotherDraft();
         }
-        $drafts = $user->posts()->where('published', false)->count();
-        abort_if($drafts >= self::MAX_DRAFTS, 409, __('You have :count drafts. Publish or delete one before starting another.', ['count' => $drafts]));
     }
 
     public function beforeSave(Model $post): void
     {
         $user = Auth::user();
         abort_if($user instanceof User && $user->role->isWriter() && $post->getOriginal('published') === true, 409, __('An editor changes a post once it\'s published.'));
+    }
+
+    /** It leads to the page where the post's writer and its reviewer work on it. */
+    public static function about(Post $post, Notification $notification, NotificationAction ...$more): Notification
+    {
+        $open = NotificationAction::make(fn (): string => __('Open the post'))->url(self::editUrl($post))->markAsRead();
+
+        return $notification->body($post->title)->actions([$open, ...array_values($more)]);
     }
 
     private static function words(Post $post): int

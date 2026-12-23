@@ -8,8 +8,10 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
+use Docs\Items\AddressLabel as Address;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
+use Halogen\Form\Repeater;
 use Halogen\Form\Select;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
@@ -213,5 +215,15 @@ return [
         // #region forms/select/23
         Select::enum($order->status)->prefixIcon(Icon::Truck),
         // #endregion forms/select/23
+    ]),
+    'forms/select/distinct-sibling-options' => Form::make([
+        // #region forms/select/distinct-sibling-options
+        Repeater::make($customer->addresses, Address::class, fn (Columns $address): array => [
+            Select::make($address->label)
+                ->options(['home' => 'Home', 'work' => 'Work', 'warehouse' => 'Warehouse'])
+                ->distinctSiblingOptions()
+                ->required(),
+        ]),
+        // #endregion forms/select/distinct-sibling-options
     ]),
 ];

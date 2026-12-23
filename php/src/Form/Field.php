@@ -358,6 +358,18 @@ abstract class Field
         return $this;
     }
 
+    /**
+     * The field as an import writes it, which sets what the page only shows. The policy's refusal stays.
+     *
+     * @internal
+     */
+    public function open(): static
+    {
+        [$this->isDisabled, $this->isReadOnly, $this->disabledOn] = [false, false, []];
+
+        return $this;
+    }
+
     public function hiddenOn(Operation ...$operations): static
     {
         $this->hiddenOn = self::add($this->hiddenOn, $operations);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use App\Models\Order;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\Infolist;
 use Halogen\Form\Form;
@@ -12,6 +13,8 @@ use Halogen\Table\Computed;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
+use ReflectionFunction;
+use ReflectionNamedType;
 
 /**
  * A resource whose form, table or infolist is a sample's.
@@ -23,16 +26,25 @@ final class SampleResource extends Resource
     public function __construct(private readonly Form|Table|Infolist $sample)
     {
         $first = match (true) {
-            $sample instanceof Form => $sample->fields[0],
+            $sample instanceof Form => $sample->fields[0] ?? null,
             $sample instanceof Table => $sample->columns[0],
             default => $sample->entries[0],
         };
-        $column = $first->column;
-        $model = $column instanceof Computed ? null : $column->model();
+        $column = $first?->column;
+        // A note between the fields has no column, so it stands in an order's form.
+        $model = $first === null ? Order::class : ($column instanceof Computed ? self::modelOf($column) : $column?->model());
         if ($model === null || ! is_subclass_of($model, Model::class)) {
             throw new LogicException('A sample starts with a column of its model.');
         }
         $this->model = $model;
+    }
+
+    /** The model of the record that a computed column's closure takes. */
+    private static function modelOf(Computed $column): ?string
+    {
+        $type = (new ReflectionFunction($column->state))->getParameters()[0]->getType();
+
+        return $type instanceof ReflectionNamedType ? $type->getName() : null;
     }
 
     public function form(Columns $record): Form

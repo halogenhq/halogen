@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Console;
 
 use Illuminate\Console\GeneratorCommand;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 final class PageMakeCommand extends GeneratorCommand
@@ -17,6 +18,8 @@ final class PageMakeCommand extends GeneratorCommand
     {--read-only : Show what the page reads, with nothing to save}
     {--custom : Draw the page in a component of your own}
     {--element : With --custom, write the component as a custom element, which imports no framework}
+    {--profile : Write the page of the user\'s own account}
+    {--registration : Write the page where a guest creates an account}
     {--panel=admin : The ID of the panel whose directory the page goes to}
     {--f|force : Replace the page if it exists}';
 
@@ -26,7 +29,7 @@ final class PageMakeCommand extends GeneratorCommand
 
     public function handle(): ?bool
     {
-        $kinds = array_keys(array_filter(['--form' => $this->option('form'), '--read-only' => $this->option('read-only'), '--custom' => $this->option('custom')]));
+        $kinds = array_keys(array_filter(['--form' => $this->option('form'), '--read-only' => $this->option('read-only'), '--custom' => $this->option('custom'), '--profile' => $this->option('profile'), '--registration' => $this->option('registration')]));
         if (count($kinds) > 1) {
             $this->components->error('A page is of one kind: pass one of '.implode(' and ', $kinds).'.');
 
@@ -34,6 +37,11 @@ final class PageMakeCommand extends GeneratorCommand
         }
         if ($this->option('element') && $kinds !== ['--custom']) {
             $this->components->error('--element writes the component of a custom page: pass --custom.');
+
+            return false;
+        }
+        if ($this->isOfAccount() && $this->user() === null) {
+            $this->components->error('The panel\'s guard has no Eloquent user: write the page yourself.');
 
             return false;
         }
@@ -52,11 +60,19 @@ final class PageMakeCommand extends GeneratorCommand
             return false;
         }
         if ($this->hasData()) {
-            $contents = $this->files->get($this->stubPath('page-data'));
+            $contents = $this->files->get($this->stubPath($this->isOfAccount() ? 'page-account-data' : 'page-data'));
             $this->files->put($this->getPath($data), $this->replaceNamespace($contents, $data)->replaceClass($contents, $data));
         }
         if ($this->isCustom()) {
             $this->writeComponent($name, 'page');
+        }
+        if ($this->isOfAccount()) {
+            $this->components->bulletList([
+                $this->option('profile') ? "Call profile({$name}Page::class) on the panel." : "Call registration({$name}Page::class) on the panel.",
+                ...($this->option('registration') ? ['Whoever registers opens the panel only where its ability lets them.'] : []),
+            ]);
+
+            return null;
         }
         $this->components->bulletList([
             "Add [{$page}::class] to the panel's pages().",
@@ -72,6 +88,8 @@ final class PageMakeCommand extends GeneratorCommand
             (bool) $this->option('form') => 'page-form',
             (bool) $this->option('read-only') => 'page-read-only',
             $this->isCustom() => 'page-custom',
+            (bool) $this->option('profile') => 'page-profile',
+            (bool) $this->option('registration') => 'page-registration',
             default => 'page',
         });
     }
@@ -95,6 +113,8 @@ final class PageMakeCommand extends GeneratorCommand
             '{{ data }}' => class_basename($this->dataClass($name)),
             '{{ component }}' => $component,
             '{{ title }}' => Str::headline($component),
+            '{{ user }}' => class_basename((string) $this->user()),
+            '{{ userModel }}' => (string) $this->user(),
         ]);
     }
 
@@ -111,7 +131,22 @@ final class PageMakeCommand extends GeneratorCommand
 
     private function hasData(): bool
     {
-        return $this->option('form') || $this->option('read-only');
+        return $this->option('form') || $this->option('read-only') || $this->isOfAccount();
+    }
+
+    private function isOfAccount(): bool
+    {
+        return $this->option('profile') || $this->option('registration');
+    }
+
+    /** @return class-string<Model>|null */
+    private function user(): ?string
+    {
+        $guard = $this->panel()->guard ?? config('auth.defaults.guard');
+        $provider = is_string($guard) ? config("auth.guards.{$guard}.provider") : null;
+        $model = is_string($provider) ? config("auth.providers.{$provider}.model") : null;
+
+        return is_string($model) && is_a($model, Model::class, true) ? $model : null;
     }
 
     private function dataClass(string $page): string

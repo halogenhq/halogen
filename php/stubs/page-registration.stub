@@ -1,0 +1,39 @@
+<?php
+
+namespace {{ namespace }};
+
+use {{ userModel }};
+use Halogen\Accounts\Registration;
+use Halogen\Action\Input;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\Form;
+use Halogen\Form\TextInput;
+use Halogen\Schema\Autocomplete;
+
+/** @extends Registration<{{ data }}> */
+class {{ class }} extends Registration
+{
+    protected string $data = {{ data }}::class;
+
+    public function form(Columns $data): Form
+    {
+        return Form::make([
+            TextInput::make($data->name)->required()->maxLength(255)->autocomplete(Autocomplete::Name)->autofocus(),
+            TextInput::make($data->email)
+                ->email()
+                ->required()
+                ->maxLength(255)
+                ->uniqueIn((new Columns({{ user }}::class))->email)
+                ->autocomplete(Autocomplete::Username),
+        ]);
+    }
+
+    public function register(Input $data, string $password): {{ user }}
+    {
+        // The password comes hashed.
+        $user = (new {{ user }})->forceFill(['name' => $data->name, 'email' => $data->email, 'password' => $password]);
+        $user->save();
+
+        return $user;
+    }
+}

@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Action;
 
-/**
- * A resource's page whose header holds actions.
- *
- * @internal
- */
+/** A resource's page. */
 enum Page
 {
     case Index;

@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Admin;
 
+use App\Admin\Widgets\AgendaOverview;
 use App\Models\AgendaItem;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ExportAction;
+use Halogen\Action\Page;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Export\Exporter;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\Form\TimePicker;
@@ -89,6 +93,17 @@ final class AgendaItemResource extends Resource implements HasNavigationBadge
             ->defaultSort($item->position)
             ->recordActions([ViewAction::make(), EditAction::make(), DeleteAction::make()])
             // The editors clear the slots that fell through in one go, and the policy keeps each confirmed one.
-            ->toolbarActions([DeleteBulkAction::make()]);
+            ->toolbarActions([ExportAction::make()->label(__('Export the programme'))->icon(Icon::Printer), DeleteBulkAction::make()]);
+    }
+
+    /** The programme that the venue prints. */
+    public function export(Columns $item): Exporter
+    {
+        return Exporter::make();
+    }
+
+    public function headerWidgets(): array
+    {
+        return [AgendaOverview::make()->on(Page::Index)];
     }
 }

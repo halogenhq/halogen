@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin;
 
 use Halogen\Eloquent\Columns;
+use Halogen\Imports\Importer;
 use Halogen\Schema\Icon;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,10 +33,15 @@ final class ArchivedPostResource extends PostResource
         return Icon::Archive;
     }
 
-    /** A post starts on the whole shelf. */
+    /** A post starts on the whole shelf, from a file too. */
     public function hasCreatePage(): bool
     {
         return false;
+    }
+
+    public function import(Columns $post): ?Importer
+    {
+        return null;
     }
 
     public function query(Builder $query): Builder

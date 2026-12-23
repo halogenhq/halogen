@@ -8,6 +8,7 @@ use Halogen\Action\DeleteBulkAction;
 use Halogen\Action\DetachAction;
 use Halogen\Action\Key;
 use Halogen\Action\KeyBinding;
+use Halogen\Action\Page;
 use Halogen\Action\RowPatch;
 use Halogen\Action\SaveSectionAction;
 use Halogen\Action\UrlAction;
@@ -17,6 +18,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
 use Halogen\Entries\RepeatableEntry;
@@ -60,6 +62,7 @@ use Halogen\Resource;
 use Halogen\Schema\FiltersLayout;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Table\ColorColumn;
 use Halogen\Table\QueryFilter;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -67,6 +70,9 @@ use Halogen\Tests\Fixtures\Admin;
 use Halogen\Tests\Fixtures\Agenda;
 use Halogen\Tests\Fixtures\Agenda\Talk;
 use Halogen\Tests\Fixtures\Desk;
+use Halogen\Tests\Fixtures\Desk\Byline;
+use Halogen\Tests\Fixtures\Desk\LatestStories;
+use Halogen\Tests\Fixtures\Desk\StoryTrend;
 use Halogen\Tests\Fixtures\Faults;
 use Halogen\Tests\Fixtures\Festival;
 use Halogen\Tests\Fixtures\Models\Comment;
@@ -221,6 +227,66 @@ it('lists what contradicts in a list', function () {
         "table(): [comments_count] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [comments_exists] can't sort a list that pages by cursor, which orders by its own columns and those of a BelongsTo.",
         "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
+    ]);
+});
+
+it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {
+    expect($column->accepts() === [ValueKind::Json])->toBe($isTaken);
+})->with([
+    'plain' => fn () => [TextColumn::make((new Columns(Post::class))->settings), false],
+    'on lines' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->list(), true],
+    'with bullets' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->bulleted(), true],
+    'cut' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->limitList(2), true],
+]);
+
+it('reports a date format over what holds no moment, and a search of a list', function () {
+    $meetups = new /** @extends Halogen\Resource<Meetup> */ class extends Resource
+    {
+        protected string $model = Meetup::class;
+
+        public function form(Columns $meetup): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $meetup): Table
+        {
+            return Table::make([
+                TextColumn::make($meetup->time_zone)->dateTime(),
+                TextColumn::make($meetup->opens_at)->time(),
+                ColorColumn::make($meetup->color)->searchable(),
+                ColorColumn::make($meetup->topics)->searchable(),
+            ]);
+        }
+
+        public function infolist(Columns $meetup): Infolist
+        {
+            return Infolist::make([TextEntry::make($meetup->seats)->since()]);
+        }
+    };
+    $members = new /** @extends Halogen\Resource<Member> */ class extends Resource
+    {
+        protected string $model = Member::class;
+
+        public function form(Columns $member): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $member): Table
+        {
+            return Table::make([
+                TextColumn::make($member->joined_at)->dateTime()->timezone('Asia/Tokyo'),
+                TextColumn::make($member->born_on)->date()->timezone('Asia/Tokyo'),
+            ]);
+        }
+    };
+
+    expect(array_map(fn (string $problem): string => (string) preg_replace('/^.*::(?=table|infolist)/s', '', $problem), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$meetups, $members]))))->toBe([
+        'infolist(): TextEntry [seats] takes a date, and the column holds a number.',
+        'table(): TextColumn [time_zone] takes a date, and the column holds text.',
+        "table(): ColorColumn [topics] can't be searchable(), since it holds a list, which the search finds no text in.",
+        'table(): TextColumn [born_on] shows a date alone, which no time zone shifts: drop `timezone()`.',
     ]);
 });
 
@@ -536,8 +602,9 @@ it('lists what keeps an action from its place or from a run', function () {
                     TextInput::make($input->token)->unique()->confirmed(),
                     TextInput::make($input->fee)->visibleFor('viewFee'),
                 ])->accessSelectedRecords(Desk\AssignInput::class, fn (Columns $input): Column => $input->token)),
-                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()),
+                Desk\Export::using(fn (Definition $action): Definition => $action->atomic()->queued()),
                 Faults\Publish::using(fn (Definition $action): Definition => $action->name('wrong')),
+                Desk\Publish::using(fn (Definition $action): Definition => $action->name('Publish now')),
                 UrlAction::make('Read'),
                 DeleteBulkAction::make(),
             ])->toolbarActions([
@@ -549,7 +616,7 @@ it('lists what keeps an action from its place or from a run', function () {
         public function indexHeaderActions(): array
         {
             return [
-                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()),
+                Desk\SyncFeed::using(fn (Definition $action): Definition => $action->visibleUsing(fn (Post $post): bool => true)->requiresVersion()->withoutOverlapping()),
                 UrlAction::make('Mine')->url('/mine')->visibleFor('update'),
                 UrlAction::make('Theirs')->url('/theirs')->visibleFor('nope'),
             ];
@@ -568,10 +635,12 @@ it('lists what keeps an action from its place or from a run', function () {
         'table() recordActions: [assign]: TextInput [token] has a rule that reads [token_confirmation], and the form has no field of it.',
         'table() recordActions: [assign]: TextInput [token] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
         'table() recordActions: [assign]: TextInput [fee] runs on no record, and PostPolicy::viewFee() takes one.',
+        "table() recordActions: [export] runs on the queue, after the request: it can't download a file, take an upload or change its row at once.",
         "table() recordActions: [export] can't be atomic(): it runs once.",
         'table() recordActions: [wrong] has the footer action [assign], which needs to implement FooterAction.',
         'table() recordActions: [wrong] [titel] has no parameter of the constructor of PublishInput.',
         'table() recordActions: [wrong]: Toggle [title] takes a boolean, and the input holds text.',
+        'table() recordActions: [Publish now] is no ID for an address: name() it with lowercase letters, digits and hyphens.',
         'table() recordActions: [read] has no URL: name it with url() or urlUsing().',
         "table() recordActions: [delete] can't run there: it runs on the selected records, so place it in the toolbar.",
         "table() toolbarActions: [publish-selected] can't download a file: one record's action alone can.",
@@ -579,12 +648,14 @@ it('lists what keeps an action from its place or from a run', function () {
         "table() toolbarActions: [publish-selected] patches each row by its record with optimisticUsing(), which a bulk action can't: call optimistic().",
         "table() toolbarActions: [guide] can't run there: it runs on no selection, so place it on the rows or in a page's header.",
         'indexHeaderActions(): [sync-feed] runs on no record, and its closure takes one.',
+        'indexHeaderActions(): [sync-feed] has a timeout() or withoutOverlapping(), which a run on the queue alone has: call queued().',
         'indexHeaderActions(): [sync-feed] has requiresVersion(), and runs on no record.',
         'indexHeaderActions(): [mine] runs on no record, and PostPolicy::update() takes one.',
         'indexHeaderActions(): [theirs] asks for the ability [nope], which PostPolicy lacks.',
         "the list's [retitle] binds mod+k, which opens the command palette. Give it another key.",
         "the list's [retitle] binds mod+shift+p, which runs [publish]. Give it another key.",
         "the list's [retitle] binds enter, which presses the focused button. Give it another key.",
+        "the list's [Publish now] binds mod+shift+p, which runs [retitle]. Give it another key.",
         "the toolbar's [publish-selected] has a key binding, which runs nothing on a selection. Remove it.",
     ]);
 });
@@ -921,6 +992,40 @@ it('names what a relation manager can\'t relate, show or run', function () {
         'Relates::form(): [author_id] opens an option form, which a relation manager\'s form can\'t. Drop createOptionForm() and editOptionForm().',
         'RelatesOne needs a HasMany, MorphMany, BelongsToMany, MorphToMany or HasManyThrough relation, and publication() is a BelongsTo.',
     ]);
+});
+
+it('refuses two widgets of a name on one page, and an ability that nothing answers', function () {
+    $resource = new
+    /** @extends Halogen\Resource<Post> */
+    class extends Resource
+    {
+        protected string $model = Post::class;
+
+        public function form(Columns $columns): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $columns): Table
+        {
+            return Table::make([]);
+        }
+
+        public function headerWidgets(): array
+        {
+            return [LatestStories::class, StoryTrend::make()->on(Page::View)->visibleFor('chart'), Byline::make()->on(Page::View, Page::Edit)->visibleFor('viewFee')];
+        }
+
+        public function footerWidgets(): array
+        {
+            return [LatestStories::make()->on(Page::Edit), Byline::make()->on(Page::Index)->visibleFor('viewFee')];
+        }
+    };
+
+    expect(implode("\n", problems(fn () => app(Declarations::class)->check([$resource]))))
+        ->toContain('LatestStories and LatestStories are both [latest-stories] on one page')
+        ->toContain('StoryTrend asks for the ability [chart], which PostPolicy lacks')
+        ->toContain('Byline runs on no record, and PostPolicy::viewFee() takes one');
 });
 
 it('refuses a file anywhere in the form of a relation manager', function () {

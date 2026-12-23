@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace Halogen\Http\Controllers;
 
+use Halogen\Accounts\AccountDeletion;
+use Halogen\Accounts\EmailVerification;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
 use Halogen\CustomPage;
+use Halogen\Dashboard;
 use Halogen\Events\PageSaved;
+use Halogen\Files\FileSaves;
+use Halogen\Files\RecordFiles;
+use Halogen\Form\Field;
 use Halogen\FormPage;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
 use Halogen\Http\Catalog;
+use Halogen\Http\DashboardFilters;
+use Halogen\Http\NoRecord;
 use Halogen\Http\PageForm;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
@@ -32,9 +40,11 @@ use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Schema\Absent;
+use Halogen\Schema\AccountDeletionState;
 use Halogen\Schema\ActionItem;
 use Halogen\Schema\Breadcrumb;
 use Halogen\Schema\Conflict;
+use Halogen\Schema\Dashboard as DashboardSchema;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
@@ -42,7 +52,12 @@ use Halogen\Schema\Page as Schema;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
+use Halogen\Support\Responsive;
+use Halogen\Widgets\Context;
+use Halogen\Widgets\WidgetProps;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -71,7 +86,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(RecordForm $form, PageForm $data, RecordEntries $entries): Response
+    public function show(RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -88,7 +103,10 @@ final readonly class PageController
         $fields = $form->fields($this->resource, null);
         $shown = $this->actionSchema->form($this->resource, $fields, null);
         $states = $mounted === null ? new EntryStates(new Map, new Map) : $entries->input($shown, $this->resource->resolveForm()->entries(), $mounted);
-        $record = $mounted === null ? null : [...$states->values->entries, ...$data->shown($fields, $mounted), ...($version === null ? [] : ['version' => $version])];
+        $held = $mounted === null ? null : InputClass::values($mounted);
+        $values = $mounted === null ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields)) : $data->shown($fields, $mounted);
+        $isProfile = $page::class === $panel->accounts->profile;
+        $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...($version === null ? [] : ['version' => $version])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $this->resource->operation())->all(), null) : new Map;
         $header = $this->header();
         $schema = new Schema(
@@ -112,15 +130,54 @@ final readonly class PageController
             ...($record === null ? [] : ['record' => $record]),
             'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null) : $form->labels($fields, $data->stored($fields, $mounted)),
             'formActions' => $formActions,
-            'isProfile' => false,
+            'isProfile' => $isProfile,
+            ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),
             'headerWidgets' => [],
             'footerWidgets' => [],
-            'downloadUrls' => new Map,
             'entryUrls' => $states->urls,
-            'fileUrls' => new Map,
+            ...$files->ofForm($this->resource, NoRecord::holding($held ?? []), $fields, $values),
             ...$header,
             ...$above,
             ...$icons === [] ? [] : ['iconNodes' => new Map($icons)],
+        ]);
+    }
+
+    public function dashboard(Request $request, RecordForm $form, DashboardFilters $filters, WidgetProps $widgets): Response
+    {
+        $page = $this->resource->page;
+        if (! $page instanceof Dashboard) {
+            throw new LogicException($page::class.' shows no widgets.');
+        }
+        $fields = $form->fields($this->resource, null);
+        [$input, $values, $errors] = $filters->read($request, $this->resource, $page, $fields);
+        [$shown, $data] = $widgets->of($request, WidgetProps::placed($page->widgets()), new Context($input));
+        [$added, $addedData] = $widgets->of($request, $this->resource->panelWidgets(), new Context);
+        $shown = [...$shown, ...$added];
+        $header = $this->header();
+        $schema = $fields === [] ? null : $this->resource->resolveForm()->toSchema($this->actionSchema->form($this->resource, $fields, null));
+        $columns = $page->columns();
+        $dashboard = new DashboardSchema(
+            columns: is_int($columns) ? Responsive::columns($columns) : Responsive::counts($columns),
+            title: $page->title(),
+            url: $this->resources->url($this->resource, 'index'),
+            widgets: $shown,
+            filters: $schema ?? Absent::Property,
+            filtersInModal: $page->hasFiltersInModal() ?: Absent::Property,
+            headerActions: $header['headerActions'] ?: Absent::Property,
+            persistFilters: $page->shouldPersistFilters() ?: Absent::Property,
+        );
+        unset($header['headerActions']);
+
+        return Inertia::render(PageComponent::Dashboard->value, [
+            'dashboard' => $dashboard,
+            'filters' => new Map($values),
+            'filterErrors' => new Map($errors),
+            'optionLabels' => fn (): Map => $form->labels(array_values(array_filter($fields, fn (Field $field): bool => ! isset($errors[$field->name()]))), $values),
+            ...$header,
+            ...$data,
+            ...$addedData,
+            ...$this->navigationProps($page->title()),
+            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown),
         ]);
     }
 
@@ -142,14 +199,14 @@ final readonly class PageController
         ]);
     }
 
-    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer): RedirectResponse
+    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, RecordWriter $writer, FileSaves $files, EmailVerification $verification): RedirectResponse
     {
         /** @var FormPage<Input> $page */
         $page = $save->page;
         $back = redirect($this->resources->url($save->resource, 'index'));
         [$holder, $record] = [$save->resource->parentResource(), $save->resource->parentRecord()];
         try {
-            $run = function (FormPage $page) use ($request, $save, $data, $form): array {
+            $run = function (FormPage $page) use ($request, $save, $data, $form, $files): array {
                 $version = $request->input('version');
                 $isCompared = is_string($version) && $version !== '';
                 $current = $isCompared && ! $page instanceof OfRecord ? $page->version() : null;
@@ -162,7 +219,9 @@ final readonly class PageController
                     throw new StaleRecord(new Conflict(new Map($mounted === null ? [] : $data->shown($fields, $mounted)), $current));
                 }
                 $held = $mounted === null ? [] : InputClass::values($mounted);
-                $input = InputClass::make($page->data(), [...$held, ...$save->values]);
+                $fields = $form->fields($save->resource, null);
+                $values = $files->store($save->resource, $fields, $mounted === null ? new NoRecord : NoRecord::holding($held), $save->values);
+                $input = InputClass::make($page->data(), [...$held, ...$values]);
                 $toast = $page->submit($input);
                 $changed = array_filter(InputClass::values($input), fn (mixed $value, string $name): bool => $mounted === null || $value !== ($held[$name] ?? null), ARRAY_FILTER_USE_BOTH);
 
@@ -176,6 +235,14 @@ final readonly class PageController
 
             return $back;
         }
+        $user = Auth::user();
+        if ($page::class === $panel->accounts->profile && $user instanceof Model) {
+            $user->refresh();
+            // The save took a new address, which nobody has verified.
+            if ($verification->holds($user)) {
+                $verification->send($user);
+            }
+        }
         if ($record === null) {
             event(new PageSaved($panel->id, $page::class, Auth::id(), $changed));
         }
@@ -188,6 +255,13 @@ final readonly class PageController
     private static function versionOf(?Input $mounted): string
     {
         return substr(hash_hmac('sha256', serialize($mounted === null ? [] : InputClass::values($mounted)), config()->string('app.key')), 0, 16);
+    }
+
+    private function accountDeletion(AccountDeletion $deletion): AccountDeletionState
+    {
+        $user = Auth::user() ?? throw new AuthorizationException;
+
+        return new AccountDeletionState(url($this->resources->url($this->resource, 'index')), denial: $deletion->denial($user) ?? Absent::Property);
     }
 
     /** @return array{headerActions: list<ActionItem>, actionStates: Map<RecordActionState>, actionBadges?: DeferProp} */
