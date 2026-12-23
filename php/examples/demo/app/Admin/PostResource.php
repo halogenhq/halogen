@@ -84,6 +84,7 @@ use Halogen\Schema\FontFamily;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\Operation;
+use Halogen\Schema\PageHeading;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SearchMode;
 use Halogen\Schema\Status;
@@ -131,6 +132,11 @@ class PostResource extends Resource
 
     // The day The Forge first went out.
     private const string FOUNDED_ON = '2019-04-01';
+
+    public function pageHeading(Page $page): ?PageHeading
+    {
+        return $page === Page::Index ? new PageHeading(subheading: __('Every post of the title, from pitch to publication.')) : null;
+    }
 
     /** Writers reach their own posts alone. */
     public function query(Builder $query): Builder

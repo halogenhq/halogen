@@ -20,7 +20,8 @@ use Halogen\Widgets\Context;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\Widget;
 use Halogen\Widgets\WidgetProps;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Auth\GenericUser;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 use function Halogen\Form\field;
@@ -141,7 +142,8 @@ it('joins conditions of one kind, and takes back a negation', function () {
 
 it('builds the lists of the corpus', function (string $file) {
     // A relation manager sends the header's actions that its policy allows.
-    Gate::before(fn (?Model $user): bool => true);
+    Gate::before(fn (GenericUser $user): bool => true);
+    Auth::setUser(new GenericUser(['id' => 1]));
     // The corpus names the record's title and lays the cards out as those of a resource without one. The icons' drawings are no builder's.
     $resources = array_map(
         fn ($resource) => [...array_diff_key(Corpus::decode(app(ResourceSchema::class)->of($resource, new ShownForm([], fn (): bool => true), app(ListTables::class)->of($resource))), ['iconNodes' => true]), 'recordTitleAttribute' => 'title'],
@@ -159,7 +161,8 @@ it('builds a resource of the corpus as it stands', function (string $file) {
 })->with(['resource-names', 'record-navigation']);
 
 it('builds the lists that count, poll and refresh, and that export and import', function () {
-    Gate::before(fn (?Model $user): bool => true);
+    Gate::before(fn (GenericUser $user): bool => true);
+    Auth::setUser(new GenericUser(['id' => 1]));
     $built = [];
     foreach (Declarations::tables() as $at => $resource) {
         if ($at === 2) {

@@ -191,7 +191,7 @@ final readonly class ProgramActions
         $this->access->authorizeAction($at->resource, $action, $record);
         $this->refuseWhatPagesTake($at->resource, $action);
         $version = null;
-        if ($record !== null && $action->isVersioned()) {
+        if ($record !== null && $action->isVersioned() && $at->isVersioned()) {
             $version = $versionOf(ProgramRecords::key($record));
             if ($version !== null && $version !== (string) $this->records->version($at, $record)) {
                 throw new StaleVersion($at, $record);
@@ -237,9 +237,10 @@ final readonly class ProgramActions
         $this->refuseWhatPagesTake($at->resource, $action);
         $isQueued = $action->own()->isQueued ?? false;
         $most = $isQueued ? ActionQueue::MAX_RECORDS : $at->resource->resolveTable()->maxSelectableRecords;
+        $isVersioned = $action->isVersioned() && $at->isVersioned();
         $keys = $selected->keys;
         if ($selected->matching !== null) {
-            if ($action->isVersioned()) {
+            if ($isVersioned) {
                 throw ValidationException::withMessages(['selection' => 'This action needs the version of each record: name their keys.']);
             }
             $keys = Invalid::under('selection', function () use ($at, $selected, $most): array {
@@ -254,7 +255,7 @@ final readonly class ProgramActions
         if (count($keys) > $most) {
             throw ValidationException::withMessages(['selection' => "The selection holds more than {$most} records."]);
         }
-        $versions = $action->isVersioned() ? array_filter(array_combine($keys, array_map($versionOf, $keys)), is_string(...)) : [];
+        $versions = $isVersioned ? array_filter(array_combine($keys, array_map($versionOf, $keys)), is_string(...)) : [];
         $values = fn (): Input => $this->form->input($at->resource, $action, $this->taken($at->resource, $action, $input));
 
         return new ReadyRun($action, $keys, $versions, $values, function () use ($at, $action, $keys, $input, $versions, $values, $isQueued): ActionRunResult|string {

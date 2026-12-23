@@ -111,13 +111,15 @@ If you need more than one column, use `RecordTitleFunc`. Load any relationships 
 
 ### Changing page headings
 
-Use :rust[`page_heading`]:go[`PageHeadingFunc`] on the list and Create pages. For Edit and View, :rust[`record_heading`]:go[`RecordHeadingFunc`] also receives the record. You may tell the team when orders ship on the list and give a different message on a shipped order:
+Use :rust[`page_heading`]:go[`PageHeadingFunc`]:php[`pageHeading`] on the list and Create pages. For Edit and View, :rust[`record_heading`]:go[`RecordHeadingFunc`]:php[`recordHeading`] also receives the record. You may tell the team when orders ship on the list and give a different message on a shipped order:
 
 ::include[../../rust/examples/shop/docs/resources-structure/src/labels_and_urls.rs#resources/labels-and-urls/6]{meta='title="src/admin/resources/orders.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/labels-and-urls/heading/orders.go#resources/labels-and-urls/6]{meta='title="admin/orders.go"'}
 
-Set only the parts of :rust[`PageHeading`]:go[`schema.PageHeading`] you want to change. The title appears in the browser tab and supplies the heading unless you set a separate one. The subheading appears below it. The breadcrumb changes the last item in the trail.
+::include[../../php/examples/shop/docs/app/Labels/Heading/OrderResource.php#resources/labels-and-urls/6]{meta='title="app/Admin/OrderResource.php"'}
+
+Set only the parts of :rust[`PageHeading`]:go[`schema.PageHeading`]:php[`PageHeading`] you want to change. The title appears in the browser tab and supplies the heading unless you set a separate one. The subheading appears below it. The breadcrumb changes the last item in the trail.
 
 ## Registering the same resource twice [#registering-the-same-resource-twice]
 

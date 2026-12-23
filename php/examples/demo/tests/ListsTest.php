@@ -84,7 +84,9 @@ it('keeps old posts on a shelf that creates none', function () {
 
     get('/admin/forge/archived-posts')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('canCreate', false)
+        ->where('heading.subheading', 'Posts published more than 90 days ago, for corrections and search updates.')
         ->where('records.data', fn (Collection $posts): bool => $posts->isNotEmpty() && Post::query()->whereKey($posts->pluck('id'))->where('published_at', '>=', now()->subDays(90))->doesntExist()));
+    get('/admin/forge/posts')->assertInertia(fn (AssertableInertia $page) => $page->where('heading.subheading', 'Every post of the title, from pitch to publication.'));
     get('/admin/forge/archived-posts/create')->assertNotFound();
     post('/admin/forge/archived-posts', ['title' => 'New'])->assertNotFound();
 });

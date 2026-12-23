@@ -162,7 +162,7 @@ final readonly class ResourceController
             ...($asks('subNavigation', 'subNavigationBadges', ...self::HEADER) ? $this->aboveList($toolbar) : []),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             ...($asks(...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: Page::Index, list: $list->query(...), resource: $this->resource)) : []),
-            ...$this->heading(),
+            ...($asks('heading') ? $this->heading(Page::Index) : []),
             'records' => $scrolls ? Inertia::scroll($list->records(...), metadata: $list->scroll(...))->matchOn('data.'.(new ($this->resource->model()))->getKeyName()) : $read($list->records(...)),
             ...($isLazy ? ['lazyStates' => new OptionalMerge(fn (): Map => $list->lazyStates(array_slice(ListQuery::texts((array) $request->query('lazy')), 0, $table->declared->maxSelectableRecords)))] : []),
             ...($table->searchMode === SearchMode::Engine ? ['searchCapped' => $read($list->isSearchCapped(...))] : []),
@@ -203,11 +203,16 @@ final readonly class ResourceController
     }
 
     /** @return array{heading?: PageHeading} */
-    private function heading(): array
+    private function heading(Page $page, ?Model $record = null): array
     {
-        $label = $this->resource->lens()?->shownLabel();
+        $label = $page === Page::Index ? $this->resource->lens()?->shownLabel() : null;
+        $heading = match (true) {
+            $label !== null => new PageHeading(breadcrumb: $label, title: $label),
+            $record !== null => $this->resource->recordHeading($page, $record),
+            default => $this->resource->pageHeading($page),
+        };
 
-        return $label === null ? [] : ['heading' => new PageHeading(breadcrumb: $label, title: $label)];
+        return $heading === null ? [] : ['heading' => $heading];
     }
 
     public function create(Request $request): InertiaResponse
@@ -224,6 +229,7 @@ final readonly class ResourceController
             ...$tabs,
             ...$header,
             ...($icons === null ? [] : ['iconNodes' => $icons]),
+            ...$this->heading(Page::Create),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);
@@ -504,6 +510,7 @@ final readonly class ResourceController
             ...$shown,
             ...$around,
             ...($icons === [] ? [] : ['iconNodes' => new Map($icons)]),
+            ...(self::asks($request, $page, 'heading') ? $this->heading($page, $record) : []),
             ...(self::asks($request, $page, ...self::WIDGETS) ? $this->widgetsOf($request, new Context(page: $page, subject: $record, resource: $this->resource)) : []),
             ...(self::asks($request, $page, 'discussion') && ! $this->access->isGuest() ? $this->discussion->of($this->discussions->ofRecord($this->resource, $record)) : []),
             ...$this->neighbours($request, $record, $page),

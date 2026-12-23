@@ -43,4 +43,11 @@ final class CustomerResource extends Resource
         return false;
     }
     // #endregion resources/pages/view-page-without-record-navigation
+
+    // #region resources/editing-records/unchecked
+    public function hasVersionCheck(): bool
+    {
+        return false;
+    }
+    // #endregion resources/editing-records/unchecked
 }
