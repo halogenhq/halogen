@@ -35,7 +35,7 @@ export function FilterCombobox({
     filter,
     value,
     onChange,
-    labels,
+    labels: given,
     optionsUrl,
     labelId,
     options,
@@ -72,6 +72,15 @@ export function FilterCombobox({
         if (option?.offsetHeight) setRow(option.offsetHeight);
     }, []);
     const chosen = toList(value);
+    // The server names a choice once the list is filtered by it, and a popup's Apply may wait until then.
+    const [picked, setPicked] = useState<Record<string, string>>({});
+    const labels = { ...picked, ...given };
+    const choose = (keys: string[]) =>
+        setPicked(
+            Object.fromEntries(
+                keys.map((key) => [key, items.find((item) => item.value === key)?.label ?? labels[key] ?? key]),
+            ),
+        );
     const message =
         found.status === 'loading'
             ? t('forms.fields.select.searching')
@@ -198,7 +207,10 @@ export function FilterCombobox({
                 announcement={announcement}
                 multiple
                 value={chosen}
-                onValueChange={(next) => onChange(next.length ? next : undefined)}
+                onValueChange={(next) => {
+                    choose(next);
+                    onChange(next.length ? next : undefined);
+                }}
             >
                 {content}
             </Combobox>
@@ -211,7 +223,9 @@ export function FilterCombobox({
             value={chosen[0] ?? ''}
             onValueChange={(next) => {
                 const key = next || undefined;
-                if (key !== value) onChange(key);
+                if (key === value) return;
+                choose(key ? [key] : []);
+                onChange(key);
             }}
         >
             {content}

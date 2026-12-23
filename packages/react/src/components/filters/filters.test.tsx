@@ -144,6 +144,13 @@ describe('FilterCombobox', () => {
         fireEvent.input(search, { target: { value: 'zz' } });
         await waitFor(() => expect(announced()).toContain('Không có kết quả'), { timeout: 3000 });
     });
+
+    it("shows a choice's label before the server names it", async () => {
+        render(<Filtered filter={stage} control={(props) => <FilterCombobox {...props} options={options} />} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Stage All' }));
+        fireEvent.click(await screen.findByRole('option', { name: 'Published' }));
+        expect(screen.getByRole('button', { name: 'Stage Published' })).toBeTruthy();
+    });
 });
 
 // P72 audits 1 and 3: the count is quiet text after the label, which the button's name says, at the control height.
