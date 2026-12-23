@@ -17,6 +17,7 @@ use function Pest\Laravel\actingAs;
 use function Pest\Laravel\artisan;
 use function Pest\Laravel\from;
 use function Pest\Laravel\get;
+use function Pest\Laravel\post;
 
 /**
  * @param  array<string, mixed>  $query
@@ -114,4 +115,14 @@ it('gives readers fresh pages once an editor purges the cache', function () {
     actingAs(persona(Role::Editor));
     from('/admin/forge/website/settings')->post('/admin/forge/website/settings/actions/purge-cache')->assertRedirect('/admin/forge/website/settings');
     expect(Cache::get(PurgeCache::GENERATION))->toEqual(1);
+});
+
+it('keeps who logged in and who was refused a page', function () {
+    $editor = persona(Role::Editor);
+    post('/admin/login', ['email' => $editor->email, 'password' => 'password'])->assertRedirect('/admin/multi-factor-authentication/challenge');
+    TestCase::assertActivityNotLogged('logged_in', by: $editor);
+    post('/admin/multi-factor-authentication/challenge', ['provider' => 'app', 'code' => TestCase::appAuthenticationCode($editor)])->assertRedirect();
+    TestCase::assertActivityLogged('logged_in', by: $editor);
+    get('/admin/forge/activity')->assertForbidden();
+    TestCase::assertActivityLogged('authorization_denied', by: $editor);
 });
