@@ -91,11 +91,16 @@ use Halogen\Table\Column as TableColumn;
 use Halogen\Table\ColumnGroup;
 use Halogen\Table\DateFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FiltersGrid;
+use Halogen\Table\FiltersSection;
+use Halogen\Table\FormFilter;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Panel;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\QueryFilter;
+use Halogen\Table\SelectConstraint;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Split;
 use Halogen\Table\Stack;
@@ -103,6 +108,7 @@ use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
 use Halogen\Table\TextColumn;
+use Halogen\Table\TextConstraint;
 use Halogen\Tests\Parity\Actions\Archive;
 use Halogen\Tests\Parity\Actions\ArchiveSelected;
 use Halogen\Tests\Parity\Actions\CheckLinks;
@@ -668,6 +674,28 @@ final class Declarations
                 self::titled(fn (Table $table): Table => $table->tabs([Tab::make('all'), Tab::make('drafts')->badgeCount()->badgeColor(Color::Warning)])->defaultTab('drafts')),
                 self::list(fn (Columns $post): Table => Table::make([TextColumn::make($post->title)->searchable(), TextColumn::make($post->status)->searchableIndividually()])
                     ->recordActions([])->toolbarActions([])->searchDebounce(250)),
+            ],
+            'filter-forms' => [
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),
+                    TernaryFilter::make($post->featured),
+                    QueryBuilder::make()->label('Segment')->alwaysVisible()->constraints([
+                        TextConstraint::make($post->title),
+                        SelectConstraint::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published']),
+                    ]),
+                ])->filtersLayout(FiltersLayout::BeforeContentCollapsible)->deferFilters()
+                    ->filtersFormSchema([FiltersSection::make('Rules', ['builder'])->description('Posts that match every rule.')->collapsible()])),
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    TernaryFilter::make($post->featured),
+                    FormFilter::make('reading_time', ReadingTime::class, fn (Columns $input): array => [
+                        TextInput::make($input->min)->label('From')->integer()->nullable(),
+                        TextInput::make($input->max)->label('To')->integer()->nullable(),
+                    ])->queryUsing(fn (): null => null),
+                ])->filtersLayout(FiltersLayout::BelowContent)->filtersFormSchema([FiltersGrid::make(['reading_time'])])),
+                self::titled(fn (Table $table, Columns $post): Table => $table->filters([
+                    SelectFilter::make($post->status)->options(['draft' => 'Draft', 'published' => 'Published'])->alwaysVisible(),
+                    TernaryFilter::make($post->featured)->promoted(),
+                ])->filtersLayout(FiltersLayout::Modal)->filtersFormWidth(Width::Xl)->filtersFormMaxHeight('24rem')),
             ],
             'table-lazy-loaded' => [
                 self::titled(fn (Table $table): Table => $table->lazyLoaded()),

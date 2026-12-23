@@ -78,7 +78,10 @@ use Halogen\Support\DrawnByHost;
 use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\CustomFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Table;
@@ -834,7 +837,16 @@ final class Declarations
             $this->itemAbility("{$at}: readOnlyFor()", $resource, $table->readOnlyAbility);
         }
         foreach ($table->defaultSort as $level) {
-            $this->named($resource, "{$at}: defaultSort()", $level->column);
+            if ($level->column !== null) {
+                $this->named($resource, "{$at}: defaultSort()", $level->column);
+            } elseif ($table->pagination->isByCursor()) {
+                $this->problems[] = "{$at}: defaultSort() [{$level->name}] can't order a list that pages by cursor, which orders by its columns.";
+            } elseif (in_array($level->name, $names, true)) {
+                $this->problems[] = "{$at}: defaultSort() [{$level->name}] has the name of a column.";
+            }
+        }
+        foreach ($table->filters as $filter) {
+            $this->fieldsFilter($resource, "{$at}: ".class_basename($filter)." [{$filter->name}]", $filter);
         }
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
@@ -1056,7 +1068,7 @@ final class Declarations
     {
         $hidden = $this->tenants === null || $resource->isScopedToTenant() ? [] : array_filter($this->resources, fn (Resource $one): bool => $one->isScopedToTenant());
         $scoped = array_map(fn (Resource $one): string => $one->model(), $hidden);
-        $sorts = ['defaultSort()' => array_map(fn (Sort $level) => $level->column, $table->defaultSort)];
+        $sorts = ['defaultSort()' => array_filter(array_map(fn (Sort $level) => $level->column, $table->defaultSort))];
         foreach ($table->columns as $column) {
             $sorts += ["[{$column->name()}]" => $column->sortColumns()];
         }
@@ -1238,6 +1250,34 @@ final class Declarations
         if ($column->ability !== null) {
             $this->itemAbility($at, $resource, $column->ability);
         }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function fieldsFilter(Resource $resource, string $at, Filter $filter): void
+    {
+        if ($filter instanceof CustomFilter) {
+            $this->drawn($at, [$filter]);
+        }
+        foreach ($filter instanceof QueryBuilder ? $filter->offered() : [] as $constraint) {
+            if ($constraint->column instanceof ModelColumn) {
+                $this->named($resource, "{$at}: the constraint", $constraint->column);
+            } elseif ($constraint->column->model() !== $resource->model()) {
+                $this->problems[] = "{$at}: the constraint names a relation of {$constraint->column->model()}, but the resource's model is {$resource->model()}.";
+            }
+        }
+        if (! $filter instanceof FormFilter) {
+            return;
+        }
+        $form = $filter->form();
+        $this->form($at, $resource, $form, isPage: false, isModal: true);
+        foreach ($form->fields as $field) {
+            $of = "{$at}: ".self::kindOf($field)." [{$field->name()}]";
+            $this->input($resource, $of, $filter->inputClass(), $form->fields, $field);
+            if ($field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
+                $this->problems[] = "{$of} asks the server as the user fills it in, and a filter has only its own values.";
+            }
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));
     }
 
     /** @param \Halogen\Resource<Model> $resource */

@@ -11,6 +11,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Color;
+use Halogen\Schema\FilterIndicator;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
@@ -21,6 +22,8 @@ use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\TableQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
+use Halogen\Table\FieldsFilter;
+use Halogen\Table\Filter;
 use Halogen\Table\Group;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Pagination;
@@ -125,6 +128,21 @@ final class RecordList
     public function query(): TableQuery
     {
         return $this->asked->toSchema();
+    }
+
+    /** @return Map<list<FilterIndicator>>|null What the filters keep in their own words, or null for a table without such filters. */
+    public function filterIndicators(): ?Map
+    {
+        $filters = array_filter($this->table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter);
+        $indicators = [];
+        foreach ($filters as $filter) {
+            $said = isset($this->asked->fields[$filter->name]) ? $filter->indicators($this->asked->fields[$filter->name]) : null;
+            if ($said !== null) {
+                $indicators[$filter->name] = $said;
+            }
+        }
+
+        return $filters === [] ? null : new Map($indicators);
     }
 
     /** @return list<RecordGroup>|null The groups of the page's records, or null for a list that the query doesn't group. */

@@ -200,7 +200,7 @@ final class InputClass
         return $type instanceof ReflectionNamedType ? $type->getName() : null;
     }
 
-    private static function cast(mixed $value, ?string $type): mixed
+    public static function cast(mixed $value, ?string $type): mixed
     {
         if ($type !== null && is_a($type, DateTimeInterface::class, true) && ($value instanceof DateTimeInterface || is_string($value))) {
             $date = $value instanceof DateTimeInterface ? $value : Date::parse($value);

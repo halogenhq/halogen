@@ -81,6 +81,19 @@ final class Table
     public private(set) ?Width $filtersFormWidth = null;
 
     /** @internal */
+    public private(set) ?string $filtersFormMaxHeight = null;
+
+    /** @internal */
+    public private(set) ?bool $defersFilters = null;
+
+    /**
+     * @internal
+     *
+     * @var list<FiltersFormPart>
+     */
+    public private(set) array $filtersFormSchema = [];
+
+    /** @internal */
     public private(set) ?RecordActionsPosition $recordActionsPosition = null;
 
     /** @internal */
@@ -363,6 +376,42 @@ final class Table
     public function filtersFormWidth(Width $width): self
     {
         $this->filtersFormWidth = $width;
+
+        return $this;
+    }
+
+    /** The height past which the filters' dropdown or modal scrolls, as in `24rem`. */
+    public function filtersFormMaxHeight(string $height): self
+    {
+        $this->filtersFormMaxHeight = $height;
+
+        return $this;
+    }
+
+    /**
+     * Lays the filters out in grids and sections. Those that no part names follow.
+     *
+     * @param  list<FiltersFormPart>  $parts
+     */
+    public function filtersFormSchema(array $parts): self
+    {
+        $this->filtersFormSchema = $parts;
+
+        return $this;
+    }
+
+    /** Filters the list once the user applies their changes, beside the list too. A dropdown and a modal always do. */
+    public function deferFilters(): self
+    {
+        $this->defersFilters = true;
+
+        return $this;
+    }
+
+    /** Filters the list as the user changes each filter. */
+    public function withoutDeferredFilters(): self
+    {
+        $this->defersFilters = false;
 
         return $this;
     }
@@ -782,6 +831,8 @@ final class Table
         $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
         $isLaidOut = array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout);
         $groups = array_map(fn (Group $group): string => $group->name(), $this->groups);
+        $laidOut = array_merge([], ...array_map(fn (FiltersFormPart $part): array => $part->names(), $this->filtersFormSchema));
+        $unknown = array_diff($laidOut, array_map(fn (Filter $filter): string => $filter->name, $this->filters));
         $promoted = count(array_filter($this->filters, fn (Filter $filter): bool => $filter->isPromoted));
 
         return array_keys(array_filter([
@@ -802,6 +853,9 @@ final class Table
             // A list has room for this many beside its search.
             "{$promoted} filters are promoted(). Keep three at most." => $promoted > 3,
             'a filter is promoted(), and filtersLayout() shows it on the page already.' => $promoted > 0 && ! in_array($this->filtersLayout, [FiltersLayout::Dropdown, FiltersLayout::Modal], true),
+            "filtersFormMaxHeight() [{$this->filtersFormMaxHeight}] is no height such as 24rem or 60vh." => $this->filtersFormMaxHeight !== null && preg_match('/^(?=.*[1-9])\d+(\.\d+)?(px|rem|em|vh|dvh|svh)$/D', $this->filtersFormMaxHeight) !== 1,
+            'filtersFormSchema() lays a filter out twice.' => count(array_unique($laidOut)) < count($laidOut),
+            'filtersFormSchema() names '.implode(' and ', $unknown).', which no filter is.' => $unknown !== [],
             'two groups are of one column.' => count(array_unique($groups)) < count($groups),
             "defaultGroup() [{$this->defaultGroup}] is none of the groups()." => $this->defaultGroup !== null && ! in_array($this->defaultGroup, $groups, true),
             'two tabs have one name.' => count(array_unique($tabs)) < count($tabs),

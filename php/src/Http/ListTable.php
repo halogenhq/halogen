@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
@@ -43,11 +44,11 @@ final class ListTable
         public readonly array $groups = [],
     ) {}
 
-    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate> None for a name that the list doesn't sort by. */
+    /** @return list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure> None for a name that the list doesn't sort by. */
     public function sortOf(string $name): array
     {
         return array_find($this->columns, fn (Column $column): bool => $column->isSortable && $column->name() === $name)?->sortColumns()
-            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->column, $this->defaultSort), fn (ModelColumn $column): bool => $column->name() === $name));
+            ?? array_values(array_filter(array_map(fn (Sort $level) => $level->name === $name ? $level->column ?? $level->order : null, $this->defaultSort)));
     }
 
     /** @return list<SortLevel> */

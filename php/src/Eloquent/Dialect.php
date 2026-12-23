@@ -31,6 +31,18 @@ final class Dialect
      */
     public static function whereContains(Builder $query, string $column, string $term, string $boolean = 'and'): void
     {
+        self::whereLike($query, $column, $term, $boolean);
+    }
+
+    /**
+     * As `whereContains()`, where the text starts with the term, or ends with it.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    public static function whereLike(Builder $query, string $column, string $term, string $boolean = 'and', bool $startsWith = false, bool $endsWith = false): void
+    {
         $text = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
         $like = match (self::engine($query)) {
             'pgsql' => "unaccent(cast({$text} as text)) ilike unaccent(?)",
@@ -38,9 +50,28 @@ final class Dialect
             'mariadb' => "convert({$text} using utf8mb4) collate utf8mb4_uca1400_ai_ci like ?",
             default => "{$text} like ?",
         };
-        $pattern = '%'.strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']).'%';
+        $pattern = ($startsWith ? '' : '%').strtr($term, [self::ESCAPE => self::ESCAPE.self::ESCAPE, '%' => self::ESCAPE.'%', '_' => self::ESCAPE.'_']).($endsWith ? '' : '%');
 
         $query->whereRaw(new Sql($like." escape '".self::ESCAPE."'"), [$pattern], $boolean);
+    }
+
+    /**
+     * Compares a number that its digits write, which may be past what the column's type holds.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  '>='|'<='|'='  $operator
+     */
+    public static function whereNumber(Builder $query, string $column, string $operator, string $number): void
+    {
+        $name = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column));
+        $value = match (self::engine($query)) {
+            'pgsql' => 'cast(? as numeric)',
+            'mysql', 'mariadb' => 'cast(? as decimal(65, 30))',
+            default => 'cast(? as numeric)',
+        };
+        $query->whereRaw(new Sql("{$name} {$operator} {$value}"), [$number]);
     }
 
     /**

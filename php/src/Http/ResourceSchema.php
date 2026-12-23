@@ -33,6 +33,7 @@ use Halogen\Schema\TableGroup;
 use Halogen\Schema\Width;
 use Halogen\Table\Column;
 use Halogen\Table\Filter;
+use Halogen\Table\FiltersFormPart;
 use Halogen\Table\Group;
 use Halogen\Table\ImageColumn;
 use Halogen\Table\Pagination;
@@ -158,6 +159,8 @@ final readonly class ResourceSchema
         $cards = $this->cards($columns, $title);
         $names = array_map(fn (Column $column): string => $column->name(), $columns);
         $layout = $declared->layout($names);
+        $filters = array_map(fn (Filter $filter): string => $filter->name, $table->filters);
+        $parts = array_values(array_filter(array_map(fn (FiltersFormPart $part) => $part->toSchema($filters), $declared->filtersFormSchema)));
 
         return new Table(
             columns: array_map(fn (Column $column, int $at) => $column->toSchema($cards[$at] ?? Absent::Property), $columns, array_keys($columns)),
@@ -180,6 +183,7 @@ final readonly class ResourceSchema
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
             defaultGroup: ($group = $table->defaultGroup()) === null ? Absent::Property : new DefaultSort($group->name, $group->descending),
             defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
+            deferFilters: $declared->defersFilters ?? Absent::Property,
             density: $declared->density ?? Absent::Property,
             description: $declared->description ?? Absent::Property,
             emptyStateActions: $emptyStateActions ?: Absent::Property,
@@ -190,6 +194,8 @@ final readonly class ResourceSchema
             expansion: $expansion ?? Absent::Property,
             expandSingle: $expansion !== null && $declared->expandsSingle ?: Absent::Property,
             extremePaginationLinks: $declared->hasExtremeLinks ?: Absent::Property,
+            filtersFormMaxHeight: $declared->filtersFormMaxHeight ?? Absent::Property,
+            filtersFormSchema: $parts === [] ? Absent::Property : $parts,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
             groups: array_map(fn (Group $group): TableGroup => $group->toSchema(), $table->groups) ?: Absent::Property,
             heading: $declared->heading ?? Absent::Property,

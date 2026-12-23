@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-final class SelectFilter extends Filter
+final class SelectFilter extends ValueFilter
 {
     // The value of the choice that keeps the records without one.
     private const string EMPTY = '__empty';

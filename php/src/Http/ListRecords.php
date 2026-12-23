@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
 use Halogen\Table\Column;
+use Halogen\Table\FieldsFilter;
 use Halogen\Table\Group;
 use Halogen\Table\Tab;
+use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -52,8 +55,12 @@ final class ListRecords
             }
         }
         foreach ($table->filters as $filter) {
-            if (isset($asked->filters[$filter->name])) {
+            if ($filter instanceof ValueFilter && isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
+            } elseif ($filter instanceof FieldsFilter && isset($asked->fields[$filter->name])) {
+                $filter->apply($query, $asked->fields[$filter->name], function (Builder $related) use ($resource): void {
+                    app(TenantOwnership::class)->scopeRelated($resource, $related);
+                });
             }
         }
 
@@ -75,7 +82,9 @@ final class ListRecords
             if ($source instanceof RelatedColumn) {
                 $query->with([$source->relation() => fn (Relation $related) => self::scoped($resource, $related)]);
             } elseif ($source instanceof Aggregate) {
-                $source->select($query, fn (Builder $related) => self::scoped($resource, $related));
+                $source->select($query, function (Builder $related) use ($resource): void {
+                    app(TenantOwnership::class)->scopeRelated($resource, $related);
+                });
             }
         }
 
@@ -129,6 +138,8 @@ final class ListRecords
             $query->select($query->qualifyColumn('*'));
         }
         foreach ($levels as $at => [$column, $direction]) {
+            // The panel refuses to boot with an order of the host's own here.
+            assert(! $column instanceof Closure);
             $name = $query->qualifyColumn($column->name());
             if ($column instanceof RelatedColumn) {
                 $relation = $query->getRelation($column->relation());
@@ -233,10 +244,15 @@ final class ListRecords
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate  $column
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure(Builder<TModel>, SortDirection): mixed  $column
      */
-    private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate $column, SortDirection $direction): void
+    private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate|Closure $column, SortDirection $direction): void
     {
+        if ($column instanceof Closure) {
+            $column($query, $direction);
+
+            return;
+        }
         if ($column instanceof Aggregate) {
             $query->orderBy($column->name(), $direction);
 

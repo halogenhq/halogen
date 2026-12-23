@@ -8,8 +8,10 @@ use Halogen\Schema\FilterValue;
 use Halogen\Schema\Map;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\TableQuery;
+use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\Tab;
+use Halogen\Table\ValueFilter;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\Cursor;
@@ -27,10 +29,16 @@ final readonly class ListQuery
 
     private const int MAX_SORTS = 5;
 
+    // As deep as five levels of a query builder's rules nest.
+    private const int MAX_DEPTH = 16;
+
+    private const int MAX_FIELDS = 1000;
+
     /**
      * @param  array<string, string|list<string>>  $filters
      * @param  list<SortLevel>  $sort
      * @param  array<string, string>  $searchColumns
+     * @param  array<string, array<mixed>>  $fields  The filters by an object of values.
      */
     private function __construct(
         public ?int $page,
@@ -44,6 +52,7 @@ final readonly class ListQuery
         private string $order,
         public ?SortLevel $group = null,
         public array $searchColumns = [],
+        public array $fields = [],
     ) {}
 
     /**
@@ -75,13 +84,14 @@ final readonly class ListQuery
             order: $order,
             group: $group,
             searchColumns: self::searchColumns($table, $asked['search_columns'] ?? null),
+            fields: self::fields($table, $asked['filter'] ?? null),
         );
     }
 
     /** The first page alone. */
     public function first(): self
     {
-        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns);
+        return new self(null, $this->perPage, $this->search, $this->filters, $this->sort, $this->tab, null, null, $this->order, $this->group, $this->searchColumns, $this->fields);
     }
 
     /**
@@ -123,7 +133,12 @@ final readonly class ListQuery
     private static function readsFilter(ListTable $table, string $name, mixed $value): bool
     {
         $filter = array_find($table->filters, fn (Filter $filter): bool => $filter->name === $name);
-        $read = $filter === null ? null : self::filter($filter, $value);
+        if ($filter instanceof FieldsFilter) {
+            $read = is_array($value) && self::isBounded($value) ? $filter->read(self::cleaned($value)) : null;
+
+            return $read !== null && count(Arr::flatten($read)) === count(Arr::flatten(self::cleaned((array) $value)));
+        }
+        $read = $filter instanceof ValueFilter ? self::filter($filter, $value) : null;
         $values = array_unique(array_filter(array_map(self::text(...), Arr::flatten([$value])), is_string(...)));
 
         return $read !== null && count((array) $read) === count($values);
@@ -153,7 +168,7 @@ final readonly class ListQuery
     {
         return new TableQuery(
             cursor: $this->sealed,
-            filters: new Map(array_map(fn (string|array $value): FilterValue => new FilterValue($value), $this->filters)),
+            filters: new Map([...array_map(fn (string|array $value): FilterValue => new FilterValue($value), $this->filters), ...array_map(self::value(...), $this->fields)]),
             group: $this->group,
             page: $this->page,
             perPage: $this->perPage,
@@ -194,6 +209,9 @@ final readonly class ListQuery
         $values = is_array($asked['filter'] ?? null) ? $asked['filter'] : [];
         $filters = [];
         foreach ($table->filters as $filter) {
+            if (! $filter instanceof ValueFilter) {
+                continue;
+            }
             $value = $isAsked ? self::filter($filter, $values[$filter->name] ?? null) : $filter->initial();
             if ($value !== null) {
                 $filters[$filter->name] = $value;
@@ -204,13 +222,57 @@ final readonly class ListQuery
     }
 
     /** @return string|list<string>|null */
-    private static function filter(Filter $filter, mixed $value): string|array|null
+    private static function filter(ValueFilter $filter, mixed $value): string|array|null
     {
         $asked = is_array($value) && array_is_list($value)
             ? array_values(array_filter(array_map(self::text(...), $value), is_string(...)))
             : self::text($value);
 
         return $asked === null || $asked === [] ? null : $filter->read($asked);
+    }
+
+    /** @return array<string, array<mixed>> */
+    private static function fields(ListTable $table, mixed $asked): array
+    {
+        $fields = [];
+        foreach ($table->filters as $filter) {
+            $value = is_array($asked) ? $asked[$filter->name] ?? null : null;
+            $read = $filter instanceof FieldsFilter && is_array($value) && self::isBounded($value) ? $filter->read(self::cleaned($value)) : null;
+            if ($read !== null) {
+                $fields[$filter->name] = $read;
+            }
+        }
+
+        return $fields;
+    }
+
+    /** @param array<mixed> $value */
+    private static function isBounded(array $value, int $depth = 1): bool
+    {
+        return $depth <= self::MAX_DEPTH && count($value, COUNT_RECURSIVE) <= self::MAX_FIELDS && array_all($value, fn (mixed $one): bool => ! is_array($one) || self::isBounded($one, $depth + 1));
+    }
+
+    /**
+     * Without the texts that are empty.
+     *
+     * @param  array<mixed>  $value
+     * @return array<mixed>
+     */
+    private static function cleaned(array $value): array
+    {
+        $isList = array_is_list($value) && ! array_any($value, fn (mixed $one): bool => is_array($one));
+        $value = array_filter(array_map(fn (mixed $one): string|array|null => is_array($one) ? self::cleaned($one) : self::text($one), $value), fn (string|array|null $one): bool => $one !== null && $one !== []);
+
+        return $isList ? array_values($value) : $value;
+    }
+
+    private static function value(mixed $value): FilterValue
+    {
+        return new FilterValue(match (true) {
+            ! is_array($value) => is_string($value) ? $value : '',
+            array_is_list($value) && ! array_any($value, fn (mixed $one): bool => is_array($one)) => array_values(array_filter($value, is_string(...))),
+            default => new Map(array_map(self::value(...), $value)),
+        });
     }
 
     /** @return array<string, string> */

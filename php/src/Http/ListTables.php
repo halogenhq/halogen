@@ -4,26 +4,33 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Form\Field;
 use Halogen\I18n\Words;
 use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\Constraint;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
 use Halogen\Table\Group;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 /** @internal */
 final readonly class ListTables
 {
-    public function __construct(private ResourceAccess $access) {}
+    public function __construct(private ResourceAccess $access, private Container $container) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -55,13 +62,60 @@ final readonly class ListTables
         return new ListTable(
             $table,
             $columns,
-            array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null || $isOpen($filter->column))),
+            $this->filters($resource, $table, $isOpen),
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
             [...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $columns)), ...$extra],
             $this->searchLabels($columns, $extra),
-            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $isOpen($level->column))),
+            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || $isOpen($level->column))),
             array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
         );
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
+     * @return list<Filter>
+     */
+    private function filters(Resource $resource, Table $table, Closure $isOpen): array
+    {
+        $filters = [];
+        foreach ($table->filters as $filter) {
+            if ($filter instanceof QueryBuilder) {
+                $filter = $filter->only(fn (Constraint $constraint): bool => $constraint->column instanceof Relation ? $this->isOpenRelation($constraint->column, $isOpen) : $isOpen($constraint->column));
+                if ($filter->offered() === []) {
+                    continue;
+                }
+            } elseif ($filter instanceof FormFilter) {
+                $fields = array_values(array_filter($filter->form()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null)));
+                $filter = $filter->shownAs($this->access->form($resource, $fields, null), /** @return array<string, mixed>|null */
+                    function (array $asked) use ($resource, $fields): ?array {
+                        try {
+                            // The form reads the related records, whose lists read their tables here.
+                            return $this->container->make(RecordForm::class)->input($resource, $fields, DashboardFilters::typed($asked, $fields));
+                        } catch (ValidationException) {
+                            return null;
+                        }
+                    });
+            }
+            if ($filter->column === null || $isOpen($filter->column)) {
+                $filters[] = $filter;
+            }
+        }
+
+        return $filters;
+    }
+
+    /**
+     * Whether a record has a related one tells the foreign key that is null.
+     *
+     * @param  Relation<*>  $relation
+     * @param  Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
+     */
+    private function isOpenRelation(Relation $relation, Closure $isOpen): bool
+    {
+        $of = (new ($relation->model()))->{$relation->name()}();
+
+        return ! $of instanceof BelongsTo || $isOpen(new ModelColumn($relation->model(), $of->getForeignKeyName()));
     }
 
     /**

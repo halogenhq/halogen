@@ -44,6 +44,7 @@ use Halogen\Schema\RecordActionState;
 use Halogen\Schema\RecordModal;
 use Halogen\Schema\RecordView;
 use Halogen\Schema\Resource as Schema;
+use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Tab;
@@ -112,6 +113,7 @@ final readonly class ResourceController
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
             'records' => $read($list->records(...)),
             'groups' => $read($list->groups(...)),
+            ...(array_any($table->filters, fn (Filter $filter): bool => $filter instanceof FieldsFilter) ? ['filterIndicators' => $list->filterIndicators(...)] : []),
             'query' => $read($list->query(...)),
             'can' => $read($list->can(...)),
             'recordActions' => $read($list->actions(...)),
