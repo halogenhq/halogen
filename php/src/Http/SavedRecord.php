@@ -6,6 +6,7 @@ namespace Halogen\Http;
 
 use Halogen\Notification;
 use Halogen\PanelResources;
+use Halogen\RedirectPage;
 use Halogen\Resource;
 use Halogen\Schema\Action;
 use Halogen\Schema\Status;
@@ -48,10 +49,11 @@ final readonly class SavedRecord
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<string, string>  $query  What the record's page keeps.
      */
-    public function url(Resource $resource, Model $record, array $query = []): string
+    public function url(Resource $resource, Model $record, array $query = [], RedirectPage $page = RedirectPage::Edit): string
     {
         return match (true) {
-            ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
+            $page === RedirectPage::Index, ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
+            $page === RedirectPage::View && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
             $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, $query),
             $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
             default => $this->resources->url($resource, 'index'),

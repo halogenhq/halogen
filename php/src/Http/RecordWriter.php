@@ -28,6 +28,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
@@ -62,7 +63,8 @@ final readonly class RecordWriter
                 $this->access->authorizeSave($resource, null);
             }
             $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
-            [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
+            $attributes = $resource->mutateBeforeCreate($attributes);
+            [$columns, $links, $lists] = $this->split($resource, $attributes);
             $this->items->authorizeNew($resource, [...$columns, ...$lists]);
             [$keys] = $this->precede($resource, $record, $lists);
             $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
@@ -76,6 +78,7 @@ final readonly class RecordWriter
             $this->link($resource, $record, $links);
             $this->relate($resource, $record, $lists);
             $resource->afterCreate($record);
+            $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
 
             return [...$links, ...self::toldOf($resource, $lists)];
@@ -127,7 +130,8 @@ final readonly class RecordWriter
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
             $attributes = $this->files->store($resource, $resource->resolveForm()->fields, $record, $attributes);
-            [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
+            $attributes = $resource->mutateBeforeSave($record, $attributes);
+            [$columns, $links, $lists] = $this->split($resource, $attributes);
             [$keys, $related] = $this->precede($resource, $record, $lists);
             $record->forceFill([...$columns, ...$keys]);
             $resource->beforeSave($record);
@@ -138,6 +142,7 @@ final readonly class RecordWriter
                 unset($changes[$version]);
             }
             $resource->afterSave($record);
+            $this->hand($resource, $record, $attributes);
             $this->tenant->check($resource, $record);
 
             return [$record, $changes];
@@ -395,6 +400,18 @@ final readonly class RecordWriter
         $lists = array_intersect_key($attributes, RelatedItems::of($resource->resolveForm()->fields));
 
         return [array_diff_key($attributes, $links, $lists), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links), array_filter($lists, is_array(...))];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     */
+    private function hand(Resource $resource, Model $record, #[SensitiveParameter] array $attributes): void
+    {
+        $inputs = array_intersect_key($attributes, array_flip($this->form->inputs($resource)));
+        if ($inputs !== []) {
+            $resource->onInputs($record, $inputs);
+        }
     }
 
     /**

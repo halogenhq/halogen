@@ -144,17 +144,18 @@ final readonly class ResourceController
         return $label === null ? [] : ['heading' => new PageHeading(breadcrumb: $label, title: $label)];
     }
 
-    public function create(): InertiaResponse
+    public function create(Request $request): InertiaResponse
     {
         $this->access->authorize($this->resource, 'create');
         $this->items->authorizeNew($this->resource);
+        $fields = $this->form->starting($this->resource, $request->query->all()['fill'] ?? null);
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
-            'resource' => $this->resource(null, $this->tables->of($this->resource)),
+            'resource' => $this->once($this->schema->of($this->resource, $this->actionSchema->form($this->resource, $fields, null), $this->tables->of($this->resource), $this->choices->grant(), breadcrumbs: $this->navigation->breadcrumbs($this->resource))),
             ...$this->navigation->clusterProps($this->resource),
             ...$this->headerProps(Page::Create, null),
             'formActions' => $this->formActions(null),
-            'optionLabels' => fn (): Map => $this->form->optionLabels($this->form->fields($this->resource, null), null),
+            'optionLabels' => fn (): Map => $this->form->optionLabels($fields, null),
         ]);
     }
 
@@ -167,7 +168,7 @@ final readonly class ResourceController
             return $this->back($this->url('index'));
         }
 
-        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
+        return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record, page: $this->resource->createPageRedirect($record)));
     }
 
     public function show(Request $request, string $record): InertiaResponse

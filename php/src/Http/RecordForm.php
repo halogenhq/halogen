@@ -11,6 +11,7 @@ use Halogen\Files\FileSaves;
 use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\FormLevel;
 use Halogen\Form\FormState;
@@ -18,6 +19,7 @@ use Halogen\Form\FormTree;
 use Halogen\Form\FormValues;
 use Halogen\Form\IconPicker;
 use Halogen\Form\Layout;
+use Halogen\Form\ListField;
 use Halogen\Form\RelatedRecord;
 use Halogen\Form\RuleKind;
 use Halogen\Form\Select;
@@ -70,6 +72,21 @@ final readonly class RecordForm
         $names = self::names(array_filter($own, fn (Field $field): bool => $field->writesOn(self::operation($record))));
 
         return $this->access->seen($resource, array_filter($form->fields, fn (Field $field): bool => in_array($field->name(), $names, true)), $record);
+    }
+
+    /**
+     * The create form's fields, which start with the values that the page's URL holds. It fills what the user may write,
+     * as the user would, and never a password, a file, an input that no record holds or a related record.
+     *
+     * @param  Resource<*>  $resource
+     * @return list<Field>
+     */
+    public function starting(Resource $resource, mixed $fill): array
+    {
+        return array_map(fn (Field $field): Field => is_array($fill) && array_key_exists($field->name(), $fill) && $field->writesOn(Operation::Create)
+            && ! $field->isInput() && ! $field->isWriteOnly() && ! $field instanceof ListField && ! $field instanceof FileUpload
+            ? $field->startingWith($fill[$field->name()])
+            : $field, $this->fields($resource, null));
     }
 
     /**

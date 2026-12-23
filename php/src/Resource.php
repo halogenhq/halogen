@@ -439,6 +439,17 @@ abstract class Resource
         return app(PanelResources::class)->relationUrl(static::class, $record, $manager);
     }
 
+    /**
+     * Where a create leads. A page that the user may not open gives way to the edit page, the View page, then the list, and
+     * "Create & create another" returns to the create page.
+     *
+     * @param  TModel  $record
+     */
+    public function createPageRedirect(Model $record): RedirectPage
+    {
+        return RedirectPage::Edit;
+    }
+
     /** Whether the View and edit pages lead to the previous and the next record of the list that they were opened from. */
     public function hasRecordNavigation(): bool
     {

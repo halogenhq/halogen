@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
 use LogicException;
+use SensitiveParameter;
 
 /**
  * The related resource, kept to the records that one relation of one owner relates, with the manager's form and table. A
@@ -204,6 +205,11 @@ final class ManagedResource extends Resource
     public function afterSave(Model $record): void
     {
         $this->registered->manager->afterSave($record);
+    }
+
+    public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void
+    {
+        $this->registered->manager->onInputs($record, $inputs);
     }
 
     public function beforeDelete(Model $record): void

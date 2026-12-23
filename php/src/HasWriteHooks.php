@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Illuminate\Database\Eloquent\Model;
+use SensitiveParameter;
 
 /** @template TModel of Model */
 trait HasWriteHooks
@@ -59,6 +60,15 @@ trait HasWriteHooks
 
     /** @param TModel $record */
     public function afterSave(Model $record): void {}
+
+    /**
+     * Runs after `afterCreate()` and `afterSave()` with the valid values that no column holds, as in
+     * `$order->input('send_confirmation')`. `$record->wasRecentlyCreated` tells a create.
+     *
+     * @param  TModel  $record
+     * @param  array<string, mixed>  $inputs
+     */
+    public function onInputs(Model $record, #[SensitiveParameter] array $inputs): void {}
 
     /** @param TModel $record */
     public function beforeDelete(Model $record): void {}

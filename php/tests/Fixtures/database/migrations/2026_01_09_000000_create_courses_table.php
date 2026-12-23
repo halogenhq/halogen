@@ -30,10 +30,18 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['course_id', 'slug']);
         });
+        Schema::create('exercises', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('course_id')->constrained();
+            $table->string('title');
+            $table->timestamps();
+            $table->softDeletes();
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('exercises');
         Schema::dropIfExists('lessons');
         Schema::dropIfExists('courses');
     }
