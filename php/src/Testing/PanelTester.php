@@ -55,6 +55,12 @@ final readonly class PanelTester
         return new McpTester($this->send, $this->url('mcp'), $token);
     }
 
+    /** A conversation with the panel's assistant, whose provider `fakeAssistant()` replaces. */
+    public function assistant(): AssistantTester
+    {
+        return new AssistantTester($this->send, $this->url('assistant/conversations'));
+    }
+
     /** A page by its path under the panel, and under the tenant where it has one. */
     public function get(string $path = ''): HalogenPage
     {

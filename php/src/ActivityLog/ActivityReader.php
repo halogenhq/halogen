@@ -174,7 +174,7 @@ final readonly class ActivityReader
             label: $event === null ? $this->ran($entry->event, $projection->actions[$entry->event] ?? null) : Catalog::current()->message("activity.event.{$event->value}"),
             actor: $actor === null ? Absent::Property : $this->shared->user($actor),
             batchSize: $event === null && $entry->batch !== null ? $sizes[$entry->batch] ?? 1 : Absent::Property,
-            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client),
+            origin: $origin === null ? Absent::Property : new ActivityOrigin($origin->kind, $origin->client ?? Absent::Property, $origin->conversation ?? Absent::Property),
             recordKey: $entry->record_key ?? Absent::Property,
             recordUrl: $recordUrl ?? Absent::Property,
             resource: $entry->resource ?? Absent::Property,

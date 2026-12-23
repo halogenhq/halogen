@@ -19,11 +19,19 @@ final readonly class Origin
     /** @internal */
     public function __construct(
         public ActivityOriginKind $kind,
-        /** The name of the app, or of the access token. */
-        public string $client,
+        /** The name of the app, or of the access token. Null for the panel's assistant. */
+        public ?string $client = null,
         /** The ID of the token that the call brought, which is no secret. */
-        public string $token,
+        public ?string $token = null,
+        /** The ID of the conversation in which the user approved the assistant's call. */
+        public ?string $conversation = null,
     ) {}
+
+    /** @internal */
+    public static function ofAssistant(string $conversation): self
+    {
+        return new self(ActivityOriginKind::Assistant, conversation: $conversation);
+    }
 
     /** Null for the panel's own pages, and for work that no call started. */
     public static function current(): ?self
@@ -34,20 +42,21 @@ final readonly class Origin
     /** @internal As the activity log keeps it. */
     public static function from(mixed $kept): ?self
     {
-        [$kind, $client, $token] = is_array($kept) ? [$kept['kind'] ?? null, $kept['client'] ?? null, $kept['token'] ?? null] : [null, null, null];
-        $kind = is_string($kind) ? ActivityOriginKind::tryFrom($kind) : null;
+        $kept = is_array($kept) ? $kept : [];
+        $kind = is_string($kept['kind'] ?? null) ? ActivityOriginKind::tryFrom($kept['kind']) : null;
+        $text = fn (string $name): ?string => is_string($kept[$name] ?? null) ? $kept[$name] : null;
 
-        return $kind !== null && is_string($client) && is_string($token) ? new self($kind, $client, $token) : null;
+        return $kind === null ? null : new self($kind, $text('client'), $text('token'), $text('conversation'));
     }
 
     /**
      * @internal
      *
-     * @return array{kind: string, client: string, token: string}
+     * @return array<string, string>
      */
     public function toArray(): array
     {
-        return ['kind' => $this->kind->value, 'client' => $this->client, 'token' => $this->token];
+        return array_filter(['kind' => $this->kind->value, 'client' => $this->client, 'token' => $this->token, 'conversation' => $this->conversation], is_string(...));
     }
 
     /**

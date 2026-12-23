@@ -10,6 +10,7 @@ use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Ai\ProgramSettings;
 use Halogen\Ai\ServerAddress;
 use Halogen\Appearance\Look;
+use Halogen\Assistant\Assistant;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
@@ -94,6 +95,7 @@ final readonly class PanelDefinition
         public TenantSettings $tenancy,
         public LanguageSettings $languages,
         public ProgramSettings $programs,
+        public ?Assistant $assistant,
         public bool $hasReadinessRoute,
         public RedirectPage $createPageRedirect,
         public RedirectPage $editPageRedirect,

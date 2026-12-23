@@ -265,6 +265,7 @@ final class ActivityListing
         return match (true) {
             $name === null, $read->origin instanceof Absent => $name,
             $read->origin->kind === ActivityOriginKind::Api => Catalog::current()->message('activity.via_api', ['name' => $name]),
+            $read->origin->kind === ActivityOriginKind::Assistant => Catalog::current()->message('activity.via_assistant', ['name' => $name]),
             default => Catalog::current()->message('activity.via', ['name' => $name, 'client' => $read->origin->client instanceof Absent ? '' : $read->origin->client]),
         };
     }

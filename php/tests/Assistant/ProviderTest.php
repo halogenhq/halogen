@@ -73,7 +73,7 @@ function providerCases(): Closure
 }
 
 /** @param array<string, mixed> $settings */
-function wire(string $wire, array $settings, ?string $model = null): Model
+function providerOfWire(string $wire, array $settings, ?string $model = null): Model
 {
     $provider = Ai::build(array_filter([
         'driver' => $wire,
@@ -137,7 +137,7 @@ it('reads each provider as its cases say', function (string $wire, array $case) 
     $heard = new HeardStep;
     $answer = $failure = null;
     try {
-        $answer = wire($wire, $case['provider'], $case['request']['model'] ?? null)->step(
+        $answer = providerOfWire($wire, $case['provider'], $case['request']['model'] ?? null)->step(
             $case['request']['instructions'] ?? '',
             caseMessages($case['request']['messages']),
             array_map(fn (array $tool): ModelTool => new ModelTool($tool['name'], $tool['description'], $tool['parameters']), $case['request']['tools'] ?? []),
@@ -189,7 +189,7 @@ it('sends a tool with its whole schema, and the reasoning before the calls it le
         new ToolResultMessage(new Collection([new ToolResult('c1', 'run-action', [], 'Declined.', 'c1', failed: true)])),
     ];
 
-    expect(fn () => wire($wire, ['api_key' => 'key', 'base_url' => 'https://ai.test/v1'], 'model')->step('Act.', $messages_, [new ModelTool('update-record', 'Updates.', $schema)], new HeardStep))
+    expect(fn () => providerOfWire($wire, ['api_key' => 'key', 'base_url' => 'https://ai.test/v1'], 'model')->step('Act.', $messages_, [new ModelTool('update-record', 'Updates.', $schema)], new HeardStep))
         ->toThrow(ProviderFailed::class, 'status 400');
 
     Http::assertSent(function (Request $request) use ($wire, $tools, $messages, $schema): bool {
@@ -216,7 +216,7 @@ it('waits as long as the provider asks, a second at a time', function () {
     Http::fake(['*' => Http::sequence()->push('', 503, ['Retry-After' => '3'])->push('', 529)->push('', 503)]);
     $heard = new HeardStep;
 
-    expect(fn () => wire('openai', ['api_key' => 'key'], 'model')->step('', [new UserMessage('Hi')], [], $heard))->toThrow(ProviderFailed::class, 'status 503');
+    expect(fn () => providerOfWire('openai', ['api_key' => 'key'], 'model')->step('', [new UserMessage('Hi')], [], $heard))->toThrow(ProviderFailed::class, 'status 503');
 
     expect($heard->waits)->toBe([3.0, 1.0]);
     Sleep::assertSequence([Sleep::for(1)->second(), Sleep::for(1)->second(), Sleep::for(1)->second(), Sleep::for(1)->second()]);
@@ -228,7 +228,7 @@ it('hears each second that a provider thinks', function () {
     $address = trim((string) fgets($pipes[1]));
 
     $heard = new HeardStep;
-    $answer = wire('openai-compatible', ['base_url' => "http://{$address}/v1"], 'model')->step('', [new UserMessage('Hi')], [], $heard);
+    $answer = providerOfWire('openai-compatible', ['base_url' => "http://{$address}/v1"], 'model')->step('', [new UserMessage('Hi')], [], $heard);
     proc_terminate($server);
 
     // One beat before the request, and one for each quiet second.

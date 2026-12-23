@@ -8,6 +8,7 @@ use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Ai\ProgramProblems;
+use Halogen\Assistant\AssistantProblems;
 use Halogen\Collaboration\CollaborationProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
@@ -56,6 +57,7 @@ final readonly class PanelChecks
         $problems = [
             ...AccountProblems::of($panel),
             ...ProgramProblems::of($panel, $resources, $this->managers, $this->actions),
+            ...AssistantProblems::of($panel, $resources, $this->actions),
             ...PaletteProblems::of($panel, $this->container),
             ...$this->catalogs->problems($panel),
             ...NavigationProblems::of($panel, $resources),
@@ -84,6 +86,6 @@ final readonly class PanelChecks
      */
     public function tables(PanelDefinition $panel, array $resources): array
     {
-        return [...CollaborationProblems::migrated($panel), ...ProgramProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
+        return [...CollaborationProblems::migrated($panel), ...ProgramProblems::migrated($panel), ...AssistantProblems::migrated($panel), ...$this->notifications->problems($panel), ...$this->transfers->migrated($panel, $resources), ...$this->activity->migrated($panel)];
     }
 }

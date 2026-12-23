@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Accounts\EmailVerification;
 use Halogen\Accounts\Impersonation;
 use Halogen\Accounts\MultiFactor\SecondFactors;
+use Halogen\Assistant\AssistantAccess;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Broadcasting\ReverbServer;
 use Halogen\GlobalSearch\Palette;
@@ -18,6 +19,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Runs\UserRuns;
 use Halogen\Schema\Absent;
+use Halogen\Schema\AssistantPanel;
 use Halogen\Schema\Auth;
 use Halogen\Schema\BroadcastEvent;
 use Halogen\Schema\CreatableResource;
@@ -78,6 +80,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private Impersonation $impersonation,
         private Palette $palette,
         private RenderHooks $hooks,
+        private AssistantAccess $assistantAccess,
     ) {}
 
     public function auth(Request $request): Auth
@@ -112,6 +115,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
             assetModules: $this->modules->schemas() ?: Absent::Property,
+            assistant: $isMember ? $this->assistant($request, $user) : Absent::Property,
             broadcasting: $isMember && $this->live->isConnected() ? ReverbServer::of($this->panel)?->toSchema("{$this->path()}/broadcasting/auth") ?? Absent::Property : Absent::Property,
             errorNotifications: $this->errorNotifications(),
             homeUrl: $this->home->prop($isMember ? $user : null),
@@ -179,6 +183,18 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
             ->reject(fn (Model&Tenant $tenant): bool => $tenant->is($current) || ! $this->panel->tenancy->hasAddress($tenant))
             ->map(fn (Model&Tenant $tenant): TenantItem => new TenantItem($tenant->tenantName(), $this->panel->tenantUrl($tenant, $page, isAbsolute: false), $this->avatar($tenant)))
             ->all());
+    }
+
+    private function assistant(Request $request, Authenticatable $user): AssistantPanel|Absent
+    {
+        $assistant = $this->panel->assistant;
+
+        return $assistant === null || ! $this->assistantAccess->admits($request, $user) ? Absent::Property : new AssistantPanel(
+            "{$this->path()}/assistant/conversations",
+            description: $assistant->description ?? Absent::Property,
+            keyBindings: $assistant->keyBindings,
+            suggestions: $assistant->suggestionsFor($user) ?: Absent::Property,
+        );
     }
 
     private function tenant(?Authenticatable $user): ?PanelTenant

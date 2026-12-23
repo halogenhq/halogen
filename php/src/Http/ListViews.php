@@ -180,8 +180,6 @@ final readonly class ListViews
 
     private function scope(): string
     {
-        $key = $this->tenant->get()?->getKey();
-
-        return is_scalar($key) ? "{$this->panel->id}/{$key}" : $this->panel->id;
+        return $this->tenant->placeIn($this->panel->id);
     }
 }

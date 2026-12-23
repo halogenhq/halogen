@@ -392,7 +392,7 @@ final class PanelResources
     }
 
     /** @param array<string, mixed> $parameters */
-    private function route(string $name, array $parameters = [], bool $isAbsolute = false): string
+    public function route(string $name, array $parameters = [], bool $isAbsolute = false): string
     {
         $tenant = $this->tenant->get();
         // Another panel may have none, or others.

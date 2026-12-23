@@ -5,11 +5,17 @@ declare(strict_types=1);
 namespace Halogen\Assistant;
 
 use Closure;
+use Halogen\Http\Catalog;
+use Halogen\Schema\AbortChunk;
 use Halogen\Schema\Absent;
+use Halogen\Schema\ConversationMessageMetadata;
 use Halogen\Schema\ConversationPart;
+use Halogen\Schema\ErrorChunk;
+use Halogen\Schema\FinishChunk;
 use Halogen\Schema\FinishStepChunk;
 use Halogen\Schema\Map;
 use Halogen\Schema\MessageChunk;
+use Halogen\Schema\MessageMetadataChunk;
 use Halogen\Schema\Proposal;
 use Halogen\Schema\StartStepChunk;
 use Halogen\Schema\StepStartMessagePart;
@@ -159,6 +165,26 @@ final class Transcript
         }
 
         return $chunks;
+    }
+
+    /**
+     * How the stream closes, once the answer's row holds its end.
+     *
+     * @param  string|null  $error  Why it failed, in the user's words.
+     * @return list<MessageChunk>
+     */
+    public function end(AnswerStatus $status, ConversationMessageMetadata $metadata, ?string $error = null): array
+    {
+        return [
+            ...($status === AnswerStatus::Stopped || $status === AnswerStatus::Interrupted ? $this->closeText() : $this->stepEnd()),
+            ...match ($status) {
+                AnswerStatus::Failed => [new MessageMetadataChunk($metadata), ...($error === null ? [] : [new ErrorChunk($error)])],
+                AnswerStatus::Stopped => [new AbortChunk(Catalog::current()->message('assistant.stopped_by_user'))],
+                AnswerStatus::Interrupted => [new MessageMetadataChunk($metadata)],
+                default => [],
+            },
+            new FinishChunk($metadata),
+        ];
     }
 
     /** @return list<MessageChunk> */

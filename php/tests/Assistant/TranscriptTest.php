@@ -37,7 +37,7 @@ function streamCases(): iterable
  *
  * @return array{list<mixed>, list<string>}
  */
-function streamed(mixed $events): array
+function streamedChunks(mixed $events): array
 {
     $transcript = new Transcript;
     $chunks = [];
@@ -82,7 +82,7 @@ function sameJson(mixed $actual, mixed $expected): void
 }
 
 it('writes the chunks and the message of each case', function (stdClass $case) {
-    [$chunks, $states] = streamed($case->events);
+    [$chunks, $states] = streamedChunks($case->events);
 
     sameJson($chunks, $case->chunks);
     assert($case->message instanceof stdClass);
@@ -90,7 +90,7 @@ it('writes the chunks and the message of each case', function (stdClass $case) {
 })->with(streamCases(...));
 
 it('reaches the same parts from any state of the row', function (stdClass $case) {
-    [, $states] = streamed($case->events);
+    [, $states] = streamedChunks($case->events);
     $last = (string) end($states);
 
     foreach ($states as $state) {
@@ -107,7 +107,7 @@ it('replays the calls of a step before their proposals', function () {
     $call = fn (string $id): object => (object) ['event' => 'call', 'toolCallId' => $id, 'toolName' => 'run-action', 'input' => (object) []];
     $proposal = fn (string $id): object => (object) ['event' => 'proposal', 'toolCallId' => $id, 'approvalId' => "approval-{$id}", 'proposal' => new Proposal('2026-12-17T10:30:00Z', 'Publish', [], 'Publish 1 post')];
     $proposed = fn (string $id): object => (object) [...(array) $proposal($id), 'proposal' => json_decode((string) json_encode(((array) $proposal($id))['proposal']))];
-    [$chunks, $states] = streamed([
+    [$chunks, $states] = streamedChunks([
         (object) ['event' => 'step-start'], $call('a'), $call('b'), $proposed('a'), $proposed('b'), (object) ['event' => 'step-end'],
     ]);
 
@@ -118,7 +118,7 @@ it('replays the calls of a step before their proposals', function () {
 
 it('replays a waiting answer as its run gave it', function () {
     $case = iterator_to_array(streamCases())['runs-what-the-user-approved'][0];
-    [, $states] = streamed($case->events);
+    [, $states] = streamedChunks($case->events);
 
     $transcript = new Transcript;
     $replayed = [...$transcript->advance(StoredParts::read($states[4])), ...$transcript->stepEnd()];

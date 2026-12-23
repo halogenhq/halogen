@@ -11,6 +11,7 @@ use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Appearance\Stylesheet;
 use Halogen\Appearance\ThemeCheck;
 use Halogen\AssetModule;
+use Halogen\Assistant\ProviderSource;
 use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
 use Halogen\Discussions\DeliverMessage;
@@ -34,6 +35,7 @@ use Halogen\Schema\IconAlias;
 use Halogen\Tenancy\Tenant;
 use Halogen\Theme;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -81,6 +83,16 @@ trait InteractsWithPanels
     public function panel(string $id = 'admin', (Model&Tenant)|null $tenant = null): PanelTester
     {
         return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers), $this->actingAs(...));
+    }
+
+    /** Answers for the assistant with a script in place of its provider, one reply for each step. */
+    public function fakeAssistant(Reply ...$script): FakeAssistant
+    {
+        $fake = new FakeAssistant(app(Dispatcher::class), ...$script);
+        app()->instance(ProviderSource::class, $fake);
+        $this->beforeApplicationDestroyed($fake->assertScripted(...));
+
+        return $fake;
     }
 
     /**
