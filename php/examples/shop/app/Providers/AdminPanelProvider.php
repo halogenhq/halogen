@@ -10,6 +10,7 @@ use App\Admin\CustomerResource;
 use App\Admin\Dashboards\ShopDashboard;
 use App\Admin\OrderItemResource;
 use App\Admin\OrderResource;
+use App\Admin\Plugins\StockAlerts;
 use App\Admin\ProductResource;
 use App\Admin\ProductTranslations;
 use App\Admin\TagResource;
@@ -44,7 +45,7 @@ final class AdminPanelProvider extends PanelProvider
                 TagResource::class,
             ])
             ->pages([ShopDashboard::class])
-            ->plugins([ProductReorderPoints::make()]);
+            ->plugins([ProductReorderPoints::make(), StockAlerts::make()]);
     }
 }
 // #endregion panels/index/1

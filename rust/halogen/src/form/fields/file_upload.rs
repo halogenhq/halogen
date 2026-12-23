@@ -898,6 +898,12 @@ enum Holder {
     Document(String),
 }
 
+impl Token {
+    fn is_of_document(&self) -> bool {
+        matches!(self.holder, Holder::Document(_))
+    }
+}
+
 pub(crate) fn disk(name: Option<&str>) -> laravel::Result<Disk> {
     match name {
         Some(name) => storage::disk(name),
@@ -1006,7 +1012,7 @@ fn now() -> i64 {
 #[derive(Default)]
 #[must_use = "a write settles the files it stored"]
 pub struct StoredFiles {
-    uploads: Vec<(Option<String>, String)>,
+    uploads: Vec<WaitingUpload>,
     stored: Vec<(FileStorage, String)>,
     replaced: Vec<(FileStorage, String)>,
     attached: Vec<Attached>,
@@ -1033,11 +1039,21 @@ impl fmt::Debug for StoredFiles {
     }
 }
 
+/// An upload's disk and path, where it waits for a save.
+pub(crate) type WaitingUpload = (Option<String>, String);
+
 #[derive(Debug)]
 struct Attached {
     field: &'static str,
     storage: FileStorage,
-    paths: BTreeMap<String, String>,
+    files: BTreeMap<String, AttachedFile>,
+}
+
+#[derive(Debug)]
+struct AttachedFile {
+    path: String,
+    // The document's own upload, which its draft names until it settles.
+    upload: Option<WaitingUpload>,
 }
 
 impl StoredFiles {
@@ -1050,7 +1066,7 @@ impl StoredFiles {
     /// a write that failed outside a transaction.
     ///
     /// A write that succeeded hands the attachments of the collaborative editors, with the URLs that show them, to the
-    /// update that settles them in their drafts.
+    /// update that settles them in their drafts. Their uploads go once the drafts hold the stored paths.
     pub fn settle<T>(self, written: &laravel::Result<T>) -> Pin<Box<dyn Future<Output = ()> + Send>> {
         // The host's own transaction may have committed while the work that waited for the commit failed.
         let saved = written
@@ -1116,15 +1132,7 @@ impl StoredFiles {
     async fn end(self, outcome: TransactionOutcome) {
         match outcome {
             TransactionOutcome::Committed => {
-                for (files, path) in &self.uploads {
-                    let deleted = match disk(files.as_deref()) {
-                        Ok(disk) => disk.delete(path).await,
-                        Err(error) => Err(error),
-                    };
-                    if let Err(error) = deleted {
-                        laravel::report(error);
-                    }
-                }
+                delete_uploads(self.uploads).await;
                 delete_all(self.replaced).await;
             }
             TransactionOutcome::RolledBack => {
@@ -1140,16 +1148,28 @@ impl StoredFiles {
 
 async fn attach(attached: Vec<Attached>) {
     let mut documents = BTreeMap::new();
-    for Attached { field, storage, paths } in attached {
+    for Attached { field, storage, files } in attached {
         let mut attachments = BTreeMap::new();
-        for (token, path) in paths {
+        for (token, AttachedFile { path, upload }) in files {
             // Without its URL, the image shows from the one that the edit page gives its path.
             let url = storage.url(&path).await.map_err(laravel::report).ok();
-            attachments.insert(token, Attachment { path, url });
+            attachments.insert(token, Attachment { path, url, upload });
         }
         documents.insert(field.to_owned(), attachments);
     }
     crate::collaboration::sync::attached(documents);
+}
+
+pub(crate) async fn delete_uploads(uploads: Vec<WaitingUpload>) {
+    for (files, path) in uploads {
+        let deleted = match disk(files.as_deref()) {
+            Ok(disk) => disk.delete(&path).await,
+            Err(error) => Err(error),
+        };
+        if let Err(error) = deleted {
+            laravel::report(error);
+        }
+    }
 }
 
 async fn delete_all(files: Vec<(FileStorage, String)>) {
@@ -1239,6 +1259,7 @@ impl Settling<'_> {
                 invalid(&mut self.errors, None);
                 break;
             }
+            let upload_of_document = token.is_of_document().then(|| (token.disk.clone(), token.path.clone()));
             let shared = self
                 .pending
                 .iter()
@@ -1261,7 +1282,13 @@ impl Settling<'_> {
                 }
             };
             if collaborative {
-                attached.insert(item.clone(), destination.clone());
+                attached.insert(
+                    item.clone(),
+                    AttachedFile {
+                        path: destination.clone(),
+                        upload: upload_of_document,
+                    },
+                );
             }
             settled.insert(item, destination);
         }
@@ -1269,7 +1296,7 @@ impl Settling<'_> {
             self.attached.push(Attached {
                 field: field.name(),
                 storage: upload.storage.clone(),
-                paths: attached,
+                files: attached,
             });
         }
         // Rich content holds its public files by their URLs, as Filament stores them.
@@ -1400,7 +1427,10 @@ pub(crate) async fn store_files(
             files.discard().await;
             return Err(error);
         }
-        files.uploads.push((token.disk, token.path));
+        // The draft names a document's upload until it settles.
+        if !token.is_of_document() {
+            files.uploads.push((token.disk, token.path));
+        }
         files.stored.push((storage, destination));
     }
     Ok(files)

@@ -81,7 +81,7 @@ final class PanelResources
         if ($hasHome && $panel->serving->homeUrl !== null) {
             throw new LogicException("The [{$panel->id}] panel has a home dashboard and a homeUrl(), which leads away from it. Keep one of them.");
         }
-        if ($panel->widgets !== [] && ! $hasHome) {
+        if ($panel->needsHome && ! $hasHome) {
             throw new LogicException("The [{$panel->id}] panel has widgets() and no home to show them on. Add a Dashboard whose slug() is empty to its pages().");
         }
         foreach ($resources as $class => $resource) {

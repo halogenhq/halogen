@@ -36,3 +36,12 @@ test('the top bar opens the palette, which finds a post by its title, and Enter 
     await page.waitForURL(/\/admin\/forge\/posts\/\d+$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('React 19 in practice');
 });
+
+test('the palette ends within the window of a phone held sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/admin/forge/posts');
+    await page.getByRole('button', { name: /^Search/ }).click();
+    const last = palette(page).getByRole('option').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+});

@@ -136,6 +136,8 @@ If the reward depends on how much a customer spends, use :rust[`ProgressColumn::
 Here, the model needs a field tagged `model:"sum=orders.total"`.
 :::
 
+A count or a sum includes every related record that isn't in the trash, even those the user may not view.:rust[ In a panel with tenants, it also includes related records of other tenants.]:go[ In a panel with tenants, it also includes related records of other tenants.]
+
 As with [relationship columns](relationship-columns.md), you may sort by a count unless the table uses cursor pagination. You can't sort by a related sum.
 
 :::rust
