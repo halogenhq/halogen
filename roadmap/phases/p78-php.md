@@ -290,7 +290,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | in part, see the notes |
 | T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts` | todo |
-| T78.44 | **The last pages,** `getting-started/coming-from-filament` and the tutorial over PHP Shop among them. | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
+| T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for server rendering (T78.42) |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
 | T78.47 | **PH11's pages.** | `docs/**`'s PHP text | in part, see the notes |
@@ -435,7 +435,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop's orders** have tabs, filters, an infolist, their items as a relation manager, and **Mark as shipped** on a row and on a selection. No case of `smoke/` is on its list of known gaps.
 - **Every sample runs.** `SamplesTest` and `ActionSamplesTest` compare those with a scene. The tests of each section boot the classes and run what the page says of them. `tests/Samples` holds the tests that the docs show.
 - **Faults that the samples found in the package,** each fixed with a test: an optimistic update that reads the record skipped the check of its version; an action's `name()` took any text; a list's bullets, an entry's icons per item and an amount's currency beside `numeric()`; a list field whose limits contradict each other; and the test kit's live fields and pages with a form.
-- **Sections that wait** are in `docs/known-missing.json` with the task whose docs bring them. The ones whose builder no wave named yet are at T78.44.
+- **Sections that wait** are in `docs/known-missing.json` with the task whose docs bring them.
 - **For the tasks that own them:** a repeated link between two records, and an owner with one related record, which a relation manager doesn't take.
 
 **T78.24 notes**
@@ -444,6 +444,13 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **Shop** has a dashboard as its home page, with its three widgets in `app/Admin`.
 - **Small faults fixed in the package,** each with a test: `withoutTrim()` on tags; a date format, a time zone, a top bar and a page's option form that the boot check let through; `ColorColumn::searchable()`; a typed `formatUsing()` on an export column; and the read-only address of a password reset.
 - **Moved to T78.28,** since T78.23 builds the plugin API and no setter of PHP's changes the look yet: `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance` and `plugins/index`.
+
+**T78.44 notes**
+- **The tutorial** ran word by word in an empty Laravel application, with its tests, `halogen:doctor` and the pages in Chromium. Its samples are Shop's own files.
+- **`coming-from-filament` and `filament-map`** name what Filament 5.12 has. The two panels ran in one application, at `/admin` and `/office`: routes, assets, logins, Livewire beside Inertia, saves in each and `optimize`.
+- **OpenSpout:** `suggest` names `^5.16.1`, the first release without GHSA-84qc-g7hh-cwgg, and Filament 5 needs 4.x. Halogen installs beside either. The boot check refuses an `Xlsx` export over an older one, an import refuses its workbooks and takes CSV, and the doctor says why. No setting turns this off.
+- **Pages with one file per language:** `getting-started/beside-laravel-php` and `reference/error-messages`, whose PHP text shares little with the others. The reference pages have no generator in any language.
+- **Moved to T78.42:** `production/performance`'s server rendering, which PHP lacks.
 
 **T78.32, T78.36 and T78.44 notes**
 - **Done:** soft deletes, undo, lenses, nested resources, record pages, record navigation, the redirect after a create, a create page left out, a link that fills in a form, two lists of one model, `createRecord()` and `onInputs()`, queued actions, a stopped import's **Try again**, realtime, live messages, and the test kit's sections on each.
@@ -824,7 +831,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **While impersonating,** no confirmation, account deletion or second factor of the other user passes for the admin.
 - **An invitation** is the application's own, as in Rust and Go. The admin's form gives the role and the tenant, and the mail leads to the password reset, whose broker token works once and carries neither.
 - **In The Forge:** Invite staff, the GitHub login, the profile's changed address, and Impersonate in a staff row.
-- **Left for their tasks:** the Permissions plugin's Access page (T78.45), and the reference pages' rows (T78.44).
+- **Left for its task:** the Permissions plugin's Access page (T78.45).
 
 **T78.38 notes**
 - **Yjs is Halogen's own,** in `src/Collaboration/Yjs`: it merges updates, writes a difference, reads a state vector and rewrites an image's attributes. P61's spec has the evidence.
@@ -836,7 +843,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The router keeps a controller for its route,** so a controller of records reads the record from the request.
 - **In The Forge:** the threads of posts and issues, and an article that two people write.
 - **Docs:** the page on collaboration, `collaborative()`, the policy's two abilities, and the tests of comments and drafts.
-- **Left for its task:** the reference pages' rows (T78.44).
 
 **T78.39 notes**
 - **Tenants:** the panel takes a column for the slug, a prefix or a domain, the menu's items and opt-outs, a page that registers a tenant, one that edits it, and billing. `make:halogen-page` writes the two pages.
@@ -875,7 +881,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`assertThemeConforms`** runs the rules and the contrast pairs that Rust and Go run, from copies of core's `theme-contract.json` and `contrast.json`.
 - **`assertPluginConforms`** takes a plugin's ID, on a panel of the application that adds it. The boot check answers for its schema's version, and each `panel()` visit of a test checks its resources against the contract.
 - **In The Forge:** both assertions, over the house theme and the Redirects plugin.
-- **For the tasks that own them:** a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47); and the commands' reference (T78.44).
+- **For the tasks that own them:** a workflow like `compatibility.yml` for PHP, which the plugin directory's check has to support first (T78.47).
 
 **T78.43 notes**
 - **A run takes** `HALOGEN_LANGUAGE=php` and `BASE_URL`, with The Forge under `php -S` and four workers. `playwright.config.ts` can't start the server itself: its `PATH` has no PHP, and `serve` takes other options.
