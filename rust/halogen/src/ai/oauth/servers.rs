@@ -37,7 +37,7 @@ impl Server {
             .unwrap_or_else(|| self.url(panel))
     }
 
-    fn path(self) -> &'static str {
+    pub(super) fn path(self) -> &'static str {
         match self {
             Self::Mcp => "/mcp",
             Self::Api => "/api",
