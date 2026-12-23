@@ -215,17 +215,19 @@ The second action doesn't need a place in the row. It runs at the address of the
 
 ## Asking for a password
 
-Before a refund, you may want to be sure who is at the keyboard. Use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] to make users confirm their identity. They enter their [password](../users/profile.md#password-confirmation), or use their second factor if they have one:
+Before a refund, you may want to be sure who is at the keyboard. Use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`] to make users confirm their identity. They enter their [password](../users/profile.md#password-confirmation):rust[, or use their second factor if they have one]:go[, or use their second factor if they have one]:
 
 ::include[../../rust/examples/shop/docs/actions/src/modals.rs#actions/modals/confirmation-4]{meta='title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."'}
 
 ::include[../../go/examples/shop/docs/actions/modals/confirmation/refund_order.go#actions/modals/confirmation-4]{meta='title="admin/refund_order.go"'}
 
+::include[../../php/examples/shop/docs/app/Modals/RefundOrder.php#actions/modals/confirmation-4]{meta='title="app/Admin/Actions/RefundOrder.php"'}
+
 This sample doesn't contact a payment provider. It cancels the order and replaces the order's notes with the refunded amount.
 
 Once confirmed, Halogen doesn't ask again for three hours. You may change that with :rust[`password_confirmation`]:go[`PasswordConfirmation`]:php[`passwordConfirmation`] on the panel. After confirming, the user presses the action again.
 
-Until then, a JSON request gets the answer `423`. An MCP client gets `password_confirmation_required`.
+Until then, a JSON request gets the answer `423`.:rust[ An MCP client gets `password_confirmation_required`.]:go[ An MCP client gets `password_confirmation_required`.]
 
 ## Available methods
 
@@ -234,7 +236,7 @@ An action also has the [methods for its button](index.md#available-methods).
 | Option | Rust | Go | PHP | Does |
 |---|---|---|---|---|
 | Confirmation | `requires_confirmation` | `RequiresConfirmation` | `requiresConfirmation` | Ask before the action runs. |
-| Password | `requires_password_confirmation` | `RequiresPasswordConfirmation` | | Ask users to confirm their identity. |
+| Password | `requires_password_confirmation` | `RequiresPasswordConfirmation` | `requiresPasswordConfirmation` | Ask users to confirm their identity. |
 | Heading | `modal_heading`, `modal_heading_with` | `ModalHeading`, `ModalHeadingFunc` | `modalHeading`, `modalHeadingUsing` | Set the heading, or build it from the record. |
 | Description | `modal_description`, `modal_description_with` | `ModalDescription`, `ModalDescriptionFunc` | `modalDescription`, `modalDescriptionUsing` | Set the text, or build it from the record. |
 | Submit button | `modal_submit_action_label` | `ModalSubmitActionLabel` | `modalSubmitActionLabel` | Name the button that runs the action. |
