@@ -359,20 +359,26 @@ describe("A page header's actions (U8)", () => {
         expect(row.lastElementChild?.contains(discussion)).toBe(true);
     });
 
-    it("ends a list's header with its New button, after the resource's own actions", () => {
+    it("ends a list's header with its New button, whose fill no other action takes", () => {
         render(
             <ResourceHeaderActions
                 resource={resource}
-                actions={[{ ...sync, color: 'primary' }]}
-                states={{ 'sync-partner-feed': {} }}
+                actions={[
+                    { ...sync, color: 'primary' },
+                    { ...sync, name: 'warn', label: 'Warn', color: 'warning' },
+                ]}
+                states={{ 'sync-partner-feed': {}, warn: {} }}
                 primary={<a href="/admin/posts/create">New post</a>}
             />,
         );
         const row = screen.getByRole('group', { name: 'Page actions' });
         expect(row.lastElementChild?.textContent).toBe('New post');
-        expect(within(row).getByRole('button', { name: 'Sync partner feed' }).className).toContain(
-            colorClass('primary', 'outline'),
-        );
+        const hooks = (name: string) => {
+            const { halogenButton, halogenColor } = within(row).getByRole('button', { name }).dataset;
+            return [halogenButton, halogenColor];
+        };
+        expect(hooks('Sync partner feed')).toEqual(['outline', undefined]);
+        expect(hooks('Warn')).toEqual(['outline', 'warning']);
     });
 });
 

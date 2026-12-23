@@ -1,6 +1,7 @@
 import {
     recordKey,
     recordUrl,
+    type Action,
     type ActionView,
     type EntryAction,
     type Infolist,
@@ -8,7 +9,7 @@ import {
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useActionRunner } from '@/components/actions/action-runner';
-import { RecordActions } from '@/components/actions/record-actions';
+import { RecordActions, secondary } from '@/components/actions/record-actions';
 import { FileProps, FORM_FILES, RECORD_FILES } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { InfolistRenderer } from '@/components/infolist-renderer';
@@ -52,12 +53,12 @@ function RecordInfolist({
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner({ slug: resource.slug, resourceUrl: base, uploads: { resource: resource.slug } });
     const recordAction =
-        (view?: ActionView, inline?: boolean) =>
+        (view?: ActionView, inline?: boolean, style?: (action: Action) => Partial<Action>) =>
         ({ action, state }: EntryAction) =>
             state && (
                 <RecordActions
                     // The page's header already binds the action's keys, which a second binding would take from it.
-                    items={[{ ...action, keyBindings: undefined }]}
+                    items={[{ ...action, ...style?.(action), keyBindings: undefined }]}
                     states={{ [action.name]: state }}
                     resource={resource}
                     record={record}
@@ -81,7 +82,10 @@ function RecordInfolist({
                 entryUrls={entryUrls}
                 lazyEntries={lazyEntries}
                 renderSuffixAction={recordAction(undefined, true)}
-                renderHeaderAction={recordAction('button')}
+                // The page's header holds the main action.
+                renderHeaderAction={recordAction('button', undefined, (action) =>
+                    action.color === 'primary' ? secondary(action) : {},
+                )}
                 fillsPage={fillsPage}
             />
             {runner.modal}
