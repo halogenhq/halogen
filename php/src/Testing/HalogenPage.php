@@ -68,6 +68,16 @@ final readonly class HalogenPage
         );
     }
 
+    /**
+     * With the props that a reload of some answers.
+     *
+     * @internal
+     */
+    public function with(self $reload): self
+    {
+        return new self($this->component, $this->version, (object) [...(array) $this->props, ...(array) $reload->props], $this->flash, $this->onceProps, $this->url, $this->status);
+    }
+
     /** @param TestResponse<Response> $response */
     private static function answered(TestResponse $response): string
     {

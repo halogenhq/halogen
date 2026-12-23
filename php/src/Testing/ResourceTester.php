@@ -51,7 +51,7 @@ final class ResourceTester
 
     public function index(): HalogenPage
     {
-        return $this->panel->get($this->list());
+        return $this->panel->list($this->list());
     }
 
     /** On a simple resource, the modal of the list. */

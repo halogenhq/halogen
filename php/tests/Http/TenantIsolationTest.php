@@ -3,8 +3,14 @@
 declare(strict_types=1);
 
 use Halogen\CurrentPanel;
+use Halogen\Eloquent\Columns;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Http\Middleware\IdentifyTenant;
 use Halogen\PanelDefinition;
+use Halogen\Table\SelectColumn;
+use Halogen\Table\Table;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tests\Fixtures\Newsroom\Article;
 use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
@@ -17,13 +23,17 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\Fixtures\Newsroom\VenueResource;
 use Halogen\Tests\NewsroomTestCase;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
+use function Pest\Laravel\getJson;
+use function Pest\Laravel\postJson;
 
 uses(NewsroomTestCase::class);
 
@@ -44,6 +54,36 @@ it('reaches nothing of another tenant, by any entry point of a resource', functi
     $panel->resource(VenueResource::class)->assertTenantIsolation($venue);
     $panel->resource(SeriesResource::class)->assertTenantIsolation(Series::query()->create(['publication_id' => $anvil->id, 'issue_id' => $issue->id, 'title' => 'Alpha']));
 })->with(['a user of one' => false, 'a user of both' => true]);
+
+it('reaches nothing of another tenant through what a list writes and opens', function () {
+    /** @var NewsroomTestCase $this */
+    Schema::table('articles', fn (Blueprint $table) => $table->unsignedInteger('position')->default(0));
+    app()->bind(ArticleResource::class, fn () => new class extends ArticleResource
+    {
+        public function table(Columns $article): Table
+        {
+            return Table::make([TextInputColumn::make($article->title), SelectColumn::relationship($article->issue->title)])
+                ->defaultSort($article->position)->reorderable($article->position)->withoutPagination()->expand(Infolist::make([TextEntry::make($article->title)]))->lazyLoaded();
+        }
+    });
+    [$forge, $anvil] = [publication('forge'), publication('anvil')];
+    $editor = editor($forge, $anvil);
+    actingAs($editor);
+    [$own, $theirs] = [issue($forge, 'Spring'), issue($anvil, 'Autumn')];
+    $article = fn (Issue $issue, string $title): Article => Article::query()->create(['issue_id' => $issue->id, 'author_id' => $editor->id, 'title' => $title])->refresh();
+    [$one, $two, $embargoed] = [$article($own, 'One'), $article($own, 'Two'), $article($theirs, 'Embargoed')];
+    $articles = $this->panel('newsroom', $forge)->resource(ArticleResource::class);
+
+    $articles->index()->assertCanSeeTableRecords($one, $two);
+    $articles->assertTenantIsolation($embargoed);
+    $this->panel('newsroom', $forge)->resource(IssueResource::class)->assertTenantIsolation($theirs);
+    getJson('/newsroom/forge/articles/columns/issue_id/options')->assertOk()->assertJsonPath('data.*.value', [(string) $own->id]);
+    $articles->updateColumn('issue_id', (string) $theirs->id, $one)->assertInvalid();
+    $articles->reorder([$two, $one])->assertRedirect();
+    postJson('/newsroom/forge/articles/reorderings', ['keys' => [(string) $one->id, (string) $two->id, (string) $embargoed->id]])->assertNotFound();
+    expect($one->refresh()->issue_id)->toBe($own->id)->and($embargoed->refresh()->getAttribute('position'))->toBe(0)
+        ->and(Article::query()->orderBy('position')->whereBelongsTo($own)->pluck('title')->all())->toBe(['Two', 'One']);
+});
 
 it("tells a resource that shows another tenant's record", function () {
     /** @var NewsroomTestCase $this */

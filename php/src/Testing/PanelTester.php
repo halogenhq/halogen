@@ -52,6 +52,28 @@ final readonly class PanelTester
     }
 
     /**
+     * A list, with the table that a `lazyLoaded()` one asks for after the page.
+     *
+     * @internal
+     */
+    public function list(string $path): HalogenPage
+    {
+        $page = $this->get($path);
+
+        return property_exists($page->props, 'records') ? $page : $page->with($this->reload($path, $page, 'records', 'query', 'groups', 'can', 'recordActions', 'recordIconNodes', 'recordUrls', 'bulkActions', 'recordVersions', 'pageSummaries', 'boardColumns', 'searchCapped'));
+    }
+
+    private function reload(string $path, HalogenPage $page, string ...$props): HalogenPage
+    {
+        return HalogenPage::from(($this->send)('GET', $this->url($path), [], [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => $page->version,
+            'X-Inertia-Partial-Component' => $page->component,
+            'X-Inertia-Partial-Data' => implode(',', $props),
+        ]));
+    }
+
+    /**
      * The groups that the command palette shows for a search.
      *
      * @return list<GlobalSearchResultGroup>
@@ -85,12 +107,7 @@ final readonly class PanelTester
         $page = $this->get($path)->assertWidgetVisible($widget);
         $prop = 'widget:'.HalogenPage::nameOf($widget);
         if (! property_exists($page->props, $prop)) {
-            $page = HalogenPage::from(($this->send)('GET', $this->url($path), [], [
-                'X-Inertia' => 'true',
-                'X-Inertia-Version' => $page->version,
-                'X-Inertia-Partial-Component' => $page->component,
-                'X-Inertia-Partial-Data' => $prop,
-            ]));
+            $page = $this->reload($path, $page, $prop);
         }
         $data = $page->prop($prop);
         Assert::assertIsArray($data, "The widget [{$widget}] answered nothing: its data failed.");

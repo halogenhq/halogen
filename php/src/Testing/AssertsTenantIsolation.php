@@ -12,7 +12,10 @@ use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
 use Halogen\RecordPage;
 use Halogen\Relations\RelationManagers;
+use Halogen\Table\Column;
+use Halogen\Table\EditableColumn;
 use Halogen\Table\Lens;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -26,7 +29,7 @@ trait AssertsTenantIsolation
 {
     /**
      * Asserts that the user reaches nothing of another tenant's record, and that none of the requests writes to it: the
-     * lists, the searches, the record's pages, a save, each action, the options of the panel's selects, an upload to it and
+     * lists, the searches, the record's pages, a save, a cell, the order of a list, each action, the options of the panel's selects, an upload to it and
      * an export of its key.
      *
      *     $this->panel('admin', $home)->resource(CouponResource::class)->assertTenantIsolation($theirs);
@@ -108,6 +111,18 @@ trait AssertsTenantIsolation
             $this->isMissing('a live field', $this->formState($field->name(), $forged, $key));
         }
 
+        $table = $this->resource->resolveTable();
+        $columns = [...array_filter($table->columns, fn (Column $column): bool => $column instanceof EditableColumn), ...array_filter([$table->board?->column, $table->calendar?->start])];
+        foreach (array_unique(array_map(fn ($column): string => $column->name(), $columns)) as $column) {
+            $this->isMissing("the cell [{$column}]", $this->panel->write('PATCH', $this->path("{$key}/columns/{$column}"), ['value' => $forged[$column] ?? null], $this->path()));
+        }
+        if ($table->expansion !== null) {
+            $this->isMissing('what a row opens', $this->read("{$key}/expansion"));
+        }
+        if ($table->position !== null) {
+            $this->isMissing('a list in another order', $this->panel->write('POST', $this->path('reorderings'), ['keys' => [$key]], $this->path()));
+        }
+
         $actions = app(ResourceActions::class);
         foreach (array_unique(['delete', ...array_map(fn ($action): string => $action->name, $actions->ofRows($this->resource)->all())]) as $action) {
             $this->isMissing("the action [{$action}]", $this->panel->post($this->path("{$key}/actions/{$action}"), []));
@@ -149,6 +164,11 @@ trait AssertsTenantIsolation
             foreach ($resource->resolveTable()->filters as $filter) {
                 if ($filter instanceof SelectFilter && $filter->offeredRecords()?->model === $other::class) {
                     $places["filters/{$filter->name}"] = [];
+                }
+            }
+            foreach ($resource->resolveTable()->columns as $column) {
+                if ($column instanceof SelectColumn && $column->choosesRecords() && isset($places["fields/{$column->name()}"])) {
+                    $places["columns/{$column->name()}"] = [];
                 }
             }
             foreach ($places as $place => $asked) {
