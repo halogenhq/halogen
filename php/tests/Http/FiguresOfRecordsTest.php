@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use Halogen\Support\JsonFiles;
 use Halogen\Tests\Fixtures\Harbor\Boat;
 use Halogen\Tests\Fixtures\Harbor\Pier;
 use Halogen\Tests\Fixtures\Harbor\Tides;
 use Halogen\Tests\HarborTestCase;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
+use Inertia\Testing\AssertableInertia;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
@@ -141,4 +144,18 @@ it('peeks at the related records of a list that the user may view', function () 
     expect(data_get($rows, 'Ada.$cells.pier__name.peek'))->toBe("http://localhost/harbor/piers/{$north->id}/peek?entries%5B%5D=notes")
         ->and(data_get($rows, 'Bea.$cells.pier__name'))->toBe(['url' => "http://localhost/harbor/piers/{$navy->id}/edit"])
         ->and($rows['Cleo'])->not->toHaveKey('$cells');
+});
+
+it('passes the checks of a deploy, which cache nothing of what the closures hold', function () {
+    Pier::create(['name' => 'Closed', 'berths' => 8, 'taken' => 3]);
+    try {
+        expect(Artisan::call('halogen:cache'))->toBe(0);
+        Artisan::call('halogen:doctor', ['--json' => true]);
+        expect(data_get(json_decode(Artisan::output(), true), 'panels.0.findings'))->toBe([]);
+        actingAs(user('admin'));
+        expect(get('/harbor/piers')->assertOk()->inertiaProps('records.data'))->toHaveCount(1);
+        get('/harbor/piers/'.Pier::query()->sole()->id.'/edit')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('resource.form.locked', true)->etc());
+    } finally {
+        app(JsonFiles::class)->forget();
+    }
 });
