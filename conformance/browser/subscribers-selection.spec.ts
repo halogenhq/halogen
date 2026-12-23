@@ -23,7 +23,7 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     await expect(bar, 'a column search clears the selection').toBeHidden();
 
     await page.getByRole('checkbox', { name: 'Select page' }).check();
-    const selectAll = bar.getByRole('button', { name: /^Select all \d+ subscribers$/ });
+    const selectAll = bar.getByRole('button', { name: /^Select all \d+$/ });
     const matching = Number((await selectAll.innerText()).match(/\d+/)![0]);
     await selectAll.click();
     await expect(bar.getByRole('status')).toHaveText(`All ${matching} subscribers selected`);

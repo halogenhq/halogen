@@ -161,7 +161,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     // its first paint, so Select page selects the two sections that the search finds.
     await page.goto(`/admin/forge/categories?search=${prefix}`);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
-    await page.getByRole('button', { name: 'Delete selected' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
     await page.getByText('No categories match').waitFor();
     await expect(categories.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();

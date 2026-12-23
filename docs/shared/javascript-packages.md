@@ -285,7 +285,7 @@ On top of these, it has the larger pieces of a panel:
 | `DescriptionList` | Names and values, as on a View page. |
 | `Toolbar` | A row of tools above a table. |
 | `FilterButton`, `FilterChips` | Opening filters, and showing the active ones. |
-| `SelectionBar` | What a user may do with the rows they selected. |
+| `SelectionBar` | What a user may do with the rows they selected. Its place gives it a height, as a table's header does. |
 | `StickyActionBar` | The buttons of a long form, which stay in view. |
 | `Banner`, `EmptyState`, `StatusBadge` | A message, a list without content, and a state. Use `size="compact"` for an `EmptyState` in a small area. |
 | `ResponsiveDialog`, `ResponsiveDialogContent` | A dialog that becomes a sheet on a phone. |

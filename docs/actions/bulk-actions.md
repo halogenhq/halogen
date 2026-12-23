@@ -34,13 +34,13 @@ The button, the modal and the fields work as they do in [any other action](index
 
 :rust[Pass the type to `add` in `toolbar_actions`.]:go[Pass it to `ToolbarActions` with `action.NewBulkAction`.]:php[Pass the class to `toolbarActions` on the table.] Your list replaces the default one, so add **Delete** again if you want to keep it:
 
-::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs" preview="An orders list with one order selected, and a selection bar offering Mark as shipped and Delete selected."'}
+::include[../../rust/examples/shop/docs/actions/src/bulk_actions.rs#actions/bulk-actions/2]{meta='title="src/admin/resources/orders.rs" preview="An orders list with one order selected, and a selection bar over the header offering Mark as shipped and Delete."'}
 
 ::include[../../go/examples/shop/docs/actions/bulk-actions/admin/orders.go#actions/bulk-actions/2]{meta='title="admin/orders.go"'}
 
 ::include[../../php/examples/shop/docs/actions/placements.php#actions/bulk-actions/2]{meta='title="app/Admin/OrderResource.php"'}
 
-The bar appears once something is selected. It shows every bulk action as a button of its own, including the ones you put in a :rust[`BulkActionGroup`]:go[group]:php[group]. Red actions come last.
+The bar covers the column names once something is selected. It shows every bulk action as a button of its own, including the ones you put in a :rust[`BulkActionGroup`]:go[group]:php[group]. Red actions come last, and those without room go in a **More** menu. The search and the filters stay above it. Your team clears the selection with the cross or Escape.
 
 ### Limiting the selection
 
