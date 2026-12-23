@@ -21,7 +21,7 @@ export { StatusBadge } from '@/components/patterns/status-badge';
 export { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 export { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 export { useIsBelow } from '@/hooks/use-breakpoint';
-export { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+export { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 export {
     AlertDialog,
     AlertDialogAction,
@@ -43,7 +43,15 @@ export {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 export { Button } from '@/components/ui/button';
-export { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+export {
+    Card,
+    CardAction,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
 export { Checkbox } from '@/components/ui/checkbox';
 export { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 export {
@@ -74,6 +82,7 @@ export {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 export {
     Field,
     FieldContent,
@@ -93,8 +102,19 @@ export {
     InputGroupInput,
     InputGroupText,
 } from '@/components/ui/input-group';
+export {
+    Item,
+    ItemActions,
+    ItemContent,
+    ItemDescription,
+    ItemGroup,
+    ItemMedia,
+    ItemSeparator,
+    ItemTitle,
+} from '@/components/ui/item';
 export { Label } from '@/components/ui/label';
 export { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+export { Progress, ProgressLabel, ProgressValue } from '@/components/ui/progress';
 export { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 export {
     Select,
@@ -108,6 +128,7 @@ export {
 export { Separator } from '@/components/ui/separator';
 export { Sheet, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 export { Skeleton } from '@/components/ui/skeleton';
+export { Spinner } from '@/components/ui/spinner';
 export { Switch } from '@/components/ui/switch';
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
