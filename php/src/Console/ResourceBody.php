@@ -35,6 +35,10 @@ final class ResourceBody
     // The database or the framework writes them.
     private const array UNWRITTEN = ['created_at', 'updated_at', 'deleted_at', 'remember_token', 'email_verified_at'];
 
+    private const array NAMED = [
+        DateTimePicker::class, IconColumn::class, Operation::class, Select::class, Textarea::class, TextColumn::class, TextInput::class, Toggle::class,
+    ];
+
     private const array TITLES = ['name', 'title'];
 
     /** @var list<string> */
@@ -45,9 +49,6 @@ final class ResourceBody
 
     /** @var list<string> What the resource leaves out, and why. */
     public private(set) array $skipped = [];
-
-    /** @var array<class-string, true> */
-    private array $imports = [];
 
     public readonly ?string $title;
 
@@ -78,7 +79,9 @@ final class ResourceBody
     /** @return list<class-string> */
     public function imports(): array
     {
-        return array_keys($this->imports);
+        $code = implode("\n", [...$this->fields, ...$this->columns]);
+
+        return array_values(array_filter(self::NAMED, fn (string $class): bool => preg_match('/\b'.class_basename($class).'::/', $code) === 1));
     }
 
     public static function property(string $variable, string $column): string
@@ -152,7 +155,6 @@ final class ResourceBody
 
             return;
         }
-        $this->imports[Operation::class] = true;
         $this->fields[] = $this->call(TextInput::class, $at).'->password()->requiredOn(Operation::Create)';
     }
 
@@ -293,8 +295,6 @@ final class ResourceBody
     /** @param class-string $builder */
     private function call(string $builder, string $at, string $constructor = 'make'): string
     {
-        $this->imports[$builder] = true;
-
         return class_basename($builder)."::{$constructor}({$at})";
     }
 

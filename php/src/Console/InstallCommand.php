@@ -112,7 +112,7 @@ final class InstallCommand extends Command
             return;
         }
         $files->ensureDirectoryExists(dirname($path));
-        $files->put($path, strtr($files->get($this->stubPath($stub)), $replace));
+        $files->put($path, $this->sortImports(strtr($files->get($this->stubPath($stub)), $replace)));
         $this->components->info("[{$shown}] created.");
     }
 

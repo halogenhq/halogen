@@ -42,7 +42,8 @@ it('sets a password that the model hashes, and lists an enum without a field for
 
     expect(File::get(app_path('BackOffice/UserResource.php')))
         ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'TextColumn::make($user->role)->badge()->sortable(),')
-        ->toContain('TextInput::make($user->email)->email()->required()->unique(),');
+        ->toContain('TextInput::make($user->email)->email()->required()->unique(),')
+        ->not()->toContain('DateTimePicker');
 });
 
 it('writes code that analysis accepts', function () {
