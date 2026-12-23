@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Http\PanelAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @internal */
@@ -20,7 +21,10 @@ final readonly class AdmitMember
     {
         $user = Auth::user();
         if ($user === null) {
-            return redirect()->guest(route($login));
+            $asked = redirect()->guest(route($login));
+
+            // The host's login page is none of the panel's, so the browser leaves the panel for it.
+            return $login === 'login' ? Inertia::location($asked) : $asked;
         }
         $this->access->inspect($user)->authorize();
 
