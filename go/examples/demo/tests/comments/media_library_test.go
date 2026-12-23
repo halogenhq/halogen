@@ -199,6 +199,6 @@ func TestAnEditorsAgentListsTheImagesAndAWritersIsRefused(t *testing.T) {
 func TestThePhotoDeskWeighsAnImageInKilobytes(t *testing.T) {
 	client := tests.New(t)
 	tests.As(t, client, models.RoleEditor).Get("/admin/forge/media").AssertOK().
-		AssertProp("resource.table.columns.1.name", "size").
-		AssertProp("resource.table.columns.1.numeric.divideBy", 1000)
+		AssertProp("resource.table.columns.2.name", "size").
+		AssertProp("resource.table.columns.2.numeric.divideBy", 1000)
 }

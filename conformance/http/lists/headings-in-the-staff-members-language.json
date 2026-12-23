@@ -1,0 +1,71 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The headings over a list's columns and over its filters, with the text under one, read the magazine's catalog as each request asks: an editor who reads Vietnamese finds them in it, and an administrator then in English.",
+    "persona": "editor",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "filtersFormSchema": [
+                                { "kind": "section", "heading": "Đăng ký", "$etc": true },
+                                {
+                                    "kind": "section",
+                                    "heading": "Phân nhóm",
+                                    "description": "Độc giả khớp mọi quy tắc, hoặc bất kỳ quy tắc nào của một nhóm Hoặc.",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/posts" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": { "columnGroups": [{ "label": "Xuất bản", "$etc": true }], "$etc": true },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/subscribers", "persona": "admin" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "resource": {
+                        "table": {
+                            "filtersFormSchema": [
+                                { "kind": "section", "heading": "Subscription", "$etc": true },
+                                {
+                                    "kind": "section",
+                                    "heading": "Segment",
+                                    "description": "Readers who match every rule, or any rule of an Or group.",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

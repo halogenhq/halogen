@@ -4,6 +4,7 @@ import { Suspense } from '@/components/suspense';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { disclosureToggle } from '@/components/fields/control-state';
+import { EnvironmentBadge } from '@/components/environment-indicator';
 import { PanelLink } from '@/components/panel-link';
 import { NameTip } from '@/components/patterns/tip';
 import { NavMain } from '@/components/shell/nav-main';
@@ -121,6 +122,7 @@ export const AppSidebar = memo(function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                {overPage && !panel.withoutTopbar && <EnvironmentBadge className="px-2 sm:hidden" />}
                 {panel.tenant?.menu && (
                     <Suspense fallback={<TenantMenuPlaceholder placement="sidebar" />}>
                         <TenantMenu placement="sidebar" />

@@ -164,7 +164,13 @@ export function ListToolbar({
     // The Display button holds the sort, the group and the columns.
     // A calendar has its own order, and shows no column.
     const inCalendar = query.layout === 'calendar';
-    const managesColumns = !inCalendar && resource.table.columns.some((column) => column.toggleable);
+    // A board's cards show the columns with a place on them, but for the one that its columns say.
+    const board = query.layout === 'board' ? resource.table.board : undefined;
+    const managesColumns =
+        !inCalendar &&
+        resource.table.columns.some(
+            (column) => column.toggleable && (!board || (!!column.card && column.name !== board.column)),
+        );
     const hasLayouts = !embedded && !!(resource.table.board ?? resource.table.calendar);
     const displaysMore =
         (!inCalendar && shownColumns.some((column) => column.sortable)) ||
@@ -221,6 +227,17 @@ export function ListToolbar({
                         </Suspense>
                     </div>
                 )}
+                {filters && (
+                    <div
+                        className={cn(
+                            'flex flex-none',
+                            beside === '3xl' && '@3xl/list:hidden',
+                            beside === '4xl' && '@4xl/list:hidden',
+                        )}
+                    >
+                        <FiltersTrigger {...filters} sheet={narrow} />
+                    </div>
+                )}
                 {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
                 {bar && (
                     <Suspense>
@@ -235,6 +252,7 @@ export function ListToolbar({
                             allowed={bulkActions}
                             tableProp={embedded?.prop}
                             bar={bar}
+                            offersPage={query.layout === 'board'}
                             onClear={onClear}
                             onDeselected={onDeselected}
                         />
@@ -266,17 +284,6 @@ export function ListToolbar({
                         </Suspense>
                     )}
                     {reorder && <ReorderToggle {...reorder} />}
-                    {filters && (
-                        <div
-                            className={cn(
-                                'flex',
-                                beside === '3xl' && '@3xl/list:hidden',
-                                beside === '4xl' && '@4xl/list:hidden',
-                            )}
-                        >
-                            <FiltersTrigger {...filters} sheet={narrow} />
-                        </div>
-                    )}
                     {hasLayouts && (
                         <div className="hidden @2xl/list:block">
                             <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-20" />}>

@@ -115,6 +115,14 @@ On a device whose main pointer is a finger, such as a phone, controls are 2.75re
 
 Two more tokens grow to 2.75rem on such a device. `--hit` is the area around a small control that reacts to a press, and is 1.5rem with a mouse. `--section-links-height` is the height of the bar that links to the sections of a long form.
 
+An iPhone zooms the page when its user presses a field whose text is smaller than 1rem. The panel therefore sets `--text-xs` and `--text-sm` to 1rem inside every field of such a device. If your component or plugin has its own field, take its size from them:
+
+```css {title="ui/plugin.css"}
+.stock-alerts input {
+    font-size: var(--text-sm, 0.875rem);
+}
+```
+
 ## Sizes and spaces
 
 | Tokens | Set |
