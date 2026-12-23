@@ -9,6 +9,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Http\RecordWriter;
 use Halogen\Panel;
+use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Resource;
@@ -259,6 +260,20 @@ it('has its pages in the test kit', function () {
 
     $this->panel('academy', $forge)->resource(LessonResource::class)->under($course)->store(['title' => 'Traits', 'slug' => 'traits']);
     expect($course->lessons()->pluck('slug')->all())->toBe(['intro', 'traits']);
+});
+
+it('nests a resource in a panel without tenants', function () {
+    $forge = academy();
+    [$rust, $go] = [course($forge), course($forge, 'Go')];
+    lesson($rust);
+    lesson($go, 'channels');
+    $courses = PanelResources::build(app(Panels::class)->get('academy'), app())[CourseResource::class];
+    $lessons = new LessonResource;
+    $lessons->nestIn($courses);
+    app()->instance(PanelDefinition::class, Panel::make('school')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+
+    expect(faults([$courses, $lessons], null))->not->toContain(LessonResource::class.': its records belong to a tenant')
+        ->and($lessons->under($rust)->scopedQuery()->pluck('slug')->all())->toBe(['intro']);
 });
 
 it('refuses a nesting that has no pages of its own', function () {

@@ -616,7 +616,7 @@ final class Declarations
 
             return;
         }
-        if ($owner !== null && $this->tenants === null) {
+        if ($this->tenants === null && $resource->namesTenant()) {
             $this->problems[] = "{$at}: its records belong to a tenant through {$owner}(), and the panel has no tenants. Name them with `tenant()`.";
         }
         if ($owner !== null && ! $resource->isScopedToTenant()) {

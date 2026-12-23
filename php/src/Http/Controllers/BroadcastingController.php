@@ -6,7 +6,9 @@ namespace Halogen\Http\Controllers;
 
 use Halogen\Broadcasting\Channels;
 use Halogen\Broadcasting\ReverbServer;
+use Halogen\Collaboration\DocumentAccess;
 use Halogen\Http\NestedResources;
+use Halogen\Http\PageResource;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\SharedPanel;
@@ -26,6 +28,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Lets a page listen to a channel of the panel's. The panel's middleware admitted the user, and the tenant that the URL
@@ -35,7 +38,7 @@ use Illuminate\Support\Str;
  */
 final readonly class BroadcastingController
 {
-    public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelResources $resources, private NestedResources $nested, private ResourceAccess $access, private CurrentTenant $tenant) {}
+    public function __construct(private PanelDefinition $panel, private Panels $panels, private PanelResources $resources, private NestedResources $nested, private ResourceAccess $access, private CurrentTenant $tenant, private DocumentAccess $documents) {}
 
     public function __invoke(Request $request, Factory $broadcasting, SharedPanel $shared): JsonResponse
     {
@@ -68,7 +71,38 @@ final readonly class BroadcastingController
         return $name === $channels->navigation()
             || $this->lists($name, $channels)
             || $this->listsAny($name, $channels)
-            || $this->opensRecord($name);
+            || $this->opensRecord($name)
+            || $this->joinsDocument($name, $channels)
+            || $this->discussesPage($name, $channels);
+    }
+
+    /** Whether the user may write the document now, as its own route asks. */
+    private function joinsDocument(string $name, Channels $channels): bool
+    {
+        [$slug, $key, $field] = $channels->documentOf($name) ?? ['', '', ''];
+        if ($slug === '' || $channels->document($slug, $key, $field) !== $name) {
+            return false;
+        }
+        try {
+            $resource = $this->nested->at($slug);
+            $query = $resource?->scopedQuery();
+            if ($resource === null || $query === null) {
+                return false;
+            }
+            $this->documents->join($resource, RecordQuery::whereKeyIs($query, $query->getModel()->getKeyName(), $key), $field);
+
+            return true;
+        } catch (AuthorizationException|HttpExceptionInterface|ModelNotFoundException) {
+            return false;
+        }
+    }
+
+    /** Whether the user opens a page whose discussion the channel tells of. */
+    private function discussesPage(string $name, Channels $channels): bool
+    {
+        $page = array_find($this->resources->pages(), fn (PageResource $page): bool => $channels->resource($page->path()) === $name);
+
+        return $page !== null && $page->hasDiscussions() && $this->panel->discussions !== null && $this->access->allows($page, 'viewAny');
     }
 
     /** Whether the user lists the records of a resource, one of whose lists follows the application's own channel. */

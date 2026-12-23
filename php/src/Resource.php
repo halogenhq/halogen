@@ -167,6 +167,12 @@ abstract class Resource
         return false;
     }
 
+    /** Whether each record has a discussion on its View and edit pages, which the panel's `discussions()` keeps. */
+    public function hasDiscussions(): bool
+    {
+        return false;
+    }
+
     /** Whether the panel creates records here. A second resource of a model may leave it to the first. */
     public function hasCreatePage(): bool
     {
@@ -739,6 +745,18 @@ abstract class Resource
     {
         // A nested record is of its parent's tenant.
         return $this->tenantOwnershipRelationship(new Columns($this->model)) ?? ($this->isScopedToTenant() ? $this->resolveParentRelationship() : null);
+    }
+
+    /**
+     * Whether the resource itself names what holds its tenant, which a nested one leaves to its parent.
+     *
+     * @internal
+     */
+    final public function namesTenant(): bool
+    {
+        $own = $this instanceof ManagedResource ? $this->related : $this;
+
+        return $own->tenantOwnershipRelationship(new Columns($own->model)) !== null;
     }
 
     /** @return Relation<BelongsTo<*, *>>|null */

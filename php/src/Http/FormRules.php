@@ -206,7 +206,7 @@ final readonly class FormRules
     private function fileRule(CheckedForm $form, Field&HoldsFiles $field, string $place): Closure
     {
         return function (string $attribute, mixed $value, Closure $fail) use ($form, $field, $place): void {
-            $problem = $this->files->problem($form->resource, $field, $place, $value, $form->files[$place] ?? [], $form->action);
+            $problem = $this->files->problem($form->resource, $field, $place, $value, $form->files[$place] ?? [], $form->action, $form->record);
             if ($problem !== null) {
                 $fail($problem);
             }

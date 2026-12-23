@@ -77,6 +77,12 @@ final class PostPolicy
         };
     }
 
+    /** The board reads the review thread, and writes in it no more than in the post. */
+    public function discuss(User $user, Post $post): Response
+    {
+        return $this->writes($user, $post) ? Response::allow() : Response::deny(__("The post's writer and the editors discuss it."));
+    }
+
     public function changeAuthor(User $user, Post $post): Response
     {
         return $user->role->canEdit() ? Response::allow() : Response::deny(__('An editor hands posts over.'));
