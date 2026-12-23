@@ -1,0 +1,3 @@
+# For PHPStan, whose processes break the discovery of packages when they start together on a new vendor/.
+providers:
+  - Inertia\ServiceProvider

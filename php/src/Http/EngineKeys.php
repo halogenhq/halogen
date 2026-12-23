@@ -7,6 +7,7 @@ namespace Halogen\Http;
 use Closure;
 use Halogen\Eloquent\Dialect;
 use Illuminate\Container\Attributes\Scoped;
+use WeakMap;
 
 /**
  * The keys that a search engine finds, which it's asked for once in a request.
@@ -19,8 +20,13 @@ final class EngineKeys
     /** The most that a list reads. Past it the user refines the search. */
     public const int LIMIT = 1000;
 
-    /** @var array<string, list<int|string>> */
-    private array $found = [];
+    /** @var WeakMap<Closure, array<string, list<int|string>>> PHP reuses the ID of an engine whose table is gone. */
+    private WeakMap $found;
+
+    public function __construct()
+    {
+        $this->found = new WeakMap;
+    }
 
     /**
      * @param  Closure(string, int): iterable<int|string>  $engine
@@ -46,6 +52,10 @@ final class EngineKeys
         // An index holds letters with their marks in one character, which some keyboards and copied text don't.
         $search = Dialect::composed($search);
 
-        return $this->found[spl_object_id($engine).":{$search}"] ??= iterator_to_array($engine($search, self::LIMIT + 1), false);
+        $found = $this->found[$engine] ?? [];
+        $found[$search] ??= iterator_to_array($engine($search, self::LIMIT + 1), false);
+        $this->found[$engine] = $found;
+
+        return $found[$search];
     }
 }
