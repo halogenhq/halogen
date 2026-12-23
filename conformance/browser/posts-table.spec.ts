@@ -235,13 +235,13 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     const headers = () =>
         columnHeaders(table(page))
             .filter({ hasNot: page.getByRole('checkbox') });
-    // The height that the density gives a row, which a title and its excerpt can outgrow.
+    // The spacing that the density gives a row, whose height a title and its excerpt can outgrow.
     const rowHeight = () =>
         rows(page)
             .first()
             .getByRole('cell')
             .first()
-            .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--row-h'));
+            .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--spacing'));
     // The height is read once the rows that the first render draws have settled.
     await expect.poll(rowHeight, 'the density gives the rows their height').not.toBe('');
     const defaultHeight = await rowHeight();
