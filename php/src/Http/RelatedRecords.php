@@ -8,10 +8,12 @@ use Closure;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
-use Halogen\Form\Select;
+use Halogen\Form\OfferedRecords;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
 use Halogen\Schema\SelectOption;
 use Halogen\Table\Filter;
 use Halogen\Table\SelectFilter;
@@ -31,88 +33,92 @@ final readonly class RelatedRecords
 {
     public const int LIMIT = 50;
 
+    private const int TREE_LIMIT = 1000;
+
     public function __construct(private PanelResources $resources, private ResourceAccess $access, private RecordValues $values) {}
 
-    /** @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void */
-    public function rule(Select $select, ?Model $record): Closure
+    /**
+     * Refuses a choice that the record doesn't hold yet and that the user can't make.
+     *
+     * @param  array<string, mixed>  $sent
+     * @param  array<string, mixed>  $stored
+     * @return Closure(string, mixed, Closure(string): PotentiallyTranslatedString): void
+     */
+    public function rule(Field&ChoosesRecords $field, ?Model $record, array $sent, array $stored): Closure
     {
-        return function (string $attribute, mixed $value, Closure $fail) use ($select, $record): void {
+        return function (string $attribute, mixed $value, Closure $fail) use ($field, $record, $sent, $stored): void {
             /** @var Closure(string): PotentiallyTranslatedString $fail */
-            $held = $record?->getRawOriginal($select->name());
-            // The record keeps one that left the user's reach.
-            $isHeld = is_scalar($held) && is_scalar($value) && (string) $held === (string) $value;
-            if (! $isHeld && ! (is_int($value) || is_string($value)) || ! $isHeld && ! $this->reaches($select->title(), $value)) {
+            $keys = self::keys($value);
+            $offered = $field->relatedRecords(self::type($field, $sent + $stored));
+            // The record keeps one that left the user's reach, and the type and the key of a polymorphic relation make one choice.
+            $isKept = $record !== null && self::type($field, $sent + $stored) === self::type($field, $stored);
+            $added = $keys === null ? [] : array_values(array_diff($keys, $isKept ? self::keys($stored[$attribute] ?? null) ?? [] : []));
+            if ($keys === null || is_array($value) !== ($field->link() !== null) || $added !== [] && ($offered === null || ! $this->takes($offered, $added, $record))) {
                 $fail('validation.exists')->translate();
             }
         };
     }
 
-    public function title(Select $select, Model $record): ?string
-    {
-        $related = $record->getAttribute($select->title()->relation());
-
-        return $related instanceof Model ? $this->label($related, $select->title()) : null;
-    }
-
     /**
-     * The titles of the records that a modal starts with, of those that the user may choose.
-     *
-     * @param  list<Field>  $fields
-     * @param  array<string, mixed>  $values
-     * @return array<string, string>
-     */
-    public function labels(array $fields, array $values): array
-    {
-        $labels = [];
-        foreach ($fields as $field) {
-            $key = $values[$field->name()] ?? null;
-            if ($field instanceof Select && is_scalar($key) && $this->resource($field->title()) !== null) {
-                $labels[$field->name()] = ($this->chosen($field->title(), [(string) $key])[0] ?? null)?->label;
-            }
-        }
-
-        return array_filter($labels, is_string(...));
-    }
-
-    /**
-     * @param  RelatedColumn<*, mixed>  $title
      * @return list<SelectOption>
      *
      * @throws AuthorizationException
      */
-    public function options(RelatedColumn $title, ?string $search): array
+    public function options(OfferedRecords $offered, ?string $search, ?string $record = null): array
     {
-        return $this->read($title, $this->matching($title, $search)->limit(self::LIMIT));
+        $query = $this->sorted($offered, $this->matching($offered, $search, $record));
+        if ($offered->parent === null) {
+            return $this->read($offered, $query->limit($offered->settings->limit));
+        }
+
+        return array_values($query->limit(self::TREE_LIMIT)->get()->map(function (Model $one) use ($offered): SelectOption {
+            $option = $this->option($offered, $one);
+            $parent = $one->getAttribute((string) $offered->parent);
+
+            return is_scalar($parent) ? new SelectOption($option->label, $option->value, parent: (string) $parent) : $option;
+        })->all());
     }
 
     /**
-     * @param  RelatedColumn<*, mixed>  $title
      * @return LengthAwarePaginator<int, SelectOption>
      *
      * @throws AuthorizationException
      */
-    public function page(RelatedColumn $title, ?string $search, int $page): LengthAwarePaginator
+    public function page(OfferedRecords $offered, ?string $search, int $page, ?string $record = null): LengthAwarePaginator
     {
-        return $this->matching($title, $search)->paginate(self::LIMIT, page: $page)
-            ->through(fn (Model $record): SelectOption => $this->option($title, $record));
+        return $this->sorted($offered, $this->matching($offered, $search, $record))->paginate($offered->settings->limit, page: $page)
+            ->through(fn (Model $one): SelectOption => $this->option($offered, $one));
     }
 
     /**
-     * The options of the keys that the user may choose.
+     * The options of the keys that the user may choose, in the keys' order.
      *
-     * @param  RelatedColumn<*, mixed>  $title
      * @param  list<string>  $keys
      * @return list<SelectOption>
+     */
+    public function chosen(OfferedRecords $offered, array $keys): array
+    {
+        $keys = array_values(array_filter($keys, fn (string $key): bool => Conditions::takesKey(new ($offered->model), $offered->key, $key)));
+        if ($keys === [] || $this->resourceOf($offered) === null) {
+            return [];
+        }
+        $query = $this->matching($offered, null, null);
+        $places = array_flip($keys);
+
+        return array_values(collect($this->read($offered, $query->whereIn($query->qualifyColumn($offered->key), $keys)))
+            ->sortBy(fn (SelectOption $option): int => $places[$option->value] ?? count($places))->all());
+    }
+
+    /**
+     * The records that the field offers, for a table that sorts them itself.
+     *
+     * @return Builder<Model>
      *
      * @throws AuthorizationException
      */
-    public function chosen(RelatedColumn $title, array $keys): array
+    public function offered(OfferedRecords $offered, ?string $record): Builder
     {
-        $relation = $title->belongsTo();
-        $keys = array_filter($keys, fn (string $key): bool => Conditions::takesKey($relation->getRelated(), $relation->getOwnerKeyName(), $key));
-        $query = $this->matching($title, null);
-
-        return $this->read($title, $query->whereIn($query->qualifyColumn($relation->getOwnerKeyName()), array_slice($keys, 0, self::LIMIT)));
+        return $this->matching($offered, null, $record)->reorder();
     }
 
     /**
@@ -127,75 +133,153 @@ final readonly class RelatedRecords
             if (! $filter instanceof SelectFilter || ! $filter->loadsOptions() || ! $filter->column instanceof RelatedColumn) {
                 return $filter;
             }
-            $title = $filter->column;
-            $options = $this->resource($title) === null ? [] : $this->read($title, $this->matching($title, null)->limit(self::LIMIT + 1));
+            $offered = OfferedRecords::of($filter->column);
+            $options = $this->resourceOf($offered) === null ? [] : $this->read($offered, $this->sorted($offered, $this->matching($offered, null, null))->limit(self::LIMIT + 1));
 
             return $filter->withLoaded(array_column(array_slice($options, 0, self::LIMIT), 'label', 'value'), count($options) > self::LIMIT);
         }, $filters);
     }
 
-    /** @param RelatedColumn<*, mixed> $title */
-    private function reaches(RelatedColumn $title, int|string $key): bool
-    {
-        $query = $this->resource($title)?->scopedQuery();
-
-        return $query !== null && RecordQuery::whereKeyIs($query, $title->belongsTo()->getOwnerKeyName(), $key)->exists();
-    }
-
     /**
      * Null where the panel has no resource of the related model, or the user may not list it.
      *
-     * @param  RelatedColumn<*, mixed>  $title
      * @return \Halogen\Resource<Model>|null
      */
-    private function resource(RelatedColumn $title): ?Resource
+    public function resourceOf(OfferedRecords $offered): ?Resource
     {
-        $resource = $this->resources->ofModel($title->belongsTo()->getRelated()::class);
+        $resource = $this->resources->ofModel($offered->model);
 
         return $resource !== null && $this->access->allows($resource, 'viewAny') ? $resource : null;
     }
 
+    public function option(OfferedRecords $offered, Model $record): SelectOption
+    {
+        $key = $record->getAttribute($offered->key);
+        $value = is_scalar($key) || $key instanceof \Stringable ? (string) $key : '';
+        $title = $this->values->attributes($record, [$offered->title])[$offered->title] ?? null;
+        $settings = $offered->settings;
+
+        return new SelectOption(
+            self::text($settings->label, $record) ?? (is_scalar($title) ? (string) $title : $value),
+            $value,
+            description: self::text($settings->description, $record) ?? Absent::Property,
+            image: self::text($settings->image, $record) ?? Absent::Property,
+        );
+    }
+
     /**
-     * @param  RelatedColumn<*, mixed>  $title
+     * What a field holds, as text. Null where the browser sent what is no key.
+     *
+     * @return list<string>|null
+     */
+    public static function keys(mixed $value): ?array
+    {
+        $keys = is_array($value) ? array_values($value) : ($value === null ? [] : [$value]);
+
+        $texts = array_map(strval(...), array_filter($keys, fn (mixed $key): bool => is_string($key) || is_int($key)));
+
+        return count($texts) === count($keys) ? array_values(array_unique($texts)) : null;
+    }
+
+    /** @param array<string, mixed> $values */
+    public static function type(Field $field, array $values): ?string
+    {
+        $type = $values[$field->dependsOn()[0] ?? ''] ?? null;
+
+        return is_string($type) ? $type : null;
+    }
+
+    /** @param non-empty-list<string> $keys Distinct ones. */
+    private function takes(OfferedRecords $offered, array $keys, ?Model $record): bool
+    {
+        $isKey = fn (string $key): bool => Conditions::takesKey(new ($offered->model), $offered->key, $key);
+        if ($this->resourceOf($offered) === null || ! array_all($keys, $isKey)) {
+            return false;
+        }
+        $query = $this->matching($offered, null, null)->reorder();
+        if ($query->whereIn($query->qualifyColumn($offered->key), $keys)->distinct()->count($query->qualifyColumn($offered->key)) !== count($keys)) {
+            return false;
+        }
+        if ($record === null || ! $offered->settings->ignoresRecord) {
+            return true;
+        }
+        $own = $record->getAttribute($offered->key);
+        $own = is_scalar($own) ? (string) $own : '';
+
+        return ! in_array($own, $keys, true) && ($offered->parent === null || ! $this->standsUnder($offered, $keys[0], $own));
+    }
+
+    /**
+     * Whether the record of the key stands somewhere under the other in the tree. It reads past the user's reach, since a
+     * record outside it has its place too, and locks each row, so that two saves at once can't close a loop between them.
+     */
+    private function standsUnder(OfferedRecords $offered, string $key, string $above): bool
+    {
+        $seen = [];
+        while ($key !== '' && ! isset($seen[$key]) && count($seen) < self::TREE_LIMIT) {
+            if ($key === $above) {
+                return true;
+            }
+            $seen[$key] = true;
+            $parent = (new ($offered->model))->newQueryWithoutScopes()->where($offered->key, $key)->lockForUpdate()->value((string) $offered->parent);
+            $key = is_scalar($parent) ? (string) $parent : '';
+        }
+
+        return false;
+    }
+
+    /**
      * @return Builder<Model>
      *
      * @throws AuthorizationException
      */
-    private function matching(RelatedColumn $title, ?string $search): Builder
+    private function matching(OfferedRecords $offered, ?string $search, ?string $record): Builder
     {
-        $query = ($this->resource($title) ?? throw new AuthorizationException)->scopedQuery();
-        if ($search !== null) {
-            Dialect::whereContains($query, $title->name(), $search);
+        $query = ($this->resourceOf($offered) ?? throw new AuthorizationException)->scopedQuery();
+        $settings = $offered->settings;
+        if ($settings->query !== null) {
+            $query = Conditions::narrowed($query, $settings->query);
         }
-        Dialect::orderBy($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($title->name())), SortDirection::Ascending);
+        $names = array_map(fn ($column): string => $column->name(), $settings->searched) ?: [$offered->title];
+        foreach (ListRecords::terms($search ?? '') as $term) {
+            $query->where(function (Builder $query) use ($names, $term): void {
+                foreach ($names as $name) {
+                    Dialect::whereContains($query, $name, $term, 'or');
+                }
+            });
+        }
+        $route = $query->getModel()->getRouteKeyName();
+        if ($settings->ignoresRecord && $record !== null && Conditions::takesKey($query->getModel(), $route, $record)) {
+            $query->where($query->qualifyColumn($route), '!=', $record);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
+     */
+    private function sorted(OfferedRecords $offered, Builder $query): Builder
+    {
+        Dialect::orderBy($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($offered->title)), SortDirection::Ascending);
 
         return $query->orderBy($query->getModel()->getQualifiedKeyName());
     }
 
     /**
-     * @param  RelatedColumn<*, mixed>  $title
      * @param  Builder<Model>  $query
      * @return list<SelectOption>
      */
-    private function read(RelatedColumn $title, Builder $query): array
+    private function read(OfferedRecords $offered, Builder $query): array
     {
-        return array_values($query->get()->map(fn (Model $record): SelectOption => $this->option($title, $record))->all());
+        return array_values($query->get()->map(fn (Model $record): SelectOption => $this->option($offered, $record))->all());
     }
 
-    /** @param RelatedColumn<*, mixed> $title */
-    private function option(RelatedColumn $title, Model $record): SelectOption
+    private static function text(?Closure $of, Model $record): ?string
     {
-        $key = $record->getAttribute($title->belongsTo()->getOwnerKeyName());
-        $value = is_scalar($key) || $key instanceof \Stringable ? (string) $key : '';
+        $text = $of === null ? null : $of($record);
 
-        return new SelectOption($this->label($record, $title) ?? $value, $value);
-    }
-
-    /** @param RelatedColumn<*, mixed> $title */
-    private function label(Model $record, RelatedColumn $title): ?string
-    {
-        $label = $this->values->attributes($record, [$title->name()])[$title->name()] ?? null;
-
-        return is_scalar($label) ? (string) $label : null;
+        return is_string($text) && $text !== '' ? $text : null;
     }
 }

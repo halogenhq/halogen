@@ -10,6 +10,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
+use Halogen\Form\TimePicker;
 use Halogen\Form\Toggle;
 use Halogen\Resource;
 use Halogen\Table\IconColumn;
@@ -38,6 +39,8 @@ class ArticleResource extends Resource
             TextInput::make($article->words)->required(),
             TextInput::make($article->position)->integer(),
             TextInput::make($article->fee)->numeric(),
+            Select::enum($article->desk)->nullable(),
+            TimePicker::make($article->goes_out_at),
             DateTimePicker::make($article->published_at),
             DateTimePicker::make($article->embargo_on),
         ]);
@@ -57,6 +60,8 @@ class ArticleResource extends Resource
             TextColumn::make($article->words)->numeric(0)->sortable(),
             TextColumn::make($article->position)->numeric(0)->sortable(),
             TextColumn::make($article->fee)->numeric()->sortable(),
+            TextColumn::make($article->desk)->badge()->sortable(),
+            TextColumn::make($article->goes_out_at)->sortable(),
             TextColumn::make($article->published_at)->dateTime()->sortable(),
             TextColumn::make($article->embargo_on)->date()->sortable(),
             TextColumn::make($article->created_at)->dateTime()->sortable()->toggleableHiddenByDefault(),
@@ -65,6 +70,7 @@ class ArticleResource extends Resource
         ])->filters([
             SelectFilter::relationship($article->author->name),
             TernaryFilter::make($article->featured),
+            SelectFilter::enum($article->desk),
         ]);
     }
 

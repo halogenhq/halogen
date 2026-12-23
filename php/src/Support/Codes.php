@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Support;
+
+use DateTimeZone;
+use Halogen\Schema\CodeKind;
+use Halogen\Schema\OptionsSource;
+
+/**
+ * The codes of a standard that a select offers.
+ *
+ * @internal
+ *
+ * @phpstan-type Lists array{countries: list<string>, currencies: list<string>, languages: list<string>, longerLanguages: array<string, string>, timeZones: list<string>, timeZoneLinks: list<string>}
+ */
+final readonly class Codes
+{
+    private const string LANGUAGE_TAG = '/^([a-z]{2,3})(-[A-Z][a-z]{3})?(-([A-Z]{2}|[0-9]{3}))?(-([a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*$/D';
+
+    /**
+     * @param  list<string>|null  $only
+     * @param  list<string>  $preferred
+     */
+    public function __construct(private CodeKind $kind, private ?array $only = null, private array $preferred = []) {}
+
+    /** @param list<string> $codes */
+    public function only(array $codes): self
+    {
+        return new self($this->kind, $codes, $this->preferred);
+    }
+
+    /** @param list<string> $codes */
+    public function preferred(array $codes): self
+    {
+        return new self($this->kind, $this->only, $codes);
+    }
+
+    public function offersAll(): bool
+    {
+        return $this->only === null;
+    }
+
+    /** @return list<string> */
+    public function offered(): array
+    {
+        return $this->only ?? match ($this->kind) {
+            CodeKind::TimeZone => self::lists()['timeZones'],
+            CodeKind::Country => self::lists()['countries'],
+            CodeKind::Currency => self::lists()['currencies'],
+            CodeKind::Language => self::lists()['languages'],
+        };
+    }
+
+    /** @return list<string> The codes that a write takes, which for every time zone are their other names too. */
+    public function accepted(): array
+    {
+        return $this->only === null && $this->kind === CodeKind::TimeZone
+            ? [...$this->offered(), ...self::lists()['timeZoneLinks']]
+            : $this->offered();
+    }
+
+    public function source(): OptionsSource
+    {
+        return $this->preferred === []
+            ? new OptionsSource($this->offered(), $this->kind)
+            : new OptionsSource($this->offered(), $this->kind, $this->preferred);
+    }
+
+    /** @return list<string> */
+    public function problems(): array
+    {
+        $only = $this->only ?? [];
+        $standard = match ($this->kind) {
+            CodeKind::TimeZone => 'a time zone of the IANA database',
+            CodeKind::Country => 'an ISO 3166-1 country code',
+            CodeKind::Currency => 'an ISO 4217 currency code',
+            CodeKind::Language => 'a BCP 47 language tag',
+        };
+        $isKnown = $this->kind === CodeKind::Language
+            ? self::isLanguage(...)
+            : fn (string $code): bool => in_array($code, (new self($this->kind))->accepted(), true);
+
+        return [
+            ...array_map(fn (string $code): string => "offers [{$code}], which isn't {$standard}.", array_values(array_filter($only, fn (string $code): bool => ! $isKnown($code)))),
+            ...array_map(fn (string $code): string => "offers [{$code}] twice.", self::repeated($only)),
+            ...array_map(fn (string $code): string => "prefers [{$code}], which it doesn't offer.", array_values(array_diff($this->preferred, $this->offered()))),
+            ...array_map(fn (string $code): string => "prefers [{$code}] twice.", self::repeated($this->preferred)),
+        ];
+    }
+
+    public static function isCurrency(string $code): bool
+    {
+        return in_array($code, self::lists()['currencies'], true);
+    }
+
+    private static function isLanguage(string $code): bool
+    {
+        if (preg_match(self::LANGUAGE_TAG, $code, $parts) !== 1) {
+            return false;
+        }
+        [, $language] = $parts;
+
+        return in_array($language, self::lists()['languages'], true)
+            || in_array(substr($language, 1), explode(' ', self::lists()['longerLanguages'][$language[0]] ?? ''), true);
+    }
+
+    /**
+     * @param  list<string>  $codes
+     * @return list<string>
+     */
+    private static function repeated(array $codes): array
+    {
+        return array_keys(array_filter(array_count_values($codes), fn (int $count): bool => $count > 1));
+    }
+
+    /** @return Lists */
+    private static function lists(): array
+    {
+        /** @var Lists|null $lists */
+        static $lists = null;
+        if ($lists === null) {
+            /** @var Lists $lists */
+            $lists = json_decode((string) file_get_contents(dirname(__DIR__, 2).'/resources/codes.json'), true, flags: JSON_THROW_ON_ERROR);
+            // PHP's own database may be older.
+            $known = DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC);
+            $lists['timeZones'] = array_values(array_intersect($lists['timeZones'], $known));
+            $lists['timeZoneLinks'] = array_values(array_intersect($lists['timeZoneLinks'], $known));
+        }
+
+        return $lists;
+    }
+}

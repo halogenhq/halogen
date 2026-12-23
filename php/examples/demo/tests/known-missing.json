@@ -203,7 +203,6 @@
         { "case": "uploads/slide-downloads", "phase": "T78.17" },
         { "case": "visits/environment-indicator", "phase": "T78.42" },
         { "case": "visits/error-pages", "phase": "T78.19" },
-        { "case": "visits/icon-drawings", "phase": "T78.27" },
         { "case": "visits/kept-navigation", "phase": "T78.19" },
         { "case": "walks/agenda-items", "phase": "T78.31" },
         { "case": "walks/categories", "phase": "T78.9" },

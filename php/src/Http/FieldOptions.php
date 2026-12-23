@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
+use Halogen\Form\IconPicker;
+use Halogen\Form\MorphKey;
 use Halogen\Form\Select;
+use Halogen\Icons\IconDrawings;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The options of a form's relationship select, as the user types.
+ * The options of a field that chooses, as the user types.
  *
  * @internal
  */
@@ -18,21 +23,42 @@ final readonly class FieldOptions
 {
     public function __construct(private RelatedRecords $related) {}
 
-    /** @param list<Field> $fields */
-    public static function select(array $fields, string $name): Select
+    /** @throws AuthorizationException Where the user lists none of the related records. */
+    public function answer(Request $request, Field $field): JsonResponse
     {
-        $select = array_find($fields, fn (Field $field): bool => $field->name() === $name);
-        abort_unless($select instanceof Select, 404);
+        $parents = self::parents($request);
+        $search = ListQuery::text($request->query('search'));
+        $offered = $field instanceof ChoosesRecords ? $field->relatedRecords($parents[0] ?? null) : null;
+        if ($offered !== null) {
+            $record = ListQuery::text($request->query('record'));
 
-        return $select;
+            return response()->json($request->query->has('page') && $offered->parent === null
+                ? $this->related->page($offered, $search, ListQuery::whole($request->query('page')) ?? 1, $record)->withQueryString()
+                : $this->related->options($offered, $search, $record));
+        }
+        abort_unless(self::offers($field), 404);
+        $values = $request->query('values');
+
+        return response()->json(match (true) {
+            $field instanceof IconPicker => IconDrawings::options($field->offered(), $search ?? '', ListQuery::whole($request->query('page')) ?? 1),
+            // Without a type, or for one that the field doesn't offer.
+            ! $field instanceof Select => [],
+            is_array($values) && $field->searches() => $field->labelled(ListQuery::texts($values)),
+            default => $field->find($search ?? '', $parents),
+        });
     }
 
-    public function answer(Request $request, Select $select): JsonResponse
+    /** Whether the server has options of the field that are no related records. */
+    public static function offers(Field $field): bool
     {
-        $search = ListQuery::text($request->query('search'));
+        return $field instanceof IconPicker || $field instanceof MorphKey || $field instanceof Select && $field->findsOptions();
+    }
 
-        return response()->json($request->query->has('page')
-            ? $this->related->page($select->title(), $search, ListQuery::whole($request->query('page')) ?? 1)->withQueryString()
-            : $this->related->options($select->title(), $search));
+    /** @return list<string> */
+    public static function parents(Request $request): array
+    {
+        $asked = $request->query('parent');
+
+        return array_values(array_map(fn (mixed $parent): string => ListQuery::text($parent) ?? '', is_array($asked) ? $asked : [$asked]));
     }
 }

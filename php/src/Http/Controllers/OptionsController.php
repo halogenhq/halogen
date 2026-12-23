@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Form\ChoosesRecords;
+use Halogen\Form\OfferedRecords;
 use Halogen\Http\FieldOptions;
+use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTables;
 use Halogen\Http\RelatedRecords;
@@ -21,7 +24,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * The options of a relationship's select or filter, as the user types.
+ * The options that the server finds for a field or a filter, as the user types.
  *
  * @internal
  */
@@ -39,15 +42,16 @@ final readonly class OptionsController
         $this->resource = $resources->get($resource);
     }
 
-    public function field(Request $request, FieldOptions $options, string $field): JsonResponse
+    public function field(Request $request, FormChoices $choices, FieldOptions $options, string $field): JsonResponse
     {
-        $select = FieldOptions::select($this->resource->resolveForm()->fields, $field);
-        // A field that the policy decides on each record is on some record's page.
-        if (! $this->access->decidesByRecord($this->resource, $select) && ! $this->access->shows($this->resource, $select, null)) {
+        $choice = $choices->field($this->resource, $field);
+        // Related records are asked about by their own resource.
+        if (! ($choice instanceof ChoosesRecords && $choice->relatedRecords(FieldOptions::parents($request)[0] ?? null) !== null)
+            && FieldOptions::offers($choice) && ! $this->access->allows($this->resource, 'viewAny') && ! $this->access->allows($this->resource, 'create')) {
             throw new AuthorizationException;
         }
 
-        return $options->answer($request, $select);
+        return $options->answer($request, $choice);
     }
 
     public function filter(Request $request, ListTables $tables, string $filter): JsonResponse
@@ -57,15 +61,19 @@ final readonly class OptionsController
         abort_unless($found instanceof SelectFilter, 404);
         $search = ListQuery::text($request->query('search'));
         $keys = $request->query('values');
-        $keys = is_array($keys) ? array_values(array_filter(array_map(ListQuery::text(...), $keys), is_string(...))) : null;
+        $keys = is_array($keys) ? ListQuery::texts($keys) : null;
         $title = $found->column;
         if (! $title instanceof RelatedColumn) {
-            $options = $keys === null ? $found->found($search ?? '') : $found->labelled(array_slice($keys, 0, RelatedRecords::LIMIT));
+            $options = $keys === null ? $found->found($search ?? '') : $found->labelled($keys);
             abort_if($options === null || ! $found->findsOptions(), 404);
 
             return response()->json($options);
         }
+        $offered = OfferedRecords::of($title);
+        if ($this->related->resourceOf($offered) === null) {
+            throw new AuthorizationException;
+        }
 
-        return response()->json($keys === null ? $this->related->options($title, $search) : $this->related->chosen($title, $keys));
+        return response()->json($keys === null ? $this->related->options($offered, $search) : $this->related->chosen($offered, $keys));
     }
 }

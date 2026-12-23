@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
+use Halogen\Form\OfferedRecords;
+use Halogen\Icons\IconDrawings;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
 use Halogen\Schema\ActionItem;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\DefaultSort;
 use Halogen\Schema\FiltersLayout;
+use Halogen\Schema\Form;
 use Halogen\Schema\Map;
+use Halogen\Schema\OptionModals;
 use Halogen\Schema\Resource as Schema;
 use Halogen\Schema\SortLevel;
 use Halogen\Schema\Table;
@@ -33,24 +38,45 @@ final readonly class ResourceSchema
     // What a card shows under its title.
     private const int CARD_META = 2;
 
-    public function __construct(private ResourceActions $actions, private ActionSchema $schema) {}
+    public function __construct(private ResourceActions $actions, private ActionSchema $actionSchema) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
      * @param  list<Field>  $fields
+     * @param  (Closure(Field, OfferedRecords): OptionModals)|null  $grant  What the user may open beside each choice of related records.
      */
-    public function of(Resource $resource, array $fields, ListTable $table): Schema
+    public function of(Resource $resource, array $fields, ListTable $table, ?Closure $grant = null): Schema
+    {
+        $rows = $this->actionSchema->of($resource, $this->actions->ofRows($resource));
+        $toolbar = $this->actionSchema->of($resource, $this->actions->ofToolbar($resource));
+
+        return $this->schema($resource, $resource->resolveForm()->toSchema($fields, $grant), $this->table($table, $resource->resolveRecordTitle()?->name(), $rows, $toolbar));
+    }
+
+    /**
+     * The resource's table as another form chooses a record from it, with nothing that changes one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function choosing(Resource $resource, ListTable $table): Schema
+    {
+        return $this->schema($resource, new Form(new Map(['default' => 1]), []), $this->table($table, $resource->resolveRecordTitle()?->name(), [], [], isChoosing: true));
+    }
+
+    /** @param Resource<*> $resource */
+    private function schema(Resource $resource, Form $form, Table $table): Schema
     {
         $model = new ($resource->model());
 
         return new Schema(
-            form: $resource->resolveForm()->toSchema($fields),
+            form: $form,
             modelLabel: $resource->modelLabel(),
             navigationLabel: $resource->navigationLabel(),
             pluralModelLabel: $resource->pluralModelLabel(),
             recordRouteKeyName: $model->getRouteKeyName(),
             slug: $resource->slug(),
-            table: $this->table($table, $resource->resolveRecordTitle()?->name(), $this->schema->of($resource, $this->actions->ofRows($resource)), $this->schema->of($resource, $this->actions->ofToolbar($resource))),
+            table: $table,
+            iconNodes: IconDrawings::in($form, $table) ?? Absent::Property,
             recordTitleAttribute: $resource->resolveRecordTitle()?->name() ?? Absent::Property,
         );
     }
@@ -59,7 +85,7 @@ final readonly class ResourceSchema
      * @param  list<ActionItem>  $recordActions
      * @param  list<ActionItem>  $toolbarActions
      */
-    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions): Table
+    private function table(ListTable $table, ?string $title, array $recordActions, array $toolbarActions, bool $isChoosing = false): Table
     {
         $columns = $table->columns;
         $declared = $table->declared;
@@ -77,7 +103,7 @@ final readonly class ResourceSchema
             paginationPageOptions: $declared->pageSizes,
             recordActions: $recordActions,
             toolbarActions: $toolbarActions,
-            createAnother: true,
+            createAnother: $isChoosing ? Absent::Property : true,
             defaultSort: $sorts[0] ?? Absent::Property,
             defaultSortThen: array_slice($sorts, 1) ?: Absent::Property,
             defaultTab: $declared->defaultTab !== null && $table->tab(null)?->name === $declared->defaultTab ? $declared->defaultTab : Absent::Property,
@@ -85,7 +111,7 @@ final readonly class ResourceSchema
             emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,
             emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),
-            pollingInterval: $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
+            pollingInterval: $isChoosing || $declared->pollingSeconds === null ? Absent::Property : $declared->pollingSeconds * 1000,
             recordActionsPosition: $declared->recordActionsPosition ?? Absent::Property,
             searchLabels: $table->searchLabels ?? Absent::Property,
             searchable: $table->searched === [] ? Absent::Property : true,

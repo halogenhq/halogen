@@ -332,10 +332,14 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Constructors | `TextInput::new`, `Select::relationship` | `TextInput::make`, as Laravel's `Validator::make`. A named constructor keeps its name |
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
-| A column that takes null | Its type, `Option<String>` | `nullable()` on a text field. A cast doesn't tell |
 | Aggregates of a relation | `TextColumn::sum(Order::lines, Line::total)` | `TextColumn::sum($order->lines->total)`, and `TextColumn::count($order->lines)`. The path names both |
 | A tab's condition | `filter(column, value)`, or `constraint(column, Is::OneOf(...))` | `filter($post->status, [Status::Draft, Status::InReview])`, which takes a value, several or null. `queryUsing()` says the rest |
 | Lengths of time | A `Span` or a `Duration` | Whole seconds, as in `poll(30)`, Laravel PHP's own unit |
+| A column that takes null | Its type, `Option<String>` | `nullable()` on a text field, a choice, a slider, an icon picker or a code editor. A cast doesn't tell |
+| A column that holds a list | Its type, `Json<Vec<String>>` | `multiple()` on a select or toggle buttons, `Slider::range` and `KeyValue`'s `reorderable()`. An `array` cast doesn't tell a list from a map |
+| An enum's or a boolean's options | `Select::new(Product::status).enum_options()`, `.boolean()` | A named constructor, `Select::enum($product->status)` or `Radio::boolean($product->active)`, so that analysis checks the column's type |
+| A tree or a polymorphic relation | `Select::tree`, `MorphToSelect::new` | `TreeSelect::relationship($product->category->name, $product->category->parent_id)` and `MorphToSelect::make($post->lead, [MorphType::make(Article::class, fn ($article) => $article->title)])`. The relation gives both of its columns, and names no model, so each type does |
+| Options from other fields | `options_with(parents, closure)` | `optionsUsing(fn (string $country) => [...], $venue->country)`, whose fields come last, since PHP takes a variable number of arguments there |
 | Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Action | `actions.add::<Publish>()` | `Publish::class`, or `Publish::using(fn (Definition $action) => ...)` for one place's look. The class is the name |
 | An action's input | A struct that derives `halogen::Input` | A `readonly` class that implements `Input`, whose constructor takes a value for each field |

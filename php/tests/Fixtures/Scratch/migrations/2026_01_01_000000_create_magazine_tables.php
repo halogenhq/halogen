@@ -38,6 +38,8 @@ return new class extends Migration
             $table->string('token')->nullable();
             $table->text('notes')->nullable();
             $table->nullableMorphs('source');
+            $table->string('desk')->nullable();
+            $table->time('goes_out_at')->nullable();
             $table->dateTime('published_at')->nullable();
             $table->date('embargo_on')->nullable();
             $table->dateTime('reviewed_at')->nullable();

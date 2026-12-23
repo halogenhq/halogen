@@ -36,12 +36,11 @@ it('writes the fields, the columns and the filters of the model\'s table', funct
         ->and(File::exists(app_path('Policies/ArticlePolicy.php')))->toBeTrue();
 });
 
-it('sets a password that the model hashes, and lists an enum without a field for it', function () {
-    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--panel' => 'back-office'])
-        ->expectsOutputToContain('[role] is left out of the form')->assertSuccessful();
+it('sets a password that the model hashes, and offers the cases of an enum', function () {
+    ScratchTestCase::command('make:halogen-resource', ['model' => 'User', '--panel' => 'back-office'])->assertSuccessful();
 
     expect(File::get(app_path('BackOffice/UserResource.php')))
-        ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'TextColumn::make($user->role)->badge()->sortable(),')
+        ->toContain('namespace App\BackOffice;', 'TextInput::make($user->password)->password()->requiredOn(Operation::Create),', 'Select::enum($user->role)->required(),', 'TextColumn::make($user->role)->badge()->sortable(),')
         ->toContain('SelectFilter::enum($user->role),', 'TernaryFilter::make($user->is_admin),')
         ->toContain('TextInput::make($user->email)->email()->required()->unique(),')
         ->not()->toContain('DateTimePicker');

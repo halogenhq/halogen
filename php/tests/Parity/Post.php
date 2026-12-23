@@ -6,6 +6,7 @@ namespace Halogen\Tests\Parity;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -27,6 +28,18 @@ use Illuminate\Support\Carbon;
  * @property float|null $fee
  * @property int|null $reading_time
  * @property int $author_id
+ * @property string|null $accent_color
+ * @property string|null $content
+ * @property string|null $icon
+ * @property string|null $newsletter_at
+ * @property array<string, mixed>|null $schema_markup
+ * @property list<float>|null $fee_range
+ * @property list<string> $channels
+ * @property array<string, string> $sources
+ * @property list<array{string, string}> $links
+ * @property Carbon|null $launch_party_at
+ * @property Carbon $starts_at
+ * @property Carbon $ends_at
  * @property Carbon|null $published_at
  * @property Carbon|null $embargo_on
  */
@@ -44,6 +57,14 @@ final class Post extends Model
             'fee' => 'float',
             'reading_time' => 'integer',
             'author_id' => 'integer',
+            'schema_markup' => 'array',
+            'fee_range' => 'array',
+            'channels' => 'array',
+            'sources' => 'array',
+            'links' => 'array',
+            'launch_party_at' => 'datetime',
+            'starts_at' => 'datetime',
+            'ends_at' => 'datetime',
             'published_at' => 'datetime',
             'embargo_on' => 'date',
         ];
@@ -53,5 +74,17 @@ final class Post extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return MorphTo<Model, $this> */
+    public function lead(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
+    /** @return MorphTo<Model, $this> */
+    public function target(): MorphTo
+    {
+        return $this->morphTo();
     }
 }

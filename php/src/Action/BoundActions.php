@@ -20,6 +20,11 @@ final readonly class BoundActions
     /** @param list<BoundAction|BoundGroup> $items */
     private function __construct(public array $items) {}
 
+    public static function none(): self
+    {
+        return new self([]);
+    }
+
     /**
      * @param  list<Item|class-string<HasDefinition<*, *>>>  $items
      * @param  class-string<Model>  $model

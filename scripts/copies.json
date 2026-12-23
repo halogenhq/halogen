@@ -34,7 +34,11 @@
     },
     {
         "source": "node_modules/lucide-static/icon-nodes.json",
-        "targets": { "rust": "rust/halogen/resources/icon-nodes.json", "go": "go/internal/icons/icon-nodes.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/icon-nodes.json",
+            "go": "go/internal/icons/icon-nodes.json",
+            "php": "php/resources/icon-nodes.json"
+        },
         "writer": "ci"
     },
     {
@@ -73,7 +77,11 @@
     },
     {
         "source": "conformance/vectors/codes.json",
-        "targets": { "rust": "rust/halogen/resources/codes.json", "go": "go/internal/codes/codes.json" },
+        "targets": {
+            "rust": "rust/halogen/resources/codes.json",
+            "go": "go/internal/codes/codes.json",
+            "php": "php/resources/codes.json"
+        },
         "writer": "author"
     },
     {

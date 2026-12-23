@@ -23,11 +23,12 @@ use Halogen\Http\FieldOptions;
 use Halogen\Http\Precognition;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
+use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
-use Halogen\Http\RelatedRecords;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\SavedRecord;
+use Halogen\Icons\IconDrawings;
 use Halogen\Notification;
 use Halogen\PanelResources;
 use Halogen\Resource;
@@ -60,6 +61,7 @@ final readonly class ActionController
         private ActionAnswer $answer,
         private ActionDownloads $downloads,
         private RecordForm $form,
+        private RecordValues $values,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -118,7 +120,7 @@ final readonly class ActionController
     }
 
     /** What a record's modal shows of it as it opens. */
-    public function modal(Request $request, ActionStates $states, RelatedRecords $related, string $record): JsonResponse
+    public function modal(Request $request, ActionStates $states, string $record): JsonResponse
     {
         $name = $request->query('action');
         $bound = $this->actions->onRecord($this->resource, is_string($name) ? $name : '');
@@ -127,17 +129,17 @@ final readonly class ActionController
         $own = $bound->own();
         $fields = array_values(array_filter($this->schema->fields($this->resource, $bound), fn (Field $field): bool => ! $field->isWriteOnly()));
         $fill = $this->fill($request, $bound, $found);
-        $values = [];
-        foreach ($fill === null ? [] : $fields as $field) {
-            $values[$field->name()] = $field->hydrate($fill[$field->name()] ?? null);
-        }
+        $values = $fill === null ? [] : $this->values->hydrate($found, $fields, $fill);
+
+        $footers = $bound->footers === [] ? null : $states->of($this->resource, $bound->footers, $found);
 
         return response()->json(new ActionModal(
             description: $own?->modalDescriptionOf === null ? Absent::Property : ($own->modalDescriptionOf)($found),
-            fill: $values === [] ? Absent::Property : new Map($values),
-            footerActions: $bound->footers === [] ? Absent::Property : $states->of($this->resource, $bound->footers, $found),
+            fill: $values === [] ? Absent::Property : new Map($this->values->encode($fields, $values)),
+            footerActions: $footers ?? Absent::Property,
             heading: $own?->modalHeadingOf === null ? Absent::Property : ($own->modalHeadingOf)($found),
-            optionLabels: ($labels = $related->labels($fields, $values)) === [] ? Absent::Property : new Map($labels),
+            iconNodes: IconDrawings::in($footers) ?? Absent::Property,
+            optionLabels: ($labels = $this->form->labels($fields, $values))->entries === [] ? Absent::Property : $labels,
         ))->header('Cache-Control', 'no-store');
     }
 
@@ -244,7 +246,7 @@ final readonly class ActionController
 
     private function options(Request $request, FieldOptions $options, BoundAction $bound, string $field): JsonResponse
     {
-        return $options->answer($request, FieldOptions::select($this->schema->fields($this->resource, $bound), $field));
+        return $options->answer($request, array_find($this->schema->fields($this->resource, $bound), fn (Field $one): bool => $one->name() === $field) ?? abort(404));
     }
 
     private function find(string $key): Model

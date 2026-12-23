@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Eloquent;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use TypeError;
 
 /**
  * @template-covariant TRelation of EloquentRelation
@@ -48,6 +50,22 @@ final class Relation
     public function relationType(): string
     {
         return $this->_relation[2];
+    }
+
+    /**
+     * @internal
+     *
+     * @return array{class-string<Model>, string, string} The model with the relation, and its columns of the type and of the key.
+     */
+    public function morphColumns(): array
+    {
+        [$model, $name, $type] = $this->_relation;
+        $relation = is_a($type, MorphTo::class, true) ? (new $model)->{$name}() : null;
+        if (! $relation instanceof MorphTo) {
+            throw new TypeError("{$model}::{$name}() is a ".class_basename($type).', and a MorphToSelect needs a MorphTo.');
+        }
+
+        return [$model, $relation->getMorphType(), $relation->getForeignKeyName()];
     }
 
     /** @return RelatedColumn<TRelation, mixed> */

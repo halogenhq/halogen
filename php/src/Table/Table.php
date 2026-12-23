@@ -260,6 +260,15 @@ final class Table
         return $this;
     }
 
+    /** @internal */
+    public function numbered(): self
+    {
+        $table = clone $this;
+        $table->pagination = Pagination::Numbered;
+
+        return $table;
+    }
+
     /** Pages by cursor, which reads a late page as fast as the first. It sorts by columns that hold no null alone. */
     public function cursorPaginate(): self
     {

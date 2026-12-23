@@ -111,6 +111,17 @@ final readonly class ListQuery
     }
 
     /**
+     * The keys whose labels a browser asks for.
+     *
+     * @param  array<mixed>  $values
+     * @return list<string>
+     */
+    public static function texts(array $values): array
+    {
+        return array_slice(array_values(array_filter(array_map(self::text(...), $values), is_string(...))), 0, RelatedRecords::LIMIT);
+    }
+
+    /**
      * @param  array<mixed>  $asked
      * @return array<string, string|list<string>>
      */

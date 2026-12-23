@@ -6,10 +6,13 @@ namespace Halogen\Http;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Icons\IconDrawings;
 use Halogen\Resource;
+use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\RecordAbility;
 use Halogen\Schema\RecordActionState;
+use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\TableQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
@@ -20,6 +23,7 @@ use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -35,8 +39,12 @@ final class RecordList
     /** @var LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model>|null */
     private LengthAwarePaginator|Paginator|CursorPaginator|null $page = null;
 
+    /** @var Map<Map<RecordActionState>>|null */
+    private ?Map $actions = null;
+
     /**
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  Builder<Model>|null  $records  Fewer of the resource's records, already in the user's reach.
      */
     public function __construct(
         private readonly Resource $resource,
@@ -47,24 +55,45 @@ final class RecordList
         private readonly ActionStates $states,
         private readonly BoundActions $rowActions,
         private readonly BoundActions $toolbarActions,
+        private readonly ?Builder $records = null,
     ) {}
 
     /** @return array<string, mixed> */
     public function records(): array
     {
-        $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
-
         /** @var array<string, mixed> $page */
-        $page = $this->page()->toArray();
-        if ($this->page() instanceof CursorPaginator) {
-            $page = [...$page, ...$this->links('next', $this->page()->nextCursor()), ...$this->links('prev', $this->page()->previousCursor())];
+        $page = $this->read()->toArray();
+        if ($this->read() instanceof CursorPaginator) {
+            $page = [...$page, ...$this->links('next', $this->read()->nextCursor()), ...$this->links('prev', $this->read()->previousCursor())];
         }
 
-        return [...$page, 'data' => array_map(function (Model $record) use ($byRecord) {
+        return [...$page, 'data' => $this->rows()];
+    }
+
+    /** @return list<ResourceRecord> */
+    public function rows(): array
+    {
+        $byRecord = array_filter($this->table->columns, fn (Column $column): bool => $this->access->decidesByRecord($this->resource, $column));
+
+        return array_map(function (Model $record) use ($byRecord): ResourceRecord {
             $withheld = array_filter($byRecord, fn (Column $column): bool => ! $this->access->shows($this->resource, $column, $record));
 
             return $this->values->row($this->resource, $record, array_values(array_diff_key($this->table->columns, $withheld)));
-        }, $this->page()->items())];
+        }, $this->models());
+    }
+
+    /**
+     * The rows as a page of their own, for a list that pages by number.
+     *
+     * @return LengthAwarePaginator<int, ResourceRecord>
+     */
+    public function page(): LengthAwarePaginator
+    {
+        $page = $this->read();
+        assert($page instanceof LengthAwarePaginator);
+
+        /** @var LengthAwarePaginator<int, ResourceRecord> */
+        return (clone $page)->setCollection(new Collection($this->rows()));
     }
 
     public function query(): TableQuery
@@ -86,7 +115,13 @@ final class RecordList
     {
         $actions = $this->rowActions->all();
 
-        return $this->each(fn (Model $record): Map => $this->states->of($this->resource, $actions, $record));
+        return $this->actions ??= $this->each(fn (Model $record): Map => $this->states->of($this->resource, $actions, $record));
+    }
+
+    /** @return Map<list<IconElement>> Those that the records' actions name. */
+    public function iconNodes(): Map
+    {
+        return IconDrawings::in($this->actions()) ?? new Map;
     }
 
     /**
@@ -138,25 +173,31 @@ final class RecordList
     private function each(callable $of): Map
     {
         $values = [];
-        foreach ($this->page()->items() as $record) {
+        foreach ($this->read()->items() as $record) {
             $values[(string) RecordKey::of($record->getRouteKey())] = $of($record);
         }
 
         return new Map($values);
     }
 
-    /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
-    private function page(): LengthAwarePaginator|Paginator|CursorPaginator
+    /** @return list<Model> */
+    public function models(): array
     {
-        return $this->page ??= $this->read();
+        return array_values($this->read()->items());
     }
 
     /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
     private function read(): LengthAwarePaginator|Paginator|CursorPaginator
     {
-        $query = ListRecords::matching($this->resource, $this->table, $this->asked);
-        $perPage = $this->asked->perPage ?? $this->table->declared->defaultPageSize();
+        return $this->page ??= $this->fetched();
+    }
+
+    /** @return LengthAwarePaginator<int, Model>|Paginator<int, Model>|CursorPaginator<int, Model> */
+    private function fetched(): LengthAwarePaginator|Paginator|CursorPaginator
+    {
+        $query = ListRecords::matching($this->resource, $this->records ?? $this->resource->scopedQuery(), $this->table, $this->asked);
         $pagination = $this->table->declared->pagination;
+        $perPage = $this->asked->perPage ?? $this->table->declared->defaultPageSize();
 
         if ($pagination === Pagination::Cursor) {
             $ordered = ListRecords::sortedForCursor($this->resource, ListRecords::loaded($this->resource, $query, $this->table), $this->table, $this->asked);

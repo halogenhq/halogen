@@ -60,4 +60,10 @@ final readonly class ListTable
 
         return $named($name) ?? $named($this->declared->defaultTab) ?? $this->tabs[0] ?? null;
     }
+
+    /** The table on numbered pages, whichever way the resource's own list pages. */
+    public function numbered(): self
+    {
+        return new self($this->declared->numbered(), $this->columns, $this->filters, $this->tabs, $this->searched, $this->searchLabels, $this->defaultSort);
+    }
 }

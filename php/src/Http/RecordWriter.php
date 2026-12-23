@@ -45,16 +45,20 @@ final readonly class RecordWriter
     public function create(Resource $resource, array $attributes): Model
     {
         $record = new ($resource->model());
-        $record->getConnection()->transaction(function () use ($resource, $record, $attributes): void {
-            $record->forceFill($resource->mutateBeforeCreate($attributes));
+        $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes): array {
+            [$columns, $links] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
+            $record->forceFill($columns);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
             $this->tenant->attach($resource, $record);
+            $this->link($resource, $record, $links);
             $resource->afterCreate($record);
             $this->tenant->check($resource, $record);
+
+            return $links;
         });
-        event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $record->getAttributes())));
+        event(new RecordCreated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, [...$record->getAttributes(), ...$linked])));
 
         return $record;
     }
@@ -78,7 +82,7 @@ final readonly class RecordWriter
             foreach ($fields as $field) {
                 $value = $values[$field->name()] ?? null;
                 if ($value instanceof DateTimeInterface) {
-                    $values[$field->name()] = $field->hydrate($value);
+                    $values[$field->name()] = $field->hydrate($value, $source);
                 }
             }
         }
@@ -99,14 +103,15 @@ final readonly class RecordWriter
             $this->access->authorize($resource, 'update', $record);
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
-            $record->forceFill($resource->mutateBeforeSave($record, $attributes));
+            [$columns, $links] = $this->split($resource, $resource->mutateBeforeSave($record, $attributes));
+            $record->forceFill($columns);
             $resource->beforeSave($record);
             $version = $resource->resolveVersion()?->name();
             if ($version !== null) {
                 $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
             }
             $record->saveOrFail();
-            $changes = $record->getChanges();
+            $changes = [...$record->getChanges(), ...$this->link($resource, $record, $links)];
             if ($version !== null) {
                 unset($changes[$version]);
             }
@@ -165,7 +170,33 @@ final readonly class RecordWriter
             return;
         }
 
-        throw new StaleRecord(new Conflict(new Map($this->values->fields($record, $this->form->fields($resource, $record))), $current));
+        throw new StaleRecord(new Conflict(new Map($this->values->encoded($record, $this->form->fields($resource, $record))), $current));
+    }
+
+    /**
+     * The values of the record's columns, and the keys that each many-to-many field links.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     * @return array{array<string, mixed>, array<string, list<string>>}
+     */
+    private function split(Resource $resource, array $attributes): array
+    {
+        $links = array_intersect_key($attributes, Links::of($resource->resolveForm()->fields));
+
+        return [array_diff_key($attributes, $links), array_map(fn (mixed $keys): array => RelatedRecords::keys($keys) ?? [], $links)];
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, list<string>>  $links
+     * @return array<string, list<string>> Those that changed.
+     */
+    private function link(Resource $resource, Model $record, array $links): array
+    {
+        $declared = Links::of($resource->resolveForm()->fields);
+
+        return array_filter($links, fn (array $keys, string $name): bool => Links::sync($record, $declared[$name], $keys), ARRAY_FILTER_USE_BOTH);
     }
 
     /**

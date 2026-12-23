@@ -10,6 +10,7 @@ use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\ActionStates;
+use Halogen\Http\FormChoices;
 use Halogen\Http\ListQuery;
 use Halogen\Http\ListTable;
 use Halogen\Http\ListTables;
@@ -25,6 +26,7 @@ use Halogen\Http\ResourceActions;
 use Halogen\Http\ResourceSchema;
 use Halogen\Http\SavedRecord;
 use Halogen\Http\StaleRecord;
+use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Map;
@@ -64,6 +66,7 @@ final readonly class ResourceController
         private ActionSchema $actionSchema,
         private ActionStates $states,
         private SavedRecord $saved,
+        private FormChoices $choices,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -87,6 +90,7 @@ final readonly class ResourceController
             'query' => $list->query(...),
             'can' => $list->can(...),
             'recordActions' => $list->actions(...),
+            'recordIconNodes' => $list->iconNodes(...),
             'bulkActions' => $list->bulkActions(...),
             'recordVersions' => $list->versions(...),
             'pageSummaries' => null,
@@ -108,7 +112,7 @@ final readonly class ResourceController
             'resource' => $this->resource(null, $this->tables->of($this->resource)),
             ...$this->headerProps(Page::Create, null),
             'formActions' => new Map,
-            'optionLabels' => new Map,
+            'optionLabels' => fn (): Map => $this->form->optionLabels($this->form->fields($this->resource, null), null),
         ]);
     }
 
@@ -204,7 +208,7 @@ final readonly class ResourceController
     {
         $this->access->authorize($this->resource, 'create');
 
-        return new RecordModal(downloadUrls: new Map, fileUrls: new Map, optionLabels: new Map);
+        return new RecordModal(downloadUrls: new Map, fileUrls: new Map, optionLabels: $this->form->optionLabels($this->form->fields($this->resource, null), null));
     }
 
     private function editModal(string $key): RecordModal
@@ -231,7 +235,7 @@ final readonly class ResourceController
      */
     private function resource(?Model $record, ListTable $table): OnceProp
     {
-        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $table);
+        $schema = $this->schema->of($this->resource, $this->form->fields($this->resource, $record), $table, $this->choices->grant());
 
         return Inertia::once(fn () => $schema)->as("resource:{$schema->slug}:".hash('xxh128', json_encode($schema, JSON_THROW_ON_ERROR)));
     }
@@ -247,9 +251,13 @@ final readonly class ResourceController
         $states = $this->states->of($this->resource, $actions, $record);
         $badges = $this->states->badges($actions, $states);
 
+        $schema = $this->actionSchema->of($this->resource, $header);
+        $icons = IconDrawings::in($schema, $states);
+
         return [
             'actionStates' => $states,
-            'headerActions' => $this->actionSchema->of($this->resource, $header),
+            'headerActions' => $schema,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
             ...($badges === null ? [] : ['actionBadges' => Inertia::defer($badges)]),
         ];
     }

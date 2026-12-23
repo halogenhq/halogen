@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\Form\FieldStates;
+use Halogen\Form\Form;
 use Halogen\Form\FormValues;
+use Halogen\Form\IconPicker;
+use Halogen\Form\MorphKey;
 use Halogen\Form\Select;
+use Halogen\Icons\IconDrawings;
 use Halogen\Resource;
 use Halogen\Schema\FieldBase;
+use Halogen\Schema\IconElement;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Schema\SelectOption;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,13 +41,21 @@ final readonly class RecordForm
 
     /**
      * @param  Resource<*>  $resource
+     * @param  ?Form  $form  A form of some of the resource's fields, in place of its own.
      * @return list<Field>
      */
-    public function fields(Resource $resource, ?Model $record): array
+    public function fields(Resource $resource, ?Model $record, ?Form $form = null): array
     {
+        $own = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, $record));
+        if ($form === null) {
+            return array_values($own);
+        }
+        // What the resource's own form keeps from the user stays out of the other form too.
+        $names = array_map(fn (Field $field): string => $field->name(), array_filter($own, fn (Field $field): bool => $field->writesOn(self::operation($record))));
+
         return array_values(array_filter(
-            $resource->resolveForm()->fields,
-            fn (Field $field): bool => $this->access->shows($resource, $field, $record),
+            $form->fields,
+            fn (Field $field): bool => in_array($field->name(), $names, true) && $this->access->shows($resource, $field, $record),
         ));
     }
 
@@ -50,32 +65,38 @@ final readonly class RecordForm
      * @param  Resource<*>  $resource
      * @return array<string, mixed>
      */
-    public function validate(Request $request, Resource $resource, ?Model $record): array
+    public function validate(Request $request, Resource $resource, ?Model $record, ?Form $form = null): array
     {
-        return $this->check($resource, $this->fields($resource, $record), $request->all(), $record);
+        return $this->check($resource, $this->fields($resource, $record, $form), $request->all(), $record);
     }
 
     /**
-     * The values that a create of the fields would write, from what a modal sent.
+     * The values that a write of the fields would store, from what a browser sent.
      *
      * @param  Resource<*>  $resource
-     * @param  list<Field>  $fields  Those that the user sees.
+     * @param  list<Field>  $seen  Those that the user sees.
      * @param  array<mixed>  $sent
      * @return array<string, mixed>
      */
-    public function check(Resource $resource, array $fields, #[SensitiveParameter] array $sent, ?Model $record = null): array
+    public function check(Resource $resource, array $seen, #[SensitiveParameter] array $sent, ?Model $record = null): array
     {
-        $operation = $record === null ? Operation::Create : Operation::Edit;
-        $fields = array_filter($fields, fn (Field $field): bool => $field->writesOn($operation));
+        $operation = self::operation($record);
+        $fields = array_filter($seen, fn (Field $field): bool => $field->writesOn($operation));
         $names = array_map(fn (Field $field): string => $field->name(), $fields);
         $fields = array_combine($names, $fields);
 
-        $stored = $record === null ? [] : $this->values->fields($record, array_values($fields));
+        $stored = $record === null ? [] : $this->values->fields($record, $seen);
         /** @var array<string, mixed> $sent */
         $sent = array_intersect_key($sent, $fields);
         if ($record === null) {
             $sent += array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), array_values($fields)));
         }
+        foreach ($fields as $name => $field) {
+            if (! array_key_exists($name, $sent) && array_intersect_key(array_flip($field->dependsOn()), $sent) !== []) {
+                $sent[$name] = $stored[$name] ?? null;
+            }
+        }
+        $sent = array_combine(array_keys($sent), array_map(fn (mixed $value, string $name): mixed => $fields[$name]->clean($value), $sent, array_keys($sent)));
         $states = FieldStates::resolve(array_map(fn (Field $field): FieldBase => $field->base(), array_values($fields)), new FormValues($sent + $stored));
         if ($states->unsettled !== []) {
             throw ValidationException::withMessages(Arr::mapWithKeys($states->unsettled, fn (string $name): array => [
@@ -94,7 +115,8 @@ final readonly class RecordForm
                 ...($keepsValue ? ['sometimes'] : []),
                 $isRequired ? 'required' : 'nullable',
                 ...$field->rules(),
-                ...($field instanceof Select ? [$this->related->rule($field, $record)] : []),
+                ...$field->rulesBeside($sent, $stored),
+                ...($field instanceof ChoosesRecords && ($field->relatedRecords() !== null || $field instanceof MorphKey) ? [$this->related->rule($field, $record, $sent, $stored)] : []),
                 ...($field->isUnique ? [$this->unique($resource, $name, $record)] : []),
             ];
         }
@@ -104,7 +126,8 @@ final readonly class RecordForm
         $values = [];
         foreach ($validated as $name => $value) {
             $field = $fields[$name];
-            $isBlank = $value === null || $value === '';
+            // Laravel's validator runs no rule on a text of spaces alone.
+            $isBlank = $value === null || is_string($value) && trim($value) === '';
             if (! $isBlank || ! $field->isWriteOnly()) {
                 $values[$name] = $isBlank ? $field->blank() : $field->dehydrate($value);
             }
@@ -128,20 +151,63 @@ final readonly class RecordForm
     }
 
     /**
-     * The titles of the records that the relationship fields hold.
+     * What names the values that the form starts with: a record's title, an option's label or an icon's drawing. A record
+     * that the user can't list goes without a name.
      *
      * @param  list<Field>  $fields
-     * @return Map<string>
+     * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
      */
     public function optionLabels(array $fields, ?Model $record): Map
     {
+        $values = $record === null
+            ? array_merge([], ...array_map(fn (Field $field): array => $field->defaults(), $fields))
+            : $this->values->fields($record, $fields);
+
+        return $this->labels($fields, $values);
+    }
+
+    /**
+     * @param  list<Field>  $fields
+     * @param  array<string, mixed>  $values
+     * @return Map<Map<list<IconElement>>|list<SelectOption>|string>
+     */
+    public function labels(array $fields, array $values): Map
+    {
         $labels = [];
         foreach ($fields as $field) {
-            if ($field instanceof Select && $record !== null) {
-                $labels[$field->name()] = $this->related->title($field, $record);
+            $value = $values[$field->name()] ?? null;
+            $label = $field instanceof IconPicker ? IconDrawings::of($value) : $this->chosenLabel($field, $value, $values);
+            if ($label !== null) {
+                $labels[$field->name()] = $label;
             }
         }
 
-        return new Map(array_filter($labels, fn (?string $label): bool => $label !== null));
+        return new Map($labels);
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return list<SelectOption>|string|null
+     */
+    private function chosenLabel(Field $field, mixed $value, array $values): array|string|null
+    {
+        $keys = RelatedRecords::keys($value) ?? [];
+        $offered = $field instanceof ChoosesRecords ? $field->relatedRecords(RelatedRecords::type($field, $values)) : null;
+        $options = match (true) {
+            $offered !== null => $this->related->chosen($offered, $keys),
+            $field instanceof Select => $field->labelled($keys),
+            default => [],
+        };
+
+        return match (true) {
+            $options === [] => null,
+            is_array($value) => $options,
+            default => $options[0]->label,
+        };
+    }
+
+    private static function operation(?Model $record): Operation
+    {
+        return $record === null ? Operation::Create : Operation::Edit;
     }
 }

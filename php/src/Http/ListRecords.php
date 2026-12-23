@@ -30,11 +30,11 @@ final class ListRecords
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  Builder<Model>  $query  Those of its records to look in.
      * @return Builder<Model>
      */
-    public static function matching(Resource $resource, ListTable $table, ListQuery $asked): Builder
+    public static function matching(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        $query = $resource->scopedQuery();
         $asked->tab?->apply($query);
         $search = $asked->search ?? '';
         foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search]) as $term) {
