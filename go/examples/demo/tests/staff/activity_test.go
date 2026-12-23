@@ -3,6 +3,7 @@ package staff
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -215,14 +216,11 @@ func TestATitlesActivityPageShowsTheLoginsOfItsOwnStaff(t *testing.T) {
 			}
 			var offered []string
 			for _, filter := range page.Prop[[]struct {
-				Name    string                `json:"name"`
-				Options []schema.SelectOption `json:"options"`
+				Name    string         `json:"name"`
+				Options map[string]any `json:"options"`
 			}]("resource.table.filters") {
-				if filter.Name != "user_id" {
-					continue
-				}
-				for _, option := range filter.Options {
-					offered = append(offered, option.Value)
+				if filter.Name == "user_id" {
+					offered = slices.Sorted(maps.Keys(filter.Options))
 				}
 			}
 			if !slices.Equal(offered, want.actors) {
