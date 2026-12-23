@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\UserMenuPage;
 use Halogen\I18n\Catalogs;
@@ -37,7 +38,8 @@ final class PanelResources
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
-            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources)]);
+            $modules = new AssetModules($panel);
+            $declarations->check($this->resources, $panel->tenant, [...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules);
         }
     }
 

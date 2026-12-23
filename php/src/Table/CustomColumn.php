@@ -12,14 +12,16 @@ use Halogen\Schema\Absent;
 use Halogen\Schema\CardRole;
 use Halogen\Schema\CustomColumn as Schema;
 use Halogen\Schema\Map;
+use Halogen\Support\DrawnByHost;
 use Illuminate\Database\Eloquent\Model;
 
 /** Shows each value in a component of the host's own, which its asset module registers under the component's name. */
-final class CustomColumn extends Column
+final class CustomColumn extends Column implements DrawnByHost
 {
     use DescribesCells, NamesColumns;
 
-    private string $component = '';
+    /** @internal */
+    public private(set) string $component = '';
 
     /** @var array<string, mixed> */
     private array $props = [];

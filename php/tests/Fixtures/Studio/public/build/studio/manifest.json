@@ -1,0 +1,5 @@
+{
+    "resources/js/halogen-extensions.ts": { "file": "extensions.js", "isEntry": true, "imports": ["_shared-B1.js"], "dynamicImports": ["map-picker.js"] },
+    "_shared-B1.js": { "file": "assets/shared-B1.js" },
+    "map-picker.js": { "file": "assets/map-picker-C2.js", "imports": ["_shared-B1.js"] }
+}

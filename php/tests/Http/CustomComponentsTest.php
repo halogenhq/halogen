@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Testing\HalogenPage;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\StudioTestCase;
+use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\AssertionFailedError;
 
 use function Pest\Laravel\actingAs;
@@ -47,4 +48,36 @@ it('writes what a component of the host sends only as the column holds it', func
 
     patch($url, [...$values, 'settings' => 'Huế', 'status' => 'burnt', 'fee' => ['40']])->assertSessionHasErrors(['settings', 'status', 'fee']);
     patch($url, [...$values, 'status' => ['draft'], 'fee' => 400])->assertSessionHasErrors(['status', 'fee']);
+});
+
+it("loads the host's modules on the panel's own copies of what they share", function () {
+    $hash = fn (string $file): string => hash_file('xxh64', $file) ?: '';
+    $of = fn (string $file): string => "http://localhost/build/studio/{$file}?id=".$hash(public_path("build/studio/{$file}"));
+    $shared = fn (string $file): string => "http://localhost/vendor/halogen-plain/runtime/{$file}.js?id=".$hash(dirname(__DIR__)."/Fixtures/renderer/runtime/{$file}.js");
+    actingAs(user('admin'));
+    $page = get('/studio/sketches')->assertOk();
+    $html = (string) $page->getContent();
+
+    preg_match('~<script type="importmap" nonce="[^"]+">(.+?)</script>~', $html, $map);
+    expect(json_decode($map[1] ?? '', true))->toBe(['imports' => [
+        '@halogenhq/core' => $shared('halogen-core'),
+        '@halogenhq/core/registry' => $shared('halogen-core-registry'),
+        '@inertiajs/core' => $shared('inertia-core'),
+        '@tiptap/core' => $shared('tiptap-core'),
+        'plain' => $shared('plain'),
+    ]])
+        ->and((int) strpos($html, 'importmap'))->toBeLessThan((int) strpos($html, 'modulepreload'))
+        ->and($html)->toContain('<link rel="stylesheet" href="'.$of('extensions.css').'">', '<link rel="modulepreload" href="'.$of('extensions.js').'"', '<link rel="modulepreload" href="http://localhost/build/studio/assets/shared-B1.js"')
+        ->and(str_contains($html, 'map-picker-C2.js'))->toBeFalse()
+        ->and($page->inertiaProps('panel.assetModules'))->toBe([['url' => $of('extensions.js')]]);
+});
+
+it('asks a page that is open for the host\'s new build', function () {
+    actingAs(user('admin'));
+    $public = storage_path('framework/testing/public');
+    File::copyDirectory(public_path(), $public);
+    app()->usePublicPath($public);
+    $page = get('/studio/sketches')->assertOk();
+    File::append("{$public}/build/studio/manifest.json", "\n");
+    get('/studio/sketches', ['X-Inertia' => 'true', 'X-Inertia-Version' => HalogenPage::from($page)->version])->assertConflict();
 });

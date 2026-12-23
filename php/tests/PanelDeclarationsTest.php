@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Halogen\AssetModule;
 use Halogen\Declarations;
+use Halogen\Http\AssetModules;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
@@ -12,12 +14,14 @@ use Halogen\PanelResources;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Admin\UserResource;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
+use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\NotesPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\ReleasePage;
 use Halogen\Tests\Fixtures\Studio\PurgeCache;
 use Halogen\Tests\Fixtures\Studio\SettingsPage;
 use Halogen\Tests\Fixtures\Studio\SiteCluster;
+use Halogen\Tests\Fixtures\Studio\SketchResource;
 use Halogen\Tests\Fixtures\Studio\StoryResource;
 use Halogen\Tests\StudioTestCase;
 
@@ -28,8 +32,9 @@ function panelProblems(Panel $panel): array
 {
     $definition = $panel->definition();
     $resources = PanelResources::build($definition, app());
+    $modules = new AssetModules($definition);
     try {
-        app(Declarations::class)->check($resources, null, NavigationProblems::of($definition, $resources));
+        app(Declarations::class)->check($resources, null, [...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules);
     } catch (InvalidDeclarations $invalid) {
         return array_map(fn (string $problem): string => str_replace(['Halogen\Tests\Fixtures\Studio\\', 'Halogen\Tests\Fixtures\Admin\\'], '', $problem), $invalid->problems);
     }
@@ -85,5 +90,27 @@ it('lists what the sidebar and the user menu cannot show', function () {
         "userMenuItems(): the user menu's item [Nothing] leads nowhere: call url() or urlUsing().",
         'userMenuItems(): an item of the user menu runs an action and leads to a URL: keep one of them.',
         'userMenuItems(): the item [Script] leads to [javascript:alert(1)]: only a relative URL, or one whose scheme is http, https, mailto or tel, can.',
+    ]);
+});
+
+it('lists what keeps the components of the host from loading', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')
+        ->resources([SketchResource::class])->pages([CalendarPage::class])
+        ->assetModules([
+            AssetModule::make('build/studio/extensions.js'),
+            AssetModule::make('/build/studio/missing.js')->stylesheets(['/build/missing.css']),
+            AssetModule::make('/build/faulty/plain.js')->components(['Postcard', 'MapPicker', 'StatusWheel', 'Lamp']),
+            AssetModule::make('/build/faulty/lost.js')->components(['Lamp', 'MapThumb', 'Face', 'Bar', 'Calendar']),
+        ]);
+
+    expect(panelProblems($panel))->toBe([
+        'assetModules(): [build/studio/extensions.js] is no path of the public directory, such as `/build/halogen-extensions/extensions.js`.',
+        "assetModules(): [/build/studio/missing.js] isn't in the public directory. Build it first.",
+        "assetModules(): [/build/missing.css] isn't in the public directory. Build it first.",
+        "assetModules(): [/build/faulty/plain.js] isn't an entry of the manifest.json beside it. Build it again.",
+        "assetModules(): [/build/faulty/lost.js] loads [assets/gone-A1.js], which isn't there. Build it again.",
+        'assetModules(): [/build/faulty/lost.js] lists [Lamp], which [/build/faulty/plain.js] lists too. Keep one.',
+        "SketchResource::form() shows the component [Dial], which no module of assetModules() lists: register it in one, and name it in the module's components().",
+        "CalendarPage::component() shows the component [Calendar], which no module of assetModules() lists: register it in one, and name it in the module's pages().",
     ]);
 });

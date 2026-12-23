@@ -13,8 +13,6 @@ use RuntimeException;
 /**
  * A renderer's built bundle as the panel serves it.
  *
- * @phpstan-type Chunk array{file: string, isEntry?: bool, imports?: list<string>}
- *
  * @internal
  */
 final class Bundle
@@ -24,9 +22,16 @@ final class Bundle
     // The files whose names don't change with their contents. The manifest names every other.
     private const array FILES = [self::ENTRY, 'app.css', 'fonts.css', 'manifest.json', 'version.json'];
 
-    /** @var array<string, Chunk> */
-    private array $manifest {
-        get => $this->manifest ??= $this->readManifest();
+    // What every renderer's bundle has for the modules of a host to share, beside the renderer's own.
+    private const array SHARED = [
+        '@halogenhq/core' => 'runtime/halogen-core.js',
+        '@halogenhq/core/registry' => 'runtime/halogen-core-registry.js',
+        '@inertiajs/core' => 'runtime/inertia-core.js',
+        '@tiptap/core' => 'runtime/tiptap-core.js',
+    ];
+
+    private Manifest $manifest {
+        get => $this->manifest ??= Manifest::read("{$this->renderer->directory}/manifest.json");
     }
 
     private readonly RendererBundle $renderer;
@@ -75,6 +80,22 @@ final class Bundle
         return array_map($this->url(...), array_values(array_diff($files, $this->preloaded($component))));
     }
 
+    /**
+     * The bare specifiers that a module of the host's leaves external, so that it runs on the panel's own copies.
+     *
+     * @return array<string, string>
+     */
+    public function sharedModules(): array
+    {
+        return array_map($this->versionedUrl(...), self::specifiers($this->renderer));
+    }
+
+    /** @return array<string, string> The file that each resolves to. */
+    public static function specifiers(RendererBundle $renderer): array
+    {
+        return [...self::SHARED, ...$renderer->sharedModules];
+    }
+
     // With no `?id=`, as the entry's own import resolves it, so that the browser fetches each chunk once.
     private function url(string $file): string
     {
@@ -90,9 +111,9 @@ final class Bundle
     /** @return list<string> */
     private function preloaded(string $component): array
     {
-        $entry = array_find($this->manifest, fn (array $chunk): bool => ($chunk['isEntry'] ?? false) && $chunk['file'] === self::ENTRY)
+        $entry = $this->manifest->entry(self::ENTRY)
             ?? throw new RuntimeException("The [{$this->renderer->id}] renderer's manifest has no entry of [".self::ENTRY.'].');
-        $files = $this->withImports($entry, []);
+        $files = $this->manifest->withImports($entry);
 
         // The error page's layout depends on whether the panel admits the user.
         return $component === PageComponent::Error->value ? $files : $this->withPage($component, $files);
@@ -104,36 +125,11 @@ final class Bundle
      */
     private function withPage(string $component, array $files): array
     {
-        $page = $this->manifest["{$this->renderer->pages}/".Str::after($component, 'Halogen/').".{$this->renderer->extension}"] ?? null;
+        $page = $this->manifest->chunk("{$this->renderer->pages}/".Str::after($component, 'Halogen/').".{$this->renderer->extension}");
         if ($page === null || in_array($page['file'], $files, true)) {
             return $files;
         }
 
-        return $this->withImports($page, [...$files, $page['file']]);
-    }
-
-    /**
-     * @param  Chunk  $chunk
-     * @param  list<string>  $files
-     * @return list<string>
-     */
-    private function withImports(array $chunk, array $files): array
-    {
-        foreach ($chunk['imports'] ?? [] as $key) {
-            $imported = $this->manifest[$key] ?? null;
-            // An entry loads at its versioned URL.
-            if ($imported !== null && ! ($imported['isEntry'] ?? false) && ! in_array($imported['file'], $files, true)) {
-                $files = $this->withImports($imported, [...$files, $imported['file']]);
-            }
-        }
-
-        return $files;
-    }
-
-    /** @return array<string, Chunk> */
-    private function readManifest(): array
-    {
-        /** @var array<string, Chunk> */
-        return json_decode((string) file_get_contents("{$this->renderer->directory}/manifest.json"), true, flags: JSON_THROW_ON_ERROR);
+        return $this->manifest->withImports($page, [...$files, $page['file']]);
     }
 }

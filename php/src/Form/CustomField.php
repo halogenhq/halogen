@@ -9,14 +9,16 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\CustomField as Schema;
 use Halogen\Schema\Map;
+use Halogen\Support\DrawnByHost;
 use Illuminate\Database\Eloquent\Model;
 
 /** Takes a value in a component of the host's own, which its asset module registers under the component's name. */
-final class CustomField extends Field
+final class CustomField extends Field implements DrawnByHost
 {
     use ChecksKind;
 
-    private string $component = '';
+    /** @internal */
+    public private(set) string $component = '';
 
     /** @var array<string, mixed> */
     private array $props = [];

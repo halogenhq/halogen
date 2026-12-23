@@ -6,6 +6,7 @@ namespace Halogen\Http\Middleware;
 
 use Closure;
 use Halogen\Http\Appearance;
+use Halogen\Http\AssetModules;
 use Halogen\Http\Bundle;
 use Halogen\Http\Failure;
 use Halogen\Http\SharedPanel;
@@ -19,7 +20,7 @@ final class HandlePanelRequests extends Middleware
 {
     protected $rootView = 'halogen::app';
 
-    public function __construct(private readonly Bundle $bundle, private readonly SharedPanel $shared, private readonly Failure $failure) {}
+    public function __construct(private readonly Bundle $bundle, private readonly AssetModules $modules, private readonly SharedPanel $shared, private readonly Failure $failure) {}
 
     /** @param Closure(Request): Response $next */
     public function handle(Request $request, Closure $next)
@@ -38,7 +39,7 @@ final class HandlePanelRequests extends Middleware
 
     public function version(Request $request): string
     {
-        return $this->bundle->version();
+        return $this->bundle->version().$this->modules->version();
     }
 
     /** @return array<string, mixed> */

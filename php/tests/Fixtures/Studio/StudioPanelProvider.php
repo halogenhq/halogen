@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Studio;
 
+use Halogen\AssetModule;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
@@ -39,6 +40,7 @@ final class StudioPanelProvider extends PanelProvider
             ->userMenuItems([MenuItem::make('Style guide')->url('/style-guide')->icon(Icon::BookOpen)->openUrlInNewTab(), MenuItem::make('Nowhere')->urlUsing(fn (User $user): ?string => null)])
             ->userMenuItems([MenuItem::action(PurgeCache::class)->color(Color::Danger)])
             ->sidebar(Sidebar::make()->fullyCollapsible()->width('18rem'))
+            ->assetModules([AssetModule::make('/build/studio/extensions.js')->components(['Postcard', 'MapPicker', 'StatusWheel', 'Lamp', 'Dial', 'MapThumb', 'Face', 'Bar'])->pages(['Calendar'])->stylesheets(['/build/studio/extensions.css'])])
             ->subNavigationPosition(SubNavigationPosition::Top);
     }
 }

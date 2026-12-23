@@ -36,6 +36,7 @@ use Halogen\Form\MorphKey;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\Select;
 use Halogen\Form\Shown;
+use Halogen\Http\AssetModules;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\ResourceActions;
@@ -43,6 +44,7 @@ use Halogen\Http\UserMenuPage;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
+use Halogen\Support\DrawnByHost;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\Filter;
@@ -79,6 +81,9 @@ final class Declarations
     /** @var class-string<Model&Tenant>|null */
     private ?string $tenants = null;
 
+    /** @var list<array{string, string, bool}> Where each component of the host's shows, its name, and whether it's a page. */
+    private array $drawn = [];
+
     public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions) {}
 
     /**
@@ -90,10 +95,10 @@ final class Declarations
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = []): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems);
+        $this->run([...$resources], $tenants, $problems, $modules);
     }
 
     /**
@@ -105,10 +110,10 @@ final class Declarations
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = []): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems);
+        $this->run([...$resources], $tenants, $problems, $modules);
     }
 
     /**
@@ -116,11 +121,11 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems
      */
-    private function run(array $resources, ?string $tenants, array $problems): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules): void
     {
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
         $resources = array_diff_key($resources, $pages);
-        [$this->problems, $this->resources, $this->tenants] = [$problems, $resources, $tenants];
+        [$this->problems, $this->resources, $this->tenants, $this->drawn] = [$problems, $resources, $tenants, []];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -135,8 +140,31 @@ final class Declarations
             $this->actions($resource);
         }
         array_map($this->page(...), $pages);
+        if ($modules !== null) {
+            $this->unlistedComponents($modules);
+        }
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
+        }
+    }
+
+    /** What a page would show as a placeholder, since no module registers its component. */
+    private function unlistedComponents(AssetModules $modules): void
+    {
+        foreach (array_unique($this->drawn, SORT_REGULAR) as [$at, $component, $isPage]) {
+            if (! $modules->lists($component, $isPage)) {
+                $this->problems[] = "{$at} shows the component [{$component}], which no module of assetModules() lists: register it in one, and name it in the module's ".($isPage ? 'pages()' : 'components()').'.';
+            }
+        }
+    }
+
+    /** @param list<object> $parts */
+    private function drawn(string $at, array $parts): void
+    {
+        foreach ($parts as $part) {
+            if ($part instanceof DrawnByHost) {
+                $this->drawn[] = [$at, $part->component, false];
+            }
         }
     }
 
@@ -171,6 +199,8 @@ final class Declarations
         $at = $page::class;
         if (trim($page->component()) === '' || str_starts_with($page->component(), 'Halogen/')) {
             $this->problems[] = "{$at}::component() names [{$page->component()}]. Give the name that the host registers its component under, outside `Halogen/`.";
+        } else {
+            $this->drawn[] = ["{$at}::component()", $page->component(), true];
         }
         foreach ($page->handlers() as $name => $handler) {
             if (preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', (string) $name) !== 1 || $name === 'actions') {
@@ -348,6 +378,7 @@ final class Declarations
         foreach (array_unique($written) as $name) {
             $this->problems[] = "{$at}: two fields write [{$name}] on one page. Keep one, or hide one there.";
         }
+        $this->drawn($at, [...$form->fields, ...$form->layouts(), ...$form->entries()]);
         $abilities = [];
         foreach ($form->layouts() as $layout) {
             array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $layout->misuses()));
@@ -427,6 +458,7 @@ final class Declarations
             }
             $this->shownFor("{$at}: {$name}", $resource, $layout->shown->abilities, $isModal);
         }
+        $this->drawn($at, [...$infolist->entries, ...$infolist->layouts()]);
         $sources = [];
         foreach ($infolist->entries as $entry) {
             $this->entry("{$at}: ".class_basename($entry), $resource, $entry, $isModal);
@@ -478,6 +510,7 @@ final class Declarations
         } elseif ($related === null && ! is_a($item, Input::class, true)) {
             $this->problems[] = "{$at} repeats the items of a list, and its schema() shows {$item}, which isn't an Input.";
         }
+        $this->drawn($at, $entry->entries());
         foreach ($entry->entries() as $child) {
             $column = $child->column;
             if (! $column instanceof ModelColumn) {
@@ -823,6 +856,7 @@ final class Declarations
     /** @param Resource<*> $resource */
     private function tableColumn(Resource $resource, string $at, Column $column): void
     {
+        $this->drawn($at, [$column]);
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $column->problems()));
         if ($column->column instanceof Computed) {
             foreach ($column->sortColumns() as $sorted) {

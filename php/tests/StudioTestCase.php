@@ -14,6 +14,7 @@ abstract class StudioTestCase extends PanelTestCase
     protected function defineEnvironment($app): void
     {
         parent::defineEnvironment($app);
+        $app->usePublicPath(__DIR__.'/Fixtures/Studio/public');
         config(['app.debug' => true, 'inertia.testing.ensure_pages_exist' => false]);
         Gate::define('open-settings', fn (User $user): bool => in_array($user->role, ['admin', 'editor'], true));
         Gate::define('change-settings', fn (User $user): Response => $user->role === 'admin' ? Response::allow() : Response::deny('Only admins change the settings.'));

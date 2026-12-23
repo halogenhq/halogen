@@ -11,12 +11,14 @@ use Halogen\Form\ShownForm;
 use Halogen\Schema\CustomEntry as Schema;
 use Halogen\Schema\EntryBase;
 use Halogen\Schema\Map;
+use Halogen\Support\DrawnByHost;
 use Halogen\Table\Computed;
 
 /** Shows a value in a component of the host's own, which its asset module registers under the component's name. */
-final class CustomEntry extends Entry
+final class CustomEntry extends Entry implements DrawnByHost
 {
-    private string $component = '';
+    /** @internal */
+    public private(set) string $component = '';
 
     /** @var array<string, mixed> */
     private array $props = [];

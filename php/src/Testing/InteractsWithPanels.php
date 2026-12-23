@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Testing;
 
 use Halogen\Declarations;
+use Halogen\Http\AssetModules;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\NavigationProblems;
@@ -21,7 +22,8 @@ trait InteractsWithPanels
         try {
             $definition = app(Panels::class)->get($panel);
             $resources = PanelResources::build($definition, app());
-            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [...app(Catalogs::class)->problems($definition), ...NavigationProblems::of($definition, $resources)]);
+            $modules = new AssetModules($definition);
+            app(Declarations::class)->checkWithSchema($resources, $definition->tenant, [...app(Catalogs::class)->problems($definition), ...NavigationProblems::of($definition, $resources), ...$modules->problems()], $modules);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

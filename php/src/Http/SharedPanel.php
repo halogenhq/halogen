@@ -47,6 +47,7 @@ final readonly class SharedPanel
         private PanelAccess $access,
         private ResourceAccess $resourceAccess,
         private PanelNavigation $navigation,
+        private AssetModules $modules,
         private CurrentTenant $tenant,
         private Membership $membership,
     ) {}
@@ -80,6 +81,7 @@ final readonly class SharedPanel
             path: $this->path(),
             sidebar: $this->panel->sidebar->toSchema($request->cookie('sidebar_state') === 'false'),
             timezone: Timezone::current(),
+            assetModules: $this->modules->schemas() ?: Absent::Property,
             loginUrl: $user === null ? $this->panel->url('login') : Absent::Property,
             hasNavigationBadges: $isMember && $this->navigation->hasBadges($user) ?: Absent::Property,
             tenant: $this->panel->tenant === null ? Absent::Property : $this->tenant(),

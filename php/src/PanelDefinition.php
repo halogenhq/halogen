@@ -24,6 +24,7 @@ final readonly class PanelDefinition
      * @param  class-string<Model&Tenant>|null  $tenant
      * @param  list<class-string<Resource<*>>>  $resources
      * @param  list<class-string<PanelPage>>  $pages
+     * @param  list<AssetModule>  $assetModules
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
@@ -42,6 +43,7 @@ final readonly class PanelDefinition
         public array $pages,
         public Navigation $navigation,
         public Sidebar $sidebar,
+        public array $assetModules,
         public array $shell,
         public ?string $locale,
         public ?Closure $localeUsing,

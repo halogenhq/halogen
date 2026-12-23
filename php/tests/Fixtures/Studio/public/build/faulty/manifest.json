@@ -1,0 +1,4 @@
+{
+    "lost.ts": { "file": "lost.js", "isEntry": true, "dynamicImports": ["gone.js"] },
+    "gone.js": { "file": "assets/gone-A1.js" }
+}

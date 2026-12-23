@@ -63,6 +63,9 @@ final class Panel
 
     private ?Sidebar $sidebar = null;
 
+    /** @var list<AssetModule> */
+    private array $assetModules = [];
+
     /** @var array<string, bool|SubNavigationPosition|Width> */
     private array $shell = [];
 
@@ -271,6 +274,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Loads the host's own components and pages, each built once for the panel's renderer or written as a custom element.
+     *
+     * @param  list<AssetModule>  $modules
+     */
+    public function assetModules(array $modules): self
+    {
+        $this->assetModules = [...$this->assetModules, ...$modules];
+
+        return $this;
+    }
+
     /** The panel's language, such as `vi`. The application's, unless set. */
     public function locale(string $locale): self
     {
@@ -357,6 +372,7 @@ final class Panel
             pages: $this->pages,
             navigation: new Navigation($this->navigationGroups, $this->navigationItems, $this->userMenu, $this->navigationUsing, $this->userMenuPosition),
             sidebar: $this->sidebar ?? Sidebar::make(),
+            assetModules: $this->assetModules,
             shell: $this->shell,
             locale: $this->locale,
             localeUsing: $this->localeUsing,

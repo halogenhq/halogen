@@ -6,16 +6,17 @@ namespace Halogen\Form;
 
 use Halogen\Schema\CustomLayout as Schema;
 use Halogen\Schema\Map;
+use Halogen\Support\DrawnByHost;
 
 /** Draws a component of the host's own around fields, each of which the component places in a slot. */
-final class CustomLayout extends Layout
+final class CustomLayout extends Layout implements DrawnByHost
 {
     use HoldsComponents, TakesPlace;
 
     /** @var array<string, mixed> */
     private array $props = [];
 
-    private function __construct(private readonly string $component) {}
+    private function __construct(public readonly string $component) {}
 
     /** @param string $component The name that the host's asset module registers it under. */
     public static function make(string $component): self
