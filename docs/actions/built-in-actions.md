@@ -194,7 +194,7 @@ Sometimes a row shouldn't be written or deleted in the usual way. You may give o
 
 - :rust[`CreateAction::create_with`]:go[`CreateFunc`]:php[`CreateAction::createUsing`] creates a related record.
 - :rust[`EditAction::save_with`]:go[`SaveFunc`]:php[`EditAction::saveUsing`] saves an edit made in a modal.
-- :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]:php[`DeleteAction::deleteUsing`] deletes the record.
+- :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]:php[`DeleteAction::deleteUsing`] deletes the record. Give it to every Delete button of the record's row and pages.
 
 Your policy, hooks and events still run around it. See [Changing one action](../resources/lifecycle-hooks.md#changing-one-action) for an example. If the edit has a page of its own, use :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] on [the resource](../resources/lifecycle-hooks.md#updating-a-record) instead.
 
@@ -209,4 +209,4 @@ This table lists the methods that only built-in actions have. They also have the
 | Changed values | `mutate_record_data_with` | `MutateRecordDataFunc` | `mutateRecordDataUsing` | Change the values of a copy before it's validated. |
 | Creation | `CreateAction::create_with` | `CreateFunc` | `CreateAction::createUsing` | Replace how a related record is created. |
 | Modal edit | `EditAction::save_with` | `SaveFunc` | `EditAction::saveUsing` | Replace how an edit in a modal is saved. |
-| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | `DeleteAction::deleteUsing` | Replace how this action deletes. |
+| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | `DeleteAction::deleteUsing` | Replace how a record's Delete buttons delete. |
