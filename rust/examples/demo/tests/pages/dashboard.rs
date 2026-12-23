@@ -305,7 +305,7 @@ async fn a_widget_that_fails_is_rescued_while_the_others_load(app: Application) 
 }
 
 #[laravel::test]
-async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> laravel::Result<()> {
+async fn the_new_subscribers_chart_is_cached_for_each_user_and_time_zone(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let moderator = staff(Role::Moderator).await?;
@@ -328,6 +328,12 @@ async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> 
             &chart(&moderator).await.assert_halogen_partial_reload(),
             "new-subscribers"
         ),
+        3.0
+    );
+    let mut abroad = User::find_or_fail(admin.id).await?;
+    abroad.update().timezone(Some("Europe/Berlin".to_owned())).await?;
+    assert_eq!(
+        total(&chart(&abroad).await.assert_halogen_partial_reload(), "new-subscribers"),
         3.0
     );
     Ok(())

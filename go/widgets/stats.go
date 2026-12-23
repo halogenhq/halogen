@@ -166,11 +166,13 @@ type Number interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~float32 | ~float64
 }
 
+const maxSafeInteger = 1<<53 - 1
+
 func wire(value any) jsontext.Value {
 	switch number := reflect.ValueOf(value); {
-	case number.CanInt() && (number.Int() > 1<<53 || number.Int() < -(1<<53)):
+	case number.CanInt() && (number.Int() > maxSafeInteger || number.Int() < -maxSafeInteger):
 		return jsontext.Value(strconv.Quote(strconv.FormatInt(number.Int(), 10)))
-	case number.CanUint() && number.Uint() > 1<<53:
+	case number.CanUint() && number.Uint() > maxSafeInteger:
 		return jsontext.Value(strconv.Quote(strconv.FormatUint(number.Uint(), 10)))
 	case number.CanFloat() && (math.IsNaN(number.Float()) || math.IsInf(number.Float(), 0)):
 		return jsontext.Value("null")

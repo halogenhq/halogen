@@ -228,7 +228,7 @@ If a query is slow and its result may be a little old, use the :rust[`cache`]:go
 
 For the first ten minutes, the user sees the saved figures. For the rest of the hour, they still see them at once, and Halogen calculates new ones in the background. After an hour, the widget waits for its query again.
 
-Each user has their own copy, because the scope may differ between them. Halogen also keeps a copy for each panel, tenant and language, and for each record, filter, search or range that the user chooses.
+Each user has their own copy, because the scope may differ between them. Halogen also keeps a copy for each panel, page, tenant, language and time zone, and for each filter, search or range that the user chooses.
 
 ## Drawing a widget yourself
 

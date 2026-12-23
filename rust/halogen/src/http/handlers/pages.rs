@@ -34,7 +34,6 @@ pub(crate) async fn show<P: Page, I: PanelId>(
 ) -> laravel::Result<inertia::Page> {
     let page = panel.find_page::<P>()?;
     page::authorize::<P>(&user).await?.authorize()?;
-    let query_string = request.uri().query().unwrap_or_default().to_owned();
     let (form, access) = page.form().schema_for(&user).await?;
     let submit_denial = if P::HAS_SUBMIT {
         denial(page::authorize_submit::<P>(&user).await?)
@@ -91,7 +90,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         page.header_widgets(),
         Arc::clone(&filters),
         (Location::Dashboard, None),
-        &query_string,
+        &request,
     )
     .await?;
     let (footer, footer_data) = props(
@@ -100,7 +99,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         page.footer_widgets(),
         filters,
         (Location::Dashboard, None),
-        &query_string,
+        &request,
     )
     .await?;
     let mut props = header_data
@@ -153,6 +152,7 @@ pub(crate) async fn show<P: Page, I: PanelId>(
     };
     if shows_table {
         let (panel, user, path) = (Arc::clone(panel.shared()), user.clone(), page.slug().to_owned());
+        let query_string = request.uri().query().unwrap_or_default().to_owned();
         props.insert(
             TABLE,
             inertia::lazy(async move || match P::table() {
