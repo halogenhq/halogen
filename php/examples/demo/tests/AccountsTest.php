@@ -88,6 +88,8 @@ it('changes an email address once its owner opens the link', function () {
     });
     get((string) $link)->assertRedirect('/admin');
     expect($an->refresh()->email)->toBe('an@example.org')->and($an->hasVerifiedEmail())->toBeTrue();
+    TestCase::assertActivityLogged('email_change_requested', by: $an);
+    TestCase::assertActivityLogged('email_changed', by: $an);
 });
 
 it('logs staff in with the GitHub account that verified their address, and never opens an account', function () {

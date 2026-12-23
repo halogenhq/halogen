@@ -86,6 +86,9 @@ func (p *panel) storeApprovals(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	x := &run{panel: p, provider: provider, conversation: conversation.ID, answerID: stored.ID, position: stored.Position, history: history, steps: steps}
+	if waiting > 0 {
+		x.question = messages[waiting-1].ID
+	}
 	x.spent = assistant.Usage{InputTokens: stored.InputTokens, OutputTokens: stored.OutputTokens}
 	x.begin()
 	// The answer goes on from its last step, as one message whose start says that it runs.
@@ -132,7 +135,11 @@ func (x *run) answer(answers []schema.ApprovalAnswer) {
 			}
 			continue
 		}
-		reply, err := x.toolbox().call(x.r, tool, proposal.Arguments, func(*web.Request) (bool, error) { return true, nil })
+		running := x.r
+		if x.question != "" {
+			running = withUndoOrigin(x.r, undoOrigin{Conversation: x.conversation, Question: x.question, Call: proposal.ToolCallID})
+		}
+		reply, err := x.toolbox().call(running, tool, proposal.Arguments, func(*web.Request) (bool, error) { return true, nil })
 		if result, ok := x.replied(call, reply, err).(assistant.ToolResult); ok {
 			results[proposal.ToolCallID] = result
 		}

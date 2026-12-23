@@ -7,7 +7,7 @@ namespace Halogen\Http\Controllers;
 use Halogen\Accounts\AccountDeletion;
 use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Accounts\PasswordResets;
-use Halogen\Events\PasswordUpdated;
+use Halogen\Events\PasswordChanged;
 use Halogen\Http\Catalog;
 use Halogen\Http\CurrentPassword;
 use Halogen\Http\PanelGuard;
@@ -51,7 +51,7 @@ final readonly class ProfileController
         // Gives this device's own remember cookie the new password's hash.
         $this->guard->guard()->logoutOtherDevices($passwords['password']);
         $request->session()->regenerate();
-        Dispatch::event(new PasswordUpdated($this->panel->id, Auth::id(), $request->ip()));
+        Dispatch::event(new PasswordChanged($this->panel->id, Auth::id(), $request->ip()));
         Notification::make($catalog->message('auth.profile.password.updated'))->status(Status::Success)->send();
 
         return redirect()->back(fallback: $this->panel->url());

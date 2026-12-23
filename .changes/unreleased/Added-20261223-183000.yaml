@@ -1,0 +1,3 @@
+kind: Added
+body: 'The activity log tells of changes to a user''s own way in, in Rust and Go: a password changed on the profile, a second factor turned on or off, recovery codes replaced, a passkey added or removed, an email change asked for, made and undone, an impersonation started and stopped, and access tokens and AI clients let in and revoked. Each entry has the actor and the IP address, and no secret, code or token.'
+time: 2026-12-23T18:30:00.000000+07:00

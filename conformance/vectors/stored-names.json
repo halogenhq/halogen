@@ -1,5 +1,5 @@
 {
-    "description": "How a backend writes names and keys of the host's values in the framework's string columns, which hold 255 characters. `names` are unique keys, attributes and batch names: one of at most 255 characters is stored as it is, and a longer one as its first 190, a dot and the SHA-256 of the whole in hex. `keys` are the cache's keys and locks: a name, a colon and the SHA-256 of their parts, joined by NUL, in hex.",
+    "description": "How a backend writes names and keys of the host's values in the framework's string columns, which hold 255 characters. `names` are unique keys, attributes and batch names: one of at most 255 characters is stored as it is, and a longer one as its first 190, a dot and the SHA-256 of the whole in hex. `keys` are the cache's keys and locks: a name, a colon and the SHA-256 of their parts, joined by NUL, in hex. `events` are the events that the activity log keeps of what concerns no record, and `details` the names of what their entries hold: the catalog words each under `activity.event` and `activity.detail`. No entry holds a password, a code, a token or another secret.",
     "names": [
         { "name": "halogen.import.31/admin/1/subscribers", "stored": "halogen.import.31/admin/1/subscribers" },
         { "name": "halogen.import.0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10/app::admin::Admin@app::models::Editor/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a11/collections/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a12/relations/books", "stored": "halogen.import.0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10/app::admin::Admin@app::models::Editor/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a11/collections/0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a12/relations/books" },
@@ -13,5 +13,16 @@
         { "name": "halogen.imports.record", "parts": ["admin", "1", "subscribers", "email", "\"ann@example.com\""], "key": "halogen.imports.record:30fc378eed73267706c7a4d18fe20d126b061f1e90533d16d1261781d1b13a13" },
         { "name": "halogen.queued-runs", "parts": ["0198c3a0-7d6e-7c41-9a55-2f1f6f2f7a10"], "key": "halogen.queued-runs:a7ebf06efd1f8fb761fa33d109ec3723bfc8e31c5719c46a2a19d0c243293c05" },
         { "name": "halogen.email_change.blocked", "parts": ["/admin", "31", "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"], "key": "halogen.email_change.blocked:2e641bf791a9822614340461f5fc4371703a4e76275cbb82e143ac4d31b6c946" }
+    ],
+    "events": [
+        "logged_in", "logged_out", "password_reset", "password_changed", "second_factor_enabled", "second_factor_disabled",
+        "recovery_codes_regenerated", "passkey_added", "passkey_removed", "email_change_requested", "email_changed",
+        "email_change_reverted", "impersonation_started", "impersonation_stopped", "access_token_created", "access_token_revoked",
+        "ai_client_authorized", "ai_client_revoked", "ai_scope_elevated", "account_deleted", "authorization_denied",
+        "export_downloaded", "import_started", "import_finished", "import_failed", "import_cancelled"
+    ],
+    "details": [
+        "ip", "account", "factor", "token", "scopes", "client", "client_id", "issuer", "method", "path", "file", "rows",
+        "written", "refused"
     ]
 }

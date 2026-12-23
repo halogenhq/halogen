@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'An AI client that runs an action on no record gets the error `empty` in place of `not_found`, and one that sends an action the wrong target hears what the action runs on.'
+time: 2026-12-23T18:00:00.000000+07:00

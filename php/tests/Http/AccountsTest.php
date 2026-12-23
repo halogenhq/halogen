@@ -5,9 +5,9 @@ declare(strict_types=1);
 use Halogen\Accounts\ResetPasswordLink;
 use Halogen\Accounts\VerifyEmailLink;
 use Halogen\Events\AccountDeleted;
+use Halogen\Events\PasswordChanged;
 use Halogen\Events\PasswordConfirmationFailed;
 use Halogen\Events\PasswordConfirmed;
-use Halogen\Events\PasswordUpdated;
 use Halogen\Tests\Fixtures\Lounge\Greet;
 use Halogen\Tests\Fixtures\Lounge\LoungePanelProvider;
 use Halogen\Tests\Fixtures\Lounge\Patron;
@@ -323,7 +323,7 @@ describe('the profile', function () {
 
 describe('a new password', function () {
     it('takes the current one, and ends the other sessions', function () {
-        Event::fake([PasswordUpdated::class]);
+        Event::fake([PasswordChanged::class]);
         $ada = Patron::join();
         $ada->setRememberToken('old');
         $ada->save();
@@ -335,11 +335,11 @@ describe('a new password', function () {
 
         putJson('/lounge/password', [...$input, 'current_password' => 'wrong'])->assertJsonValidationErrors(['current_password' => 'The password is incorrect.']);
         putJson('/lounge/password', ['current_password' => 'secret-password', 'password' => 'short', 'password_confirmation' => 'short'])->assertJsonValidationErrors('password');
-        Event::assertNotDispatched(PasswordUpdated::class);
+        Event::assertNotDispatched(PasswordChanged::class);
         putJson('/lounge/password', [...$input, 'current_password' => 'secret-password'])->assertRedirect();
 
         expect(Hash::check('a-new-password', $ada->refresh()->password))->toBeTrue()->and($ada->getRememberToken())->not->toBe('old')->and(Session::getId())->not->toBe($session);
-        Event::assertDispatched(PasswordUpdated::class);
+        Event::assertDispatched(PasswordChanged::class);
         get('/lounge/profile')->assertOk();
         // Another device still has the hash that its login left there.
         Session::put('password_hash_web', $old);

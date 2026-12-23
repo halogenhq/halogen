@@ -11,7 +11,7 @@ related:
 
 ## Introduction
 
-The activity log records what your team does in the panel. Each entry says who changed a record, when, and which values they changed. The history of an order appears as a timeline on its View page, so your team can answer "who changed this total?" without asking around.
+The activity log records what your team does in the panel. Each entry says who changed a record, when, and which values they changed. The history of an order appears as a timeline on its View page, so your team can answer "who changed this total?" without asking around. The log also keeps how people get in, so an admin can answer "who turned off my second factor?".
 
 The log covers these events:
 
@@ -20,12 +20,49 @@ The log covers these events:
 - running an action, on a record or on a whole page
 - starting and finishing an import, and downloading an export
 - failing to delete the files of a record that's gone
-- signing in, signing out, resetting a password and deleting an account
 - being refused access, if the user is signed in
+- signing in and out, and every [change to how a user signs in](#changes-to-an-account)
 
 An entry says what happened, as "Deleted" or "Restored". For an action of your own, it says "Ran Cancel order", or the words that you give with [:rust[`past_label`]:go[`PastLabel`]:php[`pastLabel`]](../actions/index.md#naming-what-it-did).
 
 If a write is inside a database transaction, its entry is too. When the write is undone, no entry remains.
+
+### Changes to an account [#changes-to-an-account]
+
+If someone takes over an account, they often change its password or add a passkey of their own. The log tells you what changed, when and from which IP address:
+
+| Entry | Written when | Also holds |
+|---|---|---|
+| Changed their password | A user sets a new password on their [profile](../users/profile.md). | |
+| Reset their password | A user sets one through a [reset link](../users/password-reset.md). | |
+| Turned on a second factor, Turned off a second factor | A user changes their [second factors](../users/multi-factor-authentication.md). | Which factor |
+| Replaced their recovery codes | A user asks for a fresh set. | |
+| Added a passkey, Removed a passkey | A user changes their passkeys. | |
+| Asked to change their email address | The new address gets its link. | |
+| Changed their email address | The user opens that link. | |
+| Undid an email address change | Someone opens the link that the old address got. | |
+| Started acting as another user, Stopped acting as another user | An admin [acts as a colleague](../users/impersonation.md). The entry is the admin's. | The colleague's ID |
+| An account was deleted | A user deletes their own account. | The account's ID |
+
+:::rust
+The log also covers what a user lets a script or an AI client do:
+
+| Entry | Written when | Also holds |
+|---|---|---|
+| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. | The token's name, and its scopes or whose it was |
+| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. | The client's name and ID, and its scopes or whose it was |
+:::
+
+:::go
+The log also covers what a user lets a script or an AI client do:
+
+| Entry | Written when | Also holds |
+|---|---|---|
+| Created an access token, Revoked an access token | A user changes their [access tokens](../ai-and-api/access-tokens.md), or an admin revokes one. | The token's name, and its scopes or whose it was |
+| Connected a client, Disconnected a client, Gave a client more access | A user changes their [connected apps](../ai-and-api/oauth.md), or an admin disconnects one. | The client's name and ID, and its scopes or whose it was |
+:::
+
+No entry holds a password, a code, a token or another secret.
 
 ## Setting up the log
 
@@ -201,7 +238,7 @@ The item is a normal link, so pass the page's ability to `VisibleFor`. Otherwise
 The item is a normal link, so pass the page's ability to `visibleFor`. Otherwise, everyone sees a link that some of them can't open.
 :::
 
-Opening the page doesn't reveal everything on it. A reader only sees an entry if they may list the resource and view its record. For a deleted record, permission to list the resource is enough. For a page with a form, they need access to that page.
+Opening the page doesn't reveal everything on it. A reader only sees the entry of a record if they may list the resource and view that record. For a deleted record, permission to list the resource is enough. For a page with a form, they need access to that page. A login or a [change to an account](#changes-to-an-account) belongs to no record, so give the page's ability to people who may read those.
 
 :rust[A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.]:go[A [custom data source](custom-data-sources.md) must be able to tell a deleted record from a private one. If it can't, the page leaves those entries out.]
 
@@ -254,11 +291,11 @@ An entry has more than the change itself, which helps if you read the table your
 | Part | Holds |
 |---|---|
 | Panel, resource and record key | Where the record is. A page with a form has its own name in place of the resource. An action without a record has only the resource or the page. An action of the whole panel has neither. |
-| Actor | The person who made the change. |
+| Actor | The person who made the change. While an admin acts as a colleague, it is the colleague. |
 | :rust[Origin]:go[Origin]:php[Restored from] | :rust[Whether the change came from the panel, the API, the assistant or an MCP client.]:go[Whether the change came from the panel, the API, the assistant or an MCP client.]:php[The entry whose values a restore put back.] |
 | Batch | A key shared by the entries of one bulk action. |
 | Tenant | The tenant in which the change was made. |
-| Changes | Each field with its value before and after. |
+| Changes | Each field with its value before and after. For a login or a change to an account, what the entry [also holds](#changes-to-an-account), such as `ip`. |
 
 ## Available methods
 

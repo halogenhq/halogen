@@ -312,6 +312,29 @@ type ToolSummary struct {
 	Records []ProposalRecord `json:"records,omitzero"`
 	// Summary is the line, such as `Read 12 posts`.
 	Summary string `json:"summary"`
+	// Undo is which of the toast's actions undoes the run, and until when. A stored message has neither once the run
+	// was undone or the time passed.
+	Undo *ToolUndo `json:"undo,omitzero"`
+	// Undone is what the user's undo of the run did, in a stored message. A stream leaves it out.
+	Undone *UndoneRun `json:"undone,omitzero"`
+}
+
+// ToolUndo is the undo that a run offers.
+type ToolUndo struct {
+	// Action is the name of the action among the toast's.
+	Action string `json:"action"`
+	// ExpiresAt is when the undo ends, in RFC 3339. A client stops offering it then.
+	ExpiresAt string `json:"expiresAt"`
+}
+
+// UndoneRun is what an undo did with the records of a run.
+type UndoneRun struct {
+	// Restored is the records that it put back.
+	Restored int `json:"restored"`
+	// Kept is the records that changed since the run, which keep their values.
+	Kept int `json:"kept"`
+	// Refused is the records that are gone, or that the user may no longer change.
+	Refused int `json:"refused"`
 }
 
 // ScreenOutput is the screen that the assistant composed.

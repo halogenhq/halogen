@@ -1,0 +1,3 @@
+kind: Added
+body: '`EmailChangeRequested`, `ImpersonationStopped` and the events of access tokens and AI clients hold the client''s IP address, `AccessTokenRevoked` the token''s name, and the AI clients'' events the client''s name (`ip` and `name` in Rust, `IP` and `Name` in Go).'
+time: 2026-12-23T18:30:02.000000+07:00

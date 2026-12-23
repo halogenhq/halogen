@@ -1,6 +1,7 @@
 {
     "description": "The HTTP cases that The Forge in PHP doesn't pass yet, each with the task of roadmap/phases/p78-php.md that gives what it asks for. A case that passes fails the suite until it leaves this list.",
     "missing": [
+        { "case": "activity-log/tokens-and-clients", "phase": "T78.49" },
         { "case": "api/every-match-of-an-unread-filter", "phase": "T78.50" },
         { "case": "api/moderation-sweep", "phase": "T78.50" },
         { "case": "api/nested-records", "phase": "T78.50" },
@@ -32,12 +33,14 @@
         { "case": "assistant/rename-and-delete", "phase": "T78.51" },
         { "case": "assistant/run-and-stop", "phase": "T78.51" },
         { "case": "assistant/shows-the-quarter", "phase": "T78.51" },
+        { "case": "assistant/undoes-an-approved-run", "phase": "T78.51" },
 
         { "case": "lists/lens", "phase": "T78.45" },
         { "case": "lists/media", "phase": "T78.39" },
         { "case": "lists/progress", "phase": "T78.42" },
         { "case": "lists/source-summaries", "phase": "T78.39" },
         { "case": "lists/sparkline", "phase": "T78.42" },
+        { "case": "mcp/an-empty-selection", "phase": "T78.49" },
         { "case": "mcp/asks-without-reading", "phase": "T78.49" },
         { "case": "mcp/blank-choice", "phase": "T78.49" },
         { "case": "mcp/confirmation-holds-its-records", "phase": "T78.49" },

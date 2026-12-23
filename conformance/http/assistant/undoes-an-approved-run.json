@@ -1,0 +1,561 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "The moderator undoes the run that she approved: the conversation offered its Undo with the time that it ends, another user can't take it, and once she used it the page's flash names the call and the conversation holds what became of it, with no Undo left to offer. A second try is a 404 and changes nothing.",
+    "persona": "moderator",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations",
+                "json": {
+                    "text": "Approve the pending comments that aren't spam"
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": {
+                                "$capture": "conversation"
+                            },
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Duyệt"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": {
+                            "$capture": "approval"
+                        },
+                        "approvalDescriptor": {
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40,
+                            "undoable": true
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "awaitingApproval"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/forge/assistant/conversations/{conversation}/approvals",
+                "json": {
+                    "answers": [
+                        {
+                            "id": "{approval}",
+                            "approved": true
+                        }
+                    ]
+                }
+            },
+            "response": {
+                "status": 200,
+                "headers": {
+                    "content-type": "text/event-stream",
+                    "x-vercel-ai-ui-message-stream": "v1"
+                },
+                "stream": [
+                    {
+                        "type": "start",
+                        "messageId": "$any",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "running"
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "pending"
+                        },
+                        "dynamic": true,
+                        "title": "Liệt kê bình luận"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Đã đọc 10 bình luận",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
+                        "toolName": "run-action",
+                        "input": {
+                            "resource": "comments",
+                            "action": "approve-selected",
+                            "selection": {
+                                "all": true,
+                                "read": "pending"
+                            }
+                        },
+                        "dynamic": true,
+                        "title": "Chạy Duyệt"
+                    },
+                    {
+                        "type": "tool-approval-request",
+                        "toolCallId": "call-1-1",
+                        "approvalId": "$any",
+                        "approvalDescriptor": {
+                            "label": "Duyệt",
+                            "summary": "Duyệt 40 bình luận",
+                            "records": "$any",
+                            "expiresAt": "$any",
+                            "count": 40,
+                            "undoable": true
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "tool-approval-response",
+                        "approvalId": "$any",
+                        "approved": true
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-1",
+                        "output": {
+                            "summary": "Đã chạy Duyệt",
+                            "records": "$any",
+                            "notification": {
+                                "title": "Duyệt: đã xong 40.",
+                                "status": "success",
+                                "actions": [
+                                    {
+                                        "name": "undo",
+                                        "label": "Hoàn tác",
+                                        "requiresConfirmation": false,
+                                        "runUrl": "$any",
+                                        "close": true
+                                    }
+                                ]
+                            },
+                            "undo": {
+                                "action": "undo",
+                                "expiresAt": "$any"
+                            }
+                        }
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "text-start",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": "Đã duyệt các bình"
+                    },
+                    {
+                        "type": "text-delta",
+                        "id": "text-1",
+                        "delta": " luận đang chờ."
+                    },
+                    {
+                        "type": "text-end",
+                        "id": "text-1"
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "finish",
+                        "messageMetadata": {
+                            "conversationId": "$any",
+                            "createdAt": "$any",
+                            "status": "completed"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": "$any",
+                    "messages": [
+                        "$any",
+                        {
+                            "role": "assistant",
+                            "parts": [
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-0",
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-1",
+                                    "output": {
+                                        "summary": "Đã chạy Duyệt",
+                                        "records": "$any",
+                                        "notification": {
+                                            "title": "Duyệt: đã xong 40.",
+                                            "actions": [
+                                                {
+                                                    "name": "undo",
+                                                    "runUrl": {
+                                                        "$capture": "undo"
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        },
+                                        "undo": {
+                                            "action": "undo",
+                                            "expiresAt": "$any"
+                                        }
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "type": "text",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "{undo}",
+                "persona": "editor",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": "$any",
+                    "messages": [
+                        "$any",
+                        {
+                            "role": "assistant",
+                            "parts": [
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-0",
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-1",
+                                    "output": {
+                                        "summary": "Đã chạy Duyệt",
+                                        "records": "$any",
+                                        "notification": {
+                                            "title": "Duyệt: đã xong 40.",
+                                            "actions": [
+                                                {
+                                                    "name": "undo",
+                                                    "runUrl": {
+                                                        "$capture": "undo"
+                                                    },
+                                                    "$etc": true
+                                                }
+                                            ],
+                                            "$etc": true
+                                        },
+                                        "undo": {
+                                            "action": "undo",
+                                            "expiresAt": "$any"
+                                        }
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "type": "text",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "{undo}",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/comments"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/comments",
+                "query": {
+                    "tab": "pending"
+                }
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Index",
+                "props": {
+                    "$etc": true
+                },
+                "flash": {
+                    "undone": {
+                        "conversationId": "$any",
+                        "toolCallId": "call-1-1",
+                        "undone": {
+                            "restored": 40,
+                            "kept": 0,
+                            "refused": 0
+                        }
+                    },
+                    "toasts": "$any"
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": "$any",
+                    "messages": [
+                        "$any",
+                        {
+                            "role": "assistant",
+                            "parts": [
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-0",
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-1",
+                                    "output": {
+                                        "summary": "Đã chạy Duyệt",
+                                        "records": "$any",
+                                        "undone": {
+                                            "restored": 40,
+                                            "kept": 0,
+                                            "refused": 0
+                                        }
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "type": "text",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "{undo}",
+                "from": "/admin/forge/comments",
+                "json": {}
+            },
+            "response": {
+                "status": 404
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/assistant/conversations/{conversation}",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200,
+                "json": {
+                    "conversation": "$any",
+                    "messages": [
+                        "$any",
+                        {
+                            "role": "assistant",
+                            "parts": [
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-0",
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "toolCallId": "call-1-1",
+                                    "output": {
+                                        "summary": "Đã chạy Duyệt",
+                                        "records": "$any",
+                                        "undone": {
+                                            "restored": 40,
+                                            "kept": 0,
+                                            "refused": 0
+                                        }
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "type": "step-start"
+                                },
+                                {
+                                    "type": "text",
+                                    "$etc": true
+                                }
+                            ],
+                            "$etc": true
+                        }
+                    ]
+                }
+            }
+        }
+    ]
+}

@@ -630,7 +630,7 @@ func (p *panel) disconnect(r *web.Request, user string) *web.Response {
 	if connection == nil {
 		return web.Abort(http.StatusNotFound)
 	}
-	p.dispatchAI(r, ai.ClientRevoked{Actor: auth.ID(r), User: user, Client: connection.ClientID})
+	p.dispatchAI(r, ai.ClientRevoked{Actor: auth.ID(r), User: user, Client: connection.ClientID, Name: connection.Name})
 	NewNotification(p.trans(r, "ai.clients.revoked", nil)).Status(schema.StatusSuccess).send(r)
 
 	return web.Back()

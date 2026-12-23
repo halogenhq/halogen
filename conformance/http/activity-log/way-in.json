@@ -1,0 +1,238 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "What a writer changes of their own way in is in the activity log, with the address that they came from and nothing secret: a passkey that they add and remove, a new address that they ask for, and a new password.",
+    "persona": "author",
+    "steps": [
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/confirm-password",
+                "ip": "192.0.2.7",
+                "json": {
+                    "password": "password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/multi-factor-authentication/passkeys/create",
+                "ip": "192.0.2.7",
+                "headers": {
+                    "Accept": "application/json"
+                }
+            },
+            "response": {
+                "status": 200
+            }
+        },
+        {
+            "request": {
+                "method": "POST",
+                "path": "/admin/multi-factor-authentication/passkeys",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/profile",
+                "json": {
+                    "name": "Work laptop"
+                },
+                "passkey": "create"
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/profile"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/profile",
+                "ip": "192.0.2.7"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Pages/Show",
+                "props": {
+                    "multiFactorAuthentication": {
+                        "passkeys": [
+                            {
+                                "id": {
+                                    "$capture": "passkey"
+                                },
+                                "name": "Work laptop",
+                                "$etc": true
+                            }
+                        ],
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        },
+        {
+            "request": {
+                "method": "DELETE",
+                "path": "/admin/multi-factor-authentication/passkeys/{passkey}",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/profile",
+                "inertia": true,
+                "json": {}
+            },
+            "response": {
+                "status": 303,
+                "redirect": "/admin/forge/profile"
+            }
+        },
+        {
+            "request": {
+                "method": "PATCH",
+                "path": "/admin/forge/profile",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/profile",
+                "json": {
+                    "name": "An Pham",
+                    "email": "an@example.com",
+                    "current_password": "password",
+                    "locale": "en"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/profile"
+            }
+        },
+        {
+            "request": {
+                "method": "PUT",
+                "path": "/admin/forge/password",
+                "ip": "192.0.2.7",
+                "from": "/admin/forge/profile",
+                "json": {
+                    "current_password": "password",
+                    "password": "new-password",
+                    "password_confirmation": "new-password"
+                }
+            },
+            "response": {
+                "status": 302,
+                "redirect": "/admin/forge/profile"
+            }
+        },
+        {
+            "request": {
+                "method": "GET",
+                "path": "/admin/forge/activity",
+                "persona": "admin"
+            },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Activity/Index",
+                "props": {
+                    "records": {
+                        "data": {
+                            "$contains": [
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "password_changed",
+                                        "label": "Changed their password",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "email_change_requested",
+                                        "label": "Asked to change their email address",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "passkey_removed",
+                                        "label": "Removed a passkey",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                },
+                                {
+                                    "entry": {
+                                        "kind": "security",
+                                        "event": "passkey_added",
+                                        "label": "Added a passkey",
+                                        "actor": {
+                                            "name": "An Pham (Author)",
+                                            "$etc": true
+                                        },
+                                        "resource": "$absent",
+                                        "recordKey": "$absent",
+                                        "changes": [
+                                            {
+                                                "field": "ip",
+                                                "label": "IP address",
+                                                "old": null,
+                                                "new": "192.0.2.7"
+                                            }
+                                        ],
+                                        "$etc": true
+                                    },
+                                    "$etc": true
+                                }
+                            ]
+                        },
+                        "$etc": true
+                    },
+                    "$etc": true
+                }
+            }
+        }
+    ]
+}

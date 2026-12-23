@@ -142,6 +142,20 @@ it('streams what the list shows, for a spreadsheet to read', function () {
     Event::assertDispatched(fn (ExportDownloaded $event): bool => $event->panel === 'depot' && $event->resource === OrderResource::class && $event->actor === $editor->id);
 });
 
+it('leaves the time limit of its process as it was', function () {
+    [$publication] = depot();
+    order($publication, 'F-1');
+    $before = (int) ini_get('max_execution_time');
+    try {
+        set_time_limit(1234);
+        streamed(export());
+
+        expect((int) ini_get('max_execution_time'))->toBe(1234);
+    } finally {
+        set_time_limit($before);
+    }
+});
+
 it('takes the columns, the search, the filters and the ticked records', function () {
     [$publication] = depot();
     $orders = array_map(fn (string $reference): Order => order($publication, $reference, ['status' => $reference === 'F-3' ? OrderStatus::Sent : OrderStatus::Open]), ['F-1', 'F-2', 'F-3', 'G-1']);

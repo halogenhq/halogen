@@ -11,6 +11,7 @@ mod page;
 mod prune;
 mod restore;
 mod timeline;
+mod way_in;
 
 use app::models::Post;
 use halogen::testing::FormData;

@@ -90,7 +90,7 @@ func (a *Accounts) endSession(r *web.Request, state accountsession.Impersonation
 		return err
 	}
 	inertia.ClearHistory(r)
-	dispatch(r, accounts.ImpersonationStopped{Panel: state.Panel, Actor: state.Actor, Impersonated: state.Target})
+	dispatch(r, accounts.ImpersonationStopped{Panel: state.Panel, Actor: state.Actor, Impersonated: state.Target, IP: r.IP()})
 
 	return nil
 }
@@ -223,7 +223,7 @@ func (a *Accounts) stop(r *web.Request) *web.Response {
 	r.Session().Forget(accountsession.ImpersonatorKey)
 	a.carry(r, state.Passed, actor)
 	inertia.ClearHistory(r)
-	dispatch(r, accounts.ImpersonationStopped{Panel: panel, Actor: state.Actor, Impersonated: state.Target})
+	dispatch(r, accounts.ImpersonationStopped{Panel: panel, Actor: state.Actor, Impersonated: state.Target, IP: r.IP()})
 	a.notify(r, a.services.Trans(r, "auth.impersonation.stopped", nil), schema.StatusSuccess, false)
 
 	return web.Redirect(urls.To(r, panel))
