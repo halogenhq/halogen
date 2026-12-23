@@ -36,7 +36,7 @@
         "mdast-util-to-string": "^4.0.0",
         "remark": "^15.0.1",
         "remark-directive": "^4.0.0",
-        "skills": "1.10.1"
+        "skills": "1.11.0"
     },
     "overrides": {
         "skills": {
