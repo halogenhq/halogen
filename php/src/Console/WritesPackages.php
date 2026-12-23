@@ -21,6 +21,21 @@ trait WritesPackages
 {
     use NamesPanel, ReadsText, ResolvesStubs, WritesFiles;
 
+    /** Null where the vendor is no name for the namespace that PHP keeps the package in, and for the paths and the JSON that it is written to. */
+    private function packageName(string $class): ?PackageName
+    {
+        $vendor = $this->textOption('vendor');
+        $namespace = $vendor === null ? 'Halogen' : Str::studly($vendor);
+        // `Namespace\Redirects` is a name relative to the current namespace.
+        if (preg_match('/^[A-Z][A-Za-z0-9]*$/D', $namespace) !== 1 || strtolower($namespace) === 'namespace') {
+            $this->components->error("[{$vendor}] is no name for a vendor, which the package's namespace starts with: give one such as acme.");
+
+            return null;
+        }
+
+        return new PackageName($class, $vendor);
+    }
+
     private function repositoryUrl(PackageName $name): ?string
     {
         $url = rtrim((string) $this->textOption('repository'), '/');

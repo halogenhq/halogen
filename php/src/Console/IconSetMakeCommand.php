@@ -35,16 +35,19 @@ final class IconSetMakeCommand extends Command implements PromptsForMissingInput
 
             return self::FAILURE;
         }
-        $name = new PackageName($class, $this->textOption('vendor'));
-        $repository = $this->repositoryUrl($name);
+        $name = $this->packageName($class);
+        $repository = $name === null ? null : $this->repositoryUrl($name);
         $panel = $repository === null ? null : $this->packagePanel();
+        if ($name === null || $repository === null || $panel === null) {
+            return self::FAILURE;
+        }
         $files = [
             ...$this->packageFiles(),
             "php/src/{$class}.php" => 'package/icon-set',
             "php/tests/{$class}Test.php" => 'package/icon-set-test',
             'php/icons.json' => 'plugin/icons.json',
         ];
-        if ($repository === null || $panel === null || $this->refusesExisting(array_map(fn (string $path): string => "packages/{$name->repository}/{$path}", array_keys($files)))) {
+        if ($this->refusesExisting(array_map(fn (string $path): string => "packages/{$name->repository}/{$path}", array_keys($files)))) {
             return self::FAILURE;
         }
         $this->writePackage($name, $files, $this->withParts([

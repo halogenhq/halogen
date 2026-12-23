@@ -11,6 +11,7 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Str;
 
 uses(ScratchTestCase::class);
 
@@ -30,18 +31,20 @@ function panelOfThePlugins(Plugin ...$plugins): void
 
 beforeEach(fn () => panelOfThePlugins());
 
-it('writes a plugin that the panel boots with, and its test', function (bool $isElement, array $module, string $says) {
-    ScratchTestCase::command('make:halogen-plugin', ['name' => 'StockAlerts', '--element' => $isElement])->expectsOutputToContain('->plugins([StockAlerts::make()])')->assertSuccessful();
+// A class of its own for each case, since PHP keeps one that it has read.
+it('writes a plugin that the panel boots with, and its test', function (string $name, bool $isElement, array $module, string $says) {
+    ScratchTestCase::command('make:halogen-plugin', ['name' => $name, '--element' => $isElement])->expectsOutputToContain("->plugins([{$name}::make()])")->assertSuccessful();
 
-    $class = ScratchTestCase::written('App\Admin\Plugins\StockAlerts', Plugin::class);
+    $kebab = Str::kebab($name);
+    $class = ScratchTestCase::written("App\Admin\Plugins\\{$name}", Plugin::class);
     panelOfThePlugins(new $class);
-    ScratchTestCase::assertPluginConforms('stock-alerts', resource_path('js/halogen'));
-    expect(filesUnder('resources/halogen/stock-alerts'))->toBe($module)
-        ->and(File::get(app_path('Admin/Plugins/StockAlerts.php')))->toContain("AssetModule::embedded('stock-alerts', resource_path('halogen/stock-alerts'), 'stock-alerts.js')", $says)
-        ->and(File::get(base_path('tests/Feature/StockAlertsPluginTest.php')))->toContain("assertPluginConforms('stock-alerts', resource_path('js/halogen'), 'admin')");
+    ScratchTestCase::assertPluginConforms($kebab, resource_path('js/halogen'));
+    expect(filesUnder("resources/halogen/{$kebab}"))->toBe($module)
+        ->and(File::get(app_path("Admin/Plugins/{$name}.php")))->toContain("AssetModule::embedded('{$kebab}', resource_path('halogen/{$kebab}'), '{$kebab}.js')", $says)
+        ->and(File::get(base_path("tests/Feature/{$name}PluginTest.php")))->toContain("assertPluginConforms('{$kebab}', resource_path('js/halogen'), 'admin')");
 })->with([
-    'custom elements' => [true, ['stock-alerts-notice.js', 'stock-alerts.js'], "->components(['StockAlertsNotice'])"],
-    "the panel's renderer" => [false, ['stock-alerts.js'], "->renderer('plain')"],
+    'custom elements' => ['StockAlerts', true, ['stock-alerts-notice.js', 'stock-alerts.js'], "->renderHooks([HookComponent::make(RenderHook::SidebarNavEnd, 'StockAlertsNotice')])"],
+    "the panel's renderer" => ['PriceAlerts', false, ['price-alerts.js'], "->renderer('plain')"],
 ]);
 
 it('writes the repository of a plugin', function () {
@@ -119,4 +122,27 @@ it('leaves what exists alone, and says what a plugin lacks', function (array $pa
     [['name' => 'Panel'], 'is no name for a plugin'],
     [['name' => '2fa'], 'is no name for a plugin'],
     [['name' => 'list'], 'is no name for a plugin'],
+    [['name' => 'PANEL'], 'is no name for a plugin'],
+    [['name' => 'RenderHook', '--element' => true], 'is no name for a plugin'],
+    [['name' => 'Tags', '--package' => true, '--vendor' => 'a/../../../x', '--repository' => 'https://github.com/a/b'], '[a/../../../x] is no name for a vendor'],
+    [['name' => 'Tags', '--package' => true, '--vendor' => 'Acme "x', '--repository' => 'https://github.com/a/b'], 'is no name for a vendor'],
+    [['name' => 'Tags', '--package' => true, '--vendor' => '37signals', '--repository' => 'https://github.com/a/b'], '[37signals] is no name for a vendor'],
+    [['name' => 'Tags', '--package' => true, '--vendor' => 'acme.io', '--repository' => 'https://github.com/a/b'], 'is no name for a vendor'],
+    [['name' => 'Tags', '--package' => true, '--vendor' => 'namespace', '--repository' => 'https://github.com/a/b'], 'is no name for a vendor'],
 ]);
+
+it("refuses a package's plugin that its tests import another class as", function (string $name) {
+    ScratchTestCase::command('make:halogen-plugin', ['name' => $name, '--package' => true, '--repository' => 'https://github.com/acme/tags'])->expectsOutputToContain('is no name for a plugin')->assertFailed();
+
+    expect(File::exists(base_path('packages')))->toBeFalse();
+})->with(['User', 'Gate', 'PanelProvider', 'AdminPanelProvider', 'PlainRenderer', 'Inertia', 'Halogen']);
+
+it('gives each file of a package names that PHP takes', function () {
+    ScratchTestCase::command('make:halogen-plugin', ['name' => 'Users', '--package' => true, '--element' => true, '--migration' => true, '--repository' => 'https://github.com/acme/users'])->assertSuccessful();
+
+    foreach (File::allFiles(base_path('packages/halogen-users/php')) as $file) {
+        if ($file->getExtension() === 'php') {
+            expect(Process::run([PHP_BINARY, '-l', $file->getPathname()])->successful())->toBeTrue($file->getPathname());
+        }
+    }
+});

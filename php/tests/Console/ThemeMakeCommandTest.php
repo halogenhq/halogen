@@ -61,6 +61,8 @@ it('says what a theme or an icon set lacks', function (string $command, array $p
     ['make:halogen-theme', ['--panel' => 'desk'], 'No panel has the ID [desk]'],
     ['make:halogen-theme', ['name' => 'Theme', '--package' => true], 'is no name for a theme'],
     ['make:halogen-theme', ['name' => 'Soft', '--package' => true], '--repository, such as https://github.com/acme/halogen-soft-theme'],
+    ['make:halogen-theme', ['name' => 'Soft', '--package' => true, '--vendor' => 'a/../../x', '--repository' => 'https://github.com/a/b'], '[a/../../x] is no name for a vendor'],
+    ['make:halogen-icon-set', ['name' => 'Phosphor', '--vendor' => '37signals', '--repository' => 'https://github.com/a/b'], '[37signals] is no name for a vendor'],
     ['make:halogen-icon-set', ['name' => 'Icons'], 'is no name for an icon set'],
     ['make:halogen-icon-set', ['name' => 'Phosphor'], '--repository, such as https://github.com/acme/halogen-phosphor-icons'],
 ]);

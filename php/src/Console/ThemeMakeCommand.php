@@ -76,8 +76,11 @@ final class ThemeMakeCommand extends Command
 
             return false;
         }
-        $name = new PackageName($class, $this->textOption('vendor'));
-        $repository = $this->repositoryUrl($name);
+        $name = $this->packageName($class);
+        $repository = $name === null ? null : $this->repositoryUrl($name);
+        if ($name === null || $repository === null) {
+            return false;
+        }
         $files = [
             ...$this->packageFiles(),
             ...$this->uiFiles(),
@@ -89,7 +92,7 @@ final class ThemeMakeCommand extends Command
             'ui/README.md' => 'plugin/theme.package.readme.md',
             'ui/src/theme.css' => 'plugin/theme.css',
         ];
-        if ($repository === null || $this->refusesExisting(array_map(fn (string $path): string => "packages/{$name->repository}/{$path}", array_keys($files)))) {
+        if ($this->refusesExisting(array_map(fn (string $path): string => "packages/{$name->repository}/{$path}", array_keys($files)))) {
             return false;
         }
         $this->writePackage($name, $files, $this->withParts([

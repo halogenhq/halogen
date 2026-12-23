@@ -23,6 +23,7 @@ use Halogen\Discussions\DiscussionUsers;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
 use Halogen\GlobalSearch\PaletteProblems;
+use Halogen\HookComponent;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PanelStylesheets;
 use Halogen\Http\RenderHooks;
@@ -193,7 +194,10 @@ trait InteractsWithPanels
         $modules = array_filter($definition->assetModules, fn (AssetModule $module): bool => $module->plugin === $plugin);
         $components = array_merge([], ...array_map(fn (AssetModule $module): array => $module->components, array_values($modules)));
         $problems = [];
-        foreach (self::booted($panel)->shownProps() as ['at' => $at, 'component' => $component, 'props' => $props]) {
+        // A place of the layout shows them as they are, unless `propsUsing()` works them out for a page.
+        $hooks = array_filter($definition->extensions->hooks, fn (HookComponent $hook): bool => $hook->propsUsing === null);
+        $placed = array_map(fn (HookComponent $hook): array => ['at' => "renderHooks() at [{$hook->hook->value}]", 'component' => $hook->component, 'props' => $hook->props], array_values($hooks));
+        foreach ([...self::booted($panel)->shownProps(), ...$placed] as ['at' => $at, 'component' => $component, 'props' => $props]) {
             if (! in_array($component, $components, true)) {
                 continue;
             }

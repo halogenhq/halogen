@@ -2,7 +2,7 @@
 
 namespace {{ namespace }};
 
-use Halogen\AssetModule;
+use Halogen\AssetModule;{{ hook_imports }}
 use Halogen\Panel;
 use Halogen\Plugin;
 
@@ -27,10 +27,11 @@ class {{ class }} implements Plugin
 
     public function register(Panel $panel): void
     {
-        $panel->assetModules([
-            AssetModule::embedded('{{ id }}', {{ directory }}, '{{ kebab }}.js')
-                ->schema({{ schema }})
-                ->{{ module }},
-        ]);
+        $panel{{ hooks }}
+            ->assetModules([
+                AssetModule::embedded('{{ id }}', {{ directory }}, '{{ kebab }}.js')
+                    ->schema({{ schema }})
+                    ->{{ module }},
+            ]);
     }
 }

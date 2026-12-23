@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen\Console;
 
+use Halogen\HookComponent;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\RendererBundle;
+use Halogen\Schema\RenderHook;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
 use Illuminate\Filesystem\Filesystem;
@@ -28,8 +30,11 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
 
     protected $description = 'Create a plugin of the panel, or one to publish';
 
-    // What the plugin's file imports, and the names that PHP keeps with no token of their own.
-    private const array TAKEN = ['AssetModule', 'Panel', 'Plugin', 'Bool', 'False', 'Float', 'Int', 'Iterable', 'Mixed', 'Never', 'Null', 'Object', 'Parent', 'Self', 'String', 'True', 'Void'];
+    // What the plugin's file imports, and the names that PHP keeps with no token of their own. PHP reads each in any case.
+    private const array TAKEN = ['assetmodule', 'hookcomponent', 'panel', 'plugin', 'renderhook', 'bool', 'false', 'float', 'int', 'iterable', 'mixed', 'never', 'null', 'object', 'parent', 'self', 'string', 'true', 'void'];
+
+    // What the tests of a package import beside it, and the providers beside `<Plugin>ServiceProvider`.
+    private const array TAKEN_BY_TESTS = ['adminpanelprovider', 'gate', 'panelprovider', 'user', 'halogen', 'inertia'];
 
     public function __construct(private readonly Filesystem $files)
     {
@@ -39,10 +44,8 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
     public function handle(): int
     {
         $class = Str::studly($this->textArgument('name'));
-        if (preg_match('/^[A-Z][A-Za-z0-9]*$/D', $class) !== 1 || ! PhpToken::tokenize("<?php {$class}")[1]->is(T_STRING) || in_array($class, self::TAKEN, true)) {
-            $this->components->error("[{$this->textArgument('name')}] is no name for a plugin's class: give one such as Redirects.");
-
-            return self::FAILURE;
+        if (preg_match('/^[A-Z][A-Za-z0-9]*$/D', $class) !== 1 || ! PhpToken::tokenize("<?php {$class}")[1]->is(T_STRING) || in_array(strtolower($class), self::TAKEN, true)) {
+            return $this->refuseName();
         }
         if (! $this->option('package') && ($this->option('vendor') || $this->option('repository') || $this->option('migration'))) {
             $this->components->error('--vendor, --repository and --migration are a package\'s: pass --package too.');
@@ -53,8 +56,18 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
         if ($panel === null) {
             return self::FAILURE;
         }
+        if ($this->option('package') && in_array(strtolower($class), [...self::TAKEN_BY_TESTS, strtolower(class_basename($panel->rendererClass))], true)) {
+            return $this->refuseName();
+        }
 
         return ($this->option('package') ? $this->makePackage($class, $panel) : $this->makeInApplication($class, $panel)) ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function refuseName(): int
+    {
+        $this->components->error("[{$this->textArgument('name')}] is no name for a plugin's class: give one such as Redirects.");
+
+        return self::FAILURE;
     }
 
     private function makeInApplication(string $name, PanelDefinition $panel): bool
@@ -88,9 +101,9 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
 
     private function makePackage(string $class, PanelDefinition $panel): bool
     {
-        $name = new PackageName($class, $this->textOption('vendor'));
-        $repository = $this->repositoryUrl($name);
-        if ($repository === null) {
+        $name = $this->packageName($class);
+        $repository = $name === null ? null : $this->repositoryUrl($name);
+        if ($name === null || $repository === null) {
             return false;
         }
         $isElement = (bool) $this->option('element');
@@ -177,11 +190,15 @@ final class PluginMakeCommand extends Command implements PromptsForMissingInput
     /** @return array<string, string> */
     private function moduleValues(string $class, string $kebab, string $id, RendererBundle $renderer): array
     {
+        $isElement = (bool) $this->option('element');
+
         return [
+            'hook_imports' => $isElement ? "\nuse ".HookComponent::class.";\nuse ".RenderHook::class.';' : '',
+            'hooks' => $isElement ? "\n            ->renderHooks([HookComponent::make(RenderHook::SidebarNavEnd, '{$class}Notice')])" : '',
             'id' => $id,
             'kebab' => $kebab,
             'schema' => (string) Panel::SCHEMA,
-            'module' => $this->option('element') ? "components(['{$class}Notice'])" : "renderer('{$renderer->id}')",
+            'module' => $isElement ? "components(['{$class}Notice'])" : "renderer('{$renderer->id}')",
         ];
     }
 

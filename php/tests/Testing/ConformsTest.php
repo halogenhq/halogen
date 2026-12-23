@@ -3,27 +3,31 @@
 declare(strict_types=1);
 
 use Halogen\AssetModule;
+use Halogen\HookComponent;
+use Halogen\HookPage;
 use Halogen\Icons\IconSet;
 use Halogen\Panel;
 use Halogen\Panels;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\IconAlias;
+use Halogen\Schema\RenderHook;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Plugins\LinkResource;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
 use Halogen\Tests\WorkshopTestCase;
 use Halogen\Theme;
+use Illuminate\Contracts\Auth\Authenticatable;
 use PHPUnit\Framework\AssertionFailedError;
 
 uses(WorkshopTestCase::class);
 
 /** @param array<string, mixed> $props Those of the plugin's component. */
-function linked(array $props): void
+function linked(array $props, HookComponent ...$hooks): void
 {
     LinkResource::$props = $props;
     $dist = dirname(__DIR__).'/Fixtures/Plugins/dist';
-    $plugin = new Redirects(also: fn (Panel $panel) => $panel->resources([LinkResource::class])->assetModules([AssetModule::embedded('redirects', $dist, 'redirects.js')->schema(1)->components(['LinkField'])]));
+    $plugin = new Redirects(also: fn (Panel $panel) => $panel->resources([LinkResource::class])->renderHooks(array_values($hooks))->assetModules([AssetModule::embedded('redirects', $dist, 'redirects.js')->schema(1)->components(['LinkField'])]));
     app(Panels::class)->add(Panel::make('linked')->renderer(PlainRenderer::class)->accessFor('open-admin')->plugins([$plugin])->definition());
 }
 
@@ -40,6 +44,17 @@ it('refuses a plugin that no schema describes, or that breaks one', function () 
     expect(fn () => WorkshopTestCase::assertPluginConforms('redirects', $schemas, 'linked'))->toThrow(AssertionFailedError::class, 'link-field.schema.json refuses the props of [LinkField] in '.LinkResource::class.'::form()/host')
         ->and(fn () => WorkshopTestCase::assertPluginConforms('redirects', $schemas.'/gone', 'linked'))->toThrow(AssertionFailedError::class, 'has no link-field.schema.json that describes its props.')
         ->and(fn () => WorkshopTestCase::assertPluginConforms('links', panel: 'linked'))->toThrow(AssertionFailedError::class, 'The [linked] panel has no plugin [links]: add it with plugins().');
+});
+
+it("checks the fixed props of a plugin's render hooks", function () {
+    $schemas = dirname(__DIR__).'/Fixtures/Plugins/schemas';
+    $hook = fn (): HookComponent => HookComponent::make(RenderHook::SidebarNavEnd, 'LinkField');
+    linked(['host' => 'theforge.example'], $hook()->props(['host' => 'theforge.example']), $hook()->propsUsing(fn (Authenticatable $user, HookPage $page): array => []));
+    WorkshopTestCase::assertPluginConforms('redirects', $schemas, 'linked');
+
+    app()->forgetInstance(Panels::class);
+    linked(['host' => 'theforge.example'], $hook()->props(['host' => 5]));
+    expect(fn () => WorkshopTestCase::assertPluginConforms('redirects', $schemas, 'linked'))->toThrow(AssertionFailedError::class, 'link-field.schema.json refuses the props of [LinkField] in renderHooks() at [sidebarNavEnd]');
 });
 
 it('says what a theme breaks over the stylesheet of the renderer', function () {
