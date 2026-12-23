@@ -290,5 +290,6 @@ it('advises no index for the order of a translated column', function () {
     lexicon();
     Artisan::call('halogen:doctor', ['--json' => true]);
 
-    expect(Artisan::output())->toContain('"lexicon"')->not->toContain('terms.summary');
+    $report = Artisan::output();
+    expect($report)->toContain('"lexicon"')->and($report)->not->toContain('terms.summary');
 });
