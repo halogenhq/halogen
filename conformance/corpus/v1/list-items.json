@@ -155,7 +155,7 @@
                                 "distinctSiblingOptions": true,
                                 "name": "role",
                                 "label": "Role",
-                                "required": false,
+                                "required": true,
                                 "options": [
                                     {
                                         "value": "photo",

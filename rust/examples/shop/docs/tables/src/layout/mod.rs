@@ -22,19 +22,16 @@ pub mod head_columns_together {
 
 pub mod let_users_arrange_columns {
     //#region tables/layout/4
-    use halogen::table::{ColumnManagerLayout, Table, TextColumn};
+    use halogen::table::{Table, TextColumn};
 
     use crate::models::*;
 
     pub fn table(table: Table<Order>) -> Table<Order> {
-        table
-            .columns((
-                TextColumn::new(Order::number),
-                TextColumn::new(Order::status).toggleable(),
-                TextColumn::new(Order::total).money("USD").toggleable(),
-            ))
-            .column_manager_layout(ColumnManagerLayout::Modal)
-            .column_manager_columns(2)
+        table.columns((
+            TextColumn::new(Order::number),
+            TextColumn::new(Order::status).toggleable(),
+            TextColumn::new(Order::total).money("USD").toggleable(),
+        ))
     }
     //#endregion tables/layout/4
 }

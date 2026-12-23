@@ -12,13 +12,13 @@ import {
 } from '@halogenhq/core/discussions';
 import { useRemember } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
+import { MessageCircleIcon } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DiscussionComposer } from '@/components/discussions/discussion-composer';
 import { DiscussionMessage } from '@/components/discussions/discussion-message';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/patterns/empty-state';
+import { Button } from '@/components/patterns/button';
 import { usePolling } from '@/hooks/use-polling';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 // In the side panel, beside the page, so that the user keeps editing while it is open.
@@ -166,20 +166,18 @@ export function DiscussionSheet({ discussion, seenKey }: { discussion: Discussio
         <>
             <div className="flex-1 overflow-y-auto p-4">
                 {before && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className={cn('h-control-sm mb-4 w-full', controlSurface)}
-                        onClick={() => void older()}
-                    >
+                    <Button variant="outline" size="sm" className="mb-4 w-full" onClick={() => void older()}>
                         {t('discussions.load_older')}
                     </Button>
                 )}
                 {loaded && messages.length === 0 ? (
-                    <div className="py-8 text-center">
-                        <p className="font-medium">{t('discussions.empty')}</p>
-                        <p className="text-muted-foreground">{t('discussions.empty_description')}</p>
-                    </div>
+                    <EmptyState
+                        size="compact"
+                        titleAs="p"
+                        icon={<MessageCircleIcon />}
+                        title={t('discussions.empty')}
+                        description={t('discussions.empty_description')}
+                    />
                 ) : (
                     <ol className="flex flex-col gap-5">
                         {threads(messages).map(({ message, replies }) => (

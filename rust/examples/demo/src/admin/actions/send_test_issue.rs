@@ -22,7 +22,7 @@ impl Action<IssueResource> for SendTestIssue {
     fn definition(definition: ActionDefinition<Issue, ()>) -> ActionDefinition<Issue, ()> {
         definition
             .label("Send test")
-            .button()
+            .past_label("Sent a test")
             .disabled_with(|issue| issue.sections.0.is_empty())
             // The mail server may take seconds to answer, while the desk goes on with the issue.
             .without_database_transactions()

@@ -39,7 +39,8 @@ function hiddenFocus(page: Page) {
         ];
         const covered = points.filter(([x, y]) => {
             const top = document.elementFromPoint(x, y);
-            return top !== null && top !== element && !element.contains(top);
+            // The arrow of the control's own tooltip touches its edge.
+            return top !== null && top !== element && !element.contains(top) && !top.closest('[role="tooltip"]');
         });
         return covered.length / points.length;
     });
@@ -178,7 +179,7 @@ test.describe('on a phone', () => {
             )
             .toBe('1');
 
-        await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+        await page.getByRole('button', { name: 'Toggle sidebar' }).click();
         const item = page.getByRole('dialog').getByRole('link', { name: /^Comments/ });
         // The navigation's badges arrive after the page, in a reload of their own.
         await expect

@@ -75,6 +75,8 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
         field.set_json_schema(V::json_schema);
         if V::LIST {
             field.set_default(Value::Array(Vec::new()));
+        } else if !V::NULLABLE {
+            field.set_needs_choice();
         }
         let mut spec = ToggleButtonsSpec {
             field,

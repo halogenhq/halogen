@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Sheet, SheetClose, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { useIsBelow } from '@/hooks/use-breakpoint';
 import { useCloseOnVisit } from '@/hooks/use-close-on-visit';
@@ -127,13 +127,16 @@ export function SidePanelDock({ children }: { children: ReactNode }) {
                     </div>
                     <div ref={setTools} className="flex items-center gap-1 empty:hidden" />
                     {dialog ? (
-                        <SheetClose render={<Button variant="ghost" size="icon-sm" aria-label={t('layout.close')} />}>
+                        <SheetClose
+                            render={<Button variant="ghost" iconOnly size="sm" aria-label={t('layout.close')} />}
+                        >
                             {close}
                         </SheetClose>
                     ) : (
                         <Button
                             variant="ghost"
-                            size="icon-sm"
+                            iconOnly
+                            size="sm"
                             aria-label={t('layout.close')}
                             onClick={() => setOpened(null)}
                         >
@@ -252,7 +255,9 @@ export function useSidePanel(id: string, heading: Heading) {
     };
 }
 
-// Whether the panel of the owner `id` has the place, for a control that opens it, such as a button in another bar.
-export function useIsSidePanelOpen(id: string): boolean {
-    return (use(SidePanelContext) ?? NO_PLACE).opened?.id === id;
+// Whether the panel of the owner `id` has the place, for a control that opens it, such as a button in another bar, or
+// any owner's without one.
+export function useIsSidePanelOpen(id?: string): boolean {
+    const { opened } = use(SidePanelContext) ?? NO_PLACE;
+    return opened !== null && (id === undefined || opened.id === id);
 }

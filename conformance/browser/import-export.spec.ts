@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 
 import type { Browser, Locator, Page } from '@playwright/test';
 
-import { audit, expect, openDashboard, records, signIn, test, toast } from './support';
+import { audit, cellsOf, expect, openDashboard, records, SELECT_RECORD, signIn, test, toast } from './support';
 
 async function newPage(browser: Browser, colorScheme: 'light' | 'dark' = 'light') {
     const context = await browser.newContext({ colorScheme });
@@ -87,8 +87,8 @@ test("the mailing list's workbook reaches the admin who asked for it", async ({ 
     await page.goto('/admin/forge/subscribers');
     // A sponsor's report holds the readers that the team selects.
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
-    await readers.nth(0).getByRole('checkbox', { name: 'Select row' }).check();
-    await readers.nth(1).getByRole('checkbox', { name: 'Select row' }).check();
+    await readers.nth(0).getByRole('checkbox', { name: SELECT_RECORD }).check();
+    await readers.nth(1).getByRole('checkbox', { name: SELECT_RECORD }).check();
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     // The dialog chooses the file's columns, all of them to begin with.
     const dialog = page.getByRole('dialog', { name: 'Export Subscribers' });
@@ -114,8 +114,8 @@ test("a sponsor's report masks the addresses of its readers", async ({ browser, 
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
     const addresses: string[] = [];
     for (const row of [0, 1]) {
-        await readers.nth(row).getByRole('checkbox', { name: 'Select row' }).check();
-        addresses.push((await readers.nth(row).getByRole('cell').nth(1).innerText()).trim());
+        await readers.nth(row).getByRole('checkbox', { name: SELECT_RECORD }).check();
+        addresses.push((await cellsOf(readers.nth(row)).nth(1).innerText()).trim());
     }
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Export Subscribers' });

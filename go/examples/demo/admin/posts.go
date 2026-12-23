@@ -234,10 +234,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 							Collapsible().
 							HeaderActions(action.NewFormAction(PublishNow{})).
 							Schema(
-								form.NewToggle(&p.Published).
-									OnIcon(schema.IconEye).
-									OffIcon(schema.IconEyeOff).
-									OnColor(schema.ColorSuccess).
+								form.NewCheckbox(&p.Published).
 									EditableFor(policies.PublishPosts),
 								form.NewDateTimePicker(&p.PublishedAt).
 									MinDate(date.Date{Year: 2019, Month: time.April, Day: 1}).
@@ -249,7 +246,7 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 									Descriptions(visibilityDescriptions()).
 									Default(models.VisibilityPublic).
 									Inline(),
-								form.NewRadio(&p.CommentsEnabled).Boolean().Default(true).Label("Comments"),
+								form.NewCheckbox(&p.CommentsEnabled).Default(true).Label("Comments"),
 								form.NewCheckbox(&p.Featured).
 									HelperText("Pin the post to the top of the home page.").
 									VisibleFor(policies.FeaturePosts),
@@ -356,7 +353,6 @@ func Posts(comments *Resource[models.Comment], tags *Resource[models.Tag]) *Reso
 			openOriginal(),
 			previewPost(),
 			addComment(comments),
-			action.NewEditAction(),
 		).
 		RecordSubNavigation(postPages()).PageHeadingFunc(postHeading("Every post of the title, from pitch to publication.")).
 		// The newsletter's issues that lead with the post, under its form and
@@ -393,7 +389,7 @@ func postsTable(p *models.Post) *table.Table {
 		table.NewTernaryFilter(&p.Published),
 		table.NewTernaryFilter(&p.Cover).Placeholder("With or without a cover").
 			TrueLabel("With a cover").FalseLabel("Without a cover"),
-		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage"),
+		table.NewSelectFilter(&p.Stage).EnumOptions(workflow...).Multiple().Placeholder("Any stage").Promoted(),
 		// Only writers sign posts, and the desk tells the freelancers
 		// from the staff writers.
 		table.NewRelationshipSelectFilter(&p.User, "name").Label("Author").
@@ -408,7 +404,7 @@ func postsTable(p *models.Post) *table.Table {
 			}),
 		table.NewRelationshipSelectFilter(&p.Category, "name").Label("Category").
 			Preload().EmptyOption().EmptyOptionLabel("Uncategorized"),
-		table.NewQueryFilter("mine").Label("My posts").Toggle().QueryFunc(mine),
+		table.NewQueryFilter("mine").Label("My posts").Toggle().Promoted().QueryFunc(mine),
 		// The desk finds the posts that have waited in review since
 		// before a day.
 		table.NewDateFilter(&p.SubmittedAt).Label("Submitted for review"),
@@ -466,8 +462,6 @@ func postsTable(p *models.Post) *table.Table {
 			}}).Filters("submitted_at", "has_comments", "reading_time"),
 		).
 		Selectable().
-		ColumnManagerLayout(schema.ColumnManagerLayoutModal).
-		ColumnManagerColumns(2).
 		// Board members read the list, and nothing on it writes for
 		// them.
 		ReadOnlyFor(policies.ReadPostsOnly)
@@ -582,7 +576,7 @@ type Publish struct {
 // Definition shows the action on the posts that aren't published yet, with
 // the headline that readers will see in its modal.
 func (Publish) Definition(d *action.Definition[models.Post, PublishInput]) *action.Definition[models.Post, PublishInput] {
-	return d.Label("Publish").
+	return d.Label("Publish").PastLabel("Published").
 		Color(schema.ColorSuccess).
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(_ context.Context, post *models.Post) i18n.Label {
@@ -681,7 +675,7 @@ type SchedulePost struct{}
 
 // Definition asks for a time to come.
 func (SchedulePost) Definition(d *action.Definition[models.Post, SchedulePostInput]) *action.Definition[models.Post, SchedulePostInput] {
-	return d.Label("Schedule instead").
+	return d.Label("Schedule instead").PastLabel("Scheduled").
 		Schema(func(in *SchedulePostInput) []form.Component {
 			return []form.Component{
 				form.NewDateTimePicker(&in.PublishOn).
@@ -724,7 +718,7 @@ type PublishSelected struct{}
 
 // Definition asks the editor to confirm, and clears the selection after.
 func (PublishSelected) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish").
+	return d.Label("Publish").PastLabel("Published").
 		RequiresConfirmation().
 		ModalDescription("Readers see the selected posts that are ready at once.").
 		DeselectRecordsAfterCompletion().
@@ -757,7 +751,7 @@ type PublishNow struct{}
 
 // Definition labels the action, a button beside the section's heading.
 func (PublishNow) Definition(d *action.Definition[models.Post, struct{}]) *action.Definition[models.Post, struct{}] {
-	return d.Label("Publish now")
+	return d.Label("Publish now").PastLabel("Published")
 }
 
 // Authorize lets the staff who publish posts run it.
@@ -958,7 +952,7 @@ type feedArticle struct {
 
 // Definition asks the editor to confirm, and says what the sync does.
 func (SyncPartnerFeed) Definition(d *action.Definition[struct{}, struct{}]) *action.Definition[struct{}, struct{}] {
-	return d.Label("Sync partner feed").
+	return d.Label("Sync partner feed").PastLabel("Synced the partner feed").
 		RequiresConfirmation().
 		ModalDescription("New articles become drafts, and those already filed take the feed's title and teaser.")
 }

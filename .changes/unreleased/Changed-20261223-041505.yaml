@@ -1,0 +1,3 @@
+kind: Changed
+body: A date filter names its ends From and To, as a number range does, and marks the chosen range with a check.
+time: 2026-12-23T04:15:00.000000+07:00

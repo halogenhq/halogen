@@ -4,6 +4,7 @@ import { TriangleExclamationPointIcon } from 'lucide-react';
 import type { ActionModalProps } from '@/components/actions/action-modal';
 import { actionLabel } from '@/components/actions/builtin-actions';
 import { Icon } from '@/components/icon';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
 import { toast } from '@/lib/toast';
 
@@ -28,6 +29,11 @@ export function ModalIcon({ action }: { action: Action }) {
     ) : (
         <TriangleExclamationPointIcon aria-hidden="true" className={className} />
     );
+}
+
+// The line that the record's own description takes once it arrives.
+export function DescriptionSkeleton() {
+    return <Skeleton aria-hidden="true" className="my-0.5 h-4 w-2/3" />;
 }
 
 // The record's wording wins over the action's, and the action's over the page's.

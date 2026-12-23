@@ -24,7 +24,7 @@ type CopyCategoryInput struct {
 
 // Definition offers the action on posts with a category.
 func (CopyCategoryToSelected) Definition(d *action.Definition[models.Post, CopyCategoryInput]) *action.Definition[models.Post, CopyCategoryInput] {
-	return d.Label("Copy category to selected").Icon(schema.IconFolderInput).RequiresConfirmation().
+	return d.Label("Copy category to selected").PastLabel("Copied the category to other posts").Icon(schema.IconFolderInput).RequiresConfirmation().
 		ModalDescription("The selected posts take this post's category and subcategory.").ModalSubmitActionLabel("Copy category").
 		AccessSelectedRecords(func(in *CopyCategoryInput) *[]int64 { return &in.Posts }).
 		VisibleFunc(func(p *models.Post) bool { return p.CategoryID != nil })

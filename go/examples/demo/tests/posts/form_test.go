@@ -266,8 +266,8 @@ func TestANewPostIsAPublicDraftOpenToComments(t *testing.T) {
 		t.Errorf("the visibility is %v", visibility)
 	}
 	comments := formField(t, page, "comments_enabled")
-	if comments["component"] != "Radio" || comments["boolean"] != true || comments["default"] != true || comments["label"] != "Comments" {
-		t.Errorf("the comments' radio is %v", comments)
+	if comments["component"] != "Checkbox" || comments["default"] != true || comments["label"] != "Comments" {
+		t.Errorf("the comments' checkbox is %v", comments)
 	}
 
 	author.WithoutRedirects().PostJSON("/admin/forge/posts", map[string]any{"title": "Defaults"}).AssertFound()

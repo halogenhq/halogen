@@ -107,28 +107,36 @@ describe("a page's own props", () => {
 });
 
 describe('the page heading', () => {
-    it('focuses the heading once a slow visit removes the skeleton', async () => {
-        const { page } = renderLayout('/admin/categories');
-        const visit = {
-            id: 'visit-1',
-            url: new URL('/admin/categories', location.href),
-            method: 'get',
-            only: [],
-            except: [],
-            reset: [],
-        };
-        act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit } }));
-        });
-        await waitFor(() => expect(screen.queryByRole('heading', { level: 1 })).toBeNull());
-        act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'visit', page } }));
-        });
-        act(() => {
-            document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
-        });
-        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
-    });
+    it.each([
+        ['/admin/comments', 'Comments'],
+        ['/admin', 'Dashboard'],
+        ['/admin/comments/1', null],
+    ])(
+        'is the label of the item that a slow visit to %s goes to, and the page is focused as it lands',
+        async (to, label) => {
+            const { page } = renderLayout('/admin/categories');
+            const visit = {
+                id: 'visit-1',
+                url: new URL(to, location.href),
+                method: 'get',
+                only: [],
+                except: [],
+                reset: [],
+            };
+            act(() => {
+                document.dispatchEvent(new CustomEvent('inertia:before', { detail: { visit } }));
+            });
+            await waitFor(() => expect(document.querySelector('[aria-busy="true"]')).toBeTruthy());
+            expect(screen.queryByRole('heading', { level: 1 })?.textContent ?? null).toBe(label);
+            act(() => {
+                document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'visit', page } }));
+            });
+            act(() => {
+                document.dispatchEvent(new CustomEvent('inertia:finish', { detail: { visit } }));
+            });
+            expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+        },
+    );
 
     it('keeps the skip link working while the heading waits for its notice', () => {
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
@@ -177,7 +185,7 @@ describe('the sidebar', () => {
         renderLayout('/admin/posts');
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
         expect(within(sidebar).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
         expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
         expect(toggle.className.split(' ')).toContain('aria-expanded:bg-transparent');
         expect(toggle.className.split(' ')).not.toContain('aria-expanded:bg-muted');
@@ -393,6 +401,79 @@ describe('the top navigation', () => {
     });
 });
 
+describe("the page's name in the top bar", () => {
+    let report: (entry: object) => void;
+
+    beforeEach(() => {
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                observe = vi.fn();
+                disconnect = vi.fn();
+                constructor(callback: IntersectionObserverCallback) {
+                    report = (entry) => act(() => callback([entry as IntersectionObserverEntry], this as never));
+                }
+            },
+        );
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    const inBar = () => within(screen.getByRole('banner')).queryByText('Categories', { selector: '[aria-hidden]' });
+    const above = { isIntersecting: false, boundingClientRect: { height: 28, top: -40 } };
+
+    it('shows without its sidebar once the heading has scrolled under the bar, and is no second heading', () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+        renderLayout('/admin/categories', {}, null, {}, []);
+        expect(inBar()).toBeNull();
+        report({ isIntersecting: false, boundingClientRect: { height: 28, top: 900 } });
+        expect(inBar(), 'the heading is further down').toBeNull();
+        report({ isIntersecting: false, boundingClientRect: { height: 0, top: 0 } });
+        expect(inBar(), 'a slow visit hides it').toBeNull();
+        report(above);
+        expect(inBar()).toBeTruthy();
+        expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+        report({ isIntersecting: true, boundingClientRect: { height: 28, top: 80 } });
+        expect(inBar()).toBeNull();
+    });
+
+    it('stays out beside the open sidebar, whose item names the page', () => {
+        renderLayout('/admin/categories', {}, null, {}, []);
+        report(above);
+        expect(inBar()).toBeNull();
+    });
+});
+
+describe('the sidebar beside a docked side panel', () => {
+    const state = () => screen.getByRole('complementary', { name: 'Sidebar' }).getAttribute('data-halogen-state');
+    const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    const toggle = () =>
+        fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' }));
+    const panel = { assistant: { conversationsUrl: '/admin/assistant/conversations' } } as Partial<Panel>;
+
+    it('collapses to its rail on a narrow window, and comes back as the user left it', () => {
+        renderLayout('/admin/posts', panel, member);
+        press('Open the assistant');
+        expect(state()).toBe('collapsed');
+        press('Close');
+        expect(state()).toBe('expanded');
+        press('Open the assistant');
+        toggle();
+        expect(state(), 'the user opens it all the same').toBe('expanded');
+        toggle();
+        press('Close');
+        expect(state(), 'and what they chose stays').toBe('collapsed');
+        document.cookie = 'sidebar_state=; max-age=0; path=/';
+    });
+
+    it('stays open on a window with room for both', () => {
+        vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
+        renderLayout('/admin/posts', panel, member);
+        press('Open the assistant');
+        expect(state()).toBe('expanded');
+    });
+});
+
 describe('a panel without navigation or without the topbar', () => {
     it('draws no navigation, and the brand in the topbar', () => {
         renderLayout('/admin/posts', { withoutNavigation: true });
@@ -420,13 +501,13 @@ describe('a panel without navigation or without the topbar', () => {
         const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
         const heading = screen.getByRole('heading', { name: 'Categories' });
         expect(crumbs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Toggle Sidebar', expanded: true })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Toggle sidebar', expanded: true })).toBeTruthy();
     });
 
     it('heads the content with the breadcrumbs alone without either', () => {
         renderLayout('/admin/categories/1/edit', { withoutNavigation: true, withoutTopbar: true });
         expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Toggle Sidebar' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
     });
 });
 
@@ -435,7 +516,7 @@ describe('the topbar (U9)', () => {
         renderLayout('/admin/categories/1/edit', { userMenu: {} }, member);
         const banner = screen.getByRole('banner');
         const order = [
-            within(banner).getByRole('button', { name: 'Toggle Sidebar' }),
+            within(banner).getByRole('button', { name: 'Toggle sidebar' }),
             within(banner).getByRole('navigation', { name: 'Breadcrumb' }),
             within(banner).getByRole('button', { name: 'Search' }),
             within(banner).getByRole('button', { name: /Linh Tran/ }),
@@ -472,7 +553,7 @@ describe('the topbar (U9)', () => {
         unmount();
 
         renderLayout('/admin/categories/1/edit', { withoutBreadcrumbs: true });
-        expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' })).toBeTruthy();
+        expect(within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
         expect(divider()).toBeNull();
     });
 
@@ -596,7 +677,7 @@ describe("the shell's first paint", () => {
         } as Partial<Panel>);
         const layout = container.querySelector('[data-halogen-layout]');
         expect(layout?.getAttribute('data-halogen-density')).toBe('compact');
-        expect(screen.getByRole('button', { name: 'Toggle Sidebar', expanded: false })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Toggle sidebar', expanded: false })).toBeTruthy();
     });
 });
 
@@ -609,7 +690,7 @@ describe("the sidebar's breakpoint", () => {
         windowWidth(900);
         renderLayout('/admin/posts');
         expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull();
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
         expect(toggle.getAttribute('aria-expanded')).toBe('false');
         expect(toggle.hasAttribute('aria-controls')).toBe(false);
         fireEvent.click(toggle);
@@ -621,7 +702,7 @@ describe("the sidebar's breakpoint", () => {
     it('opens and closes over the page from its shortcut, except where an editor takes the key', async () => {
         windowWidth(900);
         renderLayout('/admin/posts');
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
         const content = screen.getByText('Content');
         content.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
         fireEvent.keyDown(content, { key: 'b', ctrlKey: true });
@@ -645,7 +726,7 @@ describe("the sidebar's breakpoint", () => {
     it('closes over the page as a visit to another page starts, so that the tap shows that page', async () => {
         windowWidth(390);
         renderLayout('/admin/posts');
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
         fireEvent.click(toggle);
         await screen.findByRole('dialog', { name: 'Sidebar' });
         const visit = {
@@ -670,7 +751,7 @@ describe("the sidebar's breakpoint", () => {
         renderLayout('/admin/posts', { sidebar: { collapsible: 'none' } });
         expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull();
         expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull();
-        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle sidebar' });
         fireEvent.click(toggle);
         const sheet = await screen.findByRole('dialog', { name: 'Sidebar' });
         expect(within(sheet).getByRole('link', { name: 'Posts' })).toBeTruthy();

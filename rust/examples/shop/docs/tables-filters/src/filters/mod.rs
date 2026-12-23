@@ -20,6 +20,20 @@ pub mod usage {
     }
 }
 
+pub mod promoted {
+    use crate::models::*;
+    use halogen::table::{DateFilter, SelectFilter, Table, TernaryFilter, TextColumn};
+    pub fn table(table: Table<Order>) -> Table<Order> {
+        //#region tables/filters/promoted
+        table.columns((TextColumn::new(Order::number),)).filters((
+            SelectFilter::new(Order::status).enum_options().promoted(),
+            DateFilter::new(Order::placed_at).label("Placed"),
+            TernaryFilter::new(Order::shipped_at).label("Shipped"),
+        ))
+        //#endregion tables/filters/promoted
+    }
+}
+
 pub mod always_visible {
     use crate::models::*;
     use halogen::table::{DateFilter, SelectFilter, Table, TernaryFilter, TextColumn};

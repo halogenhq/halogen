@@ -2,16 +2,13 @@ import { translator, type AuthMultiFactorChallengeProps, type MessageKey, type S
 import { getPasskey, isPasskeySupported } from '@halogenhq/core/multi-factor-authentication';
 import { Form, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
-import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor-authentication';
+import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
 import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import AuthLayout from '@/layouts/auth-layout';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
 
 type Props = AuthMultiFactorChallengeProps;
@@ -75,19 +72,20 @@ export default function MultiFactorChallenge(props: Props) {
                 </div>
             )}
             {others.length > 0 && (
-                <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-2">
-                    <FieldSeparator>{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
-                    {others.map((other) => (
-                        <Button
-                            key={other.id}
-                            variant="outline"
-                            className={cn('h-control', controlSurface)}
-                            render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
-                            onClick={() => setRecovery(false)}
-                        >
-                            {other.label}
-                        </Button>
-                    ))}
+                <nav aria-label={t('auth.multi_factor.challenge.methods')} className="flex flex-col gap-6">
+                    <FieldSeparator className="my-0">{t('auth.multi_factor.challenge.methods')}</FieldSeparator>
+                    <div className="flex flex-col gap-2">
+                        {others.map((other) => (
+                            <Button
+                                key={other.id}
+                                variant="outline"
+                                render={<Link href={`${url}?${new URLSearchParams({ provider: other.id })}`} replace />}
+                                onClick={() => setRecovery(false)}
+                            >
+                                {other.label}
+                            </Button>
+                        ))}
+                    </div>
                 </nav>
             )}
             {isLoggedIn ? (
@@ -111,10 +109,11 @@ function PasskeyChallenge({ url, provider, options }: { url: string; provider: s
     const supported = isPasskeySupported() && !!options;
 
     const confirm = async () => {
+        setError(undefined);
         setPending(true);
         const code = await getPasskey(options as Parameters<typeof getPasskey>[0]);
         if (!code) {
-            void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
+            setError(t('auth.multi_factor.passkey.failed'));
             setPending(false);
             return;
         }

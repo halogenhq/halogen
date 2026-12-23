@@ -71,6 +71,9 @@ impl<M, V: FormValue> Radio<M, V> {
         );
         let mut field = Field::of(&column, V::NULLABLE);
         field.set_json_schema(V::json_schema);
+        if !V::NULLABLE {
+            field.set_needs_choice();
+        }
         let mut spec = RadioSpec {
             field,
             options: Vec::new(),

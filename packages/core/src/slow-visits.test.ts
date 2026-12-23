@@ -123,13 +123,13 @@ describe('awaitsAnotherPage', () => {
 });
 
 describe('watchSlowVisits', () => {
-    let slow: Mock<(slow: boolean) => void>;
+    let slow: Mock<(url: string | undefined) => void>;
     let stop: () => void;
 
     beforeEach(() => {
         vi.useFakeTimers();
         window.history.replaceState(null, '', '/admin/posts');
-        slow = vi.fn<(slow: boolean) => void>();
+        slow = vi.fn<(url: string | undefined) => void>();
         stop = watchSlowVisits(slow);
     });
 
@@ -145,9 +145,9 @@ describe('watchSlowVisits', () => {
         vi.advanceTimersByTime(SLOW_VISIT_DELAY - 1);
         expect(slow).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
-        expect(slow).toHaveBeenLastCalledWith(true);
+        expect(slow).toHaveBeenLastCalledWith('/admin/comments');
         fire('finish', comments);
-        expect(slow).toHaveBeenLastCalledWith(false);
+        expect(slow).toHaveBeenLastCalledWith(undefined);
     });
 
     it('never calls a visit that lands within the delay slow', async () => {
@@ -156,7 +156,7 @@ describe('watchSlowVisits', () => {
         vi.advanceTimersByTime(SLOW_VISIT_DELAY - 1);
         fire('finish', comments);
         vi.advanceTimersByTime(SLOW_VISIT_DELAY);
-        expect(slow).not.toHaveBeenCalledWith(true);
+        expect(slow).not.toHaveBeenCalledWith('/admin/comments');
     });
 
     it('follows the visit that supersedes another, whose finish it ignores', async () => {
@@ -169,9 +169,9 @@ describe('watchSlowVisits', () => {
         vi.advanceTimersByTime(SLOW_VISIT_DELAY / 2);
         expect(slow).not.toHaveBeenCalled();
         vi.advanceTimersByTime(SLOW_VISIT_DELAY / 2);
-        expect(slow).toHaveBeenLastCalledWith(true);
+        expect(slow).toHaveBeenLastCalledWith('/admin/tags');
         fire('finish', tags);
-        expect(slow).toHaveBeenLastCalledWith(false);
+        expect(slow).toHaveBeenLastCalledWith(undefined);
     });
 
     it('ignores a reload of the page it is on', async () => {

@@ -31,6 +31,9 @@ type FilterBase struct {
 	Label string `json:"label"`
 	// Name is the filter's key in `filter[name]`.
 	Name string `json:"name"`
+	// Promoted is whether the list shows the filter as a button of its own beside its search, which
+	// applies as it changes. A table has at most three.
+	Promoted *bool `json:"promoted,omitzero"`
 }
 
 // TernaryFilter is a filter of three choices: the records whose column is true, or holds a value,

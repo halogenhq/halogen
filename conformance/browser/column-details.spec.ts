@@ -3,14 +3,14 @@
 // check or a cross; and the Staff list's Fees tooltip, which a tap opens on a touch screen. It changes nothing.
 import type { Locator } from '@playwright/test';
 
-import { columnIndex, expect, records, staff, test } from './support';
+import { cellsOf, columnIndex, expect, records, staff, test } from './support';
 
 test.use({ storageState: staff('admin') });
 
 async function cells(table: Locator, header: string) {
     const index = await columnIndex(table, header);
     expect(index, `the table has a column headed ${header}`).toBeGreaterThanOrEqual(0);
-    return (await records(table).all()).map((row) => row.getByRole('cell').nth(index));
+    return (await records(table).all()).map((row) => cellsOf(row).nth(index));
 }
 
 /** The first line of a cell's text, such as a post's title without the excerpt under it. */

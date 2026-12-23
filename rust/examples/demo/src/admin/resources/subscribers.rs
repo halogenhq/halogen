@@ -100,16 +100,21 @@ impl halogen::ResourceHooks for SubscriberResource {
                     other => other,
                 })
                 .column_span_full(),
-            TextInput::new(Subscriber::first_name).required().max_length(100),
-            TextInput::new(Subscriber::last_name).max_length(100),
+            TextInput::new(Subscriber::first_name)
+                .required()
+                .max_length(100)
+                .column_span(1),
+            TextInput::new(Subscriber::last_name).max_length(100).column_span(1),
             Select::new(Subscriber::status)
                 .enum_options()
                 .required()
-                .default(SubscriberStatus::Pending),
+                .default(SubscriberStatus::Pending)
+                .column_span(1),
             Select::language(Subscriber::locale)
                 .label("Language")
                 .only(LOCALES.map(|(locale, _)| locale))
-                .default("en"),
+                .default("en")
+                .column_span(1),
             CheckboxList::new(Subscriber::interests)
                 .label("Editions")
                 .options(EDITIONS)

@@ -102,7 +102,7 @@ func TestASelectOfABelongsToRelationshipLoadsItsOptionsFromTheServer(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"component":"Select","label":"Author id","name":"author_id","relationship":{"preload":true,"titleAttribute":"name"},"required":false}`
+	want := `{"component":"Select","label":"Author id","name":"author_id","relationship":{"preload":true,"titleAttribute":"name"},"required":true}`
 	if !equalJSON(t, got, want) {
 		t.Errorf("the select is\n%s\nnot\n%s", got, want)
 	}

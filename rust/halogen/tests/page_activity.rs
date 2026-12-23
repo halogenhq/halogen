@@ -325,7 +325,7 @@ async fn a_run_of_a_pages_action_shows_to_whom_the_page_opens(app: Application) 
     };
     assert_eq!(
         runs(&EDITOR).await,
-        [(json!("Recount the budget"), json!("budget"), json!("action"))]
+        [(json!("Ran Recount the budget"), json!("budget"), json!("action"))]
     );
     assert!(runs(&WRITER).await.is_empty());
 }

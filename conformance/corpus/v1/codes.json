@@ -32,7 +32,7 @@
                         "component": "Select",
                         "name": "slug",
                         "label": "Time zone",
-                        "required": false,
+                        "required": true,
                         "optionsSource": {
                             "kind": "timeZone",
                             "codes": [
@@ -45,7 +45,7 @@
                         "component": "Select",
                         "name": "status",
                         "label": "Currency",
-                        "required": false,
+                        "required": true,
                         "optionsSource": {
                             "kind": "currency",
                             "codes": [

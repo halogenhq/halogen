@@ -169,13 +169,14 @@ pub trait ResourceHooks: ModelResource + Sized {
         actions
     }
 
-    /// The actions in the edit page's header. Without it, the header shows View and Delete, and a
-    /// simple resource's edit modal shows none.
+    /// The actions in the edit page's header. Without it, the header shows Delete, and View
+    /// unless `record_sub_navigation` lists the View page. A simple resource's edit modal shows none.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }
 
-    /// The actions in the View page's header. Without it, the header shows Edit.
+    /// The actions in the View page's header. Without it, the header shows Edit,
+    /// unless `record_sub_navigation` lists the edit page.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }
@@ -746,13 +747,14 @@ pub trait StoreHooks: StoreResource {
         actions
     }
 
-    /// The edit page's header actions. Without it, View and Delete, and a simple resource's edit modal
-    /// shows none.
+    /// The edit page's header actions. Without it, Delete, and View unless `record_sub_navigation`
+    /// lists the View page. A simple resource's edit modal shows none.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }
 
-    /// The View page's header actions. Without it, Edit.
+    /// The View page's header actions. Without it, Edit, unless `record_sub_navigation` lists the edit
+    /// page.
     fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
         actions
     }

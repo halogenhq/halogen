@@ -51,10 +51,10 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     const sentLinks = links(resetLinks).length;
     await page.getByLabel('Email address').fill(email);
     await page.getByRole('button', { name: 'Email password reset link' }).click();
-    await expect(
-        toast(page, "If an account matches, we've emailed it a link to reset its password."),
-        'the request shows the same toast whoever asks',
-    ).toBeVisible();
+    const answer = page.getByText(`If an account matches ${email}, we've emailed it a link to reset its password.`);
+    await expect(answer, 'the answer takes the place of the form').toBeFocused();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await audit(page, 'the answer to a reset request');
 
     // The link sets a new password, then leads to the login page.
     const reset = await nextLink(resetLinks, sentLinks);
@@ -104,13 +104,13 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await passwordForm.getByLabel('Current password').fill('wrong-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await passwordForm.getByRole('button', { name: 'Update password' }).click();
+    await page.getByRole('button', { name: 'Update password' }).click();
     await passwordForm.getByText('The password is incorrect.').waitFor();
     await expect(passwordForm.getByLabel('New password'), 'a failed update clears the passwords').toHaveValue('');
     await passwordForm.getByLabel('Current password').fill('second-password');
     await passwordForm.getByLabel('New password').fill('third-password');
     await passwordForm.getByLabel('Confirm password').fill('third-password');
-    await passwordForm.getByRole('button', { name: 'Update password' }).click();
+    await page.getByRole('button', { name: 'Update password' }).click();
     await toast(page, 'Password updated.').waitFor();
     await expect(page, 'an update stays on the profile').toHaveURL('/admin/forge/profile');
 

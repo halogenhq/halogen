@@ -119,6 +119,8 @@ test('a slow visit to another page shows a skeleton in its place until it lands'
     ).toBeHidden();
     await expect.poll(() => busyAncestors(skeleton), 'which the content marks busy').toBe(1);
 
+    await expect(page.getByRole('heading', { level: 1 }), 'under the title that the page will have').toHaveText('Categories');
+
     release();
     await expect(page.getByRole('table', { name: 'Categories', exact: true }), 'the next page lands').toBeVisible();
     await expect(skeleton).toBeHidden();

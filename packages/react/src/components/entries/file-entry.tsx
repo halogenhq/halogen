@@ -4,7 +4,7 @@ import { DownloadIcon, FileIcon, FileTextIcon, FilmIcon, ImageIcon, MusicIcon, t
 import { Placeholder } from '@/components/columns/placeholder';
 import { DownloadLink } from '@/components/files/download-link';
 import { useFileViewer, type FileOpeners } from '@/components/files/use-file-viewer';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -36,7 +36,7 @@ export function FileEntryContent({ component, value }: { component: FileEntry; v
 type FileRowProps = { file: FileDetails; open?: ReturnType<FileOpeners['opener']> };
 
 const NAME =
-    'relative hit-area min-w-0 truncate rounded-sm text-start font-medium link-underline outline-none focus-visible:ring-2 focus-visible:ring-ring';
+    'relative hit-area min-w-0 truncate rounded-sm text-start font-medium link-underline outline-ring focus-visible:outline-2 focus-visible:outline-offset-2';
 
 function FileRow({ file, open }: FileRowProps) {
     const t = useTranslator();
@@ -65,7 +65,7 @@ function FileRow({ file, open }: FileRowProps) {
                 <span className="text-xs text-muted-foreground">{facts.filter(Boolean).join(' · ')}</span>
             </div>
             {file.downloadUrl && (
-                <Button variant="ghost" size="icon-sm" aria-label={download} render={<DownloadLink file={file} />}>
+                <Button variant="ghost" size="sm" iconOnly aria-label={download} render={<DownloadLink file={file} />}>
                     <DownloadIcon aria-hidden="true" />
                 </Button>
             )}

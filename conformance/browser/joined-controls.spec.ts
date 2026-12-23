@@ -23,15 +23,15 @@ test("a venue's amenities keep their gap, and its postal code and city share one
         'separate buttons keep the toggle group gap',
     ).toBe('8px');
 
-    // The group holds one row from 20 rem, which the venue's form gives it from 1024 px, and stacks on a phone.
-    for (const width of [1440, 1280, 1024]) {
+    // The group holds one row from 20 rem, which the venue's form gives it on most phones, and stacks on the narrowest.
+    for (const width of [1440, 1280, 1024, 390]) {
         await page.setViewportSize({ width, height: 900 });
         const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
         const city = await box(page.getByRole('combobox', { name: 'City' }));
         expect(Math.round(city.y), `the city sits beside the postal code at ${width}`).toBe(Math.round(postal.y));
         expect(city.width, `the city keeps its two columns at ${width}`).toBeGreaterThan(postal.width);
     }
-    for (const width of [390]) {
+    for (const width of [320]) {
         await page.setViewportSize({ width, height: 900 });
         const postal = await box(page.getByRole('textbox', { name: 'Postal code' }));
         const city = await box(page.getByRole('combobox', { name: 'City' }));
@@ -110,14 +110,14 @@ test("a post's stage buttons join in one row while it fits, and part and wrap wh
             )
             .not.toBe('rgba(0, 0, 0, 0)');
         let joinedWidth = Infinity;
-        for (const width of [1440, 1280, 1024, 390]) {
+        for (const width of [1440, 1280, 1024, 390, 320]) {
             const at = `at ${width} px, ${density}, as the ${role}`;
             await page.setViewportSize({ width, height: 900 });
             const { joined, rows, perRow, count, past, rowWidth, fieldWidth } = await stage(page, label);
             if (width === 1440 && role === 'admin') expect(joined, `the stage is one joined row ${at}`).toBe(true);
             if (joined) joinedWidth = rowWidth;
             if (fieldWidth >= joinedWidth) expect(joined, `the stage rejoins when it fits ${at}`).toBe(true);
-            if (width === 390 && density === 'comfortable') expect(joined, `the stage parts ${at}`).toBe(false);
+            if (width === 320 && density === 'comfortable') expect(joined, `the stage parts ${at}`).toBe(false);
             if (!joined) expect(rows, `the parted stage never stacks one button a row ${at}`).toBeLessThan(count);
             // Parted rows hold as many buttons as each other, the last one fewer at most, so none is left alone.
             if (!joined) expect(Math.max(...perRow) - Math.min(...perRow), `the parted rows balance ${at}`).toBeLessThan(2);

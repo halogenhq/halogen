@@ -8,37 +8,37 @@
 @utility record-row {
     outline: none;
 
-    &:focus-visible > td {
+    &:focus-visible > * {
         box-shadow:
             inset 0 2px var(--color-ring),
             inset 0 -2px var(--color-ring);
     }
 
-    &:focus-visible > td:first-child {
+    &:focus-visible > :first-child {
         box-shadow:
             inset 2px 2px var(--color-ring),
             inset 0 -2px var(--color-ring);
     }
 
-    &:focus-visible > td:last-child {
+    &:focus-visible > :last-child {
         box-shadow:
             inset -2px -2px var(--color-ring),
             inset 0 2px var(--color-ring);
     }
 
-    &:focus-visible:dir(rtl) > td:first-child {
+    &:focus-visible:dir(rtl) > :first-child {
         box-shadow:
             inset -2px -2px var(--color-ring),
             inset 0 2px var(--color-ring);
     }
 
-    &:focus-visible:dir(rtl) > td:last-child {
+    &:focus-visible:dir(rtl) > :last-child {
         box-shadow:
             inset 2px 2px var(--color-ring),
             inset 0 -2px var(--color-ring);
     }
 
-    &:focus-visible > td:first-child:last-child {
+    &:focus-visible > :first-child:last-child {
         box-shadow:
             inset 2px 2px var(--color-ring),
             inset -2px -2px var(--color-ring);

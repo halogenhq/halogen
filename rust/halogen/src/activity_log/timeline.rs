@@ -198,11 +198,41 @@ pub(crate) struct Narrowing {
     fields: Vec<Shown>,
     access: Arc<FieldAccess>,
     unseen: Unseen,
-    actions: BTreeMap<String, String>,
+    actions: BTreeMap<String, RunLabel>,
     // The fields that a record page alone shows, each with the page's slug and the viewer's access to its form.
     page_fields: Vec<(String, Arc<FieldAccess>, Shown)>,
     // The panel's content locales, a translatable field's change showing for each.
     locales: Vec<schema::ContentLocale>,
+}
+
+/// What the log says of an action's runs: the label that the action gives them, or else what the catalogs call its event,
+/// or else "Ran" with the trigger's label.
+#[derive(Debug, Clone)]
+pub(crate) struct RunLabel {
+    label: String,
+    past: Option<String>,
+}
+
+impl RunLabel {
+    pub(crate) fn of(action: schema::Action) -> (String, Self) {
+        let label = Self {
+            label: action.label,
+            past: action.past_label,
+        };
+        (action.name, label)
+    }
+
+    pub(crate) fn text<U: PanelUser>(self, panel: &AnyPanel<U>, event: &str) -> String {
+        self.past
+            .or_else(|| worded(panel, event))
+            .unwrap_or_else(|| panel.trans("activity.ran", &[("label", &self.label)]))
+    }
+}
+
+fn worded<U: PanelUser>(panel: &AnyPanel<U>, event: &str) -> Option<String> {
+    let key = format!("{ACTIVITY_EVENT}{event}");
+    let label = panel.localization.translator.lookup(&i18n::locale(), &key)?;
+    (!label.is_empty()).then(|| label.into_owned())
 }
 
 struct Shown {
@@ -251,7 +281,7 @@ impl Narrowing {
         .into_iter()
         .flatten()
         .flat_map(schema::ActionItem::actions)
-        .map(|action| (action.name.clone(), action.label.clone()))
+        .map(|action| RunLabel::of(action.clone()))
         .chain(form_action_labels(resource.schema().form_actions()))
         .collect();
         let mut unseen = Unseen::of(panel, resource, user).await?;
@@ -290,7 +320,7 @@ impl Narrowing {
     pub(crate) async fn of_page<U: PanelUser>(
         title: String,
         form: &FormSpec,
-        actions: Vec<(String, String)>,
+        actions: Vec<(String, RunLabel)>,
         user: &U,
     ) -> laravel::Result<Self> {
         let (shown, access) = form.schema_for(user).await?;
@@ -307,7 +337,7 @@ impl Narrowing {
     }
 
     // A page without a form has no changes to show, but the runs of its header actions.
-    pub(crate) fn of_actions(title: String, actions: Vec<(String, String)>) -> Self {
+    pub(crate) fn of_actions(title: String, actions: Vec<(String, RunLabel)>) -> Self {
         Self {
             model_label: title,
             fields: Vec::new(),
@@ -496,14 +526,11 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
     });
 }
 
-/// The name and the label of each of `actions`, a form's.
+/// The name of each of `actions`, a form's, and what the log says of its runs.
 pub(crate) fn form_action_labels<'a>(
     actions: impl IntoIterator<Item = &'a FormActionEntry>,
-) -> impl Iterator<Item = (String, String)> {
-    actions.into_iter().map(|entry| {
-        let action = entry.to_schema().action;
-        (action.name, action.label)
-    })
+) -> impl Iterator<Item = (String, RunLabel)> {
+    actions.into_iter().map(|entry| RunLabel::of(entry.to_schema().action))
 }
 
 /// Whether `stored` tells what happened beside a write: a login, an export or a refused request.
@@ -540,11 +567,8 @@ pub(crate) fn entry<U: PanelUser>(
                     .remove(&stored.event)
                     .filter(|_| stored.resource.is_none())
             })
-            .or_else(|| {
-                let key = format!("{ACTIVITY_EVENT}{}", stored.event);
-                let label = panel.localization.translator.lookup(&i18n::locale(), &key)?;
-                (!label.is_empty()).then(|| label.into_owned())
-            })
+            .map(|label| label.text(panel, &stored.event))
+            .or_else(|| worded(panel, &stored.event))
             .unwrap_or_else(|| headline(&stored.event));
         (kind, label)
     };

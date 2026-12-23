@@ -99,13 +99,12 @@ test("the links keep their place beside a title that wraps, and end the actions'
     const more = page.getByRole('button', { name: vi['actions.more'], exact: true });
     await expect(async () => {
         const [links, heading] = [await box(place), await box(title)];
-        expect(links.y, 'under the title').toBeGreaterThanOrEqual(heading.y + heading.height);
-        for (const control of [page.getByRole('button', { name: 'Duyệt', exact: true }), more]) {
-            const { y, height } = await box(control);
-            expect(y + height / 2, 'the actions and the links are one row').toBeCloseTo(links.y + links.height / 2, 0);
-        }
+        expect(links.x, 'beside the title').toBeGreaterThanOrEqual(heading.x + heading.width);
+        const { y, height } = await box(more);
+        expect(y + height / 2, "the actions' menu and the links are one row").toBeCloseTo(links.y + links.height / 2, 0);
     }).toPass();
     await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Duyệt', exact: true }), 'the menu holds every action').toBeVisible();
     await expect(
         page.getByRole('menuitem', { name: vi['actions.view'], exact: true }),
         "the menu's View keeps the list",

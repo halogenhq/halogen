@@ -30,6 +30,7 @@ impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
         definition
             .label("Submit for review")
+            .past_label("Submitted it for review")
             .requires_confirmation()
             .modal_description_with(|post| {
                 lang::get!("The editors review “:title” before it's published.", title = post.title)

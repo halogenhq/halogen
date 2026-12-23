@@ -86,6 +86,7 @@ pub struct Field {
     column_order: Responsive<i16>,
     nullable: bool,
     needs_value: bool,
+    needs_choice: bool,
     default: Option<Value>,
     default_with: Option<UserDefault>,
     fill_on_create: Option<UserDefault>,
@@ -177,6 +178,7 @@ impl Field {
             column_order: Responsive::default(),
             nullable,
             needs_value: false,
+            needs_choice: false,
             default: None,
             default_with: None,
             fill_on_create: None,
@@ -263,6 +265,18 @@ impl Field {
     pub(crate) fn is_required_on(&self, operation: Operation) -> bool {
         self.rules.is_required_on(operation)
             || (self.needs_value && self.is_writable_on(operation) && !self.has_default())
+    }
+
+    // Marked, too, is a choice that the page can't save empty, such as a select's of a column that isn't an `Option`. A
+    // create that leaves it out keeps the model's default, so only an empty one fails.
+    fn is_marked_required_on(&self, operation: Operation) -> bool {
+        let needs_choice = self.needs_choice && !self.rules.offers_empty_text();
+        self.is_required_on(operation) || (needs_choice && self.is_writable_on(operation) && !self.has_default())
+    }
+
+    /// Whether `value` is the empty value that the column doesn't take.
+    pub(crate) fn lacks(&self, value: Option<&Value>) -> bool {
+        (self.needs_value || self.needs_choice) && value.is_some_and(Value::is_null)
     }
 
     /// Whether the column takes `null`: it is an `Option`.
@@ -710,7 +724,9 @@ impl Field {
     }
 
     pub(crate) fn base(&self) -> FieldBase {
-        let required = self.is_required();
+        let required = [Operation::Create, Operation::Edit]
+            .into_iter()
+            .all(|operation| self.is_marked_required_on(operation));
         let disabled = OPERATIONS.iter().all(|operation| self.is_disabled_on(*operation));
         FieldBase {
             name: self.name.into(),
@@ -725,7 +741,7 @@ impl Field {
             } else {
                 OPERATIONS
                     .into_iter()
-                    .filter(|operation| self.is_required_on(*operation))
+                    .filter(|operation| self.is_marked_required_on(*operation))
                     .collect()
             },
             hidden_on: OPERATIONS
@@ -927,6 +943,10 @@ impl Field {
 
     pub(crate) fn set_needs_value(&mut self) {
         self.needs_value = true;
+    }
+
+    pub(crate) fn set_needs_choice(&mut self) {
+        self.needs_choice = true;
     }
 
     pub(crate) fn set_password(&mut self) {

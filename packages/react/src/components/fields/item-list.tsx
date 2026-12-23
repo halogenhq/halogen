@@ -4,24 +4,24 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormActionTrigger } from '@/components/fields/form-action-trigger';
 import { useShownActions } from '@/components/fields/form-actions';
+import { ItemButton } from '@/components/fields/item-button';
 import { SortableItem, SortableList } from '@/components/fields/sortable';
 import type { FormContext, ListComponent } from '@/components/form/form-field';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFormSelector } from '@/hooks/use-form-store';
-import { cn } from '@/lib/cn';
+import { useItemFocus } from '@/hooks/use-item-focus';
+import { useOfferBack } from '@/hooks/use-offer-back';
 import { useTranslator } from '@/lib/i18n';
 
 export type ListFieldProps<Name extends ListComponent['component']> = {
@@ -66,19 +66,20 @@ export type ListEdits<T> = {
     move: (index: number, to: number) => void;
     // Answers the item's key.
     insert: (index: number, item: T) => string;
-    remove: (index: number) => void;
+    // `heading` names the item in the toast that offers it back.
+    remove: (index: number, heading: string) => void;
     // `order` is a move's order of the items' keys.
     reorder: (order: string[]) => void;
 };
 
 // A change reads the items as it is made, since the list draws again only as they come, go or move, and writes them with
 // their keys, which follow them.
-export function listEdits<T extends FormDataConvertible>(
+function listEdits<T extends FormDataConvertible>(
     store: FormStore,
     field: ListComponent,
     keys: string[],
     setKeys: (keys: string[]) => void,
-): ListEdits<T> {
+): Omit<ListEdits<T>, 'remove'> & { remove: (index: number) => void } {
     const items = () => itemsOf(store.getSnapshot(), field.name) as T[];
     const write = (next: T[], nextKeys: string[]) => {
         store.moveItems(
@@ -98,6 +99,33 @@ export function listEdits<T extends FormDataConvertible>(
         remove: (index) => write(remove(items(), index), remove(keys, index)),
         reorder: (order) => write(inOrder(items(), keys, order), order),
     };
+}
+
+// The edits, with the focus that follows an item as it comes or goes, and a deleted item offered back.
+export function useListEdits<T extends FormDataConvertible>(
+    store: FormStore,
+    field: ListComponent,
+    keys: string[],
+    setKeys: (keys: string[]) => void,
+) {
+    const edits = listEdits<T>(store, field, keys, setKeys);
+    const { root, focusAdded, focusAfter } = useItemFocus(keys);
+    const offerBack = useOfferBack<T>((index, item) => focusAdded(edits.insert(Math.min(index, keys.length), item)));
+    const edit: ListEdits<T> = {
+        ...edits,
+        insert: (index, item) => {
+            const key = edits.insert(index, item);
+            focusAdded(key);
+            return key;
+        },
+        remove: (index, heading) => {
+            const item = itemsOf(store.getSnapshot(), field.name)[index] as T;
+            focusAfter(index);
+            edits.remove(index);
+            offerBack(index, item, heading);
+        },
+    };
+    return [edit, root] as const;
 }
 
 export function itemsOf({ values }: FormSnapshot, name: string): unknown[] {
@@ -154,12 +182,13 @@ export function ItemList({ keys, reorderable, onReorder, orientation, children, 
 
 // A `SortableItem` in a list that reorders, or a plain element.
 export function ListItem({ value, sortable, ...props }: { value: string; sortable: boolean } & PartProps<'div'>) {
-    if (sortable) return <SortableItem value={value} {...props} />;
+    if (sortable) return <SortableItem value={value} data-item="" {...props} />;
     const { render, className, children, ...rest } = props;
     return renderElement(
         'div',
         {
             ...rest,
+            'data-item': '',
             className: typeof className === 'string' ? className : undefined,
             children: typeof children === 'function' ? null : children,
         },
@@ -215,7 +244,9 @@ export function ItemActions({
                     <CopyIcon />
                 </ItemButton>
             )}
-            {can.delete && <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index)} />}
+            {can.delete && (
+                <DeleteButton heading={heading} confirm={confirm} onDelete={() => edit.remove(index, heading)} />
+            )}
         </>
     );
 }
@@ -254,12 +285,9 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                            {t('actions.cancel')}
-                        </AlertDialogCancel>
+                        <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
-                            variant="destructive"
-                            className="h-control"
+                            variant="danger"
                             onClick={() => {
                                 setOpen(false);
                                 onDelete();
@@ -276,14 +304,7 @@ function DeleteButton({ heading, confirm, onDelete }: { heading: string; confirm
 
 export function AddButton({ id, onClick, children }: { id?: string; onClick: () => void; children: ReactNode }) {
     return (
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className={cn('h-control-sm w-fit', controlSurface)}
-            id={id}
-            onClick={onClick}
-        >
+        <Button type="button" variant="outline" size="sm" className="w-fit" id={id} data-item-add="" onClick={onClick}>
             <PlusIcon aria-hidden="true" data-icon="inline-start" />
             {children}
         </Button>
@@ -298,32 +319,6 @@ export function AddBetween({ label, onClick }: { label: string; onClick: () => v
                 <PlusIcon />
             </ItemButton>
         </div>
-    );
-}
-
-export function ItemButton({
-    label,
-    disabled,
-    onClick,
-    children,
-}: {
-    label: string;
-    disabled?: boolean;
-    onClick: () => void;
-    children: ReactNode;
-}) {
-    return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={onClick}
-        >
-            {children}
-        </Button>
     );
 }
 

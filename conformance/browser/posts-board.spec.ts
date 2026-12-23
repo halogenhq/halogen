@@ -1,4 +1,4 @@
-// The posts' board, which the View button offers beside the list: the desk drags a post from one stage to the next,
+// The posts' board, which the toolbar offers beside the list: the desk drags a post from one stage to the next,
 // and a contributor hands their draft to review from the keyboard. A move that the board's rule refuses puts the card
 // back and says why. Each scenario puts its post back in the stage that the seed gave it.
 import type { Locator, Page } from '@playwright/test';
@@ -29,14 +29,13 @@ async function drag(page: Page, from: Locator, to: Locator) {
 test.describe('the desk', () => {
     test.use({ storageState: staff('admin') });
 
-    test('opens the board from View, drags a pitch to Draft and back, and finds it there after a reload', async ({
+    test('opens the board from the toolbar, drags a pitch to Draft and back, and finds it there after a reload', async ({
         page,
     }) => {
-        await page.goto('/admin/forge/posts');
-        await page.getByRole('button', { name: 'View', exact: true }).click();
+        // Room for the dragged card below the drafts that other tests leave.
+        await page.goto('/admin/forge/posts?per_page=50');
         await page.getByRole('button', { name: 'Board', exact: true }).click();
         await expect(page).toHaveURL(/layout=board/);
-        await page.keyboard.press('Escape');
 
         const pitches = stage(page, 'Pitch');
         const drafts = stage(page, 'Draft');

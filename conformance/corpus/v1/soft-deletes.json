@@ -126,7 +126,10 @@
             "click": {
                 "role": "button",
                 "name": {
-                    "message": "table.actions.open"
+                    "message": "table.actions.open_for",
+                    "replace": {
+                        "title": "Rust in production"
+                    }
                 }
             }
         },
@@ -254,7 +257,10 @@
             "click": {
                 "role": "checkbox",
                 "name": {
-                    "message": "table.selection.select_row"
+                    "message": "table.selection.select_record",
+                    "replace": {
+                        "title": "Rust in production"
+                    }
                 }
             }
         }

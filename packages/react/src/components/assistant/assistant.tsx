@@ -1,12 +1,13 @@
 import type { ConversationMessage } from '@halogenhq/core';
 import { answerText } from '@halogenhq/core/markdown';
 import { announce } from '@ui-sdk/core';
-import { ArrowRightIcon, LoaderCircleIcon } from 'lucide-react';
+import { ArrowRightIcon } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode, type RefCallback, type UIEvent } from 'react';
 import { Composer } from '@/components/assistant/composer';
+import { Spinner } from '@/components/patterns/spinner';
 import { Message } from '@/components/assistant/message';
 import { useConversation } from '@/components/assistant/use-conversation';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';
 
@@ -88,7 +89,7 @@ export function Assistant({
                             ))}
                             {working && !showsProgress(last) && (
                                 <li className="flex items-center gap-2 text-muted-foreground">
-                                    <LoaderCircleIcon aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+                                    <Spinner className="size-4" />
                                     {t('assistant.state.working')}
                                 </li>
                             )}

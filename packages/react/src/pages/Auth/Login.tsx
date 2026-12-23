@@ -1,6 +1,5 @@
 import {
     frameDraft,
-    loginLabel,
     requestJson,
     translator,
     type AuthLoginProps,
@@ -14,19 +13,16 @@ import {
 } from '@halogenhq/core/multi-factor-authentication';
 import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
 import { AUTH_LINK, AuthLink } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldError, FieldGroup, FieldSeparator } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
-import { toast } from '@/lib/toast';
 import type { PageLayout } from '@/types';
 
 type Props = AuthLoginProps;
@@ -99,21 +95,18 @@ export default function Login({
                 </FieldGroup>
             </form>
             {(passkeys || socialProviders.length > 0) && (
-                <div className="flex flex-col gap-2">
-                    <FieldSeparator>{t('auth.login.or')}</FieldSeparator>
-                    {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
-                    {socialProviders.map((provider) => (
-                        <Button
-                            key={provider.name}
-                            variant="outline"
-                            className={cn('h-control', controlSurface)}
-                            render={<a href={provider.url} />}
-                        >
-                            {provider.icon && <Icon name={provider.icon} />}
-                            {t('auth.login.continue_with', { provider: provider.label })}
-                        </Button>
-                    ))}
-                </div>
+                <>
+                    <FieldSeparator className="my-0">{t('auth.login.or')}</FieldSeparator>
+                    <div className="flex flex-col gap-2">
+                        {passkeys && passkeyLoginUrl && <PasskeyLogin url={passkeyLoginUrl} store={store} />}
+                        {socialProviders.map((provider) => (
+                            <Button key={provider.name} variant="outline" render={<a href={provider.url} />}>
+                                {provider.icon && <Icon name={provider.icon} />}
+                                {t('auth.login.continue_with', { provider: provider.label })}
+                            </Button>
+                        ))}
+                    </div>
+                </>
             )}
             {registrationUrl && (
                 <p className="text-center text-sm text-muted-foreground">
@@ -130,7 +123,7 @@ export default function Login({
 
 type Options = { publicKey: PublicKeyCredentialRequestOptionsJSON };
 
-// Each sign-in is a ceremony of its own, whose options the server answers once. The login field's autofill waits for
+// Each login is a ceremony of its own, whose options the server answers once. The login field's autofill waits for
 // a passkey from the page's start, and a click on the button stops it for a ceremony of the button's own; a failed or
 // cancelled one starts the autofill's again.
 function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
@@ -178,11 +171,12 @@ function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
         waiting.current?.abort();
         const controller = new AbortController();
         waiting.current = controller;
+        setError(undefined);
         setPending(true);
         const credential = await ceremony(controller.signal);
         if (credential) return submit(credential);
         setPending(false);
-        void toast({ status: 'danger', title: t('auth.multi_factor.passkey.failed') });
+        setError(t('auth.multi_factor.passkey.failed'));
         setRound((round) => round + 1);
     };
 
@@ -198,11 +192,5 @@ function PasskeyLogin({ url, store }: { url: string; store: FormStore }) {
 
 Login.layout = (props: SharedProps): PageLayout => {
     const t = translator(props);
-    return [
-        AuthLayout,
-        {
-            title: t('auth.login.title'),
-            description: t('auth.login.description', { login: loginLabel(props.panel.loginField, t).toLowerCase() }),
-        },
-    ];
+    return [AuthLayout, { title: t('auth.login.title') }];
 };

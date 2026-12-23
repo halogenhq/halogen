@@ -81,7 +81,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 		// profile.
 		AI(func(u *models.User) *ai.Access { return ai.NewReadAccess().WithoutFields(&u.APIToken) }).
 		BeforeDelete(handedOver).
-		ViewHeaderActions(staffActivity(), action.NewEditAction()).
+		ViewHeaderActions(staffActivity()).
 		CreateRecordFunc(invite).
 		MutateBeforeSave(func(ctx context.Context, data *form.FormData[models.User], _ *models.User) error {
 			typed, ok := data.Get(&data.Record().Password)

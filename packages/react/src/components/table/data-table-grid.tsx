@@ -30,6 +30,7 @@ import {
     ACTIONS,
     EXPAND,
     Fixed,
+    FoldedContext,
     RowContext,
     RowsContext,
     sameRow,
@@ -42,11 +43,11 @@ import { RecordRow, RecordRows } from '@/components/table/data-table-row';
 import { SummariesContext } from '@/components/table/late-props';
 import type { ListTable } from '@/components/table/use-list-table';
 import type { RowStateOf } from '@/components/table/use-rows-context';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WithSnapshot } from '@/hooks/use-snapshot';
-import { usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
+import { useFoldedActions, usePinnedOffsets, useScrollEdges, useStickyHeader } from '@/hooks/use-table-scrolling';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
@@ -88,6 +89,11 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
     end: 'align-bottom',
 };
 
+// The rows' lines, drawn by their cells. A collapsed border belongs to the table, and a pinned cell's background covers it
+// where a row ends between two pixels.
+const ROW_LINES =
+    'border-separate border-spacing-0 [&>tbody>tr:not(:last-child)>*]:border-b [&>tfoot>tr>*]:border-t [&>thead>tr>*]:border-b';
+
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
 // Above the rows' pinned cells (z-1), and its own pinned cells above the cells that scroll under them.
@@ -115,9 +121,9 @@ type Props = {
     resource: Resource;
     layout: TableLayout;
     schemaColumns: Map<string, Column>;
+    // The one whose cell heads its row.
+    recordTitleColumn: string | undefined;
     runs: Runs;
-    // The headers number each level of a sort by more than one, whose first shows with its sort button.
-    multiSort: boolean;
     loading: boolean;
     tableRef: RefObject<HTMLTableElement | null>;
     stateOf: RowStateOf;
@@ -140,8 +146,8 @@ export function DataTableGrid({
     resource,
     layout,
     schemaColumns,
+    recordTitleColumn,
     runs,
-    multiSort,
     loading,
     tableRef,
     stateOf,
@@ -163,11 +169,26 @@ export function DataTableGrid({
     useStickyHeader(tableRef, head, rows.selection);
     useScrollEdges(frame, tableRef);
     usePinnedOffsets(tableRef, JSON.stringify(columnPinning));
+    const foldKey = JSON.stringify([
+        table.getRowModel().rows.map((row) => row.id),
+        columns.map((column) => column.id),
+        layout.columnSizing,
+        layout.density,
+    ]);
+    const folded = useFoldedActions(tableRef, foldKey);
     const startEdge = table.getStartVisibleLeafColumns().at(-1)?.id;
     const endEdge = table.getEndVisibleLeafColumns()[0]?.id;
     const cellLayout = useMemo<CellLayout>(
-        () => ({ schemaColumns, columns, columnPinning, columnSizing: layout.columnSizing, startEdge, endEdge }),
-        [schemaColumns, columns, columnPinning, layout.columnSizing, startEdge, endEdge],
+        () => ({
+            schemaColumns,
+            recordTitleColumn,
+            columns,
+            columnPinning,
+            columnSizing: layout.columnSizing,
+            startEdge,
+            endEdge,
+        }),
+        [schemaColumns, recordTitleColumn, columns, columnPinning, layout.columnSizing, startEdge, endEdge],
     );
     const { cellStyle, pinnedProps, pinnedClassName, cellClassName, fixedWidth } = cellStyles(cellLayout);
 
@@ -191,16 +212,21 @@ export function DataTableGrid({
         .map((column) => schemaColumns.get(column.id))
         .filter((column) => column !== undefined && summarizers(column).length > 0) as Column[];
     const summed = (group: RecordGroup | null) =>
-        summarized.length > 0 && !!group?.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group);
-    // A single column's summary fits the group's heading, so the group needs no row for it.
+        summarized.length > 0 && !!group?.summaries && Object.keys(group.summaries).length > 0;
+    // A single column's summary fits the group's heading, and a collapsed group shows nothing but its heading.
+    const inHeading = (group: RecordGroup) => summarized.length === 1 || isCollapsed(group);
     const headingSummary = (group: RecordGroup) =>
-        summarized.length === 1 && summed(group) ? (
+        summed(group) && inHeading(group) ? (
             <Suspense failed={null}>
-                <GroupSummary columns={summarized} values={group.summaries as ColumnSummaries} />
+                <GroupSummary
+                    columns={summarized}
+                    values={group.summaries as ColumnSummaries}
+                    className="ms-0 justify-start"
+                />
             </Suspense>
         ) : null;
     const groupSummaries = (group: RecordGroup | null) =>
-        summarized.length > 1 && group && summed(group) ? (
+        group && summed(group) && !inHeading(group) ? (
             <Suspense failed={null}>
                 <DataTableSummaryRow
                     cells={summaryCells}
@@ -213,29 +239,43 @@ export function DataTableGrid({
 
     const headCell = (header: ColumnHeader, rowSpan?: number) => {
         const column = schemaColumns.get(header.column.id);
+        const direction = header.column.getIsSorted();
+        // The levels of a sort by more than one, for the eye: ARIA gives `aria-sort` to the first's header alone.
+        const level = direction && table.state.sorting.length > 1 && (
+            <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
+                {header.column.getSortIndex() + 1}
+            </span>
+        );
         const content = header.isPlaceholder ? null : header.column.getCanSort() ? (
             <Button
                 variant="ghost"
                 size="sm"
-                // The button's padding is the cell's, and its margin takes it back, so its label lines up with the
-                // cells below and the button keeps to its own cell. An end-aligned label ends the button, its arrows
-                // before it, so it lines up with the values' end whether the arrows show or not.
+                // The button's padding and border are the cell's padding, which its margin takes back, so its label lines
+                // up with the cells below and the button keeps to its own cell. An end-aligned label ends the button,
+                // its arrows before it, so it lines up with the values' end whether the arrows show or not.
                 className={cn(
-                    'px-2 text-sm',
+                    'px-1.75',
                     column?.alignment === 'end' ? '-me-2 flex-row-reverse' : '-ms-2',
-                    header.column.getIsSorted() && 'text-foreground',
+                    direction && 'text-foreground',
                 )}
                 onClick={header.column.getToggleSortingHandler()}
             >
                 <table.FlexRender header={header} />
-                <SortIcon direction={header.column.getIsSorted()} />
-                {/* For the eye: ARIA gives `aria-sort` to the first level's header alone. */}
-                {multiSort && header.column.getIsSorted() && (
-                    <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
-                        {header.column.getSortIndex() + 1}
-                    </span>
-                )}
+                <SortIcon direction={direction} />
+                {level}
             </Button>
+        ) : direction ? (
+            // The list's own order may start with a column that the user can't sort by.
+            <span
+                className={cn(
+                    'inline-flex items-center gap-1 text-foreground [&_svg]:size-3.5',
+                    column?.alignment === 'end' && 'flex-row-reverse',
+                )}
+            >
+                <table.FlexRender header={header} />
+                <SortIcon direction={direction} />
+                {level}
+            </span>
         ) : (
             <table.FlexRender header={header} />
         );
@@ -253,8 +293,8 @@ export function DataTableGrid({
                 )}
                 style={cellStyle(header.column)}
                 aria-sort={
-                    header.column.getCanSort()
-                        ? ariaSort(header.column.getSortIndex() === 0 && header.column.getIsSorted())
+                    header.column.getCanSort() || header.column.getSortIndex() === 0
+                        ? ariaSort(header.column.getSortIndex() === 0 && direction)
                         : undefined
                 }
             >
@@ -340,92 +380,98 @@ export function DataTableGrid({
 
     return (
         // Its own stacking context keeps the pinned cells and the header under the page's top bar.
-        <div
-            ref={frame}
-            data-halogen-density={layout.density}
-            className="group/table @container relative isolate overflow-hidden rounded-xl border bg-card"
-        >
-            {!startEdge && <ScrollShadow side="start" />}
-            {!endEdge && <ScrollShadow side="end" />}
-            <Table ref={tableRef} aria-busy={loading} className={cn(resource.table.columnBorders && COLUMN_BORDERS)}>
-                {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
-                <caption tabIndex={-1} className="sr-only">
-                    {heading ?? resource.navigationLabel}
-                </caption>
-                {/* Without rows, the empty state stands alone: a header of every column would only widen the table. */}
-                {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
-                    its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
-                <TableHeader
-                    ref={head}
-                    data-halogen-table-header=""
-                    hidden={!loading && table.getRowModel().rows.length === 0}
-                    className={HEADER}
+        <FoldedContext value={folded}>
+            <div
+                ref={frame}
+                data-halogen-density={layout.density}
+                className="group/table @container relative isolate overflow-hidden rounded-xl border bg-card"
+            >
+                {!startEdge && <ScrollShadow side="start" />}
+                {!endEdge && <ScrollShadow side="end" />}
+                <Table
+                    ref={tableRef}
+                    aria-busy={loading}
+                    className={cn(ROW_LINES, resource.table.columnBorders && COLUMN_BORDERS)}
                 >
-                    {grouped && (
-                        <TableRow className="hover:bg-transparent">
-                            {reordering && <ReorderHead rowSpan={2} />}
-                            {groupSpans.map((span) =>
-                                span.group ? (
-                                    <TableHead
-                                        key={span.header.id}
-                                        colSpan={span.columns}
-                                        scope="colgroup"
-                                        className={cn(
-                                            'border-b text-muted-foreground',
-                                            ALIGNMENTS[span.group.alignment ?? 'center'],
-                                            span.group.wrapHeader && 'whitespace-normal',
+                    {/* Named for assistive technology, and where the focus lands when no row is left to take it. */}
+                    <caption tabIndex={-1} className="sr-only">
+                        {heading ?? resource.navigationLabel}
+                    </caption>
+                    {/* Without rows, the empty state stands alone: a header of every column would only widen the table. */}
+                    {/* Each header cell carries the header's offset, layer and surface: WebKit stacks no table section of
+                    its own, so a row's pinned or positioned cells would draw over a header that moved as one. */}
+                    <TableHeader
+                        ref={head}
+                        data-halogen-table-header=""
+                        hidden={!loading && table.getRowModel().rows.length === 0}
+                        className={HEADER}
+                    >
+                        {grouped && (
+                            <TableRow className="hover:bg-transparent">
+                                {reordering && <ReorderHead rowSpan={2} />}
+                                {groupSpans.map((span) =>
+                                    span.group ? (
+                                        <TableHead
+                                            key={span.header.id}
+                                            colSpan={span.columns}
+                                            scope="colgroup"
+                                            className={cn(
+                                                'text-muted-foreground',
+                                                ALIGNMENTS[span.group.alignment ?? 'center'],
+                                                span.group.wrapHeader && 'whitespace-normal',
+                                            )}
+                                        >
+                                            {span.group.label}
+                                        </TableHead>
+                                    ) : (
+                                        headCell(span.header, 2)
+                                    ),
+                                )}
+                            </TableRow>
+                        )}
+                        {table.getHeaderGroups().map((group) => (
+                            <TableRow key={group.id} className="hover:bg-transparent">
+                                {reordering && !grouped && <ReorderHead />}
+                                {group.headers
+                                    .filter((header) => !grouped || columnGroups.has(header.column.id))
+                                    .map((header) => headCell(header))}
+                            </TableRow>
+                        ))}
+                    </TableHeader>
+                    {reordering ? (
+                        // The rows stay as they are while the code that moves them loads, on the first reorder.
+                        <Suspense fallback={recordRows} failed={recordRows}>
+                            <DataTableReorder
+                                resource={resource}
+                                base={reordering.base}
+                                rows={table.getRowModel().rows}
+                                cells={(row) => (
+                                    <RowContext value={stateOf(row)}>
+                                        {rowCells(
+                                            row.getVisibleCells(),
+                                            rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
+                                            cellLayout,
                                         )}
-                                    >
-                                        {span.group.label}
-                                    </TableHead>
-                                ) : (
-                                    headCell(span.header, 2)
-                                ),
-                            )}
-                        </TableRow>
+                                    </RowContext>
+                                )}
+                                instructions={instructions}
+                                className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+                            />
+                        </Suspense>
+                    ) : (
+                        recordRows
                     )}
-                    {table.getHeaderGroups().map((group) => (
-                        <TableRow key={group.id} className="hover:bg-transparent">
-                            {reordering && !grouped && <ReorderHead />}
-                            {group.headers
-                                .filter((header) => !grouped || columnGroups.has(header.column.id))
-                                .map((header) => headCell(header))}
-                        </TableRow>
-                    ))}
-                </TableHeader>
-                {reordering ? (
-                    // The rows stay as they are while the code that moves them loads, on the first reorder.
-                    <Suspense fallback={recordRows} failed={recordRows}>
-                        <DataTableReorder
-                            resource={resource}
-                            base={reordering.base}
-                            rows={table.getRowModel().rows}
-                            cells={(row) => (
-                                <RowContext value={stateOf(row)}>
-                                    {rowCells(
-                                        row.getVisibleCells(),
-                                        rows.tint(row.original, rowIndexes.get(row.id) ?? 0),
-                                        cellLayout,
-                                    )}
-                                </RowContext>
-                            )}
-                            instructions={instructions}
-                            className={cn(loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
-                        />
+                    {summarized.length > 0 && table.getRowModel().rows.length > 0 && (
+                        <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
+                    )}
+                </Table>
+                {reordering && (
+                    <Suspense fallback={null}>
+                        <SortableInstructions id={instructions} />
                     </Suspense>
-                ) : (
-                    recordRows
                 )}
-                {summarized.length > 0 && table.getRowModel().rows.length > 0 && (
-                    <Summary cells={summaryCells} schemaColumns={schemaColumns} label={resource.pluralModelLabel} />
-                )}
-            </Table>
-            {reordering && (
-                <Suspense fallback={null}>
-                    <SortableInstructions id={instructions} />
-                </Suspense>
-            )}
-        </div>
+            </div>
+        </FoldedContext>
     );
 }
 
@@ -463,6 +509,7 @@ type TableCells = Cell<ListFeatures, ResourceRecord, unknown>[];
 // `memo`. It keeps its identity while the columns stay as they are.
 type CellLayout = {
     schemaColumns: Map<string, Column>;
+    recordTitleColumn: string | undefined;
     // In the order they show.
     columns: TableColumn[];
     columnPinning: ListTable['state']['columnPinning'];
@@ -522,16 +569,21 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
     return cells.map((cell) => {
         const column = layout.schemaColumns.get(cell.column.id);
         const width = column && fixedWidth(cell.column);
+        const headsRow = cell.column.id === layout.recordTitleColumn;
+        const RowCell = headsRow ? TableHead : TableCell;
         return (
-            <TableCell
+            <RowCell
                 key={cell.id}
                 data-column={column && cell.column.id}
                 data-halogen-table-cell={column ? cell.column.id : ''}
                 data-align={column?.alignment ?? undefined}
                 data-fluid={column && width === undefined && !column.width ? '' : undefined}
+                {...(headsRow && { scope: 'row' })}
                 {...pinnedProps(cell.column)}
                 className={cn(
                     'group/cell',
+                    // The registry's header cell in a body cell's type and room.
+                    headsRow && 'h-auto p-2 font-normal',
                     cellClassName(cell.column),
                     pinnedClassName(cell.column, 'z-1', cn(PINNED_CELL, tint)),
                 )}
@@ -540,7 +592,7 @@ function rowCells(cells: TableCells, tint: string | undefined, layout: CellLayou
                 <Fixed width={width}>
                     <FlexRender cell={cell} />
                 </Fixed>
-            </TableCell>
+            </RowCell>
         );
     });
 }
@@ -614,8 +666,8 @@ const PINNED_CELL =
     'bg-card group-hover/row:bg-inherit group-has-aria-expanded/row:bg-inherit group-data-[state=selected]/row:bg-inherit group-has-[[data-loading]]/row:bg-inherit';
 
 const PIN_EDGE = {
-    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
-    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-overlay/10 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
+    start: 'after:pointer-events-none after:absolute after:inset-y-0 after:start-full after:w-3 after:border-s after:border-border after:bg-linear-to-r after:from-black/5 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-l group-data-[scrolled-start]/table:after:opacity-100',
+    end: 'after:pointer-events-none after:absolute after:inset-y-0 after:end-full after:w-3 after:border-e after:border-border after:bg-linear-to-l after:from-black/5 after:opacity-0 after:transition-opacity after:duration-(--duration-fast) rtl:after:bg-linear-to-r group-data-[scrolled-end]/table:after:opacity-100',
 };
 
 // At a side of a table without pinned columns there, while columns are scrolled out of view past it.

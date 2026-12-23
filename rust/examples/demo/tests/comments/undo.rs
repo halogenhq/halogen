@@ -115,7 +115,7 @@ async fn an_approval_from_a_posts_comments_page_is_undone_from_its_toast(app: Ap
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notification(Notification::new("Undone.").status(Status::Success));
+        .assert_notified(Status::Success, "Change undone");
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     Ok(())
 }

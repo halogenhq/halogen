@@ -15,8 +15,11 @@ import type {
     RecordActionState,
 } from './contract.gen';
 
-// A failed save leaves the form's changes unsaved.
-export type AutosaveStatus = 'saving' | 'saved' | 'failed';
+export type AutosaveStatus = 'saving' | 'saved';
+
+// Why a save didn't reach the record: the browser is offline, the server didn't answer, or it refused the save, whose
+// reason a toast words. The errors of a save that the server found invalid are the form's `errors`.
+export type SaveFailure = 'offline' | 'unreachable' | 'refused';
 
 // What a form shows, or an item of one of its list fields or a related record, whose names are then its own.
 export type FormSnapshot = {
@@ -45,6 +48,8 @@ export type FormSnapshot = {
     validating: boolean;
     // Until the user saves the form.
     autosave: AutosaveStatus | null;
+    // The last save's, until the next one goes.
+    failure: SaveFailure | null;
     // The fields that this form and a save that overtook it both changed.
     conflicts: FieldConflict[];
     // The same of another user's save that the page reloaded.
@@ -93,6 +98,8 @@ export type FormStore = {
         options?: UseFormSubmitOptions,
         wrap?: (values: FormValues) => object,
     ) => void;
+    // Sends the save that failed again, with the form's latest values.
+    retry: () => void;
     // Saves the fields `only` of an edit page, and keeps the changes to the others, unsaved.
     saveAlone: (only: string[]) => void;
     // Sends the form to the live field's hook, at once, once its value has been still for `wait` milliseconds, or with

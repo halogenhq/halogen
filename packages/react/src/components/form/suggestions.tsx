@@ -1,5 +1,4 @@
 import {
-    colorClass,
     isBuiltin,
     isPresented,
     recordKey,
@@ -10,13 +9,11 @@ import {
 } from '@halogenhq/core';
 import { offerContext, sharedFormValues } from '@halogenhq/core/assistant-context';
 import { useEffect } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { valueChunk } from '@/components/form/form-chunks';
 import { Banner } from '@/components/patterns/banner';
 import { BrowserSuspense, Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { useFormSelector } from '@/hooks/use-form-store';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 
@@ -62,21 +59,10 @@ export function SuggestionsBanner({ store }: { store: FormStore }) {
         <Banner
             actions={
                 <>
-                    <Button
-                        type="button"
-                        size="sm"
-                        className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                        onClick={() => store.acceptSuggestions()}
-                    >
+                    <Button type="button" size="sm" onClick={() => store.acceptSuggestions()}>
                         {t('forms.suggestions.accept_all')}
                     </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className={cn('h-control-sm', controlSurface)}
-                        onClick={() => store.dismissSuggestions()}
-                    >
+                    <Button type="button" variant="outline" size="sm" onClick={() => store.dismissSuggestions()}>
                         {t('forms.suggestions.dismiss_all')}
                     </Button>
                 </>
@@ -97,24 +83,18 @@ export function FieldSuggestion({ store, component, id }: { store: FormStore; co
         <div
             data-halogen-suggestion=""
             id={`${id}-suggestion`}
-            className="mt-2 flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
+            className="mt-2 flex flex-col gap-2 rounded-md border p-3 text-sm"
         >
             <p className="text-muted-foreground">{t('forms.suggestion.label')}</p>
             <SuggestedValue component={component} value={value} />
             <div className="flex gap-2">
-                <Button
-                    type="button"
-                    size="sm"
-                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
-                    onClick={() => store.acceptSuggestion(component.name)}
-                >
+                <Button type="button" size="sm" onClick={() => store.acceptSuggestion(component.name)}>
                     {t('forms.suggestion.accept')}
                 </Button>
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className={cn('h-control-sm', controlSurface)}
                     onClick={() => store.dismissSuggestion(component.name)}
                 >
                     {t('forms.suggestion.dismiss')}

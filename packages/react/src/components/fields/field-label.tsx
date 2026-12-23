@@ -9,11 +9,10 @@ import {
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { ENTRY_LABEL } from '@/components/entries/entry-label';
-import { controlSurface } from '@/components/fields/control-state';
 import { HintActions, useIsViewPage } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
@@ -45,9 +44,8 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
         </span>
     );
     const icon = hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />;
-    // An inline label's subgrid places the hint in the control's last column, at its end.
     const note = (hint || hintHtml || hintIcon || !!hintActions?.length) && (
-        <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 justify-self-end">
+        <span className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
             {(hint || hintHtml || hintIcon) && (
                 <span
                     id={hintId(id)}
@@ -138,7 +136,7 @@ function useLiveIndicators(id: string, label: string) {
         <>
             <PresenceAvatars members={focused} size="sm" label={t('realtime.in_field', { label })} />
             {conflict && (
-                <Button type="button" variant="outline" size="xs" className={controlSurface} onClick={live.review}>
+                <Button type="button" variant="outline" size="xs" onClick={live.review}>
                     {t('realtime.saved_value', { name })}
                 </Button>
             )}

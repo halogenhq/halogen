@@ -3,6 +3,7 @@ mod action;
 use laravel::auth::Authenticatable;
 use laravel::broadcast;
 use laravel::notification::{self, Receives};
+use laravel::str::Str;
 use laravel::time::ZonedDateTimeArithmetic;
 use laravel::{context, inertia};
 use pulldown_cmark::{Options, Parser};
@@ -64,6 +65,15 @@ impl Notification {
             title: title.into(),
             body: None,
             actions: Vec::new(),
+        }
+    }
+
+    // The toast of what a write did to a record: `message`, which starts a sentence, over the record's title.
+    pub(crate) fn about(message: String, title: Option<String>) -> Self {
+        let toast = Self::new(message.upper_first()).status(Status::Success);
+        match title.filter(|title| !title.is_empty()) {
+            Some(title) => toast.body(title),
+            None => toast,
         }
     }
 

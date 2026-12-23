@@ -252,7 +252,7 @@ describe('autosave', () => {
         await start(saves[0]);
         await saves[0].options.onError?.({ title: 'Too short.' });
         await finish(saves[0]);
-        expect(form().autosave).toBe('failed');
+        expect(form()).toMatchObject({ autosave: null, failure: null, errors: { title: 'Too short.' } });
         vi.runAllTimers();
         expect(saves).toHaveLength(1);
 
@@ -269,7 +269,7 @@ describe('autosave', () => {
         const response = { status: 401, data: '{"message":"Unauthenticated."}', headers: {} };
         expect(saves[0].options.onHttpException?.(response)).not.toBe(false);
         await finish(saves[0]);
-        expect(form().autosave).toBe('failed');
+        expect(form()).toMatchObject({ autosave: null, failure: 'refused' });
         expect(form().values.title).toBe('Spring i');
         expect(form().isDirty).toBe(true);
     });

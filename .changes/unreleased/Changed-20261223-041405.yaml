@@ -1,0 +1,3 @@
+kind: Changed
+body: Apply under a list's filters is always enabled. With nothing changed, it closes them.
+time: 2026-12-23T04:14:00.000000+07:00

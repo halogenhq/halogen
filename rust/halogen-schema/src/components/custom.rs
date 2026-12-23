@@ -117,6 +117,9 @@ pub struct CustomFilter {
     /// Whether the filter shows whatever the user chose.
     #[serde(default, skip_serializing_if = "is_false")]
     pub always_on: bool,
+    /// Whether the list shows the filter as a button of its own beside its search.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub promoted: bool,
     /// Always [`Custom::Filter`].
     pub custom: Custom,
     /// The host's own props, as the filter's `Props` serializes them.
@@ -275,6 +278,7 @@ mod tests {
             name: "near".into(),
             label: "Near a venue".into(),
             always_on: true,
+            promoted: false,
             custom: Custom::Filter,
             props: json!({ "zoom": 12 }),
         };

@@ -103,7 +103,7 @@ describe('a select that chooses from a table', () => {
         fireEvent.click(screen.getByRole('button', { name: `Choose ${component.label} from a table` }));
         return field;
     }
-    const row = async (title: string) => (await screen.findByRole('cell', { name: title })).closest('tr')!;
+    const row = async (title: string) => (await screen.findByRole('rowheader', { name: title })).closest('tr')!;
     const choose = () => fireEvent.click(screen.getByRole('button', { name: 'Choose' }));
 
     it('writes the value of the row that the user clicks, and shows its label', async () => {

@@ -155,7 +155,6 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .resource::<PostResource>()
         .equals("record.id", published.id)
         .equals("record.title", "The news")
-        .assert_header_action_hidden::<EditAction>()
         .assert_record_action_hidden::<EditAction>(published.id);
     app.halogen()
         .tenant(&forge)
@@ -163,10 +162,9 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .acting_as_past_challenge(&editor)
         .await
         .assert_halogen()
-        .assert_header_action_visible::<EditAction>()
         .equals(
-            "actionStates.edit",
-            json!({ "url": format!("http://localhost/admin/forge/posts/{}/edit", published.id) }),
+            "subNavigation.1.url",
+            format!("/admin/forge/posts/{}/edit", published.id),
         );
 
     // A contributor's own post opens on its edit page, never on the View page, which would show its

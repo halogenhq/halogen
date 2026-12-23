@@ -97,6 +97,8 @@ type CustomFilter struct {
 	Label string `json:"label"`
 	// Name is the filter's key in filter[name].
 	Name string `json:"name"`
+	// Promoted is whether the list shows the filter as a button of its own beside its search.
+	Promoted *bool `json:"promoted,omitzero"`
 	// Props is the host's own props, as the component's `<name>.schema.json` describes them.
 	Props jsontext.Value `json:"props"`
 }

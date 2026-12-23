@@ -1,15 +1,12 @@
-import { controlSurface } from '@/components/fields/control-state';
+import { AlertDialogAction, AlertDialogCancel } from '@/components/patterns/alert-dialog';
 import {
     AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = { open: boolean; onKeep: () => void; onDiscard: () => void };
@@ -25,10 +22,8 @@ export function DiscardDialog({ open, onKeep, onDiscard }: Props) {
                     <AlertDialogDescription>{t('actions.modal.unsaved.description')}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel className={cn('h-control', controlSurface)}>
-                        {t('actions.modal.unsaved.keep')}
-                    </AlertDialogCancel>
-                    <AlertDialogAction variant="destructive" className="h-control" onClick={onDiscard}>
+                    <AlertDialogCancel>{t('actions.modal.unsaved.keep')}</AlertDialogCancel>
+                    <AlertDialogAction variant="danger" onClick={onDiscard}>
                         {t('actions.modal.unsaved.discard')}
                     </AlertDialogAction>
                 </AlertDialogFooter>

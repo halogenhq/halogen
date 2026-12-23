@@ -267,6 +267,7 @@ impl FilterSpec for HostFilterSpec {
             name: self.filter.name().into(),
             label: self.filter.label(),
             always_on: self.filter.is_always_visible(),
+            promoted: self.filter.is_promoted(),
             custom: Custom::Filter,
             props: self.props.value(),
         }

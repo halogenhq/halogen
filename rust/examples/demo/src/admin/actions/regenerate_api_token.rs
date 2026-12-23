@@ -16,6 +16,7 @@ impl FormAction<User> for RegenerateApiToken {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Regenerate")
+            .past_label("Regenerated the API token")
             .icon(Icon::RefreshCw)
             .icon_button()
             .requires_confirmation()

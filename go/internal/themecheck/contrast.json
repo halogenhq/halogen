@@ -21,7 +21,6 @@
                 ["muted-foreground", "primary-subtle"],
                 ["foreground", "row-hover"],
                 ["muted-foreground", "row-hover"],
-                ["inverse-foreground", "inverse"],
                 ["secondary-foreground", "secondary"],
                 ["accent-foreground", "accent"],
                 ["sidebar-foreground", "sidebar"],
@@ -117,7 +116,7 @@
             ]
         },
         {
-            "description": "The focus ring as the registry draws it, at half opacity (`ring-ring/50`): it alone shows the focus of a control without a border, such as a toggle, or whose border another state colors, such as a pressed toggle, or an outlined control in dark mode, whose `dark:border-input` follows its `focus-visible:border-ring`.",
+            "description": "The focus ring as the registry draws it, at half opacity (`ring-ring/50`): it alone shows the focus of a control without a border, such as a toggle, or whose border another state colors, such as a pressed toggle.",
             "ratio": 3,
             "opacity": 0.5,
             "pairs": [
@@ -139,6 +138,15 @@
                 ["input", "inset"],
                 ["input", "card"],
                 ["input", "popover"]
+            ]
+        },
+        {
+            "description": "A button's or a menu item's fill under the pointer and while it is open, set apart from the surface behind it.",
+            "ratio": 1.08,
+            "pairs": [
+                ["accent", "background"],
+                ["accent", "card"],
+                ["accent", "popover"]
             ]
         },
         {

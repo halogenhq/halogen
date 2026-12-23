@@ -22,7 +22,6 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::{event, mail};
 use serde_json::json;
 
-const LINK_SENT: &str = "If an account matches, we've emailed it a link to reset its password.";
 const CHANGE_SENT: &str = "We've emailed a link to new@example.test. Your address changes once you open it.";
 const CHANGE_EXPIRED: &str = "This link is invalid or has expired.";
 
@@ -97,7 +96,7 @@ async fn a_link_that_fails_to_queue_gets_the_answer_of_an_unknown_login(app: App
             .with_cookies_from(&response)
             .await
             .assert_halogen()
-            .assert_notified(Status::Success, LINK_SENT);
+            .assert_not_notified();
     }
     mail.assert_nothing_sent();
     Ok(())
@@ -119,7 +118,7 @@ async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(ap
             .with_cookies_from(&response)
             .await
             .assert_halogen()
-            .assert_notified(Status::Success, LINK_SENT);
+            .assert_not_notified();
     }
 
     let emails = mail.queued::<ResetPasswordEmail>();

@@ -9,7 +9,7 @@
                 "component": "Select",
                 "name": "status",
                 "label": "Status",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "pending",
@@ -37,7 +37,7 @@
                 "component": "Select",
                 "name": "shipping_method",
                 "label": "Shipping method",
-                "required": false,
+                "required": true,
                 "options": [
                     {
                         "value": "standard",

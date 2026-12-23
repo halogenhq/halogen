@@ -492,7 +492,9 @@ impl<M: 'static> Infolist<M> {
     }
 
     /// Sets the columns that the infolist lays its components out in, as
-    /// [`Form::columns`](crate::form::Form::columns) does.
+    /// [`Form::columns`](crate::form::Form::columns) does. A short fact, such as a text, an icon or a progress
+    /// bar, takes one of them unless it sets its `column_span`. Rich text, a list, clamped text, code, key-value
+    /// pairs, repeated records and a layout take the whole row.
     pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.spec.columns = columns.into().into_responsive();
         self

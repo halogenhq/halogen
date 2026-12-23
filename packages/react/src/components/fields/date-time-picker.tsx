@@ -10,10 +10,16 @@ import {
     zoneNote,
     type Parts,
 } from '@halogenhq/core/date-time';
-import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from '@ui-sdk/react/date-picker';
+import {
+    DatePicker,
+    DatePickerContent,
+    DatePickerHint,
+    DatePickerInput,
+    DatePickerTrigger,
+} from '@ui-sdk/react/date-picker';
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { CalendarIcon } from 'lucide-react';
-import { useState, type ChangeEvent, type CSSProperties } from 'react';
+import { useState, type ChangeEvent, type ComponentProps, type CSSProperties } from 'react';
 import { controlState, groupControlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
@@ -21,7 +27,8 @@ import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
@@ -146,13 +153,13 @@ function CalendarPicker(props: CalendarPickerProps) {
                 )}
                 style={inputWidth(component)}
             >
-                <DatePickerInput
+                <DateInput
                     id={id}
                     required={component.required}
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    render={<InputGroupInput className={groupControlState({ disabled })} />}
+                    disabled={disabled}
                 />
                 {prefixIcon && (
                     <InputGroupAddon align="inline-start">
@@ -173,6 +180,37 @@ function CalendarPicker(props: CalendarPickerProps) {
                 <CalendarMonths />
             </DatePickerContent>
         </DatePicker>
+    );
+}
+
+// Shows the locale's format while it is empty, and describes the input with it.
+export function DateInput({
+    disabled,
+    'aria-describedby': describedBy,
+    ...props
+}: ComponentProps<typeof DatePickerInput> & { disabled: boolean }) {
+    return (
+        <DatePickerHint
+            render={(hint, { placeholder }) => (
+                <>
+                    <span {...hint} className="sr-only">
+                        {placeholder}
+                    </span>
+                    <DatePickerInput
+                        {...props}
+                        placeholder={placeholder}
+                        // The picker describes its input with the hint alone.
+                        render={(input) => (
+                            <InputGroupInput
+                                {...input}
+                                aria-describedby={[describedBy, hint.id].filter(Boolean).join(' ')}
+                                className={groupControlState({ disabled })}
+                            />
+                        )}
+                    />
+                </>
+            )}
+        />
     );
 }
 
@@ -244,7 +282,7 @@ export function TimeControl(props: TimeControlProps) {
                     // important over the registry's fit, which its merge keeps beside a name it doesn't know, and a
                     // field's full width for its children.
                     className={cn(
-                        'w-field-time! max-w-full tabular-nums data-[size=default]:h-control dark:hover:bg-transparent',
+                        'w-field-time! max-w-full tabular-nums dark:hover:bg-transparent',
                         controlState({ readOnly, disabled }),
                     )}
                 >

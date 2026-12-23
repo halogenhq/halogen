@@ -1,11 +1,9 @@
 import { readJson, removeStorage, writeJson } from '@halogenhq/core';
 import { PauseIcon, PlayIcon } from 'lucide-react';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useBrowserState } from '@/hooks/use-hydrated';
 import { usePolling } from '@/hooks/use-polling';
-import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -38,17 +36,7 @@ export function DataTablePolling({ interval, only, reset, toggle, storageKey, he
     const label = t(paused ? 'table.polling.resume' : 'table.polling.pause');
     return (
         <Tooltip>
-            <TooltipTrigger
-                render={
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        className={cn('size-control', controlSurface)}
-                        aria-label={label}
-                        onClick={flip}
-                    />
-                }
-            >
+            <TooltipTrigger render={<Button variant="outline" iconOnly aria-label={label} onClick={flip} />}>
                 {paused ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
             </TooltipTrigger>
             <TooltipContent>{label}</TooltipContent>

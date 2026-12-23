@@ -25,6 +25,7 @@ impl Action<PostResource> for ChangeAuthor {
     fn definition(definition: ActionDefinition<Post, ChangeAuthorInput>) -> ActionDefinition<Post, ChangeAuthorInput> {
         definition
             .label("Change author")
+            .past_label("Changed the author")
             .icon(Icon::UserPen)
             .schema((Select::relationship(ChangeAuthorInput::user_id, User::name)
                 .label("New author")

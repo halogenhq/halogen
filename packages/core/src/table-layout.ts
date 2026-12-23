@@ -1,4 +1,4 @@
-import { isObject } from './json';
+import { isObject, sameJson } from './json';
 import { readJson } from './user-storage';
 import type { Column, TableDensity, TableLayout } from './contract.gen';
 
@@ -83,6 +83,25 @@ export function withMoved(layout: TableLayout, names: string[], id: string, offs
     const order = [...layout.columnOrder, ...names.filter((name) => !layout.columnOrder.includes(name))];
     const among = (name: string) => names.includes(name) && !layout.pinned.includes(name);
     return { ...layout, columnOrder: swapped(order, id, offset, among) };
+}
+
+// A drag gives the whole list's order, in which a pinned column still comes before the rest.
+export function withOrder(layout: TableLayout, order: string[]): TableLayout {
+    const isPinned = (name: string) => layout.pinned.includes(name);
+    return { ...layout, pinned: order.filter(isPinned), columnOrder: order.filter((name) => !isPinned(name)) };
+}
+
+// Whether both show `columns` alike, whatever their records leave out.
+export function sameLayout(a: TableLayout, b: TableLayout, columns: Pick<Column, 'name'>[]): boolean {
+    const names = columns.map((column) => column.name);
+    const shown = (layout: TableLayout) => [
+        layout.density,
+        orderedColumns(layout, names),
+        layout.pinned.filter((name) => names.includes(name)),
+        names.map((name) => layout.columnVisibility[name] !== false),
+        names.map((name) => layout.columnSizing[name] ?? null),
+    ];
+    return sameJson(shown(a), shown(b));
 }
 
 // `among` keeps the names that count as neighbours.

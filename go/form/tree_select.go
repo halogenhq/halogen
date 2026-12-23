@@ -135,6 +135,7 @@ func (t *TreeSelect) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 			problems = append(problems, err)
 		}
 	}
+	t.needsChoice = needsChoice(column.Type)
 	resolved, err := t.resolve(probe)
 	if err != nil {
 		problems = append(problems, err)

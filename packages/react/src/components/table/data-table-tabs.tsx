@@ -32,7 +32,7 @@ export function DataTableTabs({ tabs, active, counts, countLimit, label }: Props
             variant="line"
             data-halogen-tabs=""
             aria-label={t('table.tabs', { label })}
-            className="tab-row max-w-full overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-9"
+            className="tab-row max-w-full justify-start overflow-x-auto pb-1.5 group-data-horizontal/tabs:h-9"
         >
             {tabs.map((tab) => {
                 const count = counts?.[tab.name];

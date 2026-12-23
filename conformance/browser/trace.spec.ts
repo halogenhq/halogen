@@ -6,7 +6,7 @@
 // tiles have, turns the browser's cache off. `trace.config.ts` runs it.
 import { expect, test as base, type Browser, type Locator, type Page } from '@playwright/test';
 
-import { records, sessionFile, type RendererOptions } from './support';
+import { records, type RendererOptions, SELECT_RECORD, sessionFile } from './support';
 import { interact, observe, open, rounds, type Interaction, type PageLoad } from './trace';
 
 const test = base.extend<Pick<RendererOptions, 'ssrURL'>>({ ssrURL: ['', { option: true }] });
@@ -76,7 +76,7 @@ test('a letter typed in the post form', async ({ browser }) => {
 
 test('a row selected in the posts list', async ({ browser }) => {
     const page = await opened(browser, 'Posts list');
-    const boxes = (await posts(page).getByRole('checkbox', { name: 'Select row' }).all()).slice(0, 9);
+    const boxes = (await posts(page).getByRole('checkbox', { name: SELECT_RECORD }).all()).slice(0, 9);
     const bar = page.getByRole('region', { name: 'Selected posts' });
     // The first selection loads the bar of the selection's actions.
     await boxes[0].click();

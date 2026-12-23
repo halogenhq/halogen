@@ -4,7 +4,7 @@
 // the server did: in English, in Vietnamese, and on a phone in the dark. It changes nothing.
 import type { Page } from '@playwright/test';
 
-import { cards, expect, hold, navigation, records, staff, test } from './support';
+import { cards, expect, hold, navigation, records, SELECT_RECORD, staff, test } from './support';
 
 const PAGES = {
     'the dashboard': '/admin/forge',
@@ -40,7 +40,7 @@ test.describe('for the admin', () => {
         ).toHaveAttribute('href', /\/admin\/forge\/categories$/);
 
         release();
-        await row.getByRole('checkbox', { name: 'Select row' }).click();
+        await row.getByRole('checkbox', { name: SELECT_RECORD }).click();
         await expect(page.getByRole('region', { name: 'Selected posts' }), 'a row is selected').toBeVisible();
     });
 

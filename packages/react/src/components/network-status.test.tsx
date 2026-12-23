@@ -32,9 +32,10 @@ function goOffline(offline: boolean) {
 const url = 'http://localhost:3000/admin/posts';
 
 // Answers whether the visit's error event was cancelled.
-function failedVisit(visit: Record<string, unknown>) {
+function failedVisit(visit: Record<string, unknown>, meanwhile = () => {}) {
     const detail = { visit: { url: new URL(url), only: [], except: [], prefetch: false, async: false, ...visit } };
     document.dispatchEvent(new CustomEvent('inertia:start', { detail }));
+    meanwhile();
     const error = new CustomEvent('inertia:networkError', {
         cancelable: true,
         detail: { error: new HttpNetworkError('Network error', url) },
@@ -74,6 +75,21 @@ describe('NetworkStatus', () => {
             status: 'danger',
             title: "The server couldn't be reached, so nothing was saved.",
         });
+    });
+
+    it('toasts a failed optimistic write, which Inertia sends as an async visit', () => {
+        render(<NetworkStatus />);
+        expect(failedVisit({ method: 'patch', async: true })).toBe(true);
+        expect(toast).toHaveBeenCalledOnce();
+    });
+
+    it('toasts a failed write while a reload of the same address is in flight', () => {
+        render(<NetworkStatus />);
+        const reload = { url: new URL(url), method: 'get', async: true, prefetch: false };
+        failedVisit({ method: 'patch' }, () =>
+            document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: reload } })),
+        );
+        expect(toast).toHaveBeenCalledOnce();
     });
 
     it('lets a background reload fail quietly, and leaves a prefetch to Inertia', () => {

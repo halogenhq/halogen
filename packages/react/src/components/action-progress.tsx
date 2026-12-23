@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { announce } from '@ui-sdk/core';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { ProgressBar } from '@/components/patterns/progress-bar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { usePolling } from '@/hooks/use-polling';
 import { useTranslator } from '@/lib/i18n';
 import { usePanel } from '@/lib/panel-context';

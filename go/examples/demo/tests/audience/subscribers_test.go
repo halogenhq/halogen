@@ -149,7 +149,7 @@ func TestAReaderWhoseListenersFailIsSavedAllTheSame(t *testing.T) {
 		t.Errorf("the reader is %s", name)
 	}
 
-	saved(halogentest.CallAction(admin.From("/admin/forge/subscribers"), reader, "delete", nil), "Deleted.")
+	saved(halogentest.CallAction(admin.From("/admin/forge/subscribers"), reader, "delete", nil), "Subscriber deleted")
 	client.AssertDatabaseMissing("subscribers", db.Values{"id": mai.ID})
 }
 

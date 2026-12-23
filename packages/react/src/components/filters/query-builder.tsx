@@ -21,13 +21,15 @@ import {
     type Rule,
 } from '@halogenhq/core/query-builder';
 import { XIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { CheckboxMark, CHECKBOX_ITEM, type FilterProps } from '@/components/filters/filter-select';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { SelectContent, SelectTrigger } from '@/components/patterns/select';
+import { Select, SelectItem, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
-import { controlSurface, fieldSurface } from '@/components/fields/control-state';
+import { fieldSurface } from '@/components/fields/control-state';
 import { cn } from '@/lib/cn';
 
 // Each operator's words, and its inverse's, which a relationship's "is filled" says as "has any" and "has none".
@@ -133,6 +135,14 @@ export function QueryBuilderFilter({
     );
 }
 
+// Renders the change, then moves the focus to the field of the item at `index`, or to `fallback` past the last one.
+function changeAndFocus(change: () => void, list: HTMLElement | null, index: number, fallback?: HTMLElement | null) {
+    flushSync(change);
+    const items = list?.querySelectorAll(':scope > [data-query-item]') ?? [];
+    const field = items[index]?.querySelector<HTMLElement>('[role=combobox]');
+    (field ?? fallback)?.focus();
+}
+
 type GroupProps = { group: Group; depth: number; context: Context; onChange: (group: Group) => void };
 
 function GroupEditor({ group, depth, context, onChange }: GroupProps) {
@@ -140,19 +150,19 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
     const { builder } = context;
     const first = builder.constraints[0];
     const full = !canAddRule(builder, context.root);
-    const replace = (index: number, item: Rule | OrGroups | null) =>
-        onChange(
-            replacing(
-                group,
-                item
-                    ? group.map((current, at) => (at === index ? replacing(current, item) : current))
-                    : group.filter((_, at) => at !== index),
-            ),
-        );
+    const list = useRef<HTMLDivElement>(null);
+    const addRule = useRef<HTMLButtonElement>(null);
+    const change = (next: Group) => onChange(replacing(group, next));
+    const add = (item: Rule | OrGroups) => changeAndFocus(() => change([...group, item]), list.current, group.length);
+    const replace = (index: number, item: Rule | OrGroups | null) => {
+        if (item) return change(group.map((current, at) => (at === index ? replacing(current, item) : current)));
+        const rest = group.filter((_, at) => at !== index);
+        changeAndFocus(() => change(rest), list.current, index, addRule.current);
+    };
     const nests = canNest(builder, depth) && !group.some(isOr);
 
     return (
-        <div className="flex flex-col gap-2">
+        <div ref={list} className="flex flex-col gap-2">
             {group.map((item, index) =>
                 isOr(item) ? (
                     <OrEditor
@@ -174,12 +184,12 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
             {first && (
                 <div className="flex flex-wrap items-center gap-2">
                     <Button
+                        ref={addRule}
                         type="button"
                         variant="outline"
                         size="sm"
-                        className={cn('h-control-sm', controlSurface)}
                         disabled={full}
-                        onClick={() => onChange(replacing(group, [...group, newRule(first)]))}
+                        onClick={() => add(newRule(first))}
                     >
                         {t('table.filters.query_builder.add_rule')}
                     </Button>
@@ -189,7 +199,7 @@ function GroupEditor({ group, depth, context, onChange }: GroupProps) {
                             variant="ghost"
                             size="sm"
                             disabled={full}
-                            onClick={() => onChange(replacing(group, [...group, { or: [[newRule(first)]] }]))}
+                            onClick={() => add({ or: [[newRule(first)]] })}
                         >
                             {t('table.filters.query_builder.add_or')}
                         </Button>
@@ -212,16 +222,21 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
     const t = useTranslator();
     const first = context.builder.constraints[0];
     const full = !canAddRule(context.builder, context.root);
-    const replace = (index: number, group: Group | null) => {
-        const next = group
-            ? groups.or.map((current, at) => (at === index ? replacing(current, group) : current))
-            : groups.or.filter((_, at) => at !== index);
-        onChange(next.length ? { or: next } : null);
+    const list = useRef<HTMLDivElement>(null);
+    const addAlternative = useRef<HTMLButtonElement>(null);
+    const replace = (index: number, group: Group) =>
+        onChange({ or: groups.or.map((current, at) => (at === index ? replacing(current, group) : current)) });
+    const remove = (index: number) => {
+        const rest = groups.or.filter((_, at) => at !== index);
+        if (rest.length === 0) return onChange(null);
+        changeAndFocus(() => onChange({ or: rest }), list.current, index, addAlternative.current);
     };
+    const add = () =>
+        changeAndFocus(() => onChange({ or: [...groups.or, [newRule(first)]] }), list.current, groups.or.length);
     return (
-        <div className="flex flex-col gap-2 rounded-md border border-dashed p-2">
+        <div ref={list} data-query-item="" className="flex flex-col gap-2 rounded-md border p-2">
             {groups.or.map((group, index) => (
-                <div key={keyOf(group)} className="flex flex-col gap-2">
+                <div key={keyOf(group)} data-query-item="" className="flex flex-col gap-2">
                     {index > 0 && (
                         <span className="text-xs font-medium text-muted-foreground uppercase">
                             {t('table.filters.query_builder.or')}
@@ -239,9 +254,10 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
                         <Button
                             type="button"
                             variant="ghost"
-                            size="icon-sm"
+                            iconOnly
+                            size="sm"
                             aria-label={t('table.filters.query_builder.remove_group')}
-                            onClick={() => replace(index, null)}
+                            onClick={() => remove(index)}
                         >
                             <XIcon />
                         </Button>
@@ -249,13 +265,7 @@ function OrEditor({ groups, depth, context, onChange }: OrProps) {
                 </div>
             ))}
             <div className="flex flex-wrap gap-2">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={full}
-                    onClick={() => onChange({ or: [...groups.or, [newRule(first)]] })}
-                >
+                <Button ref={addAlternative} type="button" variant="ghost" size="sm" disabled={full} onClick={add}>
                     {t('table.filters.query_builder.add_alternative')}
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
@@ -281,6 +291,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
     return (
         <div
             role="group"
+            data-query-item=""
             aria-label={constraint?.label ?? rule.constraint}
             className="flex flex-wrap items-center gap-2 rounded-md border bg-card p-2"
         >
@@ -292,10 +303,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     if (next && name !== rule.constraint) onChange(newRule(next));
                 }}
             >
-                <SelectTrigger
-                    aria-label={t('table.filters.query_builder.constraint')}
-                    className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
-                >
+                <SelectTrigger aria-label={t('table.filters.query_builder.constraint')} className="min-w-32 flex-1">
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -316,10 +324,7 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
                     onChange(same ? { ...rule, operator } : { constraint: rule.constraint, operator });
                 }}
             >
-                <SelectTrigger
-                    aria-label={t('table.filters.query_builder.operator')}
-                    className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
-                >
+                <SelectTrigger aria-label={t('table.filters.query_builder.operator')} className="min-w-32 flex-1">
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -352,7 +357,8 @@ function RuleEditor({ rule, constraints, onChange }: RuleProps) {
             <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                iconOnly
+                size="sm"
                 className="ms-auto"
                 aria-label={t('table.filters.query_builder.remove_rule')}
                 onClick={() => onChange(null)}
@@ -376,10 +382,7 @@ function OptionsValue({
     const labels = Object.fromEntries(options.map((option) => [option.value, option.label]));
     return (
         <Select multiple items={options} value={value} onValueChange={onChange}>
-            <SelectTrigger
-                aria-label={t('table.filters.query_builder.value')}
-                className={cn('min-w-32 flex-1 data-[size=default]:h-control', fieldSurface)}
-            >
+            <SelectTrigger aria-label={t('table.filters.query_builder.value')} className="min-w-32 flex-1">
                 <SelectValue>
                     {() => (
                         <span className="truncate">

@@ -314,6 +314,10 @@ impl FieldRules {
         }
     }
 
+    pub(crate) fn offers_empty_text(&self) -> bool {
+        matches!(&self.choices, Some((Choices::Options(options), _)) if options.iter().any(|(value, _)| value.is_empty()))
+    }
+
     /// The first choice of `value`, a default, that isn't among the field's fixed options or codes.
     pub(crate) fn unoffered(&self, value: &Value) -> Option<String> {
         let (choices, _) = self.choices.as_ref()?;

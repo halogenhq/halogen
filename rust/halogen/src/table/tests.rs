@@ -965,6 +965,27 @@ fn two_tabs_of_one_name_fail_the_boot() {
 }
 
 #[test]
+fn more_promoted_filters_than_the_toolbar_holds_fail_the_boot() {
+    let promoting = |count: usize, layout| {
+        let filters: Vec<_> = ["a", "b", "c", "d"][..count]
+            .iter()
+            .map(|name| TernaryFilter::new(Post::FEATURED).name(name).promoted())
+            .collect();
+        let schema = Table::<Post>::new().filters(filters).filters_layout(layout).to_schema();
+        filters_form_problems("Posts", &schema)
+    };
+    assert!(promoting(3, FiltersLayout::Modal).is_empty());
+    assert_eq!(
+        promoting(4, FiltersLayout::Dropdown),
+        ["Posts's table promotes 4 filters: keep `promoted()` on 3 at most"]
+    );
+    assert_eq!(
+        promoting(1, FiltersLayout::AboveContent),
+        ["Posts's table promotes a filter that its `filters_layout` shows on the page already: drop `promoted()`"]
+    );
+}
+
+#[test]
 fn a_filter_may_be_named_tab_and_reads_filter_tab() {
     let table = tabbed().filters([TernaryFilter::new(Post::FEATURED).name("tab")]);
     let query = TableQuery::parse("filter[tab]=1&tab=published");
@@ -1069,30 +1090,20 @@ fn a_polling_toggle_needs_a_poll() {
 }
 
 #[test]
-fn selection_persistence_density_and_column_manager_are_in_the_schema_and_survive_a_user_check() {
+fn selection_persistence_and_density_are_in_the_schema_and_survive_a_user_check() {
     let plain = serde_json::to_value(table().to_schema()).unwrap();
-    for key in [
-        "selectable",
-        "withoutQueryPersistence",
-        "density",
-        "columnManagerLayout",
-        "columnManagerColumns",
-    ] {
+    for key in ["selectable", "withoutQueryPersistence", "density"] {
         assert!(plain.get(key).is_none(), "{key}");
     }
     let table = table()
         .selectable()
         .without_query_persistence()
-        .density(TableDensity::Comfortable)
-        .column_manager_layout(ColumnManagerLayout::Modal)
-        .column_manager_columns(2);
+        .density(TableDensity::Comfortable);
     let checked = ready(table.spec.for_user(Some(&Viewer { is_admin: false }))).unwrap();
     let schema = serde_json::to_value(checked.to_schema()).unwrap();
     assert_eq!(schema["selectable"], json!(true));
     assert_eq!(schema["withoutQueryPersistence"], json!(true));
     assert_eq!(schema["density"], json!("comfortable"));
-    assert_eq!(schema["columnManagerLayout"], json!("modal"));
-    assert_eq!(schema["columnManagerColumns"], json!(2));
 }
 
 #[test]

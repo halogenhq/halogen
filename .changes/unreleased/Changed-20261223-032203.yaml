@@ -1,0 +1,3 @@
+kind: Changed
+body: The login page says Log in for a passkey too, and drops the line that repeated its labels, with its catalog key `auth.login.description`. A passkey that fails says so under its button rather than in a toast.
+time: 2026-12-23T03:22:03.417634+07:00

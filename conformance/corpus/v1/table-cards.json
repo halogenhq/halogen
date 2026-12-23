@@ -158,7 +158,7 @@
             "click": {
                 "role": "button",
                 "name": {
-                    "message": "table.view"
+                    "message": "table.display"
                 }
             },
             "expect": [

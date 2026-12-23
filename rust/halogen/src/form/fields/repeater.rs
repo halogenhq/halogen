@@ -1138,7 +1138,10 @@ impl FormSpec {
         let wording = crate::form::Wording::current().await;
         let item = match self.resolve(operation, item, None, access, &[], &wording) {
             Ok((states, mut item)) => {
-                if let Err(invalid) = item_rules(self, operation, &states, &wording).validate(&item).await {
+                if let Err(invalid) = item_rules(self, operation, &item, &states, &wording)
+                    .validate(&item)
+                    .await
+                {
                     match invalid {
                         ValidationError::Invalid(invalid) => item_errors = invalid,
                         ValidationError::Failed(error) => return Err(error),
@@ -1204,8 +1207,14 @@ fn check_counts<'a>(
 }
 
 // Only the fields of a layout's related record can be `unique`, which the save checks once the form is valid.
-fn item_rules(form: &FormSpec, operation: Operation, states: &FieldStates, wording: &crate::form::Wording) -> Rules {
-    form.extend_rules(Rules::new(), operation, states, |_| None::<Rule>, wording)
+fn item_rules(
+    form: &FormSpec,
+    operation: Operation,
+    item: &Map<String, Value>,
+    states: &FieldStates,
+    wording: &crate::form::Wording,
+) -> Rules {
+    form.extend_rules(Rules::new(), operation, item, states, |_| None::<Rule>, wording)
 }
 
 pub(crate) fn format_items(field: &Field, value: Value) -> laravel::Result<Value> {

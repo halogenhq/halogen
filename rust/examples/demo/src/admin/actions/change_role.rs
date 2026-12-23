@@ -24,6 +24,7 @@ impl Action<StaffResource> for ChangeRole {
 
     fn definition(definition: ActionDefinition<User, ChangeRoleInput>) -> ActionDefinition<User, ChangeRoleInput> {
         definition
+            .past_label("Changed their role")
             .icon(Icon::ShieldUser)
             .schema((Select::new(ChangeRoleInput::role).enum_options().required(),))
             .fill_with(|member, _: &User| ChangeRoleInput { role: member.role })

@@ -98,7 +98,7 @@ If your resource [keeps deleted records](../resources/deleting-records.md), **De
 
 ::include[../../go/examples/shop/docs/resources/soft-deletes/admin/customers.go#resources/listing-records/restore]{meta='title="admin/customers.go"'}
 
-In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation.
+In a row, both appear only on deleted records, so add the [filter that finds them](../resources/deleting-records.md#trashed-filter). **Restore** runs right away. A permanent delete always asks for confirmation. If someone selects every record that a list matches, they also type how many there are.
 
 ## Customizing a built-in action
 
