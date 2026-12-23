@@ -31,7 +31,6 @@
     { "language": "php", "page": "getting-started/coming-from-filament", "task": "T78.44" },
     { "language": "php", "page": "getting-started/how-it-works", "section": "adding-your-own-middleware", "task": "T78.40" },
     { "language": "php", "page": "getting-started/index", "task": "T78.44" },
-    { "language": "php", "page": "getting-started/installation", "section": "installing-optional-features", "task": "T78.32" },
     { "language": "php", "page": "infolists/color-and-progress-entries", "section": "showing-progress", "task": "T78.44" },
     { "language": "php", "page": "infolists/file-entry", "section": "files-on-another-address", "task": "T78.28" },
     { "language": "php", "page": "infolists/sparkline-entry", "task": "T78.44" },
