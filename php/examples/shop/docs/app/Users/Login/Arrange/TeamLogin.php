@@ -16,7 +16,7 @@ final class TeamLogin extends Login
     {
         return Form::make([
             Section::make('Your account')->schema([
-                $this->email($columns)->helperText('The address your invitation went to.'),
+                $this->login($columns)->helperText('The address your invitation went to.'),
                 $this->password($columns),
             ]),
             $this->remember($columns),

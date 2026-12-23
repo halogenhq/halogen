@@ -17,7 +17,7 @@ final class TeamLogin extends Login
     {
         return Form::make([
             Callout::make('For the shop\'s team')->description('Ask an admin for an account.')->status(Status::Info),
-            $this->email($columns),
+            $this->login($columns),
             $this->password($columns),
             $this->remember($columns),
         ])->columns(1);

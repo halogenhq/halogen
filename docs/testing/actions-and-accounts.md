@@ -393,8 +393,14 @@ When a user changes their address, it waits until they open a link. The old addr
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-actions/accounts/tests/email_change_test.go#testing/actions-and-accounts/email-change]{meta='title="tests/profile_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/RevertedAddressTest.php#testing/actions-and-accounts/email-change]{meta='title="tests/Feature/RevertedAddressTest.php"'}
+
 :::go
 To confirm the address of somebody who just registered, use `VerificationLink`.
+:::
+
+:::php
+Halogen sends both links to an address rather than to a user, so look for them with `Notification::assertSentOnDemand`.
 :::
 
 ### Deleting an account and revoking tokens
@@ -409,12 +415,18 @@ An admin may [act as another user](../users/impersonation.md). Test that they ca
 
 ::include[../../go/examples/shop/docs/users-and-access/impersonation/admin/team_test.go#users-and-access/impersonation/4]{meta='title="tests/team_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/ImpersonationTest.php#users-and-access/impersonation/4]{meta='title="tests/Feature/ImpersonationTest.php"'}
+
 :::rust
 To test the start as well, run the action and open the address from `impersonation_url`. Then check the page with `assert_impersonated_by`. To start as the other user at once, add `impersonated_by` to the request.
 :::
 
 :::go
 To start as the other user at once, use `ImpersonatedBy`.
+:::
+
+:::php
+The action answers with a signed link, which the browser opens next. Open it as the sample does.
 :::
 
 ## Testing tenants [#tenancy]
@@ -494,7 +506,7 @@ If a store [has to pay](../users/tenant-domains-and-billing.md) first, the brows
 | Fake second step | `code`, `enable`, `assert_prepared_for`, `assert_verified_for`, `assert_nothing_prepared` | `Code`, `Enable`, `AssertPreparedFor`, `AssertVerifiedFor`, `AssertNothingPrepared` | | Set up the fake, and check what it was asked. |
 | Passkey | `FakeAuthenticator` | `NewFakeAuthenticator`, `NewFakeAuthenticatorWithID` | | Stand in for a passkey. |
 | Password | `with_password_confirmed` | `WithPasswordConfirmed`, `ConfirmPassword` | | Skip or answer the password question. |
-| Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | | Read a link from an email. |
+| Email links | `email_change_verification_url`, `email_change_revert_url` | `EmailChangeLinks`, `VerificationLink` | `EmailChangeLink`, `EmailChangeNotice` | Read a link from an email. |
 | Parts of a profile | `account_deletion`, `ai_access` | `ReadAIAccess` | | Read the account and token sections of a page. |
 | Acting as a user | `impersonated_by`, `impersonation_url`, `assert_impersonated_by`, `assert_not_impersonating` | `ImpersonatedBy`, `ImpersonationURL`, `AssertImpersonating`, `AssertNotImpersonating` | | Test an admin who acts as another user. |
 | Tenants | `assert_tenant_isolation`, `assert_tenant_owns`, `scope` | `AssertTenantIsolation`, `AssertStoreTenantIsolation`, `AssertTenantOwns`, `InTenant` | `panel(tenant: $store)` | Keep the stores apart. |
