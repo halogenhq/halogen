@@ -28,10 +28,10 @@ final class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
-    /** @return BelongsToMany<Tag, $this> */
+    /** @return BelongsToMany<Tag, $this, ProductTag> */
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(Tag::class)->withPivot('curated');
+        return $this->belongsToMany(Tag::class)->using(ProductTag::class)->withPivot('curated');
     }
 
     /** @return HasMany<OrderItem, $this> */

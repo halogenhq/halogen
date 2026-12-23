@@ -17,6 +17,8 @@ An order stores the ID of its customer, but your team wants to see a name. A rel
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/1]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/1]{meta='title="app/Admin/OrderResource.php"'}
+
 Halogen reads the related records of a whole page together, so a long page doesn't mean a query for each row.
 
 These are [text columns](text-column.md), so you may also format their values, color them or show them as badges.
@@ -31,21 +33,29 @@ Pass the relationship to `TextColumn::relationship`, followed by the related col
 Pass a pointer to the relationship to `table.NewRelationshipTextColumn`, followed by the name of the related column you want to show:
 :::
 
+:::php
+Read the related column through the relationship and pass it to `TextColumn::relationship`:
+:::
+
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/2]{meta='title="src/admin/resources/orders.rs" preview="A Customer column with each order’s customer: Ethan Carter, Poppy Turner and Hugo Fontaine."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/orders.go#tables/relationship-columns/2]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/2]{meta='title="app/Admin/OrderResource.php"'}
+
 If a record has no related record, the cell is empty. You may [link the name to the customer's page](columns.md#url_to_related).
 
-You may make the column :rust[`searchable`]:go[`Searchable`], as in the first example. It may be :rust[`sortable`]:go[`Sortable`] if each record belongs to one related record, as an order belongs to a customer. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
+You may make the column :rust[`searchable`]:go[`Searchable`]:php[`searchable`], as in the first example. It may be :rust[`sortable`]:go[`Sortable`]:php[`sortable`] if each record belongs to one related record, as an order belongs to a customer. With [cursor pagination](sorting-and-pagination.md#keep-a-cursor-stable), neither the foreign key nor the related column may be empty.
 
 ### Showing several related values
 
-If a record has many related records, the column shows a value from each. You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:
+If a record has many related records, the column shows a value from each. You may shorten the list using :rust[`limit_list`]:go[`LimitList`]:php[`limitList`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/list]{meta='title="src/admin/resources/customers.rs" preview="Two order numbers and the words and 2 more beside Ethan Carter, and one order number beside Poppy Turner."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/list]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/list]{meta='title="app/Admin/CustomerResource.php"'}
 
 The [text column](text-column.md) page shows the other ways to display a list.
 
@@ -76,11 +86,13 @@ A peek needs a relationship that leads to one record. You may also use it on an 
 
 ## Counting related records
 
-To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextColumn`]. A record without any shows 0:
+To count related records, use :rust[`TextColumn::count`]:go[`table.NewCountTextColumn`]:php[`TextColumn::count`]. A record without any shows 0:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/3]{meta='title="src/admin/resources/customers.rs" preview="A sortable Orders column with the two customers’ order counts, 7 and 1."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/3]{meta='title="admin/customers.go"'}
+
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/3]{meta='title="app/Admin/CustomerResource.php"'}
 
 You may sort by a count, unless the table uses [cursor pagination](sorting-and-pagination.md).
 
@@ -97,53 +109,81 @@ Your model needs a field for the count. The other columns in this section and th
 
 ### Checking for related records
 
-If the number doesn't matter, you may show whether there are any related records at all. Use :rust[`TextColumn::exists`]:go[`table.NewExistsTextColumn`] to show "Yes" or "No":
+If the number doesn't matter, you may show whether there are any related records at all. :rust[Use `TextColumn::exists` to show "Yes" or "No":]:go[Use `table.NewExistsTextColumn` to show "Yes" or "No":]:php[Use `IconColumn::exists`, which shows a check or a cross.]
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/4]{meta='title="src/admin/resources/products.rs" preview="An Ever sold column reading Yes for one product and No for the other."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/products.go#tables/relationship-columns/4]{meta='title="admin/products.go"'}
 
-For a check or a cross instead, use :rust[`IconColumn::exists`]:go[`table.NewExistsIconColumn`] from the [icon column](icon-column.md).
+:::rust
+For a check or a cross instead, use `IconColumn::exists` from the [icon column](icon-column.md).
+:::
+
+:::go
+For a check or a cross instead, use `table.NewExistsIconColumn` from the [icon column](icon-column.md).
+:::
+
+:::php
+The [icon column](icon-column.md#checking-for-related-records) page has an example, and shows how to change the icons and their colors.
+:::
 
 ## Adding up related values
 
-To see how much each customer has spent, add up their orders using :rust[`TextColumn::sum`]:go[`table.NewSumTextColumn`]. A customer without orders shows 0:
+To see how much each customer has spent, add up their orders using :rust[`TextColumn::sum`]:go[`table.NewSumTextColumn`]:php[`TextColumn::sum`]. A customer without orders shows 0:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/5]{meta='title="src/admin/resources/customers.rs" preview="A Spent column with the two customers’ order totals in dollars, $1,149.00 and $129.00."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/5]{meta='title="admin/customers.go"'}
 
-For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]. The cell stays empty if there is nothing to average:
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/5]{meta='title="app/Admin/CustomerResource.php"'}
+
+For an average, use :rust[`TextColumn::avg`]:go[`table.NewAvgTextColumn`]:php[`TextColumn::avg`]. The cell stays empty if there is nothing to average:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/6]{meta='title="src/admin/resources/customers.rs" preview="An Average order column with $164.14 for the first customer and $129.00 for the second."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/6]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/6]{meta='title="app/Admin/CustomerResource.php"'}
+
 Your team can't sort or search by an existence check, a sum or an average.
 
+:::rust
 To compare a total with a goal, you may show it as a [bar](progress-column.md).
+:::
+
+:::go
+To compare a total with a goal, you may show it as a [bar](progress-column.md).
+:::
 
 ## Showing a value from the link
 
-A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) using :rust[`TextColumn::join_row`]:go[`table.NewJoinRowTextColumn`]:
+A product may have many tags, and a tag may belong to many products. The row that links the two can hold details of its own, such as whether your team chose the tag. You may show them in a [relation manager](../resources/managing-relationships.md) :rust[using `TextColumn::join_row`]:go[using `table.NewJoinRowTextColumn`]:php[by passing `TextColumn::make` a column of the model that the relationship is `using`]:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/join-row]{meta='title="src/admin/resources/products/tags.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/products.go#tables/relationship-columns/join-row]{meta='title="admin/product_tags.go"'}
 
-This only works in the relation manager of a relationship like this one. Your team can't sort or search by the value. For an icon, use :rust[`IconColumn::join_row`]:go[`table.NewJoinRowIconColumn`].
+::include[../../php/examples/shop/docs/app/Tables/ProductTags.php#tables/relationship-columns/join-row]{meta='title="app/Admin/RelationManagers/ProductTags.php"'}
+
+This only works in the relation manager of a relationship like this one. Your team can't sort or search by the value. For an icon, use :rust[`IconColumn::join_row`]:go[`table.NewJoinRowIconColumn`]:php[`IconColumn::boolean`].
+
+:::php
+The row needs a model of its own. Extend Laravel's `Pivot` class and name the model in your relationship, as in `$this->belongsToMany(Tag::class)->using(ProductTag::class)`.
+:::
 
 ## Computing a value [#textcolumncomputed]
 
-You may work out a value from the rest of the record. Pass a name and a function to :rust[`TextColumn::computed`]:go[`table.NewComputedTextColumn`]. This column shows a customer's phone number, or their email address if they left no number:
+You may work out a value from the rest of the record. Pass a name and a function to :rust[`TextColumn::computed`]:go[`table.NewComputedTextColumn`]:php[`TextColumn::computed`]. This column shows a customer's phone number, or their email address if they left no number:
 
 ::include[../../rust/examples/shop/docs/tables-columns/src/relationship_columns.rs#tables/relationship-columns/7]{meta='title="src/admin/resources/customers.rs" preview="A Contact column with a phone number for one customer and an email address for the other."'}
 
 ::include[../../go/examples/shop/docs/tables/relationship-columns/admin/customers.go#tables/relationship-columns/7]{meta='title="admin/customers.go"'}
 
-Halogen also makes the column's label from this name. It must differ from the names of your other columns and of the model's fields.
+::include[../../php/examples/shop/docs/tables/relationship-columns.php#tables/relationship-columns/7]{meta='title="app/Admin/CustomerResource.php"'}
 
-The database can't run your function, so you choose the columns that it sorts by with :rust[`sortable_by`]:go[`SortableBy`]. Use :rust[`searchable_by`]:go[`SearchableBy`] to choose where a search looks.
+Halogen also makes the column's label from this name. It must differ from the names of your other columns:rust[ and of the model's fields]:go[ and of the model's fields].
+
+The database can't run your function, so you choose the columns that it sorts by with :rust[`sortable_by`]:go[`SortableBy`]:php[`sortableBy`]. Use :rust[`searchable_by`]:go[`SearchableBy`]:php[`searchableBy`] to choose where a search looks.
 
 :::rust
 The columns you pass in one call must have the same type. Call the method again for a column of another type, as this example does.
@@ -185,18 +225,18 @@ This column also loads after the rows.
 
 The methods you may use on a [text column](text-column.md) and on [every column](columns.md) work here too.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Related value | `TextColumn::relationship` | `NewRelationshipTextColumn` | Show a column of the related records. |
-| Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | Show more of the related record in a card. |
-| Count | `TextColumn::count` | `NewCountTextColumn` | Count the related records. |
-| Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | Show whether there are any related records. |
-| Sum | `TextColumn::sum` | `NewSumTextColumn` | Add up a related column. |
-| Average | `TextColumn::avg` | `NewAvgTextColumn` | Average a related column. |
-| Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | Show a column of the row that links two records. |
-| Computed | `TextColumn::computed` | `NewComputedTextColumn` | Show the result of your function. |
-| Sorting | `sortable_by` | `SortableBy` | Choose the columns behind a sort. |
-| Search | `searchable_by` | `SearchableBy` | Choose the columns behind a search. |
-| Later | `lazy` | `Lazy` | Show the rows before the value. |
-| Together | `TextColumn::loaded` | `NewLoadedTextColumn` | Load the values of a page in one call. |
-| Your own value | `TextColumn::related` | `NewRelatedTextColumn` | Load a related value you wrote. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Related value | `TextColumn::relationship` | `NewRelationshipTextColumn` | `TextColumn::relationship` | Show a column of the related records. |
+| Card | `peek`, `peek_with` | `Peek`, `PeekFunc` | | Show more of the related record in a card. |
+| Count | `TextColumn::count` | `NewCountTextColumn` | `TextColumn::count` | Count the related records. |
+| Existence | `TextColumn::exists`, `IconColumn::exists` | `NewExistsTextColumn`, `NewExistsIconColumn` | `IconColumn::exists` | Show whether there are any related records. |
+| Sum | `TextColumn::sum` | `NewSumTextColumn` | `TextColumn::sum` | Add up a related column. |
+| Average | `TextColumn::avg` | `NewAvgTextColumn` | `TextColumn::avg` | Average a related column. |
+| Link | `TextColumn::join_row`, `IconColumn::join_row` | `NewJoinRowTextColumn`, `NewJoinRowIconColumn` | | Show a column of the row that links two records. |
+| Computed | `TextColumn::computed` | `NewComputedTextColumn` | `TextColumn::computed` | Show the result of your function. |
+| Sorting | `sortable_by` | `SortableBy` | `sortableBy` | Choose the columns behind a sort. |
+| Search | `searchable_by` | `SearchableBy` | `searchableBy` | Choose the columns behind a search. |
+| Later | `lazy` | `Lazy` | | Show the rows before the value. |
+| Together | `TextColumn::loaded` | `NewLoadedTextColumn` | | Load the values of a page in one call. |
+| Your own value | `TextColumn::related` | `NewRelatedTextColumn` | | Load a related value you wrote. |

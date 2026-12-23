@@ -241,6 +241,8 @@ You may check that a search finds one order and leaves out another:
 
 ::include[../../go/examples/shop/docs/tables/search/tests/orders_test.go#tables/search/14]{meta='title="tests/orders_test.go"'}
 
+::include[../../php/examples/shop/tests/OrderSearchTest.php#tables/search/14]{meta='title="tests/Feature/OrderSearchTest.php"'}
+
 ## Available methods
 
 These methods go on the table:

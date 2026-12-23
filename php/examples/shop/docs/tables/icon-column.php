@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Enums\OrderStatus;
+use App\Models\Category;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use Halogen\Eloquent\Columns;
@@ -10,9 +12,12 @@ use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
 use Halogen\Table\IconColumn;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 
 $order = new Columns(Order::class);
 $product = new Columns(Product::class);
+$category = new Columns(Category::class);
+$customer = new Columns(Customer::class);
 
 return [
     'tables/icon-column/3' => Table::make([
@@ -79,5 +84,17 @@ return [
         // #region tables/icon-column/14
         IconColumn::make($order->status)->icons(OrderStatus::icons())->sortable(),
         // #endregion tables/icon-column/14
+    ]),
+    'tables/icon-column/stored' => Table::make([
+        // #region tables/icon-column/stored
+        IconColumn::make($category->icon),
+        TextColumn::make($category->name),
+        // #endregion tables/icon-column/stored
+    ]),
+    'tables/icon-column/17' => Table::make([
+        TextColumn::make($customer->name),
+        // #region tables/icon-column/17
+        IconColumn::exists($customer->orders)->label('Has ordered'),
+        // #endregion tables/icon-column/17
     ]),
 ];
