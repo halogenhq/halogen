@@ -163,16 +163,6 @@ final readonly class PanelTester
         return json_decode((string) json_encode($props[0]), associative: true);
     }
 
-    private function reload(string $path, HalogenPage $page, string $prop): HalogenPage
-    {
-        return HalogenPage::from(($this->send)('GET', $this->url($path), [], [
-            'X-Inertia' => 'true',
-            'X-Inertia-Version' => $page->version,
-            'X-Inertia-Partial-Component' => $page->component,
-            'X-Inertia-Partial-Data' => $prop,
-        ]));
-    }
-
     /**
      * What a modal or a select fetches.
      *

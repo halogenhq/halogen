@@ -20,6 +20,7 @@ use Halogen\Table\Group;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 
 /**
