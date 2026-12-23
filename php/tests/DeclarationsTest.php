@@ -17,6 +17,7 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
+use Halogen\Eloquent\ValueKind;
 use Halogen\Entries\Infolist;
 use Halogen\Entries\KeyValueEntry;
 use Halogen\Entries\RepeatableEntry;
@@ -223,6 +224,15 @@ it('lists what contradicts in a list', function () {
         "table(): [published_at] may hold null, which a list that pages by cursor can't sort by.",
     ]);
 });
+
+it('takes a column of a list where the text shows its values', function (TextColumn $column, bool $isTaken) {
+    expect($column->accepts() === [ValueKind::Json])->toBe($isTaken);
+})->with([
+    'plain' => fn () => [TextColumn::make((new Columns(Post::class))->settings), false],
+    'on lines' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->list(), true],
+    'with bullets' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->bulleted(), true],
+    'cut' => fn () => [TextColumn::make((new Columns(Post::class))->settings)->limitList(2), true],
+]);
 
 it('reports a relation given for a column, and a column of another model', function () {
     $relation = new /** @extends Halogen\Resource<Post> */ class extends Resource
