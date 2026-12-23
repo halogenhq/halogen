@@ -28,7 +28,7 @@ final class PostResource extends Resource
     {
         return Form::make([
             TextInput::make($post->titel),
-            TextInput::make($post->settings),
+            TextInput::make($post->featured),
             Toggle::make($post->title),
             Select::relationship($post->comments->body),
             Select::relationship($post->author->nmae),
