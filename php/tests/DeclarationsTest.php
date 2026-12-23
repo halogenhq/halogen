@@ -209,8 +209,8 @@ it('reports what a field asks for that its column cannot give', function () {
     };
 
     expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ')), problems(fn (Declarations $declarations) => $declarations->checkWithSchema([$members]))))->toBe([
-        "form(): TextInput [handle] is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`.",
-        "form(): TextInput [age] is a number, which `maxLength()` can't bound: use `maxValue()`.",
+        "form(): TextInput [handle] is text, which `minValue()`, `maxValue()`, `step()` and `multipleOf()` can't bound: use `maxLength()`, or make it `numeric()`.",
+        "form(): TextInput [age] is a number, which `minLength()` and `maxLength()` can't bound: use `minValue()` and `maxValue()`.",
         "form(): TextInput [note] would store a password as the user types it: cast it to 'hashed' in the model.",
         'form(): TextInput [password] may be left blank, and its column takes no null: make the field `required()`, or give it a `default()`.',
         "form(): TextInput [plan] reveals a password that it doesn't mask: call `password()` too.",

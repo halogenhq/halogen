@@ -20,7 +20,7 @@ final class SessionUse
 
     public static function isReadOnly(Request $request): bool
     {
-        return self::isReload($request) || $request->isMethod('GET') && $request->prefetch() || $request->isAttemptingPrecognition();
+        return self::isReload($request) || $request->isMethod('GET') && $request->prefetch() || LiveRequests::isLive($request);
     }
 
     /** Whether the page sent the request by itself, as a poll and a deferred prop's are. */

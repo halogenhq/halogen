@@ -12,6 +12,7 @@ use Halogen\Http\ListTables;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordList;
 use Halogen\Http\RecordQuery;
+use Halogen\Http\RecordSave;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RecordWriter;
 use Halogen\Http\RelatedRecords;
@@ -38,6 +39,7 @@ use Inertia\Inertia;
 use Inertia\OnceProp;
 use Inertia\OptionalProp;
 use Inertia\Response as Page;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 /** @internal */
@@ -103,14 +105,9 @@ final readonly class ResourceController
         ]);
     }
 
-    public function store(Request $request): Response
+    public function store(Request $request, RecordSave $save): Response
     {
-        $this->access->authorize($this->resource, 'create');
-        $attributes = $this->form->validate($request, $this->resource, null);
-        if ($request->isAttemptingPrecognition()) {
-            return $this->passed();
-        }
-        $record = $this->writer->create($this->resource, $attributes);
+        $record = $this->writer->create($this->resource, $this->form->validate($request, $this->resource, $save->record));
         $this->toast('resources.notifications.created', $record);
         if ($this->resource->isSimple()) {
             // The list's modal sent it, and creates another itself.
@@ -148,15 +145,9 @@ final readonly class ResourceController
         ]);
     }
 
-    public function update(Request $request, string $record): Response
+    public function update(Request $request, RecordSave $save): Response
     {
-        $found = $this->find($record);
-        $this->access->authorize($this->resource, 'update', $found);
-        if ($request->isAttemptingPrecognition()) {
-            $this->form->validate($request, $this->resource, $found);
-
-            return $this->passed();
-        }
+        $found = $save->record ?? throw new LogicException('The route of an update names its record.');
         try {
             $saved = $this->writer->update($this->resource, $found, $request);
         } catch (StaleRecord $stale) {
@@ -289,11 +280,5 @@ final readonly class ResourceController
     private function back(string $fallback): RedirectResponse
     {
         return redirect()->back(fallback: $fallback);
-    }
-
-    // A live validation writes nothing.
-    private function passed(): Response
-    {
-        return response()->noContent(headers: ['Precognition' => 'true', 'Precognition-Success' => 'true']);
     }
 }

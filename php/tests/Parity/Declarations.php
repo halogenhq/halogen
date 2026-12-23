@@ -23,6 +23,7 @@ use Halogen\Form\PhoneInput;
 use Halogen\Form\Radio;
 use Halogen\Form\Select;
 use Halogen\Form\Slider;
+use Halogen\Form\Slot;
 use Halogen\Form\TagsInput;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
@@ -299,6 +300,14 @@ final class Declarations
                         ->minDate(Date::create(2026))->maxDate(Date::create(2026, 12, 31)),
                 ]),
             ],
+            'live-fields' => [
+                Form::make([
+                    Select::make($post->category)->nullable()->options(['news' => 'News', 'guides' => 'Guides'])->afterStateUpdated(fn () => null),
+                    TextInput::make($post->title)->afterStateUpdated(fn () => null)->liveOnBlur(),
+                    TextInput::make($post->keywords)->nullable()->afterStateUpdated(fn () => null)->liveDebounced(500),
+                    TextInput::make($post->slug),
+                ]),
+            ],
             'date-range-picker' => [
                 Form::make([
                     DateRangePicker::make($post->starts_at, $post->ends_at)->label('When')->helperText('Venues book their rooms by the quarter hour.')
@@ -318,6 +327,12 @@ final class Declarations
         $post = new Columns(Post::class);
 
         return [
+            'field-presentation' => [
+                1 => Form::make([
+                    TextInput::make($post->slug)->required()->withoutRequiredMark()->afterLabel(Slot::text('Public')->icon(Icon::Globe)->color(Color::Info)),
+                    TextInput::make($post->excerpt)->nullable()->maxLength(160)->belowContent(Slot::characterCount()),
+                ]),
+            ],
             'select' => [
                 0 => Form::make([
                     Select::make($post->status)->options(['draft' => 'Draft', 'review' => 'In review', 'published' => 'Published'])->required()->default('draft'),

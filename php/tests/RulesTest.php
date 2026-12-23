@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+use Halogen\Declarations;
+use Halogen\Eloquent\Columns;
+use Halogen\Form\DateTimePicker;
+use Halogen\Form\Field;
+use Halogen\Form\Form;
+use Halogen\Form\RelativeDate;
+use Halogen\Form\RuleKind;
+use Halogen\Form\Select;
+use Halogen\Form\Slot;
+use Halogen\Form\Textarea;
+use Halogen\Form\TextInput;
+use Halogen\Form\Toggle;
+use Halogen\Http\RecordForm;
+use Halogen\InvalidDeclarations;
+use Halogen\PanelDefinition;
+use Halogen\Panels;
+use Halogen\Resource;
+use Halogen\Schema\Icon;
+use Halogen\Table\Table;
+use Halogen\Tests\CommunityTestCase;
+use Halogen\Tests\Fixtures\Models\Booking;
+use Halogen\Tests\Parity\Corpus;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+
+use function Pest\Laravel\travelTo;
+
+uses(CommunityTestCase::class);
+
+$booking = new Columns(Booking::class);
+
+/**
+ * @param  list<Field>  $fields
+ * @return Halogen\Resource<Booking>
+ */
+function bookings(array $fields): Resource
+{
+    return new /** @extends Halogen\Resource<Booking> */ class($fields) extends Resource
+    {
+        protected string $model = Booking::class;
+
+        /** @param list<Field> $fields */
+        public function __construct(private array $fields) {}
+
+        public function form(Columns $booking): Form
+        {
+            return Form::make($this->fields);
+        }
+
+        public function table(Columns $booking): Table
+        {
+            return Table::make([]);
+        }
+    };
+}
+
+/**
+ * @param  list<Field>  $fields
+ * @param  array<string, mixed>  $sent
+ * @return array<string, list<string>>
+ */
+function errorsOf(array $fields, array $sent): array
+{
+    app()->instance(PanelDefinition::class, app(Panels::class)->get('community'));
+    try {
+        app(RecordForm::class)->validate(Request::create('/', 'POST', $sent), bookings($fields), null);
+    } catch (ValidationException $invalid) {
+        /** @var array<string, list<string>> */
+        return $invalid->errors();
+    }
+
+    return [];
+}
+
+it('checks a text', function (Closure $rule, string $valid, string $invalid, string $message) use ($booking) {
+    $field = $rule(TextInput::make($booking->title));
+    assert($field instanceof Field);
+    $fields = [$field];
+
+    expect(errorsOf($fields, ['title' => $valid]))->toBe([])
+        ->and(errorsOf($fields, ['title' => $invalid]))->toBe(['title' => [$message]])
+        ->and(errorsOf($fields, ['title' => '']))->toBe([]);
+})->with([
+    [fn (TextInput $field) => $field->length(3), 'abc', 'abcd', 'The title field must not be greater than 3 characters.'],
+    [fn (TextInput $field) => $field->alpha(), 'Đà', 'Đà 1', 'The title field must only contain letters.'],
+    [fn (TextInput $field) => $field->alphaDash(), 'a_b-1', 'a b', 'The title field must only contain letters, numbers, dashes, and underscores.'],
+    [fn (TextInput $field) => $field->notRegex('^/admin'), '/blog', '/admin/x', 'The title field format is invalid.'],
+    [fn (TextInput $field) => $field->ascii(), 'abc', 'é', 'The title field must only contain single-byte alphanumeric characters and symbols.'],
+    [fn (TextInput $field) => $field->uuid(), '7c9e6679-7425-40de-944b-e07fc1f90ae7', '7c9e', 'The title field must be a valid UUID.'],
+    [fn (TextInput $field) => $field->ulid(), '01ARZ3NDEKTSV4RRFFQ69G5FAV', '01ARZ', 'The title field must be a valid ULID.'],
+    [fn (TextInput $field) => $field->ip(), '::1', '1.2.3', 'The title field must be a valid IP address.'],
+    [fn (TextInput $field) => $field->ipv4(), '1.2.3.4', '::1', 'The title field must be a valid IPv4 address.'],
+    [fn (TextInput $field) => $field->ipv6(), '::1', '1.2.3.4', 'The title field must be a valid IPv6 address.'],
+    [fn (TextInput $field) => $field->macAddress(), '00:1A:2B:3C:4D:5E', '00:1A', 'The title field must be a valid MAC address.'],
+    [fn (TextInput $field) => $field->json(), '{"a": 1}', '{a}', 'The title field must be a valid JSON string.'],
+    [fn (TextInput $field) => $field->hexColor(), '#fa0', '#fa', 'The title field must be a valid hexadecimal color.'],
+    [fn (TextInput $field) => $field->endsWith('.md', 'a,b'), 'xa,b', 'x.txt', 'The title field must end with one of the following: .md, a,b.'],
+    [fn (TextInput $field) => $field->doesntStartWith('/'), 'a/', '/a', 'The title field must not start with one of the following: /.'],
+    [fn (TextInput $field) => $field->doesntEndWith('/'), '/a', 'a/', 'The title field must not end with one of the following: /.'],
+    [fn (TextInput $field) => $field->oneOf('a,b', 'c'), 'a,b', 'a', 'The selected title is invalid.'],
+    [fn (TextInput $field) => $field->rule('lowercase'), 'abc', 'Abc', 'The title field must be lowercase.'],
+    [fn (TextInput $field) => $field->maxLength(2)->validationMessage(RuleKind::Max, 'Shorten the :attribute.'), 'ab', 'abc', 'Shorten the title.'],
+]);
+
+it('checks a field beside another', function (Closure $rule, mixed $value, mixed $other, ?string $message) use ($booking) {
+    $field = $rule(TextInput::make($booking->title));
+    assert($field instanceof Field);
+    $fields = [$field, TextInput::make($booking->code)->nullable(), Toggle::make($booking->paid)];
+
+    expect(errorsOf($fields, ['title' => $value, 'code' => $other]))->toBe($message === null ? [] : ['title' => [$message]]);
+})->with([
+    [fn (TextInput $field) => $field->prohibited(), 'a', null, 'The title field is prohibited.'],
+    [fn (TextInput $field) => $field->prohibited(), ' ', null, null],
+    [fn (TextInput $field) => $field->prohibitedIf($booking->code, 'x'), 'a', 'x', 'The title field is prohibited when code is x.'],
+    [fn (TextInput $field) => $field->prohibitedIf($booking->code, 'x'), 'a', 'y', null],
+    [fn (TextInput $field) => $field->prohibitedUnless($booking->paid, false), 'a', 'y', null],
+    [fn (TextInput $field) => $field->prohibits($booking->code), 'a', 'y', 'The title field prohibits code from being present.'],
+    [fn (TextInput $field) => $field->prohibits($booking->code), 'a', '', null],
+    [fn (TextInput $field) => $field->same($booking->code), 'a', 'b', 'The title field must match code.'],
+    [fn (TextInput $field) => $field->same($booking->code), 'a', 'a', null],
+    [fn (TextInput $field) => $field->different($booking->code), 'a', 'a', 'The title field and code must be different.'],
+    [fn (TextInput $field) => $field->different($booking->code), 'a', null, null],
+    [fn (TextInput $field) => $field->requiredUnless($booking->code, 'x'), '', 'y', 'The title field is required.'],
+    [fn (TextInput $field) => $field->requiredUnless($booking->code, 'x'), '', 'x', null],
+    [fn (TextInput $field) => $field->requiredWithout($booking->code), '', '', 'The title field is required.'],
+    [fn (TextInput $field) => $field->requiredIfAccepted($booking->paid)->requiredWith($booking->code), '', 'x', 'The title field is required.'],
+]);
+
+it('compares two numbers', function (string $rule, int $other, ?string $message) use ($booking) {
+    $fields = [
+        match ($rule) {
+            'gt' => TextInput::make($booking->reserved)->gt($booking->capacity),
+            'gte' => TextInput::make($booking->reserved)->gte($booking->capacity),
+            default => TextInput::make($booking->reserved)->lt($booking->capacity),
+        },
+        TextInput::make($booking->capacity),
+    ];
+
+    // Text would order 9 after 10.
+    expect(errorsOf($fields, ['reserved' => '9', 'capacity' => $other]))->toBe($message === null ? [] : ['reserved' => [$message]])
+        ->and(errorsOf($fields, ['reserved' => '9']))->toBe([]);
+})->with([
+    ['gt', 9, 'The reserved field must be greater than 9.'],
+    ['gt', 8, null],
+    ['gte', 10, 'The reserved field must be greater than or equal to 10.'],
+    ['gte', 9, null],
+    ['lt', 9, 'The reserved field must be less than 9.'],
+    ['lt', 10, null],
+]);
+
+it('compares a date with another, with today and with now', function (Closure $rule, string $value, ?string $message) use ($booking) {
+    travelTo('2026-03-10 23:00:00');
+    $field = $rule(DateTimePicker::make($booking->starts_at));
+    assert($field instanceof Field);
+    $fields = [$field, DateTimePicker::make($booking->closes_at)];
+
+    expect(errorsOf($fields, ['starts_at' => $value, 'closes_at' => '2026-03-20T00:00:00Z']))->toBe($message === null ? [] : ['starts_at' => [$message]]);
+})->with([
+    [fn (DateTimePicker $field) => $field->after($booking->closes_at), '2026-03-20T00:00:00Z', 'The starts at field must be a date after closes at.'],
+    [fn (DateTimePicker $field) => $field->after($booking->closes_at), '2026-03-20T00:00:01Z', null],
+    [fn (DateTimePicker $field) => $field->afterOrEqual($booking->closes_at), '2026-03-19T23:59:59Z', 'The starts at field must be a date after or equal to closes at.'],
+    [fn (DateTimePicker $field) => $field->before($booking->closes_at), '2026-03-20T00:00:00Z', 'The starts at field must be a date before closes at.'],
+    // It is the 11th already in Tokyo, and in UTC.
+    [fn (DateTimePicker $field) => $field->afterDate(RelativeDate::Today), '2026-03-11T04:00:00Z', null],
+    [fn (DateTimePicker $field) => $field->afterDate(RelativeDate::Today)->timezone('Asia/Tokyo'), '2026-03-11T14:59:59Z', 'The starts at field must be a date after today.'],
+    [fn (DateTimePicker $field) => $field->beforeDate(RelativeDate::Today), '2026-03-11T03:30:00Z', 'The starts at field must be a date before today.'],
+    [fn (DateTimePicker $field) => $field->beforeDate(RelativeDate::Now), '2026-03-11T03:00:01Z', 'The starts at field must be a date before now.'],
+    [fn (DateTimePicker $field) => $field->beforeDate(RelativeDate::Now), '2026-03-11T02:59:59Z', null],
+    [fn (DateTimePicker $field) => $field->withoutTimezone()->afterDate(RelativeDate::Now), '2026-03-10T23:00:01', null],
+    [fn (DateTimePicker $field) => $field->withoutTimezone()->afterDate(RelativeDate::Now), '2026-03-10T22:59:59', 'The starts at field must be a date after now.'],
+    [fn (DateTimePicker $field) => $field->withoutTime()->afterDate(RelativeDate::Now), '2026-03-10', 'The starts at field must be a date after now.'],
+    [fn (DateTimePicker $field) => $field->withoutTime()->beforeDate(RelativeDate::Now), '2026-03-10', null],
+]);
+
+it('gives the browser every pattern, and Laravel each with its own message', function () use ($booking) {
+    $schema = TextInput::make($booking->title)->alphaNum()->regex('^[a-z]')->toSchema();
+
+    expect($schema->pattern)->toBe('(?=(?:^[\p{L}\p{M}\p{N}]+$)$)(?=(?:^[a-z])$).*')
+        ->and(TextInput::make($booking->title)->regex('^a~b$')->toSchema()->pattern)->toBe('^a~b$')
+        ->and(errorsOf([TextInput::make($booking->title)->regex('^a~b$')], ['title' => 'a~b']))->toBe([]);
+});
+
+it('reports the rules that a field can\'t have', function () use ($booking) {
+    $bookings = bookings([
+        TextInput::make($booking->title)->regex('/^a$/')->notRegex('(')->lte($booking->reserved),
+        TextInput::make($booking->capacity)->alpha()->startsWith('1')->gt($booking->reserved),
+        TextInput::make($booking->code)->liveOnBlur()->hintIconTooltip('Why?')->afterLabel(Slot::characterCount())->editableFor('publish'),
+        TextInput::make($booking->status)->currentPassword(),
+        TextInput::make($booking->pin)->password()->confirmed(),
+        TextInput::make($booking->input('seat'))->unique(),
+        Textarea::make($booking->remarks)->regex('[')->hintIcon(Icon::Info)->hintIconTooltip('Fine'),
+        TextInput::make($booking->handle)->existsIn((new Columns(Booking::class))->code),
+    ]);
+    $problems = [];
+    try {
+        app(Declarations::class)->check([$bookings]);
+    } catch (InvalidDeclarations $invalid) {
+        $problems = $invalid->problems;
+    }
+
+    expect(array_map(fn (string $problem): string => substr($problem, (int) strpos($problem, 'form(): ') + 8), $problems))->toBe([
+        'TextInput [title] has the pattern [/^a$/], which PHP can\'t read. Write it without delimiters.',
+        'TextInput [title] has the pattern [(], which PHP can\'t read. Write it without delimiters.',
+        'TextInput [title] compares numbers with lte(), and isn\'t one: make it `numeric()`.',
+        'TextInput [title] has a rule that reads [reserved], and the form has no field of it.',
+        'TextInput [capacity] is a number, which alpha() and startsWith() can\'t read.',
+        'TextInput [capacity] has a rule that reads [reserved], and the form has no field of it.',
+        'TextInput [code] counts its characters after its label: do it under the input, with `belowContent()`.',
+        'TextInput [code] waits to send its state, and has no `afterStateUpdated()` that reads it.',
+        'TextInput [code] gives its hint\'s icon a tooltip without a `hintIcon()`.',
+        'TextInput [code] asks for the ability [publish], which Halogen\\Tests\\Fixtures\\Policies\\BookingPolicy lacks.',
+        'TextInput [status] takes the current password without masking it: call `password()` too.',
+        'TextInput [pin] has a rule that reads [pin_confirmation], and the form has no field of it.',
+        'TextInput [seat] is a value that no record holds, so no other can have it: name a column with `uniqueIn()`.',
+        'Textarea [remarks] has the pattern [[], which PHP can\'t read. Write it without delimiters.',
+    ]);
+});
+
+it('starts a choice of yes or no with either', function () use ($booking) {
+    $field = Select::boolean($booking->paid)->default(false);
+
+    expect($field->problems())->toBe([])
+        ->and(Corpus::decode($field->toSchema()))->toHaveKey('default', false);
+});

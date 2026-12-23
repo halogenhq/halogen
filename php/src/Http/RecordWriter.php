@@ -42,7 +42,7 @@ final readonly class RecordWriter
     {
         $record = new ($resource->model());
         $record->getConnection()->transaction(function () use ($resource, $record, $attributes): void {
-            $record->forceFill($resource->mutateBeforeCreate($attributes));
+            $record->forceFill($this->filled($resource, $resource->mutateBeforeCreate($attributes)));
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
@@ -68,7 +68,7 @@ final readonly class RecordWriter
             $this->access->authorize($resource, 'update', $record);
             $attributes = $this->form->validate($request, $resource, $record);
             $this->refuseStale($resource, $record, $request);
-            $record->forceFill($resource->mutateBeforeSave($record, $attributes));
+            $record->forceFill($this->filled($resource, $resource->mutateBeforeSave($record, $attributes)));
             $resource->beforeSave($record);
             $version = $resource->resolveVersion()?->name();
             if ($version !== null) {
@@ -125,6 +125,18 @@ final readonly class RecordWriter
     private function lock(Resource $resource, Model $found): Model
     {
         return $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * What a hook leaves of the values that a record holds.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function filled(Resource $resource, array $attributes): array
+    {
+        return array_diff_key($attributes, array_flip($this->form->inputs($resource)));
     }
 
     /** @param \Halogen\Resource<Model> $resource */

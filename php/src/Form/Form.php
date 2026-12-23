@@ -43,12 +43,19 @@ final class Form
      */
     public function toSchema(array $fields): Schema
     {
-        $names = array_map(fn (Field $field): string => $field->name(), $fields);
-        $seen = array_filter($this->components, fn (Field|DateRangePicker $component): bool => in_array(self::fieldsOf($component)[0]->name(), $names, true));
+        $seen = array_combine(array_map(fn (Field $field): string => $field->name(), $fields), $fields);
+        $components = [];
+        foreach ($this->components as $component) {
+            // What the policy leaves the user is set on the fields that they see.
+            $shown = array_intersect_key($seen, array_flip(array_map(fn (Field $field): string => $field->name(), self::fieldsOf($component))));
+            if ($shown !== []) {
+                $components[] = $component instanceof DateRangePicker ? $component->toSchema(array_values($shown)) : array_first($shown)->toSchema();
+            }
+        }
 
         return new Schema(
             columns: $this->columns ?? new Map($fields === [] ? [] : ['default' => 1, 'md' => 2]),
-            components: array_map(fn (Field|DateRangePicker $component) => $component->toSchema(), array_values($seen)),
+            components: $components,
         );
     }
 

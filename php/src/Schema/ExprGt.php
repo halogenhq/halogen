@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Schema;
 
-final readonly class ExprGt extends WireObject implements Expr
+final readonly class ExprGt extends Expression
 {
     protected const array TAGS = ['op' => 'gt'];
 

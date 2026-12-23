@@ -138,7 +138,7 @@ final readonly class RecordValues
         $hydrated = [];
         foreach ($fields as $field) {
             if (! $field->isWriteOnly() && array_key_exists($field->name(), $values)) {
-                $hydrated[$field->name()] = $field->hydrate($values[$field->name()], $record);
+                $hydrated[$field->name()] = $field->fill($values[$field->name()], $record);
             }
         }
 

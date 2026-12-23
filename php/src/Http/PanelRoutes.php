@@ -8,6 +8,7 @@ use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
+use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
@@ -30,7 +31,9 @@ use Halogen\Resource;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Routing\Router;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
@@ -110,6 +113,7 @@ final readonly class PanelRoutes
     private function resource(Router $router, string $class, Resource $resource): void
     {
         $slug = $resource->slug();
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $routes = [
             'index' => $router->get($slug, [ResourceController::class, 'index']),
             ...($resource->isSimple() ? [] : [
@@ -117,8 +121,9 @@ final readonly class PanelRoutes
                 'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
                 'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             ]),
-            'store' => $router->post($slug, [ResourceController::class, 'store']),
-            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
+            'store' => $router->post($slug, [ResourceController::class, 'store'])->middleware([$throttle, HandlePrecognitiveRequests::class]),
+            'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update'])->middleware([$throttle, HandlePrecognitiveRequests::class]),
+            'form-state' => $router->post("{$slug}/form-state", FormStateController::class)->middleware($throttle),
             'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
