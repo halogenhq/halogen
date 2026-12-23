@@ -52,7 +52,6 @@
             "App\\Mail\\": "docs/mail/",
             "App\\Models\\": "docs/models/",
             "App\\Notifications\\": "docs/notifications/",
-            "App\\Plugins\\": "docs/plugins/",
             "App\\Stores\\": "docs/stores/",
             "Database\\Factories\\": "docs/database/factories/",
             "Docs\\": "docs/app/",

@@ -27,6 +27,8 @@ return Panel::make('admin')
 |---|---|
 | 0.1.0 | {{ halogen }} |
 
+The `compatibility` workflow runs the [plugin directory](https://github.com/halogenhq/plugins)'s check on each release of Halogen that `composer.json` allows. It waits while `composer.json` takes Halogen from a branch or a checkout.
+
 ## Development
 
 The repository's root holds `composer.json`, which installs into `php/vendor`:
