@@ -19,8 +19,13 @@ enum Held {
 
 impl Passwords {
     pub(crate) fn of<'a>(fields: impl IntoIterator<Item = &'a Field>) -> Self {
-        let held = |field: &Field| Some((field.name(), Held::by(field)?));
-        Self(fields.into_iter().filter_map(held).collect())
+        let mut passwords = Self::default();
+        for field in fields {
+            if let Some(held) = Held::by(field) {
+                passwords.insert(field.name(), held);
+            }
+        }
+        passwords
     }
 
     pub(crate) fn are_recorded_in(field: &Field) -> bool {
@@ -29,7 +34,18 @@ impl Passwords {
 
     pub(crate) fn add(&mut self, others: Self) {
         for (name, held) in others.0 {
-            self.0.entry(name).or_insert(held);
+            self.insert(name, held);
+        }
+    }
+
+    // Of two fields under one name, such as a resource's and its page's, the one that masks more holds.
+    fn insert(&mut self, name: &'static str, held: Held) {
+        match (self.0.get_mut(name), held) {
+            (Some(Held::Whole), _) => {}
+            (Some(Held::InRecord(passwords)), Held::InRecord(others)) => passwords.add(others),
+            (_, held) => {
+                self.0.insert(name, held);
+            }
         }
     }
 
@@ -273,6 +289,23 @@ mod tests {
             masked(Value::Null, json!({ "token": MASKED })),
             [Value::Null, json!({ "token": MASKED })]
         );
+    }
+
+    #[test]
+    fn of_two_fields_under_one_name_the_one_that_masks_more_holds() {
+        let record = |name| Passwords([("gateway", Held::InRecord(Passwords([(name, Held::Whole)].into())))].into());
+        let mut both = record("token");
+        both.add(record("key"));
+        let sent = json!({ "url": "/a", "token": "new", "key": "new" });
+        let masked = both.mask(vec![change("gateway", Value::Null, sent.clone())]);
+        assert_eq!(masked[0].new, json!({ "url": "/a", "token": MASKED, "key": MASKED }));
+
+        let whole = || Passwords([("gateway", Held::Whole)].into());
+        for (mut first, second) in [(record("token"), whole()), (whole(), record("token"))] {
+            first.add(second);
+            let masked = first.mask(vec![change("gateway", Value::Null, sent.clone())]);
+            assert_eq!(masked[0].new, json!(MASKED));
+        }
     }
 
     #[test]

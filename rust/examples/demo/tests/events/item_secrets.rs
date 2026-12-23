@@ -309,6 +309,24 @@ async fn an_undo_keeps_the_list_whose_password_the_action_changed(app: Applicati
         (undone.title.as_str(), undone.speakers[0].email.as_deref()),
         ("Rust Hanoi", Some("s3cret-action"))
     );
+
+    // A run that changes the list alone leaves nothing to undo.
+    let mut meetup = undone;
+    meetup
+        .update()
+        .title("Rekeyed")
+        .speakers(vec![speaker("s3cret-old")])
+        .await?;
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<KeyedMeetupResource, Rekey>(meetup.id, ())
+        .acting_as_past_challenge(&admin)
+        .from(list)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .flash("toasts.0.title", "Rekeyed.")
+        .missing_flash("toasts.0.actions.0");
     Ok(())
 }
 
@@ -337,12 +355,7 @@ async fn a_card_says_that_a_password_in_a_list_changes(app: Application) -> lara
             "update-record",
             json!({ "resource": "keyed-meetups", "key": meetup.id, "version": version, "values": values }),
         )]);
-        let asked = app
-            .halogen()
-            .tenant(&forge)
-            .assistant(&admin)
-            .send("Change it")
-            .await;
+        let asked = app.halogen().tenant(&forge).assistant(&admin).send("Change it").await;
         let proposal = asked.parts().iter().find_map(|part| match part {
             ConversationPart::Tool(tool) => tool.approval.as_ref()?.descriptor.clone(),
             _ => None,
