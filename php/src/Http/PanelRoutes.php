@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
 use Halogen\Http\Controllers\CatalogController;
 use Halogen\Http\Controllers\DashboardController;
@@ -93,6 +94,7 @@ final readonly class PanelRoutes
             'show' => $router->get("{$slug}/{record}", [ResourceController::class, 'show']),
             'edit' => $router->get("{$slug}/{record}/edit", [ResourceController::class, 'edit']),
             'update' => $router->patch("{$slug}/{record}", [ResourceController::class, 'update']),
+            'bulk-action' => $router->post("{$slug}/bulk-actions/{action}", BulkActionController::class),
             'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
             'filter-options' => $router->get("{$slug}/filters/{filter}/options", [OptionsController::class, 'filter']),
             'destroy' => $router->post("{$slug}/{record}/actions/delete", [ResourceController::class, 'destroy']),

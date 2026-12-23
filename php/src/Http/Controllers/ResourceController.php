@@ -74,7 +74,7 @@ final readonly class ResourceController
             'query' => $list->query(...),
             'can' => $list->can(...),
             'recordActions' => $list->actions(...),
-            'bulkActions' => new Map,
+            'bulkActions' => $list->bulkActions(...),
             'recordVersions' => null,
             'pageSummaries' => null,
             'allSummaries' => null,

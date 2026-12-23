@@ -80,6 +80,18 @@ final class RecordList
     }
 
     /**
+     * The bulk actions that each record allows. One that allows none can't be selected.
+     *
+     * @return Map<list<string>>
+     */
+    public function bulkActions(): Map
+    {
+        return new Map(array_filter($this->each(
+            fn (Model $record): array => $this->access->allows($this->resource, 'delete', $record) ? ['delete'] : [],
+        )->entries));
+    }
+
+    /**
      * @template TValue
      *
      * @param  callable(Model): TValue  $of

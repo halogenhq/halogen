@@ -71,6 +71,19 @@ final readonly class ResourceSchema
         };
     }
 
+    private static function bulkDelete(): Action
+    {
+        return new Action(
+            Catalog::current()->message('actions.delete'),
+            'delete',
+            requiresConfirmation: true,
+            color: Color::Danger,
+            deselectRecordsAfterCompletion: true,
+            icon: Icon::Trash,
+            modalWidth: Width::Md,
+        );
+    }
+
     private function table(ListTable $table, ?string $title): Table
     {
         $columns = $table->columns;
@@ -87,7 +100,7 @@ final readonly class ResourceSchema
             maxSelectableRecords: self::MAX_SELECTED,
             paginationPageOptions: RecordList::PER_PAGE,
             recordActions: [new ActionGroup([self::action('edit'), self::action('delete')])],
-            toolbarActions: [],
+            toolbarActions: [self::bulkDelete()],
             createAnother: true,
             defaultSort: $sort === null ? Absent::Property : new DefaultSort($sort->name, $sort->descending),
             filtersFormWidth: Width::Sm,
