@@ -89,7 +89,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps<Fil
                     aria-labelledby={labelId}
                     className={cn(
                         'flex flex-col gap-2',
-                        hasTime ? '@lg/date-filter:flex-row' : '@3xs/date-filter:flex-row',
+                        hasTime ? '@lg/date-filter:flex-row' : '@xs/date-filter:flex-row',
                     )}
                 >
                     {ends.map(({ end, isEnd, label, timeLabel }) => {
