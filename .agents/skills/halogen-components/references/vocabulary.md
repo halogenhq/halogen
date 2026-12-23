@@ -333,6 +333,9 @@ An Eloquent model declares no columns, and PHP has no reference to a property. P
 | Model column | `TextInput::new(Product::name)` | `TextInput::make($product->name)`. `form` and `table` take a `Columns` of the model, which reads no record |
 | Related column | `TextColumn::relationship(Order::customer, Customer::name)` | `TextColumn::relationship($order->customer->name)`. One path names both, so the relation and the column can't disagree |
 | A column that takes null | Its type, `Option<String>` | `nullable()` on a text field. A cast doesn't tell |
+| Aggregates of a relation | `TextColumn::sum(Order::lines, Line::total)` | `TextColumn::sum($order->lines->total)`, and `TextColumn::count($order->lines)`. The path names both |
+| A tab's condition | `filter(column, value)`, or `constraint(column, Is::OneOf(...))` | `filter($post->status, [Status::Draft, Status::InReview])`, which takes a value, several or null. `queryUsing()` says the rest |
+| Lengths of time | A `Span` or a `Duration` | Whole seconds, as in `poll(30)`, Laravel PHP's own unit |
 | Values by key | `labels([(true, "Live")])` | An array by value, `labels([true => 'Live'])`, whose keys take the column's type |
 | Action | `actions.add::<Publish>()` | `Publish::class`, or `Publish::using(fn (Definition $action) => ...)` for one place's look. The class is the name |
 | An action's input | A struct that derives `halogen::Input` | A `readonly` class that implements `Input`, whose constructor takes a value for each field |

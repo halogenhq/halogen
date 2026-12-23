@@ -7,8 +7,8 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Path | Contents |
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
-| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation` and `RelatedColumn`. `Dialect` writes the SQL of a search and a sort for each engine |
-| `src/Form`, `src/Table` | The builders of fields, columns and filters, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine |
+| `src/Form`, `src/Table` | The builders of fields, columns, filters and tabs, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Action` | Actions: `Action`, `BulkAction`, `BulkCollectionAction` and `ResourceAction`, which a host extends, the `Definition` of how one shows, the built-in ones, and what a run answers |
 | `src/Console`, `stubs` | `halogen:install`, `make:halogen-resource`, `make:halogen-action` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
 | `src/Icons`, `src/Widgets` | An icon picker's search, an icon set's rules and a stat's ranges |
@@ -21,7 +21,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/PHPStan`, `extension.neon` | The extension that types `$post->title` for a host's analysis. `phpstan/extension-installer` loads it |
 | `react` | The React renderer, `Halogen\React`, and its tests. Nothing else under `php/` names a UI framework |
 | `react/dist`, `resources/lang` | CI's copies of the bundle and the catalogs. Pull requests leave them out |
-| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, and `Fixtures/Desk` one with actions of the host's own. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, and `Fixtures/Desk` one with actions of the host's own and lists of each kind. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -46,7 +46,7 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep the panel's routes on Halogen's middleware group.** Never add the host's `web` group.
 - **Hold no request's state** in a singleton or a static property, since Octane keeps both for the next request.
 - **Start each read and each write of a record from `Resource::scopedQuery()`,** then ask the policy through `ResourceAccess`. A write asks again on the locked row, in its transaction.
-- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort or a filter over it would tell its values.
+- **Read a list through `ListTables` and `ListQuery`,** which leave out what the user doesn't see. A search, a sort, a filter or a tab over it would tell its values. Run a host's query closure in a nested `where()`, and keep related records to the tenant with `TenantOwnership::scopeRelated()`.
 - **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.
 - **Run an action through `ActionRunner`,** which asks for its visibility and its ability again on the locked row. Look one up through `ResourceActions`, which finds only what a page places. Mark a parameter that holds what a user typed as `#[SensitiveParameter]`, and keep it out of events.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.

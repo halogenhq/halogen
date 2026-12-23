@@ -260,7 +260,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.11 | **Layouts, languages and time zones (P29, P6 T6.7 and T6.10, P35's server half).** | `php/src/Form/Layout*`, `src/I18n/**` | todo |
 | T78.12 | **PH2's pages and Shop's forms,** as T70.8. | `docs/php/**`, `php/examples/shop/**` | todo |
 | T78.13 | **Actions (P8),** with `make:halogen-action`. | `php/src/Action/**` | done |
-| T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | todo |
+| T78.14 | **Columns, filters and list states (P24, P25).** | `php/src/Table/**` | done but for what the notes leave to other tasks |
 | T78.15 | **Relation managers and the test kit (P9, P10).** | `php/src/Relation*`, `src/Testing/**` | todo |
 | T78.16 | **PH3's pages and Shop's orders,** as T70.12, with Shop's smoke list emptied. | `docs/php/**`, `php/examples/shop/**` | todo |
 | T78.17 | **Uploads and files (P30),** on Laravel's filesystem and temporary signed URLs. | `php/src/Upload*`, `src/Form/FileUpload*` | todo |
@@ -366,7 +366,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.6 notes, the fields and the generators**
 - **Done:** the parity suite, the setters that its files need, and the three generators.
-- **Parity.** `php/tests/ParityTest.php` builds nine corpus files: `text-input`, `textarea`, `toggle`, `checkbox`, `date-time-picker`, `hidden`, `field-state`, `icon-column` and `icon-column-labels`. A file is built or listed in `known-missing.json`, never both. `text-column` needs relation counts, a list and a description, so it stays listed as T70.10's did, and the suite compares nine of its columns alone.
+- **Parity.** `php/tests/ParityTest.php` builds the corpus files that `php/tests/Parity/Declarations.php` declares: `text-input`, `textarea`, `toggle`, `checkbox`, `date-time-picker`, `hidden`, `field-state`, `icon-column` and `icon-column-labels` for this task. A file is built or listed in `known-missing.json`, never both.
 - **A write enforces each state.** A field that is hidden, disabled or read-only is neither validated nor written, whatever the request carries, and a `default()` of its own stays on the page: the column's default holds. Rust and Go do the same, as the contract's `disabled` says, and no HTTP case covers it. `RecordForm` evaluates the conditions with `FieldStates`, over the stored values for what an update leaves out.
 - **`nullable()`** is a setter of a text field, since a cast doesn't tell. A blank writes null with it and an empty text without it. The boot check over the tables reports a field that a user can leave blank and whose column takes no null.
 - **`password()`** reaches no page and no conflict, and a blank one keeps the stored value. The boot check refuses it on a column that the model neither hashes nor encrypts.
@@ -390,7 +390,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`Dialect` writes D41's SQL** from the connection's driver. PostgreSQL needs the `unaccent` extension, which `halogen:install` or the host's migration creates. A sort adds an `is null` key where the engine puts the missing values first, even for a column that takes none, since the model doesn't tell. T78.25 measures it against the indexes.
 - **The bulk delete** asks the policy, then runs `RecordWriter::delete()` for each record, in a transaction of its own on the locked row. One that the policy refuses, that another record holds or that left the user's reach stays, and the toast groups them by reason.
 - **Run by hand on PostgreSQL and MariaDB,** with `DB_CONNECTION` before `vendor/bin/pest tests/Http`. CI runs SQLite alone until T78.25. MySQL's SQL is compared as text.
-- **For the tasks that own them:** `searchableIndividually()`, the filters over dates, queries and the user's own conditions, their closures and tabs (T78.14, T78.29); and the total that a page carries to the next (T78.30).
+- **For the tasks that own them:** `searchableIndividually()` and the filters over the user's own conditions (T78.29); and the total that a page carries to the next (T78.30).
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
@@ -412,6 +412,18 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes no test until the test kit asserts an action (T78.15), and takes no `--page` until pages exist (T78.19).
 - **For the tasks that own them:** `form-actions` and the live fields of a modal (T78.10), `section-actions` (T78.11), `relation-manager-actions` (T78.15), `infolist-section-actions` and a modal's infolist (T78.19), a notification's `runUrl` (T78.21), the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). Steps in a modal and `withoutDatabaseTransactions()` wait for a use.
+- **Run by hand on PostgreSQL and MariaDB.** No HTTP case ran, since PHP has no Forge until T78.7.
+
+**T78.14 notes**
+- **Done:** columns over a relation's count, existence, sum and average, over what PHP computes and over images; a column's description, link, list, width and header tooltip; filters over a range of dates and over a query; tabs with counts; the filters' layout; page sizes, simple pages and pages by cursor; the selection's limits, `poll()` and the empty state's texts. `text-column`, `column-details`, `image-column`, `custom-colors`, `cell-links`, `table-chrome`, `filters` and `filter-layouts` left PHP's list. `php/tests/Http/{ListStatesTest,TenantListTest}.php` cover them.
+- **Sorts and searches over computed values.** A count sorts, and an existence, a sum and an average don't, as in Go. A computed column names the columns behind it with `sortableBy()` and `searchableBy()`.
+- **What a user doesn't see** also drops the description, the tab, the search column and the order of a computed column that would tell it.
+- **`queryUsing()` only adds conditions.** It runs in parentheses of its own, so an `orWhere()` in it never reaches past the tenant or the resource's query. A tab has no `constraint`: `Tab::filter()` takes a value, several or null, and a query says the rest.
+- **A date filter's days** are those of `app.timezone`. A column with a `date` cast compares its day.
+- **A cursor** is encrypted and bound to the list and its order, since it holds the last row's values. Any other reads as the first page. Such a list sorts by its own columns and a `BelongsTo`'s, and none that may hold null: Laravel can't continue after one. The boot check reads that from the tables, and refuses a related model whose records a global scope or the open tenant may hide.
+- **A list that the tenants share** shows, counts and searches the related records of the open tenant alone. Rust and Go read every tenant's.
+- **Values.** A sum over no record is 0 and an average null. A decimal's sum is its text. `poll()` takes whole seconds, as Laravel's own intervals do. A page takes no more records than a selection.
+- **For the tasks that own them:** a column's disk and openable image (T78.17), the empty state's action with the test kit's (T78.15), the summaries, groups, layouts, `searchableIndividually()` and form filters (T78.29), rows loaded in PHP (T78.30), the trash's filter (T78.31), and an image's ring, overlap and shape (T78.42).
 - **Run by hand on PostgreSQL and MariaDB.** No HTTP case ran, since PHP has no Forge until T78.7.
 
 **T78.22 notes**
