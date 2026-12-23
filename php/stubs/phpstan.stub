@@ -1,0 +1,10 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/halogen/halogen/extension.neon
+
+parameters:
+    level: 5
+    # Types a column by the model's casts() method.
+    parseModelCastsMethod: true
+    paths:
+        - app
