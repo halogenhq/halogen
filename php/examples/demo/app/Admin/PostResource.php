@@ -239,7 +239,7 @@ class PostResource extends Resource
                         Select::belongsToMany($post->tags->name)->label(__('Tags'))->createOptionForm(),
                     ]),
                     Grid::make()->schema([
-                        Select::relationship($post->category->name)->label(__('Category'))->editableFor('filePosts'),
+                        Select::relationship($post->category->name)->label(__('Category'))->nullable()->editableFor('filePosts'),
                         Select::make($post->subcategory_id)
                             ->label(__('Subcategory'))
                             ->nullable()
@@ -248,6 +248,7 @@ class PostResource extends Resource
                     ]),
                     Select::relationship($post->reviewer->name)
                         ->label(__('Reviewer'))
+                        ->nullable()
                         ->queryUsing(fn (Builder $staff) => $staff->whereNotNull('email_verified_at'))
                         ->searchableColumns($reviewer->name, $reviewer->email)
                         ->optionLabelUsing(fn (User $reviewer): string => "{$reviewer->name} ({$reviewer->email})")

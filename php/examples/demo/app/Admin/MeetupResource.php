@@ -128,7 +128,12 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     public function navigationBadge(): ?NavigationBadge
     {
-        $meetups = $this->scopedQuery()->whereNull('cancelled_at')->whereBetween('starts_at', [now(), now()->addWeek()])->count();
+        return self::weekBadge();
+    }
+
+    public static function weekBadge(): ?NavigationBadge
+    {
+        $meetups = Meetup::query()->whereNull('cancelled_at')->whereBetween('starts_at', [now(), now()->addWeek()])->count();
 
         return $meetups === 0 ? null : new NavigationBadge((string) $meetups, tooltip: __('Meetups this week'));
     }
@@ -177,6 +182,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
             Toggle::make($meetup->online),
             Select::relationship($meetup->venue->name)
                 ->label(__('Venue'))
+                ->nullable()
                 ->optionLabelUsing(fn (Venue $venue): string => "{$venue->name} ({$venue->city})")
                 ->preload()
                 ->hiddenWhen(field($meetup->online)->isTrue())
