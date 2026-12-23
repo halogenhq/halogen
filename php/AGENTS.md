@@ -8,8 +8,9 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
 | `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine |
-| `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
+| `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), the lists of items (`ListField`), whose fields `FormTree` finds by place and by path, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Entries` | The View page's infolist and its entries |
+| `src/RichContent` | A rich editor's content: what the sanitizer keeps (`ContentRules`, `ContentHtml`), Markdown, custom blocks, and `RichContentRenderer`, which a host shows it with |
 | `src/Files` | Uploads and stored files: the disk of a field (`FileStorage`), a waiting upload and its token (`Uploads`), what a save stores and deletes (`FileSaves`), a file's type by its content (`FileType`), its names (`FileName`) and who gets its URLs (`RecordFiles`) |
 | `src/Action` | Actions: `Action`, `BulkAction`, `BulkCollectionAction`, `ResourceAction` and `FormAction`, which a host extends, the `Definition` of how one shows, the built-in ones, and what a run answers |
 | `src/Console`, `stubs` | `halogen:install`, `halogen:prune`, `make:halogen-resource`, `make:halogen-action` and `make:halogen-user`, with their stubs. A host's `stubs/halogen` replaces them |
@@ -26,7 +27,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `react/dist`, `resources/lang`, `resources/icon-nodes.json` | CI's copies of the bundle, the catalogs and the icons' drawings. Pull requests leave them out |
 | `examples/demo` | The Forge in PHP, an application of its own with its `composer.lock`, on the package in this directory. Its `tests` run `conformance/http` |
 | `examples/shop` | Shop in PHP, another application, with the docs' samples in `docs/`. Its `tests` run `smoke/` and `samples/` of `conformance/http` and compare each sample with its scene |
-| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, `Fixtures/Desk` one with actions of the host's own and lists of each kind, and `Fixtures/Archive` two panels of records with files. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
+| `tests` | Pest, under Testbench. `Fixtures/Newsroom` is a panel with tenants, `Fixtures/Desk` one with actions of the host's own and lists of each kind, and `Fixtures/Archive` two panels of records with files, and `Fixtures/Festival` one with lists of items and editors. `Fixtures/Faults` holds the declarations that analysis and the boot check must refuse. `Contract` runs the corpus, the presence cases and samples of each definition against `contract/v1` and the types. `VectorsTest` runs `conformance/vectors`, and `Http/CodesTest` its cases of codes. `Parity` declares the corpus files that `ParityTest` builds. `Console` runs each generator in a copy of Testbench's skeleton |
 
 ## Commands
 
@@ -56,6 +57,8 @@ A pull request runs them on PHP 8.4 with the versions of `composer.lock`. The fu
 - **Keep each read to the tenant.** `scopedQuery()` does, and reaches nothing where no tenant is known. Read a related model through its resource's too, as `RelatedRecords` does, and never through its own `newQuery()`. A write calls `TenantOwnership::check()` last in its transaction.
 - **Run an action through `ActionRunner`,** which asks for its visibility and its ability again on the locked row. Look one up through `ResourceActions`, which finds only what a page places. Mark a parameter that holds what a user typed as `#[SensitiveParameter]`, and keep it out of events.
 - **Read a choice through `FormChoices` and `RelatedRecords`.** The first refuses a field that the user can't choose in, and the second asks the related resource's `viewAny` and query. `RelatedRecords::rule()` checks each key that a write adds.
+- **Write a list's related records through `RelatedItems`,** which matches a key among the record's own alone and asks the related resource's policy for each write.
+- **Keep a rich editor's HTML only through the `sanitize()` of `ContentHtml` or `ContentDocument`,** as it is read and as it is shown.
 - **Build a page's URL with `PanelResources::url()`,** which adds the tenant and opens a simple resource's modal.
 - **Send only what the page declares.** `RecordValues` writes a record's values, and never what the model hides.
 - **Get a stored file's URL from `RecordFiles`,** on every page and in every answer. It signs a private file's only for a user who may view the record, and only for a path that the same answer shows. `FileLinks` checks nobody.

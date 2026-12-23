@@ -30,6 +30,7 @@ Open `http://localhost:8071/admin`. The package holds the renderer's bundle.
 |---|---|
 | `app/Providers` | The staff's panel, its gate and the names of the polymorphic types |
 | `app/Admin`, `app/Admin/Actions` | The panel's resources, and what the staff run on their records |
+| `app/Admin/Items`, `app/Admin/Blocks` | The items of a meetup's lineup and of an issue, and the card that a post shows of a meetup, with its view in `resources/views/blocks` |
 | `app/Models`, `app/Enums`, `app/Policies` | The records, and what each role may do |
 | `lang/vi.json`, `resources/messages` | The magazine's own words in Vietnamese, and what it calls its columns and reworded messages. CI copies both from the Rust Forge |
 | `database/migrations`, `database/seeders` | The tables, a seeder for each desk, and the files that the records name, in `media` |
