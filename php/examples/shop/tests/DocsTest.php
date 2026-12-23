@@ -103,10 +103,12 @@ $classes = [
     Resources\CustomerResource::class,
     Tables\Board\OrderResource::class,
     Tables\Calendar\ProductResource::class,
+    Tables\ClientSide\CategoryResource::class,
     Tables\Editable\ProductResource::class,
     Tables\EmptyList\ProductResource::class,
     Tables\Reordering\CategoryResource::class,
     Tables\Reordering\HookedCategoryResource::class,
+    Tables\Tabs\OrderResource::class,
 ];
 
 it('declares what a panel can serve', function (string $class) {
