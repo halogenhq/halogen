@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen;
 
 use Halogen\Accounts\SendEmailVerificationNotification;
+use Halogen\ActivityLog\LogSecurityEvents;
 use Halogen\Broadcasting\WriteAnnouncer;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\ClusterMakeCommand;
@@ -44,6 +45,7 @@ final class HalogenServiceProvider extends ServiceProvider
         View::composer('halogen::app', RootView::class);
         RateLimiter::for(LiveRequests::LIMITER, LiveRequests::limit(...));
         Event::listen(WriteAnnouncer::EVENTS, [WriteAnnouncer::class, 'handle']);
+        Event::listen(LogSecurityEvents::EVENTS, [LogSecurityEvents::class, 'handle']);
         // A field trims its own text, unless it says otherwise.
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {

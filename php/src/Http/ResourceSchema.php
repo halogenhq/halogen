@@ -151,6 +151,7 @@ final readonly class ResourceSchema
             emptyStateActions: $emptyStateActions ?: Absent::Property,
             emptyStateDescription: $declared->emptyStateDescription ?? Absent::Property,
             emptyStateHeading: $declared->emptyStateHeading ?? Absent::Property,
+            searchPlaceholder: $declared->searchPlaceholder ?? Absent::Property,
             emptyStateIcon: $declared->emptyStateIcon ?? Absent::Property,
             exporter: $exporter,
             filtersFormWidth: $declared->filtersFormWidth ?? ($declared->filtersLayout === FiltersLayout::Modal ? Width::Lg : Width::Sm),

@@ -9,10 +9,13 @@ use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactor\AppFactor;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
 use Halogen\Action\HasDefinition;
+use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\ActivityLog\ActivityProblems;
 use Halogen\Broadcasting\Channels;
 use Halogen\Declarations;
 use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
+use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
 use Halogen\Http\UserNotifications;
@@ -23,9 +26,11 @@ use Halogen\Notifications\StoredNotification;
 use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Resource;
 use Halogen\Runs\ActionRun;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
@@ -33,10 +38,36 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Illuminate\Testing\TestResponse;
+use LogicException;
 use PHPUnit\Framework\Assert;
 
 trait InteractsWithPanels
 {
+    /** Asserts that the panel's activity log has an entry of the event, an action's name or one of the panel's such as `updated`. */
+    public static function assertActivityLogged(string $event, ?Model $record = null, ?Authenticatable $by = null, string $panel = 'admin'): void
+    {
+        Assert::assertTrue(self::activity($event, $record, $by, $panel)->exists(), "The [{$panel}] panel logged no [{$event}] of these.");
+    }
+
+    public static function assertActivityNotLogged(string $event, ?Model $record = null, ?Authenticatable $by = null, string $panel = 'admin'): void
+    {
+        Assert::assertFalse(self::activity($event, $record, $by, $panel)->exists(), "The [{$panel}] panel logged [{$event}].");
+    }
+
+    /** @return Builder<ActivityLogEntry> */
+    private static function activity(string $event, ?Model $record, ?Authenticatable $by, string $panel): Builder
+    {
+        $definition = app(Panels::class)->get($panel);
+        $log = $definition->activityLog ?? throw new LogicException("The [{$panel}] panel keeps no activityLog().");
+        $query = $log->model::query()->where('panel', $panel)->where('event', $event);
+        if ($record !== null) {
+            $resources = array_filter(PanelResources::build($definition, app()), fn (Resource $resource): bool => $record instanceof ($resource->model()));
+            $query->whereIn('resource', array_values(array_map(fn (Resource $resource): string => $resource->path(), $resources)))->where('record_key', $record->getKey());
+        }
+
+        return $by === null ? $query : $query->where('user_id', $by->getAuthIdentifier());
+    }
+
     /**
      * The panel, to visit its pages and to run its actions: `$this->panel()->resource(PostResource::class)->index()`.
      *
@@ -120,12 +151,15 @@ trait InteractsWithPanels
             $modules = new AssetModules($definition);
             app(Declarations::class)->checkWithSchema([...$resources, ...AccountResource::of($definition, app())], $definition->tenant, [
                 ...AccountProblems::of($definition),
+                ...PaletteProblems::of($definition, app()),
                 ...app(Catalogs::class)->problems($definition),
                 ...NavigationProblems::of($definition, $resources),
                 ...$modules->problems(),
                 ...app(UserNotifications::class)->problems($definition),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),
+                ...app(ActivityProblems::class)->declared($definition, $resources),
+                ...app(ActivityProblems::class)->migrated($definition),
             ], $modules, $definition->filesDisk, $definition->notifications->isStored);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();

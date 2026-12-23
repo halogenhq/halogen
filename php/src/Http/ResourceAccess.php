@@ -211,6 +211,17 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether the user may read what the log holds of a record that they view, which its policy's `viewActivity()` decides,
+     * where it has one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function readsActivity(Resource $resource, Model $record): bool
+    {
+        return $this->allows($resource, 'view', $record) && (! $this->hasMethod($resource->model(), 'viewActivity') || $this->allows($resource, 'viewActivity', $record));
+    }
+
+    /**
      * Whether the user may export the list's records, which its policy's `export()` decides after `viewAny()`, where it has one.
      *
      * @param  Resource<*>  $resource

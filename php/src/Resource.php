@@ -149,6 +149,21 @@ abstract class Resource
         return null;
     }
 
+    /** Whether the panel's activity log keeps the records' writes, which the View page shows. */
+    public function hasActivityLog(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Whether a user who reads a record's timeline, and may update the record, can put back the earlier values of a change.
+     * The restore goes through the form, as a save does.
+     */
+    public function isRestorable(): bool
+    {
+        return false;
+    }
+
     /** Whether the list creates and edits the records in a modal. Their View page stays, where the policy has `view()`. */
     public function isSimple(): bool
     {

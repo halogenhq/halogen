@@ -6,6 +6,7 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountSettings;
+use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\GlobalSearch\GlobalSearchSettings;
 use Halogen\Navigation\Navigation;
@@ -65,6 +66,7 @@ final readonly class PanelDefinition
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
         public GlobalSearchSettings $globalSearch,
+        public ?ActivityLogSettings $activityLog,
         public array $widgets,
         public bool $isBroadcasting,
     ) {}

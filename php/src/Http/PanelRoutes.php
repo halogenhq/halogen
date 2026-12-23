@@ -10,6 +10,8 @@ use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\FormPage;
 use Halogen\Http\Controllers\ActionController;
+use Halogen\Http\Controllers\ActivityController;
+use Halogen\Http\Controllers\ActivityRestoreController;
 use Halogen\Http\Controllers\BroadcastingController;
 use Halogen\Http\Controllers\BulkActionController;
 use Halogen\Http\Controllers\BundleController;
@@ -66,6 +68,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\RelationManagers;
 use Halogen\Resource;
+use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\Model;
@@ -269,7 +272,7 @@ final readonly class PanelRoutes
             if (is_a($class, MultiFactorAuthenticationProvider::class, true)) {
                 continue;
             }
-            $resource instanceof PageResource ? $this->page($router, $class, $resource, $panel) : $this->resource($router, $class, $resource);
+            $resource instanceof PageResource ? $this->page($router, $class, $resource, $panel) : $this->resource($router, $class, $resource, $panel);
         }
         foreach (array_unique(array_filter(array_map(fn (Resource $resource): ?string => $resource->cluster(), $resources))) as $cluster) {
             $slug = Cluster::of($cluster)->slug();
@@ -278,6 +281,9 @@ final readonly class PanelRoutes
         if (! $panel->globalSearch->isDisabled) {
             $router->get('global-search', GlobalSearchController::class)->name('global-search')
                 ->middleware(ThrottleRequests::with(GlobalSearchController::PER_MINUTE, prefix: "halogen.{$panel->id}.global-search"));
+        }
+        if ($panel->activityLog?->ability !== null) {
+            $router->get('activity', ActivityController::class)->name('activity.index')->middleware(Authorize::using($panel->activityLog->ability));
         }
         if ($panel->isBroadcasting) {
             $router->post('broadcasting/auth', BroadcastingController::class)->name('broadcasting.auth');
@@ -298,7 +304,7 @@ final readonly class PanelRoutes
      * @param  class-string  $class
      * @param  \Halogen\Resource<Model>  $resource
      */
-    private function resource(Router $router, string $class, Resource $resource): void
+    private function resource(Router $router, string $class, Resource $resource, PanelDefinition $panel): void
     {
         $slug = $resource->path();
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
@@ -334,6 +340,11 @@ final readonly class PanelRoutes
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
             'bulk-action-options' => $router->get("{$slug}/bulk-actions/{action}/fields/{field}/options", [ActionController::class, 'bulkOptions']),
         ];
+        if ($panel->activityLog !== null && $resource->hasActivityLog() && $resource->isRestorable()) {
+            $restore = "{$slug}/{record}/activity/{entry}/restore";
+            $routes['activity.restore.show'] = $router->get($restore, [ActivityRestoreController::class, 'show']);
+            $routes['activity.restore'] = $router->post($restore, [ActivityRestoreController::class, 'store']);
+        }
         foreach ($this->managers->pages($resource) as $manager) {
             $routes["relation.{$manager->slug()}"] = $router->get("{$slug}/{record}/{$manager->slug()}", RelationPageController::class)->defaults('relation', $manager->name);
         }

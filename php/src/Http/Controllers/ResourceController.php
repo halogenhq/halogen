@@ -8,6 +8,7 @@ use Closure;
 use Halogen\Action\ActionKind;
 use Halogen\Action\BoundAction;
 use Halogen\Action\Page;
+use Halogen\ActivityLog\ActivityReader;
 use Halogen\Broadcasting\LivePages;
 use Halogen\Files\RecordFiles;
 use Halogen\Http\ActionSchema;
@@ -89,6 +90,7 @@ final readonly class ResourceController
         private RecordEntries $entries,
         private PanelNavigation $navigation,
         private LivePages $live,
+        private ActivityReader $activity,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -158,6 +160,7 @@ final readonly class ResourceController
 
         return Inertia::render(PageComponent::ResourcesView->value, [
             ...$this->viewProps($request, $found),
+            ...$this->activity->props($request, $this->resource, $found),
             'canView' => true,
         ]);
     }

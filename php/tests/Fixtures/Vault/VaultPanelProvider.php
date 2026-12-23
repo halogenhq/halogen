@@ -15,7 +15,7 @@ final class VaultPanelProvider extends PanelProvider
 {
     public function panel(): Panel
     {
-        return Panel::make('vault')->renderer(PlainRenderer::class)->accessFor('open-vault')->profile(ProfilePage::class)
+        return Panel::make('vault')->renderer(PlainRenderer::class)->activityLog()->accessFor('open-vault')->profile(ProfilePage::class)
             ->multiFactorAuthentication(MultiFactorAuthentication::make()
                 ->app(AppAuthentication::make()->recoverable())
                 ->email(EmailAuthentication::make())

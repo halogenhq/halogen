@@ -12,6 +12,8 @@ use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
 use Halogen\Action\KeyBinding;
+use Halogen\ActivityLog\ActivityLogEntry;
+use Halogen\ActivityLog\ActivityLogSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\GlobalSearch\GlobalSearchProvider;
 use Halogen\GlobalSearch\GlobalSearchSettings;
@@ -114,6 +116,13 @@ final class Panel
     private readonly GlobalSearchSettings $globalSearch;
 
     private bool $isBroadcasting = false;
+
+    /** @var class-string<ActivityLogEntry>|null */
+    private ?string $activityLog = null;
+
+    private ?string $activityLogAbility = null;
+
+    private ?int $activityLogRetention = null;
 
     private function __construct(private readonly string $id)
     {
@@ -647,7 +656,6 @@ final class Panel
         return $this;
     }
 
-    /** @internal */
     /** Leaves the records out of the command palette, which then finds the panel's pages alone. */
     public function withoutGlobalSearch(): self
     {
@@ -689,6 +697,46 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Logs who did what to which record: the panel's writes and the runs of its actions, each in its write's transaction, and
+     * logins, refusals and transfers. A record's View page shows its timeline to those whom the policy's `viewActivity()`
+     * allows, or else its `view()`.
+     *
+     * @param  class-string<ActivityLogEntry>  $model  One of the application's own keeps the log elsewhere, such as on another connection.
+     */
+    public function activityLog(string $model = ActivityLogEntry::class): self
+    {
+        $this->activityLog = $model;
+
+        return $this;
+    }
+
+    /** Gives those whom the ability lets in the Activity page, with the entries of the records that they may view. */
+    public function activityLogPageFor(string $ability): self
+    {
+        $this->activityLogAbility = $ability;
+
+        return $this;
+    }
+
+    /** Has `halogen:prune` delete the entries older than this. The log keeps them all, unless set. */
+    public function activityLogRetention(int $days): self
+    {
+        $this->activityLogRetention = $days > 0 ? $days : throw new InvalidArgumentException('activityLogRetention() takes a day or more.');
+
+        return $this;
+    }
+
+    private function activityLogSettings(): ?ActivityLogSettings
+    {
+        if ($this->activityLog === null && ($this->activityLogAbility !== null || $this->activityLogRetention !== null)) {
+            throw new LogicException("The [{$this->id}] panel sets up the activity log and keeps none: call activityLog().");
+        }
+
+        return $this->activityLog === null ? null : new ActivityLogSettings($this->activityLog, $this->activityLogAbility, $this->activityLogRetention);
+    }
+
+    /** @internal */
     public function definition(): PanelDefinition
     {
         return new PanelDefinition(
@@ -719,6 +767,7 @@ final class Panel
             accounts: $this->accounts(),
             notifications: $this->notifications,
             globalSearch: $this->globalSearch,
+            activityLog: $this->activityLogSettings(),
             widgets: $this->widgets,
             isBroadcasting: $this->isBroadcasting,
         );

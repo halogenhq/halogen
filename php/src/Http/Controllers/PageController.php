@@ -10,6 +10,7 @@ use Halogen\Accounts\MultiFactor\FactorState;
 use Halogen\Action\Input;
 use Halogen\Action\InputClass;
 use Halogen\Action\Page as HeaderPage;
+use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\CustomPage;
 use Halogen\Dashboard;
 use Halogen\Events\PageSaved;
@@ -195,13 +196,13 @@ final readonly class PageController
         ]);
     }
 
-    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, FileSaves $files, EmailVerification $verification): RedirectResponse
+    public function update(Request $request, PageSave $save, PanelDefinition $panel, PageForm $data, RecordForm $form, FileSaves $files, EmailVerification $verification, ActivityRecorder $log): RedirectResponse
     {
         /** @var FormPage<Input> $page */
         $page = $save->page;
         $back = redirect($this->resources->url($save->resource, 'index'));
         try {
-            [$toast, $changed] = DB::transaction(function () use ($request, $save, $page, $data, $form, $files): array {
+            [$toast, $changed] = DB::transaction(function () use ($request, $save, $page, $data, $form, $files, $log): array {
                 $version = $request->input('version');
                 $current = is_string($version) && $version !== '' ? $page->version() : null;
                 $mounted = $page->mount();
@@ -215,6 +216,7 @@ final readonly class PageController
                 $input = InputClass::make($page->data(), [...$held, ...$values]);
                 $toast = $page->submit($input);
                 $changed = array_filter(InputClass::values($input), fn (mixed $value, string $name): bool => $mounted === null || $value !== ($held[$name] ?? null), ARRAY_FILTER_USE_BOTH);
+                $log->savedPage($save->resource, $fields, $held, InputClass::values($input));
 
                 return [$toast, array_keys($changed)];
             });

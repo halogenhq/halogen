@@ -6,6 +6,8 @@ namespace Halogen\Http;
 
 use DateTimeInterface;
 use Halogen\Action\ReplicateAction;
+use Halogen\ActivityLog\ActivityRecorder;
+use Halogen\ActivityLog\LoggedEvent;
 use Halogen\Events\RecordCreated;
 use Halogen\Events\RecordDeleted;
 use Halogen\Events\RecordUpdated;
@@ -41,6 +43,7 @@ final readonly class RecordWriter
         private RecordValues $values,
         private TenantOwnership $tenant,
         private FileSaves $files,
+        private ActivityRecorder $log,
     ) {}
 
     /**
@@ -69,6 +72,7 @@ final readonly class RecordWriter
             $this->link($resource, $record, $links);
             $resource->afterCreate($record);
             $this->tenant->check($resource, $record);
+            $this->log->write($resource, LoggedEvent::Created->value, null, $record);
 
             return $links;
         });
@@ -107,14 +111,16 @@ final readonly class RecordWriter
     /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  list<string>  $imported  The fields that an import writes, which the page may only show.
+     * @param  string|null  $restoredFrom  The entry of the activity log whose earlier values the request puts back.
      *
      * @throws StaleRecord
      */
-    public function update(Resource $resource, Model $found, Request $request, array $imported = []): Model
+    public function update(Resource $resource, Model $found, Request $request, array $imported = [], ?string $restoredFrom = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request, $imported): array {
+        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $request, $imported, $restoredFrom): array {
             $record = $this->lock($resource, $found);
+            $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
             $attributes = $this->form->validate($request, $resource, $record, imported: $imported);
             $this->refuseStale($resource, $record, $request);
@@ -133,12 +139,16 @@ final readonly class RecordWriter
             }
             $resource->afterSave($record);
             $this->tenant->check($resource, $record);
+            // A save that counts writes a record with no change too.
+            $changes = array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) === [] ? [] : $changes;
+            if ($changes !== []) {
+                $this->log->write($resource, ($restoredFrom === null ? LoggedEvent::Updated : LoggedEvent::ValuesRestored)->value, $before, $record, restoredFrom: $restoredFrom);
+            }
 
             return [$record, $changes];
         });
         [$record, $changes] = $saved;
-        // A save that counts writes a record with no change too.
-        if (array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) !== []) {
+        if ($changes !== []) {
             event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
         }
 
@@ -147,12 +157,14 @@ final readonly class RecordWriter
 
     /**
      * @param  \Halogen\Resource<Model>  $resource
+     * @param  string|null  $batch  The run that deletes it among others.
      */
-    public function delete(Resource $resource, Model $found): void
+    public function delete(Resource $resource, Model $found, ?string $batch = null): void
     {
         try {
-            $record = $found->getConnection()->transaction(function () use ($resource, $found): Model {
+            $record = $found->getConnection()->transaction(function () use ($resource, $found, $batch): Model {
                 $record = $this->lock($resource, $found);
+                $before = $this->log->snapshot($resource, $record);
                 $this->access->authorize($resource, 'delete', $record);
                 $this->files->delete($resource, $record);
                 $resource->beforeDelete($record);
@@ -160,6 +172,7 @@ final readonly class RecordWriter
                     throw new ConflictHttpException(Catalog::current()->message('resources.failed'));
                 }
                 $resource->afterDelete($record);
+                $this->log->write($resource, $batch === null ? LoggedEvent::Deleted->value : 'delete', $before, null, $batch);
 
                 return $record;
             });

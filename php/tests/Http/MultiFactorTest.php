@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Accounts\EmailAuthenticationCode;
 use Halogen\Accounts\MultiFactor\AppFactor;
 use Halogen\Accounts\MultiFactor\SecondFactorSession;
+use Halogen\ActivityLog\ActivityLogEntry;
 use Halogen\Events\SecondFactorChanged;
 use Halogen\Events\SecondFactorFailed;
 use Halogen\Testing\FakeAuthenticator;
@@ -584,3 +585,15 @@ dataset('answers to another ceremony', [
         return (string) json_encode($credential);
     }],
 ]);
+
+it('logs who came in and who left, with the address that they came from', function () {
+    $keeper = Keeper::join('ada@example.com');
+    passesPassword()->assertSessionHasNoErrors();
+    post('/vault/logout');
+    post('/vault/login', ['email' => 'ada@example.com', 'password' => 'wrong']);
+
+    expect(ActivityLogEntry::query()->orderBy('id')->get()->map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->user_id, $entry->changes])->all())->toBe([
+        ['logged_in', (string) $keeper->id, [['field' => 'ip', 'old' => null, 'new' => '127.0.0.1']]],
+        ['logged_out', (string) $keeper->id, []],
+    ]);
+});

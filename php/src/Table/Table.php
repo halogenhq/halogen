@@ -113,6 +113,9 @@ final class Table
     public private(set) ?string $emptyStateHeading = null;
 
     /** @internal */
+    public private(set) ?string $searchPlaceholder = null;
+
+    /** @internal */
     public private(set) ?string $emptyStateDescription = null;
 
     /**
@@ -364,6 +367,14 @@ final class Table
     public function liveOnChannel(string $event, string $channel): self
     {
         $this->liveEvents[] = [$event, $channel];
+
+        return $this;
+    }
+
+    /** What the search box says before the user types. */
+    public function searchPlaceholder(string $placeholder): self
+    {
+        $this->searchPlaceholder = $placeholder;
 
         return $this;
     }

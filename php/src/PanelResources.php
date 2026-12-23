@@ -7,6 +7,7 @@ namespace Halogen;
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
 use Halogen\Accounts\MultiFactorAuthenticationProvider;
+use Halogen\ActivityLog\ActivityProblems;
 use Halogen\GlobalSearch\PaletteProblems;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
@@ -47,11 +48,12 @@ final class PanelResources
         Declarations $declarations,
         Catalogs $catalogs,
         TransferProblems $transfers,
+        ActivityProblems $activity,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...PaletteProblems::of($panel, $container), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources), ...$activity->declared($panel, $this->resources)], $modules, $panel->filesDisk, $panel->notifications->isStored);
         }
     }
 
@@ -61,6 +63,9 @@ final class PanelResources
         /** @var array<class-string, \Halogen\Resource<Model>> $resources */
         $resources = [];
         $slugs = array_fill_keys(self::RESERVED, 'the panel');
+        if ($panel->activityLog?->ability !== null) {
+            $slugs['activity'] = 'the panel';
+        }
         foreach ($panel->resources as $class) {
             /** @var \Halogen\Resource<Model> $resource */
             $resource = $container->make($class);
@@ -137,6 +142,12 @@ final class PanelResources
     public function pages(): array
     {
         return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && ! $resource->page instanceof PanelActionsPage);
+    }
+
+    /** @return array<class-string, PageResource> What holds the panel's own actions, such as the user menu's. */
+    public function menus(): array
+    {
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->isPanelsOwn());
     }
 
     /** @return \Halogen\Resource<Model> */
