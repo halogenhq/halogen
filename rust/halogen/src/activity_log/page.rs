@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, RunLabel, SECURITY, WRITES};
+use crate::form::OPTIONS_LIMIT;
 use crate::page::AnyPage;
 use crate::panel::AnyPanel;
 use crate::resource::key_segment;
@@ -90,7 +91,7 @@ impl TenantMembers {
         let (Some(members), Some(_)) = (panel.tenancy.members(), crate::tenancy::current_key()) else {
             return Ok(true);
         };
-        let key = super::key_text(&serde_json::to_value(user.auth_id())?);
+        let key = actor_key(user)?;
         let asked = || self.asked.lock().unwrap_or_else(PoisonError::into_inner);
         let known = asked().get(&key).copied();
         if let Some(is_member) = known {
@@ -102,23 +103,67 @@ impl TenantMembers {
     }
 }
 
-pub(crate) async fn table<U: PanelUser>(
+// A check of the tenant may cost a query, so a search asks it of this many of the people whom it finds.
+const MEMBER_CHECKS: usize = 200;
+
+/// The first people by name whose name holds `search`, whom the page's filter by user offers.
+pub(crate) async fn found_actors<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserActivity<U>,
     members: &TenantMembers,
-    user: &U,
-) -> laravel::Result<TableSpec> {
+    search: &str,
+) -> laravel::Result<Vec<schema::SelectOption>> {
+    let search = search.to_lowercase();
+    let mut people = Vec::new();
+    for actor in store.actors(panel.rows_place().key()).await? {
+        let option = actor_option(panel, &actor)?;
+        let name = option.label.to_lowercase();
+        if name.contains(&search) {
+            people.push((name, option, actor));
+        }
+    }
+    people.sort_by(|(name, option, _), (other_name, other, _)| (name, &option.value).cmp(&(other_name, &other.value)));
+    let mut found = Vec::new();
+    for (_, option, actor) in people.into_iter().take(MEMBER_CHECKS) {
+        if found.len() == OPTIONS_LIMIT as usize {
+            break;
+        }
+        if members.has(panel, &actor).await? {
+            found.push(option);
+        }
+    }
+    Ok(found)
+}
+
+/// Those of the users `keys` whom the filter offers: they have an entry, and may access the tenant.
+pub(crate) async fn chosen_actors<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    store: &dyn UserActivity<U>,
+    members: &TenantMembers,
+    keys: &[String],
+) -> laravel::Result<Vec<schema::SelectOption>> {
+    let mut chosen = Vec::new();
+    for actor in store.actors(panel.rows_place().key()).await? {
+        if keys.contains(&actor_key(&actor)?) && members.has(panel, &actor).await? {
+            chosen.push(actor_option(panel, &actor)?);
+        }
+    }
+    Ok(chosen)
+}
+
+fn actor_key<U: PanelUser>(actor: &U) -> laravel::Result<String> {
+    Ok(super::key_text(&serde_json::to_value(actor.auth_id())?))
+}
+
+fn actor_option<U: PanelUser>(panel: &AnyPanel<U>, actor: &U) -> laravel::Result<schema::SelectOption> {
+    let attributes = serde_json::to_value(actor)?;
+    let shown = crate::http::middleware::panel_user(panel, actor, &attributes)?;
+    Ok(schema::SelectOption::new(super::key_text(&shown.id), shown.name))
+}
+
+pub(crate) async fn table<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<TableSpec> {
     let resources = listed(panel, user).await?;
     let pages = listed_pages(panel, user).await?;
-    let mut actors = Vec::new();
-    for actor in store.actors(panel.rows_place().key()).await? {
-        if !members.has(panel, &actor).await? {
-            continue;
-        }
-        let attributes = serde_json::to_value(&actor)?;
-        let shown = crate::http::middleware::panel_user(panel, &actor, &attributes)?;
-        actors.push((super::key_text(&shown.id), shown.name));
-    }
     let mut events: Vec<(String, String)> = WRITES
         .iter()
         .map(|(event, _, key)| (*event, *key))
@@ -161,9 +206,8 @@ pub(crate) async fn table<U: PanelUser>(
         .filters((
             SelectFilter::new(ActivityRow::user_id)
                 .label(trans("activity.column.actor"))
-                .options(actors)
                 .multiple()
-                .searchable(),
+                .searches_server(),
             SelectFilter::new(ActivityRow::resource)
                 .label(trans("activity.column.resource"))
                 .options(
@@ -326,12 +370,22 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             limit: CHUNK,
             ..ActivityQuery::default()
         };
-        let table = table(&self.panel, &*self.store, &self.members, user).await?;
+        let table = table(&self.panel, user).await?;
         for constraint in table.constraints(None, &asked.filters) {
             narrow(&mut query, constraint);
         }
         if query.record_key.is_some() {
             query.without_record = false;
+        }
+        if !query.actors.is_empty() {
+            let chosen = chosen_actors(&self.panel, &*self.store, &self.members, &query.actors).await?;
+            if chosen.is_empty() {
+                return Ok(SourcePage {
+                    rows: Vec::new(),
+                    total: None,
+                });
+            }
+            query.actors = chosen.into_iter().map(|actor| actor.value).collect();
         }
 
         let tenant = crate::tenancy::current_key();
