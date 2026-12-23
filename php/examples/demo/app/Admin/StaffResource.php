@@ -30,6 +30,7 @@ use Halogen\Form\Tab;
 use Halogen\Form\Tabs;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Color;
@@ -103,6 +104,11 @@ final class StaffResource extends Resource
     public function navigationIcon(): Icon
     {
         return Icon::Users;
+    }
+
+    public function globalSearch(Columns $user): GlobalSearch
+    {
+        return GlobalSearch::make([$user->name, $user->email]);
     }
 
     public function form(Columns $user): Form

@@ -58,6 +58,7 @@ use Halogen\Form\Slot;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
 use Halogen\Form\ToggleButtons;
+use Halogen\GlobalSearch\GlobalSearch;
 use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 use Halogen\Navigation\SubNavigationPage;
@@ -144,6 +145,16 @@ final class PostResource extends Resource
     public function navigationSort(): int
     {
         return 1;
+    }
+
+    public function globalSearch(Columns $post): GlobalSearch
+    {
+        return GlobalSearch::make([$post->title, $post->excerpt])
+            ->queryUsing(fn (Builder $query): Builder => $query->with(['user', 'category']))
+            ->detailsUsing(fn (Post $post): array => [
+                __('Author') => $post->user->name ?? '',
+                __('Category') => $post->category->name ?? __('Uncategorized'),
+            ]);
     }
 
     public function form(Columns $post): Form
