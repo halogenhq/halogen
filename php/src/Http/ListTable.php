@@ -111,7 +111,10 @@ final class ListTable
      */
     private function read(array $columns, ?string $locale): array
     {
-        $locales = $locale === null ? [] : Translations::current()->searched($locale);
+        if ($locale === null) {
+            return $columns;
+        }
+        $locales = Translations::current()->searched($locale);
 
         return array_merge([], ...array_map(fn (ModelColumn|RelatedColumn $column): array => $column instanceof ModelColumn && $this->translates($column)
             ? array_map(fn (string $locale): ModelColumn => self::in($column, $locale), $locales)

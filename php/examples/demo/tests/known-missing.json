@@ -36,6 +36,7 @@
 
         { "case": "lists/lens", "phase": "T78.45" },
         { "case": "lists/media", "phase": "T78.39" },
+        { "case": "lists/source-summaries", "phase": "T78.39" },
         { "case": "lists/progress", "phase": "T78.42" },
         { "case": "lists/sparkline", "phase": "T78.42" },
         { "case": "mcp/asks-without-reading", "phase": "T78.49" },
