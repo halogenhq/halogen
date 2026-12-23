@@ -98,6 +98,8 @@ use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
 use Halogen\Schema\SearchMode;
+use Halogen\Stores\DeletesRecords;
+use Halogen\Stores\StoreProblems;
 use Halogen\Support\DrawnByHost;
 use Halogen\Support\Responsive;
 use Halogen\Table\Column;
@@ -232,7 +234,10 @@ final class Declarations
         $resources = array_diff_key($resources, $pages, $lenses, $accounts);
         $this->impersonated = $impersonated;
         [$this->problems, $this->resources, $this->pages, $this->tenants, $this->drawn, $this->hasUploads, $this->queued, $this->colors, $this->missing] = [$problems, $resources, $pages, $tenants, [], false, [], $colors, []];
+        $checked = $this->tables;
         foreach ($resources as $resource) {
+            // The records of a store have no table whose columns to check.
+            $this->tables = $resource->recordStore() === null ? $checked : null;
             $this->policy($resource);
             $this->tenant($resource);
             $this->nesting($resource);
@@ -252,6 +257,7 @@ final class Declarations
             $this->managers($resource);
             $this->widgetsOf($resource);
         }
+        $this->tables = $checked;
         array_map($this->lens(...), $lenses);
         array_map($this->page(...), $pages);
         array_map($this->accountPage(...), $accounts);
@@ -664,7 +670,15 @@ final class Declarations
             return;
         }
         // Laravel denies what a policy leaves out, without asking its `before()`.
-        $missing = array_filter(['viewAny', ...($resource->hasCreatePage() ? ['create'] : []), 'update', 'delete'], fn (string $ability): bool => ! is_callable([$policy, $ability]));
+        $store = $resource->recordStore();
+        $asked = [
+            'viewAny',
+            ...($resource->hasCreatePage() ? ['create'] : []),
+            // A policy without `view` lets the users view what they may update.
+            ...($resource->hasEditPage() || ! is_callable([$policy, 'view']) ? ['update'] : []),
+            ...($store === null || $store instanceof DeletesRecords ? ['delete'] : []),
+        ];
+        $missing = array_filter($asked, fn (string $ability): bool => ! is_callable([$policy, $ability]));
         if ($missing !== []) {
             $this->problems[] = self::at($resource).': '.$policy::class.' lacks '.implode(', ', array_map(fn (string $ability): string => "{$ability}()", $missing)).'.';
         }
@@ -676,7 +690,7 @@ final class Declarations
         $at = self::at($resource);
         try {
             $owner = $resource->resolveTenantOwnershipRelationship()?->name();
-            if ($this->tenants !== null && $resource->isScopedToTenant()) {
+            if ($this->tenants !== null && $resource->isScopedToTenant() && $resource->recordStore() === null) {
                 TenantOwnership::path($resource, $this->tenants, $this->resources);
             }
         } catch (LogicException|TypeError $error) {
@@ -1503,9 +1517,28 @@ final class Declarations
         foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
             $this->problems[] = "{$at} lists the page [{$page}] twice.";
         }
+        foreach (self::leftOut($resource) as [$page, , $method]) {
+            if (in_array($page->name, $pages, true)) {
+                $this->problems[] = "{$at} lists the page that {$method}() leaves out. Remove one of the two.";
+            }
+        }
         if (in_array(HeaderPage::Edit->name, $pages, true) && $resource->isSimple()) {
             $this->problems[] = "{$at}: a simple resource has no edit page.";
         }
+    }
+
+    /**
+     * The pages of a record that the resource has none of.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return list<array{HeaderPage, string, string}> With the name of the action that opens it, and of the method that says so.
+     */
+    private static function leftOut(Resource $resource): array
+    {
+        return [
+            ...($resource->hasEditPage() ? [] : [[HeaderPage::Edit, 'edit', 'hasEditPage']]),
+            ...($resource->hasViewPage() ? [] : [[HeaderPage::View, 'view', 'hasViewPage']]),
+        ];
     }
 
     /** @param \Halogen\Resource<Model> $resource */
@@ -1985,6 +2018,11 @@ final class Declarations
         $related = $model->{$relation}();
         assert($related instanceof EloquentRelation);
         $holder = $related->getRelated();
+        if ($this->resourceOf($holder::class)?->recordStore() !== null) {
+            $this->problems[] = "{$at} reads {$relation}(), whose records a store keeps, which no query reads. Put the value on the record.";
+
+            return null;
+        }
         if (($item instanceof Field || $item instanceof Filter) && $this->resourceOf($holder::class) === null) {
             $this->problems[] = $this->unlisted($at, $holder::class);
         }
@@ -2003,6 +2041,9 @@ final class Declarations
             'viewHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, HeaderPage::View), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
             'editHeaderActions()' => [fn (): BoundActions => $this->actions->ofHeader($resource, HeaderPage::Edit), [ActionKind::Record, ActionKind::Resource, ActionKind::Url]],
         ];
+        foreach (self::leftOut($resource) as [$page]) {
+            unset($places[$page === HeaderPage::Edit ? 'editHeaderActions()' : 'viewHeaderActions()']);
+        }
         $bound = [];
         foreach ($places as $place => [$build, $kinds]) {
             $at = self::at($resource).'::'.($resource instanceof ManagedResource && $place === 'indexHeaderActions()' ? 'headerActions()' : $place);
@@ -2032,6 +2073,10 @@ final class Declarations
                 }
                 $names[] = $action->name;
             }
+        }
+        $store = $resource->recordStore();
+        if ($store !== null && isset($bound['table() recordActions'], $bound['table() toolbarActions'])) {
+            array_push($this->problems, ...array_map(fn (string $problem): string => self::at($resource).": {$problem}", StoreProblems::of($resource, $store, array_merge(...array_values($bound)))));
         }
         $deletes = array_column(array_filter(array_map(fn (BoundAction $action) => $action->definition, array_merge([], ...array_values($bound))), fn (object $one): bool => $one instanceof DeleteAction), 'write');
         if (array_any($deletes, fn (?Closure $write): bool => $write != $deletes[0])) {
@@ -2134,6 +2179,11 @@ final class Declarations
 
             return;
         }
+        foreach ($resource instanceof ManagedResource ? [] : self::leftOut($resource) as [, $name, $method]) {
+            if ($action->builtin() === $name) {
+                $this->problems[] = "{$at} opens the page that {$method}() leaves out. Remove one of the two.";
+            }
+        }
         if ($action instanceof ImpersonateAction) {
             if ($resource instanceof ManagedResource || $resource->model() !== $this->impersonated) {
                 $this->problems[] = "{$at} acts as the user of a row: place it on the resource of the panel's users, in a panel with `impersonation()`.";
@@ -2166,9 +2216,9 @@ final class Declarations
     /** @param \Halogen\Resource<Model> $resource */
     private function withoutTrash(Resource $resource): string
     {
-        return $resource instanceof ManagedResource
+        return $resource->recordStore() !== null ? 'finds nothing, as a store keeps no deleted record. Remove it.' : ($resource instanceof ManagedResource
             ? 'finds nothing, as a relation manager leaves out the deleted records. Place it on the related resource\'s own table.'
-            : "finds nothing, as {$resource->model()} keeps no deleted record. Use SoftDeletes on the model.";
+            : "finds nothing, as {$resource->model()} keeps no deleted record. Use SoftDeletes on the model.");
     }
 
     /** @param \Halogen\Resource<Model> $resource */

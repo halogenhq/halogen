@@ -6,6 +6,7 @@ namespace Halogen\Discussions;
 
 use Closure;
 use Halogen\Accounts\EmailVerification;
+use Halogen\Action\Page;
 use Halogen\Broadcasting\Channels;
 use Halogen\Eloquent\Trash;
 use Halogen\Http\PageResource;
@@ -59,8 +60,8 @@ final readonly class DiscussionAccess
             return null;
         }
         $verb = match (true) {
-            $this->access->allows($resource, 'view', $record) => 'show',
-            ! $resource->isSimple() && $this->access->allows($resource, 'update', $record) => 'edit',
+            $this->access->opens($resource, Page::View, $record) => 'show',
+            ! $resource->isSimple() && $this->access->opens($resource, Page::Edit, $record) => 'edit',
             default => null,
         };
         if ($verb === null) {

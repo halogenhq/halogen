@@ -32,6 +32,7 @@ use Halogen\Renderer;
 use Halogen\Resource;
 use Halogen\Runs\ActionRun;
 use Halogen\Schema\IconAlias;
+use Halogen\Stores\RecordStore;
 use Halogen\Tenancy\Tenant;
 use Halogen\Theme;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -231,6 +232,19 @@ trait InteractsWithPanels
             ...array_map(fn (string $rule): string => IconSet::RULES[$rule], $icons->problems()),
             ...array_map(fn (IconAlias $place): string => "it gives IconAlias::{$place->name} no icon that it draws, so the place keeps the renderer's own.", $icons->uncovered()),
         ]);
+    }
+
+    /**
+     * Checks that a record store does what a resource relies on, for the user whom `actingAs()` logs in: its pages repeat and
+     * miss no record, it finds what it lists, and it refuses a stale save. It creates, updates and deletes a record.
+     *
+     * @template TRecord of Model
+     *
+     * @param  RecordStore<TRecord>  $store
+     */
+    public static function assertStoreConforms(RecordStore $store, StoreFixtures $fixtures): void
+    {
+        new StoreConformance($store, $fixtures)->check();
     }
 
     /** @param list<string> $problems */

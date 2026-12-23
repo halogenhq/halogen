@@ -6,9 +6,11 @@ namespace Halogen\Http;
 
 use Halogen\Action\BoundAction;
 use Halogen\Action\BoundActions;
+use Halogen\Action\Page;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Trash;
 use Halogen\Icons\IconDrawings;
+use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Absent;
@@ -26,6 +28,8 @@ use Halogen\Schema\ResourceRecord;
 use Halogen\Schema\SearchMode;
 use Halogen\Schema\TableQuery;
 use Halogen\Schema\TableSummaries;
+use Halogen\Stores\StorePages;
+use Halogen\Stores\StoreQuery;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Board;
 use Halogen\Table\Column;
@@ -47,6 +51,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Inertia\ScrollMetadata;
+use LogicException;
 
 /**
  * A page of a resource's list, read once for the props that share it.
@@ -167,7 +172,8 @@ final class RecordList
             $query = $this->base();
             $model = $query->getModel();
             $keys = array_values(array_filter($keys, fn (string $key): bool => Conditions::takesKey($model, $model->getRouteKeyName(), $key)));
-            $found = ListRecords::loaded($this->resource, $query->whereIn($query->qualifyColumn($model->getRouteKeyName()), $keys), $this->table, $this->asked)->get();
+            $kept = $query instanceof StoreQuery ? $query->whereKey($keys) : $query->whereIn($query->qualifyColumn($model->getRouteKeyName()), $keys);
+            $found = ListRecords::loaded($this->resource, $kept, $this->table, $this->asked)->get();
             $records = fn (): array => array_values($found->all());
         }
 
@@ -251,29 +257,35 @@ final class RecordList
      */
     public function pageSummaries(): ?Map
     {
+        if ($this->resource->recordStore() !== null) {
+            return $this->isWhole() ? null : $this->summaries()?->ofRows($this->models());
+        }
         $page = $this->read();
         $isPaged = ! $page instanceof CursorPaginator && ($page->previousPageUrl() !== null || $page->hasMorePages());
 
         return $isPaged ? $this->summaries()?->over($this->base()->whereKey(array_map(fn (Model $record): mixed => $record->getKey(), $this->models()))) : null;
     }
 
-    /** @return Map<ColumnSummary>|null What every record that the list keeps comes to. */
+    /** @return Map<ColumnSummary>|null What every record that the list keeps comes to. A store tells it of one page alone. */
     public function allSummaries(): ?Map
     {
+        if ($this->resource->recordStore() !== null) {
+            return $this->isWhole() ? $this->summaries()?->ofRows($this->models()) : null;
+        }
+
         return $this->summaries()?->over($this->matching());
     }
 
     public function tableSummaries(): ?TableSummaries
     {
-        if ($this->resource instanceof SourceResource) {
-            $of = $this->summaries()?->ofRows($this->models());
-            $page = $this->read();
-            $isWhole = $page->previousPageUrl() === null && ! $page->hasMorePages();
-
-            return $of === null ? null : new TableSummaries($isWhole ? $of : null, $isWhole ? Absent::Property : $of);
-        }
-
         return $this->summaries() === null ? null : new TableSummaries($this->allSummaries(), $this->pageSummaries() ?? Absent::Property);
+    }
+
+    private function isWhole(): bool
+    {
+        $page = $this->read();
+
+        return $page->previousPageUrl() === null && ! $page->hasMorePages();
     }
 
     private function summaries(): ?ListSummaries
@@ -298,7 +310,7 @@ final class RecordList
     {
         return $this->each(fn (Model $record): array => array_values(array_filter(
             RecordAbility::cases(),
-            fn (RecordAbility $ability): bool => ! ($ability === RecordAbility::Delete && Trash::holds($record)) && $this->access->allows($this->resource, $ability->value, $record),
+            fn (RecordAbility $ability): bool => ! ($ability === RecordAbility::Delete && Trash::holds($record)) && ($ability !== RecordAbility::View || $this->resource->hasViewPage()) && $this->access->allows($this->resource, $ability->value, $record),
         )));
     }
 
@@ -329,6 +341,11 @@ final class RecordList
     public function urls(): ?Map
     {
         $url = $this->table->declared->recordUrl;
+
+        if ($url === null && ! $this->resource->hasEditPage()) {
+            // The browser would lead a row that the user may update to its edit page.
+            return $this->each(fn (Model $record): ?string => $this->access->opens($this->resource, Page::View, $record) ? app(PanelResources::class)->url($this->resource, 'show', $record) : null);
+        }
 
         return $url === null ? null : $this->each(function (Model $record) use ($url): ?string {
             $leads = $url($record);
@@ -449,8 +466,13 @@ final class RecordList
 
             return new CursorPaginator($row, max(1, $row->count()), null, ['path' => request()->url()]);
         }
-        if ($this->resource instanceof SourceResource) {
-            return $this->linked($this->resource->read($this->table, $this->asked, $this->pageName()));
+        $store = $this->resource->recordStore();
+        if ($store !== null) {
+            if ($this->records !== null) {
+                throw new LogicException($store::class.' reads its own records, which no query narrows. Filter them in the store.');
+            }
+
+            return $this->linked((new StorePages($store))->read($this->table, $this->asked, $this->pageName(), $this->perPage));
         }
         $query = $this->matching();
         $pagination = $this->table->declared->pagination;

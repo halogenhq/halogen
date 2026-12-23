@@ -173,7 +173,7 @@ final readonly class ScreenAggregates
     private function matching(Fields $part, string $path): array
     {
         [$at, $table, $query] = $this->lists->asked($part, $path);
-        if ($at->resource instanceof SourceResource) {
+        if ($at->resource instanceof SourceResource || $at->resource->recordStore() !== null) {
             throw Unreadable::at("{$path}.aggregate", 'These records can\'t be aggregated.');
         }
 
@@ -318,7 +318,7 @@ final readonly class ScreenAggregates
     private function byRelated(Builder $matching, Calculation $calculation, BelongsTo $relation, string $path): Closure
     {
         $resource = $this->resources->ofModel($relation->getRelated()::class);
-        if ($resource === null || $resource->parentResource() !== null) {
+        if ($resource === null || $resource->parentResource() !== null || $resource->recordStore() !== null) {
             throw Unreadable::at($path, 'These records relate none that you may read.');
         }
         try {

@@ -18,6 +18,7 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\Status;
 use Halogen\Schema\UndoneRun;
+use Halogen\Stores\StoredRecord;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -72,7 +73,7 @@ final readonly class UndoController
             $undone = $call === null ? null : $this->conversations->undid($call, new UndoneRun($kept, $refused, count($written)));
         };
         try {
-            $this->announcer->gather(fn () => UndoOrigin::marking($call, fn () => (new ($this->resource->model()))->getConnection()->transaction($run)));
+            $this->announcer->gather(fn () => UndoOrigin::marking($call, fn () => StoredRecord::connection($this->resource)->transaction($run)));
         } catch (Throwable $failure) {
             $isKept = $this->undos->giveBack($this->resource, $this->token, $undos, $ends, $call);
             report($failure);

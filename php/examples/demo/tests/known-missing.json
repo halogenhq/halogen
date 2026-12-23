@@ -1,10 +1,7 @@
 {
     "description": "The HTTP cases that The Forge in PHP doesn't pass yet, each with the task of roadmap/phases/p78-php.md that gives what it asks for. A case that passes fails the suite until it leaves this list.",
     "missing": [
-        { "case": "api/record-without-a-view-page", "phase": "T78.39" },
         { "case": "lists/lens", "phase": "T78.45" },
-        { "case": "lists/media", "phase": "T78.39" },
-        { "case": "lists/source-summaries", "phase": "T78.39" },
         { "case": "mcp/tools-run-under-a-title", "phase": "T78.45" },
         { "case": "pages/plugin-media-library-photos", "phase": "T78.45" },
         { "case": "pages/plugin-operations-seeded-work", "phase": "T78.45" },

@@ -22,6 +22,7 @@ use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
+use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Validation\Factory;
@@ -108,7 +109,7 @@ final readonly class FileSaves
     {
         /** @var list<array{FileStorage, string}> $stored */
         $stored = [];
-        $record->getConnection()->afterRollBack(function () use (&$stored): void {
+        StoredRecord::connection($resource, $record)->afterRollBack(function () use (&$stored): void {
             self::discard($stored);
         });
         /** @var array<string, WaitingUpload> $taken */
@@ -127,7 +128,7 @@ final readonly class FileSaves
             return $values;
         });
         $kept = self::filesOf($written, $attributes);
-        $record->getConnection()->afterCommit(function () use (&$taken, &$attached, $written, $held, $kept): void {
+        StoredRecord::connection($resource, $record)->afterCommit(function () use (&$taken, &$attached, $written, $held, $kept): void {
             foreach ($attached as [$document, $files]) {
                 if (! $this->drafts->settle($document, $files)) {
                     $taken = array_diff_key($taken, $files);
@@ -269,7 +270,7 @@ final readonly class FileSaves
         // A relation manager's form may leave out the fields that hold the record's files.
         $fields = ($resource instanceof ManagedResource ? $resource->related : $resource)->resolveForm()->fields;
         $held = $this->held($fields, $record);
-        $record->getConnection()->afterCommit(function () use ($resource, $record, $fields, $held): void {
+        StoredRecord::connection($resource, $record)->afterCommit(function () use ($resource, $record, $fields, $held): void {
             $left = [];
             foreach (FormTree::declared($fields) as $place => $field) {
                 if ($field instanceof HoldsFiles && ! $field->keepsFilesOfDeletedRecord) {
@@ -307,6 +308,9 @@ final readonly class FileSaves
     private function isHeld(FileStorage $storage, string $token): bool
     {
         foreach ($this->resources->all() as $resource) {
+            if ($resource->recordStore() !== null) {
+                continue;
+            }
             foreach ($this->columnsOfFiles($resource->resolveForm()->fields, $storage) as [$model, $column]) {
                 $record = new $model;
                 if ($record->newQueryWithoutScopes()->whereLike($record->qualifyColumn($column), "%{$token}%", caseSensitive: true)->exists()) {

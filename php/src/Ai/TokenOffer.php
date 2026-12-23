@@ -12,6 +12,7 @@ use Halogen\PanelResources;
 use Halogen\Resource;
 use Halogen\Schema\AiScope;
 use Halogen\Schema\AiTenantOption;
+use Halogen\Stores\StorePages;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
 use Halogen\Tenancy\Tenant;
@@ -201,7 +202,8 @@ final class TokenOffer
      */
     private function usable(Resource $resource, array $scopes): array
     {
-        $records = $resource->scopedQuery()->latest($resource->scopedQuery()->getModel()->getQualifiedKeyName())->limit(self::PROBED)->get();
+        $store = $resource->recordStore();
+        $records = $store !== null ? (new StorePages($store))->first(self::PROBED) : $resource->scopedQuery()->latest($resource->scopedQuery()->getModel()->getQualifiedKeyName())->limit(self::PROBED)->get();
         $access = $this->opened($resource);
 
         return array_values(array_filter($scopes, fn (AiScope $scope): bool => $records->contains(fn (Model $record): bool => match ($scope) {

@@ -42,6 +42,7 @@ use Halogen\ResourceWithoutPages;
 use Halogen\Schema\EntryStates;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RecordGroup;
+use Halogen\Stores\StoredRecord;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Lens;
@@ -336,7 +337,7 @@ final readonly class ProgramRecords
         };
         $button !== null
             ? $this->runner->onLocked($at->resource, $button, $record, $delete)
-            : $record->getConnection()->transaction(fn () => $delete($this->writer->lock($at->resource, $record)));
+            : StoredRecord::connection($at->resource, $record)->transaction(fn () => $delete($this->writer->lock($at->resource, $record)));
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Ai;
 
+use Halogen\Accounts\PasswordConfirmation;
 use Halogen\Ai\OAuth\AuthorizationServer;
 use Halogen\Ai\OAuth\Consent;
 use Halogen\Ai\OAuth\UserKey;
@@ -33,7 +34,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class AccountAccess
 {
-    public function __construct(private PanelDefinition $panel, private AccessTokens $tokens, private AuthorizationServer $clients, private Membership $membership, private CurrentTenant $tenant, private PanelResources $resources) {}
+    public function __construct(private PanelDefinition $panel, private AccessTokens $tokens, private AuthorizationServer $clients, private Membership $membership, private CurrentTenant $tenant, private PanelResources $resources, private PasswordConfirmation $confirmation) {}
 
     public function own(Authenticatable&Model $user, TokenOffer $offer): AiAccessState
     {
@@ -93,7 +94,7 @@ final readonly class AccountAccess
         $lifetimes = $offer->lifetimes();
 
         return new NewAccessTokenOptions(
-            confirmUrl: $this->panel->url('confirm-password'),
+            confirmUrl: $this->confirmation->url(),
             defaultExpiresInDays: in_array(TokenOffer::DEFAULT_LIFETIME, $lifetimes, true) ? TokenOffer::DEFAULT_LIFETIME : max($lifetimes),
             expiresInDays: $lifetimes,
             resources: array_map(fn (Resource $resource): AiResourceOption => new AiResourceOption($resource->navigationLabel(), $resource->slug()), array_values($offer->resources())),

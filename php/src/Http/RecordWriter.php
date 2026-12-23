@@ -26,6 +26,8 @@ use Halogen\Resource;
 use Halogen\Schema\Conflict;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
+use Halogen\Stores\StaleSave;
+use Halogen\Stores\StoredRecord;
 use Halogen\Support\Dispatch;
 use Halogen\Support\RecordKey;
 use Halogen\Tenancy\TenantOwnership;
@@ -66,7 +68,7 @@ final readonly class RecordWriter
     public function create(Resource $resource, array $attributes, ?Form $form = null, ?Closure $write = null): Model
     {
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
-        [$record, $linked] = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form, $write): array {
+        [$record, $linked] = StoredRecord::connection($resource, $record)->transaction(function () use ($resource, $record, $attributes, $form, $write): array {
             $this->hold($resource);
             if ($resource instanceof ManagedResource) {
                 $this->access->authorizeSave($resource, null);
@@ -163,7 +165,7 @@ final readonly class RecordWriter
     public function update(Resource $resource, Model $found, array $sent, ?CellWrite $cell = null, array $imported = [], ?string $restoredFrom = null, ?Closure $write = null): Model
     {
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write): array {
+        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $sent, $cell, $imported, $restoredFrom, $write): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeSave($resource, $record);
@@ -186,10 +188,14 @@ final readonly class RecordWriter
             $cell?->check($record, $seen);
             $resource->beforeSave($record);
             $version = $this->count($resource, $record);
-            $write === null ? $resource->saveRecord($record) : $write($record);
+            try {
+                $write === null ? $resource->saveRecord($record) : $write($record);
+            } catch (StaleSave $stale) {
+                throw $this->conflict($resource, StoredRecord::of($stale->current));
+            }
             if ($write !== null || $resource->replacesSave()) {
                 // The host may have written past the model.
-                $record->refresh();
+                $resource->recordStore() === null ? $record->refresh() : StoredRecord::reread($resource, $record);
             }
             $this->settle($resource, $record, $stored);
             $changes = [...self::changesSince($record, $stored), ...$this->link($resource, $record, $links), ...self::toldOf($resource, [...$related, ...$this->relate($resource, $record, $lists)])];
@@ -260,7 +266,7 @@ final readonly class RecordWriter
     /** @param \Halogen\Resource<Model> $resource */
     public function restore(Resource $resource, Model $found, ?string $batch = null): Model
     {
-        [$record, $changes] = $found->getConnection()->transaction(function () use ($resource, $found, $batch): array {
+        [$record, $changes] = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $batch): array {
             $record = $this->lock($resource, $found);
             $before = $this->log->snapshot($resource, $record);
             $this->access->authorizeRemoval($resource, 'restore', $record);
@@ -292,7 +298,7 @@ final readonly class RecordWriter
             return $this->restore($resource, $found);
         }
         /** @var array{Model, array<string, mixed>} $saved */
-        $saved = $found->getConnection()->transaction(function () use ($resource, $found, $undo): array {
+        $saved = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $undo): array {
             $record = $this->lock($resource, $found);
             $this->access->authorizeSave($resource, $record);
             $before = $this->log->snapshot($resource, $record);
@@ -302,8 +308,10 @@ final readonly class RecordWriter
             // As the database held them, past the model's casts.
             $record->setRawAttributes([...$record->getAttributes(), ...$undo->previous]);
             $version = $this->count($resource, $record);
-            $record->saveOrFail();
-            $changes = $version === null ? $record->getChanges() : array_diff_key($record->getChanges(), [$version => true]);
+            $changes = $this->writeUndone($resource, $record);
+            if ($version !== null) {
+                unset($changes[$version]);
+            }
             $this->tenant->check($resource, $record);
             $this->log->write($resource, LoggedEvent::Updated->value, $before, $record);
 
@@ -313,6 +321,28 @@ final readonly class RecordWriter
         Dispatch::event(new RecordUpdated($this->panel->id, ManagedResource::classOf($resource), $record, Auth::id(), self::told($record, $changes)));
 
         return $record;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array<string, mixed> What changed.
+     */
+    private function writeUndone(Resource $resource, Model $record): array
+    {
+        $store = $resource->recordStore();
+        if ($store === null) {
+            $record->saveOrFail();
+
+            return $record->getChanges();
+        }
+        $stored = $record->getRawOriginal();
+        try {
+            StoredRecord::save($store, $record);
+        } catch (StaleSave $stale) {
+            throw $this->conflict($resource, StoredRecord::of($stale->current));
+        }
+
+        return self::changesSince($record, $stored);
     }
 
     /**
@@ -336,6 +366,11 @@ final readonly class RecordWriter
      */
     private function reread(Resource $resource, Model $record, array $stored): void
     {
+        if ($resource->recordStore() !== null) {
+            $record->exists = StoredRecord::reread($resource, $record);
+
+            return;
+        }
         $kept = $record->newQueryWithoutScopes()->whereKey($record->getKey())->first();
         if ($kept === null) {
             $record->exists = false;
@@ -401,7 +436,7 @@ final readonly class RecordWriter
      */
     public function submit(PageResource $page, Resource $resource, Model $found, Closure $submit): mixed
     {
-        [$record, $changes, $result] = $found->getConnection()->transaction(function () use ($page, $resource, $found, $submit): array {
+        [$record, $changes, $result] = StoredRecord::connection($resource, $found)->transaction(function () use ($page, $resource, $found, $submit): array {
             $record = $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
             $held = $page->under($record);
             $this->access->authorize($held, 'viewAny');
@@ -438,7 +473,7 @@ final readonly class RecordWriter
     private function remove(Resource $resource, Model $found, string $event, ?string $batch, Closure $delete): Model
     {
         try {
-            $record = $found->getConnection()->transaction(function () use ($resource, $found, $event, $batch, $delete): Model {
+            $record = StoredRecord::connection($resource, $found)->transaction(function () use ($resource, $found, $event, $batch, $delete): Model {
                 $record = $this->lock($resource, $found);
                 $before = $this->log->snapshot($resource, $record);
                 if (! $delete($record)) {

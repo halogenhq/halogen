@@ -33,8 +33,8 @@ final readonly class PanelPages
         $verb = match (true) {
             $this->panel->renderer === null => null,
             $this->has($this->actions->ofRows($at->resource)->all(), $action) => 'index',
-            $this->has($this->actions->ofHeader($at->resource, Page::Edit)->all(), $action) => 'edit',
-            $this->has($this->actions->ofHeader($at->resource, Page::View)->all(), $action) => 'show',
+            $at->resource->hasEditPage() && $this->has($this->actions->ofHeader($at->resource, Page::Edit)->all(), $action) => 'edit',
+            $at->resource->hasViewPage() && $this->has($this->actions->ofHeader($at->resource, Page::View)->all(), $action) => 'show',
             default => null,
         };
         $names = ['action' => $action, 'record' => $record->getRouteKey(), ...($version === null ? [] : ['version' => $version])];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Halogen\Action\Page;
 use Halogen\Eloquent\Trash;
 use Halogen\Notification;
 use Halogen\PanelDefinition;
@@ -42,7 +43,7 @@ final readonly class SavedRecord
     private function linked(Resource $resource, string $message, Model $record): Notification
     {
         $toast = $this->about($resource, $message, $record);
-        if (! $resource instanceof ManagedResource && $this->reaches($resource, $record) && $this->access->allows($resource, 'view', $record)) {
+        if (! $resource instanceof ManagedResource && $this->reaches($resource, $record) && $this->access->opens($resource, Page::View, $record)) {
             $toast->action(new Action(Catalog::current()->message('actions.view'), 'view', requiresConfirmation: false, url: $this->resources->url($resource, 'show', $record)));
         }
 
@@ -89,9 +90,9 @@ final readonly class SavedRecord
     {
         return match (true) {
             $page === RedirectPage::Index, ! $this->reaches($resource, $record) => $this->resources->url($resource, 'index'),
-            $page === RedirectPage::View && $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
-            $this->access->allows($resource, 'update', $record) => $this->resources->url($resource, 'edit', $record, $query),
-            $this->access->allows($resource, 'view', $record) => $this->resources->url($resource, 'show', $record, $query),
+            $page === RedirectPage::View && $this->access->opens($resource, Page::View, $record) => $this->resources->url($resource, 'show', $record, $query),
+            $this->access->opens($resource, Page::Edit, $record) => $this->resources->url($resource, 'edit', $record, $query),
+            $this->access->opens($resource, Page::View, $record) => $this->resources->url($resource, 'show', $record, $query),
             default => $this->resources->url($resource, 'index'),
         };
     }

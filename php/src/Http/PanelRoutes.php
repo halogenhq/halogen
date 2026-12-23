@@ -296,14 +296,13 @@ final readonly class PanelRoutes
     private function members(Router $router, PanelDefinition $panel): void
     {
         if ($panel->accounts->multiFactor === null) {
-            $this->confirmation($router);
+            $this->confirmation($router, $panel);
             $this->inside($router, $panel);
 
             return;
         }
         $router->middleware(RequireSecondFactor::class)->group(function (Router $router) use ($panel): void {
-            $this->confirmation($router);
-            $router->post('confirm-password/codes', [ConfirmPasswordController::class, 'resend'])->name('confirm-password.codes');
+            $this->confirmation($router, $panel);
             $router->get('multi-factor-authentication/set-up', [MultiFactorAuthenticationController::class, 'show'])->name('multi-factor-authentication.set-up');
             $this->factors($router, $panel);
             if ($panel->tenant !== null) {
@@ -314,10 +313,19 @@ final readonly class PanelRoutes
         });
     }
 
-    private function confirmation(Router $router): void
+    private function confirmation(Router $router, PanelDefinition $panel): void
     {
-        $router->get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('confirm-password');
-        $router->post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('confirm-password.store');
+        $routes = function (Router $router) use ($panel): void {
+            $router->get('confirm-password', [ConfirmPasswordController::class, 'show'])->name('confirm-password');
+            $router->post('confirm-password', [ConfirmPasswordController::class, 'store'])->name('confirm-password.store');
+            if ($panel->accounts->multiFactor !== null) {
+                $router->post('confirm-password/codes', [ConfirmPasswordController::class, 'resend'])->name('confirm-password.codes');
+            }
+        };
+        $routes($router);
+        if ($panel->tenancy->domain !== null) {
+            self::underTenant($router, $panel)->name('tenant.')->middleware(IdentifyTenant::class)->group($routes);
+        }
     }
 
     /** What changes a user's second factors, once they confirmed that it's them. */

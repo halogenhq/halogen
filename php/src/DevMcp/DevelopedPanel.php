@@ -107,8 +107,8 @@ final readonly class DevelopedPanel
         return array_keys(array_filter([
             'index' => true,
             'create' => ! $resource->isSimple() && $resource->hasCreatePage(),
-            'edit' => ! $resource->isSimple(),
-            'view' => true,
+            'edit' => ! $resource->isSimple() && $resource->hasEditPage(),
+            'view' => $resource->hasViewPage(),
         ]));
     }
 

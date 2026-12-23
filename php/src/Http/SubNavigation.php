@@ -64,7 +64,7 @@ final readonly class SubNavigation
             $page->own !== null => $this->page($resource, $page->own, $record, $active === $page->own),
             $page->nested !== null => isset($nested[$page->nested]) ? $this->list($nested[$page->nested], $active === $page->nested) : null,
             $page->manager !== null => $this->relation($resource, $this->managers->page($resource, $page->manager), $record, $active === $page->manager),
-            ! $this->access->allows($resource, $page->page === Page::Edit ? 'update' : 'view', $record) => null,
+            ! $this->access->opens($resource, $page->page ?? Page::View, $record) => null,
             $page->page === Page::Edit => new SubNavigationItem(Catalog::current()->message('resources.pages.edit.breadcrumb'), $this->resources->url($resource, 'edit', $record), Icon::Pencil, isActive: $active === Page::Edit),
             default => new SubNavigationItem(Catalog::current()->message('resources.pages.view.breadcrumb'), $this->resources->url($resource, 'show', $record), Icon::Eye, isActive: $active === Page::View),
         }, $resource->recordSubNavigation())));

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Halogen\Accounts\MultiFactor;
 
 use Halogen\PanelDefinition;
+use Halogen\Tenancy\CurrentTenant;
 use LogicException;
 use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -29,8 +30,8 @@ use Webauthn\PublicKeyCredentialRpEntity;
 use Webauthn\PublicKeyCredentialUserEntity;
 
 /**
- * The application as WebAuthn knows it: the host of `app.url`, which passkeys belong to, and its origin, the only one whose
- * pages may use them. The request's own host is the visitor's to choose, so nothing here reads it.
+ * The application as WebAuthn knows it: the host of `app.url`, which passkeys belong to, and the origins whose pages may use
+ * them: its own, and that of the tenant whose host the page is on. The request's own host is the visitor's to choose, so nothing here reads it.
  *
  * @internal
  */
@@ -50,7 +51,7 @@ final readonly class RelyingParty
 
     private CeremonyStepManagerFactory $steps;
 
-    public function __construct(PanelDefinition $panel)
+    public function __construct(PanelDefinition $panel, CurrentTenant $tenant)
     {
         [$app, $origin] = self::of(config()->string('app.url'));
         [$host, $this->origin] = $panel->serving->domain === null ? [$app, $origin] : self::of($panel->url());
@@ -62,7 +63,8 @@ final readonly class RelyingParty
         $this->serializer = $serializer;
         $this->steps = new CeremonyStepManagerFactory;
         $this->steps->setAttestationStatementSupportManager($attestations);
-        $this->steps->setAllowedOrigins([$this->origin]);
+        $own = $panel->tenancy->domain === null ? null : $tenant->get();
+        $this->steps->setAllowedOrigins([$this->origin, ...($own === null ? [] : [self::of($panel->tenantServerUrl($own, ''))[1]])]);
     }
 
     /** Why passkeys can't work, or null where they can. */

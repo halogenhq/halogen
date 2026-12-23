@@ -21,6 +21,7 @@ use Halogen\Schema\ActivityKind;
 use Halogen\Schema\ActivityOriginKind;
 use Halogen\Schema\Map;
 use Halogen\Schema\ResourceRecord;
+use Halogen\Stores\ChecksExistence;
 use Halogen\Support\RecordKey;
 use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\CurrentTenant;
@@ -209,6 +210,13 @@ final class ActivityListing
             if ($unseen === []) {
                 continue;
             }
+            $store = $resource->recordStore();
+            if ($store !== null) {
+                $gone = $store instanceof ChecksExistence ? array_filter($unseen, fn (string $key): bool => ! $store->exists($key)) : [];
+                $reached[$path] = ($reached[$path] ?? []) + array_fill_keys($gone, false);
+
+                continue;
+            }
             $existing = $model->newQueryWithoutScopes()->whereKey(array_values($unseen))->toBase()->pluck($model->getKeyName())->map(ActivityReader::text(...))->all();
             foreach (array_diff($unseen, $existing) as $key) {
                 $reached[$path][$key] = false;
@@ -222,7 +230,7 @@ final class ActivityListing
     {
         $resource = $this->places[$entry->resource ?? ''];
 
-        return $resource->isSimple() ? null : $this->resources->url($resource, 'show', $record);
+        return $resource->isSimple() || ! $resource->hasViewPage() ? null : $this->resources->url($resource, 'show', $record);
     }
 
     /**
