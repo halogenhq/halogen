@@ -154,6 +154,11 @@ class PostResource extends Resource
         return Icon::Newspaper;
     }
 
+    public function maxContentWidth(): Width
+    {
+        return Width::Full;
+    }
+
     public function navigationSort(): int
     {
         return 1;

@@ -129,10 +129,11 @@ trait InteractsWithPanels
                 ...CollaborationProblems::of($definition, $resources),
                 ...CollaborationProblems::migrated($definition),
                 ...$modules->problems(),
+                ...$definition->look->fileProblems(),
                 ...app(UserNotifications::class)->problems($definition),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),
-            ], $modules, $definition->filesDisk, $definition->notifications->isStored);
+            ], $modules, $definition->filesDisk, $definition->notifications->isStored, $definition->look->colors()->registered());
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\Role;
+use Halogen\Redirects\KeepsLinks;
 use Halogen\Tenancy\HasDefaultTenant;
 use Halogen\Tenancy\HasTenants;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\Storage;
  * @implements HasTenants<Publication>
  */
 #[Hidden(['password', 'remember_token'])]
-final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, MustVerifyEmail
+final class User extends Authenticatable implements HasDefaultTenant, HasLocalePreference, HasTenants, KeepsLinks, MustVerifyEmail
 {
     use Notifiable;
 
@@ -52,6 +53,16 @@ final class User extends Authenticatable implements HasDefaultTenant, HasLocaleP
     public function isAdmin(): bool
     {
         return $this->role === Role::Admin;
+    }
+
+    public function canKeepLinks(): bool
+    {
+        return $this->role->canEdit();
+    }
+
+    public function canReadLinks(): bool
+    {
+        return $this->role->canEdit() || $this->role === Role::Viewer;
     }
 
     public function panelTenants(): Collection

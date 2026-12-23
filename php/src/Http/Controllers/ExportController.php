@@ -119,7 +119,7 @@ final readonly class ExportController
         // The panel's own locale ends with its middleware, before the browser reads the file.
         return response()->streamDownload(fn () => $this->withLocale($origin->locale, function () use ($exporter, $format, $sheet, $asked, $keys, $origin): void {
             set_time_limit($exporter->timeout);
-            $format->write(fopen('php://output', 'w') ?: throw new RuntimeException('PHP has no output to write the file to.'), $sheet->header(), $this->exports->rows($this->resource, $exporter, $sheet, $asked, $keys, $origin->timezone));
+            $format->write(fopen('php://output', 'w') ?: throw new RuntimeException('PHP has no output to write the file to.'), $sheet->exported(), $this->exports->rows($this->resource, $exporter, $sheet, $asked, $keys, $origin->timezone));
         }), "{$this->fileName()}.{$format->extension()}", ['Content-Type' => $format->contentType(), 'Cache-Control' => 'no-store, private']);
     }
 

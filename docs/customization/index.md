@@ -23,9 +23,23 @@ If you want to change the shape of buttons or the space between them, write a [t
 
 ## Adding content to a page
 
+:::rust
 A [render hook](render-hooks.md) puts your own content at a place that Halogen names, such as under the login form or beside the search field. The rest of the page stays as it is.
 
 If the content needs an address of its own, add a [custom page](../panels/custom-pages.md) instead. It has a link in the sidebar and a policy that decides who may open it.
+:::
+
+:::go
+A [render hook](render-hooks.md) puts your own content at a place that Halogen names, such as under the login form or beside the search field. The rest of the page stays as it is.
+
+If the content needs an address of its own, add a [custom page](../panels/custom-pages.md) instead. It has a link in the sidebar and a policy that decides who may open it.
+:::
+
+:::php
+A [custom page](../panels/custom-pages.md) shows your own content at an address of its own. It has a link in the sidebar and an ability that decides who may open it.
+
+To add numbers or a chart to a dashboard or a list, write a [widget](../widgets/index.md).
+:::
 
 ## Drawing a part yourself
 
@@ -60,9 +74,15 @@ Implement `Renderer` in a crate of its own, which embeds the files that your fro
 Implement `halogen.Renderer` in a module of its own, which embeds the files that your frontend builds:
 :::
 
+:::php
+Implement `Renderer` in a Composer package of its own, which holds the files that your frontend builds:
+:::
+
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-1]{meta='title="src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/asset-modules/svelte/svelte.go#extending/asset-modules/renderer-integration-1]{meta='title="svelte.go"'}
+
+::include[../../php/examples/shop/docs/svelte/src/Svelte.php#extending/asset-modules/renderer-integration-1]{meta='title="src/Svelte.php"'}
 
 :::rust
 This sample embeds a small bundle from its tests, and its templates are empty. In your crate, embed `dist`, and fill each template with the file that a command should write.
@@ -72,19 +92,23 @@ This sample embeds a small bundle from its tests, and its templates are empty. I
 Besides `Bundle`, a renderer has the `Register` method that every Laravel Go package has. Halogen calls `Bundle` to learn which files your package holds and how a panel loads them.
 :::
 
+:::php
+Halogen calls `bundle` to learn which files your package holds and how a panel loads them.
+:::
+
 These values describe your package:
 
-| Value | Rust | Go | Holds |
-|---|---|---|---|
-| Name | `ID` | `ID` | A short name in lowercase, which its [asset modules](custom-components.md#targets) use too. |
-| Type | `PATH` | Not needed | The path of your type, which commands write into the panel. |
-| npm package | `PACKAGE`, `STYLESHEET` | `Package`, `Stylesheet` | The package that components import, and the stylesheet that a theme imports. |
-| Files | `ASSETS`, `DIST` | `Assets` | The built files:rust[, and their directory during development]. |
-| Shared code | `SHARED_MODULES` | `SharedModules` | The packages that components share with the panel, each with its file. |
-| Pages | `PAGES`, `EXTENSION` | `Pages`, `Extension` | The directory and the file extension of your pages, so the panel can load the first one early. |
-| Templates | `STUBS` | `Stubs` | The six [templates](../reference/commands.md#generators) that commands write components from. |
+| Value | Rust | Go | PHP | Holds |
+|---|---|---|---|---|
+| Name | `ID` | `ID` | `id` | A short name in lowercase, which its [asset modules](custom-components.md#targets) use too. |
+| Type | `PATH` | Not needed | Not needed | The path of your type, which commands write into the panel. |
+| npm package | `PACKAGE`, `STYLESHEET` | `Package`, `Stylesheet` | `package` | The package that components import, and the stylesheet that a theme imports. |
+| Files | `ASSETS`, `DIST` | `Assets` | `directory` | The built files:rust[, and their directory during development]. |
+| Shared code | `SHARED_MODULES` | `SharedModules` | `sharedModules` | The packages that components share with the panel, each with its file. |
+| Pages | `PAGES`, `EXTENSION` | `Pages`, `Extension` | `pages`, `extension` | The directory and the file extension of your pages, so the panel can load the first one early. |
+| Templates | `STUBS` | `Stubs` | `stubs` | The :rust[six]:go[six]:php[five] [templates](../reference/commands.md#generators) that commands write components from. |
 
-A component must run on the same copy of a package as the panel. :rust[`SHARED_MODULES`]:go[`SharedModules`] lists the packages of your framework. Halogen adds four packages of its own to that list, and your bundle must have a file for each:
+A component must run on the same copy of a package as the panel. :rust[`SHARED_MODULES`]:go[`SharedModules`]:php[`sharedModules`] lists the packages of your framework. Halogen adds four packages of its own to that list, and your bundle must have a file for each:
 
 | Package | File |
 |---|---|
@@ -100,6 +124,10 @@ Use it in a panel with `.renderer::<Svelte>()`. Then test it using `assert_rende
 :::
 
 ::include[../../rust/examples/shop/docs/extending/tests/samples/asset_modules.rs#extending/asset-modules/renderer-integration-2]{meta='title="tests/conforms.rs"'}
+
+:::php
+Use it in a panel with `->renderer(Svelte::class)`. The panel serves the files.
+:::
 
 :::go
 `Register` serves the files. Use the renderer in a panel with `.Renderer(svelte.New())`, which calls the `Check` method of `RendererBundle` when the application starts. Then test it using `halogentest.AssertRendererConforms(t, svelte.New())`, which fails if a file, page or template is missing.

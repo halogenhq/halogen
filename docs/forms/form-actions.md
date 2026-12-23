@@ -114,11 +114,13 @@ For example, the shop asks for confirmation before converting a product code to 
 
 The :rust[`rate_limit`]:go[`RateLimit`]:php[`rateLimit`] call limits how often the action may run. Here the limit is 30 times an hour.
 
-:rust[To check who is running the action, use `requires_password_confirmation`. If the user hasn't [confirmed their identity](../users/profile.md) recently, Halogen asks them to do that first:]:go[To check who is running the action, use `RequiresPasswordConfirmation`. If the user hasn't [confirmed their identity](../users/profile.md) recently, Halogen asks them to do that first:]
+To check who is running the action, use :rust[`requires_password_confirmation`]:go[`RequiresPasswordConfirmation`]:php[`requiresPasswordConfirmation`]. If the user hasn't [confirmed their identity](../users/profile.md#password-confirmation) recently, Halogen asks them to do that first:
 
 ::include[../../rust/examples/shop/docs/forms/src/field_basics/form_actions.rs#forms/form-actions/password]{meta='title="src/admin/actions/normalize_sku.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/field-basics/form-actions/admin/forms.go#forms/form-actions/password]{meta='title="admin/normalize_sku.go"'}
+
+::include[../../php/examples/shop/docs/app/Forms/Password/NormalizeSku.php#forms/form-actions/password]{meta='title="app/Admin/Actions/NormalizeSku.php"'}
 
 A form action may ask for confirmation, but it can't open a second form or register keyboard shortcuts. It also can't run on a queue, update a table row early or require a record version. For any of these, use a [record action](../actions/modals.md).
 
@@ -204,7 +206,7 @@ See [actions](../actions/index.md) for the methods that customize a trigger and 
 | Denial | `authorization_tooltip`, `authorization_notification` | `AuthorizationTooltip`, `AuthorizationNotification` | `authorizationTooltip`, `authorizationNotification` | Explain a denial in a tooltip or notification. |
 | Denial message | `authorization_message` | `AuthorizationMessage` | `authorizationMessage` | Explain a denial that has no message. |
 | Confirmation | `requires_confirmation`, `modal_heading`, `modal_description` | `RequiresConfirmation`, `ModalHeading`, `ModalDescription` | `requiresConfirmation`, `modalHeading`, `modalDescription` | Ask before making a change. |
-| Identity | `requires_password_confirmation` | `RequiresPasswordConfirmation` | | Ask who is running the action. |
+| Identity | `requires_password_confirmation` | `RequiresPasswordConfirmation` | `requiresPasswordConfirmation` | Ask who is running the action. |
 | Frequency | `rate_limit` | `RateLimit` | `rateLimit` | Limit repeated runs. |
 | Row | `FormActions::new`, `add`, `add_client` | `NewActions` | `Actions::make` | Group actions between fields. |
 | Row visibility | `hidden_on`, `visible_when`, `hidden_when` on a group | `HiddenOn`, `VisibleWhen`, `HiddenWhen` | `hiddenOn`, `visibleWhen`, `hiddenWhen` | Hide the row on a page or under a condition. |

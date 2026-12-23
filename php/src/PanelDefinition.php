@@ -6,12 +6,14 @@ namespace Halogen;
 
 use Closure;
 use Halogen\Accounts\AccountSettings;
+use Halogen\Appearance\Look;
 use Halogen\Discussions\DiscussionReason;
 use Halogen\Discussions\DiscussionSettings;
 use Halogen\Form\FormDefaults;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
+use Halogen\Plugins\PanelPlugins;
 use Halogen\Tenancy\Tenant;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
@@ -68,11 +70,26 @@ final readonly class PanelDefinition
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
         public array $widgets,
+        public PanelPlugins $plugins,
+        public Look $look,
         public bool $isBroadcasting,
         public ?int $collaborationDrafts,
         public ?DiscussionSettings $discussions,
         public array $discussionMail,
     ) {}
+
+    /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */
+    public function packages(): array
+    {
+        $packages = array_map(fn (Theme $theme): string => $theme->directory, $this->look->presets);
+        foreach ($this->assetModules as $module) {
+            if ($module->directory !== null) {
+                $packages[$module->namespace()] = $module->directory;
+            }
+        }
+
+        return $packages;
+    }
 
     public function url(string $path = ''): string
     {
