@@ -58,21 +58,26 @@ impl Sites {
         sites.len() - 1
     }
 
-    // The panel that serves `resource`, or none for a URL that no panel has any more. The panels on the host that
-    // `resource` names come first, since one without a domain answers on any.
+    // The panel that serves `resource`, or none for a URL that no panel has any more, in the router's order: the panels
+    // on a domain first, and in each host a fixed path before a parameter. Of a panel's domain and a tenants' domain
+    // that both match the host, the first registered answers.
     fn owner(&self, resource: &str) -> Option<usize> {
         let url = Url::parse(resource).ok()?;
         let host = url.host_str()?;
         let base = url.path().strip_suffix(Server::of_resource(resource)?.path())?;
         let sites = self.0.read().unwrap_or_else(PoisonError::into_inner);
-        let serves: [&dyn Fn(&Site) -> bool; 5] = [
-            &|site| site.is_on(host) && site.path == base,
-            &|site| site.is_on_a_tenants(host) && site.path == base,
-            &|site| site.domain.is_none() && site.path == base,
-            &|site| site.is_on(host) && site.is_at_a_tenants(base),
-            &|site| site.domain.is_none() && site.is_at_a_tenants(base),
-        ];
-        serves.iter().find_map(|serves| sites.iter().position(serves))
+        let first = |is_on: &dyn Fn(&Site) -> bool, is_at: &dyn Fn(&Site) -> bool| {
+            sites.iter().position(|site| is_on(site) && is_at(site))
+        };
+        let on_host = |is_on: &dyn Fn(&Site) -> bool| {
+            first(is_on, &|site| site.path == base).or_else(|| first(is_on, &|site| site.is_at_a_tenants(base)))
+        };
+        let own = on_host(&|site| site.is_on(host));
+        let tenants = first(&|site| site.is_on_a_tenants(host), &|site| site.path == base);
+        own.into_iter()
+            .chain(tenants)
+            .min()
+            .or_else(|| on_host(&|site| site.domain.is_none()))
     }
 }
 
@@ -125,6 +130,7 @@ mod tests {
             ("https://press.example.com/write/api", Some(press)),
             ("https://forge.press.example.com/write/mcp", Some(press)),
             ("https://press.example.com/write/t/forge/mcp", Some(write)),
+            ("https://press.example.com/forge/mcp", Some(root)),
             ("https://example.com/gone/for/good/mcp", None),
             ("https://example.com/write", None),
         ] {
@@ -138,6 +144,37 @@ mod tests {
                 owner.is_some_and(|owner| owner != root),
                 "{resource}"
             );
+        }
+    }
+
+    #[test]
+    fn a_panel_on_a_domain_keeps_its_tenants_urls_from_the_panels_without_one() {
+        let sites = Sites::default();
+        let write = sites.add(site(None, "/write", None, None));
+        let desk = sites.add(site(Some("desk.example.org"), "", None, None));
+        let sister = sites.add(site(Some("desk.example.org"), "/desk", None, None));
+        for (resource, owner) in [
+            ("https://desk.example.org/mcp", desk),
+            ("https://desk.example.org/forge/api", desk),
+            ("https://desk.example.org/write/mcp", desk),
+            ("https://desk.example.org/desk/mcp", sister),
+            ("https://example.org/write/mcp", write),
+        ] {
+            assert_eq!(sites.owner(resource), Some(owner), "{resource}");
+        }
+    }
+
+    #[test]
+    fn of_two_domains_that_match_a_host_the_first_registered_answers() {
+        let desk = || site(Some("desk.example.org"), "", None, None);
+        let press = || site(None, "/write", Some("{tenant}.example.org"), None);
+        for (first, second, desk, press) in [(desk(), press(), 0, 1), (press(), desk(), 1, 0)] {
+            let sites = Sites::default();
+            sites.add(first);
+            sites.add(second);
+            assert_eq!(sites.owner("https://desk.example.org/write/mcp"), Some(0));
+            assert_eq!(sites.owner("https://desk.example.org/forge/mcp"), Some(desk));
+            assert_eq!(sites.owner("https://forge.example.org/write/mcp"), Some(press));
         }
     }
 }
