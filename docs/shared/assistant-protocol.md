@@ -71,7 +71,7 @@ These methods control the conversation:
 
 | Method | Does |
 |---|---|
-| `start()` | Follows the answer again when the network or the page returns. Call the function that it returns when the assistant goes away. The answer goes on. |
+| `start()` | Follows the answer again when the network or the page returns, and marks the runs that the user undoes. Call the function that it returns when the assistant goes away. The answer goes on. |
 | `open(id)` | Loads a conversation, and follows its running answer. |
 | `clear()` | Begins an empty one. |
 | `send(text, context)` | Sends a message. `context` is optional. |
@@ -157,7 +157,7 @@ The `type` says what to do with it:
 | `abort` | The user stopped the answer. |
 | `finish` | The answer is complete. It has the final metadata. |
 
-A result comes in three kinds. A summary has a text and may name records. A screen has a `screen` to open. Suggestions have a value for each field of the form that the user shared, and the user decides which ones to accept.
+A result comes in three kinds. A summary has a text and may name records, and [offers an undo](#undoing-a-run) if the user can take the run back. A screen has a `screen` to open. Suggestions have a value for each field of the form that the user shared, and the user decides which ones to accept.
 
 ### Reading an answer again [#reading-an-answer-again]
 
@@ -198,9 +198,31 @@ The server refuses some answers:
 | `404` | The ID is unknown. |
 | `409` | Nothing waits for an answer, or the conversation is already running. |
 
+### Undoing a run
+
+After an action that can be undone, the summary has a `notification` with the actions to show under the step. `undo` says which of them takes the run back, by its name in `action`, and until when in `expiresAt`. Send a `POST` to the `runUrl` of that action, as an Inertia visit, and hide the action when its time has passed.
+
+The next page then names the use in its [`flash`](routes.md#flash-and-errors):
+
+```json
+{
+  "undone": {
+    "conversationId": "01KCV8Y3ZQ5E6WJ1R9T4M2N7PB",
+    "toolCallId": "call-1-1",
+    "undone": { "restored": 3, "kept": 2, "refused": 0 }
+  }
+}
+```
+
+`restored` counts the records that were put back. The `kept` ones changed after the run, so they keep their values. The `refused` ones are gone, or the user may no longer change them. If the server fails and keeps the undo, its answer has the header `Halogen-Undo: kept`, so show the action again.
+
+The model learns of an undo with the user's next message. `createConversation` marks the use for you, and `stepLine` in core puts the result into words.
+
 ## Stored messages
 
 `GET /{id}` returns the latest 1,000 messages as they are kept, with the oldest of them first. Each one has an `id`, a `role`, its `parts` in order and its `metadata`. A part is a `text`, a `step-start` or a `dynamic-tool`.
+
+A summary whose run was undone has the counts in `undone`. It has no `undo` and no action for it, like one whose time has passed.
 
 The metadata has the `conversationId`, `createdAt`, and what the user `shared`. An answer also has a `status`:
 

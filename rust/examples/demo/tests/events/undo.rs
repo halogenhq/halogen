@@ -340,5 +340,28 @@ async fn the_assistants_run_offers_its_own_undo_too(app: Application) -> laravel
     let actions = toast.expect("the run's toast").actions;
     assert_eq!(actions.len(), 1, "{actions:?}");
     assert_eq!(actions[0].name, "lengthen");
+
+    // The run of that action undoes the call, for its own record alone.
+    let undo = actions[0].run_url.clone().expect("the undo's URL");
+    let other = crate::meetup("Rust Saigon").await?;
+    let undone = async |url: String| {
+        app.post(&url)
+            .json(json!({}))
+            .acting_as_past_challenge(&editor)
+            .from("/admin/forge/leaflets")
+            .await
+            .assert_redirect();
+        let shown = assistant.show().await.json();
+        let parts = shown["messages"][1]["parts"].as_array().cloned().unwrap_or_default();
+        let run = parts.into_iter().find(|part| part["toolName"] == "run-action");
+        run.expect("the run")["output"]["undone"].clone()
+    };
+    let elsewhere = undo.replace(
+        &format!("/leaflets/{}/", meetup.id),
+        &format!("/leaflets/{}/", other.id),
+    );
+    assert_ne!(elsewhere, undo);
+    assert_eq!(undone(elsewhere).await, json!(null));
+    assert_eq!(undone(undo).await, json!({ "restored": 1, "kept": 0, "refused": 0 }));
     Ok(())
 }

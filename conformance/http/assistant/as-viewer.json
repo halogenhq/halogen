@@ -92,6 +92,31 @@
                     {
                         "type": "tool-input-available",
                         "toolCallId": "call-1-0",
+                        "toolName": "list-records",
+                        "input": {
+                            "resource": "comments",
+                            "read": "spam"
+                        },
+                        "dynamic": true,
+                        "title": "List comments"
+                    },
+                    {
+                        "type": "tool-output-available",
+                        "toolCallId": "call-1-0",
+                        "output": {
+                            "summary": "Read 10 comments",
+                            "records": "$any"
+                        }
+                    },
+                    {
+                        "type": "finish-step"
+                    },
+                    {
+                        "type": "start-step"
+                    },
+                    {
+                        "type": "tool-input-available",
+                        "toolCallId": "call-1-1",
                         "toolName": "run-action",
                         "input": {
                             "resource": "comments",
@@ -106,7 +131,7 @@
                     },
                     {
                         "type": "tool-output-error",
-                        "toolCallId": "call-1-0",
+                        "toolCallId": "call-1-1",
                         "errorText": "Only moderators and editors moderate comments."
                     },
                     {

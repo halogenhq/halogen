@@ -21,11 +21,19 @@ type toastsKey struct{}
 type toasts struct {
 	mu   sync.Mutex
 	list []schema.Notification
+	// The undo that the last toast offers.
+	undo *schema.ToolUndo
+}
+
+// An offeredToast is a toast with its actions, and which of them undoes the run.
+type offeredToast struct {
+	toast schema.Notification
+	undo  *schema.ToolUndo
 }
 
 // keptToast is the toast that send sends with its Undo, kept for a caller that shows it in place of the flash, such as
 // the assistant's step, which keeps it, so it has no timer. A toast that offers nothing is nil.
-func keptToast(r *web.Request, send func(r *web.Request) error) (*schema.Notification, error) {
+func keptToast(r *web.Request, send func(r *web.Request) error) (*offeredToast, error) {
 	kept := &toasts{}
 	if err := send(r.WithContext(context.WithValue(r.Context(), toastsKey{}, kept))); err != nil || len(kept.list) == 0 {
 		return nil, err
@@ -36,7 +44,7 @@ func keptToast(r *web.Request, send func(r *web.Request) error) (*schema.Notific
 	}
 	toast.Duration = nil
 
-	return &toast, nil
+	return &offeredToast{toast: toast, undo: kept.undo}, nil
 }
 
 func collectToasts(r *web.Request, next web.Next) *web.Response {

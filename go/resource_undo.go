@@ -31,6 +31,8 @@ type pendingUndo struct {
 	Records  []inverse
 	// Expires is when the toast's Undo ends.
 	Expires time.Time
+	// Origin is the assistant's call that offered it.
+	Origin undoOrigin `json:",omitzero"`
 }
 
 // Version is the record's after the run, so that the undo overwrites no later change.
@@ -196,7 +198,10 @@ func (pg *resourcePages) offerReversal(r *web.Request, toast *Notification, key 
 		if err != nil {
 			return err
 		}
-		return pg.sendUndo(r, toast, a.Schema.Name, a.Schema.Label, location)
+		if location, err = pg.keepReversal(r, key, a.Schema.Name, location); err != nil {
+			return err
+		}
+		return pg.sendUndo(r, toast, a.Schema.Name, a.Schema.Label, location, offersUntil(r))
 	}
 	return fmt.Errorf("the %s resource has no record action %s to undo the run", pg.resource.Labels().Slug, target.Name())
 }
@@ -208,10 +213,14 @@ func sendOriginal(ctx context.Context, toast *Notification) error {
 	return toast.Send(ctx)
 }
 
-func (pg *resourcePages) sendUndo(r *web.Request, toast *Notification, name, label, location string) error {
+func (pg *resourcePages) sendUndo(r *web.Request, toast *Notification, name, label, location string, expires time.Time) error {
 	if toast == nil {
 		toast = NewNotification(pg.panel.trans(r, "actions.done", nil)).Status(schema.StatusSuccess)
 	}
+	if collected, ok := r.Value(toastsKey{}).(*toasts); ok {
+		collected.undo = &schema.ToolUndo{Action: name, ExpiresAt: expires.UTC().Format(time.RFC3339)}
+	}
+
 	return toast.Persistent().Actions(NewNotificationAction(name).Label(label).RunURL(location).Close()).Send(r)
 }
 
@@ -228,7 +237,7 @@ func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []s
 		return sendOriginal(r, toast)
 	}
 	run, _ := r.Value(undoKey{}).(collectingUndo)
-	pending := pendingUndo{Owner: auth.ID(r), Resource: pg.panel.base(r) + "/" + pg.resource.Labels().Slug, Expires: date.Now(r).Add(undoLifetime)}
+	pending := pendingUndo{Owner: auth.ID(r), Resource: pg.undoPlace(r), Expires: offersUntil(r), Origin: undoOriginOf(r)}
 	for _, key := range keys {
 		undo := run.changes[key]
 		if !restore && len(undo.Previous) == 0 {
@@ -278,7 +287,7 @@ func (pg *resourcePages) offerUndo(r *web.Request, toast *Notification, keys []s
 	if err != nil {
 		return err
 	}
-	return pg.sendUndo(r, toast, name, pg.panel.trans(r, label, nil), location)
+	return pg.sendUndo(r, toast, name, pg.panel.trans(r, label, nil), location, pending.Expires)
 }
 
 func (pg *resourcePages) undo(r *web.Request) *web.Response {
@@ -287,14 +296,29 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.panel.base(r)+"/"+pg.resource.Labels().Slug {
+	if !ok || pending.Owner != auth.ID(r) || pending.Resource != pg.undoPlace(r) {
 		return web.Abort(http.StatusNotFound)
 	}
-	if err := claimOnce(r, key, undoLifetime); err != nil {
+	if r.Method == http.MethodDelete {
+		if err := claimOnce(r, key, undoLifetime); err != nil {
+			return web.Fail(err)
+		}
+		return web.NoContent()
+	}
+	var answer *web.Response
+	if err := marking(r, pending.Origin, func(context.Context) error {
+		answer = pg.runUndo(r, key, pending)
+		return nil
+	}); err != nil {
 		return web.Fail(err)
 	}
-	if r.Method == http.MethodDelete {
-		return web.NoContent()
+
+	return answer
+}
+
+func (pg *resourcePages) runUndo(r *web.Request, key string, pending pendingUndo) *web.Response {
+	if err := claimOnce(r, key, undoLifetime); err != nil {
+		return web.Fail(err)
 	}
 	ctx, tell := gather(r)
 	defer tell()
@@ -306,7 +330,9 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 	var restored, kept, refused int
 	var last any
 	var written *db.TransactionObserver
-	err = transaction(ctx, func(ctx context.Context) error {
+	var marked bool
+	undone := func() schema.UndoneRun { return schema.UndoneRun{Restored: restored, Kept: kept, Refused: refused} }
+	err := transaction(ctx, func(ctx context.Context) error {
 		written, _ = db.ObserveTransaction(ctx)
 		for _, patch := range pending.Records {
 			var record any
@@ -326,7 +352,13 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 				return err
 			}
 		}
-		return nil
+		var err error
+		if marked, err = pg.panel.markUndone(r, ctx, pending.Origin, undone()); err != nil && pg.resource.isStored() {
+			// The store keeps what it put back.
+			r.Report(err)
+			return nil
+		}
+		return err
 	})
 	if err != nil {
 		// The user may try again what left nothing written.
@@ -341,6 +373,9 @@ func (pg *resourcePages) undo(r *web.Request) *web.Response {
 			err = keptUndoError{err}
 		}
 		return web.Fail(err)
+	}
+	if marked {
+		flashUndone(r, pending.Origin, undone())
 	}
 	title, status := "actions.undo.undone", schema.StatusSuccess
 	if restored == 0 {

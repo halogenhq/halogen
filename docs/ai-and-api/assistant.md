@@ -151,6 +151,8 @@ When the user approves, Halogen checks their permission again. It also checks th
 
 Some changes can be taken back. The proposal says so before the user decides, and offers **Undo** afterwards. This works for an action you marked as :rust[`undoable`]:go[`Undoable`], and for a [soft delete](../resources/deleting-records.md) if the user may restore the record.
 
+**Undo** stays under the step for ten minutes. Once the user takes it, the step says so, such as "Ran Approve, undone". If some records changed after the run, they keep their values, and the step counts the ones that were put back, such as "Ran Approve, 3 of 5 undone". The conversation keeps this, and the model reads it with the user's next message. The text of the earlier answer stays as it was.
+
 A proposal lapses after one hour. If the user sends another message first, the open proposals are declined.
 
 ### Checking what the model received

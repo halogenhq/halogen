@@ -12,6 +12,7 @@ mod steps;
 mod store;
 mod stream;
 pub(crate) mod transcript;
+pub(crate) mod undone;
 
 use std::fmt;
 use std::future::Future;
