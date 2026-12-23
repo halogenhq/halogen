@@ -36,8 +36,6 @@
     { "language": "php", "page": "panels/custom-pages", "section": "adding-widgets", "task": "T78.44" },
     { "language": "php", "page": "panels/custom-pages", "section": "leading-to-another-page-after-a-save", "task": "T78.32" },
     { "language": "php", "page": "panels/custom-pages", "section": "tables", "task": "T78.44" },
-    { "language": "php", "page": "panels/index", "section": "adding-your-own-routes", "task": "T78.40" },
-    { "language": "php", "page": "panels/index", "section": "running-code-when-the-panel-starts", "task": "T78.40" },
     { "language": "php", "page": "panels/index", "section": "serving-a-panel-without-pages", "task": "T78.52" },
     { "language": "php", "page": "panels/languages", "section": "finding-what-is-missing", "task": "T78.28" },
     { "language": "php", "page": "panels/navigation", "section": "hiding-the-top-bar", "task": "T78.40" },

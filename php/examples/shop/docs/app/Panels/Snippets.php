@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace Docs\Panels;
 
 use App\Admin\OrderResource;
+use App\Enums\OrderStatus;
+use App\Models\Order;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Panel;
+use Halogen\PanelInfo;
 use Halogen\React\React;
 use Halogen\Schema\Icon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Context;
 
 final class Snippets
 {
@@ -112,5 +118,31 @@ final class Snippets
             ->accessFor('view-panel')
             ->translations('en', resource_path('messages/en.json'));
         // #endregion panels/index/errors-3
+    }
+
+    public static function counted(): Panel
+    {
+        // #region panels/index/authenticated-routes
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->authenticatedRoutes(function (Router $router): void {
+                $router->get('pending-orders', fn (): JsonResponse => response()->json(
+                    Order::query()->where('status', OrderStatus::Pending)->count(),
+                ))->name('pending-orders');
+            });
+        // #endregion panels/index/authenticated-routes
+    }
+
+    public static function announced(): Panel
+    {
+        // #region panels/index/on-boot
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->onBoot(function (PanelInfo $panel): void {
+                Context::add('panel_path', $panel->path);
+            });
+        // #endregion panels/index/on-boot
     }
 }
