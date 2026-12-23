@@ -185,20 +185,10 @@ Sign in as someone who may list customers and open `/admin/customers`. The [reso
 Halogen sends the [schema and values](../getting-started/how-it-works.md) for each page to the same renderer. You may change the table or form in one place and see the result wherever the resource uses it.
 
 - On the [list](listing-records.md), your team can search, sort and act on several records together.
-- [Create](creating-records.md) and [Edit](editing-records.md) share a form.:rust[ [View](viewing-records.md) shows it read-only unless you supply an infolist.]:go[ [View](viewing-records.md) shows it read-only unless you supply an infolist.]:php[ View shows it read-only.]
-- :rust[You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).]:go[You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).]:php[You may check a change with a [lifecycle hook](lifecycle-hooks.md) or [restore a deleted record](deleting-records.md).]
+- [Create](creating-records.md) and [Edit](editing-records.md) share a form. [View](viewing-records.md) shows it read-only unless you supply an infolist.
+- You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).
 
-:::rust
 If your team needs another way to find a record, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
-:::
-
-:::go
-If your team needs another way to find a record, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
-:::
-
-:::php
-If your team needs another way to find a record, add a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
-:::
 
 ### Leaving out pages
 

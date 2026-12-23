@@ -956,7 +956,6 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A withheld field** closes its search, filters, tabs, sorts and relations, its foreign key's included. The host's own closures can still read it.
 - **An operation that a resource leaves closed** answers `404`, and a method that the path never has `405`.
 - **The writes** are the resource's own: `createRecord()`, `saveRecord()`, `deleteRecord()` and a `deleteUsing()`.
-- **Left:** The media case waits for the media resource (T78.39).
 - **The gate's answers are kept for a user in a tenant,** for a request that only reads. The profile's token offer goes through the user's tenants in one request, and each MCP call asks again.
 - **Only the application turns programs on.** A plugin that sets `api()`, `mcp()`, `oauth()`, `accessTokens()`, `maxTokenLifetime()` or `withoutUi()` fails the check, as one that sets the way in does. Its resources open what their own `api()` and `ai()` say, once the application serves programs.
 - **`halogen:doctor` and the readiness route** ask for the tables of the tokens and of OAuth. In production the doctor also asks for an `APP_URL` with `https` where apps connect. A panel without pages has its readiness route and its place in `halogen:cache` too.

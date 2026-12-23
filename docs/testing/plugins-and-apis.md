@@ -104,7 +104,7 @@ Your [custom component](../customization/custom-components.md) has a schema file
 
 ### Testing records of your own
 
-A resource may read its records from [a store that you write](../resources/custom-data-sources.md). Tell Halogen what your store holds:
+A resource may read its records from [a store that you write](../resources/custom-data-sources.md), such as the rates of the carriers that your shop works with. Describe in the test what the store holds:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/tests/samples/test_extensions/mod.rs#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards.rs"'}
 
@@ -112,9 +112,9 @@ A resource may read its records from [a store that you write](../resources/custo
 
 ::include[../../php/examples/shop/tests/Samples/RateCardsTest.php#test-and-deploy/test-extensions/6]{meta='title="tests/Feature/RateCardsTest.php"'}
 
-The `outside` key belongs to a record that this user must never see. If your store also saves records, add the values with :rust[`create` and `update`]:go[`Create` and `Update`]:php[`create` and `update`].
+:rust[Pass this description to `assert_store_conforms`.]:go[Pass this description to `AssertStoreConforms`.]:php[`assertStoreConforms` takes the store and this description.] It lists, searches and sorts the records, and checks each answer. The `outside` key belongs to a record that this user must never see.
 
-Then pass this to :rust[`assert_store_conforms`]:go[`AssertStoreConforms`]:php[`assertStoreConforms`, after the store itself]. It lists, searches, sorts and saves, and checks each answer. :rust[If your store refuses stale saves, test that separately.]:go[If your store refuses stale saves, test that separately.]:php[If your store has versions, it also checks that a stale save is refused.]
+If your store also saves records, add the values with :rust[`create` and `update`]:go[`Create` and `Update`]:php[`create` and `update`]. :rust[A store that refuses stale saves needs a test of its own for that.]:go[A store that refuses stale saves needs a test of its own for that.]:php[The test then also checks that a store with versions refuses a stale save.]
 
 ### Testing a renderer, a theme or icons
 

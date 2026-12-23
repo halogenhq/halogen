@@ -21,6 +21,7 @@ use Halogen\Http\RecordEntries;
 use Halogen\Http\ResourceSchema;
 use Halogen\Resource;
 use Halogen\Table\Table;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -79,6 +80,9 @@ it('declares what the panel can serve', function (string $file, string $id) {
         return;
     }
 
+    if ($id === 'tables/search/stored-vector') {
+        Artisan::call('migrate', ['--path' => dirname(__DIR__).'/docs/database/samples/2026_12_24_000005_store_products_search_vector.php', '--realpath' => true]);
+    }
     app(Declarations::class)->checkWithSchema([$resource, ...others($resource)]);
     expect($resource->model())->toBeString();
 })->with(samples(...));
