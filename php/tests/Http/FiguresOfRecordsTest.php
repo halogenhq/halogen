@@ -6,6 +6,8 @@ use Halogen\Tests\Fixtures\Harbor\Boat;
 use Halogen\Tests\Fixtures\Harbor\Pier;
 use Halogen\Tests\Fixtures\Harbor\Tides;
 use Halogen\Tests\HarborTestCase;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 
 use function Pest\Laravel\actingAs;
@@ -80,4 +82,63 @@ it('peeks at a related record that the user may view', function () {
     getJson("/harbor/piers/{$navy->id}/peek")->assertForbidden();
     $whole = getJson("/harbor/piers/{$north->id}/peek")->assertOk();
     expect($whole->json('states.values'))->not->toHaveKey('notes')->and(json_encode($whole->json('infolist')))->not->toContain('Notes');
+});
+
+/** @return array<string, array<string, array<mixed>>> The list's rows, by name. */
+function pierRows(string $of = 'piers'): array
+{
+    /** @var array<string, array<string, array<mixed>>> */
+    return array_column((array) data_get(wire(get("/harbor/{$of}")->assertOk()->inertiaProps('records')), 'data'), null, 'name');
+}
+
+it('fills the bars of a list, and keeps the maximum of a column that the user may not see', function () {
+    $north = Pier::create(['name' => 'North', 'berths' => 8, 'taken' => 3]);
+    Pier::create(['name' => 'Dry', 'berths' => 0, 'taken' => 1]);
+    Boat::create(['name' => 'Ada', 'pier_id' => $north->id, 'weight' => '120.50']);
+    actingAs(user('admin'));
+
+    $rows = pierRows();
+    expect($rows['North'])->toMatchArray(['taken' => 3, 'boats_count' => 1, 'boats_sum_weight' => 120.5])
+        ->and($rows['North']['$maxValues'])->toEqual(['taken' => 8, 'boats_count' => 10])
+        ->and($rows['North'])->not->toHaveKey('berths')
+        ->and($rows['Dry'])->not->toHaveKey('$maxValues')
+        ->and($rows['Dry']['$cells'])->toHaveKey('boats_count', ['description' => 'No limit', 'tooltip' => 'Boats moored here']);
+    Session::flush();
+    actingAs(user('editor', 'editor@example.com'));
+    expect(pierRows()['North']['$maxValues'])->toEqual(['boats_count' => 10]);
+});
+
+it('draws a line in each row of a list, with one query and one call', function () {
+    travelTo('2026-03-15 12:00:00');
+    [$north, $south] = [Pier::create(['name' => 'North']), Pier::create(['name' => 'South'])];
+    Boat::create(['name' => 'Ada', 'pier_id' => $north->id, 'moored_at' => '2026-03-01 00:00:00']);
+    Boat::create(['name' => 'Bea', 'pier_id' => $north->id, 'moored_at' => '2026-01-02 00:00:00', 'scrapped' => true]);
+    actingAs(user('admin'));
+    [Tides::$asked, $queries] = [[], 0];
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries += str_contains($query->sql, 'moored_at') ? 1 : 0;
+    });
+
+    $rows = pierRows();
+    expect($rows['North'])->toHaveKey('boats_trend_moored_at', [0, 0, 1])->and($rows['South'])->toHaveKey('boats_trend_moored_at', [0, 0, 0])
+        ->and($rows['North'])->not->toHaveKey('tides')
+        ->and($queries)->toBe(1)->and(Tides::$asked)->toBe([]);
+    $loaded = getJson('/harbor/piers', ['X-Inertia' => 'true', 'X-Inertia-Version' => version('harbor'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
+    expect($loaded->json("props.lazyStates.{$north->id}.tides"))->toBe([1.5, 0.5, 2])->and(Tides::$asked)->toHaveCount(1);
+    Session::flush();
+    actingAs(user('visitor', 'visitor@example.com'));
+    expect(pierRows()['North'])->toHaveKey('boats_trend_moored_at', null);
+});
+
+it('peeks at the related records of a list that the user may view', function () {
+    [$north, $navy] = [Pier::create(['name' => 'North']), Pier::create(['name' => 'Navy'])];
+    foreach (['Ada' => $north, 'Bea' => $navy, 'Cleo' => null] as $name => $pier) {
+        Boat::create(['name' => $name, 'pier_id' => $pier?->id]);
+    }
+    actingAs(user('editor'));
+
+    $rows = pierRows('boats');
+    expect(data_get($rows, 'Ada.$cells.pier__name.peek'))->toBe("http://localhost/harbor/piers/{$north->id}/peek?entries%5B%5D=notes")
+        ->and(data_get($rows, 'Bea.$cells.pier__name'))->toBe(['url' => "http://localhost/harbor/piers/{$navy->id}/edit"])
+        ->and($rows['Cleo'])->not->toHaveKey('$cells');
 });

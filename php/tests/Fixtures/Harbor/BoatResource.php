@@ -45,6 +45,9 @@ final class BoatResource extends Resource
 
     public function table(Columns $boat): Table
     {
-        return Table::make([TextColumn::make($boat->name)]);
+        return Table::make([
+            TextColumn::make($boat->name),
+            TextColumn::relationship($boat->pier->name)->urlToRelated()->peekUsing(Pier::class, fn (Columns $pier): array => [$pier->notes]),
+        ]);
     }
 }

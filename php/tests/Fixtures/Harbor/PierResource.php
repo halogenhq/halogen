@@ -18,7 +18,9 @@ use Halogen\Form\TextInput;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Interval;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\SelectFilter;
+use Halogen\Table\SparklineColumn;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
 use Halogen\Table\TernaryFilter;
@@ -65,12 +67,20 @@ final class PierResource extends Resource
 
     public function table(Columns $pier): Table
     {
-        return Table::make([TextColumn::make($pier->name)->sortable()->searchable()])
+        return Table::make([
+            TextColumn::make($pier->name)->sortable()->searchable(),
+            ProgressColumn::make($pier->taken)->max($pier->berths)->sortable()->placeholder('Unknown'),
+            ProgressColumn::count($pier->boats)->maxUsing(fn (Pier $pier): ?int => $pier->name === 'Dry' ? null : 10)
+                ->descriptionUsing(fn (Pier $pier): ?string => $pier->name === 'Dry' ? 'No limit' : null)->tooltipUsing(fn (): string => 'Boats moored here'),
+            ProgressColumn::sum($pier->boats->weight)->maxValue(1000),
+            SparklineColumn::trend($pier->boats->moored_at)->per(Interval::Month)->last(3)->color(Color::Info),
+            SparklineColumn::loaded('tides', Tides::of(...))->placeholder('No gauge'),
+        ])
             ->filters([
                 TernaryFilter::query('full')->queryUsing(fn (Builder $query, bool $isFull): Builder => $query->whereColumn('taken', $isFull ? '=' : '!=', 'berths')),
                 SelectFilter::make($pier->berths)->options([4 => 'Four', 8 => 'Eight']),
             ])
-            ->tabs([Tab::make('Busy')->queryUsing(fn (Builder $query): Builder => $query->where('taken', '>', 0))])
+            ->tabs([Tab::make('All'), Tab::make('Busy')->queryUsing(fn (Builder $query): Builder => $query->where('taken', '>', 0))])
             ->recordActions([EditAction::make(), DeleteAction::make()]);
     }
 }

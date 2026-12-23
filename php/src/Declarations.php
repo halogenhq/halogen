@@ -101,6 +101,7 @@ use Halogen\Table\CustomFilter;
 use Halogen\Table\EditableColumn;
 use Halogen\Table\Filter;
 use Halogen\Table\FormFilter;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
@@ -941,11 +942,11 @@ final class Declarations
         }
     }
 
-    private function trend(string $at, RelatedTrend $trend): void
+    private function trend(string $at, RelatedTrend $trend): bool
     {
         $holder = $this->related($at, $trend->date);
         if ($holder === null) {
-            return;
+            return false;
         }
         if (! $trend->isReadable()) {
             $this->problems[] = "{$at} draws a HasMany, a MorphMany or a relation through a join table, and {$trend->date->relation()}() is a ".class_basename((string) $trend->date->relationType()).'.';
@@ -954,7 +955,7 @@ final class Declarations
         if ($value !== null && ($value->model() !== $trend->model() || $value->relation() !== $trend->date->relation())) {
             $this->problems[] = "{$at} draws {$trend->date->relation()}() over time and adds up {$value->relation()}(). Name a column of the first.";
 
-            return;
+            return true;
         }
         foreach (array_filter([[$trend->date, ValueKind::Date], $value === null ? null : [$value, ValueKind::Number]]) as [$column, $kind]) {
             $this->column($at, $holder, $column->name(), [$kind]);
@@ -965,6 +966,8 @@ final class Declarations
         if (ValueKind::ofCast((string) ModelCast::of($holder, $trend->date->name())) !== ValueKind::Date) {
             $this->problems[] = "{$at} draws [{$trend->date->name()}] over time, which needs a cast to a date or a datetime.";
         }
+
+        return true;
     }
 
     /** @param list<string> $entries */
@@ -1704,7 +1707,11 @@ final class Declarations
 
                 return;
             }
-            $isRead = $column instanceof Aggregate ? $this->aggregate($at, $item, $column) : $this->source($resource, $at, $item, $column, $form ?? $resource->resolveForm()->fields);
+            $isRead = match (true) {
+                $column instanceof Aggregate => $this->aggregate($at, $item, $column),
+                $column instanceof RelatedTrend => $this->trend($at, $column),
+                default => $this->source($resource, $at, $item, $column, $form ?? $resource->resolveForm()->fields),
+            };
             if (! $isRead) {
                 return;
             }
@@ -1823,6 +1830,12 @@ final class Declarations
         }
         if ($column instanceof TextColumn && $column->linksToRelated && $column->column instanceof RelatedColumn && $this->resourceOf($column->column->holder()::class) === null) {
             $this->problems[] = $this->unlisted($at, $column->column->holder()::class);
+        }
+        if ($column instanceof TextColumn) {
+            $this->peek($at, $column->column, $column->peeks, $column->peeked);
+        }
+        if ($column instanceof ProgressColumn && $column->maximum instanceof ModelColumn) {
+            $this->maximum("{$at}: max()", $resource->model(), $column->maximum);
         }
         $source = $column->column;
         foreach ($column->summarizers as $summarizer) {

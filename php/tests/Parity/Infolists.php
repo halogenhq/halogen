@@ -179,12 +179,13 @@ final class Infolists
         ];
     }
 
-    /** @return array<string, array<int, Infolist>> Those of a file whose other cases wait. */
+    /** @return array<string, array<int, Infolist>> Those of a file whose other cases are forms or lists. */
     public static function partial(): array
     {
         $post = new Columns(Post::class);
 
         return [
+            'record-peek' => [1 => Infolist::make([TextEntry::relationship($post->author->name)->label('Author')->peek()])],
             'codes' => [
                 2 => Infolist::make([
                     TextEntry::make($post->keywords)->label('Country')->countryName(),

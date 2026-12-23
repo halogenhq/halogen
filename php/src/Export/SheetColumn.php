@@ -13,6 +13,7 @@ use Halogen\Schema\NumberFormat;
 use Halogen\Schema\TextColumn as TextSchema;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
@@ -37,8 +38,8 @@ final readonly class SheetColumn
         $this->label = $own->label ?? ($shown !== null ? $shown->shownLabel().$currency : Words::column($source instanceof RelatedColumn ? $source->relation() : $this->name));
     }
 
-    /** @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|null Null where the export's own closure gives the value. */
-    public function source(): ModelColumn|RelatedColumn|Aggregate|Computed|null
+    /** @return ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed|RelatedTrend|null Null where the export's own closure gives the value. */
+    public function source(): ModelColumn|RelatedColumn|Aggregate|Computed|RelatedTrend|null
     {
         return $this->own?->state !== null ? null : $this->own->column ?? $this->shown?->column;
     }

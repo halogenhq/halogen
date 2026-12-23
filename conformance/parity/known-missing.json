@@ -1,12 +1,6 @@
 {
     "description": "The corpus files whose cases a language's builders don't build yet, each as { \"language\", \"file\", \"phase\" }: the file's name under conformance/corpus/v<version> without .json, and the phase that will build it. A language's coverage test fails on a corpus file that it neither builds nor lists here, and on an entry for a file that it builds.",
     "missing": [
-        { "language": "php", "file": "ai-access", "phase": "P78" },
-        { "language": "php", "file": "codes", "phase": "P78" },
-        { "language": "php", "file": "phone-input", "phase": "P78" },
-        { "language": "php", "file": "progress-column", "phase": "P78" },
-        { "language": "php", "file": "record-peek", "phase": "P78" },
-        { "language": "php", "file": "sparkline-column", "phase": "P78" },
-        { "language": "php", "file": "tables", "phase": "P78" }
+        { "language": "php", "file": "ai-access", "phase": "P78" }
     ]
 }

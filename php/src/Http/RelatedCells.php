@@ -9,6 +9,7 @@ use Halogen\Form\ChoosesRecords;
 use Halogen\Form\Field;
 use Halogen\PanelResources;
 use Halogen\Resource;
+use Halogen\Schema\Absent;
 use Halogen\Schema\CellState;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
@@ -18,13 +19,13 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * What a cell shows of a related record: its page, which is its View page where the user may open it or else its edit page,
- * and the title of the one that a select chose.
+ * its card, and the title of the one that a select chose.
  *
  * @internal
  */
 final readonly class RelatedCells
 {
-    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related) {}
+    public function __construct(private PanelResources $resources, private ResourceAccess $access, private RelatedRecords $related, private RecordPeeks $peeks) {}
 
     /**
      * @param  \Halogen\Resource<Model>  $of
@@ -42,13 +43,23 @@ final readonly class RelatedCells
                     $cells[$at][$column->name()] = new CellState(label: $title);
                 }
             }
-            if (! $column instanceof TextColumn || ! $column->linksToRelated || ! $source instanceof RelatedColumn) {
+            if (! $column instanceof TextColumn || ! $column->linksToRelated && ! $column->peeks || ! $source instanceof RelatedColumn) {
                 continue;
             }
             $related = array_filter(array_map(fn (Model $record): mixed => $record->getAttribute($source->relation()), $records), fn (mixed $one): bool => $one instanceof Model);
             $resource = $this->resources->ofModel($source->holder()::class);
-            foreach ($resource === null || $resource->isSimple() ? [] : $this->urls($resource, $related) as $at => $url) {
-                $cells[$at][$column->name()] = new CellState(url: $url);
+            if ($resource === null || $related === []) {
+                continue;
+            }
+            $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
+            $shown = array_map(fn (Model $one): CellState => new CellState(
+                peek: ($column->peeks ? $this->peeks->of($resource, $one, $column->peeked) : null) ?? Absent::Property,
+                url: ($column->linksToRelated && ! $resource->isSimple() ? $this->url($resource, $one) : null) ?? Absent::Property,
+            ), $this->reached($resource, $keys));
+            foreach ($keys as $at => $key) {
+                if (isset($shown[$key]) && $shown[$key] != new CellState) {
+                    $cells[$at][$column->name()] = $shown[$key];
+                }
             }
         }
 
@@ -56,24 +67,28 @@ final readonly class RelatedCells
     }
 
     /**
+     * Those of the records that the resource's scope keeps, by their keys.
+     *
      * @param  \Halogen\Resource<Model>  $resource
-     * @param  array<int, Model>  $related
-     * @return array<int, string>
+     * @param  array<int, int|string>  $keys
+     * @return array<Model>
      */
-    private function urls(Resource $resource, array $related): array
+    private function reached(Resource $resource, array $keys): array
     {
-        $keys = array_map(fn (Model $one): int|string => RecordKey::of($one->getKey()), $related);
-        // What its resource's scope leaves out has no page there.
+        return $resource->scopedQuery()->with($resource->parentResource() === null ? [] : [(string) $resource->resolveParentRelationship()?->name()])->findMany(array_unique($keys))->getDictionary();
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function url(Resource $resource, Model $one): ?string
+    {
         $parents = $resource->parentResource();
-        $reached = $resource->scopedQuery()->with($parents === null ? [] : [(string) $resource->resolveParentRelationship()?->name()])->findMany(array_unique($keys))->getDictionary();
-        $urls = array_map(fn (Model $one): ?string => match (true) {
+
+        return match (true) {
             $parents !== null && (($parent = $resource->parentOf($one)) === null || ! $this->access->allows($parents, 'view', $parent)) => null,
             $this->access->allows($resource, 'view', $one) => $this->resources->url($resource, 'show', $one, isAbsolute: true),
             $this->access->allows($resource, 'update', $one) => $this->resources->url($resource, 'edit', $one, isAbsolute: true),
             default => null,
-        }, $reached);
-
-        return array_filter(array_map(fn (int|string $key): ?string => $urls[$key] ?? null, $keys));
+        };
     }
 
     /**

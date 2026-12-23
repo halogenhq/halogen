@@ -27,6 +27,7 @@ use Halogen\Support\RecordKey;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\TextColumn;
 use Halogen\Widgets\RelatedTrend;
 use Illuminate\Database\Eloquent\Collection;
@@ -55,7 +56,7 @@ final readonly class RecordValues
         $sources = $descriptions = [];
         $cells = array_intersect_key($links, array_flip(array_map(fn (Column $column): string => $column->name(), $columns)));
         foreach ($columns as $column) {
-            if (! array_key_exists($column->name(), $loaded) && ! ($column instanceof TextColumn && $column->isLazy)) {
+            if (! array_key_exists($column->name(), $loaded) && ! $column->isLazy) {
                 $sources[$column->name()] = $column->column;
             }
             $descriptions[] = $column->description?->name();
@@ -71,6 +72,14 @@ final readonly class RecordValues
             }
         }
 
+        $maximums = [];
+        foreach ($columns as $column) {
+            if ($column instanceof ProgressColumn) {
+                $source = $column->maximum;
+                $maximums[$column->name()] = $column->maximumOf($record, $source instanceof ModelColumn ? $this->attributes($record, [$source->name()]) : []);
+            }
+        }
+
         // The list's images are files of its records, so each row's policy says who sees them.
         foreach ($columns as $column) {
             if ($column instanceof ImageColumn) {
@@ -78,7 +87,7 @@ final readonly class RecordValues
             }
         }
 
-        return $this->record($resource, $record, $values, $cells, $color);
+        return $this->record($resource, $record, $values, $cells, $color, array_filter($maximums, fn (int|float|string|null $maximum): bool => $maximum !== null));
     }
 
     /**
@@ -175,15 +184,16 @@ final readonly class RecordValues
      * @param  \Halogen\Resource<Model>  $resource
      * @param  array<mixed>  $values
      * @param  array<string, CellState>  $cells
+     * @param  array<string, int|float|string>  $maximums
      */
-    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null): ResourceRecord
+    private function record(Resource $resource, Model $record, array $values, array $cells = [], ?Color $color = null, array $maximums = []): ResourceRecord
     {
         $attributes = [$record->getKeyName() => RecordKey::of($record->getKey()), $record->getRouteKeyName() => RecordKey::of($record->getRouteKey()), ...$values];
         $isShown = array_key_exists((string) $resource->resolveRecordTitle()?->name(), $attributes);
         $title = $resource->recordTitleUsing($record) ?? ($isShown ? null : $this->title($resource, $record));
 
         /** @var array<string, mixed> $attributes */
-        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), color: $color ?? Absent::Property);
+        return new ResourceRecord($attributes, title: $title ?? Absent::Property, cells: $cells === [] ? Absent::Property : new Map($cells), maxValues: $maximums === [] ? Absent::Property : new Map($maximums), color: $color ?? Absent::Property);
     }
 
     /**

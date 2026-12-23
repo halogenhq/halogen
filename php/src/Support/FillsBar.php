@@ -87,6 +87,15 @@ trait FillsBar
         return $this->thresholds([75 => Color::Warning, 100 => Color::Danger]);
     }
 
+    /** @internal For a user who may not see the column that holds it. */
+    public function withoutMaximum(): static
+    {
+        $bar = clone $this;
+        $bar->maximum = null;
+
+        return $bar;
+    }
+
     /**
      * @internal
      *

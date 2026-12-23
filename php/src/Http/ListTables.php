@@ -22,10 +22,12 @@ use Halogen\Table\EditableColumn;
 use Halogen\Table\Filter;
 use Halogen\Table\FormFilter;
 use Halogen\Table\Group;
+use Halogen\Table\ProgressColumn;
 use Halogen\Table\QueryBuilder;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Halogen\Widgets\RelatedTrend;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -64,6 +66,9 @@ final readonly class ListTables
             $column = $isQueried ? $column : $column->withoutQuery();
             if ($column instanceof EditableColumn && ! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $column->name() && $this->access->mayLetEdit($resource, $field))) {
                 $column = $column->locked();
+            }
+            if ($column instanceof ProgressColumn && $column->maximum instanceof ModelColumn && ! $isOpen($column->maximum)) {
+                $column = $column->withoutMaximum();
             }
             $columns[] = $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
@@ -171,7 +176,7 @@ final readonly class ListTables
             // Where the policy decides on each row, the order of the list or its length would tell a value that a row leaves
             // out, and `shows()` without a record says no.
             $source = $column->column;
-            $isOpen = ! $column->isHidden && $this->access->shows($resource, $column, null) && ($source instanceof Computed || ! $this->isHidden($source));
+            $isOpen = ! $column->isHidden && $this->access->shows($resource, $column, null) && ($source instanceof Computed || $source instanceof RelatedTrend || ! $this->isHidden($source));
             $isOpen ? $open[$at] = $column : $closed[$at] = $column;
         }
 
