@@ -229,7 +229,7 @@ it('goes to the pages of the built-in actions, and deletes through its own', fun
     run($used, 'delete')->assertStatus(302);
     expect(toasted()['title'])->toBe("Still in use by other records, so it can't be deleted.");
     run($post, 'delete')->assertRedirect('/desk/stories?search=rust');
-    expect(toasted()['title'])->toBe('Deleted.')->and(Post::query()->pluck('id')->all())->toBe([$used->id]);
+    expect(toasted())->toBe(['status' => 'success', 'title' => 'Post deleted', 'body' => 'Rust in production'])->and(Post::query()->pluck('id')->all())->toBe([$used->id]);
     Event::assertDispatchedTimes(RecordDeleted::class, 1);
 });
 
