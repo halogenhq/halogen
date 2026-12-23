@@ -9,6 +9,7 @@ use App\Admin\Actions\AddSpeakersToSelected;
 use App\Admin\Actions\Lineup;
 use App\Admin\Actions\TestStream;
 use App\Admin\Items\Speaker;
+use App\Admin\RelationManagers\MeetupAgenda;
 use App\Admin\RelationManagers\MeetupIssues;
 use App\Enums\Audience;
 use App\Enums\Level;
@@ -314,7 +315,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
 
     public function relationManagers(): array
     {
-        return [MeetupIssues::class];
+        return [MeetupAgenda::class, MeetupIssues::class];
     }
 
     /**

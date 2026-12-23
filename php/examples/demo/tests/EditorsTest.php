@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\Publication;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\get;
@@ -17,6 +18,7 @@ use function Pest\Laravel\getJson;
 use function Pest\Laravel\patch;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
+use function Pest\Laravel\travel;
 
 /** @return array<string, mixed> */
 function meetupForm(Meetup $meetup): array
@@ -169,6 +171,22 @@ it('shows the article with the card of its meetup on the View page', function ()
     $post->forceFill(['content' => '<p>Join us.</p><div data-type="customBlock" data-id="meetup-card" data-config="{&quot;meetup_id&quot;:'.$meetup->id.'}"></div>'])->saveQuietly();
 
     expect(get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('record.content'))->toStartWith('<p>Join us.</p>')->toContain(e($meetup->title));
+});
+
+it('previews a post to whoever holds its link, for a day', function () {
+    actAs(Role::Viewer);
+    $post = Post::query()->whereBelongsTo(Publication::query()->where('slug', 'forge')->firstOrFail())->oldest('id')->firstOrFail();
+    $post->forceFill(['title' => 'Draft & notes', 'content' => '<p>As you said.</p><script>steal()</script>'])->saveQuietly();
+    $url = get("/admin/forge/posts/{$post->id}")->assertOk()->inertiaProps('actionStates.preview.url');
+    assert(is_string($url));
+    Auth::logout();
+
+    get($url)->assertOk()->assertSee('<h1>Draft &amp; notes</h1>', escape: false)->assertSee('<p>As you said.</p>', escape: false)->assertDontSee('steal()');
+    get(str_replace("/posts/{$post->id}/", '/posts/'.($post->id + 1).'/', $url))->assertForbidden();
+    get("/posts/{$post->id}/preview")->assertForbidden();
+    travel(1)->days();
+    travel(1)->seconds();
+    get($url)->assertForbidden();
 });
 
 it('finds a colleague to mention by name and by email', function () {

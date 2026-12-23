@@ -86,6 +86,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 
 use function Halogen\Form\field;
 
@@ -446,6 +447,7 @@ final class PostResource extends Resource
             Publish::class,
             ChangeAuthor::class,
             $this->openOriginal(),
+            $this->preview(),
             // As when a reader sends their comment by email and a moderator files it.
             UrlAction::make('Add comment')
                 ->label(__('Add comment'))
@@ -460,6 +462,15 @@ final class PostResource extends Resource
         return UrlAction::make('Open original')->label(__('Open original'))
             ->icon(Icon::ExternalLink)
             ->urlUsing(fn (Post $post): ?string => $post->canonical_url)
+            ->openUrlInNewTab();
+    }
+
+    /** Whoever was interviewed checks their quotes with it, for a day. */
+    private function preview(): UrlAction
+    {
+        return UrlAction::make('Preview')->label(__('Preview'))
+            ->icon(Icon::Eye)
+            ->urlUsing(fn (Post $post): string => URL::temporarySignedRoute('posts.preview', now()->addDay(), ['post' => $post]))
             ->openUrlInNewTab();
     }
 
