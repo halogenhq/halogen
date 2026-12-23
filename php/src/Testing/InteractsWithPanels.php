@@ -118,7 +118,7 @@ trait InteractsWithPanels
      * is what the component's `<name>.schema.json` describes.
      *
      * @param  string  $plugin  Its ID.
-     * @param  string|null  $schemas  The directory of those files, such as the package's `resources/js/halogen`.
+     * @param  string|null  $schemas  The directory of those files, such as the package's `resources/js/halogen`. A plugin that shows no component of its own needs none.
      */
     public static function assertPluginConforms(string $plugin, ?string $schemas = null, string $panel = 'admin'): void
     {
@@ -132,9 +132,9 @@ trait InteractsWithPanels
                 continue;
             }
             $file = $schemas.'/'.Str::kebab($component).'.schema.json';
-            $problems[] = is_file($file)
+            $problems[] = $schemas !== null && is_file($file)
                 ? ContractValidator::describes($file, json_decode(json_encode((object) $props, JSON_THROW_ON_ERROR)), "the props of [{$component}] in {$at}")
-                : ["{$at} shows the component [{$component}], and [{$schemas}] has no ".basename($file).' that describes its props.'];
+                : ["{$at} shows the component [{$component}], and ".($schemas === null ? 'the assertion was given no directory of schemas, with the ' : "[{$schemas}] has no ").basename($file).' that describes its props.'];
         }
         self::assertNothing("The plugin [{$plugin}] doesn't conform:", array_merge([], ...$problems));
     }

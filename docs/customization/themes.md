@@ -38,7 +38,7 @@ You may add several themes. Halogen loads them in the order that you list them, 
 
 ## Compiling your own stylesheet
 
-Halogen's stylesheet only has the Tailwind classes that its own components use. If your [custom components](custom-components.md) use other classes, compile a stylesheet that includes them. :rust[This command creates one and loads it in your panel:]:go[This command creates one:]:php[Install the packages that compile it, and write the file below:]
+Halogen's stylesheet only has the Tailwind classes that its own components use. If your [custom components](custom-components.md) use other classes, compile a stylesheet that includes them. :rust[This command creates one and loads it in your panel:]:go[This command creates one:]:php[This command creates one:]
 
 :::rust
 ```shell
@@ -56,6 +56,7 @@ npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
 
 :::php
 ```shell
+php artisan make:halogen-theme
 npm install --save-dev tailwindcss @tailwindcss/cli @halogenhq/react
 ```
 :::
@@ -115,7 +116,7 @@ Write colors as tokens, such as `var(--primary)`, and not as fixed values. Your 
 
 ## Writing a theme to share [#write-a-theme-crate]
 
-You may also put your CSS in a package, so that other applications can install it. :rust[This command creates a repository under `packages/`:]:go[This command creates a repository under `packages/`:]:php[Keep `theme.css` and its fonts in a directory of the package, such as `dist`.]
+You may also put your CSS in a package, so that other applications can install it. :rust[This command creates a repository under `packages/`:]:go[This command creates a repository under `packages/`:]:php[This command creates a repository under `packages/`:]
 
 :::rust
 ```shell
@@ -126,6 +127,12 @@ laravel make:halogen-theme Soft --crate --vendor acme --repository https://githu
 :::go
 ```shell
 laravel make:halogen-theme Soft --module --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
+```
+:::
+
+:::php
+```shell
+php artisan make:halogen-theme Soft --package --vendor acme --repository https://github.com/acme/acme-halogen-soft-theme
 ```
 :::
 
@@ -142,14 +149,16 @@ The module has a function that returns a `*halogen.Theme`:
 :::
 
 :::php
-Then write a method that returns the `Theme`:
+Use your own name and address in place of `acme`. Write the CSS in `ui/src/theme.css`, then run `npm run build` in `ui/`. The build copies the stylesheet and its fonts into `php/dist/`, which the package ships.
+
+The package has a class whose `make` method returns a `Theme`:
 :::
 
 ::include[../../rust/examples/shop/docs/extending/src/themes.rs#extending/themes/7]{meta='title="rust/src/lib.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/themes/softtheme/theme.go#extending/themes/7]{meta='title="go/theme.go"'}
 
-::include[../../php/examples/shop/docs/themes/soft/src/SoftTheme.php#extending/themes/7]{meta='title="src/SoftTheme.php"'}
+::include[../../php/examples/shop/docs/themes/soft/src/SoftTheme.php#extending/themes/7]{meta='title="php/src/SoftTheme.php"'}
 
 :::rust
 - `ID` names the theme. The panel serves its files at `/vendor/<id>/`.
@@ -201,16 +210,18 @@ A file from another site must be allowed by the panel's [content security policy
 :::php
 A file from another site is an error too, and so is a font that you write into the CSS as a `data:` address. The panel's security policy blocks both.
 
-The version and the ID are always checked. The files are checked while `APP_DEBUG` is on, and by `assertPanelBoots` in a test.
+The version and the ID are always checked. The files are checked while `APP_DEBUG` is on, and in the test below.
 :::
 
 ### Testing the theme
 
-The :rust[`assert_theme_conforms`]:go[`halogentest.AssertThemeConforms`] test checks your CSS against the contract:
+The :rust[`assert_theme_conforms`]:go[`halogentest.AssertThemeConforms`]:php[`assertThemeConforms`] test checks your CSS against the contract:
 
 ::include[../../rust/examples/shop/docs/extending/tests/samples/themes.rs#extending/themes/9]{meta='title="rust/tests/theme.rs"'}
 
 ::include[../../go/examples/shop/docs/extending/themes/softtheme/theme_test.go#extending/themes/9]{meta='title="go/theme_test.go"'}
+
+::include[../../php/examples/shop/tests/Samples/SoftThemeTest.php#extending/themes/9]{meta='title="php/tests/SoftThemeTest.php"'}
 
 Your CSS may only set the tokens of the contract. It may only select `:root`, `.dark` and the CSS hooks, so the test fails on a class name or an element.
 
@@ -240,4 +251,4 @@ These belong to a theme that you share:
 | Theme | `Theme`, with `ID`, `CONTRACT` and `ASSETS` | `NewTheme` | `Theme::make` | Name the theme, its contract version and its files. |
 | Spacing | `DENSITY` | `Density` | `density` | Set the density of panels that don't choose one. |
 | Colors | `colors` | `Colors` | `colors` | Set the colors that the panel doesn't change. |
-| Test | `assert_theme_conforms` | `halogentest.AssertThemeConforms` |  | Check the CSS and its contrast. |
+| Test | `assert_theme_conforms` | `halogentest.AssertThemeConforms` | `assertThemeConforms` | Check the CSS and its contrast. |
