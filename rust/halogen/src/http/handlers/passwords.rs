@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::validation::{Rule, Rules};
 
 use crate::accounts::current_password::throttle_current_password;
+use crate::events::{PasswordChanged, dispatch_security};
 use crate::form::Wording;
 use crate::{Notification, Panel, Status};
 use crate::{PanelId, PanelUser};
@@ -47,6 +48,12 @@ pub(crate) async fn update<U: PanelUser, I: PanelId>(
     request.load_input().await?;
     let form: UpdatePassword = request.validate().await?;
     auth.update_password(&form.password).await?;
+    dispatch_security(PasswordChanged {
+        panel: panel.path.to_string(),
+        actor: serde_json::to_value(user.auth_id())?,
+        ip: request.ip().to_string(),
+    })
+    .await;
     Notification::new(panel.trans("auth.profile.password.updated", &[]))
         .status(Status::Success)
         .send()?;

@@ -230,17 +230,19 @@ impl<U: Authenticatable> Oauth<U> {
     /// A `404` when the user never let the client in, or fails when it can't be written.
     pub async fn revoke_client(&self, actor: &U, user: &U, client: &str) -> laravel::Result<()> {
         let connected = self.store.consents(user).await?;
-        let client_id = connected
-            .iter()
-            .find(|connected| connected.client.id == client)
-            .map(|connected| connected.client.client_id.clone())
+        let revoked = connected
+            .into_iter()
+            .map(|connected| connected.client)
+            .find(|connected| connected.id == client)
             .ok_or_else(|| laravel::abort(404))?;
         self.store.revoke_consent(user, client).await?;
         events::dispatch_security(AiClientRevoked {
             panel: panel(),
             actor: serde_json::to_value(actor.auth_id())?,
             user: serde_json::to_value(user.auth_id())?,
-            client: client_id,
+            client: revoked.client_id,
+            name: revoked.name,
+            ip: events::current_ip(),
         })
         .await;
         Ok(())
@@ -439,6 +441,8 @@ impl<U: Authenticatable> Oauth<U> {
                     client: client.client_id.clone(),
                     grant: grant.clone(),
                     issuer: None,
+                    name: client.name.clone(),
+                    ip: events::current_ip(),
                 })
                 .await;
             }
@@ -460,6 +464,8 @@ impl<U: Authenticatable> Oauth<U> {
                         actor,
                         client: client.client_id.clone(),
                         added,
+                        name: client.name.clone(),
+                        ip: events::current_ip(),
                     })
                     .await;
                 }

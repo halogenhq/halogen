@@ -45,11 +45,13 @@
 //! | [`LoginFailed`] | A login that the panel refused, for its [`LoginFailure`] | `warn` |
 //! | [`SecondFactorFailed`] | A wrong code, recovery code or passkey at the login's second step | `warn` |
 //! | [`SecondFactorChanged`] | A user turned a second factor on or off, or added or removed a passkey | `info` |
+//! | [`RecoveryCodesRegenerated`] | A user replaced their recovery codes | `info` |
 //! | [`Lockout`] | A login over the throttle of its login or of its network | `warn` |
 //! | [`LoggedIn`] | A login, or a remember cookie that logged its user in again | `info` |
 //! | [`LoggedOut`] | A logout | `info` |
 //! | [`PasswordResetRequested`] | A request for a reset link, whether or not the address has an account | `info` |
 //! | [`PasswordReset`] | A new password set through a reset link | `info` |
+//! | [`PasswordChanged`] | A user changed their password on the profile | `info` |
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
 //! | [`ImportStarted`] | An import that the panel queued | `info` |
@@ -108,6 +110,17 @@ pub const PANEL: &str = "halogen.panel";
 /// panel's MCP server, its HTTP API and its assistant keep for their calls, so the jobs and
 /// workflows that a write starts read it too. Without one, the writes are the panel's own.
 pub const ORIGIN: &str = "halogen.origin";
+
+const IP: &str = "halogen.ip";
+
+pub(crate) fn enter_ip(request: &laravel::http::Request) {
+    laravel::context::add_hidden(IP, request.ip().to_string());
+}
+
+// For what a host's own code may call outside a request too.
+pub(crate) fn current_ip() -> Option<String> {
+    Context::current().and_then(|_| laravel::context::get_hidden(IP))
+}
 
 /// Where a write comes from (D25, D49): the panel's own pages, an AI client through the panel's MCP
 /// server, a client of its HTTP API, or the panel's assistant. The write events and
@@ -498,6 +511,24 @@ impl SecurityEvent for SecondFactorChanged {
     }
 }
 
+/// A user replaced the recovery codes of their authenticator app, which the event never holds. The old
+/// codes stopped working. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct RecoveryCodesRegenerated {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for RecoveryCodesRegenerated {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel recovery codes regenerated");
+    }
+}
+
 /// The panel refused an answer to the login's second step. Logged at `warn`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
 pub struct SecondFactorFailed {
@@ -617,6 +648,23 @@ pub struct PasswordReset {
 impl SecurityEvent for PasswordReset {
     fn log(&self) {
         tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password reset");
+    }
+}
+
+/// A user changed their password on the profile, which asks for the old one. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordChanged {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordChanged {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password changed");
     }
 }
 
@@ -792,11 +840,13 @@ pub struct EmailChangeRequested {
     pub panel: String,
     /// The user's key.
     pub actor: Value,
+    /// The client's IP address, or `None` outside a request.
+    pub ip: Option<String>,
 }
 
 impl SecurityEvent for EmailChangeRequested {
     fn log(&self) {
-        tracing::info!(panel = %self.panel, actor = %self.actor, "Panel email change requested");
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = self.ip.as_deref(), "Panel email change requested");
     }
 }
 
@@ -887,6 +937,8 @@ pub struct ImpersonationStopped {
     pub actor: Value,
     /// The key of the user impersonated.
     pub impersonated: Value,
+    /// The client's IP address.
+    pub ip: String,
 }
 
 impl SecurityEvent for ImpersonationStopped {
@@ -895,6 +947,7 @@ impl SecurityEvent for ImpersonationStopped {
             panel = %self.panel,
             actor = %self.actor,
             impersonated = %self.impersonated,
+            ip = %self.ip,
             "Panel impersonation stopped"
         );
     }
@@ -951,6 +1004,8 @@ pub struct AccessTokenCreated {
     pub grant: Grant,
     /// When the token stops working.
     pub expires_at: Timestamp,
+    /// The client's IP address, or `None` outside a request.
+    pub ip: Option<String>,
 }
 
 impl SecurityEvent for AccessTokenCreated {
@@ -961,6 +1016,7 @@ impl SecurityEvent for AccessTokenCreated {
             token = %self.token,
             grant = %self.grant,
             expires_at = %self.expires_at,
+            ip = self.ip.as_deref(),
             "Panel access token created"
         );
     }
@@ -978,6 +1034,10 @@ pub struct AccessTokenRevoked {
     pub user: Value,
     /// The token's ID.
     pub token: String,
+    /// The token's name, such as `Claude Code`.
+    pub name: String,
+    /// The client's IP address, or `None` outside a request.
+    pub ip: Option<String>,
 }
 
 impl SecurityEvent for AccessTokenRevoked {
@@ -987,6 +1047,7 @@ impl SecurityEvent for AccessTokenRevoked {
             actor = %self.actor,
             user = %self.user,
             token = %self.token,
+            ip = self.ip.as_deref(),
             "Panel access token revoked"
         );
     }
@@ -1006,6 +1067,10 @@ pub struct AiClientAuthorized {
     pub grant: Grant,
     /// The identity provider that granted the access, or `None` for the user's consent.
     pub issuer: Option<String>,
+    /// The name that the client gives itself, such as `Claude`.
+    pub name: String,
+    /// The client's IP address, or `None` outside a request.
+    pub ip: Option<String>,
 }
 
 impl SecurityEvent for AiClientAuthorized {
@@ -1016,6 +1081,7 @@ impl SecurityEvent for AiClientAuthorized {
             client = %self.client,
             grant = %self.grant,
             issuer = self.issuer.as_deref(),
+            ip = self.ip.as_deref(),
             "Panel AI client authorized"
         );
     }
@@ -1033,6 +1099,10 @@ pub struct AiClientRevoked {
     pub user: Value,
     /// The client's ID.
     pub client: String,
+    /// The name that the client gives itself, such as `Claude`.
+    pub name: String,
+    /// The client's IP address, or `None` outside a request.
+    pub ip: Option<String>,
 }
 
 impl SecurityEvent for AiClientRevoked {
@@ -1042,6 +1112,7 @@ impl SecurityEvent for AiClientRevoked {
             actor = %self.actor,
             user = %self.user,
             client = %self.client,
+            ip = self.ip.as_deref(),
             "Panel AI client revoked"
         );
     }
@@ -1059,6 +1130,10 @@ pub struct AiScopeElevated {
     pub client: String,
     /// The scopes that the step-up added.
     pub added: Grant,
+    /// The name that the client gives itself, such as `Claude`.
+    pub name: String,
+    /// The client's IP address, or `None` outside a request.
+    pub ip: Option<String>,
 }
 
 impl SecurityEvent for AiScopeElevated {
@@ -1068,6 +1143,7 @@ impl SecurityEvent for AiScopeElevated {
             actor = %self.actor,
             client = %self.client,
             added = %self.added,
+            ip = self.ip.as_deref(),
             "Panel AI scope elevated"
         );
     }
