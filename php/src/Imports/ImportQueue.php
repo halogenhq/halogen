@@ -12,37 +12,111 @@ use Halogen\Notification;
 use Halogen\NotificationAction;
 use Halogen\Panels;
 use Halogen\Resource;
+use Halogen\Runs\ActionRun;
+use Halogen\Runs\UserRuns;
 use Halogen\Schema\Status;
 use Halogen\Support\Csv;
+use Halogen\Support\StoredName;
+use Halogen\Transfers\Origin;
 use Halogen\Transfers\PanelSession;
 use Halogen\Transfers\TransferFiles;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Bus\Batch;
+use Illuminate\Cache\Lock;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /** @internal */
 final readonly class ImportQueue
 {
     public function __construct(private Application $app, private PanelSession $session, private Panels $panels, private ImportReceipts $receipts) {}
 
-    /** @param list<list<string>> $rows */
-    public function start(ImportRun $run, array $rows): void
+    /**
+     * @param  list<list<string>>  $rows
+     * @param  string  $label  The list's.
+     *
+     * @throws ValidationException Where the user's last import into the list goes on.
+     */
+    public function start(ImportRun $run, array $rows, string $label): void
     {
-        $files = $this->files($run);
-        foreach (array_chunk($rows, $run->chunkSize) as $at => $chunk) {
-            $files->put($run->chunk($at), json_encode($chunk, JSON_THROW_ON_ERROR));
+        $this->claim($run);
+        try {
+            $files = $this->files($run);
+            // The user's own rows are beside it. Encrypted, it is also what the server wrote.
+            $files->put(ImportRun::manifest($run->origin, $run->id), Crypt::encrypt($run));
+            foreach (array_chunk($rows, $run->chunkSize) as $at => $chunk) {
+                $files->put($run->chunk($at), json_encode($chunk, JSON_THROW_ON_ERROR));
+            }
+            Cache::put(self::known($run->origin, $run->id), true, now()->addDays($this->panels->get($run->origin->panel)->exportsRetention * 2));
+            event(new ImportStarted($run->origin->panel, $run->resource, $run->origin->user, $run->rows));
+            $this->dispatch($run, $label);
+        } catch (Throwable $failure) {
+            $this->fail($run);
+
+            throw $failure;
         }
-        event(new ImportStarted($run->origin->panel, $run->resource, $run->origin->user, $run->rows));
-        Bus::batch(array_map(fn (int $at): WriteImportChunk => new WriteImportChunk($run, $at), range(0, $run->chunks() - 1)))
-            ->name("halogen: import {$run->slug}")
-            ->then(static function () use ($run): void {
-                FinishImport::dispatch($run);
+    }
+
+    /**
+     * Goes on with an import that stopped, after the rows that have their receipts.
+     *
+     * @return bool Whether it goes on. One that ended, or whose files are gone, can't.
+     *
+     * @throws ValidationException Where another import of the user's into the list goes on.
+     */
+    public function retry(Origin $at, string $id, ?string $disk, string $label): bool
+    {
+        $files = (new TransferFiles($this->panels->get($at->panel), $disk))->disk();
+        $manifest = ImportRun::manifest($at, $id);
+        if ($files->missing($manifest)) {
+            abort_unless(Cache::has(self::known($at, $id)), 404);
+
+            return false;
+        }
+        $lock = Cache::restoreLock(ImportRun::lock($at), $id);
+        if ($lock instanceof Lock && $lock->isOwnedByCurrentProcess()) {
+            return true;
+        }
+        try {
+            $run = Crypt::decrypt((string) $files->get($manifest));
+        } catch (DecryptException) {
+            return false;
+        }
+        assert($run instanceof ImportRun);
+        $this->claim($run);
+        try {
+            $this->dispatch($run, $label);
+        } catch (Throwable $failure) {
+            $this->release($run);
+
+            throw $failure;
+        }
+
+        return true;
+    }
+
+    private function dispatch(ImportRun $run, string $label): void
+    {
+        $batch = Bus::batch(array_map(fn (int $at): WriteImportChunk => new WriteImportChunk($run, $at), range(0, $run->chunks() - 1)))
+            ->name(StoredName::of("halogen.import.{$run->slug}"))
+            // Once no job of it writes any more, so that another try never meets one.
+            ->finally(static function (Batch $batch) use ($run): void {
+                match (true) {
+                    $batch->hasFailures() => app(self::class)->fail($run),
+                    $batch->cancelled() => app(self::class)->cancel($run),
+                    default => FinishImport::dispatch($run),
+                };
             })
-            ->catch(static fn (Batch $batch) => app(self::class)->fail($run))
             ->dispatch();
+        [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id]);
+        $this->app->make(UserRuns::class)->follow($run->id, $batch->id, Catalog::current()->message('imports.progress', ['label' => $label]), $run->rows, route($name, $parameters, absolute: false));
     }
 
     public function write(ImportRun $run, int $at): void
@@ -86,24 +160,63 @@ final readonly class ImportQueue
             }
             $this->tell($user, $message->body($body));
             $this->clear($run);
+            $this->release($run);
             event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, count($errors), isStopped: false));
         });
     }
 
-    /** What it wrote stays, and its user hears that the rest doesn't come. */
+    /** What it wrote stays, and its user hears that the rest doesn't come, and may try again while its files are kept. */
     public function fail(ImportRun $run): void
     {
-        $failed = count($this->receipts->errors($run));
-        $written = $this->receipts->count($run) - $failed;
-        $this->clear($run);
-        event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $written, $failed, isStopped: true));
+        $this->release($run);
+        $this->end($run);
         try {
-            $this->session->asUser($run->origin, fn (Authenticatable $user) => $this->tell($user, Notification::make(fn (): string => Catalog::current()->message('imports.failed.title'))
-                ->status(Status::Danger)
-                ->body(fn (): string => Catalog::current()->message('imports.failed.body'))));
+            $this->session->asUser($run->origin, function (Authenticatable $user) use ($run): void {
+                $message = Notification::make(fn (): string => Catalog::current()->message('imports.failed.title'))
+                    ->status(Status::Danger)
+                    ->body(fn (): string => Catalog::current()->message('imports.failed.body'));
+                if ($this->files($run)->disk()->exists(ImportRun::manifest($run->origin, $run->id))) {
+                    [$name, $parameters] = $run->origin->route($run->slug, 'imports.retry', ['import' => $run->id]);
+                    $message->actions([NotificationAction::make(fn (): string => Catalog::current()->message('imports.failed.retry'))->runUrl(route($name, $parameters, absolute: false))->markAsRead()->close()]);
+                }
+                $this->tell($user, $message);
+            });
         } catch (AuthorizationException) {
             // The user is gone.
         }
+    }
+
+    /** Its user stopped it, so there is nobody to tell. */
+    public function cancel(ImportRun $run): void
+    {
+        $this->end($run);
+        $this->clear($run);
+        $this->release($run);
+    }
+
+    private function end(ImportRun $run): void
+    {
+        $failed = count($this->receipts->errors($run));
+        event(new ImportEnded($run->origin->panel, $run->resource, $run->origin->user, $this->receipts->count($run->id) - $failed, $failed, isStopped: true));
+    }
+
+    /** @throws ValidationException */
+    private function claim(ImportRun $run): void
+    {
+        if (! Cache::lock(ImportRun::lock($run->origin), ActionRun::LIFETIME, $run->id)->get()) {
+            throw ValidationException::withMessages(['file' => Catalog::current()->message('imports.file.running')]);
+        }
+    }
+
+    private function release(ImportRun $run): void
+    {
+        Cache::restoreLock(ImportRun::lock($run->origin), $run->id)->release();
+    }
+
+    /** What tells an import whose files are gone from one that never was. */
+    private static function known(Origin $origin, string $id): string
+    {
+        return StoredName::key('halogen.import', $origin->directory(), $id);
     }
 
     private function clear(ImportRun $run): void

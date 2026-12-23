@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Halogen\Transfers;
 
+use Halogen\Http\PageResource;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
+use Halogen\PanelPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Support\RecordKey;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Auth;
 use LogicException;
 
 /**
- * Who exports or imports the records of which list, as a job asks again for the user.
+ * Who started a job on what, as the job asks again for the user.
  *
  * @internal
  */
@@ -24,7 +26,7 @@ final readonly class Origin
     private const string DIRECTORY = 'halogen-files';
 
     /**
-     * @param  class-string<\Halogen\Resource<Model>>  $resource  The owner's, for a relation manager.
+     * @param  class-string<\Halogen\Resource<Model>|PanelPage>  $resource  The owner's, for a relation manager.
      * @param  string|null  $tenant  Its route key.
      * @param  string|null  $relation  The relation manager's name.
      * @param  string|null  $owner  The route key of the manager's owner.
@@ -47,8 +49,8 @@ final readonly class Origin
 
         return new self(
             $panel->id,
-            Auth::id() ?? throw new LogicException('Only a user who logged in exports and imports.'),
-            $resource instanceof ManagedResource ? $resource->holder::class : $resource::class,
+            Auth::id() ?? throw new LogicException('Only a user who logged in starts a job.'),
+            $resource instanceof ManagedResource ? $resource->holder::class : PageResource::declared($resource)::class,
             is_scalar($key) ? (string) $key : null,
             $resource instanceof ManagedResource ? $resource->registered->name : null,
             $resource instanceof ManagedResource ? (string) RecordKey::of($resource->owner->getRouteKey()) : null,

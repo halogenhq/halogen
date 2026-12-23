@@ -29,6 +29,7 @@ use Halogen\Http\Controllers\OptionsController;
 use Halogen\Http\Controllers\PageController;
 use Halogen\Http\Controllers\PasswordResetController;
 use Halogen\Http\Controllers\ProfileController;
+use Halogen\Http\Controllers\QueuedRunController;
 use Halogen\Http\Controllers\RegistrationController;
 use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
@@ -183,6 +184,8 @@ final readonly class PanelRoutes
             $router->delete('database-notifications', [DatabaseNotificationController::class, 'clear'])->name('database-notifications.clear');
             $router->patch('database-notifications/{notification}', [DatabaseNotificationController::class, 'update'])->name('database-notifications.update');
             $router->delete('database-notifications/{notification}', [DatabaseNotificationController::class, 'destroy'])->name('database-notifications.destroy');
+            // A queued run tells how it ended under the bell, so a panel without one has none.
+            $router->delete('queued-runs/{run}', [QueuedRunController::class, 'destroy'])->name('queued-runs.destroy');
         }
         // A page that the panel lacks is a 404 in its own shell.
         $router->fallback(fn () => abort(404))->name('missing');
@@ -297,6 +300,7 @@ final readonly class PanelRoutes
             'exports.show' => $router->get("{$list}exports/{file}", [ExportController::class, 'show'])->where('file', $ulid.'\.[a-z0-9]+'),
             'imports.store' => $router->post("{$list}imports", [ImportController::class, 'store']),
             'imports.example' => $router->get("{$list}imports/example", [ImportController::class, 'example']),
+            'imports.retry' => $router->post("{$list}imports/retry/{import}", [ImportController::class, 'retry']),
             'imports.failures' => $router->get("{$list}imports/{import}/failures", [ImportController::class, 'failures'])->where('import', $ulid),
         ];
         foreach (['export', 'import'] as $transfer) {

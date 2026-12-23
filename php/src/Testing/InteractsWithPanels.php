@@ -6,18 +6,24 @@ namespace Halogen\Testing;
 
 use Halogen\Accounts\AccountProblems;
 use Halogen\Accounts\AccountResource;
+use Halogen\Action\HasDefinition;
 use Halogen\Declarations;
 use Halogen\Http\AssetModules;
+use Halogen\Http\PageResource;
 use Halogen\Http\UserNotifications;
 use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
+use Halogen\PanelPage;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Runs\ActionRun;
 use Halogen\Transfers\TransferProblems;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Testing\Fakes\PendingBatchFake;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 
@@ -44,6 +50,21 @@ trait InteractsWithPanels
         Notification::assertNotSentTo($user, StoredNotification::class);
     }
 
+    /**
+     * Asserts that `Bus::fake()` kept a run of a queued action.
+     *
+     * @param  class-string<\Halogen\Resource<*>|PanelPage>  $on  The resource or the page that the action is on.
+     * @param  class-string<HasDefinition<*, *>>|string  $action
+     * @param  int|null  $jobs  How many: one for each 100 records of a selection, or a single one.
+     */
+    public static function assertActionQueued(string $on, string $action, ?int $jobs = null): void
+    {
+        /** @var \Halogen\Resource<*>|PanelPage $place */
+        $place = app($on);
+        $name = ActionRun::nameOf(($place instanceof PanelPage ? new PageResource($place) : $place)->path(), WireNames::action($action));
+        Bus::assertBatched(fn (PendingBatchFake $batch): bool => $batch->name === $name && ($jobs === null || $batch->jobs->count() === $jobs));
+    }
+
     /** Checks what the panel declares against its models, its policies and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
@@ -60,7 +81,7 @@ trait InteractsWithPanels
                 ...app(UserNotifications::class)->problems($definition),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),
-            ], $modules, $definition->filesDisk);
+            ], $modules, $definition->filesDisk, $definition->notifications->isStored);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

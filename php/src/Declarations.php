@@ -70,6 +70,7 @@ use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
+use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Support\DrawnByHost;
@@ -84,6 +85,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tenancy\Tenant;
 use Halogen\Tenancy\TenantOwnership;
+use Halogen\Transfers\TransferProblems;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\WidgetProps;
 use Illuminate\Contracts\Auth\Access\Gate;
@@ -122,7 +124,10 @@ final class Declarations
 
     private bool $hasUploads = false;
 
-    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions, private readonly RelationManagers $managers) {}
+    /** @var array<string, int> Where each queued action is, with the seconds that a job of it takes at most. */
+    private array $queued = [];
+
+    public function __construct(private readonly Gate $gate, private readonly ResourceActions $actions, private readonly RelationManagers $managers, private readonly TransferProblems $transfers) {}
 
     /**
      * What the models declare in PHP, with no query.
@@ -131,13 +136,14 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
+     * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
      *
      * @throws InvalidDeclarations
      */
-    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null): void
+    public function check(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true): void
     {
         $this->tables = null;
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell);
     }
 
     /**
@@ -147,13 +153,14 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems  Those of the panel's own settings.
      * @param  string|null  $filesDisk  Where the panel's uploads wait.
+     * @param  bool  $hasBell  Whether the panel tells its users how a queued action ended.
      *
      * @throws InvalidDeclarations
      */
-    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null): void
+    public function checkWithSchema(iterable $resources, ?string $tenants = null, array $problems = [], ?AssetModules $modules = null, ?string $filesDisk = null, bool $hasBell = true): void
     {
         $this->tables = [];
-        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk);
+        $this->run([...$resources], $tenants, $problems, $modules, $filesDisk, $hasBell);
     }
 
     /**
@@ -161,13 +168,13 @@ final class Declarations
      * @param  class-string<Model&Tenant>|null  $tenants
      * @param  list<string>  $problems
      */
-    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk): void
+    private function run(array $resources, ?string $tenants, array $problems, ?AssetModules $modules, ?string $filesDisk, bool $hasBell): void
     {
         /** @var array<\Halogen\Resource<Model>> $resources */
         $pages = array_filter($resources, fn (Resource $resource): bool => $resource instanceof PageResource);
         $accounts = array_filter($resources, fn (Resource $resource): bool => $resource instanceof AccountResource);
         $resources = array_diff_key($resources, $pages, $accounts);
-        [$this->problems, $this->resources, $this->tenants, $this->drawn, $this->hasUploads] = [$problems, $resources, $tenants, [], false];
+        [$this->problems, $this->resources, $this->tenants, $this->drawn, $this->hasUploads, $this->queued] = [$problems, $resources, $tenants, [], false, []];
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
@@ -192,8 +199,31 @@ final class Declarations
         if ($modules !== null) {
             $this->unlistedComponents($modules);
         }
+        $this->queue($hasBell);
         if ($this->problems !== []) {
             throw new InvalidDeclarations($this->problems);
+        }
+    }
+
+    /** What the queued actions need around them. */
+    private function queue(bool $hasBell): void
+    {
+        if ($this->queued === []) {
+            return;
+        }
+        $first = array_key_first($this->queued);
+        if (! $hasBell) {
+            $this->problems[] = "{$first} runs on the queue, and tells its user how it ended under the bell: add databaseNotifications() to the panel.";
+        }
+        $connection = config()->string('queue.default');
+        $retryAfter = config("queue.connections.{$connection}.retry_after");
+        foreach ($this->queued as $at => $timeout) {
+            if (is_int($retryAfter) && $timeout >= $retryAfter) {
+                $this->problems[] = "{$at} may run for {$timeout} seconds, and the queue [{$connection}] takes its job for lost after {$retryAfter}: raise the connection's `retry_after`.";
+            }
+        }
+        if ($this->tables !== null) {
+            $this->problems = array_values(array_unique([...$this->problems, ...$this->transfers->batches()]));
         }
     }
 
@@ -1456,6 +1486,13 @@ final class Declarations
             $this->problems[] = "{$at} downloads a file, which a relation manager's rows can't. Place it on the related resource's own pages.";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at} {$problem}", $action->problems()));
+        $own = $action->own();
+        if ($own !== null && $own->isQueued) {
+            $this->queued[$at] = $own->timeout ?? ActionQueue::TIMEOUT;
+            if ($resource instanceof PageResource && $resource->page instanceof UserMenuPage) {
+                $this->problems[] = "{$at} runs on the queue, which an action of the user menu can't.";
+            }
+        }
         $handler = $action->handler;
         if ($handler !== null) {
             $form = $resource instanceof PageResource && $handler instanceof FormAction && $resource->page instanceof Page ? $resource->page->data() : null;

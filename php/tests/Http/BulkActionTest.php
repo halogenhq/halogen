@@ -6,6 +6,7 @@ use Halogen\Events\BulkActionRan;
 use Halogen\Tests\DeskTestCase;
 use Halogen\Tests\Fixtures\Models\Post;
 use Halogen\Tests\Fixtures\Models\Status;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Testing\TestResponse;
@@ -104,4 +105,13 @@ it('answers an action that the toolbar does not hold as missing', function () {
     foreach (['publish', 'sync-feed', 'nope'] as $action) {
         runOn($action, ['keys' => []])->assertNotFound();
     }
+});
+
+it('stops a run that takes the request too long', function () {
+    $posts = [article(['title' => 'One']), article(['title' => 'Two']), article(['title' => 'Three'])];
+    Event::listen(fn (BulkActionRan $ran) => Date::setTestNow(now()->addSeconds(15)));
+    actingAs(user('admin'));
+    Date::setTestNow(now());
+    runOn('publish-selected', ['keys' => keysOf(...$posts), 'input' => []]);
+    expect(toasted())->toBe(['status' => 'warning', 'title' => 'Publish selected: done for 2, skipped 1.', 'body' => '1 not attempted: out of time.'])->and(published())->toBe(['One', 'Two']);
 });

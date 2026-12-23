@@ -9,6 +9,7 @@ use Halogen\Accounts\EmailVerification;
 use Halogen\I18n\Timezone;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
+use Halogen\Runs\UserRuns;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Auth;
 use Halogen\Schema\CreatableResource;
@@ -56,6 +57,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         private Membership $membership,
         private EmailVerification $verification,
         private UserNotifications $notifications,
+        private UserRuns $runs,
     ) {}
 
     public function auth(): Auth
@@ -109,7 +111,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
     }
 
     /**
-     * The bell's, for a user whom the page knows by then.
+     * The bell's and the queued runs', for a user whom the page knows by then.
      *
      * @return array<string, mixed>
      */
@@ -120,6 +122,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
         return $user !== null && $this->panel->notifications->isStored && $this->isMember($user) ? [
             'unreadDatabaseNotificationsCount' => fn (): ?int => $this->notifications->unread($user),
             'databaseNotifications' => $this->notifications->page($user, $context->request),
+            'queuedRuns' => $this->runs->shown(...),
         ] : [];
     }
 
