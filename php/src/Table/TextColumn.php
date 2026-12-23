@@ -243,7 +243,7 @@ final class TextColumn extends Column
     {
         $this->lineClamp = $lines;
 
-        return $this;
+        return $this->wrap();
     }
 
     /** What an empty value shows. */

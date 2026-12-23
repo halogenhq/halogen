@@ -142,4 +142,7 @@ it('formats a text column as the corpus does', function () {
         $card = is_string($expected['card'] ?? null) ? CardRole::from($expected['card']) : Absent::Property;
         expect(Corpus::differences($expected, Corpus::decode($column->toSchema($card))))->toBe([]);
     }
+
+    $title = Corpus::decode(TextColumn::make($post->title)->lineClamp(2)->toSchema(Absent::Property));
+    expect($title)->toMatchArray(array_intersect_key((array) data_get(Corpus::cases('text-column'), '0.resource.table.columns.0'), ['wrap' => true, 'lineClamp' => 2]));
 });
