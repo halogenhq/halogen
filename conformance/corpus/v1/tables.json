@@ -313,18 +313,24 @@
             ],
             "expect": [
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
                         "message": "table.export"
                     }
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
                         "message": "table.import"
                     }
                 }
-            ]
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "actions.more"
+                }
+            }
         }
     ]
 }

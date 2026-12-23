@@ -116,21 +116,27 @@
                     }
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
                         "message": "actions.edit"
                     }
                 },
                 {
-                    "role": "button",
+                    "role": "menuitem",
                     "name": {
-                        "message": "table.actions.open_for",
-                        "replace": {
-                            "title": "Rust in production"
-                        }
+                        "message": "actions.detach"
                     }
                 }
-            ]
+            ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.actions.open_for",
+                    "replace": {
+                        "title": "Rust in production"
+                    }
+                }
+            }
         },
         {
             "name": "a one-to-many manager's associate, delete and dissociate",

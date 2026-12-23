@@ -50,8 +50,14 @@ const header: ActionScene = {
     open: 'feature',
 };
 
-async function trigger(title: string, label: string): Promise<HTMLElement> {
-    return within(await row(title)).findByRole('button', { name: label }, { timeout: 5000 });
+// Chooses the action in the row's menu, whose button takes the focus back.
+async function run(title: string, label: string): Promise<HTMLElement> {
+    const name = message({ message: 'table.actions.open_for', replace: { title } });
+    const menu = await within(await row(title)).findByRole('button', { name }, { timeout: 5000 });
+    fireEvent.click(menu);
+    const [item] = await find({ role: 'menuitem', name: label });
+    fireEvent.click(item);
+    return menu;
 }
 
 export type ActionsOptions = {
@@ -85,20 +91,22 @@ export function runActions({ mount }: ActionsOptions): void {
         });
         afterEach(() => http.setClient(client));
 
-        it('runs at its endpoint on the record as its trigger is pressed, when it has no modal', async () => {
+        it('runs at its endpoint on the record as it is chosen, when it has no modal', async () => {
             await scene.show(list([feature]));
-            fireEvent.click(await trigger('Async traits', 'Feature'));
+            await run('Async traits', 'Feature');
             await waitFor(() => expect(visits).toHaveLength(1));
-            const [run] = visits;
-            expect([run.method, run.path]).toEqual(['post', '/admin/posts/2/actions/feature']);
-            expect(run.data).toEqual({});
+            const [visit] = visits;
+            expect([visit.method, visit.path]).toEqual(['post', '/admin/posts/2/actions/feature']);
+            expect(visit.data).toEqual({});
             await scene.audit();
         });
 
         it("runs at the resource's endpoint from the list's toolbar, when it runs on no record", async () => {
             await scene.show(list([], [sync]));
-            const [button] = await find({ role: 'button', name: 'Sync feeds' });
-            fireEvent.click(button);
+            const [menu] = await find({ role: 'button', name: { message: 'actions.more' } });
+            fireEvent.click(menu);
+            const [item] = await find({ role: 'menuitem', name: 'Sync feeds' });
+            fireEvent.click(item);
             await waitFor(() => expect(visits).toHaveLength(1));
             expect([visits[0].method, visits[0].path]).toEqual(['post', '/admin/posts/actions/sync']);
             await scene.audit();
@@ -106,7 +114,7 @@ export function runActions({ mount }: ActionsOptions): void {
 
         it('asks for confirmation first, and runs once the user confirms', async () => {
             await scene.show(list([publish]));
-            fireEvent.click(await trigger('Rust in production', 'Publish'));
+            await run('Rust in production', 'Publish');
             const [dialog] = await find({ role: 'alertdialog', name: 'Publish the post?' });
             expect(visits, 'nothing runs before the user confirms').toEqual([]);
             fireEvent.click(within(dialog).getByRole('button', { name: 'Publish now' }));
@@ -115,14 +123,13 @@ export function runActions({ mount }: ActionsOptions): void {
             await scene.audit();
         });
 
-        it('runs nothing as the user cancels, and gives the focus back to its trigger', async () => {
+        it("runs nothing as the user cancels, and gives the focus back to the row's menu", async () => {
             await scene.show(list([publish]));
-            const button = await trigger('Rust in production', 'Publish');
-            fireEvent.click(button);
+            const menu = await run('Rust in production', 'Publish');
             const [dialog] = await find({ role: 'alertdialog', name: 'Publish the post?' });
             fireEvent.click(within(dialog).getByRole('button', { name: message({ message: 'actions.cancel' }) }));
             await waitFor(() => expect(dialog.isConnected).toBe(false));
-            await waitFor(() => expect(document.activeElement).toBe(button));
+            await waitFor(() => expect(document.activeElement).toBe(menu));
             expect(visits).toEqual([]);
             await scene.audit();
         });
@@ -142,8 +149,7 @@ export function runActions({ mount }: ActionsOptions): void {
         it('reads what its modal shows of the record each time it opens, as the server words and fills it', async () => {
             answer = { heading: 'Schedule “Async traits”', fill: { note: 'For Friday' } };
             await scene.show(list([schedule]));
-            const button = await trigger('Async traits', 'Schedule');
-            fireEvent.click(button);
+            await run('Async traits', 'Schedule');
             const [dialog] = await find({ role: 'dialog', name: 'Schedule “Async traits”' });
             await waitFor(() =>
                 expect(within(dialog).getByRole('textbox', { name: 'Note' })).toHaveProperty('value', 'For Friday'),
@@ -154,7 +160,7 @@ export function runActions({ mount }: ActionsOptions): void {
             fireEvent.click(within(dialog).getByRole('button', { name: message({ message: 'actions.cancel' }) }));
             await waitFor(() => expect(dialog.isConnected).toBe(false));
 
-            fireEvent.click(button);
+            await run('Async traits', 'Schedule');
             const [again] = await find({ role: 'dialog', name: 'Schedule “Async traits”' });
             expect(reads, 'the record may have changed since').toHaveLength(2);
             fireEvent.click(within(again).getByRole('button', { name: 'Schedule' }));
