@@ -17,6 +17,7 @@ use Halogen\Notification;
 use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -60,7 +61,7 @@ final readonly class MultiFactorChallengeController
         if (! $this->factors->verify($request, $user, $answer)) {
             $id = $user->getAuthIdentifier();
             $factor = $answer->recoveryCode !== '' ? 'recovery_code' : (isset($this->factors->of($user)[$answer->factor]) ? $answer->factor : null);
-            event(new SecondFactorFailed($this->panel->id, is_int($id) || is_string($id) ? $id : null, $factor, $request->ip()));
+            Dispatch::event(new SecondFactorFailed($this->panel->id, is_int($id) || is_string($id) ? $id : null, $factor, $request->ip()));
             throw ValidationException::withMessages([$answer->field() => Catalog::current()->message($answer->message())]);
         }
         if (! Auth::check()) {

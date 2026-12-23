@@ -9,6 +9,7 @@ use Halogen\Events\AiClientAuthorized;
 use Halogen\Events\AiGrantRefused;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
+use Halogen\Support\Dispatch;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Model;
@@ -38,13 +39,13 @@ final readonly class EnterpriseGrant
         try {
             [$assertion, $user] = $this->accept($client, $jwt);
         } catch (OAuthError $refusal) {
-            event(new AiGrantRefused($this->panel->id, Assertions::namedIssuer($jwt), $client->client_id, $refusal->getMessage(), $ip));
+            Dispatch::event(new AiGrantRefused($this->panel->id, Assertions::namedIssuer($jwt), $client->client_id, $refusal->getMessage(), $ip));
 
             throw $refusal;
         }
         $key = UserKey::of($user);
         $tokens = $this->server->issueFor($key, $client, $assertion->grant, $assertion->issuer, $this->panel->serverUrl('mcp'));
-        event(new AiClientAuthorized($this->panel->id, $key->id, $client->client_id, $assertion->grant->abilities(), null, $assertion->issuer));
+        Dispatch::event(new AiClientAuthorized($this->panel->id, $key->id, $client->client_id, $assertion->grant->abilities(), null, $assertion->issuer));
 
         return $tokens;
     }

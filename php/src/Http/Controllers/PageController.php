@@ -62,6 +62,7 @@ use Halogen\Schema\Page as Schema;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\RecordActionState;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Halogen\Support\Responsive;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\WidgetProps;
@@ -268,7 +269,7 @@ final readonly class PageController
             }
         }
         if ($record === null) {
-            event(new PageSaved($panel->id, $page::class, Auth::id(), $changed));
+            Dispatch::event(new PageSaved($panel->id, $page::class, Auth::id(), $changed));
         }
         ($toast ?? Notification::make(Catalog::current()->message('resources.saved'))->status(Status::Success))->send();
 

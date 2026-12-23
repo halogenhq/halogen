@@ -40,9 +40,7 @@
         { "case": "screens/copy-a-shared-screen", "phase": "T78.51" },
         { "case": "screens/save-replace-and-delete", "phase": "T78.51" },
         { "case": "screens/title-length", "phase": "T78.51" },
-        { "case": "security/csp-reports", "phase": "T78.26" },
         { "case": "security/endpoint-throttle-by-network", "phase": "T78.27" },
-        { "case": "security/oversized-body", "phase": "T78.26" },
         { "case": "tenancy/portal-drafts", "phase": "T78.39" },
         { "case": "tenancy/registration-page-shell", "phase": "T78.39" },
         { "case": "writes/translated-preheader", "phase": "T78.39" }

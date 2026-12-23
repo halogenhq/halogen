@@ -11,6 +11,7 @@ use Halogen\Events\Origin;
 use Halogen\Http\PanelAccess;
 use Halogen\PanelDefinition;
 use Halogen\Schema\ActivityOriginKind;
+use Halogen\Support\Dispatch;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Tenancy\Membership;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -88,6 +89,6 @@ final readonly class ProgramEntry
 
     private function tell(Request $request, Authenticatable $user): void
     {
-        event(AuthorizationDenied::of($this->panel, $user, $request));
+        Dispatch::event(AuthorizationDenied::of($this->panel, $user, $request));
     }
 }

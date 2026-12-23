@@ -32,7 +32,7 @@ A [policy](../users/policies.md) belongs to each resource. The panel sends the b
 
 A record outside the resource's query answers `404`, as if it didn't exist. If you write your own queries, for a widget or a search, limit them in the same way.
 
-On a panel with [tenants](../users/tenancy.md), Halogen limits each resource to the current tenant and sets the owner of new records. If you turn this off with :rust[`without_tenant_scope`]:go[`WithoutTenantScope`], your own query must do it.
+On a panel with [tenants](../users/tenancy.md), Halogen limits each resource to the current tenant and sets the owner of new records. If you turn this off :rust[with `without_tenant_scope`]:go[with `WithoutTenantScope`]:php[by returning `false` from `isScopedToTenant`], your own query must do it.
 
 It's worth [testing what each role is refused](../testing/resources.md#testing-permissions), and that a refused request changed nothing.
 
@@ -46,19 +46,35 @@ Check the other places where a value can appear: an [export](../resources/export
 
 By default, a page receives the values of the columns, fields and entries it shows. It also receives the record's key and the attribute you use as its title, even if no column shows them.
 
-You may send every column of the record instead :rust[with an option of the resource's attribute, as in `#[halogen::resource(model = Order, without_projection)]`]:go[by calling `WithoutProjection` on the resource]. Do this only if the user may read all of them.
+:::rust
+You may send every column of the record instead with an option of the resource's attribute, as in `#[halogen::resource(model = Order, without_projection)]`. Do this only if the user may read all of them.
 
 This setting covers the panel's pages. The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) send whole records, except the fields that you [keep from them](../ai-and-api/resource-access.md).
+:::
+
+:::go
+You may send every column of the record instead by calling `WithoutProjection` on the resource. Do this only if the user may read all of them.
+
+This setting covers the panel's pages. The [HTTP API](../ai-and-api/http-api.md) and the [MCP server](../ai-and-api/mcp-server.md) send whole records, except the fields that you [keep from them](../ai-and-api/resource-access.md).
+:::
+
+:::php
+A page never sends the other columns, so a closure that formats a value may read the whole record on the server. A [custom page](../panels/custom-pages.md) sends what you return from `props`, so pass the values one by one there and never a whole model.
+:::
 
 ### Protecting the browser's history
 
 The browser keeps the pages you visited so that the back button works. Halogen encrypts them, so nobody can read them on a shared computer after you log out. This needs HTTPS.
 
-You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]. The [health checks](health-checks.md) then remind you of it.
+You may turn it off using :rust[`without_history_encryption`]:go[`WithoutHistoryEncryption`]:php[`withoutHistoryEncryption`].:rust[ The [health checks](health-checks.md) then remind you of it.]:go[ The [health checks](health-checks.md) then remind you of it.]
 
 ### Keeping files private
 
 Exports, failed imports and uploads that wait for a save belong on [a private disk](queues-and-files.md#files). Anyone who has the address of a public file can open it without logging in.
+
+By default, they are on your application's default disk, and you may choose another with :rust[`files_disk`]:go[`FilesDisk`]:php[`filesDisk`]. If that disk is public, the panel doesn't start. You may skip this check using :rust[`allow_public_files_disk`]:go[`AllowPublicFilesDisk`]:php[`allowPublicFilesDisk`], but only for a disk whose addresses nobody can guess or list.
+
+Someone may also fill the disk with files that they never save. To limit how many bytes each user has waiting, use :rust[`max_pending_upload_bytes`]:go[`MaxPendingUploadBytes`]:php[`maxPendingUploadBytes`].
 
 ## Trusting submitted values
 
@@ -66,17 +82,21 @@ Somebody can change a hidden field, a selected key or a price before they send a
 
 A bulk action reads [1,000 selected records](../tables/sorting-and-pagination.md#limiting-bulk-selection) at most, unless you change the limit.
 
-If two people edit one record, the second save [shows what changed](../resources/editing-records.md#stale-saves) instead of overwriting it. You lose this protection if you turn it off with :rust[`without_version_check`]:go[`WithoutVersionCheck`]. For a rule that must always hold, such as a unique number, add a constraint to the database as well.
+:::php
+The panel sends its forms as JSON, which PHP reads whole. If a script of yours sends an ordinary form with more fields than `max_input_vars` allows, PHP drops the rest without an error. The panel then answers `413`, so that no save loses data.
+:::
+
+If two people edit one record, the second save [shows what changed](../resources/editing-records.md#stale-saves) instead of overwriting it.:rust[ You lose this protection if you turn it off with `without_version_check`.]:go[ You lose this protection if you turn it off with `WithoutVersionCheck`.] For a rule that must always hold, such as a unique number, add a constraint to the database as well.
 
 ## Limiting access tokens
 
 An [access token](../ai-and-api/access-tokens.md) works in the panel that created it. Any other panel answers `401`, even if both have the same users.
 
-A token reaches every tenant its owner belongs to, including those they join later. To limit it to some, use :rust[`only_tenants`]:go[`OnlyTenants`] when you create the token. Another tenant then answers `404`.
+A token reaches every tenant its owner belongs to, including those they join later. To limit it to some, use :rust[`only_tenants`]:go[`OnlyTenants`]:php[`onlyTenants`] when you create the token. Another tenant then answers `404`.
 
 The token remembers the tenant itself, not its address. If another store takes over the address of a deleted one, the token doesn't work there. On the MCP server, the address without a tenant answers `403`.
 
-If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. A token without a panel doesn't work.
+:rust[If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. ]:go[If you upgrade from 0.4, [give your old tokens a panel](../prologue/upgrade/0-5.md#token-panel) first. ]A token without a panel doesn't work.
 
 ## Limiting the assistant
 
@@ -104,35 +124,45 @@ The panel sends a strict policy with every page. By default, it allows:
 
 It refuses `<object>`, `<embed>` and `<base>` elements.
 
+:::php
+If you serve your assets from another address with `ASSET_URL`, the policy allows it for stylesheets, fonts and images.
+:::
+
 ### Allowing another address
 
-If your images come from a CDN, the browser refuses them until you allow its address. The same goes for audio and video on a disk with an address of its own, such as an S3 bucket. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`] method:
+If your images come from a CDN, the browser refuses them until you allow its address. The same goes for audio and video on a disk with an address of its own, such as an S3 bucket. Use the :rust[`content_security_policy`]:go[`ContentSecurityPolicy`]:php[`contentSecurityPolicy`] method:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-1]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/admin/panel.go#test-and-deploy/security/csp-1]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Security/AdminPanelProvider.php#test-and-deploy/security/csp-1]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 Each call adds to the ones before it. You may allow addresses for these kinds of content:
 
-| To allow | Rust | Go |
-|---|---|---|
-| Images | `Directive::ImgSrc` | `DirectiveImgSrc` |
-| Fonts | `Directive::FontSrc` | `DirectiveFontSrc` |
-| Stylesheets | `Directive::StyleSrc` | `DirectiveStyleSrc` |
-| Scripts | `Directive::ScriptSrc` | `DirectiveScriptSrc` |
-| Requests from your components | `Directive::ConnectSrc` | `DirectiveConnectSrc` |
-| Audio and video | `Directive::MediaSrc` | `DirectiveMediaSrc` |
-| Pages inside a frame, such as a video player | `Directive::FrameSrc` | `DirectiveFrameSrc` |
-| Web workers | `Directive::WorkerSrc` | `DirectiveWorkerSrc` |
-| Other sites that may show your panel in a frame | `Directive::FrameAncestors` | `DirectiveFrameAncestors` |
+| To allow | Rust | Go | PHP |
+|---|---|---|---|
+| Images | `Directive::ImgSrc` | `DirectiveImgSrc` | `Directive::ImgSrc` |
+| Fonts | `Directive::FontSrc` | `DirectiveFontSrc` | `Directive::FontSrc` |
+| Stylesheets | `Directive::StyleSrc` | `DirectiveStyleSrc` | `Directive::StyleSrc` |
+| Scripts | `Directive::ScriptSrc` | `DirectiveScriptSrc` | `Directive::ScriptSrc` |
+| Requests from your components | `Directive::ConnectSrc` | `DirectiveConnectSrc` | `Directive::ConnectSrc` |
+| Audio and video | `Directive::MediaSrc` | `DirectiveMediaSrc` | `Directive::MediaSrc` |
+| Pages inside a frame, such as a video player | `Directive::FrameSrc` | `DirectiveFrameSrc` | `Directive::FrameSrc` |
+| Web workers | `Directive::WorkerSrc` | `DirectiveWorkerSrc` | `Directive::WorkerSrc` |
+| Other sites that may show your panel in a frame | `Directive::FrameAncestors` | `DirectiveFrameAncestors` | `Directive::FrameAncestors` |
 
 Most browsers ignore the address of a script. They run the scripts the panel loads, and those that these scripts load in turn. You don't need an entry for your own [components](../customization/custom-components.md).
+
+:::php
+A [plugin](../plugins/index.md) may allow an address too, such as that of its map's tiles. Only your application may let other sites show the panel in a frame.
+:::
 
 The panel won't start if you weaken the two strictest rules. For scripts, it refuses `*`, `'unsafe-inline'`, `'unsafe-eval'` and `'unsafe-hashes'`. For stylesheets, it refuses `'unsafe-inline'`.
 
 ### Adding a script or style of your own
 
-The browser runs an inline script or style only if it carries the page's nonce. In your middleware, read it with :rust[`laravel::view::csp_nonce()`]:go[`vite.CSPNonce(ctx)`].
+The browser runs an inline script or style only if it carries the page's nonce. :rust[In your middleware]:go[In your middleware]:php[In your middleware or a Blade view], read it with :rust[`laravel::view::csp_nonce()`]:go[`vite.CSPNonce(ctx)`]:php[`Vite::cspNonce()`].
 
 In the browser, copy it from the page before you add a style:
 
@@ -143,31 +173,37 @@ style.nonce = document.querySelector('meta[property="csp-nonce"]').nonce;
 
 ### Seeing what was refused
 
-The browser can report each refusal to you. Use :rust[`content_security_policy_report_to_panel`]:go[`ContentSecurityPolicyReportToPanel`] to write the reports to your application's log:
+The browser can report each refusal to you. Use :rust[`content_security_policy_report_to_panel`]:go[`ContentSecurityPolicyReportToPanel`]:php[`contentSecurityPolicyReportToPanel`] to write the reports to your application's log:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-4]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/reports/panel.go#test-and-deploy/security/csp-4]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Security/Snippets.php#test-and-deploy/security/csp-4]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 Each line names the page, the address that was refused and where it was used. It leaves out the page's query.
 
 The browser sends the reports to `POST /admin/csp-reports`, in the older `report-uri` format or the newer `report-to` one. Nobody has to log in for this, so the panel limits what it takes. One network may send 60 requests a minute, of 64 KB each, and the panel logs at most 20 refusals from each request.
 
-If you use a reporting service, send the reports to its address with :rust[`content_security_policy_report_to`]:go[`ContentSecurityPolicyReportTo`]:
+If you use a reporting service, send the reports to its address with :rust[`content_security_policy_report_to`]:go[`ContentSecurityPolicyReportTo`]:php[`contentSecurityPolicyReportTo`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#production/security/report-to]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/collector/panel.go#production/security/report-to]{meta='title="admin/panel.go"'}
 
+::include[../../php/examples/shop/docs/app/Security/Snippets.php#production/security/report-to]{meta='title="app/Providers/AdminPanelProvider.php"'}
+
 Reports go to one place, so the last of the two calls wins.
 
 ### Trying a policy first
 
-If you aren't sure what your pages load, you may collect reports without refusing anything. Use :rust[`content_security_policy_report_only`]:go[`ContentSecurityPolicyReportOnly`]:
+If you aren't sure what your pages load, you may collect reports without refusing anything. Use :rust[`content_security_policy_report_only`]:go[`ContentSecurityPolicyReportOnly`]:php[`contentSecurityPolicyReportOnly`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/security.rs#test-and-deploy/security/csp-5]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/security/rollout/panel.go#test-and-deploy/security/csp-5]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Security/Snippets.php#test-and-deploy/security/csp-5]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 Open the pages your team uses, and try your own components and uploads. Then go through the log:
 
@@ -180,23 +216,26 @@ If your proxy sends a policy as well, the browser follows both. Allow the addres
 
 ## Available methods
 
-These methods go on the panel, and the provider on its assistant:
+These methods go on the panel:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Address | `content_security_policy` | `ContentSecurityPolicy` | Allow content from another address. |
-| Reports in your log | `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportToPanel` | Log what the browser refused. |
-| Reports elsewhere | `content_security_policy_report_to` | `ContentSecurityPolicyReportTo` | Send the reports to a service. |
-| Trial | `content_security_policy_report_only` | `ContentSecurityPolicyReportOnly` | Report without refusing. |
-| Provider | `provider`, `provider_with` | `Provider`, `ProviderFunc` | Choose the assistant's AI provider for everyone or for each user. |
-| History | `without_history_encryption` | `WithoutHistoryEncryption` | Keep the browser's history unencrypted. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Address | `content_security_policy` | `ContentSecurityPolicy` | `contentSecurityPolicy` | Allow content from another address. |
+| Reports in your log | `content_security_policy_report_to_panel` | `ContentSecurityPolicyReportToPanel` | `contentSecurityPolicyReportToPanel` | Log what the browser refused. |
+| Reports elsewhere | `content_security_policy_report_to` | `ContentSecurityPolicyReportTo` | `contentSecurityPolicyReportTo` | Send the reports to a service. |
+| Trial | `content_security_policy_report_only` | `ContentSecurityPolicyReportOnly` | `contentSecurityPolicyReportOnly` | Report without refusing. |
+| History | `without_history_encryption` | `WithoutHistoryEncryption` | `withoutHistoryEncryption` | Keep the browser's history unencrypted. |
+| Files disk | `files_disk` | `FilesDisk` | `filesDisk` | Choose where the panel keeps its own files. |
+| Public disk | `allow_public_files_disk` | `AllowPublicFilesDisk` | `allowPublicFilesDisk` | Let the panel's own files be on a public disk. |
+| Waiting uploads | `max_pending_upload_bytes` | `MaxPendingUploadBytes` | `maxPendingUploadBytes` | Limit what each user has waiting to be saved. |
 
-These go on a resource, a token's grant and a resource's AI access:
+These go on a resource, the assistant, a token's grant and a resource's AI access:
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Whole records | `without_projection` | `WithoutProjection` | Send every column of a record. |
-| Overwriting | `without_version_check` | `WithoutVersionCheck` | Let the last save win. |
-| All tenants | `without_tenant_scope` | `WithoutTenantScope` | Don't limit a resource to the current tenant. |
-| Tenants of a token | `only_tenants` | `OnlyTenants` | Limit a token to some tenants. |
-| Fields kept from AI | `without_fields` | `WithoutFields` | Hide fields from every AI client. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| All tenants | `without_tenant_scope` | `WithoutTenantScope` | `isScopedToTenant` | Don't limit a resource to the current tenant. |
+| Whole records | `without_projection` | `WithoutProjection` | | Send every column of a record. |
+| Overwriting | `without_version_check` | `WithoutVersionCheck` | | Let the last save win. |
+| Provider | `provider`, `provider_with` | `Provider`, `ProviderFunc` | | Choose the assistant's AI provider for everyone or for each user. |
+| Tenants of a token | `only_tenants` | `OnlyTenants` | `onlyTenants` | Limit a token to some tenants. |
+| Fields kept from AI | `without_fields` | `WithoutFields` | | Hide fields from every AI client. |

@@ -10,6 +10,7 @@ use Halogen\Events\AccessTokenCreated;
 use Halogen\Events\AccessTokenRevoked;
 use Halogen\PanelDefinition;
 use Halogen\Panels;
+use Halogen\Support\Dispatch;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -58,7 +59,7 @@ final readonly class AccessTokens
             'expires_at' => $expires,
         ])->saveOrFail();
         $plain = self::PREFIX.$token->id.$secret;
-        event(new AccessTokenCreated($panel, (string) $token->tokenable_id, $token->id, $name, $grant->abilities(), $grant->tenants, $expires));
+        Dispatch::event(new AccessTokenCreated($panel, (string) $token->tokenable_id, $token->id, $name, $grant->abilities(), $grant->tenants, $expires));
 
         return new NewAccessToken($plain.hash('crc32b', $plain), $token);
     }
@@ -85,7 +86,7 @@ final readonly class AccessTokens
             return false;
         }
         $actor = Auth::user();
-        event(new AccessTokenRevoked($panel, $actor === null ? null : UserKey::of($actor)->id, UserKey::of($user)->id, $id));
+        Dispatch::event(new AccessTokenRevoked($panel, $actor === null ? null : UserKey::of($actor)->id, UserKey::of($user)->id, $id));
 
         return true;
     }

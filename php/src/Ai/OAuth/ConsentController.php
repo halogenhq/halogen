@@ -74,7 +74,7 @@ final readonly class ConsentController
         Cache::put($this->pendingKey($request, $id), $pending->toArray(), self::SECONDS);
         $response = Inertia::render(PageComponent::OAuthAuthorize->value, $this->props($id, $client, $pending, $door, $offer, $consent, $granted))->toResponse($request);
         // No other site frames the page to trick a click.
-        $response->headers->add(['Cache-Control' => 'no-store', 'X-Frame-Options' => 'DENY']);
+        $response->headers->add(['Cache-Control' => 'no-store', 'X-Frame-Options' => 'DENY', 'Content-Security-Policy' => "frame-ancestors 'none'"]);
 
         return $response;
     }

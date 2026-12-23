@@ -124,7 +124,7 @@ it('lets a client work where and as far as the user allowed it', function () {
     $client = registered();
     signIn($desk->ada);
     $page = HalogenPage::from(get(authorizeUrl($client, ['scope' => 'read write:articles']))->assertOk()
-        ->assertHeader('X-Frame-Options', 'DENY')->assertHeader('Cache-Control', 'no-store, private'));
+        ->assertHeader('X-Frame-Options', 'DENY')->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")->assertHeader('Cache-Control', 'no-store, private'));
     expect($page->component)->toBe('Halogen/OAuth/Authorize')
         ->and(data_get($page->props, 'client.host'))->toBe('127.0.0.1')
         ->and(data_get($page->props, 'server.label'))->toBe('HTTP API of Forge')

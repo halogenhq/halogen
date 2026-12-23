@@ -271,8 +271,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.22 | **Account pages, imports and exports (P14, P17).** See the notes below. | `php/src/{Accounts,Imports,Export,Transfers}/**` | done but for what the notes leave to other tasks |
 | T78.23 | **Hardening and the plugin API (P36, P18 T18.1–T18.3).** | `php/src/{Plugin*,BootChecks*}` | done but for what the notes leave to other tasks |
 | T78.24 | **PH5's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | done but for what the notes leave to other tasks |
-| T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. | `php/src/Database/**`, CI's engines for PHP | todo |
-| T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | todo |
+| T78.25 | **Every engine (P45),** with D41's search and sort on PostgreSQL, MySQL, MariaDB and SQLite. See the notes below. | `php/src/Eloquent/**`, CI's engines for PHP | done |
+| T78.26 | **Security and reliability (P46).** See the notes below. | `php/src/Http/Middleware/**`, `src/Security/**` | done |
 | T78.27 | **Request efficiency, diagnostics, operability and the per-request boot (P47, P52, P41, P38 T38.2 and T38.4, P63's and P42's server halves).** See the notes below. | `php/src/Console/{Cache,Doctor}*`, `src/Renderer*`, `bench.yml`'s PHP legs | todo |
 | T78.28 | **PH6's pages.** | `docs/**`'s PHP text | in part, see the notes |
 | T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**`, `src/SavedViews/**` | done but for what the notes leave to other tasks |
@@ -387,9 +387,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **What a user doesn't see can't be searched, sorted or filtered by.** That holds for a column that the policy decides on each record as well, whose matches would tell the values that the rows leave out, and for what the model hides.
 - **The `query` prop holds what the list applied.** An unknown name, a value that a filter doesn't offer and text for a numeric key are left out of it. A bulk delete of every match reads the same query, so a filter that the server ignores widens it, as in Rust and Go. No HTTP case covers that.
 - **A relationship offers what the user lists in the related model's resource.** Without that resource the boot check fails, as Go's does. Without its `viewAny`, the options answer 403 and no key passes validation, except the one that the record holds.
-- **`Dialect` writes D41's SQL** from the connection's driver. PostgreSQL needs the `unaccent` extension, which `halogen:install` or the host's migration creates. A sort adds an `is null` key where the engine puts the missing values first, even for a column that takes none, since the model doesn't tell. T78.25 measures it against the indexes.
+- **`Dialect` writes D41's SQL** from the connection's driver. PostgreSQL needs the `unaccent` extension, which `halogen:install` or the host's migration creates. T78.25 has what a sort costs.
 - **The bulk delete** asks the policy, then runs `RecordWriter::delete()` for each record, in a transaction of its own on the locked row. One that the policy refuses, that another record holds or that left the user's reach stays, and the toast groups them by reason.
-- **Run by hand on PostgreSQL and MariaDB,** with `DB_CONNECTION` before `vendor/bin/pest tests/Http`. CI runs SQLite alone until T78.25. MySQL's SQL is compared as text.
+- **Run by hand on PostgreSQL and MariaDB,** with `DB_CONNECTION` before `vendor/bin/pest tests/Http`. T78.25 runs every engine.
 
 **T78.7 notes**
 - **The domain, the seed and the personas** of the Rust Forge, by `Role`. The seed gives the same keys, so each HTTP case's records are the same.
@@ -472,6 +472,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.28 notes**
 - **Done:** `customization/index`, `customization/design-tokens`, `customization/themes`, `panels/appearance`, `plugins/index` and the plugin's cluster in `panels/navigation`. Testing and releasing a theme wait for T78.41.
+- **Done after the engines and the audit:** `tables/searching`'s accents, `reference/databases`, `production/security`, `reference/events`, the uploads that wait on `forms/file-upload` and the disk of its own on `infolists/file-entry`. What they wait for is in `docs/known-missing.json`. `production/deployment` has the session lock, and waits with the rest of the section.
 - **Shop** has the Stock alerts and Low stock plugins, a theme and a renderer in `docs`, and `AppearanceTest` runs them.
 
 **T78.17 notes**
@@ -594,8 +595,8 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A simple resource keeps its View page** where its policy has `view()`, as in Rust and Go, with its infolist and its relation managers.
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
-- **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The index's rebuild waits for T78.36.
-- **For the tasks that own them:** a host's field that uploads (T78.26); a plugin's asset modules (T78.23); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
+- **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The index's rebuild waits for T78.36. Invite staff has its repeater and isn't placed.
+- **For the tasks that own them:** a host's field that uploads (T78.42, with the values kept in another table); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -708,9 +709,56 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The second factor,** and its set-up where a role requires one, stand before every page, upload, channel and route of the panel, and before each queued job.
 - **Left for their tasks:** an action that names what it changed (T78.45); and a write's origin (T78.49 to T78.51).
 
+**T78.25 notes**
+- **CI:** SQLite and PostgreSQL 19 on a pull request. The full round adds PostgreSQL 15, MySQL 8.4 and 9.7, and MariaDB 10.11 and 12.3, each with the package's suite, The Forge's and Shop's HTTP cases.
+- **The package's tests** truncate their tables with Laravel's `DatabaseTruncation`, since a server's sequences go on after a rollback and the cases name records by key.
+- **SQLite folds as D41 asks.** `SearchFolding` registers the function `halogen_fold` on the connection: canonical decomposition without its marks, `mb_convert_case()`'s case folding, and the Latin letters that don't decompose, such as `đ` and `ø`. `symfony/polyfill-intl-normalizer` stands in for a missing `intl`.
+- **MySQL and MariaDB compare a `like` character by character.** The term is composed first, so a letter typed with a separate mark finds its own, and `strasse` doesn't find `Straße` there.
+- **A sort leaves the index of use.** On 50,000 rows and a page of 25, the `is null` level that every column had made PostgreSQL 18 sort the table where a column that takes no null goes down (22 ms, against 1.5 ms by its index), and MariaDB 12.3 and SQLite where it goes up. MySQL 8.4 finds the index behind it. `TableColumns` reads from the schema what takes null and what is text, and keeps it a minute in the cache.
+- **A column that takes null** needs an index on `(column is null, column)` for the direction that puts nulls first, on PostgreSQL, MySQL and SQLite. MariaDB has none that serves it.
+- **A full-text search and an engine** get a term whose letters and marks are one character, since a copied term may hold them apart. PostgreSQL's `english` tells accents apart, so The Forge's configuration takes them off.
+- **NOCASE** is on SQLite's text columns alone, since a date's index doesn't serve it.
+
 **T78.26 notes**
-- **The session lock** is Laravel's route session blocking on the panel's write routes. The task checks that it covers what Rust's `BlockSession` and Go's `SessionLock` cover, and the HTTP cases decide.
-- **Edge throttles** use Laravel's rate limiter, and private files Laravel's temporary signed URLs.
+- **The session lock** is Laravel's `Route::block()`, set by the panel's own `StartSession` for each write and each visit of the user's. A request that only reads the session takes none: the JSON reads, an upload, a discussion's message, a draft of collaborative text and a broadcast channel. `SessionUse` tells the last four by their controller, since a resource may have a route's name. A second factor's set-up takes the lock, since it may keep the page to return to after the password. A request that waits past `sessionLockWait()`, and an upload that waits past 30 seconds for the user's others, get `423 Locked` with `Retry-After`. The `cookie` driver has no lock, since the browser holds its session.
+- **A plugin** may add sources to the policy and name where its reports go. The report-only mode, `frame-ancestors`, the session lock's three setters, `allowPublicFilesDisk()`, `maxPendingUploadBytes()` and `withoutHistoryEncryption()` are the application's alone.
+- **The Content Security Policy** takes the host's sources with `contentSecurityPolicy(Directive::ImgSrc, [..])`, and refuses at boot one that ends its directive or runs what has no nonce. Its reports go to `POST /{panel}/csp-reports`, outside the session, or to a service.
+- **A form that PHP cut.** `max_input_vars` drops the fields past its limit without an error, so `RefuseCutForm` answers 413 before anything reads the rest. A multipart form that is exactly full is refused too, since PHP keeps no body to count.
+- **Waiting uploads** have `maxPendingUploadBytes()`, counted on the disk under a cache lock. `allowPublicFilesDisk()` lifts the private disk that uploads and transfers ask for.
+- **A listener that fails** is reported, and the write stays with its own answer (`Support\Dispatch`). Laravel's own events keep Laravel's behavior.
+- **The log** has the panel's logins, refusals, password and address changes, second factors, impersonations, access tokens, connected apps, exports and imports with their end, from Laravel's events and Halogen's own (`SecurityLog`). It never has a password.
+- **The audit of the routes.** Each route that names a resource asks its policy, and finds its record through the resource's own query, tenant and parent. The routes that ask nobody are the bundle, the catalog, the policy's reports and the guests' pages. A stored file's URL is signed.
+
+| Routes | Who | Bounds | Throttle |
+|---|---|---|---|
+| Login | Guests | | `loginRateLimit()` by network and login |
+| Registration, password reset | Guests | | 2 a minute by network, and by login once one is named |
+| `verify-email` | The user | A signed link of their own ID and address | 2 mails a minute |
+| `confirm-password`, the password and the account on the profile | The user | Their own account | 5 a minute by user, and 20 in ten minutes from every network |
+| Lists, pages, options, modals | `viewAny`, `view`, `create` or `update` | Tenant, parent, `query()` | |
+| Saves, live fields, validation | `create` or `update`, then each field's ability | Tenant, parent, `query()`, the lock on the form | 60 live requests a minute by user |
+| An opened row, a cell's options | `viewAny`, `view` of each file's record, and the field's ability for the options | Tenant, parent, `query()` | |
+| Cells, cards, the calendar, the order | `update` and the field's ability on the locked row, or `reorder` | Tenant, parent, `query()`, the record's version | |
+| Saved views | `viewAny`, and `shareViews` to share | The user's own, by panel, tenant and list | |
+| Actions, bulk actions, undo, restore | The action's ability on each record | The same, and one token for one user and one run | The action's `rateLimit()` |
+| Uploads | Who may write the field | A token for one user, session and field | 60 a minute, and `maxPendingUploadBytes()` |
+| Exports, imports | The transfer's ability, `viewAny` and `create` or `update` | The same, and the file's own user | `TransferThrottle` |
+| Second factors at the login | Who passed the password | Their own factors | 5 answers and 2 mailed codes a minute by user |
+| Second factors on the profile | The user, who confirms their password first | Their own factors, the set-up's secret in the cache | The same 5 answers |
+| Passkey login | Guests | A challenge that one answer takes | `loginRateLimit()`, and 60 challenges a minute |
+| Social login | Guests | Socialite's state, once, then the access rule and the second factor | `loginRateLimit()` by network and account |
+| `email-change/verify` | The user, and never who acts as them | A signed link of an hour and one use | 6 a minute by network and by user, and 2 requests a minute |
+| `email-change/revert` | Whoever has the old address's mail | A signed link of 24 hours | The same 6 |
+| `impersonation` | `canImpersonate()` and `canBeImpersonated()`, asked again on each request | A signed link of a minute, for its admin alone | 6 a minute by network and by user |
+| The HTTP API and the MCP server | A token of this panel, then the resource's exposure, the grant and the policy | Tenant, parent, `query()`, the version where the record has one | 600 a minute by network, then `rateLimit()` and `writeRateLimit()` by user |
+| `oauth/token`, `oauth/revoke`, `oauth/register` | A client, with a code, a refresh token or an assertion | One use of each, for its own client and resource | 60 a minute by network, and 10 registrations |
+| `oauth/authorize`, `access-tokens`, `ai-clients` | The user, or `revokeAiAccess` for another's | What the user may do themselves | |
+| Global search | The user | `viewAny`, tenant, `query()` and the fields that they may see | 60 a minute by user |
+| Discussions | `view`, then `discuss` or `moderateDiscussion` | The record's own, and mentions of who may view it | 30 posts and edits a minute by user |
+| Collaborative text | `update` and the field's ability | The record's own field | |
+| Activity log, its restore | `view` and `viewActivity` on the record, or the page's own ability. `update` for the restore | The record's own entries, the fields that the user may write | |
+| Broadcast channels, the bell, queued runs | The user | Their own channel, messages and runs, or a tenant that they are in | |
+| `csp-reports` | Anyone | 64 KB, 20 lines | 60 a minute by network |
 
 **T78.27 notes**
 - **The per-request boot.** Under PHP-FPM a panel builds on every request. A request builds only what it serves: the panel registers its resources and pages by class, the navigation reads each one's label, icon, group and ability, and a resource's form and table are built when a route reaches them.

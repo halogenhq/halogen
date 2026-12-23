@@ -19,6 +19,7 @@ use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\RedirectPage;
 use Halogen\Schema\RenderHook;
+use Halogen\Security\Directive;
 use Halogen\Table\Table;
 use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
@@ -84,6 +85,15 @@ it('refuses a plugin that another one, the panel or this Halogen cannot stand be
     'the passkey login' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->passkeyLogin())]), 'sets passkeyLogin(), which only the application may.'],
     'who reads the log' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->activityLogPageFor('anyone'))]), 'sets activityLogPageFor(), which only the application may.'],
     "the panel's palette" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->globalSearchDebounce(100))], fn (Panel $panel) => $panel->globalSearchDebounce(200)), 'plugins(): [redirects] sets globalSearchDebounce(), which the panel sets too. Keep one of them.'],
+    'a policy that refuses nothing' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicyReportOnly())]), 'plugins(): [redirects] sets contentSecurityPolicyReportOnly(), which only the application may.'],
+    'who embeds the panel' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::FrameAncestors, ['https://example.com']))]), 'sets contentSecurityPolicy(Directive::FrameAncestors), which only the application may.'],
+    'no lock on the session' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->withoutSessionLock())]), 'sets withoutSessionLock(), which only the application may.'],
+    'a shorter lock' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->sessionLock(1))]), 'sets sessionLock(), which only the application may.'],
+    'a shorter wait' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->sessionLockWait(1))]), 'sets sessionLockWait(), which only the application may.'],
+    'a public disk' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->allowPublicFilesDisk())]), 'sets allowPublicFilesDisk(), which only the application may.'],
+    'a larger quota' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->maxPendingUploadBytes(PHP_INT_MAX))]), 'sets maxPendingUploadBytes(), which only the application may.'],
+    'a history to read' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->withoutHistoryEncryption())]), 'sets withoutHistoryEncryption(), which only the application may.'],
+    "the panel's reports" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicyReportToPanel())], fn (Panel $panel) => $panel->contentSecurityPolicyReportTo('https://reports.example.com')), 'plugins(): [redirects] sets contentSecurityPolicyReportTo(), which the panel sets too.'],
     'account deletion' => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->accountDeletionFor('anyone'))]), 'sets accountDeletion(), which only the application may.'],
     "the panel's colors, set after it" => [fn () => plugged([new Redirects(also: fn (Panel $panel) => $panel->colors(Colors::make()))], fn (Panel $panel) => $panel->colors(Colors::make())), 'plugins(): [redirects] sets colors(), which the panel sets too. Keep one of them.'],
     "another's MCP server" => [fn () => plugged([new Redirects('one', also: fn (Panel $panel) => $panel->mcp(Mcp::make())), new Redirects('two', also: fn (Panel $panel) => $panel->mcp(Mcp::make()))]), 'plugins(): [two] sets mcp(), which [one] sets too. Keep one of them.'],
@@ -107,6 +117,34 @@ it('adds what a plugin extends to what the panel has', function () {
 
     expect(array_map(count(...), [$definition->extensions->stylesheets, $definition->extensions->hooks, $definition->extensions->routes, $definition->extensions->authenticatedRoutes, $definition->extensions->boot, $definition->globalSearch->providers]))->toBe([3, 3, 3, 3, 3, 3]);
 });
+
+it("adds a plugin's sources to the panel's policy", function () {
+    $policy = plugged([new Redirects(also: fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://tiles.example.com']))], fn (Panel $panel) => $panel->contentSecurityPolicy(Directive::ImgSrc, ['https://cdn.example.com']))->contentSecurityPolicy;
+
+    expect($policy->header('n'))->toContain("img-src 'self' data: blob: https://tiles.example.com https://cdn.example.com;");
+});
+
+it("loads what a plugin brings under the panel's policy, from a CDN too", function (?string $cdn) {
+    config(['app.asset_url' => $cdn]);
+    app('url')->useAssetOrigin($cdn);
+    $page = actingAs(user('admin'))->get('/workshop/website/check-link')->assertOk();
+    $content = (string) $page->getContent();
+    $policy = (string) $page->headers->get('Content-Security-Policy');
+    preg_match("/'nonce-([^']+)'/", $policy, $nonce);
+    $held = $nonce[1] ?? '';
+    preg_match_all('/<(?:script|style)\b[^>]*>|<link rel="modulepreload"[^>]*>/', $content, $run);
+    preg_match_all('/<link rel="stylesheet" href="([^"]+)"/', $content, $sheets);
+    $origin = $cdn ?? 'http://localhost';
+
+    expect($run[0])->not->toBeEmpty()->and(array_filter($run[0], fn (string $tag): bool => ! str_contains($tag, 'type="application/json"') && ! str_contains($tag, "nonce=\"{$held}\"")))->toBe([])
+        ->and($sheets[1])->toContain("{$origin}/vendor/redirects/redirects.css?id=".hash_file('xxh64', dirname(__DIR__).'/Fixtures/Plugins/dist/redirects.css'))
+        ->and(array_filter($sheets[1], fn (string $url): bool => ! str_starts_with($url, '/') && ! str_starts_with($url, "{$origin}/")))->toBe([]);
+    if ($cdn !== null) {
+        foreach (['style-src', 'style-src-elem', 'font-src', 'img-src'] as $directive) {
+            expect($policy)->toMatch("~(?:^|; ){$directive} [^;]*".preg_quote($cdn).'(?: |;|$)~');
+        }
+    }
+})->with([null, 'https://cdn.example.com']);
 
 it("loads a plugin's module with the render hooks of the page", function () {
     $shown = fn (array $hook, string $page = 'Halogen/Resources/Edit', string $slug = 'users'): bool => (new ShownComponents($page, ['panel' => ['renderHooks' => [['component' => 'LinkField', ...$hook]]], 'resource' => ['slug' => $slug]]))

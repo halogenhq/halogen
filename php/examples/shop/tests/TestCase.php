@@ -13,6 +13,8 @@ abstract class TestCase extends BaseTestCase
 {
     public function createApplication(): Application
     {
+        // The limit of an export's download goes on after its test.
+        set_time_limit(0);
         $app = parent::createApplication();
         $app->afterResolving('migrator', function (Migrator $migrator) use ($app): void {
             $migrator->path($app->basePath('docs/database/migrations'));

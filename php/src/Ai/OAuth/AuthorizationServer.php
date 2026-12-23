@@ -10,6 +10,7 @@ use Halogen\Ai\Server;
 use Halogen\Events\AiClientAuthorized;
 use Halogen\Events\AiScopeElevated;
 use Halogen\PanelDefinition;
+use Halogen\Support\Dispatch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
@@ -91,7 +92,7 @@ final readonly class AuthorizationServer
         if ($earlier === null) {
             $this->keep($user, $client, $server, $answer, null);
             $this->endPast($user, $client, $stored?->grant(), $answer);
-            event(new AiClientAuthorized($this->panel->id, $user->id, $client->client_id, $answer->abilities(), $answer->tenants, null));
+            Dispatch::event(new AiClientAuthorized($this->panel->id, $user->id, $client->client_id, $answer->abilities(), $answer->tenants, null));
 
             return;
         }
@@ -102,7 +103,7 @@ final readonly class AuthorizationServer
         $this->keep($user, $client, $server, $consent, null);
         $this->endPast($user, $client, $earlier, $consent);
         if (! $added->isEmpty()) {
-            event(new AiScopeElevated($this->panel->id, $user->id, $client->client_id, $added->abilities(), $added->tenants));
+            Dispatch::event(new AiScopeElevated($this->panel->id, $user->id, $client->client_id, $added->abilities(), $added->tenants));
         }
     }
 

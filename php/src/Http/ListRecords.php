@@ -305,12 +305,12 @@ final class ListRecords
             return;
         }
         if ($column instanceof Aggregate) {
-            $query->orderBy($column->name(), $direction);
+            Dialect::orderByName($query, $column->name(), $direction);
 
             return;
         }
         if ($column instanceof ModelColumn) {
-            Dialect::orderBy($query, $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($column->name())), $direction);
+            Dialect::orderBy($query, $column->name(), $direction);
 
             return;
         }
@@ -327,7 +327,7 @@ final class ListRecords
     {
         $value = self::related($resource, $query, $relation, $column);
 
-        Dialect::orderBy($query, "({$value->toSql()})", $direction, $value->getBindings());
+        Dialect::orderByValue($query, "({$value->toSql()})", $direction, $value->getBindings());
     }
 
     /**
@@ -384,7 +384,7 @@ final class ListRecords
         if ($group->values() !== null) {
             Dialect::orderByPlace($query, $name, $group->values(), $direction);
         }
-        Dialect::orderBy($query, $name, $direction);
+        Dialect::orderBy($query, $group->column->name(), $direction);
         if (! $group->isOfDays()) {
             Dialect::orderExactly($query, $name, $direction);
         }

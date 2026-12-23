@@ -19,6 +19,7 @@ use Halogen\Mcp\Tasks;
 use Halogen\Mcp\ToolAnswer;
 use Halogen\PanelDefinition;
 use Halogen\Records\InsufficientScope;
+use Halogen\Support\Dispatch;
 use Illuminate\Http\Request;
 use Laravel\Mcp\Enums\ErrorCode;
 use Laravel\Mcp\Exceptions\JsonRpcException;
@@ -49,7 +50,7 @@ final readonly class CallTool implements Method
         if ($failure instanceof InsufficientScope) {
             ChallengeScope::lacks($this->http, $failure->scope);
         } elseif ($error->error === 'forbidden') {
-            event(AuthorizationDenied::of($this->panel, $program->user, $this->http));
+            Dispatch::event(AuthorizationDenied::of($this->panel, $program->user, $this->http));
         }
 
         return JsonRpcResponse::result($request->id, ToolAnswer::ofError($error));

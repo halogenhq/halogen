@@ -11,11 +11,12 @@ related:
 api:
   rust: halogen::events
   go: halogenhq.dev/halogen.RecordUpdated
+  php: Halogen\Events\RecordUpdated
 ---
 
 ## Introduction
 
-Halogen dispatches an event when someone saves a record, runs an action, logs in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)].
+Halogen dispatches an event when someone saves a record, runs an action, logs in or downloads an export. You may listen to these events with an ordinary :rust[[Laravel listener](https://laravel.com/rust/docs/0.x/events)]:go[[Laravel listener](https://laravel.com/go/docs/0.x/events)]:php[[Laravel listener](https://laravel.com/docs/13.x/events)].
 
 These events only cover work done through a panel, its API or an AI app. If your own code saves a model, Laravel dispatches the model's events instead.
 
@@ -27,6 +28,8 @@ Suppose you want to take a product off your home page when it sells out. This li
 
 ::include[../../go/examples/shop/docs/reference/events/listeners/products.go#reference/events/1]{meta='title="listeners/products.go"'}
 
+::include[../../php/examples/shop/docs/app/Events/UnfeatureSoldOutProduct.php#reference/events/1]{meta='title="app/Listeners/UnfeatureSoldOutProduct.php"'}
+
 :::rust
 Laravel finds the listener by its attribute. The write events are in `halogen::events`.
 :::
@@ -35,11 +38,27 @@ Laravel finds the listener by its attribute. The write events are in `halogen::e
 Pass `listeners.All` to `Listeners` in your `laravel.Options`. The write events are in the `halogen` package.
 :::
 
+:::php
+Laravel finds the listener in `app/Listeners` by the type of its `handle` method. The events are in the `Halogen\Events` namespace.
+:::
+
 ### Choosing when a listener runs
 
 By default, a listener waits until the save is complete. This suits an email, which you can't take back. If the listener fails, Halogen reports the error and the record stays saved.
 
-With :rust[`#[listener(at_dispatch)]`]:go[`laravel.ListenAtDispatch`], the listener runs inside the transaction of the save, if there is one. If it fails, the save is undone too. See [using a transaction](../getting-started/how-it-works.md#using-a-transaction) for when Halogen opens one.
+:::rust
+With `#[listener(at_dispatch)]`, the listener runs inside the transaction of the save, if there is one. If it fails, the save is undone too. See [using a transaction](../getting-started/how-it-works.md#using-a-transaction) for when Halogen opens one.
+:::
+
+:::go
+With `laravel.ListenAtDispatch`, the listener runs inside the transaction of the save, if there is one. If it fails, the save is undone too. See [using a transaction](../getting-started/how-it-works.md#using-a-transaction) for when Halogen opens one.
+:::
+
+:::php
+The user waits for the listener too. For slow work, such as a call to another service, implement `ShouldQueue`, and your queue worker runs it.
+
+If your code must succeed or fail together with the save, use a [hook](../resources/lifecycle-hooks.md). It runs inside the [transaction](../getting-started/how-it-works.md#using-a-transaction) of the save.
+:::
 
 ## Write events [#write-events]
 
@@ -47,62 +66,120 @@ Halogen dispatches these events after a change to your data:
 
 | Event | Sent when |
 |---|---|
-| `RecordCreated` | Someone creates a record. Its changes hold every field, with `null` as the old value. |
+| `RecordCreated` | Someone creates a record. :rust[Its changes hold every field, with `null` as the old value.]:go[Its changes hold every field, with `null` as the old value.]:php[Its changes hold every attribute.] |
 | `RecordUpdated` | A save on the edit page or a record page changes the record. Restoring and reordering a record send it too. |
 | `RecordDeleted` | Someone deletes a record, for good or into the trash. |
-| `FilesNotDeleted` | A record is gone, but some of its files couldn't be deleted. Its changes hold their paths. |
 | `ActionRan` | Someone runs an action on a record. |
 | `BulkActionRan` | A bulk action runs on a record. Each selected record sends its own event, except the skipped ones. |
 | `ResourceActionRan` | Someone runs a resource's action that has no record. |
-| `PageActionRan` | Someone runs an action of a page or a dashboard. |
-| `PanelActionRan` | Someone runs an action of the panel itself, such as one in the user menu. |
-| `PageSaved` | Someone saves a page with a form of its own, such as your store settings, and at least one field changed. |
+| `PageActionRan` | Someone runs an action of a page or a dashboard:php[, or one in the user menu]. |
+| `PageSaved` | Someone saves a page with a form of its own, such as your store settings:rust[, and at least one field changed]:go[, and at least one field changed]. |
+
+:::rust
+Two more events are rare. `PanelActionRan` is for an action of the panel itself, such as one in the user menu. `FilesNotDeleted` tells you that a record is gone, but some of its files couldn't be deleted. Its changes hold their paths.
+:::
+
+:::go
+Two more events are rare. `PanelActionRan` is for an action of the panel itself, such as one in the user menu. `FilesNotDeleted` tells you that a record is gone, but some of its files couldn't be deleted. Its changes hold their paths.
+:::
 
 An action in a form sends the action event of its page. The form itself isn't saved.
+
+:::php
+One more event is rare. `FilesNotDeleted` tells you that a record is gone, but some of its files couldn't be deleted. Its `files` hold their paths, by field.
+
+The built-in bulk actions send the record events in place of `BulkActionRan`. Deleting ten records sends `RecordDeleted` ten times.
+:::
 
 ### What a write event holds
 
 Every write event says where the change was made and who made it. The other fields depend on the event:
 
+:::rust
 | Field | Type | Holds |
 |---|---|---|
-| :rust[`panel`]:go[`Panel`] | :rust[`String`]:go[`string`] | The panel's path, such as `/admin`. |
-| :rust[`actor`]:go[`Actor`] | :rust[`Value`]:go[`string`] | The ID of the user. |
-| :rust[`origin`]:go[`Origin`] | `Origin` | [What the user worked through](#reading-the-origin). |
-| :rust[`resource`]:go[`Resource`] | :rust[`String`]:go[`string`] | The resource's slug, such as `orders`. |
-| :rust[`key`]:go[`Key`] | :rust[`Value`]:go[`any`] | The record's primary key, even if its URLs use another column. |
-| :rust[`page`]:go[`Page`] | :rust[`String`]:go[`string`] | The page's path under the panel. It is empty for the home dashboard. |
-| :rust[`action`]:go[`Action`] | :rust[`String`]:go[`string`] | The action's name, such as `mark-as-shipped`. |
-| :rust[`changes`]:go[`Changes`] | :rust[`Vec<FieldChange>`]:go[`[]FieldChange`] | Each field of the form that changed. |
-| :rust[`action_changes`]:go[`ActionChanges`] | :rust[`Vec<ActionChange>`]:go[`[]ActionChange`] | What a record or bulk action reported itself. |
+| `panel` | `String` | The panel's path, such as `/admin`. |
+| `actor` | `Value` | The ID of the user. |
+| `origin` | `Origin` | [What the user worked through](#reading-the-origin). |
+| `resource` | `String` | The resource's slug, such as `orders`. |
+| `key` | `Value` | The record's primary key, even if its URLs use another column. |
+| `page` | `String` | The page's path under the panel. It is empty for the home dashboard. |
+| `action` | `String` | The action's name, such as `mark-as-shipped`. |
+| `changes` | `Vec<FieldChange>` | Each field of the form that changed. |
+| `action_changes` | `Vec<ActionChange>` | What a record or bulk action reported itself. |
+
+`PageSaved` and `PageActionRan` have a page in place of a resource and a key. `ResourceActionRan` has no key, and `PanelActionRan` has only the panel, the user, the origin and the action.
+:::
+
+:::go
+| Field | Type | Holds |
+|---|---|---|
+| `Panel` | `string` | The panel's path, such as `/admin`. |
+| `Actor` | `string` | The ID of the user. |
+| `Origin` | `Origin` | [What the user worked through](#reading-the-origin). |
+| `Resource` | `string` | The resource's slug, such as `orders`. |
+| `Key` | `any` | The record's primary key, even if its URLs use another column. |
+| `Page` | `string` | The page's path under the panel. It is empty for the home dashboard. |
+| `Action` | `string` | The action's name, such as `mark-as-shipped`. |
+| `Changes` | `[]FieldChange` | Each field of the form that changed. |
+| `ActionChanges` | `[]ActionChange` | What a record or bulk action reported itself. |
 
 `PageSaved` and `PageActionRan` have a page in place of a resource and a key. `ResourceActionRan` has no key, and `PanelActionRan` has only the panel, the user, the origin and the action.
 
-:::go
 `BulkActionRan` also has a `Batch`. It is the same for every record of one run.
+:::
+
+:::php
+| Field | Type | Holds |
+|---|---|---|
+| `panel` | `string` | The panel's ID, such as `admin`. |
+| `actor` | `int`, `string` or `null` | The ID of the user. |
+| `resource` | `string` | The resource's class, such as `OrderResource::class`. |
+| `record` | `Model` | The record itself, after the change. |
+| `page` | `string` or `null` | The page's class. It is `null` for an action in the user menu. |
+| `action` | `string` | The action's name, such as `mark-as-shipped`. |
+| `changes` | `array` | The new values of the attributes that changed, by name. |
+| `changed` | `array` | On `PageSaved`, the names of the fields that changed. |
+| `batch` | `string` | On `BulkActionRan`, an ID that every record of one run shares. |
+
+`PageSaved` and `PageActionRan` have a page in place of a resource and a record. `ResourceActionRan` has no record, and `RecordDeleted` has no changes.
 :::
 
 ### Reading a change
 
-Each change of a form holds the field's name and the values before and after. Its label is empty, because the form already knows it. To find one field, use :rust[`change`]:go[`Change`], as in the first example:
-
 :::rust
-It returns `None` if the field didn't change. You may call it on every event that has `changes`.
-:::
-
-:::go
-It returns the change and whether there was one. You may call it on `RecordCreated`, `RecordUpdated` and `PageSaved`. For the other events, look through `Changes`.
-:::
+Each change of a form holds the field's name and the values before and after. Its label is empty, because the form already knows it. To find one field, use `change`, as in the first example. It returns `None` if the field didn't change. You may call it on every event that has `changes`.
 
 A password or another secret reads `[redacted]` unless it is `null`.
 
-An action may change something outside the form's fields. Create the change with a name, a label and both values, and report it with :rust[`halogen::action::changed`]:go[`action.Changed`]. Call :rust[`secret`]:go[`Secret`] on it to hide the values, as for this key of a carrier:
+An action may change something outside the form's fields. Create the change with a name, a label and both values, and report it with `halogen::action::changed`. Call `secret` on it to hide the values, as for this key of a carrier:
+:::
+
+:::go
+Each change of a form holds the field's name and the values before and after. Its label is empty, because the form already knows it. To find one field, use `Change`, as in the first example. It returns the change and whether there was one. You may call it on `RecordCreated`, `RecordUpdated` and `PageSaved`. For the other events, look through `Changes`.
+
+A password or another secret reads `[redacted]` unless it is `null`.
+
+An action may change something outside the form's fields. Create the change with a name, a label and both values, and report it with `action.Changed`. Call `Secret` on it to hide the values, as for this key of a carrier:
+:::
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/secret]{meta='title="src/admin/actions/rotate_key.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/reorder/rotate_key.go#resources/activity-log/secret]{meta='title="admin/rotate_key.go"'}
 
+:::rust
 This works in an action that runs on a record, alone or in a selection. See [recording what an action changed](../resources/activity-log.md#record-an-actions-own-changes).
+:::
+
+:::go
+This works in an action that runs on a record, alone or in a selection. See [recording what an action changed](../resources/activity-log.md#record-an-actions-own-changes).
+:::
+
+:::php
+Look for the attribute's name in `changes`. A name that isn't there didn't change. The value is the one that the database stores, so an enum is its backing value and a date is text. To read it as your model casts it, use `record`.
+
+The changes leave out what your model lists in `$hidden`, such as a password. `PageSaved` holds names alone, and an action event never holds what the user typed in its modal. The other attributes of `record` are still within reach, so take care what you write to a log.
+:::
 
 ### Reading the origin
 
@@ -110,51 +187,139 @@ The origin tells you whether the user clicked in the panel or let something else
 
 | Origin | The change came from |
 |---|---|
-| :rust[`Origin::Panel`]:go[An empty `Kind`] | The panel's own pages. |
-| :rust[`Origin::Mcp`]:go[`schema.ActivityOriginKindMCP`] | An AI app, with its name and the ID of its token. |
-| :rust[`Origin::Api`]:go[`schema.ActivityOriginKindAPI`] | The HTTP API, with the client's name and the ID of its token. |
-| :rust[`Origin::Assistant`]:go[`schema.ActivityOriginKindAssistant`] | The panel's assistant, with the ID of the conversation. |
+| :rust[`Origin::Panel`]:go[An empty `Kind`]:php[`null`] | The panel's own pages. |
+| :rust[`Origin::Mcp`]:go[`schema.ActivityOriginKindMCP`]:php[`ActivityOriginKind::Mcp`] | An AI app, with its name and the ID of its token. |
+| :rust[`Origin::Api`]:go[`schema.ActivityOriginKindAPI`]:php[`ActivityOriginKind::Api`] | The HTTP API, with the client's name and the ID of its token. |
+| :rust[`Origin::Assistant`]:go[`schema.ActivityOriginKindAssistant`]:php[`ActivityOriginKind::Assistant`] | The panel's assistant, with the ID of the conversation. |
 
-You may read the origin anywhere in your code with :rust[`Origin::current()`]:go[`halogen.OriginOf(ctx)`]. A queued job keeps the origin of the request that started it. :rust[When you match on it, add a `_` arm, since more kinds may follow.]
+You may read the origin anywhere in your code with :rust[`Origin::current()`]:go[`halogen.OriginOf(ctx)`]:php[`Origin::current()`]. A queued job keeps the origin of the request that started it.:php[ The `kind` is the one in the table, and `client` and `token` hold the name and the ID.] :rust[When you match on it, add a `_` arm, since more kinds may follow.]
 
 ## Security events [#security-events]
 
+::::rust
 Halogen dispatches these events around logins, permissions and files, and writes each one to your log. Each holds the panel's path and the fields listed here:
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | :rust[`login`, `reason`, `ip`]:go[`Login`, `Reason`, `IP`] |
-| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | :rust[`actor`, `factor`, `ip`]:go[`Actor`, `Factor`, `IP`] |
-| `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | :rust[`actor`, `factor`, `enabled`, `ip`]:go[`Actor`, `Factor`, `Enabled`, `IP`] |
-| `Lockout` | Too many attempts stopped a login. | :rust[`login`, `ip`]:go[`Login`, `IP`] |
-| `LoggedIn` | A user logs in, or the browser remembered them. | :rust[`actor`, `ip`, `remembered`]:go[`Actor`, `IP`, `Remembered`] |
-| `LoggedOut` | A user logs out. | :rust[`actor`]:go[`Actor`] |
-| `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | :rust[`email`, `ip`]:go[`Email`, `IP`] |
-| `PasswordReset` | A user saves a new password from the link. | :rust[`actor`, `ip`]:go[`Actor`, `IP`] |
-| `AuthorizationDenied` | A user who is logged in tries something they may not do. | :rust[`actor`, `origin`, `method`, `path`]:go[`Actor`, `Origin`, `Method`, `Path`] |
-| `ExportDownloaded` | A user downloads an export. | :rust[`resource`, `actor`, `file`]:go[`Resource`, `Actor`, `File`] |
-| `ImportStarted` | An import joins the queue. | :rust[`resource`, `actor`, `rows`]:go[`Resource`, `Actor`, `Rows`] |
-| `ImportEnded` | An import finishes, fails or is cancelled. | :rust[`resource`, `actor`, `end`, `written`, `refused`]:go[`Resource`, `Actor`, `End`, `Written`, `Refused`] |
+| `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `login`, `reason`, `ip` |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
+| `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `enabled`, `ip` |
+| `Lockout` | Too many attempts stopped a login. | `login`, `ip` |
+| `LoggedIn` | A user logs in, or the browser remembered them. | `actor`, `ip`, `remembered` |
+| `LoggedOut` | A user logs out. | `actor` |
+| `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `email`, `ip` |
+| `PasswordReset` | A user saves a new password from the link. | `actor`, `ip` |
+| `AuthorizationDenied` | A user who is logged in tries something they may not do. | `actor`, `origin`, `method`, `path` |
+| `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |
+| `ImportStarted` | An import joins the queue. | `resource`, `actor`, `rows` |
+| `ImportEnded` | An import finishes, fails or is cancelled. | `resource`, `actor`, `end`, `written`, `refused` |
 
 `LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
 
-The path of a denied request leaves out its query. An export that is sent straight to the browser has no :rust[`file`]:go[`File`], because it was never stored.
+The path of a denied request leaves out its query. An export that is sent straight to the browser has no `file`, because it was never stored.
+::::
 
+::::go
+Halogen dispatches these events around logins, permissions and files, and writes each one to your log. Each holds the panel's path and the fields listed here:
+
+| Event | Sent when | Holds |
+|---|---|---|
+| `LoginFailed` | A login is refused, for the [reason it holds](#reading-why-a-login-failed). | `Login`, `Reason`, `IP` |
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `Actor`, `Factor`, `IP` |
+| `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `Actor`, `Factor`, `Enabled`, `IP` |
+| `Lockout` | Too many attempts stopped a login. | `Login`, `IP` |
+| `LoggedIn` | A user logs in, or the browser remembered them. | `Actor`, `IP`, `Remembered` |
+| `LoggedOut` | A user logs out. | `Actor` |
+| `PasswordResetRequested` | Someone asks for a reset link, even if no account has the address. | `Email`, `IP` |
+| `PasswordReset` | A user saves a new password from the link. | `Actor`, `IP` |
+| `AuthorizationDenied` | A user who is logged in tries something they may not do. | `Actor`, `Origin`, `Method`, `Path` |
+| `ExportDownloaded` | A user downloads an export. | `Resource`, `Actor`, `File` |
+| `ImportStarted` | An import joins the queue. | `Resource`, `Actor`, `Rows` |
+| `ImportEnded` | An import finishes, fails or is cancelled. | `Resource`, `Actor`, `End`, `Written`, `Refused` |
+
+`LoginFailed`, `SecondFactorFailed`, `Lockout` and `AuthorizationDenied` are logged as warnings, and so is an import that failed. The others are logged as information. If one of your listeners fails, the user's request still succeeds.
+
+The path of a denied request leaves out its query. An export that is sent straight to the browser has no `File`, because it was never stored.
+::::
+
+::::php
+Halogen writes a line to your log around logins, permissions and files. For a login, Laravel already has an event, so listen to that one. It comes from every login of your application, while Halogen logs those of a panel alone:
+
+| Event in `Illuminate\Auth\Events` | Sent when | In the log |
+|---|---|---|
+| `Failed` | A login is refused. | `Panel login failed` |
+| `Lockout` | Too many attempts stopped a login. | `Panel login locked out` |
+| `Login` | A user logs in, or the browser remembered them. | `Panel login` |
+| `Logout` | A user logs out. | `Panel logout` |
+| `PasswordResetLinkSent` | A user is sent a reset link. | `Panel password reset requested` |
+| `PasswordReset` | A user saves a new password from the link. | `Panel password reset` |
+
+The others are Halogen's, in `Halogen\Events`. Each holds the panel's ID and the fields listed here:
+
+| Event | Sent when | Holds |
+|---|---|---|
+| `SecondFactorFailed` | Someone gives a wrong code, recovery code or passkey after their password. | `actor`, `factor`, `ip` |
+| `SecondFactorChanged` | A user turns a [second factor](../users/multi-factor-authentication.md) on or off, or adds or removes a passkey. | `actor`, `factor`, `isEnabled`, `ip` |
+| `AuthorizationDenied` | A user tries something they may not do, or your access rule refuses them. | `actor`, `method`, `path` |
+| `ExportDownloaded` | A user downloads an export. | `resource`, `actor`, `file` |
+| `ImportStarted` | An import joins the queue. | `resource`, `actor`, `rows` |
+| `ImportEnded` | An import finishes, fails or is cancelled. | `resource`, `actor`, `written`, `failed`, `end`, `tenant` |
+
+A refused login, a lockout, a wrong second factor, a second factor that was turned off, a denied request and an import that didn't finish are logged as warnings. The others are logged as information. If a listener of one of Halogen's events fails, Halogen reports it and the user's request still succeeds.
+
+The path of a denied request leaves out its query. The `end` of an import is `ImportEnd::Finished`, `ImportEnd::Failed` or `ImportEnd::Cancelled`.
+::::
+
+:::rust
 For an example of a listener, see [watching for security events](../production/health-checks.md#watching-for-security-events).
+:::
+
+:::go
+For an example of a listener, see [watching for security events](../production/health-checks.md#watching-for-security-events).
+:::
 
 ### Reading why a login failed
 
+::::rust
 The login page gives everyone the same answer, so that a stranger can't find out who has an account. Your log and the event tell you the real reason:
 
 | Reason | In the log | What happened |
 |---|---|---|
-| :rust[`LoginFailure::Credentials`]:go[`halogen.LoginFailureCredentials`] | `credentials` | The password is wrong, or nobody has that login, social account or passkey. |
-| :rust[`LoginFailure::PanelAccess`]:go[`halogen.LoginFailurePanelAccess`] | `panel_access` | The user is who they say, but your [access rule](../users/index.md#panel-access) refuses them. |
-| :rust[`LoginFailure::LoginPage`]:go[`halogen.LoginFailureLoginPage`] | `login_page` | A check of your own [login page](../users/login.md) refused them. |
+| `LoginFailure::Credentials` | `credentials` | The password is wrong, or nobody has that login, social account or passkey. |
+| `LoginFailure::PanelAccess` | `panel_access` | The user is who they say, but your [access rule](../users/index.md#panel-access) refuses them. |
+| `LoginFailure::LoginPage` | `login_page` | A check of your own [login page](../users/login.md) refused them. |
 
 If a colleague says that their password doesn't work, look for their address in the log. With `panel_access`, their password is fine, so give them the role your rule asks for.
 
 Someone who logs in with a passkey types no address. For them, the login is `passkey`.
+::::
+
+::::go
+The login page gives everyone the same answer, so that a stranger can't find out who has an account. Your log and the event tell you the real reason:
+
+| Reason | In the log | What happened |
+|---|---|---|
+| `halogen.LoginFailureCredentials` | `credentials` | The password is wrong, or nobody has that login, social account or passkey. |
+| `halogen.LoginFailurePanelAccess` | `panel_access` | The user is who they say, but your [access rule](../users/index.md#panel-access) refuses them. |
+| `halogen.LoginFailureLoginPage` | `login_page` | A check of your own [login page](../users/login.md) refused them. |
+
+If a colleague says that their password doesn't work, look for their address in the log. With `panel_access`, their password is fine, so give them the role your rule asks for.
+
+Someone who logs in with a passkey types no address. For them, the login is `passkey`.
+::::
+
+::::php
+The login page gives everyone the same answer, so that a stranger can't find out who has an account. Your log tells you the real reason:
+
+| In the log | What happened |
+|---|---|
+| `Panel login failed` alone | The password is wrong, or nobody has that login, social account or passkey. |
+| `Panel authorization denied`, then `Panel login failed` | The user is who they say, but your [access rule](../users/index.md#panel-access) refuses them. |
+
+If a colleague says that their password doesn't work, look for their address in the log. If your access rule refused them, their password is fine, so give them the role your rule asks for.
+
+Someone who logs in with a passkey or another service types no address, so the `login` of that line is `null`.
+::::
 
 ### Reading a second factor
 
@@ -162,27 +327,61 @@ Both events name the factor: `app`, `email` or `passkey`. After a wrong recovery
 
 ### Account events
 
-These events cover changes to a user's own account. :rust[They are in `halogen::events` too.]:go[You find them in the `accounts` package.] Each holds the panel and the user as :rust[`actor`]:go[`Actor`]:
+::::rust
+These events cover changes to a user's own account. They are in `halogen::events` too. Each holds the panel and the user as `actor`:
 
 | Event | Sent when | Also holds |
 |---|---|---|
-| `Registered` | Someone signs up. | :rust[`ip`]:go[`IP`] |
+| `Registered` | Someone signs up. | `ip` |
 | `EmailChangeRequested` | A user asks to change their email address. | |
-| `EmailChanged` | The user confirms the address. | :rust[`ip`]:go[`IP`] |
-| `EmailChangeReverted` | The user cancels the change or takes it back. | :rust[`ip`]:go[`IP`] |
-| `PasswordConfirmed` | A user confirms their password before a protected step. | :rust[`ip`]:go[`IP`] |
-| `PasswordConfirmationFailed` | The password they gave was wrong. | :rust[`ip`]:go[`IP`] |
-| `ImpersonationStarted` | An admin starts to act as a colleague. | :rust[`impersonated`, `ip`]:go[`Impersonated`, `IP`] |
-| `ImpersonationStopped` | The admin goes back to their own account. | :rust[`impersonated`]:go[`Impersonated`] |
-| `AccountDeleted` | A user deletes their own account. | :rust[`ip`]:go[`IP`] |
+| `EmailChanged` | The user confirms the address. | `ip` |
+| `EmailChangeReverted` | The user cancels the change or takes it back. | `ip` |
+| `PasswordConfirmed` | A user confirms their password before a protected step. | `ip` |
+| `PasswordConfirmationFailed` | The password they gave was wrong. | `ip` |
+| `ImpersonationStarted` | An admin starts to act as a colleague. | `impersonated`, `ip` |
+| `ImpersonationStopped` | The admin goes back to their own account. | `impersonated` |
+| `AccountDeleted` | A user deletes their own account. | `ip` |
 
-:::rust
 `EmailChangeReverted`, `PasswordConfirmationFailed`, `ImpersonationStarted` and `AccountDeleted` are logged as warnings.
-:::
+::::
 
-:::go
+::::go
+These events cover changes to a user's own account. You find them in the `accounts` package. Each holds the panel and the user as `Actor`:
+
+| Event | Sent when | Also holds |
+|---|---|---|
+| `Registered` | Someone signs up. | `IP` |
+| `EmailChangeRequested` | A user asks to change their email address. | |
+| `EmailChanged` | The user confirms the address. | `IP` |
+| `EmailChangeReverted` | The user cancels the change or takes it back. | `IP` |
+| `PasswordConfirmed` | A user confirms their password before a protected step. | `IP` |
+| `PasswordConfirmationFailed` | The password they gave was wrong. | `IP` |
+| `ImpersonationStarted` | An admin starts to act as a colleague. | `Impersonated`, `IP` |
+| `ImpersonationStopped` | The admin goes back to their own account. | `Impersonated` |
+| `AccountDeleted` | A user deletes their own account. | `IP` |
+
 Halogen logs them as `Panel account event`. Only `AccountDeleted` is a warning, with a message of its own.
-:::
+::::
+
+::::php
+These events cover changes to a user's own account. Each holds the panel, the user as `actor`, and their network address as `ip`:
+
+| Event | Sent when |
+|---|---|
+| `PasswordUpdated` | A user changes their password on their profile. |
+| `PasswordConfirmed` | A user confirms their password before a protected step. |
+| `PasswordConfirmationFailed` | The password they gave was wrong. |
+| `EmailChangeRequested` | A user asks to change their email address. |
+| `EmailChanged` | The user confirms the address. |
+| `EmailChangeReverted` | The user cancels the change or takes it back. |
+| `ImpersonationStarted` | An admin starts to act as a colleague, whose ID is in `impersonated`. |
+| `ImpersonationStopped` | The admin goes back to their own account. It has no `ip`. |
+| `AccountDeleted` | A user deletes their own account. |
+
+`PasswordConfirmationFailed`, `EmailChangeReverted` and `ImpersonationStarted` are logged as warnings.
+
+Saving the profile sends `PageSaved`, since the profile is a page with a form.
+::::
 
 ### Token and AI app events
 
@@ -190,28 +389,59 @@ These events cover [access tokens](../ai-and-api/access-tokens.md) and [connecte
 
 | Event | Sent when | Holds |
 |---|---|---|
-| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`] |
-| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`]:go[`Actor`, `User`, `Token`] |
-| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `grant`, `issuer`]:go[`Actor`, `Client`, `Grant`, `Issuer`] |
-| :rust[`AiClientRevoked`]:go[`ClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`]:go[`Actor`, `User`, `Client`] |
-| :rust[`AiScopeElevated`]:go[`ScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `added`]:go[`Actor`, `Client`, `Added`] |
-| :rust[`AiGrantRefused`]:go[`GrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`] |
+| `AccessTokenCreated` | A user creates a token. | :rust[`actor`, `token`, `name`, `grant`, `expires_at`]:go[`Actor`, `Token`, `Name`, `Grant`, `ExpiresAt`]:php[`actor`, `token`, `name`, `abilities`, `tenants`, `expiresAt`] |
+| `AccessTokenRevoked` | Someone revokes a token. | :rust[`actor`, `user`, `token`]:go[`Actor`, `User`, `Token`]:php[`actor`, `user`, `token`] |
+| :rust[`AiClientAuthorized`]:go[`ClientAuthorized`]:php[`AiClientAuthorized`] | A user connects an app. | :rust[`actor`, `client`, `grant`, `issuer`]:go[`Actor`, `Client`, `Grant`, `Issuer`]:php[`actor`, `client`, `abilities`, `tenants`, `issuer`] |
+| :rust[`AiClientRevoked`]:go[`ClientRevoked`]:php[`AiClientRevoked`] | Someone disconnects an app. | :rust[`actor`, `user`, `client`]:go[`Actor`, `User`, `Client`]:php[`actor`, `user`, `client`] |
+| :rust[`AiScopeElevated`]:go[`ScopeElevated`]:php[`AiScopeElevated`] | A user gives an app more access than it had. | :rust[`actor`, `client`, `added`]:go[`Actor`, `Client`, `Added`]:php[`actor`, `client`, `added`, `tenants`] |
+| :rust[`AiGrantRefused`]:go[`GrantRefused`]:php[`AiGrantRefused`] | Halogen refuses a login from your [identity provider](../ai-and-api/oauth.md#enterprise). | :rust[`issuer`, `client`, `reason`, `ip`]:go[`Issuer`, `Client`, `Reason`, `IP`]:php[`issuer`, `client`, `reason`, `ip`] |
 
 The token is given by its ID. When one user revokes the access of another, the actor is the one who did it. The last event is logged as a warning.
 
 ### Laravel's own events
 
-Laravel dispatches its authentication events too, from :rust[`laravel::auth::events`]:go[the `auth` package]. They don't say which panel was used:
+::::rust
+Laravel dispatches its authentication events too, from `laravel::auth::events`. They don't say which panel was used:
 
 | When a user | Laravel sends |
 |---|---|
 | Logs in | `AttemptingLogin`, then `LoggedIn` or `LoginFailed` |
 | Is stopped after too many attempts | `LoginThrottled` alone |
 | Logs in with another service | The same events, with a login such as `github:1234` |
-| Comes back with "Remember me" | `LoggedIn`, with :rust[`remember`]:go[`Remember`] set |
+| Comes back with "Remember me" | `LoggedIn`, with `remember` set |
 | Signs up | `Registered`, then `LoggedIn` |
 | Resets a password | `PasswordResetLinkSent` when the link is sent, then `PasswordReset` |
-| Acts as a colleague, or goes back | :rust[`LoggedIn` both times]:go[Nothing] |
+| Acts as a colleague, or goes back | `LoggedIn` both times |
+::::
+
+::::go
+Laravel dispatches its authentication events too, from the `auth` package. They don't say which panel was used:
+
+| When a user | Laravel sends |
+|---|---|
+| Logs in | `AttemptingLogin`, then `LoggedIn` or `LoginFailed` |
+| Is stopped after too many attempts | `LoginThrottled` alone |
+| Logs in with another service | The same events, with a login such as `github:1234` |
+| Comes back with "Remember me" | `LoggedIn`, with `Remember` set |
+| Signs up | `Registered`, then `LoggedIn` |
+| Resets a password | `PasswordResetLinkSent` when the link is sent, then `PasswordReset` |
+| Acts as a colleague, or goes back | Nothing |
+::::
+
+::::php
+The panel logs a user in through your application's guard, so your listeners hear the same events as on your own login page. They don't say which panel was used:
+
+| When a user | Laravel sends |
+|---|---|
+| Logs in | `Attempting`, then `Validated`, `Login` and `Authenticated`, or `Failed` |
+| Is stopped after too many attempts | `Lockout` alone |
+| Logs in with another service | The same events, without credentials |
+| Comes back with "Remember me" | `Login`, with `remember` set |
+| Signs up | `Registered`, then `Login` |
+| Confirms their email address | `Verified` |
+| Acts as a colleague, or goes back | Nothing |
+| Resets a password | `PasswordResetLinkSent` when the link is sent, then `PasswordReset` |
+::::
 
 ## Realtime events
 
@@ -219,8 +449,8 @@ If your panel [updates itself](../panels/realtime.md), Halogen also broadcasts t
 
 | Event | Sent when | Holds |
 |---|---|---|
-| :rust[`halogen::broadcast::RecordsChanged`]:go[`halogen.RecordsChanged`] | Records of a resource change. | :rust[`panel`, `tenant`, `resource`, `keys`, `actor`, `deleted`]:go[`Panel`, `Tenant`, `Resource`, `Keys`, `Actor`, `Deleted`] |
-| :rust[`halogen::discussions::DiscussionChanged`]:go[`halogen.DiscussionChanged`] | Someone posts, edits or removes a message. | :rust[`message`]:go[`Message`] |
+| :rust[`halogen::broadcast::RecordsChanged`]:go[`halogen.RecordsChanged`]:php[`Halogen\Events\RecordsChanged`] | Records of a resource change. | :rust[`panel`, `tenant`, `resource`, `keys`, `actor`, `deleted`]:go[`Panel`, `Tenant`, `Resource`, `Keys`, `Actor`, `Deleted`]:php[`panel`, `tenant`, `resource`, `keys`, `actor`, `deleted`] |
+| :rust[`halogen::discussions::DiscussionChanged`]:go[`halogen.DiscussionChanged`]:php[`Halogen\Events\DiscussionChanged`] | Someone posts, edits or removes a message. | :rust[`message`]:go[`Message`]:php[`message`] |
 
 One `RecordsChanged` names up to 100 records. The [broadcasts page](../shared/broadcasts.md) lists the channels.
 
@@ -228,10 +458,28 @@ One `RecordsChanged` names up to 100 records. The [broadcasts page](../shared/br
 
 You may check that a request sent an event with these helpers. See [testing events](../testing/actions-and-accounts.md#events-and-notifications) for full examples.
 
-| To check | Rust | Go |
-|---|---|---|
-| A write event | `assert_write_event` | `AssertWriteEvent` |
-| An action event | `assert_write_event` | `AssertActionEvent` |
-| A security, account or token event | `assert_security_event` | `AssertSecurityEvent` |
-| A changed record, on the broadcast | `assert_record_broadcast` | `AssertRecordBroadcast` |
-| A changed discussion, on the broadcast | `assert_discussion_broadcast` | `AssertDiscussionBroadcast` |
+:::rust
+| To check | Helper |
+|---|---|
+| A write event or an action event | `assert_write_event` |
+| A security, account or token event | `assert_security_event` |
+| A changed record, on the broadcast | `assert_record_broadcast` |
+| A changed discussion, on the broadcast | `assert_discussion_broadcast` |
+:::
+
+:::go
+| To check | Helper |
+|---|---|
+| A write event | `AssertWriteEvent` |
+| An action event | `AssertActionEvent` |
+| A security, account or token event | `AssertSecurityEvent` |
+| A changed record, on the broadcast | `AssertRecordBroadcast` |
+| A changed discussion, on the broadcast | `AssertDiscussionBroadcast` |
+:::
+
+:::php
+| To check | Helper |
+|---|---|
+| Any event | Laravel's `Event::fake` and `Event::assertDispatched` |
+| A changed record, on the broadcast | `assertRecordBroadcast` |
+:::

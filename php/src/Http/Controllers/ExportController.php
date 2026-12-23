@@ -23,6 +23,7 @@ use Halogen\PanelResources;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Halogen\Tenancy\CurrentTenant;
 use Halogen\Transfers\Origin;
 use Halogen\Transfers\TransferFiles;
@@ -207,6 +208,6 @@ final readonly class ExportController
 
     private function downloaded(string $file): void
     {
-        event(new ExportDownloaded($this->panel->id, ManagedResource::classOf($this->resource), Auth::id(), $file));
+        Dispatch::event(new ExportDownloaded($this->panel->id, ManagedResource::classOf($this->resource), Auth::id(), $file));
     }
 }

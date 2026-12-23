@@ -397,3 +397,22 @@ it('words what it tells in the language of each reader', function () {
         ->and(app()->getLocale())->toBe('en');
     Mail::assertSent(DiscussionEmail::class, fn (DiscussionEmail $mail): bool => $mail->title === 'Ada Lovelace đã nhắc tới bạn trong Night train');
 });
+
+it('neither waits for a save nor takes its toast', function () {
+    [$publication] = bureau();
+    $path = threadOf(dispatched($publication));
+    holdSession();
+
+    $id = idOf(says($path));
+    patchJson("{$path}/{$id}", ['body' => 'Done'])->assertOk();
+    getJson($path)->assertOk();
+    getJson("{$path}/mentions")->assertOk();
+    deleteJson("{$path}/{$id}")->assertNoContent();
+});
+
+it('finds a colleague whatever the case and the accents of their name', function (string $search) {
+    [$publication] = bureau();
+    $colleague = colleague($publication, name: 'Nguyễn Thị Søren');
+
+    getJson(threadOf(dispatched($publication)).'/mentions?'.http_build_query(['search' => $search]))->assertExactJson([['id' => $colleague->id, 'name' => 'Nguyễn Thị Søren']]);
+})->with(['nguyen', 'NGUYỄN', "Nguye\u{0302}\u{0303}n", 'soren']);
