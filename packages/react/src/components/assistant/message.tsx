@@ -294,7 +294,7 @@ function Step({
                 if (!open || sent !== null || !conversation) return;
                 toolCall(conversationsUrl, conversation, part.toolCallId).then(
                     (call) => setSent(JSON.stringify(call.result, null, 2)),
-                    () => setSent(''),
+                    () => {},
                 );
             }}
         >
