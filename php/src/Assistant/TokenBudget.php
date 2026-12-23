@@ -6,6 +6,7 @@ namespace Halogen\Assistant;
 
 use Carbon\CarbonImmutable;
 use Halogen\PanelDefinition;
+use Halogen\Panels;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
@@ -19,13 +20,21 @@ final readonly class TokenBudget
 {
     private const string TABLE = 'halogen_conversation_tokens';
 
-    public function __construct(private PanelDefinition $panel) {}
+    public function __construct(private PanelDefinition $panel, private Panels $panels) {}
 
+    /** Whether the user's answers took the day's budget, in each panel that the same users log in to. */
     public function isSpent(): bool
     {
         $budget = $this->panel->assistant?->dailyTokenBudget;
+        if ($budget === null) {
+            return false;
+        }
+        $panels = array_filter($this->panels->all(), fn (PanelDefinition $panel): bool => $panel->userProvider() === $this->panel->userProvider());
 
-        return $budget !== null && (int) $this->connection()->table(self::TABLE)->where($this->day())->sum('tokens') >= $budget;
+        return (int) $this->connection()->table(self::TABLE)
+            ->where(array_diff_key($this->day(), ['panel' => true]))
+            ->whereIn('panel', array_map(fn (PanelDefinition $panel): string => $panel->id, $panels))
+            ->sum('tokens') >= $budget;
     }
 
     public function spend(int $tokens): void

@@ -24,6 +24,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final readonly class Answering
 {
+    // When to ask again for a slot, which comes free as an answer ends.
+    private const int BUSY_SECONDS = 10;
+
     public function __construct(
         private Toolboxes $toolboxes,
         private PanelDefinition $panel,
@@ -32,16 +35,20 @@ final readonly class Answering
         private Conversations $conversations,
         private TokenBudget $budget,
         private RateLimiter $limiter,
+        private AnswerSlots $slots,
     ) {}
 
     /** @param list<SharedItem> $shared */
     public function ask(?Conversation $conversation, Authenticatable $user, string $text, array $shared): StreamedResponse
     {
         $this->limit($user);
-        $calls = $this->calls($user, $conversation, $shared);
-        [$question, $answer] = $this->conversations->ask($conversation, $user, $text, self::prompt($text, $shared), $shared, array_map($calls->label(...), $shared));
 
-        return $this->run($user, $question, $answer, $shared);
+        return $this->slots->hold($user, 'runs', function () use ($conversation, $user, $text, $shared): StreamedResponse {
+            $calls = $this->calls($user, $conversation, $shared);
+            [$question, $answer] = $this->conversations->ask($conversation, $user, $text, self::prompt($text, $shared), $shared, array_map($calls->label(...), $shared));
+
+            return $this->run($user, $question, $answer, $shared);
+        }) ?? $this->refuseBusy();
     }
 
     /** @param non-empty-list<ApprovalAnswer> $answers */
@@ -55,11 +62,24 @@ final readonly class Answering
         if (count($named) !== count($waiting) || array_diff($waiting, $named) !== []) {
             MessageBody::unanswered();
         }
-        $this->conversations->resume($answer);
-        $question = $this->conversations->questionOf($answer);
-        $shared = array_map(fn (array $sent): SharedItem => new SharedItem($sent), Steps::read($question->steps)->shared);
 
-        return $this->run($user, $question, $answer, $shared, $answers);
+        return $this->slots->hold($user, 'runs', function () use ($answer, $user, $answers): StreamedResponse {
+            $this->conversations->resume($answer);
+            $question = $this->conversations->questionOf($answer);
+            $shared = array_map(fn (array $sent): SharedItem => new SharedItem($sent), Steps::read($question->steps)->shared);
+
+            return $this->run($user, $question, $answer, $shared, $answers);
+        }) ?? $this->refuseBusy();
+    }
+
+    /** The answer that another request runs, or null when none does. */
+    public function follow(Conversation $conversation, Authenticatable $user): ?StreamedResponse
+    {
+        $answer = $this->conversations->open($conversation);
+
+        return $answer === null || Conversations::statusOf($answer) !== AnswerStatus::Running
+            ? null
+            : $this->slots->hold($user, 'followers', fn (): StreamedResponse => MessageStream::follow($answer)) ?? $this->refuseBusy();
     }
 
     /**
@@ -91,12 +111,17 @@ final readonly class Answering
     private function limit(Authenticatable $user): void
     {
         $key = "halogen.{$this->panel->id}.assistant:".json_encode($user->getAuthIdentifier());
-        if (! $this->limiter->attempt($key, $this->panel->assistant->rateLimit ?? 0, fn (): bool => true)) {
-            $this->refuse($this->limiter->availableIn($key), 'errors.descriptions.too_many_requests');
+        if ($this->limiter->hit($key) > ($this->panel->assistant->rateLimit ?? 0)) {
+            $this->refuse(max(1, $this->limiter->availableIn($key)), 'errors.descriptions.too_many_requests');
         }
         if ($this->budget->isSpent()) {
             $this->refuse($this->budget->secondsLeft(), 'assistant.errors.budget');
         }
+    }
+
+    private function refuseBusy(): never
+    {
+        $this->refuse(self::BUSY_SECONDS, 'errors.descriptions.too_many_requests');
     }
 
     private function refuse(int $seconds, string $message): never

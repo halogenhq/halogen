@@ -53,7 +53,7 @@ final class PruneCommand extends Command
                 $this->components->info(sprintf("Deleted %d entries of the [%s] panel's activity log.", $deleted, $panel->id));
             }
             if ($panel->assistant !== null) {
-                (new TokenBudget($panel))->prune();
+                (new TokenBudget($panel, $panels))->prune();
                 $days = $panel->assistant->retention;
                 if ($days !== null) {
                     $this->components->info(sprintf("Deleted %d conversations with the [%s] panel's assistant.", Conversations::prune($panel, $days), $panel->id));

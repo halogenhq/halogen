@@ -2,24 +2,33 @@
 
 declare(strict_types=1);
 
+use Halogen\Assistant\AnswerSlots;
 use Halogen\Assistant\AnswerStatus;
 use Halogen\Assistant\AssistantAccess;
 use Halogen\Assistant\Conversation;
 use Halogen\Assistant\ConversationMessage;
+use Halogen\Panel;
+use Halogen\Panels;
 use Halogen\Schema\MessageStatus;
+use Halogen\Testing\AssistantAnswer;
 use Halogen\Testing\Reply;
 use Halogen\Tests\ConversationTestCase;
+use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Wire\AidePanelProvider;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Http\Request;
 use Illuminate\Session\Store;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Sleep;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\post;
@@ -83,18 +92,19 @@ it('reads what the user shares again, as the user', function () {
     $chat = $this->panel('aide', $desk->forge)->assistant();
     $chat->shareRecord('articles', $desk->article)->shareRecord('articles', $desk->foreign)
         ->shareList('articles', 'filter[section]=news&token=secret-in-the-address&sort=-title')
+        ->shareList('articles')
         ->shareSelection('issues', [$desk->issue, $desk->other])
         ->shareForm('articles', ['title' => 'Unsaved words', 'nope' => 'Smuggled'], $desk->article)
         ->shareRecord('tags', 1);
     $answer = $chat->send('What is this?')->assertToolCalled('get-shared-context');
 
     $fake->assertOffered(['describe-resources', 'list-records', 'get-record', 'search-records', 'create-record', 'update-record', 'delete-record', 'run-action', 'show-screen', 'get-shared-context', 'suggest-edits'])
-        ->assertPrompted('The user shares a record of `articles`; a record of `articles`; the list of `articles` as they see it; records that they selected in `issues`; the form of `articles` that they are editing; a record of `tags`: call get-shared-context to read it.')
+        ->assertPrompted('The user shares a record of `articles`; a record of `articles`; the list of `articles` as they see it; the list of `articles` as they see it; records that they selected in `issues`; the form of `articles` that they are editing; a record of `tags`: call get-shared-context to read it.')
         ->assertPrompted('Unsaved words')->assertPrompted('Borrowing')
         ->assertNotPrompted('Lending')->assertNotPrompted('July')->assertNotPrompted('Smuggled')->assertNotPrompted('secret-in-the-address');
     $read = $chat->request('GET', "/{$chat->conversation()}/calls/call-1-0")->json('result.shared.*.read.error');
-    expect($read)->toBe([null, 'not_found', null, null, null, 'not_found']);
-    $chat->show()->assertJsonPath('messages.0.metadata.shared.0.label', 'Borrowing')->assertJsonPath('messages.0.metadata.shared.1.label', (string) $desk->foreign->id)->assertJsonPath('messages.0.metadata.shared.3.label', 'issues · 2');
+    expect($read)->toBe([null, 'not_found', null, null, null, null, 'not_found']);
+    $chat->show()->assertJsonPath('messages.0.metadata.shared.0.label', 'Borrowing')->assertJsonPath('messages.0.metadata.shared.1.label', (string) $desk->foreign->id)->assertJsonPath('messages.0.metadata.shared.4.label', 'issues · 2');
 });
 
 it('suggests values for the form that the user shares, and saves none', function () {
@@ -270,3 +280,119 @@ it('answers nobody who acts as another user', function () {
     $session->put('halogen.impersonation.web', ['panel' => 'aide', 'user' => (string) $desk->ada->id, 'by' => '9', 'password' => '', 'passed' => true]);
     expect($access->admits($request, $desk->ada))->toBeFalse();
 });
+
+it('counts a message before it lets one through', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    AidePanelProvider::$assistant?->rateLimit(1);
+    $this->fakeAssistant(Reply::text('One.'), Reply::text('Two.'));
+    // Another message comes while this one reads the count.
+    $first = null;
+    Event::listen(CacheMissed::class, function (CacheMissed $read) use (&$first, $desk): void {
+        if ($first === null && str_contains($read->key, 'halogen.aide.assistant')) {
+            $first = 0;
+            $first = $this->panel('aide', $desk->forge)->assistant()->send('One')->response->getStatusCode();
+        }
+    });
+
+    $this->panel('aide', $desk->forge)->assistant()->send('Two')->assertHttpStatus(429)->response->assertHeader('Retry-After');
+    expect($first)->toBe(200);
+});
+
+it('runs three answers of a user at once', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $send = fn (): AssistantAnswer => $this->panel('aide', $desk->forge)->assistant()->send('Go');
+    $told = [];
+    $this->fakeAssistant(
+        Reply::text('One.')->during(fn () => $send()->assertText('Two.')),
+        Reply::text('Two.')->during(fn () => $send()->assertText('Three.')),
+        Reply::text('Three.')->during(function () use ($send, $desk, &$told): void {
+            $refused = $send();
+            $told = [$refused->response->getStatusCode(), $refused->response->headers->has('Retry-After'), Conversation::query()->count()];
+            $told[] = app(AnswerSlots::class)->hold(WireTestCase::editor('editor', $desk->forge), 'runs', fn (): StreamedResponse => new StreamedResponse) !== null;
+        }),
+        Reply::text('Again.'),
+    );
+
+    $send()->assertText('One.')->assertStatus(MessageStatus::Completed);
+    expect($told)->toBe([429, true, 3, true]);
+    $send()->assertText('Again.');
+});
+
+it('gives the turn back where no answer runs', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $chat = $this->panel('aide', $desk->forge)->assistant();
+    $this->fakeAssistant(Reply::text('One.')->during(function () use ($chat): void {
+        $chat->in(Conversation::query()->sole()->id);
+        foreach (range(1, 4) as $_) {
+            $chat->send('Go on')->assertHttpStatus(409);
+        }
+    }), Reply::text('Two.'));
+
+    $chat->send('Go')->assertText('One.');
+    $chat->send('Go on')->assertText('Two.');
+});
+
+it('lets five pages of a user follow at once', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $this->fakeAssistant(Reply::text('One.'));
+    $chat = $this->panel('aide', $desk->forge)->assistant();
+    $chat->send('One');
+    $answer = ConversationMessage::query()->where('role', 'assistant')->sole();
+    $answer->update(['status' => AnswerStatus::Running]);
+    Conversation::query()->update(['running_message_id' => $answer->id]);
+    [$pages, $statuses] = [1, []];
+    Sleep::fake();
+    Sleep::whenFakingSleep(function () use ($chat, $answer, &$pages, &$statuses): void {
+        if ($pages < 6) {
+            $pages++;
+            $statuses[] = $chat->follow()->response->getStatusCode();
+        }
+        $answer->update(['status' => AnswerStatus::Completed]);
+    });
+
+    $chat->follow()->assertStatus(MessageStatus::Completed);
+    expect($statuses)->toBe([429, 200, 200, 200, 200]);
+});
+
+it('holds the user to one budget in every panel that they log in to', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    config(['auth.guards.members' => ['driver' => 'session', 'provider' => 'members'], 'auth.providers.members' => ['driver' => 'eloquent', 'model' => Editor::class]]);
+    $spent = fn (string $panel, int $tokens) => DB::table('halogen_conversation_tokens')->insert(['panel' => $panel, 'user_id' => $desk->ada->id, 'day' => now()->toDateString(), 'tokens' => $tokens]);
+    AidePanelProvider::$assistant?->dailyTokenBudget(1000);
+    $this->fakeAssistant(Reply::text('One.')->usage(300, 100));
+    // Its users aren't these, whatever their keys.
+    app(Panels::class)->add(Panel::make('members')->guard('members')->renderer(PlainRenderer::class)->accessFor('open-admin')->definition());
+    $spent('members', 5000);
+    $chat = $this->panel('aide', $desk->forge)->assistant();
+    $chat->send('One')->assertText('One.');
+    $spent('wire', 600);
+    $chat->send('Two')->assertHttpStatus(429)->response->assertJsonPath('message', 'Today\'s budget of the assistant is spent. It\'s back tomorrow.');
+});
+
+it('takes a bounded share with a message', function (array $shared) {
+    /** @var ConversationTestCase $this */
+    /** @var array<string, mixed> $shared */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $this->fakeAssistant();
+
+    $this->panel('aide', $desk->forge)->assistant()->share($shared)->send('Look')->assertHttpStatus(422)->response
+        ->assertJsonPath('errors.context.0', 'The request is too large for the model. Start a new conversation, or ask about fewer records.');
+    expect(Conversation::query()->count())->toBe(0);
+})->with([
+    'a form of many bytes' => [['type' => 'form', 'resource' => 'articles', 'values' => ['title' => str_repeat('a', 1 << 18)]]],
+    'a form of many levels' => [['type' => 'form', 'resource' => 'articles', 'values' => ['title' => array_reduce(range(1, 100), fn (array $under): array => [$under], [])]]],
+    'a selection of many records' => [['type' => 'selection', 'resource' => 'articles', 'selection' => ['keys' => array_map(strval(...), range(1, 1001))]]],
+    'every record but many' => [['type' => 'selection', 'resource' => 'articles', 'query' => '', 'selection' => ['all' => true, 'except' => array_map(strval(...), range(1, 1001))]]],
+    'a long key' => [['type' => 'record', 'resource' => 'articles', 'key' => str_repeat('a', 1 << 18)]],
+]);

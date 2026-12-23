@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Halogen\Http\Controllers;
 
 use Halogen\Assistant\Answering;
-use Halogen\Assistant\AnswerStatus;
 use Halogen\Assistant\AssistantAccess;
 use Halogen\Assistant\Conversations;
 use Halogen\Assistant\MessageBody;
-use Halogen\Assistant\MessageStream;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -43,10 +41,9 @@ final readonly class AnswerController
     /** The run that goes on, for a page that didn't start it. */
     public function show(Request $request, string $conversation): StreamedResponse|Response
     {
-        $this->user($request);
-        $answer = $this->conversations->open($this->conversations->find($conversation));
+        $user = $this->user($request);
 
-        return $answer === null || Conversations::statusOf($answer) !== AnswerStatus::Running ? response()->noContent() : MessageStream::follow($answer);
+        return $this->answering->follow($this->conversations->find($conversation), $user) ?? response()->noContent();
     }
 
     public function destroy(Request $request, string $conversation): Response
