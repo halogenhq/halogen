@@ -13,6 +13,7 @@ use Halogen\Form\Form;
 use Halogen\Form\Select;
 use Halogen\Form\Textarea;
 use Halogen\Form\TextInput;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\SelectFilter;
@@ -123,6 +124,11 @@ final class StaffResource extends Resource
                     ? $query->whereIn('timezone', $zones)->orWhereNull('timezone')
                     : $query->whereIn('timezone', $zones)),
         ]);
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit()];
     }
 
     /**

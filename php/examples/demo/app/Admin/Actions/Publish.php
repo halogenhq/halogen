@@ -34,6 +34,7 @@ final class Publish extends Action
     {
         return $action
             ->label(__('Publish'))
+            ->pastLabel(__('Published'))
             ->color(Color::Success)
             ->requiresConfirmation()
             ->modalDescriptionUsing(fn (Post $post): string => __('Readers see “:title” on the website.', ['title' => $post->title]))

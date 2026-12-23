@@ -29,6 +29,7 @@ final class CopyCategoryToSelected extends Action
     {
         return $action
             ->label(__('Copy category to selected'))
+            ->pastLabel(__('Copied the category to other posts'))
             ->icon(Icon::FolderInput)
             ->requiresConfirmation()
             ->modalDescription(__("The selected posts take this post's category and subcategory."))

@@ -29,6 +29,7 @@ final class SubmitForReview extends Action
     {
         return $action
             ->label(__('Submit for review'))
+            ->pastLabel(__('Submitted it for review'))
             ->requiresConfirmation()
             ->modalDescriptionUsing(fn (Post $post): string => __('The editors review “:title” before it\'s published.', ['title' => $post->title]));
     }

@@ -131,7 +131,6 @@
         { "case": "notifications/mark-read", "phase": "T78.21" },
         { "case": "pages/columns-in-the-staff-members-language", "phase": "T78.11" },
         { "case": "pages/desks-in-the-staff-members-language", "phase": "T78.11" },
-        { "case": "pages/header-beside-the-tabs", "phase": "T78.13" },
         { "case": "pages/plugin-in-the-hosts-words", "phase": "T78.45" },
         { "case": "pages/plugin-media-library-photos", "phase": "T78.45" },
         { "case": "pages/plugin-operations-seeded-work", "phase": "T78.45" },

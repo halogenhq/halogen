@@ -31,6 +31,7 @@ final class SchedulePost extends Action implements FooterAction
     {
         return $action
             ->label(__('Schedule instead'))
+            ->pastLabel(__('Scheduled'))
             ->schema(SchedulePostInput::class, fn (Columns $input): array => [
                 DateTimePicker::make($input->publish_on)
                     ->required()

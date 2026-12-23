@@ -25,6 +25,7 @@ use Halogen\Form\TagsInput;
 use Halogen\Form\TextInput;
 use Halogen\Form\Toggle;
 use Halogen\Form\ToggleButtons;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Schema\Color;
 use Halogen\Schema\Icon;
@@ -68,7 +69,8 @@ final class MeetupResource extends Resource
                     __('Hands-on') => self::levels(Level::Beginner, Level::Intermediate),
                     __('Deep dives') => self::levels(Level::Advanced, Level::Masterclass),
                 ])
-                ->disabledOptions(Level::Masterclass),
+                ->disabledOptions(Level::Masterclass)
+                ->default(Level::Open),
             // Venues book their rooms by the quarter hour, and the registration closes on one too.
             DateRangePicker::make($meetup->starts_at, $meetup->ends_at)
                 ->label(__('When'))
@@ -174,6 +176,11 @@ final class MeetupResource extends Resource
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSort($meetup->starts_at, SortDirection::Descending)
             ->recordActions([ActionGroup::make([EditAction::make(), $this->nextMonth(), DeleteAction::make()])]);
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit()];
     }
 
     private function nextMonth(): ReplicateAction

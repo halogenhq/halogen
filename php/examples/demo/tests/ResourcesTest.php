@@ -8,6 +8,7 @@ use App\Models\Meetup;
 use App\Models\Post;
 use App\Models\User;
 use App\Models\Venue;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -254,4 +255,25 @@ it('files a post under its section, for verified staff to review', function () {
 
     actingAs(persona(Role::Contributor));
     getJson('/admin/forge/posts/fields/subcategory_id/options?'.http_build_query(['parent' => $news->id]))->assertForbidden();
+});
+
+it("shows a post's pages as tabs, and its header without them", function () {
+    $post = Post::query()->where('published', true)->firstOrFail();
+    $tabs = fn (string $page) => fn (AssertableInertia $shown) => $shown
+        ->where('subNavigation', [
+            ['label' => 'View', 'url' => "/admin/forge/posts/{$post->id}", 'icon' => 'eye', 'isActive' => $page === 'view'],
+            ['label' => 'Edit', 'url' => "/admin/forge/posts/{$post->id}/edit", 'icon' => 'pencil', 'isActive' => $page === 'edit'],
+        ])
+        ->where('headerActions', fn (Collection $actions) => ! $actions->pluck('name')->contains($page === 'view' ? 'edit' : 'view'));
+
+    actingAs(persona(Role::Editor));
+    get("/admin/forge/posts/{$post->id}")->assertInertia($tabs('view'));
+    get("/admin/forge/posts/{$post->id}/edit")->assertInertia($tabs('edit'));
+});
+
+it('puts the stage and the own posts beside the search of the posts', function () {
+    actingAs(persona(Role::Editor));
+
+    get('/admin/forge/posts')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('resource.table.filters', fn (Collection $filters) => $filters->where('promoted', true)->pluck('name')->all() === ['stage', 'mine']));
 });
