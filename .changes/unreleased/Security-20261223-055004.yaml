@@ -1,0 +1,3 @@
+kind: Security
+body: "The Activity page shows a record's entries only to a user whom both `view` and `view_activity` (`ViewActivity`) of its policy allow. It asked `view` alone."
+time: 2026-12-23T05:50:04.000000+07:00
