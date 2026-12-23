@@ -69,6 +69,7 @@ final readonly class PanelDefinition
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,
+        public bool $hasReadinessRoute,
     ) {}
 
     /** @return array<string, string> The directories that the panel serves, by their namespaces under `/vendor`. */

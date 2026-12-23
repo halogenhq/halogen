@@ -125,6 +125,8 @@ final class Panel
 
     private bool $isBroadcasting = false;
 
+    private bool $hasReadinessRoute = false;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
@@ -873,6 +875,18 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Answers `GET {path}/ready` with a 204 once the database has the tables and the columns that the panel reads and its
+     * disk takes a file, and with a 503 before. A load balancer asks it, without a session and six times a minute at most,
+     * and `halogen:doctor` tells what is wrong.
+     */
+    public function readinessRoute(): self
+    {
+        $this->hasReadinessRoute = true;
+
+        return $this;
+    }
+
     /** @internal */
     public function definition(): PanelDefinition
     {
@@ -912,6 +926,7 @@ final class Panel
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
+            hasReadinessRoute: $this->hasReadinessRoute,
         );
     }
 
