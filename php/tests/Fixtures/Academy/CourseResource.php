@@ -16,6 +16,7 @@ use Halogen\Eloquent\Relation;
 use Halogen\Form\FileUpload;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
+use Halogen\Navigation\SubNavigationPage;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
@@ -43,6 +44,16 @@ class CourseResource extends Resource
             TextInput::make($course->stage)->readOnly(),
             FileUpload::make($course->cover)->disk('local')->directory('covers')->image()->maxSize(100),
         ]);
+    }
+
+    public function recordSubNavigation(): array
+    {
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::resource(LessonResource::class)];
+    }
+
+    public function relationManagers(): array
+    {
+        return [CourseLessons::class];
     }
 
     public function table(Columns $course): Table

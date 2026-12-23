@@ -57,15 +57,15 @@ final readonly class RecordWriter
     {
         $record = $resource instanceof ManagedResource ? $resource->newRecord() : new ($resource->model());
         $linked = $record->getConnection()->transaction(function () use ($resource, $record, $attributes, $form): array {
+            $this->hold($resource);
             if ($resource instanceof ManagedResource) {
-                $this->hold($resource);
                 $this->access->authorizeSave($resource, null);
             }
             $attributes = $this->files->store($resource, ($form ?? $resource->resolveForm())->fields, $record, $attributes);
             [$columns, $links, $lists] = $this->split($resource, $resource->mutateBeforeCreate($attributes));
             $this->items->authorizeNew($resource, [...$columns, ...$lists]);
             [$keys] = $this->precede($resource, $record, $lists);
-            $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : [])]);
+            $record->forceFill([...$columns, ...$keys, ...($resource instanceof ManagedResource ? $resource->foreignKey() : $resource->parentKey())]);
             $this->tenant->fill($resource, $record);
             $resource->beforeCreate($record);
             $record->saveOrFail();
@@ -289,17 +289,24 @@ final readonly class RecordWriter
     }
 
     /**
-     * Locks the owner of related records before a write of one, and asks for it again. Any other resource has none.
+     * Locks the owner of related records, or the parent of a nested resource's, before a write of one, and asks for it
+     * again. Any other resource has none.
      *
      * @param  \Halogen\Resource<Model>  $resource
      */
     public function hold(Resource $resource): void
     {
         if ($resource instanceof ManagedResource) {
+            $this->hold($resource->holder);
             // One in the trash takes no change of what it relates.
             $owner = $resource->holder->scopedQuery()->whereKey($resource->owner->getKey())->lockForUpdate()->firstOrFail();
             $this->access->authorize($resource->holder, $resource->ability, $owner);
             abort_unless($resource->registered->manager->isVisible($owner), 404);
+        }
+        $parents = $resource->parentResource();
+        $parent = $resource->parentRecord();
+        if ($parents !== null && $parent !== null) {
+            $this->access->authorize($parents, 'view', $parents->scopedQuery()->whereKey($parent->getKey())->lockForUpdate()->firstOrFail());
         }
     }
 

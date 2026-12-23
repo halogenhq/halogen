@@ -117,7 +117,7 @@ final class ManagedResource extends Resource
 
     public function tenantOwnershipRelationship(Columns $columns): ?Relation
     {
-        return $this->related->tenantOwnershipRelationship($columns);
+        return $this->related->resolveTenantOwnershipRelationship();
     }
 
     public function isScopedToTenant(): bool

@@ -45,10 +45,12 @@ final readonly class BindRelationManager
         $this->access->authorize($related, 'viewAny');
         abort_unless($manager->manager->isVisible($owner), Response::HTTP_NOT_FOUND);
 
-        $route->setParameter('resource', $this->resources->manage($this->managers->bind($holder, $manager, $owner, $ability, $isViewing, $related)));
+        $route->setParameter('resource', $this->resources->bind($this->managers->bind($holder, $manager, $owner, $ability, $isViewing, $related)));
         // Laravel passes a route's parameters to a controller by their order.
         $route->forgetParameter('owner');
         $route->forgetParameter('relation');
+        // A test's next request, or a long-lived server's, may name another record on the same route.
+        $route->flushController();
         Failure::followsDefault($request);
 
         return $next($request);

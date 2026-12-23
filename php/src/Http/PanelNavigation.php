@@ -27,6 +27,7 @@ use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\NavigationGroup as Group;
 use Halogen\Schema\SubNavigationItem;
 use Halogen\Schema\UserMenu;
+use Halogen\Support\RecordKey;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -46,6 +47,7 @@ final readonly class PanelNavigation
         private ResourceAccess $access,
         private ResourceActions $actions,
         private ActionSchema $actionSchema,
+        private RecordValues $values,
     ) {}
 
     /** @return list<Group> */
@@ -129,6 +131,15 @@ final readonly class PanelNavigation
      */
     public function breadcrumbs(Resource $resource): array
     {
+        $parents = $resource->parentResource();
+        $parent = $resource->parentRecord();
+        if ($parents !== null && $parent !== null) {
+            return [
+                ...$this->breadcrumbs($parents),
+                new Breadcrumb($parents->navigationLabel(), $this->resources->url($parents, 'index')),
+                new Breadcrumb($this->values->title($parents, $parent) ?? (string) RecordKey::of($parent->getRouteKey()), $this->resources->url($parents, 'show', $parent)),
+            ];
+        }
         $cluster = $resource->cluster();
 
         return $cluster === null ? [] : [new Breadcrumb(($made = Cluster::of($cluster))->breadcrumb(), $this->resources->clusterUrl($made))];
@@ -323,10 +334,12 @@ final readonly class PanelNavigation
         return $this->access->allows($this->resources->get($class), 'viewAny');
     }
 
-    /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. */
+    /** @return array<class-string, \Halogen\Resource<Model>|PanelPage> The resources, then the pages. A nested one is reached from its parent. */
     private function members(): array
     {
-        return array_map(PageResource::declared(...), [...$this->resources->all(), ...$this->resources->pages()]);
+        $resources = array_filter($this->resources->all(), fn (Resource $resource): bool => $resource->isPlaced());
+
+        return array_map(PageResource::declared(...), [...$resources, ...$this->resources->pages()]);
     }
 
     private static function link(string|Closure|null $url, Authenticatable $user, string $label): ?string

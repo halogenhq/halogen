@@ -14,6 +14,6 @@ final class AcademyPanelProvider extends PanelProvider
     public function panel(): Panel
     {
         return Panel::make('academy')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->filesDisk('local')
-            ->resources([CourseResource::class]);
+            ->resources([CourseResource::class, LessonResource::class]);
     }
 }

@@ -162,7 +162,7 @@ final readonly class SharedPanel
     {
         $creatable = [];
         foreach ($this->resources->all() as $resource) {
-            if ($this->resourceAccess->allows($resource, 'create')) {
+            if ($resource->isPlaced() && $this->resourceAccess->allows($resource, 'create')) {
                 $creatable[] = new CreatableResource($resource->modelLabel(), $this->resources->url($resource, 'create'));
             }
         }

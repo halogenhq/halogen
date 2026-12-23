@@ -103,6 +103,9 @@ use TypeError;
 
 final class Declarations
 {
+    // What a record's own paths take after its key.
+    private const array RECORD_SEGMENTS = ['create', 'edit', 'record-view', 'action-modal', 'action-downloads', 'actions', 'fields', 'relations'];
+
     /** @var list<string> */
     private array $problems = [];
 
@@ -168,6 +171,7 @@ final class Declarations
         foreach ($resources as $resource) {
             $this->policy($resource);
             $this->tenant($resource);
+            $this->nesting($resource);
             $this->version($resource);
             if ($this->each($resource, 'form', fn (): array => $resource->resolveForm()->fields)) {
                 $this->form($resource::class.'::form()', $resource, $resource->resolveForm(), isPage: true);
@@ -386,6 +390,39 @@ final class Declarations
         $first = array_find($this->resources, fn (Resource $other): bool => $other->model() === $resource->model());
         if ($this->tenants !== null && $first !== null && $first->isScopedToTenant() !== $resource->isScopedToTenant()) {
             $this->problems[] = "{$at}: it and ".$first::class." share a model, and only one of them keeps to the tenant's records.";
+        }
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function nesting(Resource $resource): void
+    {
+        $parent = $resource->parentResource();
+        if ($parent === null) {
+            return;
+        }
+        $at = $resource::class;
+        if ($resource->isSimple()) {
+            $this->problems[] = "{$at}: a nested resource has pages of its own, so it can't be simple.";
+        }
+        if ($resource->cluster() !== null) {
+            $this->problems[] = "{$at}: its pages go under those of ".$parent::class.", so it can't join the cluster {$resource->cluster()} too.";
+        }
+        $this->recordSegment($at, $parent, $resource->slug());
+    }
+
+    /**
+     * Refuses a place under a record that another of its pages has.
+     *
+     * @param  \Halogen\Resource<Model>  $resource  The record's.
+     */
+    private function recordSegment(string $at, Resource $resource, string $slug): void
+    {
+        $taken = [
+            ...array_fill_keys(self::RECORD_SEGMENTS, 'the panel'),
+            ...array_map(fn (RegisteredManager $one): string => $one->manager::class, array_column(array_map(fn (RegisteredManager $one): array => [$one->slug(), $one], $this->managers->pages($resource)), 1, 0)),
+        ];
+        if (isset($taken[$slug])) {
+            $this->problems[] = "{$at} has the slug [{$slug}], which {$taken[$slug]} has under a record of ".$resource::class.'. Give it a `slug()` of its own.';
         }
     }
 
@@ -795,7 +832,13 @@ final class Declarations
     private function subNavigation(Resource $resource): void
     {
         $at = self::at($resource).'::recordSubNavigation()';
-        $pages = array_map(fn (SubNavigationPage $page): string => $page->manager ?? (string) $page->page?->name, $resource->recordSubNavigation());
+        foreach ($resource->recordSubNavigation() as $page) {
+            $nested = $page->nested === null ? null : $this->resources[$page->nested] ?? null;
+            if ($page->nested !== null && ($nested === null || $nested->parentResource() !== $resource)) {
+                $this->problems[] = "{$at}: {$page->nested} isn't nested under this resource. Name the relation with `parentRelationship()`, and register both.";
+            }
+        }
+        $pages = array_map(fn (SubNavigationPage $page): string => $page->manager ?? $page->nested ?? (string) $page->page?->name, $resource->recordSubNavigation());
         foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
             $this->problems[] = "{$at} lists the page [{$page}] twice.";
         }
@@ -845,7 +888,7 @@ final class Declarations
 
             return;
         }
-        if ($registered->isPage && in_array($registered->slug(), ['edit', 'record-view', 'action-modal'], true)) {
+        if ($registered->isPage && in_array($registered->slug(), self::RECORD_SEGMENTS, true)) {
             $this->problems[] = "{$at} has the page [{$registered->slug()}], which the panel has. Rename the relation.";
         }
         $managed = $this->managers->bind($resource, $registered, new ($registered->owner), 'update', related: $related);
@@ -1096,6 +1139,9 @@ final class Declarations
         }
         if ($item instanceof Field && $this->tenants !== null) {
             $this->tenantField($at, $resource, $item);
+            if ($item->name() === $resource->parentLink()?->getForeignKeyName()) {
+                $this->problems[] = "{$at} writes the parent of a nested record, which the panel takes from the URL. Remove the field.";
+            }
         }
         $this->upload($at, $resource, $item);
         if ($item instanceof Field && count($this->problems) === $before) {
@@ -1739,6 +1785,9 @@ final class Declarations
         }
         if ($settings->ignoresRecord && $offered->model !== $resource->model()) {
             $this->problems[] = "{$at} offers records of {$offered->model}, which the form doesn't edit: drop `ignoreRecord()`.";
+        }
+        if (($settings->createsOption || $settings->editsOption) && ! $related->isPlaced()) {
+            $this->problems[] = "{$at} opens an option form of ".$related::class.', whose records are nested under a parent that the form names nowhere. Drop createOptionForm() and editOptionForm().';
         }
         if ($settings->createForm !== null) {
             $this->createForm("{$at}: createOptionFormUsing()", $related, $offered);

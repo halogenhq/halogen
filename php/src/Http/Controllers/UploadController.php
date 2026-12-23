@@ -10,13 +10,11 @@ use Halogen\Files\Uploads;
 use Halogen\Form\Field;
 use Halogen\Form\FormTree;
 use Halogen\Http\ActionForm;
-use Halogen\Http\PageResource;
+use Halogen\Http\NestedResources;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\ResourceAccess;
 use Halogen\Http\ResourceActions;
-use Halogen\PanelResources;
-use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Illuminate\Contracts\Validation\Factory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +32,7 @@ final readonly class UploadController
     public const int PER_MINUTE = 60;
 
     public function __construct(
-        private PanelResources $resources,
+        private NestedResources $nested,
         private ResourceAccess $access,
         private RecordForm $form,
         private ActionForm $actionForm,
@@ -60,7 +58,7 @@ final readonly class UploadController
     private function target(Request $request): array
     {
         [$slug, $name, $key, $run] = array_map(fn (string $part): mixed => $request->query($part), ['resource', 'field', 'record', 'action']);
-        $resource = array_find($this->resources->all(), fn (Resource $resource): bool => ! $resource instanceof PageResource && $resource->path() === $slug);
+        $resource = is_string($slug) ? $this->nested->at($slug) : null;
         abort_if($resource === null || $request->query->has('page') || $key !== null && ! is_string($key) || $run !== null && ! is_string($run), 404);
 
         $record = $key === null ? null : RecordQuery::ofRoute($resource, $key)->firstOrFail();

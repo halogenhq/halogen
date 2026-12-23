@@ -53,6 +53,9 @@ final readonly class Undos
     {
         // The undo is the related resource's, whose URL needs no owner.
         $resource = $resource instanceof ManagedResource ? $resource->related : $resource;
+        if (! $resource->isPlaced()) {
+            return $toast;
+        }
         $restores = array_any($log->undos, fn (Undo $undo): bool => $undo->previous === null);
         $undos = array_values(array_filter($log->undos, fn (Undo $undo): bool => $this->allows($resource, $undo)));
         if ($undos === []) {
@@ -160,7 +163,7 @@ final readonly class Undos
      */
     private function offered(Resource $resource, ?Notification $toast, BoundAction $action, Model $record): ?Notification
     {
-        $found = $resource->reachedQuery()->whereKey($record->getKey())->first();
+        $found = $resource->isPlaced() ? $resource->reachedQuery()->whereKey($record->getKey())->first() : null;
         if ($found === null || ! $action->isVisible($found) || $action->isDisabled($found) || $this->access->answers($resource, $action, $found)->denied()) {
             return null;
         }

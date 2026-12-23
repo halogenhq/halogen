@@ -15,6 +15,8 @@ use Halogen\Tenancy\CurrentTenant;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use LogicException;
 
 /**
@@ -31,8 +33,8 @@ final class PanelResources
     /** @var array<class-string, \Halogen\Resource<Model>> */
     private readonly array $resources;
 
-    /** @var array<string, ManagedResource> */
-    private array $managed = [];
+    /** @var array<string, \Halogen\Resource<Model>> Those that a URL keeps to one record's. */
+    private array $bound = [];
 
     public function __construct(
         private readonly PanelDefinition $panel,
@@ -66,13 +68,16 @@ final class PanelResources
             $resources[$class] = new PageResource($page);
         }
         foreach ($resources as $class => $resource) {
+            self::nest($resource, $class, $resources);
+        }
+        foreach ($resources as $class => $resource) {
             $cluster = ($resource instanceof PageResource ? $resource->page : $resource)->cluster();
             if ($cluster !== null) {
                 self::requireKebab(Cluster::of($cluster)->slug(), $cluster);
                 self::claim($slugs, Cluster::of($cluster)->slug(), $cluster);
             }
             self::requireKebab($resource->slug(), $class);
-            self::claim($slugs, $resource->path(), $class);
+            self::claim($slugs, $resource->declaredPath(), $class);
         }
         $actions = $panel->navigation->menuActions();
         if ($actions !== []) {
@@ -80,6 +85,30 @@ final class PanelResources
         }
 
         return $resources;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<class-string, \Halogen\Resource<Model>>  $resources
+     */
+    private static function nest(Resource $resource, string $class, array $resources): void
+    {
+        $relation = $resource->resolveParentRelationship();
+        if ($relation === null) {
+            return;
+        }
+        /** @var string $kind What the host's model has, whatever its types promise. */
+        $kind = $relation->relationType();
+        if (! is_a($kind, BelongsTo::class, true) || is_a($kind, MorphTo::class, true)) {
+            throw new LogicException("{$class} is nested through {$relation->name()}(), a ".class_basename($kind).'. Name a BelongsTo relation with `parentRelationship()`.');
+        }
+        $model = $resource->parentLink()?->getRelated()::class;
+        $parent = array_find($resources, fn (Resource $other): bool => $other->model() === $model)
+            ?? throw new LogicException("{$class} is nested under a {$model}, and the panel has no resource of them.");
+        if ($parent->resolveParentRelationship() !== null) {
+            throw new LogicException("{$class} is nested under ".$parent::class.', which is nested itself. Nest it under a resource that has pages of its own.');
+        }
+        $resource->nestIn($parent);
     }
 
     /** @param array<string, string> $slugs What has each. */
@@ -113,14 +142,18 @@ final class PanelResources
     /** @return \Halogen\Resource<Model> */
     public function get(string $class): Resource
     {
-        return $this->resources[$class] ?? $this->managed[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
+        return $this->resources[$class] ?? $this->bound[$class] ?? throw new LogicException("The [{$this->panel->id}] panel has no resource or page {$class}.");
     }
 
-    /** Lets `get()` find the resource under the name that it answers, for the rest of the request. */
-    public function manage(ManagedResource $resource): string
+    /**
+     * Lets `get()` find the resource under the name that it answers, for the rest of the request.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    public function bind(Resource $resource): string
     {
-        $name = $resource->holder::class."@{$resource->registered->name}";
-        $this->managed[$name] = $resource;
+        $name = $resource instanceof ManagedResource ? "{$resource->holder->path()}@{$resource->registered->name}" : $resource->path();
+        $this->bound[$name] = $resource;
 
         return $name;
     }
@@ -155,7 +188,22 @@ final class PanelResources
         };
         $isMenu = $resource instanceof PageResource && $resource->page instanceof UserMenuPage;
 
-        return $this->route($isMenu ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...$parameters], $isAbsolute);
+        return $this->route($isMenu ? 'dashboard' : self::routeName($resource).".{$verb}", [...$query, ...self::parentParameter($resource, $record), ...$parameters], $isAbsolute);
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return array{}|array{parent: mixed}
+     */
+    public static function parentParameter(Resource $resource, ?Model $record): array
+    {
+        if ($resource->parentResource() === null) {
+            return [];
+        }
+        $parent = $resource->parentRecord() ?? ($record === null ? null : $resource->parentOf($record))
+            ?? throw new LogicException('The pages of '.$resource::class.' are under a record of '.$resource->parentResource()::class.'. Name it, as in `indexUrl(parent: $record)`.');
+
+        return ['parent' => $parent->getRouteKey()];
     }
 
     public function clusterUrl(Cluster $cluster): string
@@ -166,7 +214,7 @@ final class PanelResources
     /** @param \Halogen\Resource<Model> $resource */
     public static function routeName(Resource $resource): string
     {
-        return str_replace('/', '.', $resource->path());
+        return str_replace('/', '.', $resource->declaredPath());
     }
 
     /** @param array<string, mixed> $parameters */

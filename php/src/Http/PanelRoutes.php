@@ -31,6 +31,7 @@ use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
 use Halogen\Http\Middleware\AuthorizePage;
+use Halogen\Http\Middleware\BindParent;
 use Halogen\Http\Middleware\BindRelationManager;
 use Halogen\Http\Middleware\EncryptCookies;
 use Halogen\Http\Middleware\HandlePanelRequests;
@@ -142,7 +143,21 @@ final readonly class PanelRoutes
      */
     private function resource(Router $router, string $class, Resource $resource): void
     {
-        $slug = $resource->path();
+        $parent = $resource->parentResource();
+        if ($parent === null) {
+            $this->records($router, $class, $resource, $resource->path());
+
+            return;
+        }
+        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->records($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}"));
+    }
+
+    /**
+     * @param  class-string  $class
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function records(Router $router, string $class, Resource $resource, string $slug): void
+    {
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
         $routes = [

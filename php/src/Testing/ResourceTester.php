@@ -29,6 +29,12 @@ final class ResourceTester
      */
     public function __construct(private readonly PanelTester $panel, private readonly Resource $resource) {}
 
+    /** The pages of a nested resource under a parent record. */
+    public function under(Model $parent): self
+    {
+        return new self($this->panel, $this->resource->under($parent));
+    }
+
     public function index(): HalogenPage
     {
         return $this->panel->get($this->list());
@@ -170,6 +176,6 @@ final class ResourceTester
 
     private function path(string $path = ''): string
     {
-        return $this->resource->slug().($path === '' || $path[0] === '?' ? '' : '/').$path;
+        return $this->resource->path().($path === '' || $path[0] === '?' ? '' : '/').$path;
     }
 }

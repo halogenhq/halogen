@@ -99,10 +99,17 @@ final readonly class ResourceController
         $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
 
+        // A nested list is a page of its parent.
+        [$parents, $parent] = [$this->resource->parentResource(), $this->resource->parentRecord()];
+        $above = $parents === null || $parent === null ? $this->navigation->clusterProps($this->resource) : $this->subNavigation->props($parents, $parent, $this->resource::class);
+        $header = $this->headerProps(Page::Index, null, array_values($pageActions));
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $above['subNavigation'] ?? []);
+
         return Inertia::render(PageComponent::ResourcesIndex->value, [
             'resource' => $this->resource(null, $table),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Index, null, array_values($pageActions)),
+            ...$above,
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             'footerWidgets' => [],
             'headerWidgets' => [],
@@ -368,7 +375,7 @@ final readonly class ResourceController
     {
         return $this->resource->recordSubNavigation() === []
             ? ['subNavigation' => [], ...$this->navigation->clusterProps($this->resource)]
-            : ['subNavigation' => $this->subNavigation->of($this->resource, $record, $page)];
+            : $this->subNavigation->props($this->resource, $record, $page);
     }
 
     /** @return Map<RecordActionState> */
