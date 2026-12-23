@@ -1,9 +1,17 @@
-import { translator, type AuthRequestPasswordResetProps, type SharedProps } from '@halogenhq/core';
+import {
+    failed,
+    translator,
+    type AuthRequestPasswordResetProps,
+    type FormStore,
+    type SharedProps,
+} from '@halogenhq/core';
+import { resetLayoutProps, setLayoutProps } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { RenderHook } from '@/components/render-hook';
-import { AuthLink } from '@/components/auth-link';
+import { AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { FieldGroup } from '@/components/ui/field';
+import { FieldError, FieldGroup } from '@/components/ui/field';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
@@ -11,12 +19,31 @@ import type { PageLayout } from '@/types';
 
 type Props = AuthRequestPasswordResetProps;
 
-// The answer is the same toast whether or not an account matches, so that the page doesn't tell who has one.
 export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
     const t = useTranslator();
     const store = useFormStore({ components: form.components, operation: 'create' });
     const processing = useFormSelector(store, (form) => form.processing);
+    const [sentTo, setSentTo] = useState<string>();
+    const send = (onSent?: () => void) =>
+        store.submit('post', url, {
+            onSuccess: (page) => {
+                if (failed(page)) return;
+                setSentTo(String(store.getSnapshot().values.email ?? ''));
+                onSent?.();
+            },
+        });
 
+    if (sentTo !== undefined) {
+        return (
+            <Sent
+                store={store}
+                email={sentTo}
+                loginUrl={loginUrl}
+                send={send}
+                onChangeAddress={() => setSentTo(undefined)}
+            />
+        );
+    }
     return (
         <>
             <RenderHook hook="requestPasswordResetFormBefore" />
@@ -24,7 +51,7 @@ export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
                 noValidate
                 onSubmit={(event) => {
                     event.preventDefault();
-                    store.submit('post', url);
+                    send();
                 }}
             >
                 <FieldGroup>
@@ -37,6 +64,58 @@ export default function RequestPasswordReset({ form, url, loginUrl }: Props) {
             </form>
             <RenderHook hook="requestPasswordResetFormAfter" />
         </>
+    );
+}
+
+type SentProps = {
+    store: FormStore;
+    email: string;
+    loginUrl: string;
+    send: (onSent: () => void) => void;
+    onChangeAddress: () => void;
+};
+
+// The same words whether or not an account matches, so that the page doesn't tell who has one. The form's values go
+// again as they are, and what the server refuses of them, such as a third request in a minute, shows here.
+function Sent({ store, email, loginUrl, send, onChangeAddress }: SentProps) {
+    const t = useTranslator();
+    const processing = useFormSelector(store, (form) => form.processing);
+    const error = useFormSelector(store, (form) => Object.values(form.errors)[0]);
+    const [resent, setResent] = useState(false);
+    const answer = useRef<HTMLParagraphElement>(null);
+    // The form took the focus with it.
+    useEffect(() => answer.current?.focus(), []);
+    useEffect(() => {
+        setLayoutProps({ title: t('auth.password_reset.sent.title'), description: undefined });
+        return () => resetLayoutProps();
+    }, [t]);
+
+    return (
+        <FieldGroup>
+            <p ref={answer} tabIndex={-1} className="text-sm wrap-anywhere text-muted-foreground outline-none">
+                {t('auth.password_reset.sent.description', { email })}
+            </p>
+            <div className="flex flex-col gap-2">
+                <SubmitButton
+                    type="button"
+                    variant="outline"
+                    pending={processing}
+                    className="w-full"
+                    onClick={() => {
+                        setResent(false);
+                        send(() => setResent(true));
+                    }}
+                >
+                    {t('auth.password_reset.sent.resend')}
+                </SubmitButton>
+                <FieldError>{error}</FieldError>
+                <p role="status" className="text-sm text-muted-foreground">
+                    {resent && t('auth.password_reset.sent.resent')}
+                </p>
+            </div>
+            <AuthLinkButton onClick={onChangeAddress}>{t('auth.password_reset.sent.change')}</AuthLinkButton>
+            <AuthLink href={loginUrl}>{t('auth.password_reset.request.back')}</AuthLink>
+        </FieldGroup>
     );
 }
 

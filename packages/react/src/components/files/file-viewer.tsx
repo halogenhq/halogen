@@ -20,11 +20,10 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
 import { DownloadLink } from '@/components/files/download-link';
 import { useFileRefresh } from '@/components/files/file-refresh';
+import { Button } from '@/components/patterns/button';
 import { DialogContent } from '@/components/patterns/dialog';
-import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { body } from '@/lib/body';
 import { cn } from '@/lib/cn';
@@ -138,12 +137,7 @@ export function FileViewer({ files, index, open, onIndexChange, onClose, onClose
                     )}
                     <div className="ms-auto flex gap-1">
                         {file.downloadUrl && (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className={cn('h-control-sm', controlSurface)}
-                                render={<DownloadLink file={file} />}
-                            >
+                            <Button variant="outline" size="sm" render={<DownloadLink file={file} />}>
                                 <DownloadIcon aria-hidden="true" />
                                 <span className="@max-md:sr-only">{t('files.viewer.download')}</span>
                             </Button>
@@ -151,7 +145,6 @@ export function FileViewer({ files, index, open, onIndexChange, onClose, onClose
                         <Button
                             variant="outline"
                             size="sm"
-                            className={cn('h-control-sm', controlSurface)}
                             render={<a href={file.url} target="_blank" rel="noopener noreferrer" />}
                         >
                             <ExternalLinkIcon aria-hidden="true" />
@@ -171,8 +164,9 @@ function IconButton({ icon: Icon, label, flips, disabled, onClick }: IconButtonP
     return (
         <Button
             variant="outline"
-            size="icon-sm"
-            className={cn('size-control-sm aria-disabled:opacity-50', controlSurface)}
+            size="sm"
+            iconOnly
+            className="aria-disabled:opacity-50"
             aria-label={label}
             aria-disabled={disabled || undefined}
             onClick={disabled ? undefined : onClick}

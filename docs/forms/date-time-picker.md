@@ -45,6 +45,8 @@ For a birthday or a due date, use :rust[`DatePicker::new`]:go[`form.NewDatePicke
 
 ::include[../../go/examples/shop/docs/forms/date-time-picker/admin/orders.go#forms/date-time-picker/3]{meta='title="admin/customers.go"'}
 
+In the calendar, your team picks the month and the year from their own lists. The list of years runs ten years either way of the one shown, or from the [earliest date to the latest](#limiting-the-dates) if you set both. While the input is empty, it shows the format to type, such as `MM/DD/YYYY`.
+
 You may also call the :rust[`without_time`]:go[`WithoutTime`] method on a date and time picker:
 
 ::include[../../rust/examples/shop/docs/forms-fields/src/date_time_picker/mod.rs#forms/date-time-picker/without-time]{meta='title="src/admin/resources/products.rs"'}

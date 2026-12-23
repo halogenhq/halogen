@@ -44,7 +44,7 @@ func TestUndoRestoresTheShipmentOnce(t *testing.T) {
 	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "shipped"})
 	undo := halogentest.UndoURL(t, shipped)
 	restored := browser.PostJSON(undo, map[string]any{})
-	halogentest.AssertNotified(t, restored, schema.StatusSuccess, "Undone.")
+	halogentest.AssertNotified(t, restored, schema.StatusSuccess, "Change undone")
 	client.AssertDatabaseHas("orders", db.Values{"id": order.ID, "status": "pending", "shipped_at": nil})
 	client.AssertDatabaseHas("orders", db.Values{"id": delivered.ID, "status": "delivered"})
 	browser.PostJSON(undo, map[string]any{}).AssertNotFound()

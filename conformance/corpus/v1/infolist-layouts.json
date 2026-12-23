@@ -127,6 +127,89 @@
                     "text": "Rust in production"
                 }
             ]
+        },
+        {
+            "name": "a section and a tab with columns of their own",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "Section",
+                        "children": [
+                            {
+                                "component": "TextEntry",
+                                "name": "slug",
+                                "label": "Slug"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "status",
+                                "label": "Status"
+                            },
+                            {
+                                "component": "TextEntry",
+                                "name": "keywords",
+                                "label": "Keywords"
+                            }
+                        ],
+                        "heading": "Publishing",
+                        "columns": {
+                            "default": 1,
+                            "md": 2,
+                            "2xl": 3
+                        }
+                    },
+                    {
+                        "component": "Tabs",
+                        "children": [
+                            {
+                                "component": "Tab",
+                                "children": [
+                                    {
+                                        "component": "TextEntry",
+                                        "name": "title",
+                                        "label": "Title"
+                                    },
+                                    {
+                                        "component": "TextEntry",
+                                        "name": "excerpt",
+                                        "label": "Excerpt"
+                                    }
+                                ],
+                                "key": "search",
+                                "label": "Search",
+                                "columns": {
+                                    "default": 1,
+                                    "md": 2
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "slug": "rust-in-production",
+                "status": "published",
+                "keywords": "rust",
+                "title": "Rust in production",
+                "excerpt": "A year of Rust."
+            },
+            "expect": [
+                {
+                    "role": "group",
+                    "name": "Publishing"
+                },
+                {
+                    "role": "tab",
+                    "name": "Search"
+                },
+                {
+                    "text": "rust-in-production"
+                }
+            ]
         }
     ]
 }

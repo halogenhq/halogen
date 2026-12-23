@@ -4,7 +4,7 @@ import { type ReactNode } from 'react';
 import { DownloadLink } from '@/components/files/download-link';
 import type { FileOpeners } from '@/components/files/use-file-viewer';
 import { SortableItem } from '@/components/fields/sortable';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -35,7 +35,8 @@ export function FileItem({ item, layout, component, open, handle, children }: It
             {download && (
                 <Button
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     aria-label={t('forms.fields.file_upload.download', {
                         label: item.label,
                     })}
@@ -48,7 +49,8 @@ export function FileItem({ item, layout, component, open, handle, children }: It
                 <Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
+                    iconOnly
+                    size="sm"
                     aria-label={t('forms.fields.file_upload.open', { label: item.label })}
                     {...open}
                 >

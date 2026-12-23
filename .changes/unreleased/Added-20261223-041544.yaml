@@ -1,0 +1,3 @@
+kind: Added
+body: "Go: `form.NewCheckbox` takes a pointer to a `*bool` field too, as one whose default the database sets"
+time: 2026-12-23T04:15:44.376042+07:00

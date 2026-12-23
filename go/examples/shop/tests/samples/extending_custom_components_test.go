@@ -496,7 +496,7 @@ func TestARelatedValueGoesThroughEveryWriteOfItsRecord(t *testing.T) {
 
 	// An undo of a run that renamed the store puts the name back and keeps the team.
 	ran := halogentest.CallAction(browser, fmt.Sprintf("/admin/stores/%d", store.ID), "rename-store", nil)
-	halogentest.AssertNotified(t, browser.PostJSON(halogentest.UndoURL(t, ran), map[string]any{}), schema.StatusSuccess, "Undone.")
+	halogentest.AssertNotified(t, browser.PostJSON(halogentest.UndoURL(t, ran), map[string]any{}), schema.StatusSuccess, "Change undone")
 	client.AssertDatabaseHas("stores", db.Values{"id": store.ID, "name": "Hanoi Old Quarter"})
 	if got, err := staffOf(ctx, store.ID); err != nil || !slices.Equal(got, []string{"bea@example.com"}) {
 		t.Fatalf("the undo left the team %v, %v", got, err)

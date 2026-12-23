@@ -198,7 +198,7 @@ func TestTheLogKeepsTheRunsOnNoRecordAndTheEntriesOfARecordThatIsGone(t *testing
 	for _, row := range rows {
 		shown = append(shown, fmt.Sprint(row["label"], " ", row["record_key"]))
 	}
-	if want := []string{"Deleted gone.png", "Reset <nil>", "Sweep <nil>"}; !reflect.DeepEqual(shown, want) {
+	if want := []string{"Deleted gone.png", "Ran Reset <nil>", "Ran Sweep <nil>"}; !reflect.DeepEqual(shown, want) {
 		t.Errorf("the Activity page lists %q", shown)
 	}
 }

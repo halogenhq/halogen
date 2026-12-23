@@ -107,6 +107,9 @@ impl<M, V: DateTime + FormValue> DateTimePicker<M, V> {
     {
         let mut field = Field::of(&column, <V as DateTime>::NULLABLE);
         field.set_json_schema(V::json_schema);
+        if !<V as DateTime>::NULLABLE {
+            field.set_needs_choice();
+        }
         if V::WITHOUT_TIME {
             field.rules_mut().add(RuleKind::Date, Rule::date());
         } else if !V::WITHOUT_TIMEZONE {

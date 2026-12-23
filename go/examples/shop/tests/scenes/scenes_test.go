@@ -861,6 +861,7 @@ var scenes = map[string]func() resource{
 	"tables/search/pagination-2":                           customerTable(paged(2, pagination.CustomersTable)),
 	"tables/filters/1":                                     orderTable(filterbasics.OrdersTable),
 	"tables/filters/always-visible":                        orderTable(filterbasics.StatusFirst),
+	"tables/filters/promoted":                              orderTable(filterbasics.StatusInReach),
 	"tables/filters/select-filter-3":                       orderFilter(selectfilter.StageFilter),
 	"tables/filters/select-filter-4":                       productFilter(selectfilter.StatusFilter),
 	"tables/filters/select-filter-placeholder":             productFilter(selectfilter.PromptedStatus),

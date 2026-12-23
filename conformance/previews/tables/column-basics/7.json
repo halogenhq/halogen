@@ -103,8 +103,7 @@
     ],
     "props": {
         "press": [
-            "View",
-            "Columns"
+            "Display"
         ]
     }
 }

@@ -1,0 +1,23 @@
+{
+    "$schema": "../case.schema.json",
+    "description": "A meetup's tabs lead to its View and edit pages, so the default View and Edit stay out of its pages' headers. The edit page keeps Delete.",
+    "persona": "admin",
+    "steps": [
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/View",
+                "props": { "headerActions": [], "$etc": true }
+            }
+        },
+        {
+            "request": { "method": "GET", "path": "/admin/forge/meetups/1/edit" },
+            "response": {
+                "status": 200,
+                "component": "Halogen/Resources/Edit",
+                "props": { "headerActions": [{ "name": "delete", "$etc": true }], "$etc": true }
+            }
+        }
+    ]
+}

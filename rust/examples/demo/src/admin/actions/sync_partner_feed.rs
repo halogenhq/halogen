@@ -39,6 +39,7 @@ impl ResourceAction<PostResource> for SyncPartnerFeed {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Sync partner feed")
+            .past_label("Synced the partner feed")
             .requires_confirmation()
             .modal_description("New articles become drafts, and those already filed take the feed's title and teaser.")
     }

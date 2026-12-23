@@ -1,20 +1,11 @@
-import {
-    colorClass,
-    forgetUserStorage,
-    localeName,
-    type MenuItem,
-    type PanelUser,
-    isPanelUrl,
-    initials,
-} from '@halogenhq/core';
-import { Link, router } from '@inertiajs/react';
-import { ChevronsUpDownIcon, LogInIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react';
+import { colorClass, localeName, type MenuItem, type PanelUser, isPanelUrl, initials } from '@halogenhq/core';
+import { Link } from '@inertiajs/react';
+import { ChevronsUpDownIcon, LogInIcon, LogOutIcon } from 'lucide-react';
 import { Fragment, memo, useRef } from 'react';
-import { useActionRunner } from '@/components/actions/action-runner';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -29,6 +20,7 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useShellSidebar } from '@/hooks/use-shell-sidebar';
+import { APPEARANCES, useUserMenu } from '@/hooks/use-user-menu';
 import { body } from '@/lib/body';
 import { useTranslator } from '@/lib/i18n';
 import { useAuth, usePanel } from '@/lib/panel-context';
@@ -41,7 +33,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
     const { appearance, updateAppearance } = useAppearance();
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
-    const runner = useActionRunner({ slug: 'user-menu', resourceUrl: `${panel.path}/user-menu` });
+    const { modal, run, chooseLocale, logOut } = useUserMenu();
     const menu = panel.userMenu;
     if (!auth.user) {
         const place = panel.withoutTopbar ? 'sidebar' : 'topbar';
@@ -64,13 +56,12 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
         );
         if (item.action) {
             const action = item.action;
-            const url = `${panel.path}/user-menu/actions/${encodeURIComponent(action.name)}`;
             return (
                 <DropdownMenuItem
                     key={action.name}
                     {...props}
                     // The modal outlives the menu, so the focus returns to the menu's trigger.
-                    onClick={() => runner.run(action, url, trigger.current, { onSuccess: () => router.flushAll() })}
+                    onClick={() => run(action, trigger.current)}
                 >
                     {content}
                 </DropdownMenuItem>
@@ -115,7 +106,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                 ) : (
                     <DropdownMenuTrigger
                         ref={trigger}
-                        render={<Button variant="ghost" size="icon" className="rounded-full" />}
+                        render={<Button variant="ghost" iconOnly className="size-8 rounded-full" />}
                     >
                         <UserAvatar user={auth.user} />
                         {/* Named as the sidebar's menu is, by the user's name and email address. */}
@@ -160,18 +151,12 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                                     value={appearance}
                                     onValueChange={(value) => updateAppearance(value as Appearance)}
                                 >
-                                    <DropdownMenuRadioItem value="light">
-                                        <AliasedIcon alias="themeSwitcherLightButton" fallback={SunIcon} />
-                                        {t('layout.user_menu.theme.light')}
-                                    </DropdownMenuRadioItem>
-                                    <DropdownMenuRadioItem value="dark">
-                                        <AliasedIcon alias="themeSwitcherDarkButton" fallback={MoonIcon} />
-                                        {t('layout.user_menu.theme.dark')}
-                                    </DropdownMenuRadioItem>
-                                    <DropdownMenuRadioItem value="system">
-                                        <AliasedIcon alias="themeSwitcherSystemButton" fallback={MonitorIcon} />
-                                        {t('layout.user_menu.theme.system')}
-                                    </DropdownMenuRadioItem>
+                                    {APPEARANCES.map(({ value, label, alias, icon }) => (
+                                        <DropdownMenuRadioItem key={value} value={value}>
+                                            <AliasedIcon alias={alias} fallback={icon} />
+                                            {t(label)}
+                                        </DropdownMenuRadioItem>
+                                    ))}
                                 </DropdownMenuRadioGroup>
                             </DropdownMenuGroup>
                             <DropdownMenuSeparator />
@@ -183,14 +168,7 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                                 <DropdownMenuLabel>{t('layout.user_menu.language')}</DropdownMenuLabel>
                                 <DropdownMenuRadioGroup
                                     value={panel.locale}
-                                    onValueChange={(locale) =>
-                                        // The prefetch cache holds pages in the language the user leaves.
-                                        router.put(
-                                            `${panel.path}/locale`,
-                                            { locale: locale as string },
-                                            { preserveScroll: true, onSuccess: () => router.flushAll() },
-                                        )
-                                    }
+                                    onValueChange={(locale) => chooseLocale(locale as string)}
                                 >
                                     {panel.locales.map((locale) => (
                                         <DropdownMenuRadioItem key={locale} value={locale} lang={locale}>
@@ -202,28 +180,13 @@ export const NavUser = memo(function NavUser({ placement }: { placement: 'sideba
                             <DropdownMenuSeparator />
                         </>
                     )}
-                    <DropdownMenuItem
-                        onClick={() =>
-                            // The prefetch cache holds the previous user's pages, and the browser their lists'
-                            // searches, layouts and recent records, none of which the next user may see.
-                            router.post(
-                                `${panel.path}/logout`,
-                                {},
-                                {
-                                    onSuccess: () => {
-                                        router.flushAll();
-                                        forgetUserStorage();
-                                    },
-                                },
-                            )
-                        }
-                    >
+                    <DropdownMenuItem onClick={logOut}>
                         <AliasedIcon alias="userMenuLogoutButton" fallback={LogOutIcon} />
                         {t('layout.user_menu.logout')}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
-            {runner.modal}
+            {modal}
         </>
     );
 });

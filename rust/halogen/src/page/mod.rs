@@ -29,7 +29,7 @@ pub use self::sub_navigation::{NestedResource, SubNavigation, SubNavigationPage,
 pub use self::table::PageTable;
 pub(crate) use self::table::TABLE;
 use crate::PanelUser;
-use crate::activity_log::timeline::Narrowing;
+use crate::activity_log::timeline::{Narrowing, RunLabel};
 use crate::cluster::ClusterInfo;
 use crate::form::{FileRules, FormSpec};
 use crate::i18n::Label;
@@ -197,7 +197,7 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     }
 
     // Each header action's name and label.
-    fn action_labels(&self) -> Vec<(String, String)> {
+    fn action_labels(&self) -> Vec<(String, RunLabel)> {
         Vec::new()
     }
 

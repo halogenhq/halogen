@@ -18,6 +18,13 @@
         --section-inset: --spacing(4);
     }
 
+    /* A narrow card gives its padding up to its content. Its parts read the step, as a container can't ask its own width. */
+    &:not([data-variant='flat']) > * {
+        @container section (width < 30rem) {
+            --section-inset: min(var(--section-padding), 1rem);
+        }
+    }
+
     /* A flat section has no inset, so the gap that a card's inset makes keeps its header, body and footer apart. */
     &[data-variant='flat'] {
         @apply border-transparent bg-transparent;

@@ -48,12 +48,13 @@ export function watchPageVisits(onVisit: (url: string | undefined) => void): () 
     return () => stops.forEach((stop) => stop());
 }
 
-export function watchSlowVisits(onSlow: (slow: boolean) => void, delay = SLOW_VISIT_DELAY): () => void {
+// The same of a visit that has run for `delay`.
+export function watchSlowVisits(onSlow: (url: string | undefined) => void, delay = SLOW_VISIT_DELAY): () => void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = watchPageVisits((url) => {
         clearTimeout(timer);
-        if (url === undefined) onSlow(false);
-        else timer = setTimeout(() => onSlow(true), delay);
+        if (url === undefined) onSlow(undefined);
+        else timer = setTimeout(() => onSlow(url), delay);
     });
     return () => {
         clearTimeout(timer);

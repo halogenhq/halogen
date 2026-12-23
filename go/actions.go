@@ -63,7 +63,8 @@ func (r *Resource[M, U]) ToolbarActions(items ...action.Item) *Resource[M, U] {
 }
 
 // EditHeaderActions sets the actions in the header of a record's edit page,
-// by default the built-in View and Delete.
+// by default the built-in Delete, and View unless the record's
+// sub-navigation lists the View page.
 func (r *Resource[M, U]) EditHeaderActions(items ...action.Item) *Resource[M, U] {
 	r.engine.placeActions(placeEditHeader, items)
 
@@ -71,7 +72,8 @@ func (r *Resource[M, U]) EditHeaderActions(items ...action.Item) *Resource[M, U]
 }
 
 // ViewHeaderActions sets the actions in the header of a record's View page,
-// by default the built-in Edit.
+// by default the built-in Edit, unless the record's sub-navigation lists the
+// edit page.
 func (r *Resource[M, U]) ViewHeaderActions(items ...action.Item) *Resource[M, U] {
 	r.engine.placeActions(placeViewHeader, items)
 
@@ -391,8 +393,10 @@ func (r *resource) defaultActions() [places][]bind.ActionItem {
 	var row []bind.ActionItem
 	if !r.pages.withoutEdit {
 		row = append(row, item(bind.BuiltinEdit, bind.ActionRecord))
-		defaults[placeViewHeader] = []bind.ActionItem{item(bind.BuiltinEdit, bind.ActionRecord)}
-		if !r.pages.withoutView {
+		if !r.isTab("edit") {
+			defaults[placeViewHeader] = []bind.ActionItem{item(bind.BuiltinEdit, bind.ActionRecord)}
+		}
+		if !r.pages.withoutView && !r.isTab("view") {
 			defaults[placeEditHeader] = []bind.ActionItem{item(bind.BuiltinView, bind.ActionRecord)}
 		}
 	}
@@ -408,6 +412,11 @@ func (r *resource) defaultActions() [places][]bind.ActionItem {
 	}
 
 	return defaults
+}
+
+// The record's tabs hold a page that its sub-navigation lists, which its header then doesn't link again.
+func (r *resource) isTab(key string) bool {
+	return slices.ContainsFunc(r.subPages(), func(sub subPage) bool { return sub.key == key })
 }
 
 func (r *resource) boundActions(place actionPlace) []bind.ActionItem {
@@ -569,6 +578,7 @@ func (a actionAnswer) action(action *bind.Action) (schema.Action, error) {
 	}
 	for key, field := range map[string]**string{
 		"tooltip":                &shown.Tooltip,
+		"pastLabel":              &shown.PastLabel,
 		"modalHeading":           &shown.ModalHeading,
 		"modalDescription":       &shown.ModalDescription,
 		"modalSubmitActionLabel": &shown.ModalSubmitActionLabel,

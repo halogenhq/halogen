@@ -31,7 +31,10 @@ func New(components ...form.Component) *Infolist {
 // Its own name keeps the binding's type out of the documentation.
 type infolistBinding = bind.InfolistBinding
 
-// Columns lays the components out in columns, as a form's Columns does.
+// Columns lays the components out in columns, as a form's Columns does. A
+// short fact, such as a text, an icon or a progress bar, takes one of them
+// unless it sets its ColumnSpan. Rich text, a list, clamped text, code,
+// key-value pairs, repeated records and a layout take the whole row.
 func (i *Infolist) Columns(columns int) *Infolist {
 	i.columns = grid.Columns(columns)
 

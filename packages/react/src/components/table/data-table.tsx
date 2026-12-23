@@ -1,6 +1,14 @@
-import { listUrl, type ActionGroup } from '@halogenhq/core';
+import { listUrl, resolveUrl, type ActionGroup } from '@halogenhq/core';
 import { actionsOf } from '@halogenhq/core/action-run';
-import { carriedList, listsTableOrder, opensDefaultView, RECORD_PROPS, shownTab } from '@halogenhq/core/table';
+import { promotedFilters } from '@halogenhq/core/filters';
+import {
+    carriedList,
+    listsTableOrder,
+    opensDefaultView,
+    RECORD_PROPS,
+    shownTab,
+    shownView,
+} from '@halogenhq/core/table';
 import { memo, useMemo, useRef, useState } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-menu';
@@ -9,7 +17,7 @@ import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
 import { FileProps } from '@/components/files/file-refresh';
 import { SharedTips } from '@/components/patterns/tip';
-import { RowsContext } from '@/components/table/data-table-cells';
+import { RowsContext, SelectPageCheckbox } from '@/components/table/data-table-cells';
 import { DataTableLoading, showsCards } from '@/components/table/data-table-loading';
 import { DataTablePagination } from '@/components/table/data-table-pagination';
 import {
@@ -42,6 +50,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useListSession } from '@/hooks/use-list-session';
 import { useSelection } from '@/hooks/use-selection';
 import { useSnapshot } from '@/hooks/use-snapshot';
+import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 import { lazyExport } from '@/lib/lazy';
 import { chunks } from '@/lib/page-chunks';
@@ -54,6 +63,8 @@ const ClientDataTable = lazyExport(() => import('@/components/table/client-data-
 const FilterIndicators = lazyExport(() => import('@/components/filters/filter-indicators'), 'FilterIndicators');
 // A board's columns and the drag and drop of its cards.
 const DataTableBoard = lazyExport(() => import('@/components/table/data-table-board'), 'DataTableBoard');
+// The saved views' menu loads with a list that keeps them.
+const SavedViewsMenu = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewsMenu');
 // The calendar with its library and stylesheet.
 const DataTableCalendar = lazyExport(chunks.tableCalendar, 'DataTableCalendar');
 // Only a list with translatable columns shows it.
@@ -128,6 +139,9 @@ export function ListTable({
     const fileProps = useMemo(() => (joined ? null : prop ? [prop] : RECORD_PROPS), [joined, prop]);
     const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
+    // The server names the view that a calendar shows, which the address holds only when the user chose it.
+    const choseView = query.calendar === undefined || resolveUrl(url).searchParams.has('calendar');
+    const chosen = useMemo(() => (choseView ? query : { ...query, calendar: undefined }), [choseView, query]);
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
     const rules = useRowTarget({
         resource,
@@ -144,8 +158,17 @@ export function ListTable({
         expands,
     });
     const { key, selectable } = rules;
-    const { layout, setLayout, schemaColumns, shownColumns, linkColumns, title, columnPinning, ...elements } =
-        useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
+    const {
+        layout,
+        setLayout,
+        schemaColumns,
+        shownColumns,
+        linkColumns,
+        recordTitleColumn,
+        title,
+        columnPinning,
+        ...elements
+    } = useTableLayout({ resource, base: listBase, namespace: embedded?.namespace, narrow, expands });
     // The render hooks of each row's actions share the actions' cell, whose column stays out while no row of the page
     // has anything to put in it.
     const hasRowHooks =
@@ -175,7 +198,7 @@ export function ListTable({
     const session = useListSession({
         resource,
         base: listBase,
-        query,
+        query: chosen,
         records,
         searchCapped,
         hasDefaultView: !!views && opensDefaultView(views.views),
@@ -186,7 +209,7 @@ export function ListTable({
     const { loading: visiting, pending, searched } = useSnapshot(session, (snapshot) => snapshot);
     const loading = embedded?.source?.loading ?? visiting;
 
-    const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
+    const { table, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
         records,
         query,
@@ -259,6 +282,10 @@ export function ListTable({
         shown === shownTab(resource.table, { ...query, tab: null })
             ? undefined
             : tabs?.find((tab) => tab.name === shown);
+    // The chips stay mounted once a filter filters the list, since one may be open as its last value goes.
+    const isFiltered = resource.table.filters.some((filter) => filters[filter.name] !== undefined);
+    const [filtered, setFiltered] = useState(isFiltered);
+    if (isFiltered && !filtered) setFiltered(true);
     const filtersLayout = resource.table.filtersLayout;
     const { beside, ...listed } = listFilters(
         {
@@ -272,6 +299,27 @@ export function ListTable({
         },
         toolbar,
     );
+    // The view that the list was last in, which a change of the list leaves the user in.
+    const [chosenView, setChosenView] = useState<string>();
+    const shownSaved = views
+        ? shownView(views.views, { url, layout, columns: resource.table.columns }, chosenView)
+        : undefined;
+    if (shownSaved && !shownSaved.isEdited && shownSaved.view.id !== chosenView) setChosenView(shownSaved.view.id);
+    const hasTabs = !!tabs?.length;
+    const viewsMenu = views && (
+        <Suspense fallback={<Skeleton aria-hidden="true" className="h-control w-28" />}>
+            <SavedViewsMenu
+                views={views}
+                shown={shownSaved}
+                url={url}
+                base={listBase}
+                layout={layout}
+                onApply={session.open}
+                onLayout={setLayout}
+                className={cn(narrow && 'w-full justify-start')}
+            />
+        </Suspense>
+    );
     const rowsBody = (
         <ListRows
             cards={cards}
@@ -279,12 +327,12 @@ export function ListTable({
             resource={resource}
             layout={layout}
             schemaColumns={schemaColumns}
+            recordTitleColumn={recordTitleColumn}
             runs={runs}
             isEmpty={rows.length === 0}
             selectable={selectable && embedded?.choosing?.multiple !== false}
             columns={shownColumns}
             linkColumn={linkColumns[0]}
-            sorting={sorting}
             loading={loading}
             tableRef={elements.tableElement}
             stateOf={stateOf}
@@ -335,7 +383,7 @@ export function ListTable({
                 can={can}
                 recordUrls={recordUrls}
                 list={carried}
-                query={query}
+                query={chosen}
                 rows={shownRows.map(stateOf)}
                 loading={loading}
                 createUrl={canCreate && !embedded && !editInModal ? `${base}/create` : null}
@@ -378,6 +426,13 @@ export function ListTable({
                     toolbarStates={toolbarStates}
                     bulkActions={bulkActions}
                     onDeselected={() => elements.tableElement.current?.caption?.focus()}
+                    selectPage={
+                        cards && rows.length > 0 && selectable && embedded?.choosing?.multiple !== false ? (
+                            <RowsContext value={rowsContext}>
+                                <SelectPageCheckbox />
+                            </RowsContext>
+                        ) : undefined
+                    }
                     reorder={reorderable ? { reordering, onToggle: setReordering, inTableOrder } : undefined}
                     filters={listed.props}
                     beside={beside}
@@ -389,9 +444,7 @@ export function ListTable({
                     onSort={session.sort}
                     onGroup={session.group}
                     onListLayout={session.showLayout}
-                    savedViews={views}
-                    url={url}
-                    onApplyView={session.open}
+                    viewsMenu={narrow || !hasTabs ? viewsMenu : undefined}
                     searched={searched}
                     onSearch={session.search}
                 />
@@ -399,13 +452,15 @@ export function ListTable({
 
             {beside === '3xl' && filtersLayout !== 'belowContent' && listed.inline}
 
-            {toolbar && resource.table.filters.some((filter) => filters[filter.name] !== undefined) && (
+            {toolbar && filtered && (
                 <Suspense fallback={<Skeleton aria-hidden="true" className="h-6 w-32" />}>
                     <FilterIndicators
                         filters={resource.table.filters}
                         values={filters}
                         labels={labels}
                         indicators={filterIndicators ?? undefined}
+                        promoted={promotedFilters(resource.table)}
+                        optionsUrl={listBase}
                         onChange={session.changeFilter}
                         onReset={session.reset}
                     />
@@ -462,6 +517,7 @@ export function ListTable({
             savedViews={views}
             url={url}
             onLayout={setLayout}
+            viewsMenu={!narrow && hasTabs ? viewsMenu : undefined}
             tab={pending.tab ?? shown}
             onTab={session.showTab}
             sidebar={listed.sidebar}

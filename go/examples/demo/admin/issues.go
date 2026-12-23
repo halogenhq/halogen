@@ -189,8 +189,7 @@ type SendTestIssue struct{}
 // The mail server may take seconds to answer, while the desk goes on with
 // the issue, so it runs in no transaction.
 func (SendTestIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
-	return d.Label("Send test").
-		Button().
+	return d.Label("Send test").PastLabel("Sent a test").
 		WithoutDatabaseTransactions().
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 })
 }
@@ -235,7 +234,7 @@ type SendIssue struct{}
 // Definition asks the editor to confirm, and keeps an issue without a
 // section, which has nothing to read yet, from going out.
 func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *action.Definition[models.Issue, struct{}] {
-	return d.Label("Send").
+	return d.Label("Send").PastLabel("Sent the issue").
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(ctx context.Context, issue *models.Issue) string {
 			return lang.Get(ctx, "Every subscribed reader receives #:number now.", "number", issue.Number)

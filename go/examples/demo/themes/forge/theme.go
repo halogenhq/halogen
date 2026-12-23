@@ -20,5 +20,5 @@ func Theme() *halogen.Theme {
 	// fs.Sub fails only on a path that isn't valid, which this one is.
 	files, _ := fs.Sub(dist, "dist")
 
-	return halogen.NewTheme("forge-theme", 2, files)
+	return halogen.NewTheme("forge-theme", 3, files)
 }

@@ -272,9 +272,9 @@ pub mod infolistcolumns {
     //#region infolists/entry-basics/16
     pub fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
         infolist.columns(3).components((
-            TextEntry::new(Product::name).column_span(1),
-            TextEntry::new(Product::sku).label("SKU").column_span(1),
-            TextEntry::new(Product::stock).numeric(0).column_span(1),
+            TextEntry::new(Product::name),
+            TextEntry::new(Product::sku).label("SKU"),
+            TextEntry::new(Product::stock).numeric(0),
         ))
     }
     //#endregion infolists/entry-basics/16

@@ -125,7 +125,7 @@ export function UnknownComponent({ name, isBroken = false }: { name: string; isB
     if (retry && (isBroken || hasFailedModule(name, modules)))
         return <FailedNotice retry={retry}>{notice}</FailedNotice>;
     return (
-        <div role="alert" className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+        <div role="alert" className="rounded-lg border p-3 text-sm text-muted-foreground">
             {notice}
         </div>
     );

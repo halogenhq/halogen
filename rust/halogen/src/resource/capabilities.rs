@@ -1053,8 +1053,9 @@ pub trait ResourceWrites<U>: Send + Sync + Sealed {
     /// [`RestoreAction`](crate::action::RestoreAction) does, with the record locked until the
     /// transaction that the caller runs it in ends (see
     /// [`transaction`](ResourceActions::transaction)): a record outside the user's query scope or the
-    /// trash is a `404`, and one that the policy's `restore` refuses a `403`.
-    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, ()> {
+    /// trash is a `404`, and one that the policy's `restore` refuses a `403`. It answers the record's
+    /// title, which the toast names.
+    fn restore<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
         let _ = (user, key);
         Box::pin(async { Err(laravel::abort(404)) })
     }

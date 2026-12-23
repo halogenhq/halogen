@@ -436,6 +436,22 @@ describe("FormRenderer's page template", () => {
         expect(card('Kicker')?.parentElement?.closest('.section-card')).toBeNull();
     });
 
+    it("holds a page's cards to a form's width, unless one is a section with its title beside its fields", () => {
+        const cell = (label: string) => card(label)!.parentElement!.classList;
+        renderIn('page');
+        expect(cell('Title')).toContain('max-w-form');
+        expect(cell('Kicker')).toContain('max-w-form');
+        cleanup();
+        renderIn(
+            'page',
+            sections.map((component) =>
+                component.component === 'Section' ? ({ ...component, aside: true } as Component) : component,
+            ),
+        );
+        expect(cell('Title')).not.toContain('max-w-form');
+        expect(cell('Kicker')).not.toContain('max-w-form');
+    });
+
     it('adds no card around the components of a form in a modal, which is their frame', () => {
         renderIn('modal');
         expect(card('Title')).toBeNull();

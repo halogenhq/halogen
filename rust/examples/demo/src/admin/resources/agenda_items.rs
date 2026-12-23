@@ -47,10 +47,16 @@ impl halogen::ResourceHooks for AgendaItemResource {
     }
 
     fn form(form: Form<AgendaItem>) -> Form<AgendaItem> {
-        form.components((
+        form.columns(2).components((
             TextInput::new(AgendaItem::title).required().max_length(255),
-            TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
-            TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
+            TimePicker::new(AgendaItem::starts_at)
+                .required()
+                .minutes_step(5)
+                .column_span(1),
+            TextInput::new(AgendaItem::minutes)
+                .min_value(5)
+                .max_value(240)
+                .column_span(1),
             Toggle::new(AgendaItem::confirmed).helper_text("Agreed with its speaker: it can move, but not go."),
         ))
     }

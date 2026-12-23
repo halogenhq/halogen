@@ -104,13 +104,17 @@ By default, a label sits above its input. The :rust[`inline_label`]:go[`InlineLa
 
 You may call it on a grid, a group, a section, a fieldset or tabs. On a narrow screen, the labels move back above their inputs. To move one label only, call it [on the field](fields.md#placing-the-label-beside-the-input).
 
-## Limiting the width of the form
+## Choosing the width of the form [#limiting-the-width-of-the-form]
 
-A form fills the width of the page. If it only has a few short fields, you may limit it using :rust[`max_width`]:go[`MaxWidth`]:
+A form is up to 48 rem wide. It takes the whole page if its sections sit side by side, or if a section has its title beside its fields. A section that holds only repeaters, builders or editors takes the whole page too.
+
+If your form only has a few short fields, you may make it narrower using :rust[`max_width`]:go[`MaxWidth`]:
 
 ::include[../../rust/examples/shop/docs/layouts/src/layout/compose.rs#forms/layout/compose-6]{meta='title="src/admin/resources/customers.rs"'}
 
 ::include[../../go/examples/shop/docs/forms/layout/compose/admin/products.go#forms/layout/compose-6]{meta='title="admin/customers.go"'}
+
+To fill the page with any form, use :rust[`Width::Full`]:go[`schema.WidthFull`].
 
 ## Listing the sections of a long form
 
@@ -228,7 +232,7 @@ These methods arrange fields. The form, a grid, a group and a fused group have m
 | Columns | `columns`, `Responsive::new` | `Columns`, `ResponsiveColumns` | Set the number of columns, or one for each width. |
 | Fixed width | `without_grow` | `WithoutGrow` | Keep a section or group narrow in a row. |
 | Labels | `inline_label` | `InlineLabel` | Place labels beside the inputs. |
-| Form width | `max_width` | `MaxWidth` | Limit the width of the form. |
+| Form width | `max_width` | `MaxWidth` | Set the width of the form. |
 | Links | `table_of_contents` | `TableOfContents` | List the sections above the form. |
 | Position | `column_span`, `column_span_full`, `column_start`, `column_order` | `ColumnSpan`, `ResponsiveColumnSpan`, `ColumnSpanFull`, `ColumnStart`, `ColumnOrder` | Place a layout in the grid around it. |
 | Pages | `hidden_on` | `HiddenOn` | Hide a layout on a page. |

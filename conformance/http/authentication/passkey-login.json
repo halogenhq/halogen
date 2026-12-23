@@ -68,7 +68,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Auth/Login",
-                "errors": { "credential": "This passkey couldn't sign you in. Try again." },
+                "errors": { "credential": "This passkey couldn't log you in. Try again." },
                 "props": { "$etc": true }
             }
         },

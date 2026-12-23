@@ -49,10 +49,11 @@ Some tokens change with the [density](#density) or the width of the window. If y
 |---|---|
 | `--background`, `--inset`, `--card`, `--popover` | The page, a shaded area in it, a card and an open menu |
 | `--sidebar` | The sidebar, with `--sidebar-accent` for the item under the pointer |
+| `--accent` | A button or a menu item under the pointer |
 | `--row-hover` | A table row under the pointer |
-| `--inverse`, `--overlay` | The opposite of the page, light on dark or dark on light, and the shade behind a dialog |
+| `--overlay` | The shade over the page behind a dialog |
 | `--foreground`, `--muted-foreground` | Text, and less important text |
-| `--border`, `--border-strong` | Lines between parts of the page |
+| `--border`, `--border-strong` | Lines between parts of the page. `--border` is also the edge of a button and of a field that can't change. |
 | `--input`, `--ring` | The edge of a field, and the ring around the focused control |
 | `--chart-1` to `--chart-5` | The series of a chart |
 
@@ -122,10 +123,12 @@ Two more tokens grow to 2.75rem on such a device. `--hit` is the area around a s
 | `--page-padding` | The space around the page. It grows from 1rem to 2rem with the window. |
 | `--region-gap`, `--section-gap`, `--field-gap-x` | The space between areas, sections and fields side by side |
 | `--content-width`, `--aside-width` | The widest that a page may be, and the column at its side |
+| `--form-width` | The widest that a form's sections may be, unless they sit side by side |
 | `--sidebar-width-open`, `--sidebar-width-rail` | The sidebar when open and collapsed |
 | `--topbar-height` | The bar at the top |
 | `--column-min` | The narrowest that a column of a form may be |
 | `--field-width-number`, `--field-width-money`, `--field-width-code`, `--field-width-time`, `--field-width-date-time` | Fields whose value has a known length |
+| `--field-width-select` | The widest that a select without a search may be |
 
 The panel also has methods for the [width of pages and the sidebar](../panels/appearance.md#layout), which need no CSS.
 
@@ -135,11 +138,11 @@ The panel also has methods for the [width of pages and the sidebar](../panels/ap
 |---|---|
 | `--font-sans`, `--font-mono`, `--font-serif` | The fonts of text, code and serif text |
 | `--elevation-xs` to `--elevation-lg` | The shadows of cards, menus and dialogs |
-| `--duration-fast`, `--duration-base`, `--duration-slow` | How long a change takes: 100, 160 and 220 ms |
+| `--duration-fast` | How long a change of color takes: 100 ms |
 | `--control-transition` | What fades when the pointer moves over a control |
 | `--layer-raised`, `--layer-sticky`, `--layer-shell`, `--layer-overlay`, `--layer-toast` | Which part is on top of another, from the lowest to the highest |
 
-When the user's system asks for less motion, every duration is 100 ms at most. If you animate something yourself, use these tokens or follow the same setting.
+When the user's system asks for less motion, menus and dialogs only fade, and nothing slides or spins. If you animate something yourself, follow the same setting.
 
 Your components may also use the text sizes of the panel as Tailwind classes. They are `text-count`, `text-small`, `text-label`, `text-section-title`, `text-page-title` and `text-stat`.
 

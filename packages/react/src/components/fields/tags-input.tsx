@@ -8,22 +8,17 @@ import {
     type TagsInput,
 } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
-import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { chipsBox, controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
-import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
-import { ChipRemove } from '@/components/patterns/chip-remove';
-import { Button } from '@/components/ui/button';
+import { ValueChips } from '@/components/fields/value-chips';
 import {
     Combobox,
-    ComboboxChip,
     ComboboxChips,
     ComboboxChipsInput,
     ComboboxContent,
     ComboboxItem,
     ComboboxList,
-    ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
 import { Field, FieldError } from '@/components/ui/field';
@@ -44,8 +39,6 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     const tags = Array.isArray(value) ? value.map(String) : [];
     const [query, setQuery] = useState('');
     const editable = !disabled && !readOnly;
-    const sortable = editable && !!component.reorderable;
-    const instructions = useId();
 
     // Splits `typed` at the separator, and keeps `rest` in the input.
     const add = (typed: string, rest = '') => {
@@ -86,85 +79,21 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                 readOnly={readOnly ?? undefined}
             >
                 <ComboboxChips ref={anchor} className={cn(chipsBox, controlState({ readOnly, disabled }))}>
-                    <ComboboxValue>
-                        {(chosen: string[]) => {
-                            const move = (index: number, to: number) => {
-                                const next = [...chosen];
-                                next.splice(to, 0, ...next.splice(index, 1));
-                                onChange(next);
-                            };
-                            const chip = (tag: string, index: number) => (
-                                <ComboboxChip
-                                    key={tag}
-                                    value={tag}
-                                    showRemove={false}
-                                    // The registry dims and locks a chip that holds a disabled button, as a
-                                    // disabled field's chips do; a move button disabled at either end of the list
-                                    // leaves its chip as it is.
-                                    className={cn(
-                                        component.color ? colorClass(component.color, 'subtle') : 'bg-secondary',
-                                        sortable && 'ps-0',
-                                        sortable &&
-                                            component.reorderableWithButtons &&
-                                            'has-disabled:pointer-events-auto has-disabled:cursor-auto has-disabled:opacity-100',
-                                    )}
-                                    render={sortable ? <SortableItem value={tag} /> : undefined}
-                                >
-                                    {sortable && (
-                                        <SortableHandle
-                                            value={tag}
-                                            label={tag}
-                                            instructions={instructions}
-                                            size="icon-xs"
-                                        />
-                                    )}
-                                    {tagPrefix}
-                                    {tag}
-                                    {tagSuffix}
-                                    {sortable && component.reorderableWithButtons && (
-                                        <>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                disabled={index === 0}
-                                                aria-label={t('forms.fields.tags.move_back', {
-                                                    label: tag,
-                                                })}
-                                                onClick={() => move(index, index - 1)}
-                                            >
-                                                <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-xs"
-                                                disabled={index === chosen.length - 1}
-                                                aria-label={t('forms.fields.tags.move_forward', {
-                                                    label: tag,
-                                                })}
-                                                onClick={() => move(index, index + 1)}
-                                            >
-                                                <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
-                                            </Button>
-                                        </>
-                                    )}
-                                    {editable && <ChipRemove label={t('forms.fields.tags.remove', { label: tag })} />}
-                                </ComboboxChip>
-                            );
-                            if (!sortable) return chosen.map(chip);
-                            return (
-                                <SortableList
-                                    keys={chosen}
-                                    onReorder={onChange}
-                                    orientation="grid"
-                                    className="contents"
-                                >
-                                    {(order) => order.map((tag) => chip(tag, chosen.indexOf(tag)))}
-                                </SortableList>
-                            );
-                        }}
-                    </ComboboxValue>
+                    <ValueChips
+                        nameOf={(tag) => tag}
+                        removeLabel={editable ? (label) => t('forms.fields.tags.remove', { label }) : undefined}
+                        onReorder={editable && component.reorderable ? onChange : undefined}
+                        buttons={!!component.reorderableWithButtons}
+                        className={component.color ? colorClass(component.color, 'subtle') : 'bg-secondary'}
+                    >
+                        {(tag) => (
+                            <>
+                                {tagPrefix}
+                                {tag}
+                                {tagSuffix}
+                            </>
+                        )}
+                    </ValueChips>
                     <ComboboxChipsInput
                         id={id}
                         placeholder={editable ? (placeholder ?? t('forms.fields.tags.placeholder')) : undefined}
@@ -186,7 +115,6 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                     </ComboboxList>
                 </ComboboxContent>
             </Combobox>
-            {sortable && <SortableInstructions id={instructions} />}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>

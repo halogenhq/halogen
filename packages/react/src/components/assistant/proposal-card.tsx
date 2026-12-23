@@ -2,8 +2,7 @@ import type { ActivityChange, ApprovalsWrite, Proposal, ProposalInput, ToolMessa
 import { colorClass } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { cn } from '@/lib/cn';
 import { useTranslator } from '@/lib/i18n';
 
@@ -82,13 +81,7 @@ export function ProposalCard({
                                     size="sm"
                                     aria-pressed={decided[call.approval!.id] === true}
                                     aria-describedby={summary(call)}
-                                    className={cn(
-                                        'h-control-sm',
-                                        decided[call.approval!.id] === true
-                                            ? colorClass('primary', 'solid')
-                                            : controlSurface,
-                                    )}
-                                    variant={decided[call.approval!.id] === true ? 'default' : 'outline'}
+                                    variant={decided[call.approval!.id] === true ? 'primary' : 'outline'}
                                     onClick={() => decide(call.approval!.id, true)}
                                 >
                                     {t('assistant.proposal.approve')}
@@ -97,13 +90,7 @@ export function ProposalCard({
                                     size="sm"
                                     aria-pressed={decided[call.approval!.id] === false}
                                     aria-describedby={summary(call)}
-                                    className={cn(
-                                        'h-control-sm',
-                                        decided[call.approval!.id] === false
-                                            ? colorClass('primary', 'solid')
-                                            : controlSurface,
-                                    )}
-                                    variant={decided[call.approval!.id] === false ? 'default' : 'outline'}
+                                    variant={decided[call.approval!.id] === false ? 'primary' : 'outline'}
                                     onClick={() => decide(call.approval!.id, false)}
                                 >
                                     {t('assistant.proposal.decline')}
@@ -116,7 +103,6 @@ export function ProposalCard({
             <div className="flex gap-2">
                 <Button
                     size="sm"
-                    className={cn('h-control-sm', colorClass('primary', 'solid'))}
                     aria-describedby={calls.length === 1 ? summary(calls[0]) : undefined}
                     onClick={() => send(() => true)}
                 >
@@ -125,7 +111,6 @@ export function ProposalCard({
                 <Button
                     size="sm"
                     variant="outline"
-                    className={cn('h-control-sm', controlSurface)}
                     aria-describedby={calls.length === 1 ? summary(calls[0]) : undefined}
                     onClick={() => send(() => false)}
                 >

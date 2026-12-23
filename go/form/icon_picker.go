@@ -62,6 +62,7 @@ func (i *IconPicker) bind(probe *bind.Probe) (schema.Component, []bind.Input, er
 	if valueType(column.Type).Kind() != reflect.String {
 		problems = append(problems, fmt.Errorf("the %s icon picker writes an icon's name, which its column, of type %s, can't hold: use a string column", column.Column, column.Type))
 	}
+	i.needsChoice = needsChoice(column.Type)
 	resolved, err := i.resolve(probe, pickable{only: i.only})
 	if err != nil {
 		problems = append(problems, err)

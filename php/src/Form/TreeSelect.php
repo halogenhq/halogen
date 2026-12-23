@@ -132,4 +132,9 @@ final class TreeSelect extends Field implements ChoosesRecords
             ? []
             : ["nests its records by a column of {$this->parent->relation()}: name one of {$this->column->relation()}."];
     }
+
+    protected function needsChoice(): bool
+    {
+        return ! $this->isNullable;
+    }
 }

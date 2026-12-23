@@ -64,7 +64,12 @@ describe('table sort', () => {
             expect(defaults).toEqual([stage, published]);
             const { choices, value } = sortChoices(columns, [stage, published], defaults, t);
             expect(value).toBe('');
-            expect(choices.find((choice) => choice.value === value)?.label).toBe('Default order');
+            // A default order by a column that the list hides is named when the table's columns come along.
+            const label = (options: { choices: { value: string; label: string }[] }) =>
+                options.choices.find((choice) => choice.value === '')?.label;
+            expect(label({ choices })).toBe('Default order');
+            const all = [...columns, { name: 'published_at', label: 'Published at', sortable: true }];
+            expect(label(sortChoices(columns, [], defaults, t, all))).toBe('Default (Stage, then Published at)');
         });
 
         it('shows a sort of one sortable column as that column’s choice', () => {

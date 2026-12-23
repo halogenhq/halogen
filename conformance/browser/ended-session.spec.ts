@@ -48,7 +48,7 @@ test('a form that outlives its session saves after a login in another tab', asyn
     await login.waitForURL('/admin/login');
     await login.getByLabel('Email address').fill(STAFF.author);
     await login.getByLabel('Password', { exact: true }).fill('password');
-    await login.getByRole('button', { name: 'Log in' }).click();
+    await login.getByRole('button', { name: 'Log in', exact: true }).click();
     await login.waitForURL('/admin/forge');
     await login.close();
 

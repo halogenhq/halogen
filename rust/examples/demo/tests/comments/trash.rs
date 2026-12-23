@@ -49,7 +49,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted.")
+        .assert_notified(Status::Success, "Comment deleted")
         // A moderator restores nothing, so the toast offers no Restore.
         .assert_no_toast_action("restore");
     events.assert_dispatched_times::<RecordDeleted>(1);
@@ -149,7 +149,7 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Restored.");
+        .assert_notified(Status::Success, "Comment restored");
     events.assert_dispatched_times::<RecordUpdated>(1);
     assert_eq!(Comment::find_or_fail(comment.id).await?.deleted_at, None);
     // Only a comment in the trash is restored or deleted for good.
@@ -174,7 +174,7 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted permanently.");
+        .assert_notified(Status::Success, "Comment deleted permanently");
     events.assert_dispatched_times::<RecordDeleted>(1);
     assert!(Comment::find(unwanted.id).await?.is_none());
     Ok(())
@@ -332,7 +332,7 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted.")
+        .assert_notified(Status::Success, "Comment deleted")
         // A moderator restores nothing, so the toast offers no Restore.
         .assert_no_toast_action("undo");
     assert!(Comment::find_or_fail(gone.id).await?.deleted_at.is_some());
@@ -345,7 +345,7 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Deleted.")
+        .assert_notified(Status::Success, "Comment deleted")
         .undo_url();
     assert!(restore.contains("/comments/undo/"), "{restore}");
     assert!(Comment::find_or_fail(slip.id).await?.deleted_at.is_some());
@@ -361,7 +361,7 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notification(Notification::new("Undone.").status(Status::Success));
+        .assert_notified(Status::Success, "Comment restored");
     assert_eq!(Comment::find_or_fail(slip.id).await?.deleted_at, None);
 
     let page = comments

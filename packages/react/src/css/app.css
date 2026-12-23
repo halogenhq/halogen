@@ -37,6 +37,61 @@
     ) {
         @apply relative hit-area;
     }
+
+    /*
+     * The registry fills a ghost or an outline button under the pointer or open with `--muted`, the inset's tone, which
+     * can't be told from the surface behind the button. There it reads the accent, as a menu's item does.
+     */
+    :where(
+        [data-slot='button'],
+        [data-slot='toggle'],
+        [data-slot='toolbar-button'],
+        button[data-slot$='-trigger'],
+        a[data-slot$='-trigger'],
+        button[data-slot$='-close'],
+        [data-slot='calendar'] button
+    ):where(:hover, [aria-expanded='true']) {
+        --muted: var(--accent);
+    }
+}
+
+/* A link in the text, which draws no focus of its own as a button, a menu's item or a stretched link does. */
+@layer base {
+    a:focus-visible,
+    summary:focus-visible {
+        @apply rounded-sm outline-2 outline-offset-2 outline-ring;
+    }
+}
+
+/* What the registry's own utilities set apart from the design system. Each rule weighs what the utility does. */
+@layer utilities {
+    /* Text is 12 or 14 px and never between. */
+    .text-\[0\.8rem\] {
+        @apply text-sm;
+    }
+
+    [data-slot='dialog-title'],
+    [data-slot='alert-dialog-title'],
+    [data-slot='card-title'] {
+        @apply text-section-title leading-6 font-semibold;
+    }
+
+    /* The ring alone shows the focus. Forced colors drop it and draw this outline. */
+    .focus-visible\:outline-1:focus-visible {
+        outline-color: transparent;
+    }
+
+    /* The registry shades the page behind an overlay with a fixed black. */
+    [data-slot$='-backdrop'] {
+        background-color: var(--overlay);
+    }
+
+    /* The registry halves the fill in dark mode. */
+    @media (hover: hover) {
+        .dark\:hover\:bg-muted\/50:is(.dark *):hover {
+            background-color: var(--accent);
+        }
+    }
 }
 
 /*

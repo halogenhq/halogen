@@ -124,6 +124,11 @@ trait TakesOptions
         return $this->optionProblems();
     }
 
+    protected function needsChoice(): bool
+    {
+        return ! $this->isNullable && ! $this->isMultiple() && ! in_array('', $this->values(), true);
+    }
+
     protected function isMultiple(): bool
     {
         return false;

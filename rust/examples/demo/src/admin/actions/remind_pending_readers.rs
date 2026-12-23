@@ -19,6 +19,7 @@ impl ResourceAction<SubscriberResource> for RemindPendingReaders {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Remind pending readers")
+            .past_label("Reminded pending readers")
             .icon(Icon::MailCheck)
             .requires_confirmation()
             .modal_description("Each reader who hasn't confirmed their address gets the link again.")

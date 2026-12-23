@@ -19,7 +19,6 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/rate"
-	"go.laravel.com/str"
 	"go.laravel.com/web"
 
 	"halogenhq.dev/halogen/internal/bind"
@@ -1042,14 +1041,9 @@ func (pg *resourcePages) savedToast(r *web.Request, record any, created bool) er
 	if created {
 		message = "resources.notifications.created"
 	}
-	labels := pg.resource.Labels().In(r)
-	toast := NewNotification(str.UpperFirst(pg.panel.trans(r, message, map[string]string{"label": labels.ModelLabel}))).Status(schema.StatusSuccess)
-	title, err := pg.resource.recordTitle(r, record)
+	toast, err := pg.recordToast(r, message, record)
 	if err != nil {
 		return err
-	}
-	if title != "" {
-		toast.Body(title)
 	}
 	canView, err := isAllowed(pg.resource.authorizeViewPage(r, record))
 	if err != nil {

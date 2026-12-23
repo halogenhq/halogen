@@ -15,7 +15,7 @@
                         "expanded": true,
                         "name": "author_id",
                         "label": "Mentor",
-                        "required": false,
+                        "required": true,
                         "relationship": {
                             "titleAttribute": "name",
                             "preload": true

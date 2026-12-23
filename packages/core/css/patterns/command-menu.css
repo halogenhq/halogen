@@ -4,4 +4,9 @@
     & [data-slot='kbd'] {
         @apply bg-accent;
     }
+
+    /* The registry's check mark holds its room in every command, which would part a detail from the row's end. */
+    & [data-slot='command-item']:not([data-checked='true']) > .lucide-check {
+        @apply hidden;
+    }
 }

@@ -917,6 +917,7 @@ func (s *Select) bind(probe *bind.Probe) (schema.Component, []bind.Input, error)
 	if s.codes != nil {
 		own = append(own, in(s.codes.Accepted()...))
 	}
+	s.needsChoice = needsChoice(column.Type, described.values()...)
 	resolved, err := s.resolve(probe, own...)
 	if err != nil {
 		problems = append(problems, err)

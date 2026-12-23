@@ -41,8 +41,6 @@ final readonly class Table extends WireObject
         public bool|Absent $clientSide = Absent::Property,
         public bool|Absent $columnBorders = Absent::Property,
         public array|Absent $columnGroups = Absent::Property,
-        public int|Absent $columnManagerColumns = Absent::Property,
-        public ColumnManagerLayout|Absent $columnManagerLayout = Absent::Property,
         public array|Absent $columnsLayout = Absent::Property,
         public Map|Absent $contentGrid = Absent::Property,
         public int|Absent $countLimit = Absent::Property,

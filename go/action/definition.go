@@ -34,6 +34,8 @@ type Definition[M, I any] struct {
 	modal[*Definition[M, I]]
 
 	name                 string
+	past                 string
+	pastKey              *i18n.Label
 	requiresConfirmation bool
 	destructive          bool
 	confirmPassword      bool

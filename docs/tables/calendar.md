@@ -20,7 +20,7 @@ When you plan by date, a list of dates is hard to read. A calendar shows each re
 
 ::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/1]{meta='title="admin/products.go"'}
 
-The list still opens as rows. Your team chooses **Calendar** under **View**, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
+The list still opens as rows. Your team chooses **Calendar** beside the filters, or under **Display** where the list is narrow, and a [saved view](tabs-and-saved-views.md#saved-views) remembers the choice.
 
 The search, the filters and the tabs apply to the calendar too. A product without a start date doesn't appear on it.
 
@@ -56,7 +56,7 @@ By default, a record appears under the title of its resource. If your team knows
 
 ## Choosing the first view
 
-Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:
+Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month, or on the agenda where a month has no room, as on a phone. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:
 
 ::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/default-view]{meta='title="src/admin/resources/orders.rs" preview="The week of November 8 to 14, 2026 by the hour, with orders at the times that they were placed."'}
 

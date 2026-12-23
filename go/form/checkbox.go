@@ -23,7 +23,10 @@ type Checkbox struct {
 // receives, and starts unchecked unless Default checks it:
 //
 //	form.NewCheckbox(&p.Sponsored).Label("I disclose the sponsor").Accepted()
-func NewCheckbox(field *bool) *Checkbox {
+//
+// A field that is itself a *bool, as one whose default the database sets,
+// reads as unchecked while it is nil.
+func NewCheckbox[V bool | *bool](field *V) *Checkbox {
 	c := &Checkbox{}
 	c.field = newField(c, field)
 

@@ -97,6 +97,9 @@ type field[F any] struct {
 	problems          []error
 	// The column takes no empty value, as a number that isn't a pointer, so a write without a default requires it.
 	needsValue bool
+	// Nor can the column hold that nothing is chosen, so the page marks the field, while a create that leaves it out
+	// keeps the column's default.
+	needsChoice bool
 
 	translatable    bool
 	requiredLocales []string
@@ -503,15 +506,19 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 	if f.required {
 		requiredOn = operations
 	}
-	if f.needsValue && !f.hasDefault && f.defaultFunc == nil {
+	markedOn := slices.Clone(requiredOn)
+	if (f.needsValue || f.needsChoice) && !f.hasDefault && f.defaultFunc == nil {
 		for _, operation := range operations {
 			if !slices.Contains(hiddenOn, operation) && !slices.Contains(f.disabledOn, operation) && !f.disabled && !f.readOnly {
-				requiredOn = appendNew(requiredOn, operation)
+				markedOn = appendNew(markedOn, operation)
 			}
+		}
+		if f.needsValue {
+			requiredOn = markedOn
 		}
 	}
 	required := !slices.ContainsFunc(operations, func(operation schema.Operation) bool {
-		return !slices.Contains(requiredOn, operation)
+		return !slices.Contains(markedOn, operation)
 	})
 	disabled := f.disabled || !slices.ContainsFunc(operations, func(operation schema.Operation) bool {
 		return !slices.Contains(f.disabledOn, operation)
@@ -528,7 +535,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		HintColor:   f.hintColor,
 	}
 	if !required {
-		base.RequiredOn = requiredOn
+		base.RequiredOn = markedOn
 	}
 	if f.translatable {
 		base.Translatable = new(true)
@@ -651,6 +658,7 @@ func (f *field[F]) resolve(probe *bind.Probe, own ...validation.Rule) (resolved,
 		Rules:        rules,
 		Messages:     f.messages,
 		RequiredOn:   requiredOn,
+		NeedsValue:   f.needsValue || f.needsChoice,
 		HiddenOn:     hiddenOn,
 		Unwritten:    unwritten,
 		Conditions:   conditions,
@@ -743,6 +751,16 @@ func defaultOf(column bind.Field, wire reflect.Type, value any) (jsontext.Value,
 	}
 
 	return data, nil
+}
+
+// A column that isn't a pointer can't hold that nothing is chosen, unless an empty option says so, and a list holds
+// that as none.
+func needsChoice(column reflect.Type, options ...string) bool {
+	if inner, ok := bind.JSONValue(column); ok {
+		column = inner
+	}
+
+	return !isNullable(column) && !bind.IsList(column) && !slices.Contains(options, "")
 }
 
 func isNullable(t reflect.Type) bool {

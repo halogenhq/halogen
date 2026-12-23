@@ -119,6 +119,7 @@ impl PageAction<SettingsPage> for PurgeCache {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Purge the website's cache")
+            .past_label("Purged the website's cache")
             .icon(Icon::RefreshCw)
             .requires_confirmation()
             .modal_description("Every page renders afresh on its next visit, which slows the website for a while.")
@@ -147,6 +148,7 @@ impl PageAction<SettingsPage> for RebuildSearchIndex {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Rebuild the search index")
+            .past_label("Rebuilt the search index")
             .icon(Icon::ScanSearch)
             .requires_confirmation()
             .modal_description("Every post of the title goes into the website's search again, in the background.")
@@ -188,6 +190,7 @@ impl FormAction<Settings> for SendTestEmail {
     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
         definition
             .label("Send a test email")
+            .past_label("Sent a test email")
             .rate_limit(Limit::per_hour(5))
             .rate_limited_notification_with(|wait| {
                 Notification::new(lang::get!("Five test emails an hour"))
@@ -266,6 +269,7 @@ impl PageAction<SettingsPage> for InviteStaff {
     fn definition(definition: ActionDefinition<(), InviteStaffInput>) -> ActionDefinition<(), InviteStaffInput> {
         definition
             .label("Invite staff")
+            .past_label("Invited staff")
             .icon(Icon::UserPlus)
             .slide_over()
             .modal_submit_action_label("Send invitations")

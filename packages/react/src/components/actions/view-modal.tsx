@@ -12,6 +12,8 @@ export type ViewModalProps = {
     // The URL of the record's resource, under which the record's `record-view` answers what the modal shows.
     resourceUrl: string;
     recordKey: string;
+    // The record's title as its row shows it, which the heading names while the record loads.
+    record?: string;
     // Whose words, width and slide-over the modal takes. A row that previews its record has none.
     action?: Action;
     open: boolean;

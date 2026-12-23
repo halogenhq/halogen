@@ -130,7 +130,7 @@
                                                     "children": [
                                                         {
                                                             "name": "published",
-                                                            "component": "Toggle",
+                                                            "component": "Checkbox",
                                                             "$etc": true
                                                         },
                                                         {
@@ -150,7 +150,7 @@
                                                         },
                                                         {
                                                             "name": "comments_enabled",
-                                                            "component": "Radio",
+                                                            "component": "Checkbox",
                                                             "$etc": true
                                                         },
                                                         {
@@ -295,6 +295,7 @@
                                 {
                                     "name": "stage",
                                     "component": "SelectFilter",
+                                    "promoted": true,
                                     "$etc": true
                                 },
                                 {
@@ -318,6 +319,7 @@
                                 {
                                     "name": "mine",
                                     "component": "QueryFilter",
+                                    "promoted": true,
                                     "$etc": true
                                 },
                                 {

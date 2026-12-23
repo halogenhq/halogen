@@ -2,7 +2,7 @@ import type { FilterValue, Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { useId, useState, type ReactNode } from 'react';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { DialogTitle } from '@/components/ui/dialog';
 import { FilterButton } from '@/components/patterns/filter-button';
 import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
@@ -125,7 +125,7 @@ function FiltersHeading({
         <div className={cn('flex min-h-8 items-center justify-between gap-2', className)}>
             {title}
             {Object.keys(values).length > 0 && (
-                <Button variant="link" size="sm" className="px-0 text-danger-text" onClick={onReset}>
+                <Button variant="link" size="sm" className="text-danger-text" onClick={onReset}>
                     {t('table.filters.reset')}
                 </Button>
             )}

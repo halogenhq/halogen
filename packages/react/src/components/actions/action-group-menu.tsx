@@ -45,8 +45,9 @@ type Props = {
     joined?: boolean;
     // A place that is a line of text, as a record's card, keeps the triggers that high.
     inline?: boolean;
-    // The key of the row that the group is on, which a menu that the rows share shows.
+    // The key of the row that the group is on, which a menu that the rows share shows, and the title of its record.
     row?: string;
+    title?: string;
 };
 
 // The groups that each open a menu: the sections of a joined group, or the group itself.
@@ -107,7 +108,7 @@ export function ActionGroupMenu(props: Props) {
 
 // Each section is a menu of its own at the row's end. The tooltips and menus render beside the row, so that its corners
 // stay its first and last buttons'.
-function ActionButtonGroup({ group, states, running, onRun, bulk, inline, row }: Props) {
+function ActionButtonGroup({ group, states, running, onRun, bulk, inline, row, title }: Props) {
     const [container, setContainer] = useState<HTMLElement | null>(null);
     return (
         <>
@@ -125,6 +126,7 @@ function ActionButtonGroup({ group, states, running, onRun, bulk, inline, row }:
                                 joined
                                 inline={inline}
                                 row={row}
+                                title={title}
                             />
                         ) : (
                             states[item.name] && (
@@ -156,13 +158,14 @@ function sectionKey(section: ActionGroup) {
         .join(' ');
 }
 
-function Menu({ group, states, running, onRun, bulk, joined, inline, row }: Props) {
+function Menu({ group, states, running, onRun, bulk, joined, inline, row, title }: Props) {
     const t = useTranslator();
     const shared = use(SharedMenusContext)?.get(group);
     const container = use(PopupContainer) ?? undefined;
     const trigger = useRef<HTMLButtonElement>(null);
     const view = group.view ?? (bulk ? 'button' : 'iconButton');
-    const label = group.label ?? t(bulk ? 'table.actions.open_bulk' : 'table.actions.open');
+    const ownLabel = title ? t('table.actions.open_for', { title }) : t('table.actions.open');
+    const label = group.label ?? (bulk ? t('table.actions.open_bulk') : ownLabel);
     const icon = group.icon ? <Icon name={group.icon} /> : view === 'iconButton' && <MoreHorizontalIcon />;
     const button = (
         <ActionButton

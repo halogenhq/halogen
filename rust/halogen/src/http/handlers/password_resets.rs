@@ -79,7 +79,8 @@ pub(crate) async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(
     .without_ssr()
 }
 
-// The answer, invalid input included, waits for the panel's `timebox`, so that its time tells nothing either.
+// The answer tells nothing of the account, and the page words it for both cases. It waits, invalid input included, for
+// the panel's `timebox`, so that its time tells nothing either.
 pub(crate) async fn send_reset_link<Q, I: PanelId>(
     panel: Inject<Panel<Q::User, I>>,
     passwords: Passwords<Q::User>,
@@ -98,9 +99,6 @@ where
     timebox.wait().await;
     requested?;
 
-    Notification::new(panel.trans("auth.password_reset.request.sent", &[]))
-        .status(Status::Success)
-        .send()?;
     Ok(Redirect::back())
 }
 

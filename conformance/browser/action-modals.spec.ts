@@ -18,6 +18,8 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
 
+    // The posts' table shows a row's worded action where it has the room.
+    await page.setViewportSize({ width: 1920, height: 900 });
     // A draft's row: Publish as a link, and its menu with Submit for review and Change author, then Edit and Delete.
     await page.goto(`/admin/forge/posts?search=${run}`);
     await expect(row.getByRole('button', { name: 'Publish', exact: true }), 'a draft offers Publish').toHaveCount(1);
@@ -213,12 +215,24 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test("a wizard's buttons are the modal's footer, and Enter in a field presses Next", async ({ page, errors }) => {
+    errors.allow(/status of 422/);
+    await page.goto('/admin/forge/venues/1');
+    await page.getByRole('button', { name: 'Schedule a meetup' }).click();
+    const modal = page.getByRole('dialog', { name: /Schedule a meetup/ });
+    const footer = modal.locator('[data-slot=dialog-footer]');
+    await expect(footer.getByRole('button')).toHaveText(['Cancel', 'Next']);
+    await modal.getByRole('textbox').first().press('Enter');
+    await expect(modal.locator('[aria-invalid=true]').first(), 'the empty step stays, on its error').toBeFocused();
+});
+
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
     test("a select near the sheet's foot opens its list above, with room for its options", async ({ page }) => {
         await page.goto('/admin/forge/posts/1');
-        await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'Change author' }).click();
+        await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
+        await page.getByRole('menuitem', { name: 'Change author' }).click();
         const modal = page.getByRole('dialog', { name: 'Hand the post over' });
         const author = modal.getByRole('combobox', { name: 'New author' });
         await author.click();

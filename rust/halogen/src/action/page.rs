@@ -14,6 +14,7 @@ use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, assert_not_builtin, assert_same_panel, overlaps, shows_in,
 };
+use crate::activity_log::timeline::RunLabel;
 use crate::form::{FormSpec, UploadTarget};
 use crate::macro_support::hooked;
 use crate::page::PanelPage;
@@ -183,13 +184,12 @@ impl<P: PanelPage> PageActions<P> {
         self.shown().into_iter().map(Entry::to_schema).collect()
     }
 
-    // Each action's name and label, for the activity log.
-    pub(crate) fn labels(&self) -> Vec<(String, String)> {
+    // Each action's name, and what the activity log says of its runs.
+    pub(crate) fn labels(&self) -> Vec<(String, RunLabel)> {
         self.shown()
             .into_iter()
             .flat_map(Entry::actions)
-            .map(|action| action.localized_schema())
-            .map(|action| (action.name, action.label))
+            .map(|action| RunLabel::of(action.localized_schema()))
             .collect()
     }
 

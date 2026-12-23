@@ -13,7 +13,6 @@ import type { ListFeatures } from '@/lib/table-features';
 
 // A list's cards, on a phone or for a columns layout, load as they first show.
 const DataTableCards = lazyExport(() => import('@/components/table/data-table-cards'), 'DataTableCards');
-const SelectCardsPage = lazyExport(() => import('@/components/table/data-table-cards'), 'SelectCardsPage');
 const DataTableGroupHeading = lazyExport(
     () => import('@/components/table/data-table-group-row'),
     'DataTableGroupHeading',
@@ -62,16 +61,17 @@ export function ListCards({
     if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
     const summarized = columns.filter((column) => summarizers(column).length > 0);
     const summed = (group: RecordGroup) =>
-        summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group);
-    // As in the table, a single column's summary is in the group's heading.
+        summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0;
+    // As in the table, a single column's summary and a collapsed group's are in the group's heading.
+    const inHeading = (group: RecordGroup) => summarized.length === 1 || isCollapsed(group);
     const headingSummary = (group: RecordGroup) =>
-        summarized.length === 1 && summed(group) ? (
+        summed(group) && inHeading(group) ? (
             <Suspense>
                 <GroupSummary columns={summarized} values={group.summaries as ColumnSummaries} />
             </Suspense>
         ) : null;
     const groupSummaries = (group: RecordGroup) =>
-        summarized.length > 1 && summed(group) ? (
+        summed(group) && !inHeading(group) ? (
             <Suspense>
                 <CardsSummary
                     columns={columns}
@@ -83,7 +83,6 @@ export function ListCards({
         ) : null;
     return (
         <Suspense fallback={placeholder}>
-            {selectable && <SelectCardsPage />}
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                     {run.group && (

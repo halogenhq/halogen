@@ -200,7 +200,7 @@ function takeListRenders() {
     return list;
 }
 
-const rowBoxes = () => screen.getAllByRole('checkbox', { name: translations['table.selection.select_row'] });
+const rowBoxes = () => screen.getAllByRole('checkbox', { name: /^Select (?!page)/ });
 
 beforeEach(() => {
     vi.spyOn(router, 'get').mockImplementation(() => {});
@@ -495,7 +495,7 @@ describe("the rows' popups", () => {
 
     const feature: Action = { name: 'feature', label: 'Feature', requiresConfirmation: false };
     const withMenu = { recordActions: [archive, feature] };
-    const menuOf = (row: HTMLElement) => within(row).getByRole('button', { name: translations['table.actions.open'] });
+    const menuOf = (row: HTMLElement) => within(row).getByRole('button', { name: /^Open actions for / });
     const press = (element: HTMLElement) => act(async () => void fireEvent.click(element));
 
     it('are one menu, which shows and runs the actions of the row that opens it, and hands it the focus back', async () => {

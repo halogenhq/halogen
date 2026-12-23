@@ -2,7 +2,7 @@ import { isSafeUrl } from '@halogenhq/core';
 import { PanelRightOpenIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/cn';
@@ -58,7 +58,9 @@ export function Peek({ url, label, beside, className, children }: Props) {
                     {children}
                     <PopoverTrigger
                         aria-label={name}
-                        render={<Button variant="ghost" size="icon-xs" className="shrink-0 text-muted-foreground" />}
+                        render={
+                            <Button variant="ghost" iconOnly size="xs" className="shrink-0 text-muted-foreground" />
+                        }
                         {...trigger}
                     >
                         <PanelRightOpenIcon aria-hidden className="rtl:-scale-x-100" />
@@ -68,7 +70,7 @@ export function Peek({ url, label, beside, className, children }: Props) {
                 <PopoverTrigger
                     // The line is the trigger's own, since a value's inner box takes no underline or cuts it.
                     className={cn(
-                        'relative hit-area min-h-6 w-fit max-w-full min-w-0 cursor-default rounded-sm text-start outline-none before:absolute before:inset-x-0 before:bottom-0.5 before:border-b before:border-dotted before:border-muted-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                        'relative hit-area min-h-6 w-fit max-w-full min-w-0 cursor-default rounded-sm text-start before:absolute before:inset-x-0 before:bottom-0.5 before:border-b before:border-dotted before:border-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                         className,
                     )}
                     {...trigger}

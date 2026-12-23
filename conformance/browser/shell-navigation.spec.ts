@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { audit, expect, openDashboard, records, signIn, test } from './support';
 
 const sidebar = (page: Page) => page.getByRole('complementary', { name: 'Sidebar' });
-const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
+const toggle = (page: Page) => page.getByRole('main').getByRole('button', { name: 'Toggle sidebar' });
 /** The sidebar's width, which its icons alone take when it is collapsed. */
 const width = async (page: Page) => (await sidebar(page).boundingBox())?.width ?? 0;
 const group = (page: Page, name: string) => sidebar(page).getByRole('button', { name, exact: true });
@@ -67,7 +67,7 @@ test("a viewer's 403 renders inside the panel's layout", async ({ browser, error
     await expect(page.getByRole('heading', { level: 1, name: 'Forbidden' })).toBeVisible();
     await expect(sidebar(page).getByRole('navigation', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Posts', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Posts' })).toBeVisible();
 
     await audit(page, "a viewer's 403");
     const { violations } = await new AxeBuilder({ page }).withRules(['region']).analyze();

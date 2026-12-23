@@ -43,17 +43,18 @@ import {
     useEffect,
     useEffectEvent,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
     type FocusEvent,
     type KeyboardEvent,
+    type RefObject,
 } from 'react';
-import { controlSurface } from '@/components/fields/control-state';
+import { Segment, Segmented } from '@/components/patterns/segmented';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/patterns/button';
 import { ButtonGroup } from '@/components/ui/button-group';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useKept } from '@/hooks/use-kept';
 import { useRecordWrite } from '@/hooks/use-record-write';
 import { cn } from '@/lib/cn';
@@ -71,6 +72,7 @@ type Props = {
     recordUrls: RecordUrls;
     // The list's query, which the links to its records carry.
     list: string | undefined;
+    // Its view is the one that the user chose, if any.
     query: TableQuery;
     rows: RowState[];
     loading: boolean;
@@ -136,7 +138,7 @@ const appearance: CalendarOptions = {
     columnEventAfterClass: ({ isEndResizable }) =>
         isEndResizable ? 'inset-x-0 bottom-0 h-1.5 cursor-ns-resize' : undefined,
     rowEventAfterClass: ({ isEndResizable }) => (isEndResizable ? 'inset-y-0 end-0 w-1.5 cursor-ew-resize' : undefined),
-    listItemEventClass: 'flex items-center gap-3 px-3 py-2 hover:bg-muted',
+    listItemEventClass: 'flex items-center gap-3 px-3 py-2 hover:bg-accent',
     listItemEventInnerClass: 'flex min-w-0 flex-row-reverse items-baseline justify-end gap-3 text-sm',
     listItemEventTimeClass: 'order-2 w-32 shrink-0 text-muted-foreground tabular-nums max-sm:w-24',
     listItemEventTitleClass: 'min-w-0 font-medium',
@@ -179,7 +181,9 @@ export function DataTableCalendar({
     const { edit } = use(RowsContext)!;
     const write = useRecordWrite(resource);
     const instructions = useId();
-    const view = query.calendar ?? calendar.defaultView ?? 'month';
+    const frame = useRef<HTMLDivElement>(null);
+    const isNarrow = useOpensNarrow(frame);
+    const view = query.calendar ?? calendar.defaultView ?? (isNarrow ? 'agenda' : 'month');
     const date = query.date!;
     const timed = !calendar.withoutTime && (view === 'week' || view === 'day');
     // A date and a wall time read the same in every zone.
@@ -355,29 +359,23 @@ export function DataTableCalendar({
     const total = 'total' in records ? records.total : records.data.length;
     const title = periodTitle(view, date, weekStart, locale);
     return (
-        <div className="flex flex-col gap-3">
+        <div ref={frame} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <ButtonGroup>
                     <Button
                         variant="outline"
-                        size="icon"
-                        className={cn('size-control', controlSurface)}
+                        iconOnly
                         aria-label={t('table.calendar.previous')}
                         onClick={() => onVisit({ date: steppedDate(view, date, -1) })}
                     >
                         <ChevronLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                     </Button>
-                    <Button
-                        variant="outline"
-                        className={cn('h-control', controlSurface)}
-                        onClick={() => onVisit({ date: undefined })}
-                    >
+                    <Button variant="outline" onClick={() => onVisit({ date: undefined })}>
                         {t('table.calendar.today')}
                     </Button>
                     <Button
                         variant="outline"
-                        size="icon"
-                        className={cn('size-control', controlSurface)}
+                        iconOnly
                         aria-label={t('table.calendar.next')}
                         onClick={() => onVisit({ date: steppedDate(view, date, 1) })}
                     >
@@ -387,27 +385,18 @@ export function DataTableCalendar({
                 <p aria-live="polite" className="text-section-title first-letter:uppercase">
                     {title}
                 </p>
-                <ToggleGroup
+                <Segmented
                     aria-label={t('table.calendar.view')}
-                    variant="outline"
-                    spacing={0}
-                    deselectable={false}
                     className="ms-auto max-sm:w-full"
-                    value={[view]}
-                    onValueChange={([next]) => {
-                        if (next !== undefined && next !== view) onVisit({ calendar: next });
-                    }}
+                    value={view}
+                    onValueChange={(next) => onVisit({ calendar: next })}
                 >
                     {CALENDAR_VIEWS.map((name) => (
-                        <ToggleGroupItem
-                            key={name}
-                            value={name}
-                            className="h-control aria-pressed:bg-accent max-sm:flex-1"
-                        >
+                        <Segment key={name} value={name} className="max-sm:flex-1">
                             {t(`table.calendar.${name}`)}
-                        </ToggleGroupItem>
+                        </Segment>
                     ))}
-                </ToggleGroup>
+                </Segmented>
             </div>
             <span id={instructions} hidden>
                 {t(calendar.end ? 'table.calendar.instructions' : 'table.calendar.instructions_move')}
@@ -507,6 +496,20 @@ export function DataTableCalendar({
             )}
         </div>
     );
+}
+
+// In root ems: seven days share it, and a day of less than 5 has no room for a time and a title.
+const MONTH_WIDTH = 40;
+
+// Whether the calendar opened with no room for a month. It keeps its view as its room changes under the user.
+function useOpensNarrow(frame: RefObject<HTMLElement | null>) {
+    const [isNarrow, setIsNarrow] = useState(false);
+    useLayoutEffect(() => {
+        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const width = frame.current?.clientWidth ?? 0;
+        if (width > 0 && width < MONTH_WIDTH * rem) setIsNarrow(true);
+    }, [frame]);
+    return isNarrow;
 }
 
 const DAY_GRIDS = { month: 'dayGridMonth', week: 'dayGridWeek', day: 'dayGridDay' };

@@ -12,6 +12,7 @@ use super::run::{
     RunInput, assert_no_uploads, check_modal, input_json_schema, modal_for, ran_on_panel, throttle, validated,
 };
 use super::{ActionDefinition, ActionName, ActionResult, Input, RateLimit, assert_not_builtin};
+use crate::activity_log::timeline::RunLabel;
 use crate::form::FormSpec;
 use crate::macro_support::hooked;
 use crate::panel::{AbilityList, AnyPanel, Decider};
@@ -135,8 +136,8 @@ impl<U: PanelUser> AnyPanelAction<U> {
         );
     }
 
-    pub(crate) fn label(&self) -> String {
-        definition::localized(self.schema.clone(), &self.words).label
+    pub(crate) fn run_label(&self) -> (String, RunLabel) {
+        RunLabel::of(definition::localized(self.schema.clone(), &self.words))
     }
 
     pub(crate) async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::Action>> {

@@ -13,11 +13,11 @@ import {
     pathOf,
 } from '@halogenhq/core';
 import { Link } from '@inertiajs/react';
-import { LoaderCircleIcon } from 'lucide-react';
 import { createContext, use, type ReactNode } from 'react';
 import { startsAction } from '@/components/actions/action-chunks';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
 import { ActionButton, type ActionButtonProps } from '@/components/patterns/action-button';
+import { Spinner } from '@/components/patterns/spinner';
 import { Reason, Tip } from '@/components/patterns/tip';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { useActionBadge } from '@/hooks/use-action-badge';
@@ -97,18 +97,15 @@ export function TriggerContent({
     style,
     label,
     icon,
-    running,
     badge,
 }: {
     view: ActionView;
     style: TriggerStyle;
     label: string;
     icon: ReactNode;
-    running?: boolean;
     // In place of the style's.
     badge?: ReactNode;
 }) {
-    const shownIcon = running ? <LoaderCircleIcon className="animate-spin" /> : icon;
     const text =
         view === 'iconButton' ? null : (
             <span className={cn(style.labeledFrom && icon ? LABELED_FROM[style.labeledFrom] : undefined)}>{label}</span>
@@ -118,11 +115,11 @@ export function TriggerContent({
             {style.iconPosition === 'after' ? (
                 <>
                     {text}
-                    {shownIcon}
+                    {icon}
                 </>
             ) : (
                 <>
-                    {shownIcon}
+                    {icon}
                     {text}
                 </>
             )}
@@ -206,7 +203,6 @@ export function ActionTrigger({
             style={action}
             label={label}
             icon={icon}
-            running={running}
             badge={action.countBadge ? <LoadedBadge action={action} inline={view !== 'iconButton'} /> : undefined}
         />
     );
@@ -220,9 +216,9 @@ export function ActionTrigger({
         ) : (
             <ActionButton
                 {...props}
-                disabled={state.disabled === true || running}
+                pending={running || undefined}
+                disabled={state.disabled === true}
                 focusableWhenDisabled
-                aria-busy={running || undefined}
                 {...startsAction(schema)}
                 onClick={(event) => onRun(event.currentTarget)}
             >
@@ -285,7 +281,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
     const action = onRecord(schema, state);
     const content = (
         <>
-            {running ? <LoaderCircleIcon className="animate-spin" /> : <ActionIcon action={action} />}
+            {running ? <Spinner /> : <ActionIcon action={action} />}
             <span className="flex flex-col">
                 {actionLabel(action, t, bulk)}
                 {state.disabled && state.tooltip && (

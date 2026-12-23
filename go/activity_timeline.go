@@ -113,11 +113,33 @@ type activityProjection struct {
 	label   string
 	fields  []schema.Component
 	hide    func(schema.ResourceRecord)
-	actions map[string]string
+	actions map[string]runLabel
 	// The fields that a record page alone shows, each with its page.
 	pageFields []pageField
 	// The panel's content locales, a translatable field's change showing for each.
 	locales []schema.ContentLocale
+}
+
+// A runLabel is what the log says of an action's runs: the past label that the action gives them, or else what the
+// catalogs call its event, or else "Ran" with the trigger's label.
+type runLabel struct {
+	label string
+	past  *string
+}
+
+func runLabelOf(action schema.Action) runLabel {
+	return runLabel{label: action.Label, past: action.PastLabel}
+}
+
+func (p *panel) runLabel(ctx context.Context, event string, of runLabel) string {
+	if of.past != nil {
+		return *of.past
+	}
+	if label, _ := p.languages.translator.Lookup(ctx, messages.ActivityEvent+event); label != "" {
+		return label
+	}
+
+	return p.trans(ctx, "activity.ran", map[string]string{"label": of.label})
 }
 
 type pageField struct {
@@ -134,7 +156,7 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 		return nil, err
 	}
 	locales, _ := bind.ContentLocalesOf(ctx)
-	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]string{}, locales: locales.Available}
+	pr := &activityProjection{label: r.Labels().In(ctx).ModelLabel, hide: hide, actions: map[string]runLabel{}, locales: locales.Available}
 	pr.collect(declared.Form.Components)
 	pr.labels(declared.Table.RecordActions)
 	pr.labels(declared.Table.ToolbarActions)
@@ -146,7 +168,7 @@ func (r *resource) activityProjection(ctx context.Context) (*activityProjection,
 		}
 		pr.labels(actions)
 	}
-	pr.formLabels(r.boundFormActions())
+	pr.formLabels(ctx, r.boundFormActions())
 	return pr, pr.collectPages(ctx, r.recordPages())
 }
 
@@ -183,11 +205,11 @@ func (pg *schemaPage) activityProjection(ctx context.Context) (*activityProjecti
 		return nil, err
 	}
 	locales, _ := bind.ContentLocalesOf(ctx)
-	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]string{}, locales: locales.Available}
+	pr := &activityProjection{label: pg.pageTitle(ctx), hide: hide, actions: map[string]runLabel{}, locales: locales.Available}
 	pr.collect(form.Components)
 	actions, err := actionSchema(ctx, pg.boundHeader)
 	pr.labels(actions)
-	pr.formLabels(pg.formActions)
+	pr.formLabels(ctx, pg.formActions)
 	return pr, err
 }
 
@@ -197,7 +219,7 @@ func actionsProjection(ctx context.Context, title string, header []bind.ActionIt
 	if err != nil {
 		return nil, err
 	}
-	pr := &activityProjection{label: title, hide: func(schema.ResourceRecord) {}, actions: map[string]string{}}
+	pr := &activityProjection{label: title, hide: func(schema.ResourceRecord) {}, actions: map[string]runLabel{}}
 	pr.labels(actions)
 	return pr, nil
 }
@@ -236,7 +258,7 @@ func (p *panel) loggedPages() []loggedPage {
 
 // The actions whose runs name no resource and no page: the menus', the interfaces', the factor providers' and those of
 // the home dashboard, which has no path.
-func (p *panel) ownActionLabels(ctx context.Context) (map[string]string, error) {
+func (p *panel) ownActionLabels(ctx context.Context) (map[string]runLabel, error) {
 	own := slices.Concat(
 		slices.Collect(maps.Values(p.shell.menuActions)), slices.Collect(maps.Values(p.tenantOptions.menuActions)),
 		p.ai.boundActions, slices.Concat(slices.Collect(maps.Values(p.factorActions))...),
@@ -246,13 +268,13 @@ func (p *panel) ownActionLabels(ctx context.Context) (map[string]string, error) 
 			own = append(own, bind.Actions(page.boundActions)...)
 		}
 	}
-	labels := map[string]string{}
+	labels := map[string]runLabel{}
 	for _, action := range own {
 		shown, err := shownAction(ctx, action)
 		if err != nil {
 			return nil, err
 		}
-		labels[action.Schema.Name] = shown.Label
+		labels[action.Schema.Name] = runLabelOf(shown)
 	}
 
 	return labels, nil
@@ -267,15 +289,19 @@ func (pr *activityProjection) labels(items []schema.ActionItem) {
 		if item.Group != nil {
 			pr.labels(item.Group.Group)
 		} else if item.Action != nil {
-			pr.actions[item.Action.Name] = item.Action.Label
+			pr.actions[item.Action.Name] = runLabelOf(*item.Action)
 		}
 	}
 }
 
-func (pr *activityProjection) formLabels(actions []bind.FormAction) {
+func (pr *activityProjection) formLabels(ctx context.Context, actions []bind.FormAction) {
 	for _, action := range actions {
 		if _, ok := pr.actions[action.Schema.Name]; !ok {
-			pr.actions[action.Schema.Name] = action.Schema.Label
+			shown := action.Schema.Action
+			if action.Words != nil {
+				action.Words(ctx, &shown)
+			}
+			pr.actions[action.Schema.Name] = runLabelOf(shown)
 		}
 	}
 }
@@ -503,7 +529,9 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 	default:
 		e.Kind = schema.ActivityKindAction
 		if pr != nil {
-			e.Label = pr.actions[stored.Event]
+			if ran, ok := pr.actions[stored.Event]; ok {
+				e.Label = p.runLabel(ctx, stored.Event, ran)
+			}
 		}
 		if e.Label == "" {
 			e.Label, _ = p.languages.translator.Lookup(ctx, messages.ActivityEvent+stored.Event)

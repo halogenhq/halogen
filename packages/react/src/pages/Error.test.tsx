@@ -54,6 +54,14 @@ describe('the error page', () => {
         expect(screen.getByRole('link', { name: 'Go to The Forge' }).getAttribute('href')).toBe('/write');
     });
 
+    it("leads from a missing record to its list, where the page's breadcrumb leads too", () => {
+        window.history.replaceState(null, '', '/write/forge/drafts/999999');
+        const { layout } = renderError({ path: '/write/forge', navigation: drafts }, { id: 2, name: 'Bao' });
+        expect(screen.getByRole('link', { name: 'Go to My drafts' }).getAttribute('href')).toBe('/write/forge/drafts');
+        expect(layout.breadcrumbs?.[0]).toEqual({ title: 'My drafts', href: '/write/forge/drafts' });
+        window.history.replaceState(null, '', '/');
+    });
+
     it('leads to the root of a host that the panel serves whole', () => {
         renderError({ path: '' }, { id: 1, name: 'Ada' });
         expect(screen.getByRole('link', { name: 'Go to Dashboard' }).getAttribute('href')).toBe('/');

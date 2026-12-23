@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-// @vitest-environment-options { "url": "http://localhost/" }
+// The server renders without an address, so the browser's is another than the one that it stands for (`pageAddress`).
+// @vitest-environment-options { "url": "http://panel.test/" }
 import { isScene, type CorpusCase, type ResourcePageScene, type Scene } from '@halogenhq/conformance';
 import { keepPageIconNodes, type Resource } from '@halogenhq/core';
 import messages from '@halogenhq/core/lang/en.json';
@@ -70,7 +71,7 @@ function page(component: string, scene: Scene, more: object = {}): Page {
             {
                 label: 'Community',
                 collapsible: true,
-                items: [{ label: 'Members', url: 'http://localhost/admin/members', activePattern: '/admin/members*' }],
+                items: [{ label: 'Members', url: 'http://panel.test/admin/members', activePattern: '/admin/members*' }],
             },
         ],
         userMenu: { position: 'topbar', groups: [[{ label: 'Profile', url: '/admin/profile' }]] },
@@ -126,6 +127,32 @@ const pages: [string, Page][] = [
     ...corpora.flatMap(([path, { cases }]) =>
         cases.map((scene): [string, Page] => [`${path.split('/').pop()} ${scene.name}`, pageOf(scene)]),
     ),
+    [
+        'a list whose cells lead to a related record',
+        page(
+            'Halogen/Resources/Index',
+            resourcePage({
+                resourcePage: 'index',
+                resource: {
+                    ...base,
+                    table: {
+                        ...base.table,
+                        columns: [
+                            ...base.table.columns,
+                            { component: 'TextColumn', name: 'user__name', label: 'Author' },
+                        ],
+                    },
+                } as Resource,
+                records: [
+                    {
+                        ...post,
+                        user__name: 'Bao Le',
+                        $cells: { user__name: { url: 'http://panel.test/admin/staff/4' } },
+                    },
+                ],
+            }),
+        ),
+    ],
     ['the home without a dashboard', page('Halogen/Dashboard', list, { dashboard: null })],
     ['the activity log', page('Halogen/Activity/Index', list, { recordUrls: {} })],
     [

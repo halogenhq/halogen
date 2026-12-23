@@ -80,6 +80,14 @@ func (b *QueryBuilder) AlwaysVisible() *QueryBuilder {
 	return b
 }
 
+// Promoted shows the filter as a button of its own beside the list's search,
+// as a select filter's Promoted does.
+func (b *QueryBuilder) Promoted() *QueryBuilder {
+	b.promoted = true
+
+	return b
+}
+
 // Label sets the builder's label.
 func (b *QueryBuilder) Label[T i18n.Words](label T) *QueryBuilder {
 	b.label, b.labelKey = messages.WordsOf(label)

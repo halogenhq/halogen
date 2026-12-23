@@ -70,7 +70,7 @@ export function FieldValue({
         case 'DateTimePicker':
             return text({ format: component.withoutTime ? 'date' : 'dateTime', timezone: component.timezone });
         case 'TimePicker':
-            return text({});
+            return text({ format: 'time' });
         case 'ColorPicker':
             return (
                 <EntryView
@@ -173,10 +173,15 @@ function ReadOnlyText({
                     blank ? 'text-muted-foreground' : 'text-foreground',
                 )}
             >
-                {blank ? '—' : [prefix, String(value), suffix].filter(Boolean).join('')}
+                {blank ? '—' : [prefix, String(value), suffix && spaced(suffix)].filter(Boolean).join('')}
             </div>
         </div>
     );
+}
+
+// A unit in words stands apart from its number, as in "14 min", and a symbol doesn't, as in "14%".
+function spaced(suffix: string): string {
+    return /^\p{L}/u.test(suffix) ? `\u00a0${suffix}` : suffix;
 }
 
 function chosen(

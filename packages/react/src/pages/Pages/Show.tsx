@@ -2,6 +2,7 @@ import {
     breadcrumbItems,
     type ActionsEndpoint,
     type FormEndpoint,
+    type FormStore,
     type LiveEndpoint,
     type Operation,
     type SharedProps,
@@ -9,11 +10,14 @@ import {
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { chunks as controls } from '@/components/form/form-chunks';
 import { FileProps, FORM_FILES } from '@/components/files/file-refresh';
-import { FormRenderer } from '@/components/form/form-renderer';
+import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
+import { FormRenderer, sectionHeadings } from '@/components/form/form-renderer';
+import { TableOfContents } from '@/components/layouts/table-of-contents';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
+import { FormCard } from '@/components/patterns/form-card';
 import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
@@ -23,6 +27,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { UpdatePasswordForm } from '@/components/update-password-form';
 import { Widgets } from '@/components/widgets/widget';
+import { useFormStatus } from '@/hooks/use-form-status';
 import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import AppLayout from '@/layouts/app-layout';
@@ -58,6 +63,7 @@ export default function Show({
     isProfile,
     multiFactorAuthentication,
     accountDeletion,
+    aiAccess,
     table,
     headerWidgets,
     footerWidgets,
@@ -75,23 +81,53 @@ export default function Show({
         () => page.form.components.filter((component) => component.component !== 'AiAccess'),
         [page.form.components],
     );
+    const hasAiAccess = components.length < page.form.components.length;
     const store = useFormStore({ components, operation, record: record ?? undefined, endpoint, live, actions });
-    const isDirty = useFormSelector(store, (form) => form.isDirty);
-    const processing = useFormSelector(store, (form) => form.processing);
+    const status = useFormStatus(store);
     const conflicts = useFormSelector(store, (form) => form.conflicts);
-    useUnsavedChanges(!!endpoint && isDirty);
+    useUnsavedChanges(!!endpoint && status.isDirty);
+    const save = useRef<HTMLButtonElement>(null);
 
     const submit = (label?: string) =>
         endpoint && (
-            <SubmitButton pending={processing}>{label ?? page.submitLabel ?? t('resources.form.save')}</SubmitButton>
+            <SubmitButton ref={save} pending={status.saving}>
+                {label ?? page.submitLabel ?? t('resources.form.save')}
+            </SubmitButton>
         );
+    const statusLine = endpoint && (
+        <FormStatus
+            {...status}
+            onRetry={() => {
+                // The button goes with the failure.
+                save.current?.focus();
+                store.retry();
+            }}
+        />
+    );
 
+    // A profile's form shares the page with the panel's own, so each is a card that holds its button.
+    const hasFormCard = isProfile && !!endpoint && !hasWizard(components);
+    const fields = (
+        <FileProps value={FORM_FILES}>
+            <FormRenderer
+                store={store}
+                resourceUrl={url}
+                entryUrls={entryUrls}
+                optionLabels={optionLabels ?? undefined}
+                columns={page.form.columns}
+                files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls, details: fileDetails }}
+                tableOfContents={page.form.tableOfContents && !isProfile}
+                fillsPage
+            />
+        </FileProps>
+    );
     const form = components.length > 0 && (
         <form
             noValidate
             onSubmit={(event) => {
                 event.preventDefault();
-                if (endpoint) store.submit(endpoint.method, endpoint.url, { preserveScroll: true });
+                if (endpoint)
+                    store.submit(endpoint.method, endpoint.url, { preserveScroll: true, onNetworkError: () => false });
             }}
             className={formWidth(page.form)}
         >
@@ -103,22 +139,29 @@ export default function Show({
                     </Alert>
                 )}
                 <RenderHook hook="formStart" />
-                <WizardActions value={{ submit, cancel: null }}>
-                    <FileProps value={FORM_FILES}>
-                        <FormRenderer
-                            store={store}
-                            resourceUrl={url}
-                            entryUrls={entryUrls}
-                            optionLabels={optionLabels ?? undefined}
-                            columns={page.form.columns}
-                            files={{ target: { page: page.slug }, urls: fileUrls, downloadUrls, details: fileDetails }}
-                            tableOfContents={page.form.tableOfContents}
-                            fillsPage
-                        />
-                    </FileProps>
+                <WizardActions value={{ submit, cancel: statusLine }}>
+                    {hasFormCard ? (
+                        <FormCard
+                            footer={
+                                <>
+                                    {submit()}
+                                    {statusLine}
+                                </>
+                            }
+                        >
+                            {fields}
+                        </FormCard>
+                    ) : (
+                        fields
+                    )}
                 </WizardActions>
                 <RenderHook hook="formEnd" />
-                {endpoint && !hasWizard(components) && <div className="flex gap-2">{submit()}</div>}
+                {endpoint && !hasFormCard && !hasWizard(components) && (
+                    <FormActionsBar sticky={false}>
+                        {submit()}
+                        {statusLine}
+                    </FormActionsBar>
+                )}
             </FieldGroup>
             <Suspense>
                 {conflicts.length > 0 && (
@@ -138,6 +181,17 @@ export default function Show({
                 <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
                 <RenderHook hook="pageHeaderWidgetsAfter" />
+                {isProfile && (
+                    <ProfileContents
+                        store={store}
+                        sections={[
+                            t('auth.profile.password.title'),
+                            multiFactorAuthentication && t('auth.multi_factor.title'),
+                            hasAiAccess && aiAccess && t('ai.title'),
+                            accountDeletion && t('auth.account_deletion.title'),
+                        ]}
+                    />
+                )}
                 {form}
                 {isProfile && <UpdatePasswordForm />}
                 {multiFactorAuthentication && (
@@ -145,7 +199,7 @@ export default function Show({
                         <MultiFactorAuthentication state={multiFactorAuthentication} aside={isProfile} />
                     </Suspense>
                 )}
-                {components.length < page.form.components.length && (
+                {hasAiAccess && (
                     <Suspense fallback={null}>
                         <AiAccessContent />
                     </Suspense>
@@ -174,6 +228,12 @@ export default function Show({
             </div>
         </SubNavigation>
     );
+}
+
+// The links to the profile's sections, the form's and then the panel's own.
+function ProfileContents({ store, sections }: { store: FormStore; sections: (string | false | null | undefined)[] }) {
+    const headings = useFormSelector(store, (form) => sectionHeadings(form.components, store, form.operation));
+    return <TableOfContents headings={[...headings, ...sections.filter((section): section is string => !!section)]} />;
 }
 
 Show.layout = (props: Props & SharedProps): PageLayout => [

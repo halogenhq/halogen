@@ -8,7 +8,7 @@ import { expect, staff, test, toast } from './support';
 test.use({ storageState: staff('admin') });
 
 const status = (page: Page) =>
-    page.getByRole('status').filter({ hasText: /^(Unsaved changes|Saving…|Saved|Not saved)$/ });
+    page.getByRole('status').filter({ hasText: /^(Unsaved changes|Saving…|Saved)$/ });
 
 test('a post saves on its own, and on mod+S, from a bar that stays in view', async ({ page, run }) => {
     await page.goto('/admin/forge/posts/create');

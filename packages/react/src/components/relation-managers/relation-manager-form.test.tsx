@@ -116,4 +116,57 @@ describe('RelationManagerForm', () => {
         expect(form.queryByRole('button', { name: 'Save changes' })).toBeNull();
         expect(form.getByRole('button', { name: 'Close' })).toBeDefined();
     });
+
+    it("shows the row's title and the form's place while its record loads, then its first empty field", async () => {
+        const note = { component: 'TextInput', name: 'note', label: 'Note', required: false } as Component;
+        const props = {
+            resource: { ...resource, form: { components: [title, note] } } as Resource,
+            managerUrl: '/admin/staff/1/relations/posts',
+            only: ['relationManagers.posts'],
+            onClosed: vi.fn(),
+        };
+        const { rerender } = render(<RelationManagerForm {...props} record={record} status="loading" />);
+        const dialog = screen.getByRole('dialog', { name: 'Edit Ownership, explained' });
+        const heading = within(dialog).getByRole('heading');
+        await waitFor(() => expect(document.activeElement).toBe(heading));
+        expect(within(dialog).getByText('Title')).toBeDefined();
+        expect(within(dialog).queryByRole('textbox')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', true);
+
+        rerender(<RelationManagerForm {...props} record={{ ...record, note: null }} />);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Note' })));
+        expect(screen.getByRole('button', { name: 'Save changes' })).toHaveProperty('disabled', false);
+    });
+
+    it('closes once its record failed to load', async () => {
+        const onClosed = vi.fn();
+        const props = { resource, managerUrl: '/x', record, only: ['posts'], onClosed };
+        const { rerender } = render(<RelationManagerForm {...props} status="loading" />);
+        rerender(<RelationManagerForm {...props} status="failed" />);
+        await waitFor(() => expect(onClosed).toHaveBeenCalled());
+    });
+
+    it("draws a wizard's buttons in the modal's footer, inside its form", async () => {
+        const step = (label: string, field: object) => ({ component: 'Step', label, children: [field] });
+        const body = { component: 'TextInput', name: 'body', label: 'Body', required: false };
+        const children = [step('Post', title), step('Text', body)];
+        const steps = [{ component: 'Wizard', children }] as unknown as Component[];
+        render(
+            <RelationManagerForm
+                resource={{ ...resource, form: { components: steps }, table: {} } as unknown as Resource}
+                managerUrl="/x"
+                only={['posts']}
+                onClosed={() => {}}
+            />,
+        );
+        const next = await screen.findByRole('button', { name: 'Next' });
+        const footer = next.closest<HTMLElement>('[data-slot=dialog-footer]')!;
+        const names = () =>
+            within(footer)
+                .getAllByRole('button')
+                .map((button) => button.textContent);
+        expect(names()).toEqual(['Cancel', 'Next']);
+        expect(next.closest('form')).toBe((await screen.findByLabelText(/Title/)).closest('form'));
+        expect(next).toHaveProperty('type', 'submit');
+    });
 });

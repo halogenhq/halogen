@@ -70,7 +70,7 @@ A panel and its renderer agree on a [version of the schema](../shared/schema.md#
 
 ### The version of the theme contract [#the-theme-contracts-version]
 
-A theme in a package names the version of the theme contract that it follows. The current version is 2, and it has nothing to do with the version of the schema. The application doesn't start with a theme for another version.
+A theme in a package names the version of the theme contract that it follows. The current version is 3, and it has nothing to do with the version of the schema. The application doesn't start with a theme for another version.
 
 The version stays the same when Halogen adds tokens, hooks, values or states. It goes up when one of them is removed, is renamed or means something else. The stylesheet of your own application has no version.
 

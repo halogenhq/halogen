@@ -530,7 +530,7 @@
             "click": {
                 "role": "button",
                 "name": {
-                    "message": "table.view"
+                    "message": "table.display"
                 }
             },
             "expect": [
@@ -539,7 +539,7 @@
                     "name": "Title"
                 },
                 {
-                    "role": "button",
+                    "role": "list",
                     "name": {
                         "message": "table.columns"
                     }

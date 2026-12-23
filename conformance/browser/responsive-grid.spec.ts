@@ -6,7 +6,7 @@
 // writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
-import { expect, signIn, test } from './support';
+import { expect, records, runRowAction, signIn, test } from './support';
 
 /** The width at which a region's two columns start, Tailwind's `@md` container size. */
 const TWO_COLUMNS = 448;
@@ -81,7 +81,7 @@ test("a speaker's two columns on the meetup's page are one in the 448 px slide-o
     expect(onPage.together, `on the page, the speaker's grid is ${onPage.width}px wide`).toBe(true);
 
     await page.goto('/admin/forge/meetups');
-    await page.getByRole('button', { name: 'Add speakers' }).first().click();
+    await runRowAction(records(page.getByRole('table', { name: 'Meetups', exact: true })).first(), 'Add speakers');
     const slideOver = page.getByRole('dialog', { name: 'Add speakers' });
     // Measured once it slides in: mid-slide, its translate's fractions leave its box 447.9999 px wide.
     await slideOver.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));

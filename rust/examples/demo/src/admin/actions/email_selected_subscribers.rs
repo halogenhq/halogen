@@ -29,6 +29,7 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
     ) -> ActionDefinition<Subscriber, EmailSubscribersInput> {
         definition
             .label("Email")
+            .past_label("Emailed")
             .schema((
                 TextInput::new(EmailSubscribersInput::subject)
                     .required()

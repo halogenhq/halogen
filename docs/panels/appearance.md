@@ -199,6 +199,8 @@ The :rust[`sidebar`]:go[`Sidebar`] method sets up the sidebar. It is `16rem` wid
 
 Users may collapse the sidebar with the button at the top, or with `Ctrl+B` (`Cmd+B` on a Mac). Only the icons remain, and the panel remembers this on their next visit.
 
+On a window narrower than `80rem`, the sidebar also collapses while the assistant or a discussion is open beside the page. It opens again when that closes. If a user opens the sidebar meanwhile, it stays open.
+
 If you would rather hide the sidebar completely, use :rust[`fully_collapsible`]:go[`FullyCollapsible`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/fully-collapsible]{meta='title="src/admin/mod.rs"'}
@@ -209,7 +211,7 @@ To keep it open at all times, use :rust[`without_collapsing`]:go[`WithoutCollaps
 
 ### Opening the sidebar over the page
 
-On a small screen there is no room beside the page, so the sidebar opens over it from a button. This happens below `64rem`, so a tablet held upright gives its whole width to the page. You may choose another width using :rust[`breakpoint`]:go[`Breakpoint`]:
+On a small screen there is no room beside the page, so the sidebar opens over it from a button. This happens below `64rem`, so a tablet held upright gives its whole width to the page. Once the title has scrolled away, the top bar shows the page's name. You may choose another width using :rust[`breakpoint`]:go[`Breakpoint`]:
 
 ::include[../../rust/examples/shop/docs/panels/src/branding.rs#panels/branding/sidebar-breakpoint]{meta='title="src/admin/mod.rs"'}
 
