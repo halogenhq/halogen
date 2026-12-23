@@ -50,6 +50,6 @@ it('logs an export and an import with what they took', function () {
     expect(array_map(fn (ActivityLogEntry $entry): array => [$entry->event, $entry->tenant, $entry->user_id], $entries))->toBe(array_map(
         fn (string $event): array => [$event, (string) $forge->id, (string) $editor->id],
         ['import_started', 'created', 'import_finished'],
-    ))->and($entries[2]->changes)->toBe([['field' => 'written', 'old' => null, 'new' => 1], ['field' => 'refused', 'old' => null, 'new' => 1]]);
+    ))->and($entries[2]->changes)->toEqual([['field' => 'written', 'old' => null, 'new' => 1], ['field' => 'refused', 'old' => null, 'new' => 1]]);
     expect(data_get(activity(panel: 'depot/forge'), 'records.data.0.entry.changes.0.label'))->toBe('Rows written');
 });

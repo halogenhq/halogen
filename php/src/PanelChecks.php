@@ -60,7 +60,7 @@ final readonly class PanelChecks
             ...($withSchema ? $this->tables($panel, $resources) : []),
         ];
         $check = $withSchema ? $this->declarations->checkWithSchema(...) : $this->declarations->check(...);
-        $check($checked, $panel->tenant, $problems, $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
+        $check($checked, $panel->tenant, $problems, $modules, $panel->filesDisk, $panel->notifications->isStored, $panel->allowsPublicFilesDisk, $panel->look->colors()->registered(), $panel->accounts->impersonates ? $panel->userModel() : null);
     }
 
     /**

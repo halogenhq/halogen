@@ -12,6 +12,7 @@ use Halogen\PanelDefinition;
 use Halogen\Schema\PageComponent;
 use Halogen\Schema\PageError;
 use Halogen\Schema\Status;
+use Halogen\Support\Dispatch;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
@@ -71,7 +72,7 @@ final readonly class Failure
         }
         $isDenied = $exception instanceof AuthorizationException || $status === Response::HTTP_FORBIDDEN;
         if ($isDenied && ! $response->headers->has('X-CSRF-Error')) {
-            event(AuthorizationDenied::of($this->panel, Auth::user(), $request));
+            Dispatch::event(AuthorizationDenied::of($this->panel, Auth::user(), $request));
         }
         // Laravel's page of an error, with its trace.
         $isDebugged = $status >= 500 && config()->boolean('app.debug');

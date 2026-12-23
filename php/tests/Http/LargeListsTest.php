@@ -11,7 +11,10 @@ use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Table\TextInputColumn;
+use Halogen\Tests\Fixtures\Workshop\Mechanic;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
 use Halogen\Tests\Fixtures\Workshop\Repair;
+use Halogen\Tests\MigratedTables;
 use Halogen\Tests\WorkshopTestCase;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -77,6 +80,26 @@ it('counts a list once for its pages, and reads the far ones from the end', func
         ->and(titlesFound('page=3&sort=-title'))->toBe(['C', 'B'])
         ->and(implode(' ', statements(fn () => bench('page=1&total=40'))))->not->toContain('count(')
         ->and(array_filter(statements(fn () => bench('page=4')), fn (string $sql): bool => str_contains($sql, 'offset 6')))->toBe([]);
+});
+
+/** @param Closure(Columns<Mechanic>): Table $table */
+function mechanics(Closure $table): void
+{
+    MechanicResource::$table = $table;
+}
+
+it('reads the far pages of a list in the order of a count', function () {
+    mechanics(fn (Columns $mechanic): Table => Table::make([TextColumn::make($mechanic->name), TextColumn::count($mechanic->repairs)->sortable()])->paginated([2]));
+    foreach (range(1, 5) as $count) {
+        $mechanic = mechanic("M{$count}");
+        array_map(fn () => repair(['mechanic_id' => $mechanic->id]), range(1, $count));
+    }
+    $names = fn (string $query): mixed => data_get(wire(propsOf(get("/workshop/mechanics?{$query}"), 'ResourcesIndexProps')), 'records.data.*.name');
+
+    expect($names('sort=-repairs_count'))->toBe(['M5', 'M4'])
+        ->and($names('sort=-repairs_count&page=2'))->toBe(['M3', 'M2'])
+        ->and($names('sort=-repairs_count&page=3'))->toBe(['M1'])
+        ->and($names('sort=repairs_count&page=3'))->toBe(['M5']);
 });
 
 it('counts no further than the limit', function () {
@@ -153,6 +176,7 @@ it('searches by words that an index finds', function (SearchMode $mode) {
         DB::statement("create or replace function immutable_unaccent(text) returns text language sql immutable as \$\$ select public.unaccent('public.unaccent', \$1) \$\$");
     }
     if ($mode === SearchMode::FullText && DB::getDriverName() !== 'sqlite') {
+        MigratedTables::$paths = [];
         Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
     }
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->sortable(), TextColumn::relationship($repair->mechanic->name)->searchable(), TextColumn::make($repair->minutes)->searchable()])
@@ -160,6 +184,7 @@ it('searches by words that an index finds', function (SearchMode $mode) {
     repair(['title' => 'A kettle lamp', 'minutes' => 41]);
     repair(['title' => 'The old kettle', 'mechanic_id' => mechanic('Ada')->id]);
     repair(['title' => 'Radio']);
+    repair(['title' => 'Ấm nước thế kỷ']);
 
     expect(data_get(bench(), 'resource.table.searchMode'))->toBe($mode === SearchMode::FullText && DB::getDriverName() === 'sqlite' ? null : $mode->value)
         ->and(titlesFound('search=kettle+lamp'))->toBe(['A kettle lamp'])
@@ -170,6 +195,8 @@ it('searches by words that an index finds', function (SearchMode $mode) {
         ->and(titlesFound('search=the+kettle+ada'))->toBe(['The old kettle'])
         ->and(titlesFound('search=%2Bradio*'))->toHaveCount(DB::getDriverName() === 'sqlite' || $mode === SearchMode::Trigram ? 0 : 1)
         ->and(titlesFound("search='%22%3E%3C()~-"))->toBe([])
+        ->and(titlesFound('search='.rawurlencode('nước thế')))->toBe(['Ấm nước thế kỷ'])
+        ->and(titlesFound('search='.rawurlencode("nu\u{031B}o\u{031B}\u{0301}c the\u{0302}\u{0301}")))->toBe(['Ấm nước thế kỷ'])
         ->and(titlesFound('search=kettle&sort=-title'))->toBe(['The old kettle', 'A kettle lamp']);
 })->with([SearchMode::Trigram, SearchMode::FullText]);
 
@@ -181,6 +208,7 @@ it('puts what a full-text search finds best first, until the user sorts', functi
 
         return;
     }
+    MigratedTables::$paths = [];
     Schema::table('repairs', fn (Blueprint $table) => $table->fullText('title'));
     repairs(fn (Columns $repair): Table => Table::make([TextColumn::make($repair->title)->searchable()->sortable(), TextColumn::relationship($repair->mechanic->name)->searchable()])
         ->searchMode(SearchMode::FullText)->defaultSort($repair->title, SortDirection::Descending));
@@ -213,6 +241,8 @@ it('asks a search engine for keys, and keeps to what the user reaches', function
     switchTo(user('admin', 'admin@example.com'));
     expect(titlesFound('search=anything'))->toBe(['B', 'C'])
         ->and($asked)->toBe([['anything', 1001]])
+        ->and(titlesFound('search='.rawurlencode("Pho\u{031B}\u{0309}")))->toBe(['B', 'C'])
+        ->and($asked[1])->toBe(['Phở', 1001])
         ->and(bench('search=anything')['searchCapped'])->toBeFalse()
         ->and(bench('search=many')['searchCapped'])->toBeTrue()
         ->and(data_get(bench(), 'resource.table.searchMode'))->toBe('engine');

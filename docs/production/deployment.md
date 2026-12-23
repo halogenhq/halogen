@@ -128,18 +128,20 @@ Opening a page, saving, or searching and filtering a list keeps a session alive.
 
 Two requests of one session could overwrite each other's changes, such as a message or a logout. Halogen therefore handles page visits and saves of a session one at a time. Each one holds the session for up to 10 seconds, and the next one waits up to 10 seconds.
 
-You may change both times using :rust[`session_lock` and `session_lock_wait`]:go[`SessionLock` and `SessionLockWait`]:
+You may change both times using :rust[`session_lock` and `session_lock_wait`]:go[`SessionLock` and `SessionLockWait`]:php[`sessionLock` and `sessionLockWait`]:
 
 ::include[../../rust/examples/shop/docs/test-and-deploy/src/deployment.rs#production/deployment/session-lock]{meta='title="src/admin/mod.rs"'}
 
 ::include[../../go/examples/shop/docs/test-and-deploy/deployment/admin/panel.go#production/deployment/session-lock]{meta='title="admin/panel.go"'}
+
+::include[../../php/examples/shop/docs/app/Production/Locked/AdminPanelProvider.php#production/deployment/session-lock]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
 If the wait runs out, the user sees a message and the response is `423`. Its `Retry-After` header asks the browser to wait one second. A wait of zero answers at once. A request that takes longer than the lock may still overlap the next one, so keep the lock above your slowest save. It can't be shorter than one second.
 
 The lock needs a cache that all your servers share. Sessions kept in a cookie have no lock.
 
 :::warning
-You may turn the lock off using :rust[`without_session_lock`]:go[`WithoutSessionLock`]. Two requests at once can then undo each other, which may lose a message or bring back a session that logged out.
+You may turn the lock off using :rust[`without_session_lock`]:go[`WithoutSessionLock`]:php[`withoutSessionLock`]. Two requests at once can then undo each other, which may lose a message or bring back a session that logged out.
 :::
 
 ## Releasing a version
@@ -353,6 +355,6 @@ These methods go on the panel:
 |---|---|---|---|---|
 | Domain | `domain` | `Domain` | | Answer on one host. |
 | Address | `path` | `Path` | `path` | Change where the panel opens on its host. |
-| Longest hold | `session_lock` | `SessionLock` | | Set how long a request may hold its session. |
-| Longest wait | `session_lock_wait` | `SessionLockWait` | | Set how long the next request waits. |
-| No lock | `without_session_lock` | `WithoutSessionLock` | | Let requests of one session overlap. |
+| Longest hold | `session_lock` | `SessionLock` | `sessionLock` | Set how long a request may hold its session. |
+| Longest wait | `session_lock_wait` | `SessionLockWait` | `sessionLockWait` | Set how long the next request waits. |
+| No lock | `without_session_lock` | `WithoutSessionLock` | `withoutSessionLock` | Let requests of one session overlap. |

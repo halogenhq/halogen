@@ -50,6 +50,12 @@ it('keeps the revenue, and sends the overview with the page', function () {
         ->and($page->prop('dashboard.widgets'))->toHaveCount(3);
 });
 
+it('holds a session longer, and waits for it less', function () {
+    $lock = (new Production\Locked\AdminPanelProvider(app()))->panel()->definition()->sessionLock;
+
+    expect([$lock?->seconds, $lock?->wait])->toBe([30, 5]);
+});
+
 it('answers a load balancer', function () {
     ServesPanel::serve(Production\Ready\AdminPanelProvider::class);
 

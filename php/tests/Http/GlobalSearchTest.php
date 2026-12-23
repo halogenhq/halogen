@@ -86,6 +86,14 @@ it('drops and reports a result that leads to a script', function () {
     Exceptions::assertReportedCount(2);
 });
 
+it('finds a record whatever the case and the accents of its title and of the search', function (string $search) {
+    article(['title' => 'Phở Đặc Biệt at Søren’s']);
+    article(['title' => 'Coffee']);
+    actingAs(user());
+
+    expect(found($search))->toBe(['Phở Đặc Biệt at Søren’s']);
+})->with(['pho dac biet', 'ĐẶC PHỞ', "Pho\u{031B}\u{0309}", 'SOREN']);
+
 it('shows the last records, up to the limit', function () {
     foreach (['one', 'two', 'three', 'four'] as $title) {
         article(['title' => "Part {$title}"]);
@@ -107,7 +115,7 @@ it('asks nothing of the database for an empty search, and cuts a long one', func
     DB::enableQueryLog();
     palette(implode(' ', range(1, 80)));
     $searched = collect(DB::getQueryLog())->pluck('query')->first(fn (mixed $sql): bool => is_string($sql) && str_contains($sql, 'posts'));
-    expect(substr_count(is_string($searched) ? $searched : '', '"title"'))->toBe(2);
+    expect(substr_count(is_string($searched) ? str_replace('`', '"', $searched) : '', '"title"'))->toBe(2);
 });
 
 it('takes sixty searches a minute of a user', function () {
