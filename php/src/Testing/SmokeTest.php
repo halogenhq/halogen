@@ -6,6 +6,7 @@ namespace Halogen\Testing;
 
 use Closure;
 use Halogen\Action\DeleteAction;
+use Halogen\Action\Page;
 use Halogen\Http\ResourceAccess;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
@@ -47,15 +48,17 @@ final readonly class SmokeTest
         if ($this->resource->hasCreatePage()) {
             $this->opens($this->tester->create(...), 'the create page');
         }
-        $edit = $this->opens(fn (): HalogenPage => $this->tester->edit($record), 'the edit page');
-        if ($this->access()->allows($this->resource, 'view', $record) && ! $this->resource->isSimple()) {
+        $edit = $this->resource->hasEditPage() ? $this->opens(fn (): HalogenPage => $this->tester->edit($record), 'the edit page') : null;
+        if ($this->access()->opens($this->resource, Page::View, $record) && ! $this->resource->isSimple()) {
             $this->opens(fn (): HalogenPage => $this->tester->show($record), 'the View page');
         }
-        $this->saves($this->tester->update($record, $edit->input()), "an update with the edit page's values");
+        if ($edit !== null) {
+            $this->saves($this->tester->update($record, $edit->input()), "an update with the edit page's values");
+        }
         $this->saves($this->tester->callAction(DeleteAction::class, $record), 'a delete');
         $key = WireNames::key($record);
         Assert::assertNotContains($key, $this->opens($this->tester->index(...), 'the list after a delete')->recordKeys(), $this->at('the list after a delete, which still shows the record'));
-        if ($this->resource->hasCreatePage()) {
+        if ($edit !== null && $this->resource->hasCreatePage()) {
             $this->saves($this->tester->store(self::created($edit)), "a create with the deleted record's values");
         }
         foreach ($refusing as $other) {
@@ -115,7 +118,7 @@ final readonly class SmokeTest
 
     private function refuses(Authenticatable $user, Authenticatable $other, Model $record): void
     {
-        $edit = $this->tester->edit($record);
+        $edit = $this->resource->hasEditPage() ? $this->tester->edit($record) : null;
         $this->panel->signIn($other);
         $isOut = $this->panel->fetch($this->resource->path())->getStatusCode() === Response::HTTP_FORBIDDEN;
         $denied = $isOut ? ['viewAny', 'create', 'update', 'delete'] : $this->denied($record);
@@ -123,10 +126,10 @@ final readonly class SmokeTest
         if (in_array('viewAny', $denied, true)) {
             $this->shuts($this->resource->path(), 'the list, to a user who may not open it');
         }
-        if (in_array('create', $denied, true) && $this->resource->hasCreatePage()) {
+        if ($edit !== null && in_array('create', $denied, true) && $this->resource->hasCreatePage()) {
             $this->unwritten($this->tester->store(self::created($edit)), 'a create by a user who may not');
         }
-        if (in_array('update', $denied, true)) {
+        if ($edit !== null && in_array('update', $denied, true)) {
             $this->unwritten($this->tester->update($record, $edit->input()), 'an update by a user who may not');
             if (! $this->resource->isSimple()) {
                 $this->shuts("{$this->resource->path()}/".WireNames::key($record).'/edit', 'the edit page, to a user who may not open it');
@@ -136,7 +139,9 @@ final readonly class SmokeTest
             $this->unwritten($this->tester->callAction(DeleteAction::class, $record), 'a delete by a user who may not');
         }
         $this->panel->signIn($user);
-        $this->opens(fn (): HalogenPage => $this->tester->edit($record), 'the record that a user should not have deleted');
+        if ($edit !== null) {
+            $this->opens(fn (): HalogenPage => $this->tester->edit($record), 'the record that a user should not have deleted');
+        }
     }
 
     /** @return list<string> */

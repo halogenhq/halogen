@@ -295,6 +295,10 @@ final class Table
      */
     public private(set) ?ModelColumn $position = null;
 
+    private bool $hasOwnRecordActions = false;
+
+    private bool $hasOwnToolbarActions = false;
+
     /** @param list<Laid> $laid */
     private function __construct(private readonly array $laid)
     {
@@ -324,7 +328,7 @@ final class Table
      */
     public function recordActions(array $actions): self
     {
-        $this->recordActions = $actions;
+        [$this->recordActions, $this->hasOwnRecordActions] = [$actions, true];
 
         return $this;
     }
@@ -336,7 +340,7 @@ final class Table
      */
     public function toolbarActions(array $actions): self
     {
-        $this->toolbarActions = $actions;
+        [$this->toolbarActions, $this->hasOwnToolbarActions] = [$actions, true];
 
         return $this;
     }
@@ -586,12 +590,31 @@ final class Table
         return $table;
     }
 
+    /** @internal The table without the actions of its own that the resource has no use for. Those that the host gave stay. */
+    public function defaultingTo(bool $edits, bool $deletes): self
+    {
+        if ($edits && $deletes) {
+            return $this;
+        }
+        $table = clone $this;
+        $menu = [...($edits ? [EditAction::make()] : []), ...($deletes ? [DeleteAction::make()] : [])];
+        if (! $this->hasOwnRecordActions) {
+            $table->recordActions = $menu === [] ? [] : [ActionGroup::make($menu)];
+        }
+        if (! $this->hasOwnToolbarActions) {
+            $table->toolbarActions = $deletes ? [DeleteBulkAction::make()] : [];
+        }
+
+        return $table;
+    }
+
     /** @internal The table with nothing that changes a record. */
     public function readOnly(): self
     {
         $table = clone $this;
         $table->recordActions = self::views($this->recordActions);
         $table->toolbarActions = [];
+        $table->hasOwnRecordActions = $table->hasOwnToolbarActions = true;
         $table->isReadOnly = true;
 
         return $table;
@@ -997,7 +1020,7 @@ final class Table
      *
      * @return list<string>
      */
-    public function sourceProblems(): array
+    public function sourceProblems(bool $isOfStore = false): array
     {
         return array_keys(array_filter([
             'a source gives numbered pages. Drop the pages by cursor.' => $this->pagination->isByCursor(),
@@ -1006,13 +1029,13 @@ final class Table
             'groups() order a query, which a source has none of.' => $this->groups !== [],
             'board() and calendar() narrow a query, which a source has none of.' => $this->board !== null || $this->calendar !== null,
             'reorderable() writes the positions, which a source has none of.' => $this->position !== null,
-            'expand() reads one record, which a page has no URL for.' => $this->expansion !== null,
+            'expand() reads one record, which a page has no URL for.' => ! $isOfStore && $this->expansion !== null,
             'a source searches on its own. Drop searchMode(), searchEngine() and searchUsing().' => $this->searchMode !== SearchMode::Contains || $this->searchedUsing !== null,
             'a column searches on its own, and a source gets one search alone. Drop searchableIndividually().' => array_any($this->columns, fn (Column $column): bool => $column->isSearchedAlone),
-            'a column writes its cells, and a source\'s rows can\'t change.' => array_any($this->columns, fn (Column $column): bool => $column instanceof EditableColumn),
+            'a column writes its cells, and a source\'s rows can\'t change.' => ! $isOfStore && array_any($this->columns, fn (Column $column): bool => $column instanceof EditableColumn),
             'a column reads a relation, which a row of a source has none of. Put the value on the row.' => array_any($this->columns, fn (Column $column): bool => $column->column instanceof RelatedColumn || $column->column instanceof Aggregate)
                 || array_any($this->searchable, fn (ModelColumn|RelatedColumn $column): bool => $column instanceof RelatedColumn),
-            'an image is on a private disk, and no policy says who sees a source\'s rows. Give its URL.' => array_any($this->columns, fn (Column $column): bool => $column instanceof ImageColumn && $column->storage()?->isPublic() === false),
+            'an image is on a private disk, and no policy says who sees a source\'s rows. Give its URL.' => ! $isOfStore && array_any($this->columns, fn (Column $column): bool => $column instanceof ImageColumn && $column->storage()?->isPublic() === false),
             'a CustomSummary is an aggregate of a query, which a source has none of.' => array_any($this->columns, fn (Column $column): bool => array_any($column->summarizers, fn (Summarizer $one): bool => $one instanceof CustomSummary)),
         ]));
     }

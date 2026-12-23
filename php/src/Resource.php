@@ -30,6 +30,10 @@ use Halogen\Navigation\JoinsCluster;
 use Halogen\Navigation\SubNavigationPage;
 use Halogen\Relations\ManagedResource;
 use Halogen\Schema\Width;
+use Halogen\Stores\DeletesRecords;
+use Halogen\Stores\RecordStore;
+use Halogen\Stores\StoreConnection;
+use Halogen\Stores\StoreQuery;
 use Halogen\Support\Name;
 use Halogen\Table\Computed;
 use Halogen\Table\Lens;
@@ -60,6 +64,13 @@ abstract class Resource
 
     /** @var class-string<TModel> */
     protected string $model;
+
+    /**
+     * What keeps the records, in place of the model's table. The model then says their key and casts.
+     *
+     * @var class-string<RecordStore<TModel>>|null
+     */
+    protected ?string $recordStore = null;
 
     /** @var self<Model>|null What the resource is nested in, in the panel that has both. */
     private ?self $parentResource = null;
@@ -216,6 +227,18 @@ abstract class Resource
         return true;
     }
 
+    /** Whether a page of the panel changes a record. Without it, a row of the list opens the View page, and an editable column still saves. */
+    public function hasEditPage(): bool
+    {
+        return true;
+    }
+
+    /** Whether each record has a View page. Without it, the policy's `view()` still decides who gets a record's private files and its other pages. */
+    public function hasViewPage(): bool
+    {
+        return true;
+    }
+
     /**
      * What holds each record's tenant, in a panel with tenants: a BelongsTo relation to the tenant, or to a record that a
      * tenant owns, or a BelongsToMany relation to the tenants. The panel writes it, so the form has no field of it.
@@ -315,25 +338,25 @@ abstract class Resource
     }
 
     /**
-     * Edit, unless the record's tabs lead to its edit page.
+     * Edit, where the resource has that page and no tab of the record leads to it.
      *
      * @param  Columns<TModel>  $columns
      * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
      */
     public function viewHeaderActions(Columns $columns): array
     {
-        return $this->hasTab(Page::Edit) ? [] : [EditAction::make()];
+        return $this->hasEditPage() && ! $this->hasTab(Page::Edit) ? [EditAction::make()] : [];
     }
 
     /**
-     * Delete, after View unless the record's tabs lead to its View page.
+     * Delete, after View where the resource has that page and no tab of the record leads to it.
      *
      * @param  Columns<TModel>  $columns
      * @return list<Item|class-string<Action<*, *>|ResourceAction<*, *>>>
      */
     public function editHeaderActions(Columns $columns): array
     {
-        return [...($this->hasTab(Page::View) ? [] : [ViewAction::make()]), DeleteAction::make()];
+        return [...($this->hasViewPage() && ! $this->hasTab(Page::View) ? [ViewAction::make()] : []), ...($this->deletes() ? [DeleteAction::make()] : [])];
     }
 
     /**
@@ -645,6 +668,17 @@ abstract class Resource
     }
 
     /**
+     * @internal
+     *
+     * @return RecordStore<TModel>|null
+     */
+    public function recordStore(): ?RecordStore
+    {
+        /** @var RecordStore<TModel>|null */
+        return $this->recordStore === null ? null : app($this->recordStore);
+    }
+
+    /**
      * The page of a manager that `recordSubNavigation()` lists.
      *
      * @param  TModel  $record
@@ -766,6 +800,11 @@ abstract class Resource
      */
     final public function scopedQuery(): Builder
     {
+        $store = $this->recordStore();
+        if ($store !== null) {
+            return new StoreQuery($store, app(StoreConnection::class));
+        }
+
         return $this->narrowed((new $this->model)->newQuery());
     }
 
@@ -778,6 +817,9 @@ abstract class Resource
      */
     final public function reachedQuery(): Builder
     {
+        if ($this->recordStore() !== null) {
+            return $this->scopedQuery();
+        }
         $query = (new $this->model)->newQuery();
 
         return $this->narrowed($this->hasTrash() ? $query->withoutGlobalScope(SoftDeletingScope::class) : $query);
@@ -790,7 +832,7 @@ abstract class Resource
      */
     final public function hasTrash(): bool
     {
-        return ! $this instanceof ManagedResource && $this->model::isSoftDeletable();
+        return ! $this instanceof ManagedResource && $this->recordStore() === null && $this->model::isSoftDeletable();
     }
 
     /**
@@ -864,13 +906,13 @@ abstract class Resource
 
     final public function resolveTable(): Table
     {
-        return $this->lens === null ? $this->ownTable() : $this->lens->resolveTable();
+        return $this->lens === null ? $this->ownTable() : $this->lens->resolveTable()->defaultingTo($this->hasEditPage(), $this->deletes());
     }
 
     /** @internal */
     final public function ownTable(): Table
     {
-        return $this->table(new Columns($this->model));
+        return $this->table(new Columns($this->model))->defaultingTo($this->hasEditPage(), $this->deletes());
     }
 
     /** @internal */
@@ -941,6 +983,13 @@ abstract class Resource
     final public function resolveParentRelationship(): ?Relation
     {
         return $this->parentRelationship(new Columns($this->model));
+    }
+
+    private function deletes(): bool
+    {
+        $store = $this->recordStore();
+
+        return $store === null || $store instanceof DeletesRecords;
     }
 
     private function hasTab(Page $page): bool
