@@ -955,6 +955,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`Assistant::provider()`** names a provider of `config/ai.php`, and `providerUsing()` takes one for each user. Without a name or a key the assistant is off, and the doctor says why. Another driver of the package's fails the boot.
 - **A call runs through the MCP server's `Toolbox`,** under the same exposure, policies and tenant, with no grant between. A write waits for its approval as a frozen call, asks everything again as it runs, and claims its answer once.
 - **A run stays in its request,** as P56 decided: it goes on once the reader leaves, writes its row as it streams, and another page follows the row. No queue runs it.
+- **A user's share of the server:** three runs and five followers at once, each a lock of the cache, and messages counted before they are let through. The budget is one for the panels whose guards share a user provider. It takes a bounded overshoot, a step for each run, over a reservation, since no provider says beforehand what a step costs.
+- **An approval holds its row** and compares the steps with those that it read, so that it answers the proposals that the user saw.
+- **The card** names a secret inside a list's item by its place, and how many related records a save deletes or detaches.
 - **The conversations** keep `{panel}/{tenant}` and the user beside their text, which is encrypted. `halogen:prune` deletes them after `retention()`.
 - **A screen keeps queries alone.** `ScreenReader` reads each part as its viewer through the tools' gates and the list's own query, and a part that they may not read is a notice.
 - **An undo's toast** stays until it's closed after a delete or a run on one record, and for the usual time after a bulk run, as in the shared cases.
