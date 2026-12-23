@@ -38,6 +38,11 @@ final class CategoryPolicy
         return $this->edits($user);
     }
 
+    public function reorder(User $user): Response
+    {
+        return $this->edits($user);
+    }
+
     private function edits(User $user): Response
     {
         return $user->role->canEdit()

@@ -14,12 +14,12 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Plugins\CheckLinkPage;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
 use Halogen\Tests\Fixtures\Plugins\WebsiteCluster;
-use Halogen\Tests\WorkshopTestCase;
+use Halogen\Tests\PluginTestCase;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 
-uses(WorkshopTestCase::class);
+uses(PluginTestCase::class);
 
 /**
  * @param  list<Redirects>  $plugins

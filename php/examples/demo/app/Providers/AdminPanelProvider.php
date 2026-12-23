@@ -93,6 +93,7 @@ final class AdminPanelProvider extends PanelProvider
             ])
             ->pages([AdminDashboard::class, AudienceDashboard::class, SettingsPage::class])
             ->databaseNotifications()
+            ->savedViews()
             ->broadcasting()
             // The mailing service picks up a workbook of readers' addresses the day it's exported.
             ->exportsRetention(2)

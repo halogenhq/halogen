@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /** Keeps the records whose date falls in a range of days of the page's time zone. Either end may be open. */
-final class DateFilter extends Filter
+final class DateFilter extends ValueFilter
 {
     private bool $hasTime = false;
 

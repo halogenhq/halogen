@@ -26,6 +26,11 @@ final class AboutPage extends Page implements HasNavigationBadge
         return 'What runs here';
     }
 
+    public function table(): string
+    {
+        return RateSource::class;
+    }
+
     public function navigationBadge(): NavigationBadge
     {
         return new NavigationBadge('beta');

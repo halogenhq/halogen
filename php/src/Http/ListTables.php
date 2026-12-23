@@ -4,25 +4,37 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
+use Halogen\Action\InputText;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
+use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\Relation;
 use Halogen\Form\Field;
 use Halogen\I18n\Words;
 use Halogen\Resource;
+use Halogen\Schema\SearchMode;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\Constraint;
+use Halogen\Table\EditableColumn;
 use Halogen\Table\Filter;
+use Halogen\Table\FormFilter;
+use Halogen\Table\Group;
+use Halogen\Table\QueryBuilder;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab;
 use Halogen\Table\Table;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Validation\ValidationException;
 
 /** @internal */
 final readonly class ListTables
 {
-    public function __construct(private ResourceAccess $access) {}
+    public function __construct(private ResourceAccess $access, private Container $container) {}
 
     /**
      * @param  \Halogen\Resource<*>  $resource
@@ -30,7 +42,7 @@ final readonly class ListTables
      */
     public function of(Resource $resource, ?Sort $sort = null): ListTable
     {
-        $table = $resource->resolveTable();
+        $table = $this->access->table($resource);
         [$open, $closed] = $this->columns($resource, $table);
         $fields = array_filter($resource->resolveForm()->fields, fn (Field $field): bool => ! $this->access->shows($resource, $field, null));
         $shown = array_map(fn (Column $column): string => $column->name(), $open);
@@ -50,20 +62,84 @@ final readonly class ListTables
             // A computed column shows what its closure returns, and its order would tell what the columns behind it hold.
             $isQueried = isset($open[$at]) && (! $column->column instanceof Computed || array_all([...$column->sortColumns(), ...$column->searchColumns()], $isOpen));
             $column = $isQueried ? $column : $column->withoutQuery();
+            if ($column instanceof EditableColumn && ! array_any($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $column->name() && $this->access->mayLetEdit($resource, $field))) {
+                $column = $column->locked();
+            }
             $columns[] = $column->description !== null && ! $isOpen($column->description) ? $column->withoutDescription() : $column;
         }
 
         $extra = array_values(array_filter($table->searchable, $isOpen));
+        $searched = [...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $columns)), ...$extra];
+        // What an index, an engine or the host finds in a withheld column would tell its value.
+        $isWithheld = count($searched) < count($table->searchable) + array_sum(array_map(fn (Column $column): int => $column->isInListSearch ? count($column->searchColumns()) : 0, $table->columns));
+        $mode = $table->searchMode;
+        if ($mode !== SearchMode::Trigram && ($isWithheld || $mode === SearchMode::FullText && (ListSearch::indexed($searched) === [] || ! Dialect::hasFullText(new ($resource->model()))))) {
+            $mode = SearchMode::Contains;
+        }
 
         return new ListTable(
             $table,
             $columns,
-            array_values(array_filter($table->filters, fn (Filter $filter): bool => $filter->column === null || $isOpen($filter->column))),
+            $this->filters($resource, $table, $isOpen),
             array_values(array_filter($table->tabs, fn (Tab $tab): bool => array_all($tab->filters, fn (array $filter): bool => $isOpen($filter[0])))),
-            [...array_merge(...array_map(fn (Column $column): array => $column->searchColumns(), $columns)), ...$extra],
+            $searched,
             $this->searchLabels($columns, $extra),
-            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column instanceof Aggregate ? in_array($level->column->name(), $shown, true) : $isOpen($level->column))),
+            array_values(array_filter($sort === null ? $table->defaultSort : [$sort], fn (Sort $level): bool => $level->column === null || ($level->column instanceof Aggregate ? in_array($level->name, $shown, true) : $isOpen($level->column)))),
+            array_values(array_filter($table->groups, fn (Group $group): bool => $isOpen($group->column))),
+            $table->board !== null && $isOpen($table->board->column) && ($table->board->title === null || $isOpen($table->board->title)) ? $table->board : null,
+            $table->calendar?->shownTo($isOpen),
+            $table->position !== null && ! $table->isReadOnly && $isOpen($table->position) && $this->access->allows($resource, 'reorder'),
+            $mode,
+            $table->searchedUsing !== null && ! $isWithheld,
         );
+    }
+
+    /**
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
+     * @return list<Filter>
+     */
+    private function filters(Resource $resource, Table $table, Closure $isOpen): array
+    {
+        $filters = [];
+        foreach ($table->filters as $filter) {
+            if ($filter instanceof QueryBuilder) {
+                $filter = $filter->only(fn (Constraint $constraint): bool => $constraint->column instanceof Relation ? $this->isOpenRelation($constraint->column, $isOpen) : $isOpen($constraint->column));
+                if ($filter->offered() === []) {
+                    continue;
+                }
+            } elseif ($filter instanceof FormFilter) {
+                $fields = array_values(array_filter($filter->form()->fields, fn (Field $field): bool => $this->access->shows($resource, $field, null)));
+                $input = $filter->inputClass();
+                $filter = $filter->shownAs($this->access->form($resource, $fields, null), /** @return array<string, mixed>|null */
+                    function (array $asked) use ($resource, $fields, $input): ?array {
+                        try {
+                            // The form reads the related records, whose lists read their tables here.
+                            return $this->container->make(RecordForm::class)->input($resource, $fields, DashboardFilters::typed(InputText::typed($input, $asked), $fields));
+                        } catch (ValidationException) {
+                            return null;
+                        }
+                    });
+            }
+            if ($filter->column === null || $isOpen($filter->column)) {
+                $filters[] = $filter;
+            }
+        }
+
+        return $filters;
+    }
+
+    /**
+     * Whether a record has a related one tells the foreign key that is null.
+     *
+     * @param  Relation<*>  $relation
+     * @param  Closure(ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate): bool  $isOpen
+     */
+    private function isOpenRelation(Relation $relation, Closure $isOpen): bool
+    {
+        $of = (new ($relation->model()))->{$relation->name()}();
+
+        return ! $of instanceof BelongsTo || $isOpen(new ModelColumn($relation->model(), $of->getForeignKeyName()));
     }
 
     /**
@@ -114,7 +190,7 @@ final readonly class ListTables
         if ($unshown === []) {
             return null;
         }
-        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable));
+        $labels = array_map(fn (Column $column): string => $column->shownLabel(), array_filter($columns, fn (Column $column): bool => $column->isSearchable && $column->isInListSearch));
 
         return array_values(array_unique([...$labels, ...array_map(fn (string $name): string => Words::column($name), $unshown)]));
     }

@@ -66,6 +66,7 @@ final readonly class PanelDefinition
         public AccountSettings $accounts,
         public NotificationSettings $notifications,
         public array $widgets,
+        public bool $savesViews,
         public PanelPlugins $plugins,
         public Look $look,
         public bool $isBroadcasting,

@@ -16,6 +16,7 @@ use App\Models\Tag;
 use App\Models\User;
 use Halogen\Redirects\Redirect;
 use Halogen\Redirects\Status;
+use Halogen\SavedViews\SavedView;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -191,8 +192,34 @@ final class NewsroomSeeder extends Seeder
         }
         Redirect::query()->create(['from_path' => '/rss', 'to_path' => '/feed', 'status' => Status::PermanentRedirect]);
 
+        $this->views($forge, $editor, $sections['Tutorials']);
+
         // The Anvil's rows come after The Forge's, whose keys stay those of a seed with one title.
         $this->anvil($editor, $admin);
+    }
+
+    /** The moderator opens the comments on their spam sweep, and the editor shares the week's tutorials with the newsroom. */
+    private function views(Publication $forge, User $editor, int $tutorials): void
+    {
+        $panel = "admin/{$forge->id}";
+        SavedView::query()->create([
+            'user_id' => $this->member('moderator@example.com')->id,
+            'panel' => $panel,
+            'resource' => 'comments',
+            'name' => 'My spam sweep',
+            'state' => ['query' => 'tab=spam&group='],
+            'is_default' => true,
+        ]);
+        SavedView::query()->create([
+            // The HTTP cases name it by its key.
+            'id' => '01jfg7q6ttweekstvt0r1a1s00',
+            'user_id' => $editor->id,
+            'panel' => $panel,
+            'resource' => 'posts',
+            'name' => "This week's tutorials",
+            'state' => ['query' => "group=stage&filter%5Bcategory%5D={$tutorials}"],
+            'shared' => true,
+        ]);
     }
 
     /**

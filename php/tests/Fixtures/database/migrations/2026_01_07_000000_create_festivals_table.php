@@ -49,4 +49,13 @@ return new class extends Migration
             $table->string('stage')->default('Main');
         });
     }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('band_festival');
+        Schema::dropIfExists('bands');
+        Schema::dropIfExists('cues');
+        Schema::dropIfExists('slots');
+        Schema::dropIfExists('festivals');
+    }
 };

@@ -12,7 +12,9 @@ use App\Admin\Widgets\VenueActivity;
 use App\Enums\Amenity;
 use App\Models\Meetup;
 use App\Models\Venue;
+use Halogen\Action\EditAction;
 use Halogen\Action\Page;
+use Halogen\Action\UrlAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Entries\ImageEntry;
@@ -35,9 +37,15 @@ use Halogen\Resource;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Autocapitalize;
 use Halogen\Schema\Autocomplete;
+use Halogen\Schema\ContainerSize;
+use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
 use Halogen\Schema\PanelLayout;
 use Halogen\Table\ImageColumn;
+use Halogen\Table\Panel;
+use Halogen\Table\Split;
+use Halogen\Table\Stack;
+use Halogen\Table\Sum;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -167,11 +175,28 @@ final class VenueResource extends Resource
                 ->visibility(FileVisibility::Public)
                 ->stacked()
                 ->limit(3),
-            TextColumn::make($venue->name)->sortable()->searchable(),
-            TextColumn::make($venue->city)->sortable()->searchable(),
-            TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable(),
-            Location::column($venue->location)->toggleableHiddenByDefault(),
-        ]);
+            Split::make([
+                Stack::make([
+                    TextColumn::make($venue->name)->weight(FontWeight::Semibold)->sortable()->searchable(),
+                    TextColumn::make($venue->city)->sortable()->searchable(),
+                ]),
+                // An organiser who searches a city reads how many seats its venues hold together.
+                TextColumn::make($venue->capacity)->numeric(0)->suffix(' '.__('seats'))->sortable()->summarize(Sum::make()),
+            ])->from(ContainerSize::Xs),
+            Panel::make([Location::column($venue->location)])->collapsed(),
+        ])->contentGrid(['default' => 1, '3xl' => 2, '5xl' => 3])->clientSide();
+    }
+
+    /** An organiser books the next night at a venue once nothing else is on around it. */
+    public function viewHeaderActions(Columns $venue): array
+    {
+        return [
+            UrlAction::make('Meetups nearby')
+                ->label(__('Meetups nearby'))
+                ->icon(Icon::Radar)
+                ->urlUsing(fn (Venue $venue): ?string => $venue->location === null ? null : MeetupResource::indexUrl(['filter' => ['near' => ['km' => 50, 'place' => $venue->location]]])),
+            EditAction::make(),
+        ];
     }
 
     public function footerWidgets(): array

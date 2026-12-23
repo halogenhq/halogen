@@ -4,26 +4,42 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\AggregateFunction;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
+use Halogen\Http\SafeUrl;
 use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
+use Halogen\Schema\CellState;
+use Halogen\Schema\Color;
 use Halogen\Schema\Column as Schema;
 use Halogen\Schema\ColumnBase;
+use Halogen\Schema\ColumnLayoutColumn;
 use Halogen\Schema\ContainerSize;
+use Halogen\Schema\CustomColor;
+use Halogen\Schema\CustomIcon;
+use Halogen\Schema\Icon;
+use Halogen\Schema\Summarizer as SummarizerSchema;
+use Halogen\Schema\VerticalAlignment;
 use Illuminate\Database\Eloquent\Model;
 
-abstract class Column
+abstract class Column implements Laid
 {
     public private(set) ?string $ability = null;
 
     /** Whether the list's search looks in the column. */
     public protected(set) bool $isSearchable = false;
+
+    /** @internal */
+    public protected(set) bool $isSearchedAlone = false;
+
+    /** @internal */
+    public protected(set) bool $isInListSearch = true;
 
     public protected(set) bool $isSortable = false;
 
@@ -46,7 +62,25 @@ abstract class Column
     /** @var list<ModelColumn<Model, mixed>|RelatedColumn<*, mixed>> */
     protected array $searchedBy = [];
 
-    private bool $isToggleable = false;
+    /**
+     * @internal
+     *
+     * @var list<Summarizer>
+     */
+    public protected(set) array $summarizers = [];
+
+    protected ?Closure $url = null;
+
+    protected ?Closure $cellColor = null;
+
+    protected ?Closure $cellIcon = null;
+
+    protected ?Closure $cellTooltip = null;
+
+    protected ?Closure $cellDescription = null;
+
+    /** @internal */
+    public private(set) bool $isToggleable = false;
 
     private ?string $label = null;
 
@@ -57,6 +91,15 @@ abstract class Column
     private ?ContainerSize $visibleFrom = null;
 
     private ?string $headerTooltip = null;
+
+    /** @internal */
+    public protected(set) ?CardRole $card = null;
+
+    private bool $grows = false;
+
+    private ?VerticalAlignment $verticalAlignment = null;
+
+    private bool $wrapsHeader = false;
 
     /** @param ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Computed $column */
     final protected function __construct(public readonly ModelColumn|RelatedColumn|Aggregate|Computed $column) {}
@@ -110,7 +153,10 @@ abstract class Column
             'has a sortableBy() or a searchableBy(), which only a computed column takes.' => ($this->sortedBy !== [] || $this->searchedBy !== []) && ! $this->column instanceof Computed,
             "can't be sortable(), since PHP computes it. Name the columns that order it with sortableBy()." => $this->isSortable && $this->column instanceof Computed && $this->sortColumns() === [],
             "can't be searchable(), since PHP computes it. Name the columns to look in with searchableBy()." => $this->isSearchable && $this->column instanceof Computed && $this->searchColumns() === [],
+            'has withoutListSearch(), which leaves it nothing to search with. Call searchableIndividually() too.' => $this->isSearchable && ! $this->isInListSearch && ! $this->isSearchedAlone,
             "can't be searchable(), since the database computes it." => $this->isSearchable && $this->column instanceof Aggregate,
+            'summarizes values that aren\'t of a column of the model\'s own.' => $this->summarizers !== [] && ! $this->column instanceof ModelColumn,
+            'has two summaries of one kind or name: keep one.' => count($this->summarizers) !== count(array_unique(array_map(fn (Summarizer $one): string => $one->key(), $this->summarizers))),
             "can't be sortable(). Of what the database computes, a list sorts by a count alone." => $this->isSortable && $this->column instanceof Aggregate && $this->column->function !== AggregateFunction::Count,
         ]));
     }
@@ -183,12 +229,70 @@ abstract class Column
         return $this;
     }
 
+    /** Wraps the header's label onto more lines. */
+    public function wrapHeader(): static
+    {
+        $this->wrapsHeader = true;
+
+        return $this;
+    }
+
+    public function verticalAlignment(VerticalAlignment $alignment): static
+    {
+        $this->verticalAlignment = $alignment;
+
+        return $this;
+    }
+
+    /** Takes the room that the other columns of a `Split` leave. */
+    public function grow(): static
+    {
+        $this->grows = true;
+
+        return $this;
+    }
+
+    /** Heads the card that a narrow list shows of each record. Once one column names its place, the others show where they name one. */
+    public function cardTitle(): static
+    {
+        $this->card = CardRole::Title;
+
+        return $this;
+    }
+
+    public function cardDescription(): static
+    {
+        $this->card = CardRole::Description;
+
+        return $this;
+    }
+
+    public function cardBadge(): static
+    {
+        $this->card = CardRole::Badge;
+
+        return $this;
+    }
+
+    public function cardMeta(): static
+    {
+        $this->card = CardRole::Meta;
+
+        return $this;
+    }
+
     /** Leaves the column out for everyone, and out of the list's search, sort and filters. */
     public function hidden(): static
     {
         $this->isHidden = true;
 
         return $this;
+    }
+
+    /** @return list<SummarizerSchema>|Absent */
+    protected function summaries(): array|Absent
+    {
+        return $this->summarizers === [] ? Absent::Property : array_map(fn (Summarizer $one) => $one->toSchema(), $this->summarizers);
     }
 
     protected function base(CardRole|Absent $card): ColumnBase
@@ -201,10 +305,14 @@ abstract class Column
             toggleable: $this->isToggleable,
             alignment: $this->alignment ?? Absent::Property,
             card: $card,
+            grow: $this->grows ?: Absent::Property,
             headerTooltip: $this->headerTooltip ?? Absent::Property,
+            searchableIndividually: $this->isSearchable && $this->isSearchedAlone ?: Absent::Property,
             toggledHiddenByDefault: $this->isToggledHidden ? true : Absent::Property,
+            verticalAlignment: $this->verticalAlignment ?? Absent::Property,
             visibleFrom: $this->visibleFrom ?? Absent::Property,
             width: $this->width ?? Absent::Property,
+            wrapHeader: $this->wrapsHeader ?: Absent::Property,
         );
     }
 
@@ -217,8 +325,39 @@ abstract class Column
     {
         $column = clone $this;
         $column->isSearchable = $column->isSortable = false;
+        $column->summarizers = [];
 
         return $column;
+    }
+
+    /** @internal What the closures give the record's cell. */
+    public function cell(Model $record): ?CellState
+    {
+        [$color, $icon, $tooltip, $description, $url] = array_map(
+            fn (?Closure $of): mixed => $of === null ? null : $of($record),
+            [$this->cellColor, $this->cellIcon, $this->cellTooltip, $this->cellDescription, $this->url],
+        );
+        $cell = new CellState(
+            color: $color instanceof Color || $color instanceof CustomColor ? $color : Absent::Property,
+            description: is_string($description) && $description !== '' ? $description : Absent::Property,
+            icon: $icon instanceof Icon || $icon instanceof CustomIcon ? $icon : Absent::Property,
+            tooltip: is_string($tooltip) && $tooltip !== '' ? $tooltip : Absent::Property,
+            url: is_string($url) && $url !== '' && SafeUrl::isSafe($url) ? $url : Absent::Property,
+        );
+
+        return $cell == new CellState ? null : $cell;
+    }
+
+    /** @internal */
+    public function columns(): array
+    {
+        return [$this];
+    }
+
+    /** @internal */
+    public function laid(array $shown): ?ColumnLayoutColumn
+    {
+        return in_array($this->name(), $shown, true) ? new ColumnLayoutColumn($this->name()) : null;
     }
 
     /** @internal */

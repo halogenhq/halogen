@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
@@ -32,7 +33,7 @@ final readonly class RecordNeighbours
     // A page counts no further for the record's place.
     private const int MAX_COUNTED = 10_000;
 
-    // The most keys that a page reads of a list which the host's own query orders, to find its record among them.
+    // The most keys that a page reads of a list that no columns order, to find its record among them.
     private const int MAX_LISTED = 1_000;
 
     // How many records on a side each read asks the policy about, which mostly allows the first.
@@ -66,8 +67,10 @@ final readonly class RecordNeighbours
         $read = ListQuery::read(new Request(array_diff_key($asked, ['cursor' => true])), $table);
         $matching = ListRecords::matching($resource, ListRecords::listed($resource, $table, $read), $table, $read);
 
-        return ($matching->getQuery()->orders ?? []) === []
-            ? $this->around($resource, $record, $table, $read, $matching, $ability)
+        $levels = self::levels($table, $read);
+
+        return $levels !== null && ($matching->getQuery()->orders ?? []) === []
+            ? $this->around($resource, $record, $table, $read, $matching, $ability, $levels)
             : $this->among($resource, $record, $table, $read, $matching, $ability);
     }
 
@@ -76,20 +79,15 @@ final readonly class RecordNeighbours
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>  $matching
+     * @param  list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool}>  $levels
      */
-    private function around(Resource $resource, Model $record, ListTable $table, ListQuery $asked, Builder $matching, string $ability): RecordNavigation
+    private function around(Resource $resource, Model $record, ListTable $table, ListQuery $asked, Builder $matching, string $ability, array $levels): RecordNavigation
     {
-        $levels = [];
-        foreach ($asked->sort as $level) {
-            foreach ($table->sortOf($level->name) as $column) {
-                $levels[] = [$column, $level->descending];
-            }
-        }
         $columns = array_column($levels, 0);
         $listed = self::keyed($resource, $matching, $columns);
         $own = self::keyed($resource, $record->newQueryWithoutScopes()->whereKey($record->getKey()), $columns);
         $order = array_map(fn (array $level, int $at): array => [self::name($level[0], $at), $level[1]], $levels, array_keys($levels));
-        $order[] = ['halogen_key', ListRecords::lastDirection($asked) === 'desc'];
+        $order[] = ['halogen_key', ListRecords::lastDirection($asked->sort, $asked) === 'desc'];
         $isText = $table->declared->pagination !== Pagination::Cursor;
         $beside = fn (bool $isNext): Query => $this->beside($matching, $listed, $own, $order, $isNext, $isText);
 
@@ -103,6 +101,30 @@ final readonly class RecordNeighbours
             previous: $this->nearest($resource, $beside(false), $ability),
             total: $total > self::MAX_COUNTED ? null : $total,
         );
+    }
+
+    /**
+     * The columns that order the list, each with whether it goes down. Null for a list in groups, by relevance or in an
+     * order of the host's own, which no column holds.
+     *
+     * @return list<array{ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate, bool}>|null
+     */
+    private static function levels(ListTable $table, ListQuery $asked): ?array
+    {
+        if ($asked->group !== null || $asked->isByRelevance) {
+            return null;
+        }
+        $levels = [];
+        foreach ($asked->sort as $level) {
+            foreach ($table->sortOf($level->name) as $column) {
+                if ($column instanceof Closure) {
+                    return null;
+                }
+                $levels[] = [$column, $level->descending];
+            }
+        }
+
+        return $levels;
     }
 
     /**
@@ -199,7 +221,7 @@ final readonly class RecordNeighbours
     }
 
     /**
-     * Finds the record among the keys of the list, where `query()` orders it in a way that nothing here can compare by.
+     * Finds the record among the keys of the list, whose order nothing here can compare by.
      *
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Builder<Model>  $matching
@@ -207,7 +229,7 @@ final readonly class RecordNeighbours
     private function among(Resource $resource, Model $record, ListTable $table, ListQuery $asked, Builder $matching, string $ability): RecordNavigation
     {
         $name = $matching->getModel()->getKeyName();
-        $keys = ListRecords::sorted($resource, ListRecords::loaded($resource, $matching, $table), $table, $asked)->limit(self::MAX_LISTED + 1)->toBase()->get()->pluck($name)->values();
+        $keys = ListRecords::sorted($resource, ListRecords::loaded($resource, $matching, $table, $asked), $table, $asked)->limit(self::MAX_LISTED + 1)->toBase()->get()->pluck($name)->values();
         $total = $keys->count() > self::MAX_LISTED ? null : $keys->count();
         $keys = $keys->take(self::MAX_LISTED);
         $at = $keys->search(fn (mixed $key): bool => self::text($key) === self::text($record->getKey()));

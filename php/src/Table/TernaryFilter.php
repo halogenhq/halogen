@@ -12,7 +12,7 @@ use Halogen\Schema\TernaryFilter as Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-final class TernaryFilter extends Filter
+final class TernaryFilter extends ValueFilter
 {
     private bool $isNullable = false;
 

@@ -51,6 +51,14 @@ it('writes a bell, and the migration of its table once', function () {
         ->and(File::glob(database_path('migrations/*_create_notifications_table.php')))->toHaveCount(1);
 });
 
+it('keeps the views of a list, and writes the migration of their table once', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('The migration of the [saved_views] table created.')->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->savedViews()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_saved_views_table.php')))->toHaveCount(1);
+});
+
 it('keeps the files that exist', function () {
     File::ensureDirectoryExists(app_path('Providers'));
     File::put(app_path('Providers/AdminPanelProvider.php'), 'mine');

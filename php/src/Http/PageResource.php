@@ -17,6 +17,7 @@ use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Operation;
 use Halogen\Table\Table;
+use Halogen\Table\TableSource;
 use Halogen\Widgets\NoFilters;
 use Halogen\Widgets\Placement;
 use Halogen\Widgets\Widget;
@@ -119,6 +120,18 @@ final class PageResource extends Resource
     public function table(Columns $columns): Table
     {
         return Table::make([]);
+    }
+
+    public function source(): ?SourceResource
+    {
+        $class = $this->page instanceof Page ? $this->page->table() : null;
+        if ($class === null) {
+            return null;
+        }
+        /** @var TableSource<Model> $source */
+        $source = app($class);
+
+        return new SourceResource($this, $source);
     }
 
     public function indexHeaderActions(): array

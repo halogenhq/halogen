@@ -55,6 +55,7 @@ use Halogen\Schema\Status;
 use Halogen\Support\Responsive;
 use Halogen\Widgets\Context;
 use Halogen\Widgets\WidgetProps;
+use Halogen\Widgets\WidgetTables;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Container\Attributes\RouteParameter;
 use Illuminate\Database\Eloquent\Model;
@@ -86,7 +87,7 @@ final readonly class PageController
         $this->resource = $found instanceof PageResource ? $found : throw new LogicException("{$resource} is no page.");
     }
 
-    public function show(Request $request, WidgetProps $widgets, RecordForm $form, PageForm $data, RecordEntries $entries, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel): Response
+    public function show(Request $request, RecordForm $form, PageForm $data, RecordEntries $entries, WidgetTables $tables, WidgetProps $widgets, RecordFiles $files, AccountDeletion $deletion, PanelDefinition $panel): Response
     {
         $page = $this->resource->page;
         if (! $page instanceof Page) {
@@ -108,6 +109,7 @@ final readonly class PageController
         $isProfile = $page::class === $panel->accounts->profile;
         $record = $mounted === null ? null : [...$states->values->entries, ...$values, ...($version === null ? [] : ['version' => $version])];
         $formActions = $isSubmitted ? $this->states->of($this->resource, $this->actions->ofForm($this->resource, $shown, $this->resource->operation())->all(), null) : new Map;
+        $source = $this->resource->source();
         $header = $this->header();
         $schema = new Schema(
             form: $this->resource->resolveForm()->toSchema($shown),
@@ -129,6 +131,7 @@ final readonly class PageController
             'page' => $schema,
             ...($record === null ? [] : ['record' => $record]),
             'optionLabels' => fn (): Map => $mounted === null ? $form->optionLabels($fields, null) : $form->labels($fields, $data->stored($fields, $mounted)),
+            ...($source === null ? [] : ['table' => fn (): array => $tables->ofSource($source, $request)]),
             'formActions' => $formActions,
             'isProfile' => $isProfile,
             ...($isProfile && $panel->accounts->deletesAccounts ? ['accountDeletion' => $this->accountDeletion($deletion)] : []),

@@ -12,19 +12,17 @@ use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\OptionSettings;
-use Halogen\HasLabel;
-use Halogen\I18n\Words;
 use Halogen\Schema\Absent;
 use Halogen\Schema\FilterRelationship;
 use Halogen\Schema\Map;
 use Halogen\Schema\SelectFilter as Schema;
 use Halogen\Schema\SelectOption;
-use Halogen\Support\Name;
+use Halogen\Support\EnumLabels;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-final class SelectFilter extends Filter
+final class SelectFilter extends ValueFilter
 {
     // The value of the choice that keeps the records without one.
     private const string EMPTY = '__empty';
@@ -80,13 +78,7 @@ final class SelectFilter extends Filter
     {
         $filter = new self($column);
         $filter->isEnum = true;
-        $enum = (new ($column->model()))->getCasts()[$column->name()] ?? null;
-        if (is_string($enum) && is_a($enum, BackedEnum::class, true)) {
-            $filter->options = [];
-            foreach ($enum::cases() as $case) {
-                $filter->options[$case->value] = $case instanceof HasLabel ? $case->label() : Words::text((new Name($case->name))->label());
-            }
-        }
+        $filter->options = EnumLabels::ofColumn($column);
 
         return $filter;
     }

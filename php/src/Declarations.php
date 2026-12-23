@@ -37,6 +37,7 @@ use Halogen\Broadcasting\Channels;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Eloquent\Relation;
@@ -73,11 +74,13 @@ use Halogen\Form\Step;
 use Halogen\Http\AssetModules;
 use Halogen\Http\DashboardFilters;
 use Halogen\Http\FieldOptions;
+use Halogen\Http\ListSearch;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
 use Halogen\Http\Pages\OfRecord;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
+use Halogen\Http\SourceResource;
 use Halogen\Http\UserMenuPage;
 use Halogen\Imports\Importer;
 use Halogen\Imports\Imports;
@@ -89,12 +92,17 @@ use Halogen\Runs\ActionQueue;
 use Halogen\Schema\Expr;
 use Halogen\Schema\Operation;
 use Halogen\Schema\RichEditorTool;
+use Halogen\Schema\SearchMode;
 use Halogen\Support\DrawnByHost;
 use Halogen\Support\Responsive;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\CustomFilter;
+use Halogen\Table\EditableColumn;
 use Halogen\Table\Filter;
-use Halogen\Table\Pagination;
+use Halogen\Table\FormFilter;
+use Halogen\Table\QueryBuilder;
+use Halogen\Table\SelectColumn;
 use Halogen\Table\SelectFilter;
 use Halogen\Table\Sort;
 use Halogen\Table\Tab as ListTab;
@@ -472,6 +480,28 @@ final class Declarations
     }
 
     /** @param Page<*> $page */
+    private function pageTable(PageResource $resource, Page $page): void
+    {
+        try {
+            $source = $resource->source();
+            $problems = $source?->problems() ?? [];
+        } catch (TypeError|BindingResolutionException $error) {
+            $this->problems[] = $page::class."::table(): {$error->getMessage()}";
+
+            return;
+        }
+        if ($source === null) {
+            return;
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => $source->source::class.": {$problem}", $problems));
+        // The rows have no table whose columns to check.
+        [$tables, $this->tables] = [$this->tables, null];
+        $this->each($source, 'table', fn (): array => [...($table = $source->resolveTable())->columns, ...$table->filters]);
+        $this->list($source);
+        $this->tables = $tables;
+    }
+
+    /** @param Page<*> $page */
     private function formPage(PageResource $resource, Page $page): void
     {
         $at = $resource->declaredClass().'::form()';
@@ -486,6 +516,7 @@ final class Declarations
             return;
         }
         $this->pageWidgets($resource, $page, $takesRecord);
+        $this->pageTable($resource, $page);
         $isSaved = $page instanceof FormPage;
         if ($page instanceof FormPage && $page->submitAbility() !== null) {
             $this->ability($resource->declaredClass().'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: $takesRecord);
@@ -517,6 +548,8 @@ final class Declarations
      */
     private static function gated(Resource $resource): string
     {
+        $resource = $resource instanceof SourceResource ? $resource->page : $resource;
+
         return $resource instanceof PageResource ? $resource->abilityModel() ?? NoRecord::class : $resource->model();
     }
 
@@ -572,6 +605,7 @@ final class Declarations
     {
         return match (true) {
             $resource instanceof ManagedResource => $resource->registered->manager::class,
+            $resource instanceof SourceResource => $resource->source::class,
             $resource->lens() !== null => $resource::class."'s {$resource->lens()->name} lens",
             default => $resource::class,
         };
@@ -1126,29 +1160,130 @@ final class Declarations
             $this->problems[] = "{$at}: two columns are [{$name}].";
         }
         array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", $table->problems()));
+        if ($table->expansion !== null) {
+            $this->entries("{$at}: expand()", $resource, $table->expansion, isModal: true);
+        }
+        if ($table->emptyState !== null) {
+            $this->drawn[] = [$at, $table->emptyState->component, false];
+        }
+        if ($table->readOnlyAbility !== null) {
+            $this->itemAbility("{$at}: readOnlyFor()", $resource, $table->readOnlyAbility);
+        }
         if (! $resource->hasTrash() && array_any($table->filters, fn (Filter $filter): bool => $filter instanceof TrashedFilter)) {
             $this->problems[] = "{$at}: TrashedFilter ".$this->withoutTrash($resource);
         }
         foreach ($table->defaultSort as $level) {
-            if (! $level->column instanceof Aggregate) {
+            if ($level->column === null) {
+                if ($table->pagination->isByCursor()) {
+                    $this->problems[] = "{$at}: defaultSort() [{$level->name}] can't order a list that pages by cursor, which orders by its columns.";
+                } elseif (in_array($level->name, $names, true)) {
+                    $this->problems[] = "{$at}: defaultSort() [{$level->name}] has the name of a column.";
+                }
+            } elseif (! $level->column instanceof Aggregate) {
                 $this->named($resource, "{$at}: defaultSort()", $level->column);
             } elseif (! array_any($table->columns, fn (Column $column): bool => $column->column instanceof Aggregate && $column->name() === $level->column->name())) {
                 $this->problems[] = "{$at}: defaultSort() counts [{$level->column->relation()}], which no column of the list shows. Add a TextColumn::count().";
             }
         }
+        foreach ($table->filters as $filter) {
+            $this->fieldsFilter($resource, "{$at}: ".class_basename($filter)." [{$filter->name}]", $filter);
+        }
         foreach ($table->searchable as $column) {
             $this->named($resource, "{$at}: searchable()", $column, isSearched: true);
+        }
+        if ($table->searchMode === SearchMode::FullText) {
+            $this->fullText($at, $resource, $table);
+        }
+        foreach ($table->groups as $group) {
+            $name = "{$at}: the group [{$group->name()}]";
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$name} {$problem}.", $group->problems()));
+            $this->named($resource, $name, $group->column);
+            if ($table->pagination->isByCursor() && ($group->column instanceof RelatedColumn || $group->values() !== null || $this->isNullable($group->column->holder(), $group->column->name()))) {
+                $this->problems[] = "{$name} can't order a list that pages by cursor, which orders by its own columns that never hold null, without labels().";
+            }
         }
         foreach ($table->tabs as $tab) {
             foreach ($tab->filters as [$column]) {
                 $this->named($resource, "{$at}: the tab [{$tab->name}]", $column);
             }
         }
-        if ($table->pagination === Pagination::Cursor) {
+        if ($table->pagination->isByCursor()) {
             $this->cursor($at, $resource, $table);
         }
         foreach ($table->liveEvents as [$event, $channel]) {
             $this->liveEvent("{$at}: liveOnChannel()", $event, $channel);
+        }
+        $this->writes($at, $resource, $table);
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
+    private function fullText(string $at, Resource $resource, Table $table): void
+    {
+        $indexed = ListSearch::indexed([...array_merge(...array_map(fn (Column $column): array => $column->isInListSearch ? $column->searchColumns() : [], $table->columns)), ...$table->searchable]);
+        if ($indexed === []) {
+            $this->problems[] = "{$at}: searchMode(SearchMode::FullText) has no index to read. Make a text column searchable.";
+        }
+        $model = new ($resource->model());
+        if (! Dialect::losesNulls($model)) {
+            return;
+        }
+        if ($table->searchVector !== null) {
+            $this->named($resource, "{$at}: searchVector()", $table->searchVector);
+
+            return;
+        }
+        $nullable = array_filter($indexed, fn (string $name): bool => $this->isNullable($model, $name));
+        if ($nullable !== []) {
+            $this->problems[] = "{$at}: a full-text search never finds a record whose [".implode(', ', $nullable).'] is null. Give the column a default, or keep the words in a searchVector().';
+        }
+    }
+
+    /**
+     * What the list itself writes, each through the form's field of its column.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function writes(string $at, Resource $resource, Table $table): void
+    {
+        $written = [];
+        foreach ($table->columns as $column) {
+            if ($column instanceof EditableColumn && $column->column instanceof ModelColumn) {
+                $written[] = [class_basename($column), $column->name(), $column instanceof SelectColumn && $column->choosesRecords()];
+            }
+        }
+        if ($table->board !== null) {
+            $written[] = ['the board', $table->board->column->name(), $table->board->title !== null];
+            $this->named($resource, "{$at}: the board", $table->board->column);
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: the board {$problem}", $table->board->problems()));
+        }
+        foreach ($table->calendar?->columns() ?? [] as $column) {
+            $this->named($resource, "{$at}: the calendar", $column);
+        }
+        foreach ($table->calendar?->moved() ?? [] as $column) {
+            $written[] = ['the calendar', $column->name(), false];
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: the calendar {$problem}.", $table->calendar?->problems() ?? []));
+        if ($table->position !== null) {
+            $this->named($resource, "{$at}: reorderable()", $table->position);
+            $this->ability("{$at}: reorderable()", $resource->model(), 'reorder', false);
+            if ($resource->lens() !== null) {
+                $this->problems[] = "{$at}: reorderable() needs every record of the resource, and a lens has some of them. Reorder them in the resource's own table.";
+            }
+        }
+        if ($resource instanceof ManagedResource) {
+            if ($written !== [] || $table->position !== null) {
+                $this->problems[] = "{$at}: a relation manager has no cell that writes, no board, no calendar and no order of its own. Edit its records with an action.";
+            }
+
+            return;
+        }
+        foreach ($written as [$what, $name, $choosesRecords]) {
+            $field = array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name && $field->writesOn(Operation::Edit));
+            if ($field === null) {
+                $this->problems[] = "{$at}: {$what} writes [{$name}] through the form's field of that column, which the form needs on the edit page.";
+            } elseif ($choosesRecords && ! ($field instanceof ChoosesRecords && $field->relatedRecords() !== null)) {
+                $this->problems[] = "{$at}: {$what} chooses a related record for [{$name}], and the form's field doesn't.";
+            }
         }
     }
 
@@ -1428,6 +1563,9 @@ final class Declarations
         if ($column->isSortable || $column->isSearchable) {
             $this->problems[] = "{$at} is of the join row, which the list neither sorts by nor searches.";
         }
+        if ($column->summarizers !== []) {
+            $this->problems[] = "{$at} is of the join row, which has no summaries.";
+        }
         if (in_array($source->name(), [$model->getKeyName(), $model->getRouteKeyName()], true)) {
             $this->problems[] = "{$at} has the name of the related record's key.";
         }
@@ -1507,7 +1645,7 @@ final class Declarations
     {
         $hidden = $this->tenants === null || $resource->isScopedToTenant() ? [] : array_filter($this->resources, fn (Resource $one): bool => $one->isScopedToTenant());
         $scoped = array_map(fn (Resource $one): string => $one->model(), $hidden);
-        $sorts = ['defaultSort()' => array_map(fn (Sort $level) => $level->column, $table->defaultSort)];
+        $sorts = ['defaultSort()' => array_filter(array_map(fn (Sort $level) => $level->column, $table->defaultSort))];
         foreach ($table->columns as $column) {
             $sorts += ["[{$column->name()}]" => $column->sortColumns()];
         }
@@ -1686,6 +1824,15 @@ final class Declarations
         if ($column instanceof TextColumn && $column->linksToRelated && $column->column instanceof RelatedColumn && $this->resourceOf($column->column->holder()::class) === null) {
             $this->problems[] = $this->unlisted($at, $column->column->holder()::class);
         }
+        $source = $column->column;
+        foreach ($column->summarizers as $summarizer) {
+            if (! $source instanceof ModelColumn) {
+                break;
+            }
+            $of = "{$at}: its {$summarizer->key()} summary";
+            array_push($this->problems, ...array_map(fn (string $problem): string => "{$of} {$problem}", $summarizer->problems()));
+            $this->column($of, $source->holder(), $source->name(), $summarizer->accepts());
+        }
         if ($column->description !== null) {
             $this->named($resource, "{$at}: description()", $column->description);
         }
@@ -1695,9 +1842,42 @@ final class Declarations
     }
 
     /** @param \Halogen\Resource<Model> $resource */
+    private function fieldsFilter(Resource $resource, string $at, Filter $filter): void
+    {
+        if ($filter instanceof CustomFilter) {
+            $this->drawn($at, [$filter]);
+        }
+        foreach ($filter instanceof QueryBuilder ? $filter->offered() : [] as $constraint) {
+            if ($constraint->column instanceof ModelColumn) {
+                $this->named($resource, "{$at}: the constraint", $constraint->column);
+            } elseif ($constraint->column->model() !== $resource->model()) {
+                $this->problems[] = "{$at}: the constraint names a relation of {$constraint->column->model()}, but the resource's model is {$resource->model()}.";
+            }
+        }
+        if (! $filter instanceof FormFilter) {
+            return;
+        }
+        $form = $filter->form();
+        $this->form($at, $resource, $form, isPage: false, isModal: true);
+        foreach ($form->fields as $field) {
+            $of = "{$at}: ".self::kindOf($field)." [{$field->name()}]";
+            $this->input($resource, $of, $filter->inputClass(), $form->fields, $field);
+            if ($field instanceof ChoosesRecords && $field->relatedRecords() !== null || $field instanceof HoldsFiles || $field instanceof ListField || $field->isWriteOnly() || $field->afterStateUpdated !== null) {
+                $this->problems[] = "{$of} asks the server as the user fills it in, and a filter has only its own values.";
+            }
+        }
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($filter->inputClass(), $form->fields)));
+    }
+
+    /** @param \Halogen\Resource<Model> $resource */
     private function itemAbility(string $at, Resource $resource, string $ability): void
     {
         $model = self::gated($resource);
+        if ($resource instanceof SourceResource) {
+            $this->ability($at, $model, $ability, takesRecord: false);
+
+            return;
+        }
         $policy = $this->gate->getPolicyFor($model);
         if (! is_object($policy)) {
             $this->problems[] = "{$at} asks for the ability [{$ability}], and {$model} has no policy.";
@@ -1788,6 +1968,13 @@ final class Declarations
         $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['indexHeaderActions()'] ?? []);
         foreach (isset($bound['table() recordActions']) ? array_diff($resource->resolveTable()->emptyStateActions, $handlers) : [] as $class) {
             $this->problems[] = self::at($resource)."::table() emptyStateActions(): {$class} isn't among the list's header actions.";
+        }
+        $handlers = array_map(fn (BoundAction $action): ?string => $action->handler === null ? null : $action->handler::class, $bound['table() recordActions'] ?? []);
+        foreach (isset($bound['table() recordActions']) ? $resource->resolveTable()->columns : [] as $column) {
+            $class = $column instanceof TextColumn ? $column->clickAction() : null;
+            if ($class !== null && ! in_array($class, $handlers, true)) {
+                $this->problems[] = self::at($resource)."::table(): [{$column->name()}] runs {$class}, which isn't among recordActions().";
+            }
         }
         $this->keys(self::at($resource).": the list's", [...$bound['table() recordActions'] ?? [], ...$bound['indexHeaderActions()'] ?? []], []);
         $this->keys(self::at($resource).": the create page's", $bound['createHeaderActions()'] ?? [], $save);

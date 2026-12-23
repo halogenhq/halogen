@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use Closure;
 use Halogen\Eloquent\Aggregate;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\Dialect;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Resource;
+use Halogen\Schema\ListLayout;
+use Halogen\Schema\SortLevel;
 use Halogen\Table\Column;
 use Halogen\Table\Computed;
+use Halogen\Table\FieldsFilter;
 use Halogen\Table\Filter;
+use Halogen\Table\Group;
 use Halogen\Table\Tab;
 use Halogen\Table\TrashedFilter;
+use Halogen\Table\ValueFilter;
 use Halogen\Tenancy\TenantOwnership;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -30,9 +36,6 @@ use SortDirection;
  */
 final class ListRecords
 {
-    // Past these, the search is one phrase.
-    private const int MAX_TERMS = 50;
-
     /**
      * What the list looks in: those of the trash too once its filter asks for them.
      *
@@ -54,18 +57,21 @@ final class ListRecords
     public static function matching(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
         $asked->tab?->apply($query);
-        $search = $asked->search ?? '';
-        foreach ($table->declared->splitsSearch ? self::terms($search) : array_filter([$search]) as $term) {
-            $query->where(function (Builder $query) use ($resource, $table, $term): void {
-                foreach ($table->searched as $column) {
-                    self::orContains($resource, $query, $column, $term);
-                }
-            });
-        }
+        ListSearch::keep($resource, $query, $table, $asked);
         foreach ($table->filters as $filter) {
-            if (isset($asked->filters[$filter->name])) {
+            if ($filter instanceof ValueFilter && isset($asked->filters[$filter->name])) {
                 $filter->apply($query, $asked->filters[$filter->name]);
+            } elseif ($filter instanceof FieldsFilter && isset($asked->fields[$filter->name])) {
+                $filter->apply($query, $asked->fields[$filter->name], function (Builder $related) use ($resource): void {
+                    app(TenantOwnership::class)->scopeRelated($resource, $related);
+                });
             }
+        }
+
+        if ($asked->layout === ListLayout::Calendar && $asked->calendar !== null && $asked->date !== null) {
+            $table->calendar?->keep($query, $asked->calendar, $asked->date);
+        } elseif ($asked->layout === ListLayout::Board && $table->board !== null) {
+            BoardLanes::keep($query, $table->board, app(BoardLanes::class)->of($table->board));
         }
 
         return $query;
@@ -80,9 +86,11 @@ final class ListRecords
      * @param  Builder<TModel>  $query
      * @return Builder<TModel>
      */
-    public static function loaded(Resource $resource, Builder $query, ListTable $table): Builder
+    public static function loaded(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        return self::load($resource, $query, array_map(fn (Column $column) => $column->column, $table->columns));
+        $sources = array_map(fn (Column $column) => $column->column, $table->columns);
+
+        return self::load($resource, $query, array_filter([...$sources, $table->group($asked->group?->name)?->column]));
     }
 
     /**
@@ -101,7 +109,9 @@ final class ListRecords
             if ($source instanceof RelatedColumn) {
                 $query->with([$source->relation() => fn (Relation $related) => self::scoped($resource, $related)]);
             } elseif ($source instanceof Aggregate) {
-                $source->select($query, fn (Builder $related) => self::scoped($resource, $related));
+                $source->select($query, function (Builder $related) use ($resource): void {
+                    app(TenantOwnership::class)->scopeRelated($resource, $related);
+                });
             }
         }
 
@@ -117,14 +127,24 @@ final class ListRecords
      */
     public static function sorted(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        foreach ($asked->sort as $level) {
+        $group = $table->group($asked->group?->name);
+        if ($group !== null) {
+            self::orderByGroup($resource, $query, $group, $asked->group?->descending ? SortDirection::Descending : SortDirection::Ascending);
+        }
+        // The records that are as relevant, such as those found by a related column, follow the list's own order.
+        $levels = $asked->isByRelevance ? $table->defaultSort() : $asked->sort;
+        if ($asked->isByRelevance) {
+            [$words] = Dialect::fullTextWords($query, ListSearch::terms($asked->search ?? ''));
+            Dialect::orderByRelevance($query, ListSearch::indexed($table->searched), $words, $table->declared->searchLanguage, $table->declared->searchVector?->name());
+        }
+        foreach ($levels as $level) {
             foreach ($table->sortOf($level->name) as $column) {
                 self::orderBy($resource, $query, $column, $level->descending ? SortDirection::Descending : SortDirection::Ascending);
             }
         }
 
         // Without a last level that no two records share, an engine may show a record on two pages and another on none.
-        return $query->orderBy($query->getModel()->getQualifiedKeyName(), self::lastDirection($asked));
+        return $query->orderBy($query->getModel()->getQualifiedKeyName(), self::lastDirection($levels, $asked));
     }
 
     /**
@@ -140,7 +160,8 @@ final class ListRecords
      */
     public static function sortedForCursor(Resource $resource, Builder $query, ListTable $table, ListQuery $asked): Builder
     {
-        $levels = [];
+        $group = $table->group($asked->group?->name)?->column;
+        $levels = $group === null ? [] : [[$group, $asked->group?->descending ? 'desc' : 'asc']];
         foreach ($asked->sort as $level) {
             foreach ($table->sortOf($level->name) as $column) {
                 $levels[] = [$column, $level->descending ? 'desc' : 'asc'];
@@ -150,6 +171,8 @@ final class ListRecords
             $query->select($query->qualifyColumn('*'));
         }
         foreach ($levels as $at => [$column, $direction]) {
+            // The panel refuses to boot with an order of the host's own here.
+            assert(! $column instanceof Closure);
             $name = $query->qualifyColumn($column->name());
             if ($column instanceof RelatedColumn) {
                 $relation = $query->getRelation($column->relation());
@@ -167,7 +190,7 @@ final class ListRecords
             $query->addSelect("{$name} as halogen_sort_{$at}")->orderBy("halogen_sort_{$at}", $direction);
         }
 
-        return $query->addSelect("{$query->getModel()->getQualifiedKeyName()} as halogen_sort_key")->orderBy('halogen_sort_key', self::lastDirection($asked));
+        return $query->addSelect("{$query->getModel()->getQualifiedKeyName()} as halogen_sort_key")->orderBy('halogen_sort_key', self::lastDirection($asked->sort, $asked));
     }
 
     /**
@@ -182,41 +205,47 @@ final class ListRecords
         if ($tabs === []) {
             return [];
         }
-        $connection = $resource->scopedQuery()->getModel()->getConnection();
-        $counts = $connection->query();
-        foreach ($tabs as $at => $tab) {
+        $kept = array_map(function (Tab $tab) use ($resource): Builder {
             $query = $resource->scopedQuery();
             $tab->apply($query);
-            if ($query->getQuery()->columns === null) {
-                $query->select($query->getModel()->getQualifiedKeyName());
-            }
-            $counts->selectSub($connection->query()->fromSub($query->toBase(), 'kept')->selectRaw('count(*)'), "tab_{$at}");
-        }
-        $row = (array) $counts->first();
 
-        return array_combine(
-            array_map(fn (Tab $tab): string => $tab->name, $tabs),
-            array_map(fn (int $at): int => (int) (is_numeric($row["tab_{$at}"] ?? null) ? $row["tab_{$at}"] : 0), array_keys($tabs)),
-        );
+            return $query;
+        }, $tabs);
+
+        return array_combine(array_map(fn (Tab $tab): string => $tab->name, $tabs), self::counts($kept));
     }
 
     /**
-     * The words of a search, where a quoted phrase is one.
+     * How many records each of the queries keeps, in one query, which counts no more than the limit.
      *
-     * @return list<string>
+     * @param  non-empty-list<Builder<Model>>  $queries
+     * @return list<int>
      */
-    public static function terms(string $search): array
+    public static function counts(array $queries, ?int $limit = null): array
     {
-        preg_match_all('/(?:"[^"]*(?:"|$)|[^\s"]+)+/u', $search, $found);
-        $terms = array_values(array_filter(array_map(fn (string $term): string => trim(str_replace('"', '', $term)), $found[0]), fn (string $term): bool => $term !== ''));
+        $connection = $queries[0]->getModel()->getConnection();
+        $counts = $connection->query();
+        foreach ($queries as $at => $query) {
+            if ($query->getQuery()->columns === null) {
+                $query->select($query->getModel()->getQualifiedKeyName());
+            }
+            if ($limit !== null) {
+                $query->limit($limit);
+            }
+            $counts->selectSub($connection->query()->fromSub($query->toBase(), 'kept')->selectRaw('count(*)'), "count_{$at}");
+        }
+        $row = (array) $counts->first();
 
-        return count($terms) > self::MAX_TERMS ? [$search] : $terms;
+        return array_map(fn (int $at): int => (int) (is_numeric($row["count_{$at}"] ?? null) ? $row["count_{$at}"] : 0), array_keys($queries));
     }
 
-    /** @return 'asc'|'desc' */
-    public static function lastDirection(ListQuery $asked): string
+    /**
+     * @param  list<SortLevel>  $levels
+     * @return 'asc'|'desc'
+     */
+    public static function lastDirection(array $levels, ListQuery $asked): string
     {
-        return (array_last($asked->sort)->descending ?? false) ? 'desc' : 'asc';
+        return (array_last($levels) ?? $asked->group)?->descending ? 'desc' : 'asc';
     }
 
     /**
@@ -236,28 +265,19 @@ final class ListRecords
     }
 
     /**
-     * @param  \Halogen\Resource<*>  $resource
-     * @param  Builder<Model>  $query
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>  $column
-     */
-    private static function orContains(Resource $resource, Builder $query, ModelColumn|RelatedColumn $column, string $term): void
-    {
-        if ($column instanceof RelatedColumn) {
-            $query->orWhereHas($column->relation(), fn (Builder $related) => Dialect::whereContains(self::scoped($resource, $related), $column->name(), $term));
-        } else {
-            Dialect::whereContains($query, $column->name(), $term, 'or');
-        }
-    }
-
-    /**
      * @template TModel of Model
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
-     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate  $column
+     * @param  ModelColumn<Model, mixed>|RelatedColumn<*, mixed>|Aggregate|Closure(Builder<TModel>, SortDirection): mixed  $column
      */
-    private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate $column, SortDirection $direction): void
+    private static function orderBy(Resource $resource, Builder $query, ModelColumn|RelatedColumn|Aggregate|Closure $column, SortDirection $direction): void
     {
+        if ($column instanceof Closure) {
+            $column($query, $direction);
+
+            return;
+        }
         if ($column instanceof Aggregate) {
             $query->orderBy($column->name(), $direction);
 
@@ -268,7 +288,18 @@ final class ListRecords
 
             return;
         }
-        $value = self::related($resource, $query, $column);
+        self::orderByRelated($resource, $query, $column->relation(), $column->name(), $direction);
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     */
+    private static function orderByRelated(Resource $resource, Builder $query, string $relation, string $column, SortDirection $direction): void
+    {
+        $value = self::related($resource, $query, $relation, $column);
 
         Dialect::orderBy($query, "({$value->toSql()})", $direction, $value->getBindings());
     }
@@ -284,7 +315,7 @@ final class ListRecords
     {
         match (true) {
             $column instanceof Aggregate => $column->select($query, fn (Builder $related) => self::scoped($resource, $related)),
-            $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column), $name),
+            $column instanceof RelatedColumn => $query->selectSub(self::related($resource, $query, $column->relation(), $column->name()), $name),
             default => $query->addSelect("{$query->qualifyColumn($column->name())} as {$name}"),
         };
     }
@@ -296,14 +327,40 @@ final class ListRecords
      *
      * @param  \Halogen\Resource<*>  $resource
      * @param  Builder<TModel>  $query
-     * @param  RelatedColumn<*, mixed>  $column
      */
-    private static function related(Resource $resource, Builder $query, RelatedColumn $column): Query
+    private static function related(Resource $resource, Builder $query, string $relation, string $column): Query
     {
-        $relation = $query->getRelation($column->relation());
+        $relation = $query->getRelation($relation);
         $related = self::scoped($resource, $relation->getRelationExistenceQuery($relation->getRelated()->newQuery(), $query)
             ->mergeConstraintsFrom($relation->getQuery()));
 
-        return $related->select($related->qualifyColumn($column->name()))->toBase()->reorder()->limit(1);
+        return $related->select($related->qualifyColumn($column))->toBase()->reorder()->limit(1);
+    }
+
+    /**
+     * The records of one group follow each other: two related records with one title, or two texts that differ in their case
+     * alone, are two groups.
+     *
+     * @template TModel of Model
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @param  Builder<TModel>  $query
+     */
+    private static function orderByGroup(Resource $resource, Builder $query, Group $group, SortDirection $direction): void
+    {
+        if ($group->column instanceof RelatedColumn) {
+            self::orderBy($resource, $query, $group->column, $direction);
+            self::orderByRelated($resource, $query, $group->column->relation(), $group->column->belongsTo()->getOwnerKeyName(), $direction);
+
+            return;
+        }
+        $name = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn($group->column->name()));
+        if ($group->values() !== null) {
+            Dialect::orderByPlace($query, $name, $group->values(), $direction);
+        }
+        Dialect::orderBy($query, $name, $direction);
+        if (! $group->isOfDays()) {
+            Dialect::orderExactly($query, $name, $direction);
+        }
     }
 }

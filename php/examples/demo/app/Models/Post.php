@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 
+/** @property string|null $search_vector On PostgreSQL alone, from a migration's SQL. */
 final class Post extends Model
 {
     protected static function booted(): void

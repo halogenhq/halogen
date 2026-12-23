@@ -105,6 +105,26 @@ final class ResourceTester
     }
 
     /**
+     * Writes the cell as the list does, from the version that the list showed.
+     *
+     * @param  Column<*, mixed>|RelatedColumn<*, mixed>|string  $column
+     */
+    public function updateColumn(Column|RelatedColumn|string $column, mixed $value, Model|int|string $record, ?string $version = null): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->path(WireNames::key($record).'/columns/'.WireNames::column($column)), ['value' => $value, ...($version === null ? [] : ['version' => $version])], $this->path());
+    }
+
+    /**
+     * Puts the records of a reorderable list in the order given.
+     *
+     * @param  list<Model|int|string>  $records
+     */
+    public function reorder(array $records): PanelResponse
+    {
+        return $this->panel->write('POST', $this->path('reorderings'), ['keys' => array_map(WireNames::key(...), $records)], $this->path());
+    }
+
+    /**
      * Validates as the form does while the user types, and writes nothing.
      *
      * @param  array<string, mixed>  $values

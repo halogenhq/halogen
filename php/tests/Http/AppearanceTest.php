@@ -17,7 +17,7 @@ use Halogen\Schema\IconAlias;
 use Halogen\Schema\ThemeMode;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Plugins\TealResource;
-use Halogen\Tests\WorkshopTestCase;
+use Halogen\Tests\PluginTestCase;
 use Halogen\Theme;
 use Halogen\ThemeColor;
 use Illuminate\Support\Facades\File;
@@ -26,7 +26,7 @@ use function Pest\Laravel\actingAs;
 use function Pest\Laravel\get;
 use function Pest\Laravel\withUnencryptedCookie;
 
-uses(WorkshopTestCase::class);
+uses(PluginTestCase::class);
 
 function look(): Panel
 {

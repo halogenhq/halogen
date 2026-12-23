@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
-use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
+use Halogen\Eloquent\ValueKind;
+use Halogen\Schema\SummaryKind;
 
-/** @internal */
-final class Average
+/** The average of a column's numbers. */
+final class Average extends Summarizer
 {
-    // Exact, where a float loses the digits of a large sum, and rounded as the databases round.
-    public static function of(string $sum, int $count): string
+    public static function make(): self
     {
-        $sum = BigDecimal::of($sum);
+        return new self;
+    }
 
-        return (string) $sum->dividedBy($count, $sum->getScale(), RoundingMode::HalfUp);
+    public function kind(): SummaryKind
+    {
+        return SummaryKind::Average;
+    }
+
+    public function accepts(): array
+    {
+        return [ValueKind::Number];
     }
 }

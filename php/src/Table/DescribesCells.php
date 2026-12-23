@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Table;
 
+use Closure;
 use Halogen\Eloquent\Column as ModelColumn;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,6 +21,20 @@ trait DescribesCells
     public function description(ModelColumn $column): self
     {
         $this->description = $column;
+
+        return $this;
+    }
+
+    /**
+     * What shows under each cell's value, in place of a column's.
+     *
+     * @template TModel of Model
+     *
+     * @param  Closure(TModel): (string|null)  $description
+     */
+    public function descriptionUsing(Closure $description): self
+    {
+        $this->cellDescription = $description;
 
         return $this;
     }
