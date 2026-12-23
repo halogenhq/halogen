@@ -115,7 +115,8 @@ final readonly class PageController
         );
         unset($header['headerActions']);
         $drawn = $states->iconNodes;
-        $icons = [...IconDrawings::in($schema, $formActions, $header['actionStates'])->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
+        $navigation = $this->navigationProps($page->title());
+        $icons = [...IconDrawings::in($schema, $formActions, $header['actionStates'], $navigation)->entries ?? [], ...$drawn instanceof Map ? $drawn->entries : []];
 
         return Inertia::render(PageComponent::PagesShow->value, [
             'page' => $schema,
@@ -129,7 +130,7 @@ final readonly class PageController
             'entryUrls' => $states->urls,
             ...$files->ofForm($this->resource, NoRecord::holding($held ?? []), $fields, $values),
             ...$header,
-            ...$this->navigationProps($page->title()),
+            ...$navigation,
             ...$icons === [] ? [] : ['iconNodes' => new Map($icons)],
         ]);
     }
@@ -159,6 +160,7 @@ final readonly class PageController
             persistFilters: $page->shouldPersistFilters() ?: Absent::Property,
         );
         unset($header['headerActions']);
+        $navigation = $this->navigationProps($page->title());
 
         return Inertia::render(PageComponent::Dashboard->value, [
             'dashboard' => $dashboard,
@@ -168,8 +170,8 @@ final readonly class PageController
             ...$header,
             ...$data,
             ...$addedData,
-            ...$this->navigationProps($page->title()),
-            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown),
+            ...$navigation,
+            ...self::icons($schema, $dashboard->headerActions, $header['actionStates'], $shown, $navigation),
         ]);
     }
 

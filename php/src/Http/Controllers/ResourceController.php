@@ -101,11 +101,12 @@ final readonly class ResourceController
         $toolbar = $this->actions->ofToolbar($this->resource);
         $list = new RecordList($this->resource, $table, ListQuery::read($request, $table), $this->access, $this->values, $this->states, $this->actions->ofRows($this->resource), $toolbar);
         $pageActions = array_filter($toolbar->all(), fn (BoundAction $action): bool => $action->kind === ActionKind::Resource);
+        $tabs = $this->navigation->clusterProps($this->resource);
 
         return Inertia::render(PageComponent::ResourcesIndex->value, [
             'resource' => $this->resource(null, $table),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Index, null, array_values($pageActions)),
+            ...$tabs,
+            ...$this->headerProps(Page::Index, null, array_values($pageActions), $tabs),
             'canCreate' => fn (): bool => $this->access->allows($this->resource, 'create'),
             ...$this->widgets->ofResource($request, $this->resource, new Context(page: Page::Index, list: $list->query(...))),
             'records' => $list->records(...),
@@ -130,11 +131,12 @@ final readonly class ResourceController
     {
         $this->access->authorize($this->resource, 'create');
         $this->items->authorizeNew($this->resource);
+        $tabs = $this->navigation->clusterProps($this->resource);
 
         return Inertia::render(PageComponent::ResourcesCreate->value, [
             'resource' => $this->resource(null, $this->tables->of($this->resource)),
-            ...$this->navigation->clusterProps($this->resource),
-            ...$this->headerProps(Page::Create, null),
+            ...$tabs,
+            ...$this->headerProps(Page::Create, null, tabs: $tabs),
             'formActions' => $this->formActions(null),
             'optionLabels' => fn (): Map => $this->form->optionLabels($this->form->fields($this->resource, null), null),
         ]);
@@ -281,9 +283,10 @@ final readonly class ResourceController
 
     /**
      * @param  list<BoundAction>  $others  What shows elsewhere on the page and runs on no record.
+     * @param  array<string, mixed>  $tabs  The cluster's, whose icons the page draws.
      * @return array<string, mixed>
      */
-    private function headerProps(Page $page, ?Model $record, array $others = []): array
+    private function headerProps(Page $page, ?Model $record, array $others = [], array $tabs = []): array
     {
         $header = $this->actions->ofHeader($this->resource, $page);
         $actions = [...$header->all(), ...$others];
@@ -291,7 +294,7 @@ final readonly class ResourceController
         $badges = $this->states->badges($actions, $states);
 
         $schema = $this->actionSchema->of($this->resource, $header);
-        $icons = IconDrawings::in($schema, $states);
+        $icons = IconDrawings::in($schema, $states, $tabs);
 
         return [
             'actionStates' => $states,
