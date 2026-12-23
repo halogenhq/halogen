@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\Form;
 use Halogen\RelationManager;
+use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
 use Halogen\Tests\Fixtures\Academy\CourseLessons;
+use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\Exercise;
 use Halogen\Tests\Fixtures\Academy\Lesson;
+use Halogen\Tests\Fixtures\Academy\LessonResource;
+use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Session;
 
@@ -107,4 +113,73 @@ it('names the record in the trash that another belongs to, where it was shown be
     expect(array_column($rows(), 'companion__title', 'slug'))->toBe(['a' => 'Kept', 'b' => 'Gone'])
         ->and(array_column($rows('&lessons[sort]=companion__title'), 'slug'))->toBe(['b', 'a'])
         ->and(array_column($rows('&lessons[search]=Gone'), 'slug'))->toBe(['b']);
+});
+
+it('names no record in the trash of another tenant where the tenants share what belongs to it', function () {
+    $forge = academy();
+    $theirs = Publication::query()->where('slug', 'anvil')->sole();
+    app()->instance(CourseResource::class, new class extends CourseResource
+    {
+        public function recordSubNavigation(): array
+        {
+            return [];
+        }
+
+        public function relationManagers(): array
+        {
+            return [];
+        }
+    });
+    app()->instance(LessonResource::class, new /** @extends resource<Lesson> */ class extends Resource
+    {
+        protected string $model = Lesson::class;
+
+        public function slug(): string
+        {
+            return 'lessons';
+        }
+
+        public function parentRelationship(Columns $lesson): Relation
+        {
+            return $lesson->course;
+        }
+
+        public function isScopedToTenant(): bool
+        {
+            return false;
+        }
+
+        public function form(Columns $lesson): Form
+        {
+            return Form::make([]);
+        }
+
+        public function table(Columns $lesson): Table
+        {
+            return Table::make([TextColumn::make($lesson->slug), TextColumn::relationship($lesson->companion->title)->searchable()->sortable()]);
+        }
+
+        public function infolist(Columns $lesson): Infolist
+        {
+            return Infolist::make([TextEntry::relationship($lesson->companion->title)]);
+        }
+    });
+    $rust = course($forge);
+    lesson($rust, 'ours', ['companion_id' => trashed($forge, 'Middle')->id]);
+    lesson($rust, 'none');
+    $lesson = lesson($rust, 'theirs');
+    $rows = fn (string $query = ''): array => (array) data_get(wire(propsOf(get("/academy/forge/courses/{$rust->id}/lessons?{$query}"), 'ResourcesIndexProps')), 'records.data');
+    $orders = fn (): array => array_map(fn (string $sort): array => array_column($rows("sort={$sort}"), 'slug'), ['companion__title', '-companion__title']);
+    $unrelated = $orders();
+    $entry = fn (string $slug): mixed => data_get(wire(propsOf(get("/academy/forge/courses/{$rust->id}/lessons/{$slug}"), 'ResourcesViewProps')), 'record.companion__title');
+
+    foreach ([trashed($theirs, 'Aardvark'), course($theirs, 'Abacus'), trashed($theirs, 'Zebra')] as $foreign) {
+        $lesson->update(['companion_id' => $foreign->id]);
+
+        expect(array_column($rows('sort=slug'), 'companion__title', 'slug'))->toEqualCanonicalizing(['none' => null, 'ours' => 'Middle', 'theirs' => null])
+            ->and($rows("search={$foreign->title}"))->toBe([])
+            ->and($orders())->toBe($unrelated)
+            ->and($entry('theirs'))->toBeNull();
+    }
+    expect(array_column($rows('search=Middle'), 'slug'))->toBe(['ours'])->and($entry('ours'))->toBe('Middle');
 });
