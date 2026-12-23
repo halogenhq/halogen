@@ -50,6 +50,31 @@ type activityListing struct {
 	projections map[string]*activityProjection
 	// The labels of the panel's own actions.
 	actions map[string]string
+	members tenantMembers
+}
+
+// Whether each user, by key, may access the request's tenant, asked once.
+type tenantMembers map[string]bool
+
+func (m tenantMembers) has(ctx context.Context, p *panel, user auth.Authenticatable) (bool, error) {
+	current, ok := tenantOf(ctx)
+	if p.tenancy == nil || !ok {
+		return true, nil
+	}
+	if user == nil {
+		return false, nil
+	}
+	key := user.AuthIdentifier()
+	if member, asked := m[key]; asked {
+		return member, nil
+	}
+	member, err := p.tenancy.isMember(ctx, user, current.Record)
+	if err != nil {
+		return false, err
+	}
+	m[key] = member
+
+	return member, nil
 }
 
 func (p *panel) activityRoute(route *routing.Router) {
@@ -103,10 +128,15 @@ func (p *panel) activityListing(ctx context.Context) (*activityListing, bind.Tab
 	if err != nil {
 		return nil, bind.Table{}, err
 	}
-	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}}
+	listing := &activityListing{panel: p, resources: map[string]*resource{}, projections: map[string]*activityProjection{}, members: tenantMembers{}}
 	tr := func(name string) string { return p.trans(ctx, "activity."+name, nil) }
 	var people, resources, kinds []form.SelectOption
 	for _, user := range actors {
+		if member, err := listing.members.has(ctx, p, user); err != nil {
+			return nil, bind.Table{}, err
+		} else if !member {
+			continue
+		}
 		actor, err := p.panelUser(ctx, user)
 		if err != nil {
 			return nil, bind.Table{}, err
@@ -248,8 +278,14 @@ read:
 				if stored.Event == pageSaved && l.panel.isProfile(stored.Resource) && stored.Actor != auth.ID(r) {
 					stored.Changes = nil
 				}
-			// A login belongs to no tenant.
-			case stored.Tenant != "" && elsewhere:
+			// A login belongs to no tenant, but its user may access some.
+			case stored.Tenant == "" && elsewhere:
+				if member, err := l.members.has(r, l.panel, stored.user); err != nil {
+					return schema.Records{}, nil, err
+				} else if !member {
+					continue
+				}
+			case elsewhere:
 				continue
 			}
 			if skip > 0 {
@@ -446,6 +482,9 @@ func (s *recordStore) reach(ctx context.Context, r *resource, keys []string) (ma
 func (r *resource) reach(ctx context.Context, reached map[string]reachedRecord, key string, record any) error {
 	allowed, err := isAllowed(r.authorize(ctx, schema.RecordAbilityView, record))
 	if err != nil || !allowed {
+		return err
+	}
+	if allowed, err = isAllowed(r.authorizeActivity(ctx, record)); err != nil || !allowed {
 		return err
 	}
 	if r.nested != nil || r.simple || r.pages.withoutView {
