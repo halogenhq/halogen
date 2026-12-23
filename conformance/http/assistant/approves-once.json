@@ -151,7 +151,8 @@
                                         "close": true
                                     }
                                 ]
-                            }
+                            },
+                            "undo": { "action": "undo", "expiresAt": "$any" }
                         }
                     },
                     { "type": "start-step" },

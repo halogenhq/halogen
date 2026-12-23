@@ -3,7 +3,9 @@ package halogen
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"os"
 	"reflect"
+	"slices"
 	"testing"
 
 	"halogenhq.dev/halogen/schema"
@@ -71,5 +73,21 @@ func TestATranslatableFieldsChangeIsOneForEachLocaleThatItChanged(t *testing.T) 
 	}
 	if want := []string{"summary.en", "summary.vi"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("a create shows %v, not %v", names, want)
+	}
+}
+
+func TestTheEventsBesideAWriteAreTheVectors(t *testing.T) {
+	file, err := os.ReadFile("../conformance/vectors/stored-names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Events []string `json:"events"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(securityEvents, vectors.Events) {
+		t.Errorf("the log keeps %v, not %v", securityEvents, vectors.Events)
 	}
 }

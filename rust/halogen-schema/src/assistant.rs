@@ -294,6 +294,33 @@ pub struct ToolSummary {
     /// The records that it read or wrote, up to ten.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub records: Vec<ProposalRecord>,
+    /// Which of the toast's actions undoes the run, and until when. A stored message has neither once
+    /// the run was undone or the time passed.
+    pub undo: Option<ToolUndo>,
+    /// What the user's undo of the run did, in a stored message. A stream leaves it out.
+    pub undone: Option<UndoneRun>,
+}
+
+/// The undo that a run offers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ToolUndo {
+    /// The name of the action among the toast's.
+    pub action: String,
+    /// When the undo ends, in RFC 3339. A client stops offering it then.
+    pub expires_at: String,
+}
+
+/// What an undo did with the records of a run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UndoneRun {
+    /// The records that it put back.
+    pub restored: u64,
+    /// The records that changed since the run, which keep their values.
+    pub kept: u64,
+    /// The records that are gone, or that the user may no longer change.
+    pub refused: u64,
 }
 
 /// The screen that the assistant composed.

@@ -6,10 +6,18 @@ namespace Halogen\ActivityLog;
 
 use Halogen\Events\AccountDeleted;
 use Halogen\Events\AuthorizationDenied;
+use Halogen\Events\EmailChanged;
+use Halogen\Events\EmailChangeRequested;
+use Halogen\Events\EmailChangeReverted;
 use Halogen\Events\ExportDownloaded;
+use Halogen\Events\ImpersonationStarted;
+use Halogen\Events\ImpersonationStopped;
 use Halogen\Events\ImportEnd;
 use Halogen\Events\ImportEnded;
 use Halogen\Events\ImportStarted;
+use Halogen\Events\PasswordChanged;
+use Halogen\Events\RecoveryCodesRegenerated;
+use Halogen\Events\SecondFactorChanged;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
@@ -28,18 +36,19 @@ use Illuminate\Contracts\Foundation\Application;
 final readonly class LogSecurityEvents
 {
     public const array EVENTS = [
-        AccountDeleted::class, AuthorizationDenied::class, ExportDownloaded::class, ImportEnded::class, ImportStarted::class,
-        Login::class, Logout::class, PasswordReset::class,
+        AccountDeleted::class, AuthorizationDenied::class, EmailChanged::class, EmailChangeRequested::class, EmailChangeReverted::class,
+        ExportDownloaded::class, ImpersonationStarted::class, ImpersonationStopped::class, ImportEnded::class, ImportStarted::class,
+        Login::class, Logout::class, PasswordChanged::class, PasswordReset::class, RecoveryCodesRegenerated::class, SecondFactorChanged::class,
     ];
 
     public function __construct(private Application $app, private Panels $panels, private ActivityRecorder $recorder) {}
 
-    public function handle(AccountDeleted|AuthorizationDenied|ExportDownloaded|ImportEnded|ImportStarted|Login|Logout|PasswordReset $event): void
+    public function handle(AccountDeleted|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
     {
         rescue(fn () => $this->log($event));
     }
 
-    private function log(AccountDeleted|AuthorizationDenied|ExportDownloaded|ImportEnded|ImportStarted|Login|Logout|PasswordReset $event): void
+    private function log(AccountDeleted|AuthorizationDenied|EmailChanged|EmailChangeRequested|EmailChangeReverted|ExportDownloaded|ImpersonationStarted|ImpersonationStopped|ImportEnded|ImportStarted|Login|Logout|PasswordChanged|PasswordReset|RecoveryCodesRegenerated|SecondFactorChanged $event): void
     {
         if ($event instanceof Login || $event instanceof Logout || $event instanceof PasswordReset) {
             $this->account($event);
@@ -51,8 +60,16 @@ final readonly class LogSecurityEvents
             return;
         }
         match (true) {
-            $event instanceof AccountDeleted => $this->recorder->security($panel, LoggedEvent::AccountDeleted, $event->actor, ['account' => $event->actor, 'ip' => $event->ip]),
+            $event instanceof AccountDeleted => $this->recorder->security($panel, LoggedEvent::AccountDeleted, $event->actor, ['account' => (string) $event->actor, 'ip' => $event->ip]),
             $event instanceof AuthorizationDenied => $this->recorder->security($panel, LoggedEvent::AuthorizationDenied, $event->actor, ['method' => $event->method, 'path' => '/'.ltrim($event->path, '/')]),
+            $event instanceof EmailChanged => $this->recorder->security($panel, LoggedEvent::EmailChanged, $event->actor, ['ip' => $event->ip]),
+            $event instanceof EmailChangeRequested => $this->recorder->security($panel, LoggedEvent::EmailChangeRequested, $event->actor, ['ip' => $event->ip]),
+            $event instanceof EmailChangeReverted => $this->recorder->security($panel, LoggedEvent::EmailChangeReverted, $event->actor, ['ip' => $event->ip]),
+            $event instanceof ImpersonationStarted => $this->recorder->security($panel, LoggedEvent::ImpersonationStarted, $event->actor, ['account' => (string) $event->impersonated, 'ip' => $event->ip]),
+            $event instanceof ImpersonationStopped => $this->recorder->security($panel, LoggedEvent::ImpersonationStopped, $event->actor, ['account' => (string) $event->impersonated, 'ip' => $event->ip]),
+            $event instanceof PasswordChanged => $this->recorder->security($panel, LoggedEvent::PasswordChanged, $event->actor, ['ip' => $event->ip]),
+            $event instanceof RecoveryCodesRegenerated => $this->recorder->security($panel, LoggedEvent::RecoveryCodesRegenerated, $event->actor, ['ip' => $event->ip]),
+            $event instanceof SecondFactorChanged => $this->factor($panel, $event),
             $event instanceof ExportDownloaded => $this->transfer($panel, LoggedEvent::ExportDownloaded, $event, ['file' => $event->file]),
             $event instanceof ImportStarted => $this->transfer($panel, LoggedEvent::ImportStarted, $event, ['rows' => $event->rows]),
             $event instanceof ImportEnded => $this->transfer($panel, match ($event->end) {
@@ -61,6 +78,16 @@ final readonly class LogSecurityEvents
                 ImportEnd::Cancelled => LoggedEvent::ImportCancelled,
             }, $event, ['written' => $event->written, 'refused' => $event->failed], $event->tenant),
         };
+    }
+
+    private function factor(PanelDefinition $panel, SecondFactorChanged $event): void
+    {
+        if ($event->factor === 'passkey') {
+            $this->recorder->security($panel, $event->isEnabled ? LoggedEvent::PasskeyAdded : LoggedEvent::PasskeyRemoved, $event->actor, ['ip' => $event->ip]);
+
+            return;
+        }
+        $this->recorder->security($panel, $event->isEnabled ? LoggedEvent::SecondFactorEnabled : LoggedEvent::SecondFactorDisabled, $event->actor, ['factor' => $event->factor, 'ip' => $event->ip]);
     }
 
     /** @param array<string, int|string> $details */

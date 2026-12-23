@@ -98,10 +98,20 @@ func (p *panel) showConversation(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	shown := schema.ConversationMessages{Conversation: conversationOf(conversation), Messages: make([]schema.ConversationMessage, len(stored))}
+	var undone map[string]schema.UndoneRun
 	for i, message := range stored {
 		if shown.Messages[i], err = messageOf(conversation.ID, message); err != nil {
 			return web.Fail(err)
 		}
+		if message.Role == string(schema.MessageRoleUser) {
+			asked, err := stepsOf(message)
+			if err != nil {
+				return web.Fail(err)
+			}
+			undone = asked.Undone
+			continue
+		}
+		settleUndos(shown.Messages[i].Parts, undone, date.Now(r))
 	}
 
 	return web.JSON(shown)

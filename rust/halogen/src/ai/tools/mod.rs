@@ -272,6 +272,8 @@ pub(crate) enum Reply {
     Ran {
         answer: Answer,
         toast: crate::schema::Notification,
+        /// Which of the toast's actions undoes the run.
+        undo: Option<crate::schema::ToolUndo>,
     },
 }
 

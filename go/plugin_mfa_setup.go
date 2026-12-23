@@ -135,6 +135,7 @@ func (p *panel) storeRecoveryCodes(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	dispatch(r, RecoveryCodesRegenerated{Panel: p.path, Actor: auth.ID(r), IP: r.IP()})
 	inertia.Flash(r, "recoveryCodes", codes)
 
 	return p.factorToast(r, "auth.multi_factor.recovery_codes.regenerated")

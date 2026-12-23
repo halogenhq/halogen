@@ -29,8 +29,7 @@ pub(super) struct Arguments {
     /// The action name from describe-resources.
     action: String,
     /// Record keys for a record or bulk action.
-    #[serde(default)]
-    keys: Vec<Key>,
+    keys: Option<Vec<Key>>,
     /// Choose keys or set all to select matching records, excluding the keys in except.
     selection: Option<SelectionArgument>,
     /// Action input following the schema in describe-resources.
@@ -51,8 +50,7 @@ pub(super) struct Arguments {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct SelectionArgument {
-    #[serde(default)]
-    keys: Vec<Key>,
+    keys: Option<Vec<Key>>,
     #[serde(default)]
     all: bool,
     /// A read named by describe-resources: one of the list's tabs or lenses.
@@ -139,7 +137,7 @@ async fn relationship_action<U: PanelUser>(
         relation,
         record,
         action,
-        keys: keys.into_iter().map(Key::into_text).collect(),
+        keys: keys.into_iter().flatten().map(Key::into_text).collect(),
         input,
     };
     relationships::call(toolbox, change, approval).await
@@ -161,7 +159,12 @@ async fn resource_action<U: PanelUser>(
         versions,
         ..
     } = arguments;
-    let keys: Vec<String> = keys.into_iter().map(Key::into_text).collect();
+    // A call that names its records and names none, where one that leaves them out asks for a run on no record.
+    let names_nothing = match &selection {
+        Some(selection) => selection.is_empty(),
+        None => keys.as_ref().is_some_and(Vec::is_empty),
+    };
+    let keys: Vec<String> = keys.into_iter().flatten().map(Key::into_text).collect();
     let run = match (selection, keys.as_slice()) {
         (Some(_), [_, ..]) => return Err(invalid("Send the records in `keys` or in `selection`, not both.")),
         (Some(selection), []) => RunTarget::Records {
@@ -182,7 +185,12 @@ async fn resource_action<U: PanelUser>(
         RunTarget::Records { .. } => Operation::BulkAction(&name),
         _ => Operation::Action(&name),
     };
-    let resource = toolbox.resource(&slug, parent, operation).await?;
+    let resource = match toolbox.resource(&slug, parent, operation).await {
+        Err(Refusal::Tool(error)) if error.code == "not_found" => {
+            return Err(misdirected(toolbox, &slug, &name, &run, names_nothing, error.into()).await);
+        }
+        resource => resource?,
+    };
     // An action with a tool of its own takes the tool's input, which turns into its modal's.
     let input = match (&operation, Interface::Ai.exposure(&*resource).action_tool(&name)) {
         (Operation::Action(_), Some(tool)) => match &tool.input {
@@ -192,10 +200,13 @@ async fn resource_action<U: PanelUser>(
         _ => input,
     };
     let records = toolbox.records(&*resource);
-    let action = records.action(&name, &run).await.map_err(|error| match error {
-        ResourceError::NotFound => unknown_action(&slug, &name, &run),
-        error => Refusal::from(error),
-    })?;
+    let action = match records.action(&name, &run).await {
+        Err(ResourceError::NotFound) => {
+            let refusal = unknown_action(&slug, &name, &run);
+            return Err(misdirected(toolbox, &slug, &name, &run, names_nothing, refusal).await);
+        }
+        action => action?,
+    };
     if action.input.is_none() {
         return Err(ToolError::new(
             "unsupported",
@@ -204,6 +215,9 @@ async fn resource_action<U: PanelUser>(
         .into());
     }
     let keys = records.keys(&action, &run).await?;
+    if matches!(run, RunTarget::Records { .. }) && keys.is_empty() {
+        return Err(nothing_selected(toolbox.panel));
+    }
     require_versions(&action, &run, &keys)?;
     if (action.needs_confirmation() || approval.asks_every_write()) && !approval.is_given().await? {
         let shown = proposed_input(&action.fields, &input);
@@ -243,11 +257,64 @@ async fn resource_action<U: PanelUser>(
     if !approval.offers_undo() {
         return reply(Some(&slug), &action, &keys, title, ran);
     }
-    let (ran, toast) = undoable(toolbox, &*resource, &action, &keys, ran).await?;
-    match (reply(Some(&slug), &action, &keys, title, ran)?, toast) {
-        (Reply::Answer(answer), Some(toast)) => Ok(Reply::Ran { answer, toast }),
+    let (ran, offered) = undoable(toolbox, &*resource, &action, &keys, ran).await?;
+    match (reply(Some(&slug), &action, &keys, title, ran)?, offered) {
+        (Reply::Answer(answer), Some((toast, undo))) => Ok(Reply::Ran {
+            answer,
+            toast,
+            undo: Some(undo),
+        }),
         (reply, _) => Ok(reply),
     }
+}
+
+// What the call of an action that doesn't run on the target of `run` gets in place of `refusal`: what the action runs on
+// when describe-resources lists it for the caller, and the same answer for a closed one as for an unknown one.
+async fn misdirected<U: PanelUser>(
+    toolbox: &Toolbox<'_, U>,
+    slug: &str,
+    name: &str,
+    run: &RunTarget,
+    names_nothing: bool,
+    refusal: Refusal,
+) -> Refusal {
+    let Some(resource) = toolbox.reachable().find(|resource| resource.identity().slug() == slug) else {
+        return refusal;
+    };
+    let actions = match reached(toolbox, resource).await {
+        Ok(actions) => actions,
+        Err(error) => return error.into(),
+    };
+    let asked = match run {
+        RunTarget::Record { .. } => ActionTarget::Record,
+        RunTarget::Resource => ActionTarget::Resource,
+        RunTarget::Records { .. } => ActionTarget::Records,
+    };
+    match actions
+        .iter()
+        .find(|action| action.name == name && action.target != asked)
+        .map(|action| action.target)
+    {
+        Some(ActionTarget::Resource) => invalid(&format!(
+            "`{name}` runs on no record: send it without `keys` or `selection`."
+        )),
+        Some(_) if names_nothing => nothing_selected(toolbox.panel),
+        Some(ActionTarget::Record) => invalid(&format!(
+            "`{name}` runs on one record at a time: send its key in `keys`."
+        )),
+        Some(ActionTarget::Records) => invalid(&format!(
+            "`{name}` runs on a selection of records: send their keys in `keys`, or a `selection`."
+        )),
+        None => match toolbox.can(resource, Operation::Describe).await {
+            Ok(decision) if decision.is_allowed() => unknown_action(slug, name, run),
+            Ok(_) => refusal,
+            Err(error) => error.into(),
+        },
+    }
+}
+
+fn nothing_selected<U: PanelUser>(panel: &AnyPanel<U>) -> Refusal {
+    ToolError::new("empty", panel.trans("ai.errors.empty", &[])).into()
 }
 
 // The values that the action runs with, under its modal's fields, in their order.
@@ -297,7 +364,7 @@ async fn undoable<U: PanelUser>(
     action: &ExposedAction,
     keys: &[String],
     ran: RunResult,
-) -> Result<(RunResult, Option<crate::schema::Notification>), Refusal> {
+) -> Result<(RunResult, Option<(schema::Notification, schema::ToolUndo)>), Refusal> {
     let Toolbox { panel, user, .. } = *toolbox;
     let slug = resource.identity().slug();
     Ok(match ran {
@@ -310,13 +377,17 @@ async fn undoable<U: PanelUser>(
                     .await?
                     .map(|undo| (undo, false)),
             };
-            let result = match offered {
-                Some((undo, true)) => result.with_undo_action(undo, panel),
-                Some((undo, false)) => result.with_toast_action(undo, panel),
-                None => return Ok((RunResult::Ran(result), None)),
+            let Some((undo, is_own)) = offered else {
+                return Ok((RunResult::Ran(result), None));
             };
-            let toast = result.notification.clone().map(crate::schema::Notification::from);
-            (RunResult::Ran(result), toast)
+            let offered = undo::offered(&undo)?;
+            let result = if is_own {
+                result.with_undo_action(undo, panel)
+            } else {
+                result.with_toast_action(undo, panel)
+            };
+            let toast = result.notification.clone().map(schema::Notification::from);
+            (RunResult::Ran(result), toast.map(|toast| (toast, offered)))
         }
         RunResult::Outcome(outcome) => {
             let succeeded = outcome.succeeded_keys();
@@ -324,12 +395,13 @@ async fn undoable<U: PanelUser>(
             else {
                 return Ok((RunResult::Outcome(outcome), None));
             };
+            let offered = undo::offered(&undo)?;
             let summary = outcome.summary(panel, &action.name, &action.label);
             let mut toast = summary.action(undo);
             if persistent {
                 toast = toast.persistent();
             }
-            (RunResult::Outcome(outcome), Some(toast.into()))
+            (RunResult::Outcome(outcome), Some((toast.into(), offered)))
         }
         queued @ RunResult::Queued { .. } => (queued, None),
     })
@@ -341,7 +413,7 @@ async fn panel_action<U: PanelUser>(
     approval: &dyn Approval,
 ) -> Result<Reply, Refusal> {
     let has_records = arguments.parent.is_some()
-        || !arguments.keys.is_empty()
+        || arguments.keys.as_ref().is_some_and(|keys| !keys.is_empty())
         || arguments.selection.is_some()
         || arguments.version.is_some()
         || !arguments.versions.is_empty();
@@ -574,7 +646,21 @@ fn message<U: PanelUser>(
     }
 }
 
+impl SelectionArgument {
+    fn is_empty(&self) -> bool {
+        !self.all
+            && self.keys.as_ref().is_some_and(Vec::is_empty)
+            && self.read.is_none()
+            && self.search.is_none()
+            && self.filters.is_empty()
+            && self.except.is_empty()
+    }
+}
+
 fn client_selection(selection: SelectionArgument) -> Result<RecordSelection, Refusal> {
+    if selection.is_empty() {
+        return Ok(RecordSelection::Keys(Vec::new()));
+    }
     let SelectionArgument {
         keys,
         all,
@@ -583,6 +669,7 @@ fn client_selection(selection: SelectionArgument) -> Result<RecordSelection, Ref
         filters,
         except,
     } = selection;
+    let keys = keys.unwrap_or_default();
     match (all, keys.is_empty()) {
         (true, true) => Ok(RecordSelection::All {
             read,

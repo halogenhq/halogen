@@ -18,5 +18,6 @@ final readonly class Flash extends WireObject
         public SelectOption|Absent $option = Absent::Property,
         public array|Absent $recoveryCodes = Absent::Property,
         public array|Absent $toasts = Absent::Property,
+        public UndoneCall|Absent $undone = Absent::Property,
     ) {}
 }

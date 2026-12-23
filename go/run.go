@@ -311,6 +311,8 @@ func (pg *resourcePages) answerOnRecord(r *web.Request, action *bind.Action, key
 		return pg.actionFailed(r, err)
 	}
 
+	pg.reversed(r, key, action.Schema.Name)
+
 	return pg.respondWithUndo(r, action, ran.result, key)
 }
 

@@ -694,6 +694,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A passkey** belongs to the host and origin of `app.url`. The boot check refuses one without HTTPS, localhost aside.
 - **Global search** asks each resource's policy and scoped query, sets the tenant's condition after the host's own, and leaves out the columns that the user can't see.
 - **The activity log** is a table of its own, written in the write's transaction. `spatie/laravel-activitylog` logs a model's events, not a panel's writes, and previews no restore.
+- **Changes to a user's own way in** are entries too, under the names in `conformance/vectors/stored-names.json`. The events of access tokens and connected clients come with T78.49, and `VectorsTest` lists them until then.
 - **What it leaves out:** the values of hidden, encrypted, hashed and password fields, files, many-to-many links and an action's input.
 - **Under a tenant,** the Activity page shows the logins of those who may enter it, where Go shows everyone's.
 - **A render hook** finds its page's record again and checks it, since a request may ask for its props in place of a page that refuses it.

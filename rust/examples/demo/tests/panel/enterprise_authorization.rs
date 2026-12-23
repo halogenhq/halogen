@@ -82,6 +82,7 @@ async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User
     let request = AssertionRequest {
         assertion,
         client_id: CLAUDE,
+        client_name: "Claude",
         issuer: AUTHORIZATION_SERVER,
         resource: MCP,
     };

@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,8 +42,11 @@ var writeEvents = []loggedWrite{
 }
 
 var securityEvents = []string{
-	"logged_in", "logged_out", "password_reset", "account_deleted", "authorization_denied", "export_downloaded", "import_started", "import_finished",
-	"import_failed", "import_cancelled",
+	"logged_in", "logged_out", "password_reset", "password_changed", "second_factor_enabled", "second_factor_disabled",
+	"recovery_codes_regenerated", "passkey_added", "passkey_removed", "email_change_requested", "email_changed", "email_change_reverted",
+	"impersonation_started", "impersonation_stopped", "access_token_created", "access_token_revoked", "ai_client_authorized",
+	"ai_client_revoked", "ai_scope_elevated", "account_deleted", "authorization_denied", "export_downloaded", "import_started",
+	"import_finished", "import_failed", "import_cancelled",
 }
 
 func writeKindOf(event string) (schema.ActivityKind, bool) {
@@ -501,6 +505,17 @@ func activityOrigin(origin Origin) *schema.ActivityOrigin {
 	return &schema.ActivityOrigin{Kind: origin.Kind, Client: optional.Of(origin.Client), Conversation: optional.Of(origin.Conversation)}
 }
 
+func (p *panel) wordedFactor(ctx context.Context, d FieldChange) jsontext.Value {
+	for _, factor := range []string{appFactor, emailFactor} {
+		if d.Field == "factor" && string(d.New) == strconv.Quote(factor) {
+			worded, _ := json.Marshal(p.trans(ctx, "auth.multi_factor."+factor+".label", nil))
+			return worded
+		}
+	}
+
+	return d.New
+}
+
 func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *activityProjection, opens openPages) (schema.ActivityEntry, error) {
 	e := schema.ActivityEntry{ID: stored.id, Event: stored.Event, Origin: activityOrigin(stored.Origin), Resource: optional.Of(stored.Resource), RecordKey: optional.Of(stored.RecordKey), CreatedAt: stored.createdAt.UTC().Format(time.RFC3339Nano)}
 	if stored.user != nil {
@@ -524,7 +539,7 @@ func (p *panel) activityEntry(ctx context.Context, stored storedActivity, pr *ac
 		e.Kind = schema.ActivityKindSecurity
 		e.Label = p.trans(ctx, messages.ActivityEvent+stored.Event, nil)
 		for _, d := range stored.Changes {
-			e.Changes = append(e.Changes, schema.ActivityChange{Field: d.Field, Label: p.trans(ctx, "activity.detail."+d.Field, nil), Old: jsontext.Value("null"), New: d.New})
+			e.Changes = append(e.Changes, schema.ActivityChange{Field: d.Field, Label: p.trans(ctx, "activity.detail."+d.Field, nil), Old: jsontext.Value("null"), New: p.wordedFactor(ctx, d)})
 		}
 	default:
 		e.Kind = schema.ActivityKindAction

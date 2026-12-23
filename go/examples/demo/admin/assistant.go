@@ -54,9 +54,15 @@ type script struct {
 		Steps []struct {
 			step
 			Calls []struct {
-				Tool  string         `json:"tool"`
+				Tool string `json:"tool"`
+				// When is the {n/pointer} of a number that leaves the call out
+				// at 0, as the count of an empty list.
+				When  string         `json:"when"`
 				Input jsontext.Value `json:"input"`
 			} `json:"calls"`
+			// None is what the script says in place of the step, and ends with,
+			// once each of its calls is left out.
+			None string `json:"none"`
 		} `json:"steps"`
 	} `json:"questions"`
 	Otherwise     string `json:"otherwise"`
@@ -110,6 +116,9 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 				text = fill(step.words(ctx, read.outputs), read.outputs)
 			}
 			for i, call := range step.Calls {
+				if count, ok := lookUp(call.When, read.outputs); ok && count == 0.0 {
+					continue
+				}
 				arguments, err := resolve(ctx, call.Input, read.outputs)
 				if err != nil {
 					yield(nil, err)
@@ -117,6 +126,9 @@ func (s *Scripted) StreamStep(ctx context.Context, request assistant.StepRequest
 				}
 				// Each step numbers its calls from 0 again, as some endpoints do: the panel names the calls itself.
 				calls = append(calls, assistant.ToolCall{ID: fmt.Sprintf("call_%d", i), Name: call.Tool, Arguments: arguments})
+			}
+			if len(step.Calls) > 0 && len(calls) == 0 {
+				text = lang.Get(ctx, step.None)
 			}
 		}
 		reason := assistant.FinishReasonStop

@@ -12,9 +12,12 @@ use serde_json::{Value, json};
 use super::store::{NewActivity, UserActivity, key_text};
 use super::{BATCH, PAGE_SAVED, restore};
 use crate::events::{
-    AccountDeleted, ActionChange, ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange,
-    FilesNotDeleted, ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved,
-    PanelActionRan, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, ResourceActionRan,
+    AccessTokenCreated, AccessTokenRevoked, AccountDeleted, ActionChange, ActionRan, AiClientAuthorized,
+    AiClientRevoked, AiScopeElevated, AuthorizationDenied, BulkActionRan, EmailChangeRequested, EmailChangeReverted,
+    EmailChanged, ExportDownloaded, FieldChange, FilesNotDeleted, ImpersonationStarted, ImpersonationStopped,
+    ImportEnd, ImportEnded, ImportStarted, LoggedIn, LoggedOut, Origin, PageActionRan, PageSaved, PanelActionRan,
+    PasswordChanged, PasswordReset, RecordCreated, RecordDeleted, RecordUpdated, RecoveryCodesRegenerated,
+    ResourceActionRan, SecondFactorChanged,
 };
 use crate::panel::{AnyPanel, RowsPlace};
 
@@ -129,7 +132,7 @@ pub(crate) fn listen<U: 'static>(
     }
 
     macro_rules! security {
-        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $origin:expr, [$($detail:expr),*];)*) => {
+        ($($event:ty => |$e:ident| $name:expr, $resource:expr, $origin:expr, $details:expr;)*) => {
             $({
                 let log = Arc::clone(&log);
                 events.listen(move |$e: Event<$event>| {
@@ -148,7 +151,7 @@ pub(crate) fn listen<U: 'static>(
                             event: $name.to_owned(),
                             batch: None,
                             tenant: crate::tenancy::current_key(),
-                            changes: vec![$($detail),*],
+                            changes: Vec::from($details),
                             restored_from: None,
                         };
                         log.store.record(activity).await
@@ -161,6 +164,27 @@ pub(crate) fn listen<U: 'static>(
         LoggedIn => |event| "logged_in", None, Origin::Panel, [detail("ip", json!(event.ip))];
         LoggedOut => |event| "logged_out", None, Origin::Panel, [];
         PasswordReset => |event| "password_reset", None, Origin::Panel, [detail("ip", json!(event.ip))];
+        PasswordChanged => |event| "password_changed", None, Origin::Panel, [detail("ip", json!(event.ip))];
+        SecondFactorChanged => |event| factor_changed(&event), None, Origin::Panel, factor_details(&event);
+        RecoveryCodesRegenerated => |event| "recovery_codes_regenerated", None, Origin::Panel,
+            [detail("ip", json!(event.ip))];
+        EmailChangeRequested => |event| "email_change_requested", None, Origin::Panel, address(event.ip.as_deref());
+        EmailChanged => |event| "email_changed", None, Origin::Panel, [detail("ip", json!(event.ip))];
+        EmailChangeReverted => |event| "email_change_reverted", None, Origin::Panel, [detail("ip", json!(event.ip))];
+        ImpersonationStarted => |event| "impersonation_started", None, Origin::Panel,
+            [detail("account", json!(key_text(&event.impersonated))), detail("ip", json!(event.ip))];
+        ImpersonationStopped => |event| "impersonation_stopped", None, Origin::Panel,
+            [detail("account", json!(key_text(&event.impersonated))), detail("ip", json!(event.ip))];
+        AccessTokenCreated => |event| "access_token_created", None, Origin::Panel,
+            [vec![detail("token", json!(event.name)), detail("scopes", json!(event.grant.to_string()))], address(event.ip.as_deref())].concat();
+        AccessTokenRevoked => |event| "access_token_revoked", None, Origin::Panel,
+            [vec![detail("token", json!(event.name))], another(&event.actor, &event.user), address(event.ip.as_deref())].concat();
+        AiClientAuthorized => |event| "ai_client_authorized", None, Origin::Panel,
+            [client(&event.name, &event.client), vec![detail("scopes", json!(event.grant.to_string()))], issuer(event.issuer.as_deref()), address(event.ip.as_deref())].concat();
+        AiClientRevoked => |event| "ai_client_revoked", None, Origin::Panel,
+            [client(&event.name, &event.client), another(&event.actor, &event.user), address(event.ip.as_deref())].concat();
+        AiScopeElevated => |event| "ai_scope_elevated", None, Origin::Panel,
+            [client(&event.name, &event.client), vec![detail("scopes", json!(event.added.to_string()))], address(event.ip.as_deref())].concat();
         AuthorizationDenied => |event| "authorization_denied", None, event.origin.clone(),
             [detail("method", json!(event.method)), detail("path", json!(event.path))];
         ExportDownloaded => |event| "export_downloaded", Some(event.resource.clone()), Origin::current(),
@@ -204,6 +228,43 @@ fn ended(end: ImportEnd) -> &'static str {
         ImportEnd::Failed => "import_failed",
         ImportEnd::Cancelled => "import_cancelled",
     }
+}
+
+fn factor_changed(event: &SecondFactorChanged) -> &'static str {
+    match (event.factor.as_str(), event.enabled) {
+        ("passkey", true) => "passkey_added",
+        ("passkey", false) => "passkey_removed",
+        (_, true) => "second_factor_enabled",
+        (_, false) => "second_factor_disabled",
+    }
+}
+
+fn factor_details(event: &SecondFactorChanged) -> Vec<FieldChange> {
+    let factor = (event.factor != "passkey").then(|| detail("factor", json!(event.factor)));
+    factor.into_iter().chain([detail("ip", json!(event.ip))]).collect()
+}
+
+fn address(ip: Option<&str>) -> Vec<FieldChange> {
+    ip.map(|ip| detail("ip", json!(ip))).into_iter().collect()
+}
+
+fn issuer(issuer: Option<&str>) -> Vec<FieldChange> {
+    issuer
+        .map(|issuer| detail("issuer", json!(issuer)))
+        .into_iter()
+        .collect()
+}
+
+// A client names itself, so its ID stands beside the name.
+fn client(name: &str, id: &str) -> Vec<FieldChange> {
+    vec![detail("client", json!(name)), detail("client_id", json!(id))]
+}
+
+fn another(actor: &Value, user: &Value) -> Vec<FieldChange> {
+    (actor != user)
+        .then(|| detail("account", json!(key_text(user))))
+        .into_iter()
+        .collect()
 }
 
 // The form's fields, then what the action reported, each under its label.
