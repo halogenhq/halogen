@@ -203,6 +203,10 @@ A message may share up to ten items. These limits apply:
 - A form leaves out passwords, files and the fields you [hide from AI](resource-access.md#keep-fields-from-every-ai).
 - A saved screen is shared by its ID, without its contents.
 
+:::php
+Each item may hold up to 256 KB, and a selection may name up to 1,000 records. A larger one is refused before the model sees it.
+:::
+
 To share a form, you must also [let AI create or update](resource-access.md#letting-ai-write-records) records of that resource. Otherwise the assistant can't read the form. With a shared form, the assistant may suggest values for it. **Accept** fills in one of them, and **Accept all** skips the fields the user changed in the meantime. Nothing is saved until the user saves the form.
 
 ### Approving changes
@@ -213,11 +217,15 @@ A proposal names up to ten records and counts the rest. If your records have sim
 
 A proposal that links records also names the record they belong to, and shows the values that the link would hold. It shows the [extra inputs](../forms/fields.md#extra-inputs) of a form too.
 
+:::php
+A password inside a repeater's item gets a line of its own, without the value it replaces. If a save deletes or detaches related records, the proposal says how many, such as "Delete 3 slots".
+:::
+
 :::go
 To show the changes of related records, Halogen saves them in a transaction and rolls it back. The hooks of the repeater, such as `AfterCreate`, run at that moment, and again when the user approves. If a hook sends an email or calls another service, do that in `db.AfterCommit`.
 :::
 
-When the user approves, Halogen checks their permission again. It also checks that the records haven't changed since the assistant read them. The change then runs once, on the same records the proposal listed. A record that matches the search only later isn't included.
+When the user approves, Halogen checks their permission again. It also checks that the records haven't changed since the assistant read them. For an action, it only does this if you [require the version](../actions/results-and-undo.md#requiring-the-version-the-user-saw). The change then runs once, on the same records the proposal listed. A record that matches the search only later isn't included.
 
 Some changes can be taken back. The proposal says so before the user decides, and offers **Undo** afterwards. This works for an action you marked as :rust[`undoable`]:go[`Undoable`]:php[`undoable`], and for a [soft delete](../resources/deleting-records.md) if the user may restore the record.
 
@@ -253,13 +261,19 @@ The daily budget covers every panel and tenant together. It starts again at midn
 The budget counts the tokens that your provider reports. A user who reaches a limit is told so and may ask again later. The request gets the status `429`, with the seconds to wait in `Retry-After`.
 
 :::php
+Halogen checks the budget before each step, and lets a step that has started finish. A user with several answers running may therefore go over the budget by one step for each. Panels whose guards use different user providers have separate budgets, because their users are different people.
+:::
+
+:::php
 To keep conversations for good, use `withoutRetention`.
 :::
 
 Two limits can't be changed. An answer may use at most 20 tools, 8 of them in one step, and it stops after five minutes. The five minutes start again when the user approves a change. Changes that already ran before it stopped are kept.
 
 :::php
-An answer runs in the request that asked for it, and keeps a PHP worker busy until it ends. It goes on when the user leaves the page. Set the time limit of your web server and PHP-FPM, such as `request_terminate_timeout`, above five minutes, or they may cut a long answer short.
+An answer runs in the request that asked for it, and keeps a PHP worker busy until it ends. It goes on when the user leaves the page. A page that is opened while an answer runs keeps a second worker busy to follow it. Each user may have three answers running and five pages following at the same time.
+
+Set the time limit of your web server and PHP-FPM, such as `request_terminate_timeout`, above five minutes, or they may cut a long answer short.
 :::
 
 ## Setting the provider in code
