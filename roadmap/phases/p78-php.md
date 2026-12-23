@@ -824,8 +824,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A run takes** `HALOGEN_LANGUAGE=php` and `BASE_URL`, with The Forge under `php -S` and four workers. `playwright.config.ts` can't start the server itself: its `PATH` has no PHP, and `serve` takes other options.
 - **PHP's time limit** of 30 seconds a request ends a slow page on a busy machine, and the scenario sees a dialog that never opens. The server runs with `max_execution_time=300`.
 - **The setup project passes:** every role logs in, the admin with a recovery code and the editor with the app's code.
-- **The assistant's scenarios** wait for T78.51.
-- **To run:** the rest of the accessibility scenarios, and those of the login, the second factor, the password's confirmation and the throttle.
+- **Waits for T78.42:** both scenarios of `login-first-paint.spec.ts`, since the root view paints no shell and no plain login form.
+- **Waits for T78.51:** the assistant's scenarios.
+- **To run on an idle machine:** the accessibility scenarios, `auth-pages`, `multi-factor-authentication`, `password-confirmation` and `login-throttle`. On a loaded one they end at the 5 seconds that an expectation waits.
 
 **T78.45 notes**
 - **Each plugin** gains its PHP package over Spatie's own: Health, Media library, Roles and permissions, Settings (`laravel-settings`), Translatable, Backup and Tags.
