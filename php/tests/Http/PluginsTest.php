@@ -4,16 +4,26 @@ declare(strict_types=1);
 
 use Halogen\AssetModule;
 use Halogen\Colors;
+use Halogen\Declarations;
+use Halogen\Eloquent\Columns;
 use Halogen\Http\AssetModules;
 use Halogen\InvalidDeclarations;
 use Halogen\Panel;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Table\Table;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Plugins\CheckLinkPage;
 use Halogen\Tests\Fixtures\Plugins\Redirects;
 use Halogen\Tests\Fixtures\Plugins\WebsiteCluster;
+use Halogen\Tests\Fixtures\Studio\AboutPage;
+use Halogen\Tests\Fixtures\Studio\Rate;
+use Halogen\Tests\Fixtures\Studio\RateSource;
+use Halogen\Tests\Fixtures\Workshop\MechanicResource;
+use Halogen\Tests\Fixtures\Workshop\Repair;
+use Halogen\Tests\Fixtures\Workshop\RepairResource;
 use Halogen\Tests\PluginTestCase;
 
 use function Pest\Laravel\actingAs;
@@ -128,3 +138,22 @@ it("runs a plugin's custom elements only where it has no module for the renderer
 
     expect($urls('plain'))->toBe(['http://localhost/vendor/redirects/redirects-plain.js'])->and($urls('react'))->toBe(['http://localhost/vendor/redirects/redirects.js']);
 });
+
+it('checks the lists and the sources that a plugin brings', function () {
+    $started = function (Closure $also): string {
+        $panel = plugged([new Redirects(also: $also)]);
+        try {
+            app(Declarations::class)->check(PanelResources::build($panel, app()));
+        } catch (InvalidDeclarations $invalid) {
+            return $invalid->getMessage();
+        }
+
+        return '';
+    };
+    [$repair, $rate] = [new Columns(Repair::class), new Columns(Rate::class)];
+    RepairResource::$table = fn (): Table => Table::make([TextInputColumn::make($repair->fee)])->reorderable($repair->position);
+    RateSource::$table = fn (): Table => Table::make([TextInputColumn::make($rate->service)]);
+
+    expect($started(fn (Panel $panel) => $panel->resources([RepairResource::class, MechanicResource::class])))->toContain(RepairResource::class.'::table(): reorderable() needs defaultSort() by its column alone.')
+        ->and($started(fn (Panel $panel) => $panel->pages([AboutPage::class])))->toContain(RateSource::class);
+})->after(fn () => RateSource::$table = null);

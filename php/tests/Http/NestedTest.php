@@ -12,9 +12,13 @@ use Halogen\Panel;
 use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Resource;
+use Halogen\Table\Board;
 use Halogen\Table\Table;
+use Halogen\Table\TextColumn;
+use Halogen\Table\TextInputColumn;
 use Halogen\Tests\AcademyTestCase;
 use Halogen\Tests\Fixtures\Academy\Course;
+use Halogen\Tests\Fixtures\Academy\CourseLessons;
 use Halogen\Tests\Fixtures\Academy\CourseResource;
 use Halogen\Tests\Fixtures\Academy\Lesson;
 use Halogen\Tests\Fixtures\Academy\LessonResource;
@@ -59,6 +63,13 @@ function statusesUnder(Course $course, string $lesson = 'intro'): array
     }
 
     return $statuses;
+}
+
+/** @param Closure(Table): Table $table What the manager's table adds. */
+function managedLessons(Closure $table): void
+{
+    $lesson = new Columns(Lesson::class);
+    CourseLessons::$table = fn (): Table => $table(Table::make([TextColumn::make($lesson->title)]));
 }
 
 /** @return TestResponse<Response> */
@@ -300,4 +311,47 @@ it('refuses a parent that the panel has no resource of', function () {
     $panel = Panel::make('school')->renderer(PlainRenderer::class)->accessFor('open-admin')->resources([LessonResource::class])->definition();
 
     expect(fn () => PanelResources::build($panel, app()))->toThrow(LogicException::class, 'and the panel has no resource of them');
+});
+
+it('writes a cell, moves a card and keeps an order under its own parent alone', function () {
+    $lesson = new Columns(Lesson::class);
+    LessonResource::$table = fn (): Table => Table::make([TextInputColumn::make($lesson->title)])
+        ->defaultSort($lesson->position)->withoutPagination()->reorderable($lesson->position)->board(Board::relationship($lesson->companion->title));
+    $forge = academy();
+    [$rust, $go] = [course($forge), course($forge, 'Go')];
+    [$one, $two, $theirs] = [lesson($rust, 'one', ['position' => 1]), lesson($rust, 'two', ['position' => 2]), lesson($go, 'three', ['position' => 9])];
+    $write = fn (Course $parent, string $lesson, string $column, mixed $value): int => teach("courses/{$parent->id}/lessons/{$lesson}/columns/{$column}", ['value' => $value], 'patch')->getStatusCode();
+    $reorder = fn (Course $parent, string ...$keys): int => teach("courses/{$parent->id}/lessons/reorderings", ['keys' => $keys])->getStatusCode();
+
+    expect([$write($rust, 'one', 'title', 'Start'), $write($rust, 'one', 'companion_id', (string) $go->id), $reorder($rust, 'two', 'one')])->toBe([303, 303, 302])
+        ->and($one->refresh()->only('title', 'companion_id', 'position'))->toBe(['title' => 'Start', 'companion_id' => $go->id, 'position' => 2])
+        ->and($two->refresh()->position)->toBe(1);
+
+    expect([$write($rust, 'three', 'title', 'Taken'), $write($rust, 'three', 'companion_id', (string) $rust->id), $reorder($rust, 'three', 'one')])->toBe([404, 404, 404])
+        ->and($theirs->refresh()->only('title', 'companion_id', 'position'))->toBe(['title' => 'Three', 'companion_id' => null, 'position' => 9])
+        ->and($one->refresh()->position)->toBe(2);
+
+    $rust->delete();
+    expect([$write($rust, 'one', 'title', 'Late'), $reorder($rust, 'one', 'two')])->toBe([404, 404])
+        ->and($one->refresh()->only('title', 'position'))->toBe(['title' => 'Start', 'position' => 2]);
+});
+
+it('keeps cells, boards and orders to lists of their own', function (Closure $table) {
+    managedLessons($table);
+    expect(faults([new CourseResource, new LessonResource]))->toContain(CourseLessons::class.'::table(): a relation manager has no cell that writes, no board, no calendar and no order of its own.');
+
+    $forge = academy('chief');
+    $course = course($forge);
+    [$one, $two] = [lesson($course, 'one', ['position' => 1]), lesson($course, 'two', ['position' => 2])];
+    teach("courses/{$course->id}/relations/lessons/reorderings", ['keys' => ['two', 'one']])->assertMethodNotAllowed();
+    teach("courses/{$course->id}/relations/lessons/one/columns/title", ['value' => 'Start'], 'patch')->assertMethodNotAllowed();
+    expect([$one->refresh()->only('title', 'position'), $two->refresh()->position])->toBe([['title' => 'One', 'position' => 1], 2]);
+})->with(function (): array {
+    $lesson = new Columns(Lesson::class);
+
+    return [
+        'an order' => [fn (Table $table): Table => $table->defaultSort($lesson->position)->withoutPagination()->reorderable($lesson->position)],
+        'a cell' => [fn (): Table => Table::make([TextInputColumn::make($lesson->title)])],
+        'a board' => [fn (Table $table): Table => $table->board(Board::relationship($lesson->companion->title))],
+    ];
 });
