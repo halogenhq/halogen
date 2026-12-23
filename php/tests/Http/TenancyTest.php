@@ -247,7 +247,7 @@ it('reaches nothing where no tenant is known', function () {
 
     expect(new IssueResource()->scopedQuery()->count())->toBe(0)
         ->and(new ArticleResource()->scopedQuery()->count())->toBe(0)
-        ->and(new StaffResource()->scopedQuery()->toRawSql())->toBe('select * from "users"')
+        ->and(new StaffResource()->scopedQuery()->toRawSql())->toBe(Editor::query()->toRawSql())
         ->and(app(CurrentTenant::class)->get())->toBeNull();
 });
 
