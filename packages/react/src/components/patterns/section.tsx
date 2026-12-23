@@ -71,10 +71,11 @@ export function Section({
     const [opened, setOpened] = useState(defaultOpen);
     const expanded = !collapsible || (open ?? opened);
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
+    // Without a description, the title and the actions share a line.
     const header = (title || description || actions || collapsible) && (
         <CardHeader>
             {title && (
-                <CardTitle>
+                <CardTitle className={cn(!description && 'self-center')}>
                     <Heading id={headingId} className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
                         {icon}
                         {title}
@@ -83,7 +84,7 @@ export function Section({
             )}
             {description && <CardDescription>{description}</CardDescription>}
             {(actions || collapsible) && (
-                <CardAction className="flex items-center gap-2">
+                <CardAction className={cn('flex items-center gap-2', !description && 'row-span-1')}>
                     {actions}
                     {collapsible && (
                         <CollapsibleTrigger
