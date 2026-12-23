@@ -14,6 +14,7 @@ use Halogen\Ai\Server;
 use Halogen\Events\AiClientAuthorized;
 use Halogen\Events\AiGrantRefused;
 use Halogen\Schema\AiScope;
+use Halogen\Testing\FakeIdentityProvider;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\WireTestCase;
@@ -232,4 +233,17 @@ it('ends the tokens of a provider that takes a scope back', function () {
     present($client, assertion($client, $ada, ['scope' => 'read']))->assertOk();
 
     expect(Token::query()->whereNull('revoked_at')->sole()->grant()->abilities())->toBe(['read']);
+});
+
+it('takes what a fake provider signs, once it published its keys', function () {
+    $company = FakeIdentityProvider::make(IDP, 'acme-2026')->publishKeys(IDP.'/keys');
+    [$ada, $client] = [verified((new Desk)->ada), agent()];
+    $claims = fn (string $id): array => [
+        'sub' => 'ada', 'email' => $ada->email, 'email_verified' => true, 'aud' => 'http://localhost/wire', 'client_id' => $client, 'tenant' => 'acme',
+        'scope' => 'read', 'jti' => $id, 'iat' => Date::now()->getTimestamp(), 'exp' => Date::now()->getTimestamp() + 300,
+    ];
+
+    present($client, $company->idJag($claims('one')))->assertOk()->assertJsonPath('scope', 'read');
+    present($client, $company->idJag([...$claims('two'), 'iss' => 'https://evil.example']))->assertStatus(400);
+    present($client, FakeIdentityProvider::make(IDP, 'acme-2026')->idJag($claims('three')))->assertStatus(400);
 });

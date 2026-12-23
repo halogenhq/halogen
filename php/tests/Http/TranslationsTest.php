@@ -17,6 +17,7 @@ use Halogen\PanelResources;
 use Halogen\Panels;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
+use Halogen\Testing\FakeTranslations;
 use Halogen\Tests\DepotTestCase;
 use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Lexicon\Term;
@@ -324,4 +325,14 @@ it('refuses to page by cursor in the order of a translated column', function () 
     expect(lexiconFaults(null, 'lexicon', $resource::class))
         ->toContain("table(): [name] may hold null, which a list that pages by cursor can't sort by.")
         ->toContain("table(): defaultSort() may hold null, which a list that pages by cursor can't sort by.");
+});
+
+it('keeps the translations in the column with a fake in the place of the driver', function () {
+    app()->instance(TermTranslations::class, FakeTranslations::make()->translates(Term::class, 'summary')->fallback('vi'));
+    lexicon();
+    $term = newTerm('Kerning', ['vi' => 'Khoảng cách chữ']);
+
+    expect(get('/lexicon/terms')->assertOk()->inertiaProps('records.data.0.summary'))->toBe('Khoảng cách chữ');
+    translate($term, ['en' => 'Letter spacing', 'vi' => ''])->assertRedirect();
+    expect($term->refresh()->summary)->toBe(['en' => 'Letter spacing']);
 });
