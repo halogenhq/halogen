@@ -208,6 +208,6 @@ This table lists the methods that only built-in actions have. They also have the
 | Read in a modal | `in_modal` | `InModal` | `inModal` | Open the view action over the list. |
 | Copied values | `excluded_attributes` | `ExcludedAttributes` | `excludedAttributes` | Leave columns out of a copy. |
 | Changed values | `mutate_record_data_with` | `MutateRecordDataFunc` | `mutateRecordDataUsing` | Change the values of a copy before it's validated. |
-| Creation | `CreateAction::create_with` | `CreateFunc` | | Replace how a related record is created. |
-| Modal edit | `EditAction::save_with` | `SaveFunc` | | Replace how an edit in a modal is saved. |
-| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | | Replace how this action deletes. |
+| Creation | `CreateAction::create_with` | `CreateFunc` | `CreateAction::createUsing` | Replace how a related record is created. |
+| Modal edit | `EditAction::save_with` | `SaveFunc` | `EditAction::saveUsing` | Replace how an edit in a modal is saved. |
+| Deletion | `DeleteAction::delete_with` | `DeleteFunc` | `DeleteAction::deleteUsing` | Replace how this action deletes. |

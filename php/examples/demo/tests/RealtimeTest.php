@@ -18,6 +18,7 @@ use Halogen\Events\NotificationBroadcast;
 use Halogen\Events\RecordsChanged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 use function Pest\Laravel\get;
@@ -38,6 +39,7 @@ it('keeps the moderators\' queue, its count and its badge live', function () {
     actAs(Role::Moderator);
     $comments = ['halogen.admin.forge.comments' => ['RecordsChanged']];
 
+    get('/admin/forge/comments')->assertInertia(fn (AssertableInertia $page) => $page->where('resource.table.pollingInterval', 30_000)->where('resource.table.pollingToggle', true)->etc());
     expect(followed('/admin/forge/comments', 'records'))->toBe($comments)
         ->and(followed('/admin/forge', 'widget:audience-overview'))->toBe($comments)
         ->and(followed('/admin/forge', 'navigationBadges'))->toBe(['halogen-navigation.admin.forge' => ['halogen.navigation-badges']]);

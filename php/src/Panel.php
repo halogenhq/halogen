@@ -139,6 +139,10 @@ final class Panel
 
     private bool $isBroadcasting = false;
 
+    private RedirectPage $createPageRedirect = RedirectPage::Edit;
+
+    private RedirectPage $editPageRedirect = RedirectPage::Edit;
+
     private bool $keepsDrafts = false;
 
     private int $draftRetention = 30;
@@ -957,6 +961,24 @@ final class Panel
         return $this;
     }
 
+    /** Where a create leads, unless its resource has a `createPageRedirect()`. The edit page, unless set. */
+    public function resourceCreatePageRedirect(RedirectPage $page): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->createPageRedirect = $page;
+
+        return $this;
+    }
+
+    /** Where a save of an edit page leads, unless its resource has an `editPageRedirect()`. The edit page, unless set. */
+    public function resourceEditPageRedirect(RedirectPage $page): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->editPageRedirect = $page;
+
+        return $this;
+    }
+
     private function accounts(): AccountSettings
     {
         $accounts = new AccountSettings(...$this->accounts);
@@ -1209,6 +1231,8 @@ final class Panel
             plugins: $this->plugins,
             look: $this->look,
             isBroadcasting: $this->isBroadcasting,
+            createPageRedirect: $this->createPageRedirect,
+            editPageRedirect: $this->editPageRedirect,
             collaborationDrafts: $this->keepsDrafts ? $this->draftRetention : null,
             discussions: $this->discussions,
             discussionMail: $this->discussionMail,
