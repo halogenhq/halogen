@@ -29,7 +29,7 @@ final readonly class AuthenticateProgram
         abort_unless($route instanceof Route, Response::HTTP_NOT_FOUND);
         // A client that connected at the panel's own MCP server works in each tenant that its grant covers.
         $server = ($route->defaults['server'] ?? null) === 'mcp' ? Server::Mcp : Server::Api;
-        $resources = [ServerAddress::url(ApiRoutes::root($request)), ...($server === Server::Mcp ? [$this->panel->serverUrl('mcp')] : [])];
+        $resources = [ServerAddress::called($request, ApiRoutes::root($request)), ...($server === Server::Mcp ? [$this->panel->serverUrl('mcp')] : [])];
         $program = $bearer === '' ? null : $this->credentials->program($bearer, $resources);
         if ($program === null) {
             throw Challenge::unauthorized($request, $bearer !== '');

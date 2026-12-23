@@ -38,8 +38,15 @@ final readonly class McpRoutes
             return;
         }
         $root = ltrim("{$panel->path}/mcp", '/');
-        $paths = ['mcp' => $root, ...($panel->tenant === null ? [] : ['tenant-mcp' => ltrim("{$panel->path}/{tenant}/mcp", '/')])];
-        foreach ($paths as $name => $path) {
+        $this->serve($panel, $panel->host(), $root, 'mcp');
+        if ($panel->tenant !== null) {
+            $this->serve($panel, $panel->tenantHost(), ltrim($panel->path.$panel->tenancy->path('{tenant}').'/mcp', '/'), 'tenant-mcp');
+        }
+    }
+
+    private function serve(PanelDefinition $panel, ?string $host, string $path, string $name): void
+    {
+        $this->router->group($host === null ? [] : ['domain' => $host], function () use ($panel, $path, $name): void {
             $this->router->get(Challenge::METADATA."/{$path}", MetadataController::class)
                 ->middleware([ServePanel::class.":{$panel->id}", RefuseOtherHosts::class, ThrottleRequests::using(ApiLimits::OF_METADATA)])
                 ->setDefaults(['root' => $path, 'server' => 'mcp'])
@@ -57,6 +64,6 @@ final readonly class McpRoutes
                     ->setDefaults(['root' => $path, 'server' => 'mcp'])
                     ->name("halogen.{$panel->id}.{$name}");
             });
-        }
+        });
     }
 }

@@ -142,6 +142,8 @@ Instead of putting the store in the path, you may give each one its own address,
 
 The pattern is a host with at least two parts, without `https://` or a port. One whole part must be `{tenant}`, so `shop-{tenant}.example.com` doesn't work. Halogen replaces it with the store's route key. This means that you can't also use :rust[`tenant_slug_attribute` or `tenant_route_prefix`]:go[`TenantSlugAttribute` or `TenantRoutePrefix`]:php[`tenantRoutePrefix` or choose another column for the address].
 
+Write each store's route key in lowercase letters, digits and hyphens, since it becomes part of a host.:php[ A store with another key, such as `Audio`, has no address, so nobody can open it in the panel.]
+
 You then need to prepare your server:
 
 - Point the DNS of every store to your application, and serve them over TLS.
@@ -204,7 +206,7 @@ By default, a store may use the panel without a subscription. To change that, us
 
 ::include[../../php/examples/shop/docs/app/Tenancy/Snippets.php#users-and-access/tenant-pages/billing-2]{meta='title="app/Providers/AdminPanelProvider.php"'}
 
-A user of a store that hasn't paid goes to the billing page, through a `303` redirect and with a message that says why. A JSON request gets a `402`. The same is true when they save or run an action.:rust[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.]:go[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.] The billing page, logout, both profiles and the actions of the tenant menu stay open.
+A user of a store that hasn't paid goes to the billing page, through a `303` redirect and with a message that says why. A JSON request gets a `402`. The same is true when they save or run an action.:rust[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.]:go[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) or the assistant gives the error `subscription_required`.]:php[ The [HTTP API](../ai-and-api/http-api.md) answers with a `402`, and a tool of the [MCP server](../ai-and-api/mcp-server.md) gives the error `subscription_required`.] The billing page, logout, both profiles and the actions of the tenant menu stay open.
 
 ### Choosing which pages need it
 
