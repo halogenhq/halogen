@@ -165,7 +165,7 @@ final readonly class DevelopedPanel
     }
 
     /**
-     * @param  \Halogen\Resource<*>  $resource
+     * @param  \Halogen\Resource<Model>  $resource
      * @return array<string, mixed>
      */
     private function resourceSummary(Resource $resource): array
