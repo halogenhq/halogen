@@ -48,7 +48,7 @@ class CourseResource extends Resource
 
     public function recordSubNavigation(): array
     {
-        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::resource(LessonResource::class)];
+        return [SubNavigationPage::view(), SubNavigationPage::edit(), SubNavigationPage::resource(LessonResource::class), SubNavigationPage::page(InvitePage::class), SubNavigationPage::page(OutlinePage::class)];
     }
 
     public function relationManagers(): array

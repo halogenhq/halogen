@@ -25,7 +25,9 @@ final readonly class AuthorizePage
      */
     public function handle(Request $request, Closure $next, string $page): Response
     {
-        $this->access->authorize($this->resources->get($page), 'viewAny');
+        // A record's page has the record that the URL named by then.
+        $bound = $request->route('resource');
+        $this->access->authorize($this->resources->get(is_string($bound) ? $bound : $page), 'viewAny');
 
         return $next($request);
     }

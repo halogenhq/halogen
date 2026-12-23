@@ -10,6 +10,7 @@ use Halogen\Form\Select;
 use Halogen\Http\RecordWriter;
 use Halogen\Panel;
 use Halogen\PanelResources;
+use Halogen\Panels;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Halogen\Tests\AcademyTestCase;
@@ -21,7 +22,6 @@ use Halogen\Tests\Fixtures\Admin\PlainRenderer;
 use Halogen\Tests\Fixtures\Newsroom\PressCluster;
 use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route as Routes;
@@ -79,8 +79,8 @@ it('lists the records of the parent in the URL, under its breadcrumbs and its ta
     expect(data_get($props, 'records.data.*.title'))->toBe(['Intro', 'Traits'])
         ->and(data_get($props, 'resource.slug'))->toBe("courses/{$rust->id}/lessons")
         ->and(data_get($props, 'resource.breadcrumbs'))->toBe([['title' => 'Courses', 'url' => '/academy/forge/courses'], ['title' => 'Rust', 'url' => $page]])
-        ->and(data_get($props, 'subNavigation.*.url'))->toBe([$page, "{$page}/edit", "{$page}/lessons"])
-        ->and(data_get($props, 'subNavigation.*.isActive'))->toBe([false, false, true]);
+        ->and(data_get($props, 'subNavigation.*.url'))->toBe([$page, "{$page}/edit", "{$page}/lessons", "{$page}/invite", "{$page}/outline"])
+        ->and(data_get($props, 'subNavigation.*.isActive'))->toBe([false, false, true, false, false]);
 
     get("{$page}/lessons", ['X-Inertia' => 'true', 'X-Inertia-Version' => version('academy'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'subNavigationBadges'])
         ->assertJsonPath('props.subNavigationBadges', ["{$page}/lessons" => ['label' => '1']]);
@@ -251,8 +251,7 @@ it('has its pages in the test kit', function () {
 });
 
 it('refuses a nesting that has no pages of its own', function () {
-    /** @var resource<Model> $courses */
-    $courses = new CourseResource;
+    $courses = PanelResources::build(app(Panels::class)->get('academy'), app())[CourseResource::class];
     $nested = new /** @extends Halogen\Resource<Lesson> */ class extends Resource
     {
         protected string $model = Lesson::class;

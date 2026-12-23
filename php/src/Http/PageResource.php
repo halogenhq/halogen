@@ -9,6 +9,7 @@ use Halogen\Events\PageActionRan;
 use Halogen\Events\ResourceActionRan;
 use Halogen\Form\Form;
 use Halogen\FormPage;
+use Halogen\Http\Pages\OfRecord;
 use Halogen\Page;
 use Halogen\PanelPage;
 use Halogen\Relations\ManagedResource;
@@ -30,7 +31,31 @@ final class PageResource extends Resource
 {
     protected string $model = NoRecord::class;
 
-    public function __construct(public readonly PanelPage $page) {}
+    public function __construct(public private(set) PanelPage $page) {}
+
+    /**
+     * The page's name among the panel's, which more than one resource may have.
+     *
+     * @param  class-string  $holder  The class of the record's resource.
+     * @param  class-string  $page
+     */
+    public static function nameOf(string $holder, string $page): string
+    {
+        return "{$page}@{$holder}";
+    }
+
+    /** @return class-string What the host wrote. */
+    public function declaredClass(): string
+    {
+        return $this->page instanceof OfRecord ? $this->page->declared()::class : $this->page::class;
+    }
+
+    protected function bound(Model $parent): void
+    {
+        if ($this->page instanceof OfRecord) {
+            $this->page = $this->page->withRecord($parent);
+        }
+    }
 
     /**
      * What the host declared: the resource, or the page that this stands for.
@@ -76,7 +101,7 @@ final class PageResource extends Resource
     /** What the page's form does with its fields: a page that mounts nothing starts from their defaults. */
     public function operation(): Operation
     {
-        return $this->page instanceof Page && $this->page->mount() !== null ? Operation::Edit : Operation::Create;
+        return $this->page instanceof OfRecord || $this->page instanceof Page && $this->page->mount() !== null ? Operation::Edit : Operation::Create;
     }
 
     /**
@@ -106,6 +131,6 @@ final class PageResource extends Resource
     /** @return class-string<Model>|null */
     public function abilityModel(): ?string
     {
-        return $this->page->abilityModel();
+        return $this->parentResource()?->model() ?? $this->page->abilityModel();
     }
 }

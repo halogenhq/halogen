@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Halogen;
 
+use Halogen\Action\Input;
 use Halogen\Http\AssetModules;
 use Halogen\Http\PageResource;
+use Halogen\Http\Pages\ReadRecordPage;
+use Halogen\Http\Pages\SavedRecordPage;
 use Halogen\Http\UserMenuPage;
 use Halogen\I18n\Catalogs;
 use Halogen\Navigation\NavigationProblems;
@@ -69,6 +72,19 @@ final class PanelResources
         }
         foreach ($resources as $class => $resource) {
             self::nest($resource, $class, $resources);
+        }
+        foreach ($resources as $class => $resource) {
+            foreach ($resource->recordSubNavigation() as $item) {
+                if ($item->own !== null) {
+                    /** @var RecordPage<Model, Input> $page */
+                    $page = $container->make($item->own);
+                    $own = new PageResource($page instanceof RecordFormPage ? new SavedRecordPage($page) : new ReadRecordPage($page));
+                    $own->nestIn($resource);
+                    /** @var class-string $name As `get()` takes one. */
+                    $name = PageResource::nameOf($class, $item->own);
+                    $resources[$name] = $own;
+                }
+            }
         }
         foreach ($resources as $class => $resource) {
             $cluster = ($resource instanceof PageResource ? $resource->page : $resource)->cluster();
@@ -136,7 +152,7 @@ final class PanelResources
     /** @return array<class-string, PageResource> */
     public function pages(): array
     {
-        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && ! $resource->page instanceof UserMenuPage);
+        return array_filter($this->resources, fn (Resource $resource): bool => $resource instanceof PageResource && $resource->parentResource() === null && ! $resource->page instanceof UserMenuPage);
     }
 
     /** @return \Halogen\Resource<Model> */

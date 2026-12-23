@@ -63,6 +63,7 @@ use Halogen\Form\Step;
 use Halogen\Http\AssetModules;
 use Halogen\Http\NoRecord;
 use Halogen\Http\PageResource;
+use Halogen\Http\Pages\OfRecord;
 use Halogen\Http\RecordForm;
 use Halogen\Http\ResourceActions;
 use Halogen\Http\UserMenuPage;
@@ -218,8 +219,13 @@ final class Declarations
     private function page(PageResource $resource): void
     {
         $page = $resource->page;
-        $at = $page::class;
-        $this->ability("{$at}::ability()", self::gated($resource), $page->ability(), takesRecord: false);
+        $at = $resource->declaredClass();
+        $takesRecord = $page instanceof OfRecord;
+        $this->ability("{$at}::ability()", self::gated($resource), $page->ability(), takesRecord: $takesRecord);
+        $holder = $resource->parentResource();
+        if ($holder !== null) {
+            $this->recordSegment($at, $holder, $resource->slug());
+        }
         $places = $page instanceof UserMenuPage ? 'userMenuItems()' : "{$at}::headerActions()";
         try {
             $bound = $this->actions->ofHeader($resource, HeaderPage::Index)->all();
@@ -262,7 +268,8 @@ final class Declarations
     /** @param Page<*> $page */
     private function formPage(PageResource $resource, Page $page): void
     {
-        $at = $page::class.'::form()';
+        $at = $resource->declaredClass().'::form()';
+        $takesRecord = $page instanceof OfRecord;
         /** @var class-string<Input> $data */
         $data = $page->data();
         try {
@@ -274,13 +281,16 @@ final class Declarations
         }
         $isSaved = $page instanceof FormPage;
         if ($page instanceof FormPage && $page->submitAbility() !== null) {
-            $this->ability($page::class.'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: false);
+            $this->ability($resource->declaredClass().'::submitAbility()', self::gated($resource), $page->submitAbility(), takesRecord: $takesRecord);
         }
         $this->form($at, $resource, $form, isPage: $isSaved, isModal: true);
         foreach ($form->fields as $field) {
             $this->input($resource, "{$at}: ".self::kindOf($field)." [{$field->name()}]", $data, $form->fields, $field);
             if (! $isSaved && $field->afterStateUpdated !== null) {
                 $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), and the page saves nothing. Extend FormPage.";
+            }
+            if ($isSaved && $takesRecord && $field->afterStateUpdated !== null) {
+                $this->problems[] = "{$at}: [{$field->name()}] runs afterStateUpdated(), which a record's page has no place for. Work it out in submit(), or use an expression.";
             }
             if ($isSaved && $field->name() === 'version') {
                 $this->problems[] = "{$at}: a page's form keeps [version] for what version() answers. Name the field otherwise.";
@@ -735,6 +745,11 @@ final class Declarations
         if ($items === []) {
             return;
         }
+        if ($resource instanceof PageResource && $resource->page instanceof OfRecord) {
+            $this->problems[] = "{$at}: a record's page runs no action of its form. Place it on the resource's form, or in the header of its edit page.";
+
+            return;
+        }
         if (! $isPage) {
             $this->problems[] = "{$at}: only the form of a resource's create and edit pages, and that of a FormPage, runs actions on what it holds. Remove them.";
 
@@ -838,7 +853,12 @@ final class Declarations
                 $this->problems[] = "{$at}: {$page->nested} isn't nested under this resource. Name the relation with `parentRelationship()`, and register both.";
             }
         }
-        $pages = array_map(fn (SubNavigationPage $page): string => $page->manager ?? $page->nested ?? (string) $page->page?->name, $resource->recordSubNavigation());
+        foreach ($resource->recordSubNavigation() as $page) {
+            if ($page->own !== null && ($resource->isSimple() || $resource->parentResource() !== null)) {
+                $this->problems[] = "{$at}: {$page->own} is a page of a record, which a ".($resource->isSimple() ? 'simple' : 'nested').' resource has no place for.';
+            }
+        }
+        $pages = array_map(fn (SubNavigationPage $page): string => $page->own ?? $page->manager ?? $page->nested ?? (string) $page->page?->name, $resource->recordSubNavigation());
         foreach (array_unique(array_diff_key($pages, array_unique($pages))) as $page) {
             $this->problems[] = "{$at} lists the page [{$page}] twice.";
         }

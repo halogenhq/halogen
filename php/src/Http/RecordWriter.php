@@ -257,6 +257,40 @@ final readonly class RecordWriter
     }
 
     /**
+     * Runs what a page of a record saves on its locked row, once the user may still open and save the page.
+     *
+     * @template TResult
+     *
+     * @param  \Halogen\Resource<Model>  $resource  The record's.
+     * @param  Closure(PageResource): TResult  $submit
+     * @return TResult
+     */
+    public function submit(PageResource $page, Resource $resource, Model $found, Closure $submit): mixed
+    {
+        [$record, $changes, $result] = $found->getConnection()->transaction(function () use ($page, $resource, $found, $submit): array {
+            $record = $resource->scopedQuery()->whereKey($found->getKey())->lockForUpdate()->firstOrFail();
+            $held = $page->under($record);
+            $this->access->authorize($held, 'viewAny');
+            $this->access->authorize($held, 'update');
+            $stored = $record->getRawOriginal();
+            $result = $submit($held);
+            $written = $record->getRawOriginal();
+            $changes = array_filter($written, fn (mixed $value, string $name): bool => ! array_key_exists($name, $stored) || $stored[$name] !== $value, ARRAY_FILTER_USE_BOTH);
+            if ($changes !== [] && $this->count($resource, $record) !== null) {
+                $record->saveOrFail();
+            }
+            $this->tenant->check($resource, $record);
+
+            return [$record, $changes, $result];
+        });
+        if (array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) !== []) {
+            event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), self::told($record, $changes)));
+        }
+
+        return $result;
+    }
+
+    /**
      * @param  \Halogen\Resource<Model>  $resource
      * @param  Closure(Model): bool  $delete  Runs on the locked row, and is false where a listener of the model stopped it.
      */

@@ -317,9 +317,13 @@ abstract class Resource
         }
         $bound = clone $this;
         $bound->parentRecord = $parent;
+        $bound->bound($parent);
 
         return $bound;
     }
+
+    /** @internal */
+    protected function bound(Model $parent): void {}
 
     /**
      * Whether its pages have URLs without a record of its own: a nested resource's need their parent.

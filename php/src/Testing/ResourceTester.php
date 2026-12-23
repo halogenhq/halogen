@@ -6,8 +6,11 @@ namespace Halogen\Testing;
 
 use Halogen\Action\BuiltinAction;
 use Halogen\Action\HasDefinition;
+use Halogen\Action\Input;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\RelatedColumn;
+use Halogen\RecordFormPage;
+use Halogen\RecordPage;
 use Halogen\RelationManager;
 use Halogen\Relations\RegisteredManager;
 use Halogen\Relations\RelationManagers;
@@ -55,6 +58,25 @@ final class ResourceTester
     public function edit(Model|int|string $record): HalogenPage
     {
         return $this->panel->get($this->form($record));
+    }
+
+    /**
+     * A page of the host's own that `recordSubNavigation()` gives the record.
+     *
+     * @param  class-string<RecordPage<*, *>>  $page
+     */
+    public function page(string $page, Model|int|string $record): HalogenPage
+    {
+        return $this->panel->get($this->own($page, $record));
+    }
+
+    /**
+     * @param  class-string<RecordFormPage<*, *>>  $page
+     * @param  array<string, mixed>  $values
+     */
+    public function savePage(string $page, Model|int|string $record, array $values): PanelResponse
+    {
+        return $this->panel->write('PATCH', $this->own($page, $record), $values, $this->own($page, $record));
     }
 
     /** @param array<string, mixed> $values */
@@ -167,6 +189,15 @@ final class ResourceTester
         $key = WireNames::key($record);
 
         return $this->path($this->resource->isSimple() ? '?'.http_build_query(['edit' => $key]) : "{$key}/edit");
+    }
+
+    /** @param class-string<RecordPage<*, *>> $page */
+    private function own(string $page, Model|int|string $record): string
+    {
+        /** @var RecordPage<Model, Input> $own */
+        $own = app()->make($page);
+
+        return $this->path(WireNames::key($record)."/{$own->slug()}");
     }
 
     private function list(string $path = ''): string

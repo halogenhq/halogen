@@ -51,13 +51,35 @@ final readonly class ResourceAccess
     public function inspect(Resource $resource, string $ability, ?Model $record = null): Response
     {
         if ($resource instanceof PageResource) {
-            return $this->gate->inspect($resource->abilityFor($ability), $resource->abilityModel() ?? []);
+            $asked = $resource->abilityFor($ability);
+            $record = $resource->parentRecord();
+            $holder = $resource->parentResource();
+
+            if ($record === null || $holder === null) {
+                return $this->gate->inspect($asked, $resource->abilityModel() ?? []);
+            }
+            $answer = $this->ofRecord($holder, $record, $asked);
+            $locked = $ability === 'update' && $answer->allowed() ? $holder->formLocked($record) : null;
+
+            return $locked === null ? $answer : Response::deny($locked);
         }
         if ($ability === 'view' && ! $this->hasMethod($resource->model(), 'view')) {
             $ability = 'update';
         }
 
         return $this->gate->inspect($ability, $record ?? $resource->model());
+    }
+
+    /**
+     * What a page of the record asks for, beside the record's `view`.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     */
+    private function ofRecord(Resource $resource, Model $record, string $asked): Response
+    {
+        $view = $this->inspect($resource, 'view', $record);
+
+        return $view->denied() || $asked === 'view' ? $view : $this->gate->inspect($asked, $record);
     }
 
     /** @param Resource<*> $resource */
@@ -146,6 +168,8 @@ final readonly class ResourceAccess
     /** @param Resource<*> $resource */
     private function lets(Resource $resource, ?string $ability, ?Model $record): bool
     {
+        $record ??= $resource instanceof PageResource ? $resource->parentRecord() : null;
+
         return $ability === null || ($record !== null || ! $this->takesRecord($resource, $ability))
             && $this->gate->inspect($ability, self::subject($resource, $record))->allowed();
     }

@@ -61,6 +61,7 @@ final readonly class SubNavigation
         $nested = $this->nested($resource, $record);
 
         return array_values(array_filter(array_map(fn (SubNavigationPage $page): ?SubNavigationItem => match (true) {
+            $page->own !== null => $this->page($resource, $page->own, $record, $active === $page->own),
             $page->nested !== null => isset($nested[$page->nested]) ? $this->list($nested[$page->nested], $active === $page->nested) : null,
             $page->manager !== null => $this->relation($resource, $this->managers->page($resource, $page->manager), $record, $active === $page->manager),
             ! $this->access->allows($resource, $page->page === Page::Edit ? 'update' : 'view', $record) => null,
@@ -89,6 +90,22 @@ final readonly class SubNavigation
         }
 
         return $nested;
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  class-string  $class
+     */
+    private function page(Resource $resource, string $class, Model $record, bool $isActive): ?SubNavigationItem
+    {
+        if (Trash::holds($record)) {
+            return null;
+        }
+        $page = $this->resources->get(PageResource::nameOf($resource::class, $class))->under($record);
+
+        return $page instanceof PageResource && $this->access->allows($page, 'viewAny')
+            ? new SubNavigationItem($page->page->title(), $this->resources->url($page, 'index'), $page->page->navigationIcon() ?? Absent::Property, isActive: $isActive)
+            : null;
     }
 
     /** @param \Halogen\Resource<Model> $nested */

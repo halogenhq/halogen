@@ -43,6 +43,7 @@ use Halogen\Http\Middleware\SendContentSecurityPolicy;
 use Halogen\Http\Middleware\ServePanel;
 use Halogen\Http\Middleware\StartSession;
 use Halogen\Http\Middleware\UseLocale;
+use Halogen\Http\Pages\OfRecord;
 use Halogen\Page;
 use Halogen\PanelDefinition;
 use Halogen\PanelResources;
@@ -210,23 +211,39 @@ final readonly class PanelRoutes
     /** @param class-string $class */
     private function page(Router $router, string $class, PageResource $resource): void
     {
-        $slug = $resource->path();
+        $parent = $resource->parentResource();
+        if ($parent === null) {
+            $this->own($router, $class, $resource, $resource->path());
+
+            return;
+        }
+        $router->middleware(BindParent::class)->group(fn (Router $router) => $this->own($router, $class, $resource, "{$parent->path()}/{parent}/{$resource->slug()}"));
+    }
+
+    private function own(Router $router, string $class, PageResource $resource, string $slug): void
+    {
         $page = $resource->page;
         $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
         $live = [$throttle, HandlePrecognitiveRequests::class];
-        $routes = [
+        $runs = ! $page instanceof OfRecord;
+        $routes = $runs ? [
             'resource-action' => $router->post("{$slug}/actions/{action}", [ActionController::class, 'resource'])->middleware($live),
             'resource-action.form-state' => $router->post("{$slug}/actions/{action}/form-state", [ActionController::class, 'formState'])->middleware($throttle),
             'resource-action-options' => $router->get("{$slug}/actions/{action}/fields/{field}/options", [ActionController::class, 'options']),
-        ];
+        ] : [];
         if ($page instanceof Page) {
             $routes['index'] = $router->get($slug, [PageController::class, 'show']);
+        }
+        if ($page instanceof OfRecord && ! $page instanceof FormPage) {
+            $routes['read-only'] = $router->patch($slug, fn () => abort(404));
         }
         if ($page instanceof FormPage) {
             $routes += [
                 'update' => $router->patch($slug, [PageController::class, 'update'])->middleware($live),
-                'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),
-                'form-action' => $router->post("{$slug}/form-actions/{action}", [FormStateController::class, 'run']),
+                ...($runs ? [
+                    'form-state' => $router->post("{$slug}/form-state", [FormStateController::class, 'change'])->middleware($throttle),
+                    'form-action' => $router->post("{$slug}/form-actions/{action}", [FormStateController::class, 'run']),
+                ] : []),
                 'field-options' => $router->get("{$slug}/fields/{field}/options", [OptionsController::class, 'field']),
                 'field-mentions' => $router->get("{$slug}/fields/{field}/mentions", [EditorController::class, 'mentions']),
                 'block-form' => $router->get("{$slug}/fields/{field}/blocks/{block}", [EditorController::class, 'form']),
