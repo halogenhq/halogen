@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Halogen\Http;
 
+use InvalidArgumentException;
+
 /**
  * What the panel links to of a URL that the host's data may hold: a relative one, or one of a scheme that runs nothing.
  *
@@ -24,5 +26,11 @@ final class SafeUrl
             'mailto', 'tel' => true,
             default => false,
         };
+    }
+
+    /** The URL that the host's code gives, unless a browser would run it. */
+    public static function check(string $url): string
+    {
+        return self::isSafe($url) ? $url : throw new InvalidArgumentException("[{$url}] is no URL to link to: give a relative one, or one of http, https, mailto or tel.");
     }
 }
