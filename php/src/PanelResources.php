@@ -233,6 +233,19 @@ final class PanelResources
     }
 
     /**
+     * What the panel lists the resource as, whatever class the container builds for it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return class-string<\Halogen\Resource<Model>|PanelPage>
+     */
+    public function listed(Resource $resource): string
+    {
+        /** @var class-string<\Halogen\Resource<Model>|PanelPage> */
+        return array_find_key($this->resources, fn (Resource $listed): bool => $listed->lens() === null && $listed->declaredPath() === $resource->declaredPath())
+            ?? throw new LogicException("The [{$this->panel->id}] panel has no resource at [{$resource->declaredPath()}].");
+    }
+
+    /**
      * Lets `get()` find the resource under the name that it answers, for the rest of the request.
      *
      * @param  \Halogen\Resource<Model>  $resource
