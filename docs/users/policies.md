@@ -40,6 +40,10 @@ A resource that [reads from another service](../resources/custom-data-sources.md
 A resource that [reads from another service](../resources/custom-data-sources.md) only needs `ViewAny`, and the ones for what its store can do. In a panel for guests, `GuestViewAny` may take the place of `ViewAny`.
 :::
 
+:::php
+A resource that [reads from another service](../resources/custom-data-sources.md) only needs `viewAny`, `view` and the ones for what its store can change.
+:::
+
 ### Reading a record, its history and the trash
 
 :rust[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:go[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product, and nobody may delete a product for good:]:php[The other abilities are optional, and you add them when you need them. In this example, the staff can't open an archived product:]

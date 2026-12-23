@@ -110,9 +110,11 @@ A resource may read its records from [a store that you write](../resources/custo
 
 ::include[../../go/examples/shop/docs/test-and-deploy/test-extensions/tests/rate_cards_test.go#test-and-deploy/test-extensions/6]{meta='title="tests/rate_cards_test.go"'}
 
-The `outside` key belongs to a record that this user must never see. If your store also saves records, add the values with :rust[`create` and `update`]:go[`Create` and `Update`].
+::include[../../php/examples/shop/tests/Samples/RateCardsTest.php#test-and-deploy/test-extensions/6]{meta='title="tests/Feature/RateCardsTest.php"'}
 
-Then pass this to :rust[`assert_store_conforms`]:go[`AssertStoreConforms`]. It lists, searches, sorts and saves, and checks each answer. If your store refuses stale saves, test that separately.
+The `outside` key belongs to a record that this user must never see. If your store also saves records, add the values with :rust[`create` and `update`]:go[`Create` and `Update`]:php[`create` and `update`].
+
+Then pass this to :rust[`assert_store_conforms`]:go[`AssertStoreConforms`]:php[`assertStoreConforms`, after the store itself]. It lists, searches, sorts and saves, and checks each answer. :rust[If your store refuses stale saves, test that separately.]:go[If your store refuses stale saves, test that separately.]:php[If your store has versions, it also checks that a stale save is refused.]
 
 ### Testing a renderer, a theme or icons
 
@@ -373,7 +375,7 @@ The assistant may answer with [a screen](../ai-and-api/assistant-screens.md) ins
 | Plugin | `assert_plugin_conforms`, `assert_plugin_conforms_in` | `AssertPluginConforms` | `assertPluginConforms` | Check a plugin. |
 | Small application | `plugin_app`, `FixtureUser`, `FixtureNotification` | `FixtureNotifications`, `FixtureMigrations` |  | Test a plugin on its own. |
 | Component | `assert_custom_props` | `AssertCustomProps` | `assertCustomProps` | Check the values of a component. |
-| Record store | `StoreFixtures`, `assert_store_conforms` | `NewStoreFixtures`, `AssertStoreConforms` |  | Check a store of records. |
+| Record store | `StoreFixtures`, `assert_store_conforms` | `NewStoreFixtures`, `AssertStoreConforms` | `StoreFixtures`, `assertStoreConforms` | Check a store of records. |
 | Look | `assert_renderer_conforms`, `assert_theme_conforms`, `assert_icon_set_conforms` | `AssertRendererConforms`, `AssertThemeConforms`, `AssertIconSetConforms`, `NewFixtureRenderer` | `assertThemeConforms`, `assertIconSetConforms` | Check a renderer, a theme or icons. |
 | Fake search | `FakeGlobalSearchProvider`, `result`, `searches`, `assert_searched`, `assert_nothing_searched`, `assert_global_search_provider_results` | `NewFakeGlobalSearchProvider`, `Result`, `Searches`, `AssertSearched`, `AssertNothingSearched`, `AssertGlobalSearchProviderResults` |  | Stand in for a search of your own. |
 | Fake translations | `FakeTranslations`, `translates`, `fallback` | `NewFakeTranslations`, `Translates`, `Fallback` |  | Stand in for the store of translated values. |
