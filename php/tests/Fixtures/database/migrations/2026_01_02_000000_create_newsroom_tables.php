@@ -22,6 +22,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('publication_id')->constrained();
             $table->string('title');
+            $table->unsignedInteger('revision')->default(0);
             $table->timestamps();
         });
         Schema::create('articles', function (Blueprint $table) {

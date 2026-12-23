@@ -28,6 +28,11 @@ class IssueResource extends Resource
         return $issue->title;
     }
 
+    public function version(Columns $issue): Column
+    {
+        return $issue->revision;
+    }
+
     public function form(Columns $issue): Form
     {
         return Form::make([

@@ -70,15 +70,23 @@ final readonly class RecordWriter
             $this->refuseStale($resource, $record, $request);
             $record->forceFill($resource->mutateBeforeSave($record, $attributes));
             $resource->beforeSave($record);
+            $version = $resource->resolveVersion()?->name();
+            if ($version !== null) {
+                $record->setAttribute($version, RecordVersion::count($record, $version) + 1);
+            }
             $record->saveOrFail();
             $changes = $record->getChanges();
+            if ($version !== null) {
+                unset($changes[$version]);
+            }
             $resource->afterSave($record);
             $this->tenant->check($resource, $record);
 
             return [$record, $changes];
         });
         [$record, $changes] = $saved;
-        if ($changes !== []) {
+        // A save that counts writes a record with no change too.
+        if (array_diff_key($changes, [(string) $record->getUpdatedAtColumn() => true]) !== []) {
             event(new RecordUpdated($this->panel->id, $resource::class, $record, Auth::id(), $this->told($record, $changes)));
         }
 
@@ -124,7 +132,7 @@ final readonly class RecordWriter
     {
         $sent = $request->input('version');
         $current = RecordVersion::of($resource, $record);
-        if ($sent === null || is_scalar($sent) && hash_equals($current, (string) $sent)) {
+        if ($sent === null || is_scalar($sent) && hash_equals((string) $current, (string) $sent)) {
             return;
         }
         $names = array_map(fn ($field): string => $field->name(), $this->form->fields($resource, $record));

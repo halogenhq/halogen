@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\Tests\Fixtures\Faults;
 
+use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
@@ -51,5 +52,10 @@ final class PostResource extends Resource
     private static function shared(Columns $post): array
     {
         return array_map(fn (string $name) => TextInput::make($post->{$name}), ['title', 'sub_title']);
+    }
+
+    public function version(Columns $post): Column
+    {
+        return $post->title;
     }
 }

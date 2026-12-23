@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Halogen\Declarations;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Events\RecordUpdated;
 use Halogen\Form\Form;
 use Halogen\Form\TextInput;
 use Halogen\InvalidDeclarations;
@@ -21,10 +22,12 @@ use Halogen\Tests\Fixtures\Newsroom\TagResource;
 use Halogen\Tests\Fixtures\Newsroom\Venue;
 use Halogen\Tests\NewsroomTestCase;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Event;
 
 use function Pest\Laravel\actingAs;
 use function Pest\Laravel\assertDatabaseCount;
 use function Pest\Laravel\assertGuest;
+use function Pest\Laravel\from;
 use function Pest\Laravel\get;
 use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
@@ -155,6 +158,23 @@ it('gives a new record to the tenant of the URL, whatever the request says', fun
 
     postJson('/newsroom/forge/venues', ['name' => 'Hall', 'publications' => [$anvil->id]])->assertStatus(302);
     expect(Venue::query()->sole()->publications->modelKeys())->toBe([$forge->id]);
+});
+
+it("counts a record's saves where the resource names a column of them", function () {
+    Event::fake([RecordUpdated::class]);
+    $forge = publication('forge');
+    actingAs(editor($forge));
+    $url = '/newsroom/forge/issues/'.issue($forge, 'Spring')->id;
+    $version = fn (): mixed => data_get(json_decode((string) json_encode(propsOf(get("{$url}/edit"), 'ResourcesEditProps')), true), 'record.version');
+
+    expect($version())->toBe(0);
+    patchJson($url, ['title' => 'Summer', 'version' => 0])->assertRedirect("{$url}/edit");
+    expect($version())->toBe(1);
+    from("{$url}/edit")->patch($url, ['title' => 'Late', 'version' => 0])->assertSessionHas('inertia.flash_data.conflict.theirs.title', 'Summer');
+    patchJson($url, ['title' => 'Summer', 'version' => 1])->assertRedirect("{$url}/edit");
+    expect($version())->toBe(2);
+    Event::assertDispatchedTimes(RecordUpdated::class, 1);
+    Event::assertDispatched(fn (RecordUpdated $event): bool => $event->changes['title'] === 'Summer' && ! isset($event->changes['revision']));
 });
 
 it("chooses no record of another tenant's", function () {
