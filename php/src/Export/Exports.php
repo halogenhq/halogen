@@ -20,7 +20,6 @@ use Halogen\Http\ResourceAccess;
 use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Table\Column;
-use Halogen\Table\Column;
 use Halogen\Table\Computed;
 use Halogen\Transfers\TransferOptions;
 use Illuminate\Database\Eloquent\Builder;
