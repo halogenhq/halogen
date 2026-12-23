@@ -19,6 +19,8 @@ interface Forge {
     rendersOnServer: boolean;
     overrides: string;
     missing: RegExp[];
+    // Whether it runs the Operations plugin.
+    hasOperations: boolean;
 }
 
 const compiled = (binary: string) => ({
@@ -45,6 +47,7 @@ const forges: Record<string, Forge> = {
         // Its wording of the panel's messages.
         overrides: 'resources/lang/overrides',
         missing: [],
+        hasOperations: true,
     },
     go: {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
@@ -53,6 +56,7 @@ const forges: Record<string, Forge> = {
         overrides: 'resources/lang/overrides',
         // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [],
+        hasOperations: true,
     },
     php: {
         app: fileURLToPath(new URL('../../php/examples/demo', import.meta.url)),
@@ -74,8 +78,9 @@ const forges: Record<string, Forge> = {
         reverb: { CACHE_STORE: 'array' },
         rendersOnServer: false,
         overrides: 'resources/messages',
-        // It renders no page on the server.
-        missing: [/server-rendering\.spec/],
+        // It renders no page on the server, and runs none of the official plugins but Redirects.
+        missing: [/server-rendering\.spec/, /roles\.spec/],
+        hasOperations: false,
     },
 };
 
