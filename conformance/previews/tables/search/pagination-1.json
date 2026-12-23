@@ -132,7 +132,53 @@
         "query": {
             "sort": [],
             "filters": {},
-            "perPage": 50
+            "perPage": 50,
+            "page": 3
+        },
+        "paginator": {
+            "current_page": 3,
+            "first_page_url": "/admin/orders?page=1&per_page=50",
+            "from": 101,
+            "last_page": 3,
+            "last_page_url": "/admin/orders?page=3&per_page=50",
+            "links": [
+                {
+                    "url": "/admin/orders?page=2&per_page=50",
+                    "label": "Previous",
+                    "page": 2,
+                    "active": false
+                },
+                {
+                    "url": "/admin/orders?page=1&per_page=50",
+                    "label": "1",
+                    "page": 1,
+                    "active": false
+                },
+                {
+                    "url": "/admin/orders?page=2&per_page=50",
+                    "label": "2",
+                    "page": 2,
+                    "active": false
+                },
+                {
+                    "url": "/admin/orders?page=3&per_page=50",
+                    "label": "3",
+                    "page": 3,
+                    "active": true
+                },
+                {
+                    "url": null,
+                    "label": "Next",
+                    "page": null,
+                    "active": false
+                }
+            ],
+            "next_page_url": null,
+            "path": "/admin/orders",
+            "per_page": 50,
+            "prev_page_url": "/admin/orders?page=2&per_page=50",
+            "to": 103,
+            "total": 103
         }
     }
 }

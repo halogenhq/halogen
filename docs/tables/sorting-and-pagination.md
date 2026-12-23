@@ -91,7 +91,7 @@ The [text column page](text-column.md) covers the other choices.
 
 By default, a table shows 10 records per page, and your team may switch to 25, 50 or 100. To offer other sizes, use the :rust[`paginated`]:go[`Paginated`]:php[`paginated`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-1]{meta='title="src/admin/resources/orders.rs" preview="Three orders above a page size select set to 50."'}
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/search/pagination-1]{meta='title="src/admin/resources/orders.rs" preview="The last three of 103 orders above a page size select set to 50."'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/search/pagination-1]{meta='title="admin/orders.go"'}
 
@@ -99,13 +99,13 @@ By default, a table shows 10 records per page, and your team may switch to 25, 5
 
 The first size is the default. You may start with another from your list using :rust[`default_pagination_page_option`]:go[`DefaultPaginationPageOption`]:php[`defaultPaginationPageOption`], as above. If a link asks for a size that you don't offer, the table uses the default.
 
-Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection). On a narrow table, the page size select is hidden to make room for the buttons.
+Each size must be at least 1 and no more than the [selection limit](#limiting-bulk-selection). The page size select is hidden when every size would show the whole list, and on a narrow table to make room for the buttons.
 
 ### Offering all records
 
 If your team sometimes needs the whole list, you may add **All** to the page sizes using the :rust[`all_pagination_page_option`]:go[`AllPaginationPageOption`] method:
 
-::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/all-records]{meta='title="src/admin/resources/orders.rs" preview="Three orders above a page size select set to All."'}
+::include[../../rust/examples/shop/docs/tables/src/search/pagination.rs#tables/sorting-and-pagination/all-records]{meta='title="src/admin/resources/orders.rs" preview="The last three of 1,003 orders above a page size select set to All."'}
 
 ::include[../../go/examples/shop/docs/tables/search/pagination/admin/tables.go#tables/sorting-and-pagination/all-records]{meta='title="admin/orders.go"'}
 

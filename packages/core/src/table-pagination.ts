@@ -99,6 +99,11 @@ export function extremePages(records: Records, capped = false): { first: PageCha
     };
 }
 
+// Whether every one of `sizes` shows the whole list on its one page, so that the choice of a size changes nothing.
+export function fitsEveryPageSize(records: Records, sizes: number[], capped: number | null = null): boolean {
+    return capped === null && isOnlyPage(records) && records.data.length <= Math.min(...sizes);
+}
+
 export function leavesPagesOut(links: PaginatorLink[]): boolean {
     return links.slice(1, -1).some((link) => !link.page);
 }
