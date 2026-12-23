@@ -29,6 +29,7 @@ use Halogen\Schema\NavigationBadge;
 use Halogen\Schema\NavigationGroup as Group;
 use Halogen\Schema\SubNavigationItem;
 use Halogen\Schema\UserMenu;
+use Halogen\Schema\UserMenuPosition;
 use Halogen\Support\RecordKey;
 use Halogen\Table\Lens;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -228,7 +229,7 @@ final readonly class PanelNavigation
         return new UserMenu(
             groups: $groups === [] ? Absent::Property : $groups,
             iconNodes: IconDrawings::in($groups) ?? Absent::Property,
-            position: $menu->userMenuPosition ?? Absent::Property,
+            position: isset($this->panel->shell['withoutTopbar']) ? UserMenuPosition::Sidebar : $menu->userMenuPosition ?? Absent::Property,
         );
     }
 

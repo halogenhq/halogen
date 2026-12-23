@@ -668,6 +668,15 @@ final class Panel
         return $this;
     }
 
+    /** Leaves out the bar above the pages. The user menu and the bell move to the sidebar's foot, and the breadcrumbs to the page. */
+    public function withoutTopbar(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->shell['withoutTopbar'] = true;
+
+        return $this;
+    }
+
     public function withoutBreadcrumbs(): self
     {
         $this->plugins->sets(__FUNCTION__);
