@@ -16,7 +16,11 @@ final class Textarea extends Field
 
     private ?int $rows = null;
 
+    private ?int $cols = null;
+
     private bool $hasAutosize = false;
+
+    private bool $allowsGrammarly = true;
 
     /** @param Column<Model, string> $column */
     public static function make(Column $column): self
@@ -33,6 +37,21 @@ final class Textarea extends Field
     public function rows(int $rows): self
     {
         $this->rows = $rows;
+
+        return $this;
+    }
+
+    /** The width in characters. */
+    public function cols(int $cols): self
+    {
+        $this->cols = $cols;
+
+        return $this;
+    }
+
+    public function withoutGrammarly(): self
+    {
+        $this->allowsGrammarly = false;
 
         return $this;
     }
@@ -55,9 +74,11 @@ final class Textarea extends Field
         return new Schema(
             $this->base(),
             autosize: $this->hasAutosize ? true : Absent::Property,
+            cols: $this->cols ?? Absent::Property,
             maxLength: $this->maxLength ?? Absent::Property,
             nullable: $this->isNullable ? true : Absent::Property,
             rows: $this->rows ?? Absent::Property,
+            withoutGrammarly: $this->allowsGrammarly ? Absent::Property : true,
         );
     }
 

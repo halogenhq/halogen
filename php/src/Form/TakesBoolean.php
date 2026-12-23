@@ -57,4 +57,9 @@ trait TakesBoolean
     {
         return $this->isAccepted && $this->isDeclined ? ['asks for both on and off: keep `accepted()` or `declined()`.'] : [];
     }
+
+    protected function hasDefault(): bool
+    {
+        return true;
+    }
 }

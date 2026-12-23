@@ -7,11 +7,17 @@ namespace Halogen\Form;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
+use Halogen\Schema\Autocapitalize;
+use Halogen\Schema\Autocomplete;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\Icon;
 use Halogen\Schema\InputMode;
+use Halogen\Schema\MaskMoney;
+use Halogen\Schema\MaskPattern;
+use Halogen\Schema\MoneyMask;
 use Halogen\Schema\TextInput as Schema;
 use Halogen\Schema\TextInputType;
+use Halogen\Support\Codes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -43,6 +49,21 @@ final class TextInput extends Field
     private Icon|CustomIcon|null $prefixIcon = null;
 
     private Icon|CustomIcon|null $suffixIcon = null;
+
+    private ?string $currency = null;
+
+    private ?string $mask = null;
+
+    private ?MoneyMask $moneyMask = null;
+
+    private bool $isCopyable = false;
+
+    private ?Autocomplete $autocomplete = null;
+
+    private ?Autocapitalize $autocapitalize = null;
+
+    /** @var list<string> */
+    private array $datalist = [];
 
     /** @param Column<Model, string|int|float> $column */
     public static function make(Column $column): self
@@ -91,6 +112,62 @@ final class TextInput extends Field
     public function integer(): self
     {
         $this->inputMode = InputMode::Numeric;
+
+        return $this;
+    }
+
+    /** Takes an amount in the currency of an ISO 4217 code, read and grouped as the page's locale does. */
+    public function money(string $currency): self
+    {
+        $this->currency = $currency;
+
+        return $this->numeric();
+    }
+
+    /** Takes a text of this shape: `9` stands for a digit, `a` for a letter and `*` for either, and any other character for itself. */
+    public function mask(string $pattern): self
+    {
+        $this->mask = $pattern;
+
+        return $this;
+    }
+
+    /** Groups an amount as the user types it. The column holds the number. */
+    public function moneyMask(string $thousands = ',', string $decimal = '.', int $precision = 2): self
+    {
+        $this->moneyMask = new MoneyMask($decimal, $precision, $thousands);
+
+        return $this;
+    }
+
+    /** Shows a button that copies the value. */
+    public function copyable(): self
+    {
+        $this->isCopyable = true;
+
+        return $this;
+    }
+
+    /** What the browser may fill in. */
+    public function autocomplete(Autocomplete $token): self
+    {
+        $this->autocomplete = $token;
+
+        return $this;
+    }
+
+    /** What a phone's keyboard capitalizes. */
+    public function autocapitalize(Autocapitalize $autocapitalize): self
+    {
+        $this->autocapitalize = $autocapitalize;
+
+        return $this;
+    }
+
+    /** Suggests values. The user may type another. */
+    public function datalist(string ...$suggestions): self
+    {
+        $this->datalist = [...$this->datalist, ...array_values($suggestions)];
 
         return $this;
     }
@@ -169,11 +246,22 @@ final class TextInput extends Field
     {
         return new Schema(
             $this->base(),
+            autocapitalize: $this->autocapitalize ?? Absent::Property,
+            autocomplete: $this->autocomplete ?? Absent::Property,
+            copyable: $this->isCopyable ?: Absent::Property,
+            currency: $this->currency ?? Absent::Property,
+            datalist: $this->datalist ?: Absent::Property,
             inputMode: $this->mode() ?? Absent::Property,
+            mask: match (true) {
+                $this->mask !== null => new MaskPattern($this->mask),
+                $this->moneyMask !== null => new MaskMoney($this->moneyMask),
+                default => Absent::Property,
+            },
             maxLength: $this->maxLength ?? Absent::Property,
             maxValue: $this->maxValue ?? Absent::Property,
             minValue: $this->minValue ?? Absent::Property,
             nullable: $this->isNullable ? true : Absent::Property,
+            pattern: $this->mask === null ? Absent::Property : '^'.$this->maskPattern('\u').'$',
             prefix: $this->prefix ?? Absent::Property,
             prefixIcon: $this->prefixIcon ?? Absent::Property,
             revealable: $this->isRevealable ? true : Absent::Property,
@@ -204,6 +292,7 @@ final class TextInput extends Field
                 $this->inputMode === InputMode::Url => ['url:http,https'],
                 default => [],
             },
+            ...($this->mask === null ? [] : ['regex:/^'.$this->maskPattern('\x').'$/uD']),
             ...($this->maxLength === null ? [] : ["max:{$this->maxLength}"]),
             ...($this->minValue === null ? [] : ["min:{$this->minValue}"]),
             ...($this->maxValue === null ? [] : ["max:{$this->maxValue}"]),
@@ -227,10 +316,24 @@ final class TextInput extends Field
         return array_keys(array_filter([
             "is text, which `minValue()`, `maxValue()` and `step()` can't bound: use `maxLength()`, or make it `numeric()`." => $isBounded && ! $this->isNumber(),
             "is a number, which `maxLength()` can't bound: use `maxValue()`." => $this->maxLength !== null && $this->isNumber(),
+            'is a number, which `mask()` can\'t shape: use `moneyMask()`.' => $this->mask !== null && $this->isNumber(),
+            'is text, which `moneyMask()` can\'t group: make it `numeric()`, or use `mask()`.' => $this->moneyMask !== null && ! $this->isNumber(),
+            "has the currency [{$this->currency}], which isn't an ISO 4217 code." => $this->currency !== null && ! Codes::isCurrency($this->currency),
             'reveals a password that it doesn\'t mask: call `password()` too.' => $this->isRevealable && ! $this->isPassword,
             "would store a password as the user types it: cast it to 'hashed' in the model." => $this->isPassword
                 && ! Str::startsWith((string) $this->cast(), ['hashed', 'encrypted']),
         ]));
+    }
+
+    /** @param '\u'|'\x' $escape How the browser's pattern and PHP's each write a character by its code point. */
+    private function maskPattern(string $escape): string
+    {
+        return implode('', array_map(fn (string $character): string => match ($character) {
+            '9' => '[0-9]',
+            'a' => '[A-Za-z]',
+            '*' => '[A-Za-z0-9]',
+            default => sprintf('%s{%x}', $escape, mb_ord($character)),
+        }, mb_str_split((string) $this->mask)));
     }
 
     private function mode(): ?InputMode

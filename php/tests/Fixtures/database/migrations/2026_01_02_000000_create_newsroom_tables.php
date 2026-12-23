@@ -22,6 +22,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('publication_id')->constrained();
             $table->string('title');
+            $table->string('note')->nullable();
             $table->unsignedInteger('revision')->default(0);
             $table->timestamps();
         });
@@ -50,6 +51,28 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
         });
+        Schema::create('series', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('publication_id')->constrained();
+            $table->foreignId('issue_id')->nullable()->constrained();
+            $table->foreignId('parent_id')->nullable()->constrained('series');
+            $table->nullableMorphs('lead');
+            $table->string('title');
+            $table->string('desk')->default('news');
+            $table->string('beat')->nullable();
+            $table->string('city')->nullable();
+            $table->string('icon')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('series_tag', function (Blueprint $table) {
+            $table->foreignId('series_id')->constrained();
+            $table->foreignId('tag_id')->constrained();
+            $table->string('source')->default('import');
+        });
+        Schema::create('series_user', function (Blueprint $table) {
+            $table->foreignId('series_id')->constrained();
+            $table->foreignId('user_id')->constrained();
+        });
         Schema::create('publication_venue', function (Blueprint $table) {
             $table->foreignId('publication_id')->constrained();
             $table->foreignId('venue_id')->constrained();
@@ -58,6 +81,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        array_map(Schema::dropIfExists(...), ['publication_venue', 'venues', 'tags', 'articles', 'issues', 'publication_user', 'publications']);
+        array_map(Schema::dropIfExists(...), ['publication_venue', 'series_user', 'series_tag', 'series', 'venues', 'tags', 'articles', 'issues', 'publication_user', 'publications']);
     }
 };

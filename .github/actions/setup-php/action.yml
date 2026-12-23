@@ -7,6 +7,9 @@ inputs:
 runs:
   using: composite
   steps:
+    # Ubuntu's PHP reads the system's time zones, whose former names, such as Asia/Saigon, are a package of their own.
+    - shell: bash
+      run: sudo apt-get update && sudo apt-get install --no-install-recommends -y tzdata-legacy
     - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
       with:
         php-version: ${{ inputs.php }}

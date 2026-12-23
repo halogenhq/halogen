@@ -22,6 +22,7 @@ use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
 use Halogen\Support\Name;
 use Halogen\Support\Responsive;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -83,7 +84,10 @@ abstract class Field
 
     private ?DeriveFrom $deriveFrom = null;
 
-    private mixed $default = Absent::Property;
+    private mixed $default = null;
+
+    /** @var (Closure(): mixed)|null */
+    private ?Closure $defaultUsing = null;
 
     /** @param Column<Model, mixed>|RelatedColumn<*, mixed> $column */
     final protected function __construct(public readonly Column|RelatedColumn $column) {}
@@ -100,6 +104,32 @@ abstract class Field
      * @return list<string|Closure>
      */
     abstract public function rules(): array;
+
+    /**
+     * The rules that read other fields.
+     *
+     * @internal
+     *
+     * @param  array<string, mixed>  $sent
+     * @param  array<string, mixed>  $stored
+     * @return list<string|Closure|ValidationRule>
+     */
+    public function rulesBeside(array $sent, array $stored): array
+    {
+        return [];
+    }
+
+    /**
+     * The fields whose values decide what this one takes. A write that changes one of them checks this one too.
+     *
+     * @internal
+     *
+     * @return list<string>
+     */
+    public function dependsOn(): array
+    {
+        return [];
+    }
 
     /** Replaces the label that the column's name gives. */
     public function label(string $label): static
@@ -301,6 +331,18 @@ abstract class Field
         return $this;
     }
 
+    /**
+     * Works out what the create page starts with on each request, as from its user. `null` starts with nothing.
+     *
+     * @param  Closure(): mixed  $default
+     */
+    public function defaultUsing(Closure $default): static
+    {
+        $this->defaultUsing = $default;
+
+        return $this;
+    }
+
     /** The column that the field writes. */
     public function name(): string
     {
@@ -322,7 +364,9 @@ abstract class Field
      */
     public function defaults(): array
     {
-        return $this->default === Absent::Property ? [] : [$this->name() => $this->default];
+        $default = $this->defaultUsing === null ? $this->default : ($this->defaultUsing)();
+
+        return $default === null ? [] : [$this->name() => $this->toDefault($default)];
     }
 
     /**
@@ -346,11 +390,31 @@ abstract class Field
     }
 
     /**
-     * The record's value as the browser takes it.
+     * The record's value as the form's conditions read it.
      *
      * @internal
      */
-    public function hydrate(mixed $value): mixed
+    public function hydrate(mixed $value, Model $record): mixed
+    {
+        return $value;
+    }
+
+    /**
+     * A hydrated value as JSON writes it.
+     *
+     * @internal
+     */
+    public function encode(mixed $value): mixed
+    {
+        return $value;
+    }
+
+    /**
+     * The browser's value as the rules and the conditions read it.
+     *
+     * @internal
+     */
+    public function clean(mixed $value): mixed
     {
         return $value;
     }
@@ -387,7 +451,7 @@ abstract class Field
         // A blank password on an edit keeps the record's.
         $operations = $this->isWriteOnly() ? [Operation::Create] : [Operation::Create, Operation::Edit];
 
-        return ($this->blank() === null || $this->isWriteOnly()) && $this->defaults() === [] && $this->requiredWhen === null
+        return ($this->blank() === null || $this->isWriteOnly()) && ! $this->hasDefault() && $this->requiredWhen === null
             && array_any($operations, fn (Operation $operation): bool => $this->writesOn($operation) && ! $this->requiresOn($operation));
     }
 
@@ -407,6 +471,7 @@ abstract class Field
     public function base(): FieldBase
     {
         $isRequired = $this->requiresOn(Operation::Create) && $this->requiresOn(Operation::Edit);
+        $default = $this->defaults();
         $flag = fn (bool $isSet): bool|Absent => $isSet ? true : Absent::Property;
 
         return new FieldBase(
@@ -417,7 +482,7 @@ abstract class Field
             columnOrder: $this->columnOrder ?? Absent::Property,
             columnSpan: $this->columnSpan ?? Absent::Property,
             columnStart: $this->columnStart ?? Absent::Property,
-            default: $this->defaults()[$this->name()] ?? Absent::Property,
+            default: $default === [] ? Absent::Property : $this->encode($default[$this->name()]),
             dehydratedWhenHidden: $flag($this->isDehydratedWhenHidden),
             deriveFrom: $this->deriveFrom ?? Absent::Property,
             disabled: $flag($this->isDisabled),
@@ -453,9 +518,26 @@ abstract class Field
 
     protected function setDefault(mixed $value): static
     {
-        $this->default = enum_value($value);
+        $this->default = $value;
 
         return $this;
+    }
+
+    /** The default without what a closure works out. */
+    protected function fixedDefault(): mixed
+    {
+        return $this->default === null ? null : $this->toDefault($this->default);
+    }
+
+    /** A default as the browser submits it. */
+    protected function toDefault(mixed $value): mixed
+    {
+        return enum_value($value);
+    }
+
+    protected function hasDefault(): bool
+    {
+        return $this->default !== null || $this->defaultUsing !== null;
     }
 
     protected function cast(): ?string

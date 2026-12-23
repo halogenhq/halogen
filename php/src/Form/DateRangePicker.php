@@ -1,0 +1,217 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Form;
+
+use Carbon\WeekDay;
+use DateTimeInterface;
+use Halogen\Eloquent\Column;
+use Halogen\Schema\Absent;
+use Halogen\Schema\DateRangePicker as Schema;
+use Halogen\Schema\Expr;
+use Halogen\Schema\Map;
+use Halogen\Schema\Operation;
+use Halogen\Schema\Visibility;
+use Halogen\Support\Responsive;
+use Illuminate\Database\Eloquent\Model;
+
+/** Picks a start and an end in one calendar. The user fills in both or neither, and the end is never before the start. */
+final class DateRangePicker implements FormComponent
+{
+    private ?string $label = null;
+
+    private ?string $helperText = null;
+
+    /** @var Map<'full'|int>|null */
+    private ?Map $columnSpan = null;
+
+    /** @var Map<int>|null */
+    private ?Map $columnStart = null;
+
+    /** @var Map<int>|null */
+    private ?Map $columnOrder = null;
+
+    private function __construct(private readonly DateTimePicker $start, private readonly DateTimePicker $end) {}
+
+    /**
+     * @param  Column<Model, DateTimeInterface>  $start
+     * @param  Column<Model, DateTimeInterface>  $end
+     */
+    public static function make(Column $start, Column $end): self
+    {
+        $range = new self(DateTimePicker::make($start), DateTimePicker::make($end));
+        $range->start->to($range->end);
+
+        return $range;
+    }
+
+    public function label(string $label): self
+    {
+        $this->label = $label;
+
+        return $this;
+    }
+
+    public function startLabel(string $label): self
+    {
+        $this->start->label($label);
+
+        return $this;
+    }
+
+    public function endLabel(string $label): self
+    {
+        $this->end->label($label);
+
+        return $this;
+    }
+
+    public function helperText(string $text): self
+    {
+        $this->helperText = $text;
+
+        return $this;
+    }
+
+    public function required(): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->required());
+    }
+
+    public function disabled(): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->disabled());
+    }
+
+    public function withoutTime(): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->withoutTime());
+    }
+
+    public function withoutSeconds(): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->withoutSeconds());
+    }
+
+    public function withoutTimezone(): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->withoutTimezone());
+    }
+
+    /** The IANA time zone to pick in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
+    public function timezone(string $timezone): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->timezone($timezone));
+    }
+
+    public function minDate(DateTimeInterface $date): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->minDate($date));
+    }
+
+    public function maxDate(DateTimeInterface $date): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->maxDate($date));
+    }
+
+    /** The dates that neither end can be. A range may hold one. */
+    public function disabledDates(DateTimeInterface ...$dates): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->disabledDates(...$dates));
+    }
+
+    public function firstDayOfWeek(WeekDay $day): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->firstDayOfWeek($day));
+    }
+
+    public function minutesStep(int $minutes): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->minutesStep($minutes));
+    }
+
+    public function hiddenOn(Operation ...$operations): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->hiddenOn(...$operations));
+    }
+
+    public function hiddenWhen(Expr $condition): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->hiddenWhen($condition));
+    }
+
+    public function visibleWhen(Expr $condition): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->visibleWhen($condition));
+    }
+
+    public function visibleFor(string $ability): self
+    {
+        return $this->both(fn (DateTimePicker $end) => $end->visibleFor($ability));
+    }
+
+    public function columnSpan(int $columns): self
+    {
+        $this->columnSpan = Responsive::counts($columns);
+
+        return $this;
+    }
+
+    public function columnSpanFull(): self
+    {
+        $this->columnSpan = new Map(['default' => 'full']);
+
+        return $this;
+    }
+
+    /** @param int|array<string, int> $start One column, or one by the container's size, as in `['default' => 1, 'xl' => 2]`. */
+    public function columnStart(int|array $start): self
+    {
+        $this->columnStart = Responsive::counts($start);
+
+        return $this;
+    }
+
+    /** @param int|array<string, int> $order One place, or one by the container's size, as in `['default' => 0, 'xl' => -1]`. */
+    public function columnOrder(int|array $order): self
+    {
+        $this->columnOrder = Responsive::counts($order);
+
+        return $this;
+    }
+
+    /**
+     * @internal
+     *
+     * @return array{DateTimePicker, DateTimePicker}
+     */
+    public function fields(): array
+    {
+        return [$this->start, $this->end];
+    }
+
+    /** @internal */
+    public function toSchema(): Schema
+    {
+        $start = $this->start->base();
+
+        return new Schema(
+            children: [$this->start->toSchema(), $this->end->toSchema()],
+            label: $this->label ?? $start->label,
+            visibility: new Visibility($start->hiddenOn, $start->hiddenWhen, $start->visibleWhen),
+            columnOrder: $this->columnOrder ?? Absent::Property,
+            columnSpan: $this->columnSpan ?? Absent::Property,
+            columnStart: $this->columnStart ?? Absent::Property,
+            helperText: $this->helperText ?? Absent::Property,
+        );
+    }
+
+    /** @param callable(DateTimePicker): DateTimePicker $configure */
+    private function both(callable $configure): self
+    {
+        array_map($configure, $this->fields());
+
+        return $this;
+    }
+}

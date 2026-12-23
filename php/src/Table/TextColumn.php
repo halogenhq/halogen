@@ -12,12 +12,14 @@ use Halogen\Eloquent\ValueKind;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\CardRole;
+use Halogen\Schema\CodeKind;
 use Halogen\Schema\Color;
 use Halogen\Schema\CustomColor;
 use Halogen\Schema\CustomIcon;
 use Halogen\Schema\DateFormat;
 use Halogen\Schema\Icon;
 use Halogen\Schema\NumberFormat;
+use Halogen\Schema\PhoneFormat;
 use Halogen\Schema\TextColumn as Schema;
 use Halogen\Schema\TextFormat;
 use Halogen\Schema\ValueColor;
@@ -34,6 +36,10 @@ final class TextColumn extends Column
     private ?DateFormat $format = null;
 
     private ?NumberFormat $numeric = null;
+
+    private ?CodeKind $nameOf = null;
+
+    private ?PhoneFormat $phone = null;
 
     private ?string $prefix = null;
 
@@ -124,6 +130,46 @@ final class TextColumn extends Column
     public function numeric(?int $decimalPlaces = null): self
     {
         $this->numeric = new NumberFormat(decimalPlaces: $decimalPlaces ?? Absent::Property);
+
+        return $this;
+    }
+
+    /** Shows a country's name in place of its ISO 3166-1 code. */
+    public function countryName(): self
+    {
+        $this->nameOf = CodeKind::Country;
+
+        return $this;
+    }
+
+    /** Shows a currency's name in place of its ISO 4217 code. */
+    public function currencyName(): self
+    {
+        $this->nameOf = CodeKind::Currency;
+
+        return $this;
+    }
+
+    /** Shows a language's name in place of its code. */
+    public function languageName(): self
+    {
+        $this->nameOf = CodeKind::Language;
+
+        return $this;
+    }
+
+    /** Shows a time zone's name in place of its IANA name. */
+    public function timeZoneName(): self
+    {
+        $this->nameOf = CodeKind::TimeZone;
+
+        return $this;
+    }
+
+    /** Shows a number in E.164 as people write it, with a link that calls it. */
+    public function phone(PhoneFormat $format = PhoneFormat::International): self
+    {
+        $this->phone = $format;
 
         return $this;
     }
@@ -245,7 +291,9 @@ final class TextColumn extends Column
                 labels: $this->byValue($this->labels, fn (mixed $value, string $label) => new ValueLabel($label, $value)),
                 limit: $this->limit ?? Absent::Property,
                 lineClamp: $this->lineClamp ?? Absent::Property,
+                nameOf: $this->nameOf ?? Absent::Property,
                 numeric: $this->numeric ?? Absent::Property,
+                phone: $this->phone ?? Absent::Property,
                 prefix: $this->prefix ?? Absent::Property,
                 suffix: $this->suffix ?? Absent::Property,
                 wrap: $this->wraps ? true : Absent::Property,

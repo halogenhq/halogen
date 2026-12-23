@@ -13,6 +13,7 @@ use Halogen\Schema\Expr;
 use Halogen\Schema\FieldBase;
 use Halogen\Support\AbilityName;
 use Halogen\Support\Name;
+use Halogen\Support\PhoneNumbers;
 use Halogen\Support\StoredName;
 use Halogen\Table\Average;
 use Halogen\Tests\Contract\Contract;
@@ -195,3 +196,14 @@ it("words Laravel's rules as Laravel does", function (array $case) {
 
     expect($case['key'])->toBe("validation.{$message}")->and($catalog[$case['key']])->toBe(data_get($laravel, $message));
 })->with(vectorCases('validation-messages', 'rules', 'key'));
+
+it('embeds the codes that every language offers', function () {
+    expect(file_get_contents(dirname(__DIR__).'/resources/codes.json'))->toBe(file_get_contents(Contract::root().'/conformance/vectors/codes.json'));
+});
+
+it('writes a phone number in E.164, or refuses it', function (array $case) {
+    /** @var array{text: string, defaultCountry?: string, only?: list<string>, value: string, error?: string} $case */
+    $phones = new PhoneNumbers($case['defaultCountry'] ?? null, $case['only'] ?? []);
+
+    expect($phones->normalize($case['text']))->toBe($case['value'])->and($phones->refusal($case['text']))->toBe($case['error'] ?? null);
+})->with(vectorCases('phone-numbers', 'cases', 'name'));
