@@ -123,7 +123,7 @@ final class Panel
 
     private ?FormDefaults $formDefaults = null;
 
-    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool} */
+    /** @var array{login?: class-string<Login>|null, loginField?: string, verifiesEmailChanges?: bool, impersonates?: bool, socialProviders?: list<SocialProvider>, requestPasswordReset?: class-string<RequestPasswordReset>, resetPassword?: class-string<ResetPassword>, registration?: class-string<Registration<*>>, verifiesEmail?: bool, profile?: class-string<FormPage<*>>, confirmationSeconds?: int, deletesAccounts?: bool, deletionAbility?: string, onDeletion?: Closure, userName?: Closure, userAvatar?: Closure, multiFactor?: MultiFactorAuthentication, hasPasskeyLogin?: bool, timeboxMilliseconds?: int} */
     private array $accounts = [];
 
     /** @var list<class-string<Widget<NoFilters>>|Placement<NoFilters>> */
@@ -615,6 +615,21 @@ final class Panel
     {
         $this->plugins->sets(__FUNCTION__);
         $this->shell['withoutRevealablePasswords'] = true;
+
+        return $this;
+    }
+
+    /**
+     * How long an answer that depends on an account takes at least, so that its time doesn't tell whether the account
+     * exists. 500, unless set. Set it above the slowest check of a password.
+     */
+    public function timebox(int $milliseconds): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        if ($milliseconds < 1) {
+            throw new InvalidArgumentException('A timebox lasts for at least a millisecond.');
+        }
+        $this->accounts['timeboxMilliseconds'] = $milliseconds;
 
         return $this;
     }

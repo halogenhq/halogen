@@ -551,7 +551,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A cursor** is encrypted and bound to the list and its order, since it holds the last row's values. Any other reads as the first page. Such a list sorts by its own columns and a `BelongsTo`'s, and none that may hold null: Laravel can't continue after one. The boot check reads that from the tables, and refuses a related model whose records a global scope or the open tenant may hide.
 - **A list that the tenants share** shows, counts and searches the related records of the open tenant alone. Rust and Go read every tenant's.
 - **Values.** A sum over no record is 0 and an average null. A decimal's sum is its text. `poll()` takes whole seconds, as Laravel's own intervals do. A page takes no more records than a selection.
-- **For the tasks that own them:** a column's disk and openable image (T78.17), and an image's ring, overlap and shape (T78.42).
+- **For the tasks that own them:** a column's disk and openable image (T78.17).
 - **The icons' drawings** go with the resource, the page's header, each record's actions, a modal and an option's form, since the browser draws no other. `IconDrawings::in()` finds the icons in what a response holds.
 - **`ColorColumn`** shows a CSS color, or a list of them. An `IconColumn` without `icons()` shows the icon that the record names.
 - **`promoted()`** shows a filter beside the search. The boot check takes three at most, in a layout that opens the others.
@@ -559,7 +559,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The search's labels** are sent where the search looks in a column that the list doesn't show, as the contract asks.
 - **A relationship's filter** takes `queryUsing()`, which narrows the related records that it offers, and `optionLabelUsing()`. It follows a `BelongsTo` alone, as in Rust and Go.
 - **A model's own timestamps** sort a list that pages by cursor, though `timestamps()` lets them be null: Eloquent always writes them.
-- **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones. `progress` and `sparkline` wait for T78.42.
+- **In The Forge:** the tabs, filters, search and sorts of the posts, the queue of comments, the upcoming meetups and the staff's time zones.
 - **Run by hand on PostgreSQL and MariaDB.**
 
 **T78.18 notes**
@@ -593,7 +593,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **An asset module** is a file of the host's `public` directory, served at its content's hash, with `elements.js` naming the components that it registers. The boot check compares that list with what the panel shows.
 - **The generators print what to add to the panel,** and edit no provider. `make:halogen-component` writes the element, its value's schema and its types, and reads the renderer's stubs, which CI copies to `php/react/stubs`.
 - **In The Forge:** infolists of posts, meetups, venues and subscribers, the five desks, the badges, Settings in the Website cluster, the map's three components and the user menu. The settings are one row of a table of their own, since the Settings plugin has no PHP half. The index's rebuild waits for T78.36.
-- **For the tasks that own them:** a host's field that uploads (T78.26); a plugin's asset modules (T78.23); a tenant's pages and an amount's locale on an entry (T78.39); and `ProgressEntry`, `SparklineEntry` and peeks (T78.42).
+- **For the tasks that own them:** a host's field that uploads (T78.26); a plugin's asset modules (T78.23); and a tenant's pages and an amount's locale on an entry (T78.39).
 
 **T78.15 notes**
 - **Done:** relation managers over `HasMany`, `MorphMany`, `BelongsToMany` and `HasManyThrough`, as tabs or groups of the record's pages or on a page of their own; associate, dissociate, attach and detach, on a record and on a selection; the join row's form; a tab's badge and visibility; `isEager()`; the empty state's actions; `make:halogen-relation-manager`; and the test kit.
@@ -746,7 +746,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **While impersonating,** no confirmation, account deletion or second factor of the other user passes for the admin.
 - **An invitation** is the application's own, as in Rust and Go. The admin's form gives the role and the tenant, and the mail leads to the password reset, whose broker token works once and carries neither.
 - **In The Forge:** Invite staff, the GitHub login, the profile's changed address, and Impersonate in a staff row.
-- **Left for their tasks:** the Permissions plugin's Access page (T78.45), the login's `timebox` setter (T78.42), and the reference pages' rows (T78.44).
+- **Left for their tasks:** the Permissions plugin's Access page (T78.45), and the reference pages' rows (T78.44).
 
 **T78.38 notes**
 - **Yjs is Halogen's own,** in `src/Collaboration/Yjs`: it merges updates, writes a difference, reads a state vector and rewrites an image's attributes. P61's spec has the evidence.
@@ -768,9 +768,9 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A bar's maximum** stays on the server where the user doesn't see the column that holds it.
 - **`disabledWhen()`** locks the resource's own form over the saved record, as in Rust and Go. An update writes no field, and `formLocked()` is what gives a reason and refuses every write.
 - **The first paint:** `Http\FirstPaint` draws the sidebar, or the login as a plain form, until the bundle runs, with the markup and the rules of the other languages' root views. A refused plain login keeps the address and "Remember me" for the next page alone, never the password. The specs `first-paint` and `login-first-paint` of the browser suite run with T78.43.
+- **`timebox()`** takes milliseconds, 500 unless set, for the login's password step, a passkey, a social login and a password reset.
 - **An import or an export on the toolbar** sends `resourceAction`, so that the list doesn't wait for a selection.
-- **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads. It needs the activity log (T78.35), and its case `samples/related-value` needs the MCP server (T78.49). Tags and Media (T78.45) need it. Four sections of the docs wait for it.
-- **For the tasks that own them:** the smoke test passes no second factor yet (T78.35).
+- **Left in this task:** a value kept in another table, which takes a field's load, save, check, version, import, copy, search, options and uploads. Its case `samples/related-value` needs the MCP server (T78.49). Tags and Media (T78.45) need it. Four sections of the docs wait for it.
 
 **T78.41 notes**
 - **The plugin template** gains `php/` and its root `composer.json` (Plugins in PHP, above). `make:halogen-plugin` and `make:halogen-theme` write the PHP half.

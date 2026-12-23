@@ -45,6 +45,8 @@ final readonly class AccountSettings
         public bool $verifiesEmailChanges = false,
         public bool $impersonates = false,
         public array $socialProviders = [],
+        // Longer than a password's hash takes to check.
+        public int $timeboxMilliseconds = 500,
     ) {}
 
     public function resetsPasswords(): bool

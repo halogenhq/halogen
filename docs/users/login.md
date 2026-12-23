@@ -132,6 +132,12 @@ If your server needs longer to check a password, raise the time using `Timebox`:
 ::include[../../go/examples/shop/docs/users-and-access/login/timebox/panel.go#users-and-access/login/2]{meta='title="admin/panel.go"'}
 :::
 
+:::php
+If your server needs longer to check a password, raise the time using `timebox`, in milliseconds:
+
+::include[../../php/examples/shop/docs/app/Users/Snippets.php#users-and-access/login/2]{meta='title="app/Providers/AdminPanelProvider.php"'}
+:::
+
 :::rust
 Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can and logs a warning. Your application doesn't start with less than one millisecond.
 :::
@@ -140,7 +146,11 @@ Choose a time longer than your slowest login. When a login overruns it, the pane
 Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can and logs a warning. Your application doesn't start with less than one millisecond.
 :::
 
-:rust[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]:go[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]An attempt over the limit is answered right away, and so is a login form with a missing or invalid field.
+:::php
+Choose a time longer than your slowest login. When a login overruns it, the panel answers as soon as it can. Your application doesn't start with less than one millisecond.
+:::
+
+:rust[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]:go[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]:php[The same time applies to logging in with a passkey and to asking for a [password reset link](password-reset.md). ]An attempt over the limit is answered right away, and so is a login form with a missing or invalid field.
 
 ## Changing the login form
 
@@ -270,7 +280,7 @@ These are the methods of the panel:
 | Login column | `#[auth(username)]` | `LoginField` | `loginField` | Choose the column users log in with. |
 | Reveal button | `without_revealable_passwords` | `WithoutRevealablePasswords` | `withoutRevealablePasswords` | Remove the button that shows a password. |
 | Network limit | `login_rate_limit` | `LoginRateLimit` | `loginRateLimit` | Set how many logins may fail from one network. |
-| Answer time | `timebox` | `Timebox` |  | Set the least time a login takes. |
+| Answer time | `timebox` | `Timebox` | `timebox` | Set the least time a login takes. |
 | Login page | `login` | `Login` | `login` | Use a form of your own. |
 | Other login page | `without_login` | `WithoutLogin` | `withoutLogin` | Send guests to your application's page. |
 

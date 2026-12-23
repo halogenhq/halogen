@@ -190,7 +190,7 @@ describe('a social login', function () {
     it('says the same of nobody and of a user whom the panel refuses, after the same time', function () {
         Event::fake([Failed::class, AuthorizationDenied::class]);
         partialMock(Timebox::class, function (MockInterface $timebox): void {
-            $timebox->shouldReceive('call')->times(2)->with(Mockery::type(Closure::class), 500_000)->passthru();
+            $timebox->shouldReceive('call')->times(2)->with(Mockery::type(Closure::class), 600_000)->passthru();
             $timebox->shouldNotReceive('returnEarly');
         });
         Sailor::join(with: ['role' => 'barred']);

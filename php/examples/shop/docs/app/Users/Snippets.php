@@ -41,6 +41,16 @@ final class Snippets
         // #endregion users-and-access/login/without-revealable-passwords
     }
 
+    public static function timebox(): Panel
+    {
+        // #region users-and-access/login/2
+        return Panel::make('admin')
+            ->renderer(React::class)
+            ->accessFor('view-panel')
+            ->timebox(800);
+        // #endregion users-and-access/login/2
+    }
+
     public static function username(): Panel
     {
         // #region users-and-access/login/login-field
