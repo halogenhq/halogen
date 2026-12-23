@@ -27,6 +27,7 @@ import type { ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { actionLabel } from '@/components/actions/builtin-actions';
 import { isDestructive, linkedOnNone, useResourceActions } from '@/components/actions/header-actions';
+import { isPlacedOutside } from '@/components/actions/record-actions';
 import { SelectionBar } from '@/components/patterns/selection-bar';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
@@ -229,7 +230,7 @@ export function DataTableBulkBar({
         ),
     });
 
-    // The actions that run on no record show when the user may run them: one that the table gives a view of its own beside
+    // The actions that run on no record show when the user may run them: one that is placed there beside
     // the search, a group of them as its own menu, and the others in the toolbar's menu.
     const own = (action: Action) => (action.resourceAction && states[action.name] ? [action] : []);
     const items = resource.table.toolbarActions.flatMap((item, index): ToolbarItem[] => {
@@ -237,9 +238,7 @@ export function DataTableBulkBar({
         const shown = actions.flatMap(own);
         // A group of bulk actions too gives its bulk actions to the selection bar, and its others to the toolbar.
         if (!('group' in item) || !actions.every((action) => action.resourceAction))
-            return shown
-                .filter((action) => !!action.view)
-                .map((action) => actionItem(action, states[action.name], false));
+            return shown.filter(isPlacedOutside).map((action) => actionItem(action, states[action.name], false));
         if (!shown.length) return [];
         return [
             {
@@ -271,7 +270,7 @@ export function DataTableBulkBar({
             const isOwnMenu = 'group' in item && actions.every((action) => action.resourceAction);
             return isOwnMenu ? [] : actions.flatMap(own);
         })
-        .filter((action) => !action.view);
+        .filter((action) => !isPlacedOutside(action));
     const offered = actionsOf(resource.table.toolbarActions).filter(
         (action) => !action.resourceAction && isOfferedOnPage(builtinName(action), action.name, allowed),
     );

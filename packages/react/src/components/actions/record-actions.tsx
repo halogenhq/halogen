@@ -71,13 +71,18 @@ export function RecordActions(props: Props) {
 
 export type RowSlots = { primary?: ActionItem; menu?: ActionGroup };
 
-// A row's actions go in its trailing menu. One may show beside it: the first that the table gives a view of its own, or
-// a group that joins its buttons, but never a destructive one.
+// Whether the declaration places the action in the open: with a view, or with the width from which its label shows.
+export function isPlacedOutside(action: Action): boolean {
+    return !!action.view || !!action.labeledFrom;
+}
+
+// A row's actions go in its trailing menu. One may show beside it: the first that is placed there, or a group that
+// joins its buttons, but never a destructive one.
 export function rowSlots(items: ActionItem[]): RowSlots {
     const primary = items.find((item) =>
         'group' in item
             ? item.buttonGroup === true
-            : !!item.view && item.color !== 'danger' && builtinName(item) !== 'delete',
+            : isPlacedOutside(item) && item.color !== 'danger' && builtinName(item) !== 'delete',
     );
     const rest = items.filter((item) => item !== primary);
     if (rest.length === 0) return { primary };

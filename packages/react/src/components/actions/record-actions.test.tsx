@@ -96,6 +96,8 @@ describe('rowSlots', () => {
 
     it('keeps the actions in the menu, but the first that the table gives a view of its own', () => {
         const button: Action = { ...feature, view: 'button' };
+        const labeled: Action = { ...feature, labeledFrom: '4xl' };
+        expect(rowSlots([labeled, edit]).primary).toBe(labeled);
         expect(rowSlots([edit, feature, destroy])).toEqual({ menu: { group: [edit, feature, destroy] } });
         expect(rowSlots([edit, button, { ...archive, view: 'link' }, destroy])).toEqual({
             primary: button,

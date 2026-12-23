@@ -20,7 +20,7 @@ import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-import { recordActionRun } from '@/components/actions/record-actions';
+import { isPlacedOutside, recordActionRun } from '@/components/actions/record-actions';
 import { useFoldsActions } from '@/components/patterns/page-header';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -94,7 +94,7 @@ type BarProps = {
     primary?: ReactNode;
     // The page's own controls, such as its Discussion button, which sit before the primary one and never leave the row.
     controls?: ReactNode;
-    // Keeps the actions that set no view of their own in the "More" menu, as a list's page does.
+    // Keeps the actions that aren't placed outside it in the "More" menu, as a list's page does.
     foldsActions?: boolean;
     // A bar that isn't the page's, as a relation manager's, names itself apart from the page header's.
     label?: string;
@@ -135,7 +135,7 @@ export function HeaderActionBar({
             onRun={() => run(action, more.current)}
         />
     );
-    const inMenu = foldsActions ? slots.rest.filter((item) => !('group' in item) && !item.view) : [];
+    const inMenu = foldsActions ? slots.rest.filter((item) => !('group' in item) && !isPlacedOutside(item)) : [];
     const shown = slots.rest.filter((item) => !inMenu.includes(item));
     const toolbar: ToolbarItem[] = shown.map((item) =>
         'group' in item

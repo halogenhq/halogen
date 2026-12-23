@@ -23,6 +23,7 @@ import {
     RowActions,
     RowMenuItems,
     foldedSlots,
+    isPlacedOutside,
     rowSlots,
     type SelectedRecords,
 } from '@/components/actions/record-actions';
@@ -144,7 +145,9 @@ export function useRowsContext({
     const rowItems = useMemo(
         () =>
             resource.table.recordActions.map((item): ActionItem =>
-                'group' in item ? item : { ...item, labeledFrom: item.labeledFrom ?? ROW_ACTIONS_LABELED_FROM },
+                'group' in item || !isPlacedOutside(item)
+                    ? item
+                    : { ...item, labeledFrom: item.labeledFrom ?? ROW_ACTIONS_LABELED_FROM },
             ),
         [resource.table.recordActions],
     );
