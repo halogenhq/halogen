@@ -54,6 +54,9 @@ it('writes code that analysis accepts', function () {
         ScratchTestCase::command('make:halogen-action', ['name' => "Note{$model}", '--model' => $model, '--input' => true])->assertSuccessful();
         ScratchTestCase::command('make:halogen-action', ['name' => "Mark{$model}s", '--model' => $model, '--bulk' => true, '--input' => true])->assertSuccessful();
     }
+    foreach (['articles', 'bookmarks'] as $relation) {
+        ScratchTestCase::command('make:halogen-relation-manager', ['model' => 'User', 'relation' => $relation])->assertSuccessful();
+    }
     $root = dirname(__DIR__, 2);
     File::put(base_path('autoload.php'), "<?php\n\n(require '{$root}/vendor/autoload.php')->addPsr4('App\\\\', __DIR__.'/app');\n");
     File::put(base_path('phpstan.neon'), "includes:\n    - {$root}/extension.neon\nparameters:\n    level: max\n    parseModelCastsMethod: true\n    paths: [app/Admin, app/Providers]\n    tmpDir: storage/phpstan\n    databaseMigrationsPath: [{$root}/tests/Fixtures/Scratch/migrations]\n");

@@ -31,6 +31,7 @@ use Halogen\Http\StaleRecord;
 use Halogen\Http\SubNavigation;
 use Halogen\Icons\IconDrawings;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagerTables;
 use Halogen\Resource;
 use Halogen\Schema\Map;
 use Halogen\Schema\Operation;
@@ -75,6 +76,7 @@ final readonly class ResourceController
         private SavedRecord $saved,
         private FormChoices $choices,
         private SubNavigation $subNavigation,
+        private ManagerTables $managers,
         #[RouteParameter('resource')] string $resource,
     ) {
         $this->resource = $resources->get($resource);
@@ -136,13 +138,13 @@ final readonly class ResourceController
         return redirect($request->query->getBoolean('_another') ? $this->url('create') : $this->saved->url($this->resource, $record));
     }
 
-    public function show(string $record): InertiaResponse
+    public function show(Request $request, string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'view', $found);
 
         return Inertia::render(PageComponent::ResourcesView->value, [
-            ...($this->infolistProps($found) ?? $this->recordProps($found, Page::View)),
+            ...($this->infolistProps($request, $found) ?? $this->recordProps($request, $found, Page::View)),
             'canView' => true,
         ]);
     }
@@ -176,13 +178,13 @@ final readonly class ResourceController
         return response()->json($view)->header('Cache-Control', 'no-store');
     }
 
-    public function edit(string $record): InertiaResponse
+    public function edit(Request $request, string $record): InertiaResponse
     {
         $found = $this->find($record);
         $this->access->authorize($this->resource, 'update', $found);
 
         return Inertia::render(PageComponent::ResourcesEdit->value, [
-            ...$this->recordProps($found, Page::Edit),
+            ...$this->recordProps($request, $found, Page::Edit),
             'canView' => $this->access->allows($this->resource, 'view', $found),
             'formActions' => $this->formActions($found),
         ]);
@@ -261,14 +263,14 @@ final readonly class ResourceController
      *
      * @return array<string, mixed>|null
      */
-    private function infolistProps(Model $record): ?array
+    private function infolistProps(Request $request, Model $record): ?array
     {
         $entries = $this->entries($record);
 
         return $entries === null ? null : [
             'resource' => $this->resource($record, $this->tables->of($this->resource), $entries),
             'record' => fn () => $this->values->infolist($this->resource, $record, $entries),
-            ...$this->pageProps($record, Page::View),
+            ...$this->pageProps($request, $record, Page::View),
         ];
     }
 
@@ -303,7 +305,7 @@ final readonly class ResourceController
     }
 
     /** @return array<string, mixed> */
-    private function recordProps(Model $record, Page $page): array
+    private function recordProps(Request $request, Model $record, Page $page): array
     {
         $fields = $this->form->fields($this->resource, $record);
         $values = $this->values->form($this->resource, $record, $fields);
@@ -313,19 +315,25 @@ final readonly class ResourceController
             'record' => $values,
             'optionLabels' => fn (): Map => $this->form->optionLabels($fields, $record),
             ...$this->files->ofForm($this->resource, $record, $fields, $values->attributes),
-            ...$this->pageProps($record, $page),
+            ...$this->pageProps($request, $record, $page),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function pageProps(Model $record, Page $page): array
+    private function pageProps(Request $request, Model $record, Page $page): array
     {
+        $header = $this->headerProps($page, $record);
+        $tabs = $this->subNavigation->of($this->resource, $record, $page);
+        $managers = $this->managers->props($request, $this->resource, $record, $page);
+        $icons = IconDrawings::in($header['headerActions'], $header['actionStates'], $tabs, $managers['relationManagers']);
+
         return [
-            ...$this->headerProps($page, $record),
-            'subNavigation' => $this->subNavigation->of($this->resource, $record, $page),
+            ...$header,
+            ...($icons === null ? [] : ['iconNodes' => $icons]),
+            'subNavigation' => $tabs,
             'headerWidgets' => [],
             'footerWidgets' => [],
-            'relationManagers' => [],
+            ...$managers,
             'entryUrls' => new Map,
         ];
     }

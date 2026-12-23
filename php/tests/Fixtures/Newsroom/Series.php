@@ -40,10 +40,10 @@ class Series extends Model
         return $this->belongsTo(self::class);
     }
 
-    /** @return BelongsToMany<Tag, $this> */
+    /** @return BelongsToMany<Tag, $this, SeriesTag> */
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(Tag::class);
+        return $this->belongsToMany(Tag::class)->using(SeriesTag::class);
     }
 
     /** @return BelongsToMany<Editor, $this> */

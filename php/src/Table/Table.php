@@ -14,6 +14,7 @@ use Halogen\Action\EditAction;
 use Halogen\Action\HasDefinition;
 use Halogen\Action\Item;
 use Halogen\Action\ResourceAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Eloquent\RelatedColumn;
 use Halogen\Schema\CustomIcon;
@@ -100,6 +101,13 @@ final class Table
 
     /** @internal */
     public private(set) ?string $emptyStateDescription = null;
+
+    /**
+     * @internal
+     *
+     * @var list<class-string<HasDefinition<*, *>>>
+     */
+    public private(set) array $emptyStateActions = [];
 
     /** @internal */
     public private(set) Icon|CustomIcon|null $emptyStateIcon = null;
@@ -269,6 +277,29 @@ final class Table
         return $table;
     }
 
+    /** @internal The table with nothing that changes a record. */
+    public function readOnly(): self
+    {
+        $table = clone $this;
+        $table->recordActions = self::views($this->recordActions);
+        $table->toolbarActions = [];
+
+        return $table;
+    }
+
+    /**
+     * @param  array<Item|class-string<HasDefinition<*, *>>>  $items
+     * @return list<Item>
+     */
+    private static function views(array $items): array
+    {
+        return array_merge([], ...array_values(array_map(fn (Item|string $item): array => match (true) {
+            $item instanceof ActionGroup => self::views($item->items),
+            $item instanceof ViewAction => [$item],
+            default => [],
+        }, $items)));
+    }
+
     /** Pages by cursor, which reads a late page as fast as the first. It sorts by columns that hold no null alone. */
     public function cursorPaginate(): self
     {
@@ -311,6 +342,19 @@ final class Table
     public function emptyStateDescription(string $description): self
     {
         $this->emptyStateDescription = $description;
+
+        return $this;
+    }
+
+    /**
+     * Offers actions of `indexHeaderActions()` in an empty list too.
+     *
+     * @param  class-string<HasDefinition<*, *>>  $action
+     * @param  class-string<HasDefinition<*, *>>  ...$others
+     */
+    public function emptyStateActions(string $action, string ...$others): self
+    {
+        $this->emptyStateActions = array_values([$action, ...$others]);
 
         return $this;
     }

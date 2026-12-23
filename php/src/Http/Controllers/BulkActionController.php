@@ -17,6 +17,7 @@ use Halogen\Http\ListRecords;
 use Halogen\Http\ListTables;
 use Halogen\Notification;
 use Halogen\PanelResources;
+use Halogen\Relations\ManagedResource;
 use Halogen\Resource;
 use Halogen\Schema\Status;
 use Halogen\Support\RecordKey;
@@ -61,6 +62,9 @@ final readonly class BulkActionController
             return $this->answer->of($request, $this->resource, $outcome);
         }
         $outcome->toast()->send();
+        if ($this->resource instanceof ManagedResource) {
+            return $this->answer->back($this->resource);
+        }
         $list = $this->resources->url($this->resource, 'index');
 
         return parse_url(url()->previous(), PHP_URL_PATH) === parse_url($list, PHP_URL_PATH) ? redirect()->back(fallback: $list) : redirect($list);

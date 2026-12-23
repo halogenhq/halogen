@@ -61,10 +61,20 @@ final class User extends Authenticatable implements HasDefaultTenant, HasTenants
         return $this->hasMany(Post::class);
     }
 
-    /** @return BelongsToMany<Category, $this> */
+    /**
+     * The posts that they review.
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function reviewedPosts(): HasMany
+    {
+        return $this->hasMany(Post::class, 'reviewer_id');
+    }
+
+    /** @return BelongsToMany<Category, $this, Beat> */
     public function categories(): BelongsToMany
     {
-        return $this->belongsToMany(Category::class);
+        return $this->belongsToMany(Category::class)->using(Beat::class);
     }
 
     /** @return BelongsToMany<Publication, $this> */

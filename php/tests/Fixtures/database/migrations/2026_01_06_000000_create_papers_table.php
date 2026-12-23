@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('binders', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('binder_id')->nullable();
             $table->string('name');
             $table->string('label')->nullable();
             $table->boolean('secret')->default(false);

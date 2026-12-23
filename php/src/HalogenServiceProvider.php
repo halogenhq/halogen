@@ -7,6 +7,7 @@ namespace Halogen;
 use Halogen\Console\ActionMakeCommand;
 use Halogen\Console\InstallCommand;
 use Halogen\Console\PruneCommand;
+use Halogen\Console\RelationManagerMakeCommand;
 use Halogen\Console\ResourceMakeCommand;
 use Halogen\Console\UserMakeCommand;
 use Halogen\Http\LiveRequests;
@@ -29,7 +30,7 @@ final class HalogenServiceProvider extends ServiceProvider
         // A field trims its own text, unless it says otherwise.
         TrimStrings::skipWhen(fn (Request $request): bool => ! $request->isMethodSafe() && $this->takesForm($request));
         if ($this->app->runningInConsole()) {
-            $this->commands([ActionMakeCommand::class, InstallCommand::class, PruneCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
+            $this->commands([ActionMakeCommand::class, InstallCommand::class, PruneCommand::class, RelationManagerMakeCommand::class, ResourceMakeCommand::class, UserMakeCommand::class]);
             $this->publishes([dirname(__DIR__).'/stubs' => $this->app->basePath('stubs/halogen')], 'halogen-stubs');
         }
     }

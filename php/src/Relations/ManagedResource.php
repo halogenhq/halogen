@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Relations;
+
+use Closure;
+use Halogen\Action\ActionGroup;
+use Halogen\Action\BuiltinAction;
+use Halogen\Action\CreateAction;
+use Halogen\Action\LinkAction;
+use Halogen\Eloquent\Column;
+use Halogen\Eloquent\Columns;
+use Halogen\Eloquent\Conditions;
+use Halogen\Eloquent\Relation;
+use Halogen\Form\Field;
+use Halogen\Form\Form;
+use Halogen\Form\OfferedRecords;
+use Halogen\Form\RecordsSelect;
+use Halogen\Resource;
+use Halogen\Table\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\Eloquent\Relations\Relation as EloquentRelation;
+use LogicException;
+
+/**
+ * The related resource, kept to the records that one relation of one owner relates, with the manager's form and table. A
+ * list, a write or an action that takes a resource takes this one, so nothing outside the relation is ever found.
+ *
+ * @internal
+ *
+ * @extends \Halogen\Resource<Model>
+ */
+final class ManagedResource extends Resource
+{
+    /**
+     * @param  \Halogen\Resource<Model>  $holder  The owner's resource.
+     * @param  \Halogen\Resource<Model>  $related
+     * @param  string  $ability  What the owner's policy has to allow, which each write asks again.
+     * @param  bool  $isReadOnly  Whether the owner's View page shows it.
+     */
+    public function __construct(
+        public readonly Resource $holder,
+        public readonly RegisteredManager $registered,
+        public readonly Model $owner,
+        public readonly Resource $related,
+        public readonly string $ability,
+        public readonly bool $isReadOnly = false,
+    ) {
+        $this->model = $related->model();
+    }
+
+    /**
+     * The resource's class as the host wrote it, for an event.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @return class-string<\Halogen\Resource<Model>>
+     */
+    public static function classOf(Resource $resource): string
+    {
+        return $resource instanceof self ? $resource->related::class : $resource::class;
+    }
+
+    public function form(Columns $columns): Form
+    {
+        return $this->registered->manager->form($columns);
+    }
+
+    public function table(Columns $columns): Table
+    {
+        $table = $this->registered->manager->table($columns);
+
+        return $this->isReadOnly ? $table->readOnly() : $table;
+    }
+
+    public function indexHeaderActions(): array
+    {
+        return $this->isReadOnly ? [] : $this->registered->manager->resolveHeaderActions($this->registered->owner, $this->model);
+    }
+
+    public function recordTitle(Columns $columns): ?Column
+    {
+        return $this->registered->manager->recordTitle($columns) ?? $this->related->recordTitle($columns);
+    }
+
+    public function version(Columns $columns): ?Column
+    {
+        return $this->related->version($columns);
+    }
+
+    public function tenantOwnershipRelationship(Columns $columns): ?Relation
+    {
+        return $this->related->tenantOwnershipRelationship($columns);
+    }
+
+    public function isScopedToTenant(): bool
+    {
+        return $this->related->isScopedToTenant();
+    }
+
+    public function slug(): string
+    {
+        return $this->related->slug();
+    }
+
+    public function modelLabel(): string
+    {
+        return $this->related->modelLabel();
+    }
+
+    public function pluralModelLabel(): string
+    {
+        return $this->related->pluralModelLabel();
+    }
+
+    public function navigationLabel(): string
+    {
+        return $this->related->navigationLabel();
+    }
+
+    /** Its records open in modals over the owner's page. */
+    public function isSimple(): bool
+    {
+        return true;
+    }
+
+    public function query(Builder $query): Builder
+    {
+        $query = Conditions::grouped($this->related->query($query));
+        $relation = $this->relation();
+        $related = Conditions::grouped($relation->getQuery());
+        $isPlain = $relation instanceof HasOneOrMany && $related->getQuery()->joins === null && $related->getQuery()->limit === null;
+        if ($isPlain) {
+            // On the row itself, which a write locks.
+            return Conditions::grouped($query->mergeConstraintsFrom($related));
+        }
+        $key = $query->getModel()->getQualifiedKeyName();
+
+        return $query->whereIn($key, $related->select($key)->toBase()->reorder());
+    }
+
+    public function mutateBeforeFill(Model $record, array $attributes): array
+    {
+        return $this->registered->manager->mutateBeforeFill($record, $attributes);
+    }
+
+    public function mutateBeforeCreate(array $attributes): array
+    {
+        return $this->registered->manager->mutateBeforeCreate($attributes);
+    }
+
+    public function mutateBeforeSave(Model $record, array $attributes): array
+    {
+        return $this->registered->manager->mutateBeforeSave($record, $attributes);
+    }
+
+    public function beforeCreate(Model $record): void
+    {
+        $this->registered->manager->beforeCreate($record);
+    }
+
+    public function afterCreate(Model $record): void
+    {
+        $this->registered->manager->afterCreate($record);
+    }
+
+    public function beforeSave(Model $record): void
+    {
+        $this->registered->manager->beforeSave($record);
+    }
+
+    public function afterSave(Model $record): void
+    {
+        $this->registered->manager->afterSave($record);
+    }
+
+    public function beforeDelete(Model $record): void
+    {
+        $this->registered->manager->beforeDelete($record);
+    }
+
+    public function afterDelete(Model $record): void
+    {
+        $this->registered->manager->afterDelete($record);
+    }
+
+    /** @return EloquentRelation<Model, Model, *> */
+    public function relation(): EloquentRelation
+    {
+        return $this->registered->of($this->owner);
+    }
+
+    /** With what the relation gives each of its records, short of its link to the owner. */
+    public function newRecord(): Model
+    {
+        return $this->relation()->getQuery()->newModelInstance();
+    }
+
+    /**
+     * The columns that link a record to the owner, or none where a join table does.
+     *
+     * @return array<string, mixed>
+     */
+    public function foreignKey(): array
+    {
+        $relation = $this->relation();
+
+        return $relation instanceof HasMany || $relation instanceof MorphMany
+            ? [$relation->getForeignKeyName() => $relation->getParentKey(), ...($relation instanceof MorphOneOrMany ? [$relation->getMorphType() => $relation->getMorphClass()] : [])]
+            : [];
+    }
+
+    /** @return BelongsToMany<Model, Model>|null */
+    public function join(): ?BelongsToMany
+    {
+        $relation = $this->relation();
+
+        /** @var BelongsToMany<Model, Model>|null */
+        return $relation instanceof BelongsToMany ? $relation : null;
+    }
+
+    /**
+     * Whether the manager offers the built-in action, on the record where it runs on one.
+     *
+     * @param  class-string<BuiltinAction>  $action
+     */
+    public function offers(string $action, ?Model $record): bool
+    {
+        $visible = fn (BuiltinAction $offered): bool => $offered->visible === null || ($record === null ? ($offered->visible)() : ($offered->visible)($record)) === true;
+
+        return array_any(
+            self::builtins($action === CreateAction::class ? $this->indexHeaderActions() : $this->resolveTable()->recordActions),
+            fn (BuiltinAction $offered): bool => $offered instanceof $action && $visible($offered),
+        );
+    }
+
+    /** The records that a link may choose. */
+    public function linkable(LinkAction $action): OfferedRecords
+    {
+        $title = $this->resolveRecordTitle()?->name() ?? throw new LogicException($this->registered->manager::class.' picks records that have no title.');
+
+        return new OfferedRecords($this->model, $this->join()?->getRelatedKeyName() ?? $this->relation()->getRelated()->getKeyName(), $title, $action->settings($this->unlinked()));
+    }
+
+    /** @return list<Field> What the modal of a link takes: the records, and what the rows of the join table hold. */
+    public function linkFields(LinkAction $action): array
+    {
+        // Without its owner, as the boot check builds it, nothing is linked.
+        return $this->owner->exists
+            ? [RecordsSelect::of($this->linkable($action), $this->pluralModelLabel(), $action->isPreloaded), ...($this->join() === null ? [] : $this->registered->manager->joinRowForm()->fields ?? [])]
+            : [];
+    }
+
+    /**
+     * Reads the rows of the join table for the columns that show them.
+     *
+     * @param  list<Model>  $records
+     */
+    public function loadJoinRows(array $records): void
+    {
+        $join = $this->join();
+        if ($join === null || $records === [] || ! array_any($this->resolveTable()->columns, fn ($column): bool => self::isOfJoinRow($column->column))) {
+            return;
+        }
+        $keys = array_map(fn (Model $record): mixed => $record->getAttribute($join->getRelatedKeyName()), $records);
+        $rows = $join->newPivotQuery()->whereIn($join->getQualifiedRelatedPivotKeyName(), $keys)->get()->keyBy($join->getRelatedPivotKeyName());
+        foreach ($records as $at => $record) {
+            $key = $keys[$at];
+            $record->setRelation('pivot', $join->newExistingPivot((array) (is_scalar($key) ? $rows->get((string) $key) : null)));
+        }
+    }
+
+    public static function isOfJoinRow(mixed $column): bool
+    {
+        return $column instanceof Column && is_a($column->model(), Pivot::class, true);
+    }
+
+    /** @return Closure(Builder<Model>): Builder<Model> */
+    private function unlinked(): Closure
+    {
+        return function (Builder $query): Builder {
+            $join = $this->join();
+            if ($join !== null) {
+                return $query->whereNotIn($query->qualifyColumn($join->getRelatedKeyName()), $join->newPivotQuery()->select($join->getQualifiedRelatedPivotKeyName()));
+            }
+
+            return $query->where(function (Builder $query): void {
+                foreach ($this->foreignKey() as $column => $value) {
+                    $query->orWhereNull($query->qualifyColumn($column))->orWhere($query->qualifyColumn($column), '!=', $value);
+                }
+            });
+        };
+    }
+
+    /**
+     * @param  array<mixed>  $items
+     * @return list<BuiltinAction>
+     */
+    private static function builtins(array $items): array
+    {
+        return array_merge([], ...array_values(array_map(fn (mixed $item): array => match (true) {
+            $item instanceof ActionGroup => self::builtins($item->items),
+            $item instanceof BuiltinAction => [$item],
+            default => [],
+        }, $items)));
+    }
+}

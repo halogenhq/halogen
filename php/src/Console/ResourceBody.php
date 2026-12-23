@@ -67,7 +67,8 @@ final class ResourceBody
     /** @var list<string> */
     private readonly array $unique;
 
-    public function __construct(private readonly Model $model, private readonly string $variable)
+    /** @param list<string> $filled Columns that the form and the table have no need of, since a relation fills them in. */
+    public function __construct(private readonly Model $model, private readonly string $variable, array $filled = [])
     {
         $schema = $model->getConnection()->getSchemaBuilder();
         $columns = $schema->getColumns($model->getTable());
@@ -77,7 +78,7 @@ final class ResourceBody
             $schema->getIndexes($model->getTable()),
         ));
         [$this->relations, $this->morphs] = $this->relations();
-        foreach ($columns as $column) {
+        foreach (array_filter($columns, fn (array $column): bool => ! in_array($column['name'], $filled, true)) as $column) {
             $this->add($column);
         }
     }

@@ -30,6 +30,8 @@ use Halogen\Schema\TextFormat;
 use Halogen\Schema\ValueColor;
 use Halogen\Schema\ValueLabel;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -97,6 +99,9 @@ final class TextColumn extends Column
 
     /** @internal */
     public private(set) ?Closure $url = null;
+
+    /** @internal */
+    public private(set) bool $linksToRelated = false;
 
     private bool $opensInNewTab = false;
 
@@ -410,6 +415,16 @@ final class TextColumn extends Column
     public function urlUsing(Closure $url): self
     {
         $this->url = $url;
+        $this->linksToRelated = false;
+
+        return $this;
+    }
+
+    /** Links each cell to its related record's page in the panel, where the user may open it. */
+    public function urlToRelated(): self
+    {
+        $this->url = null;
+        $this->linksToRelated = true;
 
         return $this;
     }
@@ -460,7 +475,8 @@ final class TextColumn extends Column
             ...array_keys(array_filter([
                 'has a sortableBy() or a searchableBy(), which only a computed column takes.' => ($this->sortedBy !== [] || $this->searchedBy !== []) && ! $this->column instanceof Computed,
                 'has a limitList() of no values.' => $this->listLimit !== null && $this->listLimit < 1,
-                'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null,
+                'has openUrlInNewTab() without a URL: call urlUsing().' => $this->opensInNewTab && $this->url === null && ! $this->linksToRelated,
+                'has urlToRelated(), which only a column of a relation to one record takes.' => $this->linksToRelated && ! ($this->column instanceof RelatedColumn && array_any([BelongsTo::class, HasOne::class], fn (string $kind): bool => is_a($this->column->relationType() ?? '', $kind, true))),
             ])),
         ];
     }

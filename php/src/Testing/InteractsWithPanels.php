@@ -9,10 +9,22 @@ use Halogen\I18n\Catalogs;
 use Halogen\InvalidDeclarations;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Assert;
 
 trait InteractsWithPanels
 {
+    /**
+     * The panel, to visit its pages and to run its actions: `$this->panel()->resource(PostResource::class)->index()`.
+     *
+     * @param  Model|null  $tenant  The one whose pages the test visits, on a panel that has tenants.
+     */
+    public function panel(string $id = 'admin', ?Model $tenant = null): PanelTester
+    {
+        return new PanelTester(app(Panels::class)->get($id), $tenant, fn (string $method, string $url, array $input, array $headers): TestResponse => $this->json($method, $url, $input, $headers));
+    }
+
     /** Checks each resource of the panel against its model, its policy and the migrated database. */
     public static function assertPanelBoots(string $panel = 'admin'): void
     {
