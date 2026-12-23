@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Session;
 use Tests\OctaneWorker;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\artisan;
 use function Pest\Laravel\get;
 
 /** @return array{sql: string, questions: list<string>} The queries and the abilities behind a reload of the props. */
@@ -92,7 +93,7 @@ it('finds nothing wrong with The Forge', function () {
         ->and(data_get($admin, 'plugins'))->toBe([['id' => 'redirects', 'name' => Redirects::class, 'version' => InstalledVersions::getPrettyVersion('halogen/redirects'), 'schema' => 1, 'assetModules' => [['module' => '/vendor/redirects/redirects.js', 'renderer' => null]]]])
         ->and(data_get($admin, 'themes'))->toBe([['id' => 'forge-theme', 'contract' => 3]])
         ->and(data_get($admin, 'resources.0.policy.0'))->toBe(['ability' => 'view_any', 'method' => 'PostPolicy::view_any'])
-        ->and(data_get($admin, 'untranslated.0.locale'))->toBe('vi');
+        ->and($admin)->not->toHaveKey('untranslated');
 });
 
 it('advises an index that the list lacks, which leaves the panel ready', function () {
@@ -143,4 +144,21 @@ it('serves two users from one worker, each what is theirs', function () {
         ->and($seen($page($admin)))->toBe($first)
         ->and($worker->serve(Request::create('/admin/forge/posts'))->isRedirect())->toBeTrue()
         ->and($seen($page($writer)))->toBe($second);
+});
+
+it('checks what the code declares under debug, whatever its user may see', function () {
+    config(['app.debug' => true]);
+
+    actingAs(User::query()->where('role', Role::Viewer)->firstOrFail())->get('/admin/forge')->assertOk();
+});
+
+it('holds the panel of a logged-in editor during a deploy', function () {
+    actAs(Role::Editor);
+    artisan('down');
+    try {
+        get('/admin/forge/posts')->assertServiceUnavailable();
+    } finally {
+        artisan('up');
+    }
+    get('/admin/forge/posts')->assertOk();
 });
