@@ -11,6 +11,7 @@ use Halogen\Resource;
 use Halogen\Table\Column;
 use Halogen\Table\Pagination;
 use Halogen\Table\Sort;
+use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -133,10 +134,12 @@ final readonly class TableInspection
             ...array_map(fn (Column $column): mixed => $column->isSortable ? $column->column : null, $table->columns),
             ...array_map(fn (Sort $level): mixed => $level->column, array_slice($table->defaultSort, 0, 1)),
         ];
+        $translated = array_map(fn (Column $column): string => $column->name(), array_filter($table->columns, fn (Column $column): bool => $column instanceof TextColumn && $column->isTranslatable));
         $after = $this->owner === null ? 'no index' : "no index on it after [{$this->owner}]";
         $problems = [];
         foreach ($sorted as $column) {
-            if ($column instanceof ModelColumn && ! $this->leadsAnIndex([...array_filter([$this->owner]), $column->name()])) {
+            // The list sorts a translated column by the value of one language, which no index of the whole column helps.
+            if ($column instanceof ModelColumn && ! in_array($column->name(), $translated, true) && ! $this->leadsAnIndex([...array_filter([$this->owner]), $column->name()])) {
                 $problems[$column->name()] = "{$this->at($column->name())} sorts the list with {$after}, so each sort reads the whole table.";
             }
         }

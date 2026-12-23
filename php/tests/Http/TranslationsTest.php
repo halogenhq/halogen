@@ -24,6 +24,7 @@ use Halogen\Tests\Fixtures\Lexicon\TermResource;
 use Halogen\Tests\Fixtures\Lexicon\TermTranslations;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -283,4 +284,11 @@ it('refuses translated fields that nothing reads', function () {
         ->toContain('form() [body] is translated, and TermTranslations doesn\'t know the column.')
         ->toContain('has requiredLocales() without translatable().')
         ->toContain("unique() and exists() can't compare a value across its languages.");
+});
+
+it('advises no index for the order of a translated column', function () {
+    lexicon();
+    Artisan::call('halogen:doctor', ['--json' => true]);
+
+    expect(Artisan::output())->toContain('"lexicon"')->not->toContain('terms.summary');
 });
