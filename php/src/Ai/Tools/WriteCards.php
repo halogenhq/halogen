@@ -10,14 +10,19 @@ use Halogen\ActivityLog\ActivityRecorder;
 use Halogen\Ai\ProgramOperation;
 use Halogen\Eloquent\Column as ModelColumn;
 use Halogen\Form\Field;
+use Halogen\Form\ListField;
+use Halogen\Form\Repeater;
 use Halogen\Http\ActionSchema;
 use Halogen\Http\Catalog;
+use Halogen\Http\Links;
 use Halogen\Http\ListTables;
 use Halogen\Http\RecordForm;
 use Halogen\Http\RecordQuery;
 use Halogen\Http\RecordValues;
 use Halogen\Http\RelatedCells;
+use Halogen\Http\RelatedItems;
 use Halogen\Http\ResourceAccess;
+use Halogen\PanelResources;
 use Halogen\Records\Exposed;
 use Halogen\Records\ProgramRecords;
 use Halogen\Records\WritePreview;
@@ -52,6 +57,8 @@ final readonly class WriteCards
         private RelatedCells $urls,
         private ListTables $tables,
         private ResourceAccess $access,
+        private RelatedItems $items,
+        private PanelResources $resources,
     ) {}
 
     public function ofCreate(WritePreview $save): Writes
@@ -69,7 +76,9 @@ final readonly class WriteCards
 
     public function ofUpdate(Exposed $at, Model $record, WritePreview $save): Writes
     {
-        return $this->of($at, Catalog::current()->message('actions.save'), [ProgramRecords::key($record)], $this->changes($save), $this->beside($save));
+        $dropped = $this->dropped($save, $record);
+
+        return $this->of($at, Catalog::current()->message('actions.save'), [ProgramRecords::key($record)], $this->changes($save), [...$this->beside($save), ...$dropped], isDestructive: $dropped !== []);
     }
 
     public function ofDelete(Exposed $at, Model $record): Writes
@@ -185,13 +194,51 @@ final readonly class WriteCards
     private function changes(WritePreview $save): array
     {
         $resource = $save->at->resource;
-
-        return array_map(
-            fn (ActivityChange $change): ActivityChange => $change->masked === true
+        $projection = $this->activity->projection($resource, $save->before);
+        $shown = [];
+        foreach ($projection->changes($this->recorder->changes($resource, $save->before, $save->after)) as $change) {
+            $shown[$change->field][] = $change->masked === true
                 ? new ActivityChange($change->field, $change->label, $save->values[$change->field] ?? null, null, masked: true)
-                : $change,
-            $this->activity->projection($resource, $save->before)->changes($this->recorder->changes($resource, $save->before, $save->after)),
-        );
+                : $change;
+        }
+        foreach ($projection->fields as $name => $field) {
+            if ($field instanceof ListField && $field->isJson() && ! $field->isWriteOnly() && ! ActivityRecorder::isSecret($save->after, $name)) {
+                $held = fn (?Model $record): mixed => $record === null ? null : $this->values->attributes($record, [$name])[$name] ?? null;
+                $shown[$name] = [...$shown[$name] ?? [], ...self::secrets($field, $name, $field->resolvedLabel(), $held($save->before), $held($save->after))];
+            }
+        }
+
+        return array_merge(...array_values($shown));
+    }
+
+    /**
+     * The secrets that a save sets in the items of a list, whose own change leaves them out.
+     *
+     * @return list<ActivityChange>
+     */
+    private static function secrets(ListField $list, string $path, string $label, mixed $before, mixed $after): array
+    {
+        [$before, $after, $set] = [$list->itemsIn($before), $list->itemsIn($after), []];
+        foreach ($after as $index => $item) {
+            $form = is_array($item) ? $list->itemForm($item) : null;
+            if ($form === null) {
+                continue;
+            }
+            $held = $before[$index] ?? null;
+            [$old, $new] = [is_array($held) && $list->itemForm($held) === $form ? $form->values($held) : [], $form->values($item)];
+            $place = is_int($index) ? "{$label} ".($index + 1) : $label;
+            foreach ($form->fields as $field) {
+                $name = $field->name();
+                [$at, $called, $was, $is] = [$form->path($path, $index).$name, "{$place} · {$field->resolvedLabel()}", $old[$name] ?? null, $new[$name] ?? null];
+                if ($field->isWriteOnly()) {
+                    array_push($set, ...($was === $is ? [] : [new ActivityChange($at, $called, $is, null, masked: true)]));
+                } elseif ($field instanceof ListField) {
+                    array_push($set, ...self::secrets($field, $at, $called, $was, $is));
+                }
+            }
+        }
+
+        return $set;
     }
 
     /**
@@ -204,7 +251,47 @@ final readonly class WriteCards
         $resource = $save->at->resource;
         $fields = array_filter($this->form->fields($resource, $save->before), fn (Field $field): bool => ActivityRecorder::leavesOut($resource->resolveForm()->fields, $field));
 
-        return $this->inputs($resource, array_values($fields), $save->values, $save->before);
+        // The card shows a list without items as empty, as it does a field without a value.
+        return array_map(
+            fn (ProposalInput $input): ProposalInput => $input->value === [] ? new ProposalInput($input->field, $input->label, null, $input->component) : $input,
+            $this->inputs($resource, array_values($fields), $save->values, $save->before),
+        );
+    }
+
+    /**
+     * What the save deletes and unlinks, which the values that it keeps don't tell.
+     *
+     * @return list<ProposalInput>
+     */
+    private function dropped(WritePreview $save, Model $record): array
+    {
+        $catalog = Catalog::current();
+        $fields = $this->form->fields($save->at->resource, $record);
+        $links = Links::of($fields);
+        $told = [];
+        foreach ($fields as $field) {
+            $kept = $save->values[$field->name()] ?? null;
+            if (! is_array($kept)) {
+                continue;
+            }
+            $dropped = match (true) {
+                isset($links[$field->name()]) => ['unlinked' => Links::dropped($record, $links[$field->name()], $kept)],
+                $field instanceof Repeater && ! $field->isJson() => $this->items->dropped($record, $field, $kept),
+                default => [],
+            };
+            foreach ($dropped as $how => $counts) {
+                foreach ($counts as $model => $count) {
+                    $resource = $this->resources->ofModel($model);
+                    $name = Str::snake(class_basename($model), ' ');
+                    $told[] = new ProposalInput("{$field->name()}.{$how}.".count($told), $field->resolvedLabel(), $catalog->choice('assistant.proposal.summary.records', $count, [
+                        'action' => $catalog->message($how === 'deleted' ? 'actions.delete' : 'actions.detach'),
+                        'label' => $count === 1 ? $resource?->modelLabel() ?? $name : $resource?->pluralModelLabel() ?? Str::plural($name),
+                    ]));
+                }
+            }
+        }
+
+        return $told;
     }
 
     /**
