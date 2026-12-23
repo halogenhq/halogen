@@ -93,7 +93,6 @@ const groups = [
             '/@ui-sdk/core/dist/foundation/(focus|number|platform)/',
             '/@ui-sdk/core/dist/foundation/drag-and-drop/pointer\\.js$',
             '/react/src/components/(brand-logo|environment-indicator|icon|patterns/(button|spinner|status-badge)|fields/grid|form/field-placeholder)\\.tsx$',
-            '/react/src/components/fields/control-state\\.ts$',
             '/react/src/components/ui/(avatar|button|card|checkbox|collapsible|field|input|input-group|separator|skeleton|textarea|tooltip)\\.tsx$',
             '/react/src/hooks/use-snapshot\\.ts$',
             '/react/src/lib/(clipboard|format|writes)\\.ts$',
