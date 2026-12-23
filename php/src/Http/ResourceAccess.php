@@ -9,14 +9,19 @@ use Halogen\Action\Action;
 use Halogen\Action\BoundAction;
 use Halogen\Action\CreateAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ExportAction;
+use Halogen\Action\ExportBulkAction;
 use Halogen\Action\FormAction;
+use Halogen\Action\ImportAction;
 use Halogen\Action\Item;
 use Halogen\Action\LinkAction;
 use Halogen\Action\PageAction;
 use Halogen\Action\UrlAction;
 use Halogen\Entries\ShownInfolist;
+use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\ShownForm;
+use Halogen\Imports\Importer;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Relations\ManagedResource;
@@ -25,6 +30,7 @@ use Halogen\Schema\EntryAction;
 use Halogen\Schema\FormAction as Schema;
 use Halogen\Schema\SectionAction;
 use Halogen\Table\Column;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
@@ -205,6 +211,65 @@ final readonly class ResourceAccess
     }
 
     /**
+     * Whether the user may export the list's records, which its policy's `export()` decides after `viewAny()`, where it has one.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function exports(Resource $resource): Response
+    {
+        $answer = $this->inspect($resource, 'viewAny');
+
+        return $answer->allowed() && $this->hasMethod($resource->model(), 'export') ? $this->inspect($resource, 'export') : $answer;
+    }
+
+    /**
+     * The resource's export, once its policy lets the user run it. Null where it has none.
+     *
+     * @param  Resource<*>  $resource
+     *
+     * @throws AuthorizationException
+     */
+    public function exporter(Resource $resource): ?Exporter
+    {
+        $this->exports($resource)->authorize();
+
+        return $resource->resolveExporter();
+    }
+
+    /**
+     * Whether the user may import records. The policy's `import()` decides where it has one, and else `create()`, unless the
+     * import only updates.
+     *
+     * @param  Resource<*>  $resource
+     */
+    public function imports(Resource $resource, ?Importer $importer): Response
+    {
+        $answer = $this->inspect($resource, 'viewAny');
+
+        return match (true) {
+            $answer->denied() => $answer,
+            $this->hasMethod($resource->model(), 'import') => $this->inspect($resource, 'import'),
+            $importer?->isUpdateOnly === true => $answer,
+            default => $this->inspect($resource, 'create'),
+        };
+    }
+
+    /**
+     * The resource's import, once its policy lets the user run it. Null where it has none.
+     *
+     * @param  Resource<*>  $resource
+     *
+     * @throws AuthorizationException
+     */
+    public function importer(Resource $resource): ?Importer
+    {
+        $importer = $resource->resolveImporter();
+        $this->imports($resource, $importer)->authorize();
+
+        return $importer;
+    }
+
+    /**
      * Whether the action's policy lets the user run it, on the record where it runs on one.
      *
      * @param  Resource<*>  $resource
@@ -220,6 +285,8 @@ final readonly class ResourceAccess
         }
 
         return match (true) {
+            $shown instanceof ExportAction, $shown instanceof ExportBulkAction => $this->exports($resource),
+            $shown instanceof ImportAction => $this->imports($resource, $resource->resolveImporter()),
             $action->handler instanceof FormAction => $this->mayRun($resource, $action->handler->ability(), $record),
             $action->handler instanceof PageAction => $this->gate->inspect($action->handler->ability(), $action->handler->abilityModel() ?? []),
             $action->handler !== null => $this->gate->inspect($action->handler->ability(), self::subject($resource, $record)),

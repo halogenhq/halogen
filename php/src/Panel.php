@@ -82,6 +82,8 @@ final class Panel
 
     private ?string $filesDisk = null;
 
+    private int $exportsRetention = 7;
+
     private ?string $locale = null;
 
     /** @var (Closure(Request): ?string)|null */
@@ -463,6 +465,17 @@ final class Panel
         return $this;
     }
 
+    /**
+     * How many days the file of a queued export, and that of an import's failed rows, can be downloaded. Seven, unless set.
+     * `halogen:prune` deletes them after that.
+     */
+    public function exportsRetention(int $days): self
+    {
+        $this->exportsRetention = $days > 0 ? $days : throw new InvalidArgumentException('A file is kept for a day at least.');
+
+        return $this;
+    }
+
     /** The panel's language, such as `vi`. The application's, unless set. */
     public function locale(string $locale): self
     {
@@ -606,6 +619,7 @@ final class Panel
             assetModules: $this->assetModules,
             shell: $this->shell,
             filesDisk: $this->filesDisk ?? config()->string('filesystems.default'),
+            exportsRetention: $this->exportsRetention,
             locale: $this->locale,
             localeUsing: $this->localeUsing,
             translations: $this->translations,

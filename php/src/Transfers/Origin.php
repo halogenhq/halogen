@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Transfers;
+
+use Halogen\I18n\Timezone;
+use Halogen\PanelDefinition;
+use Halogen\Relations\ManagedResource;
+use Halogen\Resource;
+use Halogen\Support\RecordKey;
+use Halogen\Tenancy\CurrentTenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+use LogicException;
+
+/**
+ * Who exports or imports the records of which list, as a job asks again for the user.
+ *
+ * @internal
+ */
+final readonly class Origin
+{
+    private const string DIRECTORY = 'halogen-files';
+
+    /**
+     * @param  class-string<\Halogen\Resource<Model>>  $resource  The owner's, for a relation manager.
+     * @param  string|null  $tenant  Its route key.
+     * @param  string|null  $relation  The relation manager's name.
+     * @param  string|null  $owner  The route key of the manager's owner.
+     */
+    public function __construct(
+        public string $panel,
+        public int|string $user,
+        public string $resource,
+        public ?string $tenant,
+        public ?string $relation,
+        public ?string $owner,
+        public string $locale,
+        public string $timezone,
+    ) {}
+
+    /** @param \Halogen\Resource<Model> $resource */
+    public static function of(PanelDefinition $panel, Resource $resource, CurrentTenant $tenant): self
+    {
+        $key = $tenant->get()?->getRouteKey();
+
+        return new self(
+            $panel->id,
+            Auth::id() ?? throw new LogicException('Only a user who logged in exports and imports.'),
+            $resource instanceof ManagedResource ? $resource->holder::class : $resource::class,
+            is_scalar($key) ? (string) $key : null,
+            $resource instanceof ManagedResource ? $resource->registered->name : null,
+            $resource instanceof ManagedResource ? (string) RecordKey::of($resource->owner->getRouteKey()) : null,
+            app()->getLocale(),
+            Timezone::current(),
+        );
+    }
+
+    public static function directoryOf(string $panel): string
+    {
+        return self::DIRECTORY."/{$panel}";
+    }
+
+    /** One for each user and list, so that nobody finds another's file under its name. */
+    public function directory(): string
+    {
+        return self::directoryOf($this->panel).'/'.hash('sha256', serialize([(string) $this->user, $this->resource, $this->tenant, $this->relation, $this->owner]));
+    }
+
+    /**
+     * The URL of one of the transfer's own routes.
+     *
+     * @param  array<string, string>  $parameters
+     * @return array{string, array<string, string>}
+     */
+    public function route(string $slug, string $verb, array $parameters = []): array
+    {
+        return [
+            "halogen.{$this->panel}.{$slug}.".($this->relation === null ? '' : 'relations.').$verb,
+            [...array_filter(['tenant' => $this->tenant, 'owner' => $this->owner, 'relation' => $this->relation], is_string(...)), ...$parameters],
+        ];
+    }
+}

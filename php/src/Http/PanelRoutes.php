@@ -17,9 +17,11 @@ use Halogen\Http\Controllers\ConfirmPasswordController;
 use Halogen\Http\Controllers\DashboardController;
 use Halogen\Http\Controllers\DatabaseNotificationController;
 use Halogen\Http\Controllers\EmailVerificationController;
+use Halogen\Http\Controllers\ExportController;
 use Halogen\Http\Controllers\FileController;
 use Halogen\Http\Controllers\FormStateController;
 use Halogen\Http\Controllers\HomeController;
+use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
 use Halogen\Http\Controllers\OptionFormController;
@@ -32,6 +34,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\TransferOptionsController;
 use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
 use Halogen\Http\Middleware\AuthenticateSession;
@@ -228,7 +231,7 @@ final readonly class PanelRoutes
         foreach ($this->managers->pages($resource) as $manager) {
             $routes["relation.{$manager->slug()}"] = $router->get("{$slug}/{record}/{$manager->slug()}", RelationPageController::class)->defaults('relation', $manager->name);
         }
-        self::name($routes, $class, $resource);
+        self::name([...$routes, ...self::transfers($router, "{$slug}/")], $class, $resource);
         if ($this->managers->of($resource) !== []) {
             $router->prefix("{$slug}/{owner}/relations/{relation}")->name(PanelResources::routeName($resource).'.relations.')->middleware(BindRelationManager::class)
                 ->group(fn (Router $router) => $this->relations($router, $class));
@@ -280,6 +283,31 @@ final readonly class PanelRoutes
     }
 
     /**
+     * Those of a list's export and import.
+     *
+     * @return array<string, Route>
+     */
+    private static function transfers(Router $router, string $list = ''): array
+    {
+        $throttle = ThrottleRequests::using(LiveRequests::LIMITER);
+        $ulid = '[0-9A-Za-z]{26}';
+        $routes = [
+            'exports.store' => $router->post("{$list}exports", [ExportController::class, 'store']),
+            'exports.stream' => $router->get("{$list}exports/streams/{token}", [ExportController::class, 'stream']),
+            'exports.show' => $router->get("{$list}exports/{file}", [ExportController::class, 'show'])->where('file', $ulid.'\.[a-z0-9]+'),
+            'imports.store' => $router->post("{$list}imports", [ImportController::class, 'store']),
+            'imports.example' => $router->get("{$list}imports/example", [ImportController::class, 'example']),
+            'imports.failures' => $router->get("{$list}imports/{import}/failures", [ImportController::class, 'failures'])->where('import', $ulid),
+        ];
+        foreach (['export', 'import'] as $transfer) {
+            $routes["{$transfer}s.form-state"] = $router->post("{$list}{$transfer}s/form-state", [TransferOptionsController::class, 'formState'])->middleware($throttle)->defaults('transfer', $transfer);
+            $routes["{$transfer}s.options"] = $router->get("{$list}{$transfer}s/fields/{field}/options", [TransferOptionsController::class, 'options'])->defaults('transfer', $transfer);
+        }
+
+        return $routes;
+    }
+
+    /**
      * @param  array<string, Route>  $routes
      * @param  \Halogen\Resource<Model>  $resource
      */
@@ -320,7 +348,7 @@ final readonly class PanelRoutes
             'record-action.form-state' => $router->post('{record}/actions/{action}/form-state', [ActionController::class, 'formState'])->middleware($throttle),
             'record-action-options' => $router->get('{record}/actions/{action}/fields/{field}/options', [ActionController::class, 'options']),
         ];
-        foreach ($routes as $verb => $route) {
+        foreach ([...$routes, ...self::transfers($router)] as $verb => $route) {
             $route->name($verb)->defaults('resource', $class);
         }
     }

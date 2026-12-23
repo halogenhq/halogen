@@ -14,6 +14,7 @@ use Halogen\Navigation\NavigationProblems;
 use Halogen\Relations\ManagedResource;
 use Halogen\Relations\RelationManagers;
 use Halogen\Tenancy\CurrentTenant;
+use Halogen\Transfers\TransferProblems;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
@@ -43,11 +44,12 @@ final class PanelResources
         Container $container,
         Declarations $declarations,
         Catalogs $catalogs,
+        TransferProblems $transfers,
     ) {
         $this->resources = self::build($panel, $container);
         if (config()->boolean('app.debug')) {
             $modules = new AssetModules($panel);
-            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems()], $modules, $panel->filesDisk);
+            $declarations->check([...$this->resources, ...AccountResource::of($panel, $container)], $panel->tenant, [...AccountProblems::of($panel), ...$catalogs->problems($panel), ...NavigationProblems::of($panel, $this->resources), ...$modules->problems(), ...$transfers->declared($panel, $this->resources)], $modules, $panel->filesDisk);
         }
     }
 

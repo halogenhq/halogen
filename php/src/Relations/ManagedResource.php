@@ -13,10 +13,12 @@ use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Conditions;
 use Halogen\Eloquent\Relation;
+use Halogen\Export\Exporter;
 use Halogen\Form\Field;
 use Halogen\Form\Form;
 use Halogen\Form\OfferedRecords;
 use Halogen\Form\RecordsSelect;
+use Halogen\Imports\Importer;
 use Halogen\Resource;
 use Halogen\Table\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -83,6 +85,16 @@ final class ManagedResource extends Resource
     public function indexHeaderActions(): array
     {
         return $this->isReadOnly ? [] : $this->registered->manager->resolveHeaderActions($this->registered->owner, $this->model);
+    }
+
+    public function export(Columns $columns): ?Exporter
+    {
+        return $this->isReadOnly ? null : $this->registered->manager->export($columns);
+    }
+
+    public function import(Columns $columns): ?Importer
+    {
+        return $this->isReadOnly ? null : $this->registered->manager->import($columns);
     }
 
     public function recordTitle(Columns $columns): ?Column
@@ -246,7 +258,7 @@ final class ManagedResource extends Resource
         $visible = fn (BuiltinAction $offered): bool => $offered->visible === null || ($record === null ? ($offered->visible)() : ($offered->visible)($record)) === true;
 
         return array_any(
-            self::builtins($action === CreateAction::class ? $this->indexHeaderActions() : $this->resolveTable()->recordActions),
+            ActionGroup::within($action === CreateAction::class ? $this->indexHeaderActions() : $this->resolveTable()->recordActions, BuiltinAction::class),
             fn (BuiltinAction $offered): bool => $offered instanceof $action && $visible($offered),
         );
     }
@@ -307,18 +319,5 @@ final class ManagedResource extends Resource
                 }
             });
         };
-    }
-
-    /**
-     * @param  array<mixed>  $items
-     * @return list<BuiltinAction>
-     */
-    private static function builtins(array $items): array
-    {
-        return array_merge([], ...array_values(array_map(fn (mixed $item): array => match (true) {
-            $item instanceof ActionGroup => self::builtins($item->items),
-            $item instanceof BuiltinAction => [$item],
-            default => [],
-        }, $items)));
     }
 }

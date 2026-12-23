@@ -1,0 +1,240 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Imports;
+
+use BackedEnum;
+use Halogen\Action\Input;
+use Halogen\Eloquent\ModelCast;
+use Halogen\Eloquent\RelatedColumn;
+use Halogen\Eloquent\ValueKind;
+use Halogen\Form\ChoosesRecords;
+use Halogen\Form\Field;
+use Halogen\Http\Catalog;
+use Halogen\Http\RecordForm;
+use Halogen\Http\RecordWriter;
+use Halogen\Http\RelatedRecords;
+use Halogen\Http\ResourceAccess;
+use Halogen\Resource;
+use Halogen\Transfers\TransferOptions;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+/**
+ * Writes one row as the resource's form writes what a browser sends, and asks the same policy.
+ *
+ * @internal
+ */
+final readonly class RowImport
+{
+    // Of a row that finds and writes its record.
+    private const int LOCK_SECONDS = 60;
+
+    public function __construct(
+        private Imports $imports,
+        private RecordForm $form,
+        private RecordWriter $writer,
+        private ResourceAccess $access,
+        private RelatedRecords $related,
+        private ImportReceipts $receipts,
+        private Repository $cache,
+    ) {}
+
+    /**
+     * Null once the record is written, or why it isn't. Anything else than a refusal throws, for the queue to try again.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $cells
+     */
+    public function write(Resource $resource, Importer $importer, ImportRun $run, int $line, array $cells): ?string
+    {
+        $options = TransferOptions::input($importer->options, $run->options);
+        try {
+            $values = $this->values($resource, $importer, $run, $cells, $options);
+            $name = $importer->resolve?->name();
+            $held = $name === null ? null : $this->held($resource, $name, $values);
+            if ($name === null || $held === null) {
+                $this->save($resource, $importer, $run, $line, null, $values, $options);
+
+                return null;
+            }
+            // Of two rows of one record, in jobs that run at once, the second finds what the first created.
+            $this->alone([$run->origin->panel, $run->origin->tenant, $run->resource, $run->origin->owner, $name, $held], function () use ($resource, $importer, $run, $line, $values, $options, $name, $held): void {
+                $query = $resource->scopedQuery();
+                $this->save($resource, $importer, $run, $line, $query->where($query->qualifyColumn($name), $held)->first(), $values, $options);
+            });
+
+            return null;
+        } catch (ValidationException $invalid) {
+            return implode(' ', array_unique($invalid->validator->errors()->all()));
+        } catch (RefusedRow $refused) {
+            return $refused->getMessage();
+        } catch (ModelNotFoundException) {
+            return Catalog::current()->message('imports.row.not_found');
+        } catch (AuthorizationException $denied) {
+            // Laravel has words of its own where the policy gives none.
+            return $denied->getMessage() === (new AuthorizationException)->getMessage() ? Catalog::current()->message('imports.row.forbidden') : $denied->getMessage();
+        } catch (HttpExceptionInterface $refused) {
+            return match (true) {
+                $refused->getStatusCode() === 404 => Catalog::current()->message('imports.row.not_found'),
+                $refused->getStatusCode() >= 500 => throw $refused,
+                $refused->getMessage() !== '' => $refused->getMessage(),
+                default => Catalog::current()->message('imports.row.forbidden'),
+            };
+        }
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $values
+     */
+    private function save(Resource $resource, Importer $importer, ImportRun $run, int $line, ?Model $record, array $values, Input $options): void
+    {
+        if ($record === null && $importer->isUpdateOnly) {
+            throw new RefusedRow(Catalog::current()->message('imports.row.no_record'));
+        }
+        (new ($resource->model()))->getConnection()->transaction(function () use ($resource, $importer, $run, $line, $record, $values, $options): void {
+            if ($record === null) {
+                $this->create($resource, $importer, $values, $options);
+            } else {
+                $this->writer->update($resource, $record, Request::create('/', 'PATCH', $values));
+            }
+            $this->receipts->keep($run, $line);
+        });
+    }
+
+    /**
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $values
+     */
+    private function create(Resource $resource, Importer $importer, array $values, Input $options): void
+    {
+        $this->access->authorizeSave($resource, null);
+        $fills = [];
+        foreach ($importer->fills as [$column, $fill]) {
+            $fills[$column->name()] = $fill($options);
+        }
+        // A blank cell of a new record leaves the value to the form's default.
+        $values = array_filter($values, fn (mixed $value): bool => $value !== null);
+        $seen = $this->form->fields($resource, null);
+        $names = array_map(fn (Field $field): string => $field->name(), $seen);
+        $taken = $this->form->input($resource, $seen, [...$values, ...array_map(self::sent(...), array_intersect_key($fills, array_flip($names)))]);
+
+        // A value of the host's stands where the user has no field of it.
+        $this->writer->create($resource, [...$taken, ...array_diff_key($fills, array_flip($names))]);
+    }
+
+    /**
+     * What the row holds of each column, as a browser sends it.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  list<string>  $cells
+     * @return array<string, mixed>
+     */
+    private function values(Resource $resource, Importer $importer, ImportRun $run, array $cells, Input $options): array
+    {
+        $values = [];
+        foreach ($this->imports->columns($resource, $importer) as $offered) {
+            $at = $run->positions[$offered->name] ?? null;
+            if ($at === null) {
+                continue;
+            }
+            $column = $offered->column;
+            $text = $cells[$at] ?? '';
+            $cast = $column->cast === null ? $text : ($column->cast)($text, $options);
+            $text = is_string($cast) ? trim($cast) : '';
+            if ($text === '') {
+                if (! $column->isBlankIgnored) {
+                    $values[$offered->name] = null;
+                }
+
+                continue;
+            }
+            $values[$offered->name] = $column->column instanceof RelatedColumn
+                ? $this->relatedKey($offered, $column->column, $text) ?? throw new RefusedRow(Catalog::current()->message('imports.row.no_match', ['column' => $run->header[$at], 'value' => $text]))
+                : self::value($offered, $text);
+        }
+
+        return $values;
+    }
+
+    private static function value(OfferedColumn $offered, string $text): mixed
+    {
+        $source = $offered->column->column;
+        $cast = $source instanceof RelatedColumn ? null : $source->cast();
+        if ($offered->column->separator === null && ModelCast::isJson($cast) && in_array($text[0], ['[', '{'], true)) {
+            return json_decode($text, true) ?? $text;
+        }
+        if ($offered->column->separator !== null || ModelCast::isJson($cast)) {
+            return array_values(array_filter(array_map(trim(...), explode($offered->column->separator ?: ',', $text)), fn (string $item): bool => $item !== ''));
+        }
+        // The rule of a boolean takes no words.
+        $isBoolean = $cast !== null && ValueKind::ofCast($cast) === ValueKind::Boolean;
+
+        return $isBoolean ? filter_var($text, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $text : $text;
+    }
+
+    /**
+     * The key of the record whose title the text is, of those that the form's field offers the user.
+     *
+     * @param  RelatedColumn<*, mixed>  $title
+     */
+    private function relatedKey(OfferedColumn $offered, RelatedColumn $title, string $text): ?string
+    {
+        $records = $offered->field instanceof ChoosesRecords ? $offered->field->relatedRecords() : null;
+        if ($records === null) {
+            return null;
+        }
+        foreach (array_unique(array_filter([$text, $offered->column->fallback], is_string(...))) as $name) {
+            $query = $this->related->offered($records, null);
+            $key = $query->where($query->qualifyColumn($title->name()), $name)->first()?->getAttribute($records->key);
+            if (is_scalar($key)) {
+                return (string) $key;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The value that the record of the row has in its table, once the field cleaned it. Null for one that no record has.
+     *
+     * @param  \Halogen\Resource<Model>  $resource
+     * @param  array<string, mixed>  $values
+     */
+    private function held(Resource $resource, string $name, array $values): int|float|string|null
+    {
+        $field = array_find($resource->resolveForm()->fields, fn (Field $field): bool => $field->name() === $name);
+        if ($field === null || ! isset($values[$name])) {
+            return null;
+        }
+        $value = $field->store($field->receive($values[$name]));
+        $raw = blank($value) ? null : $field->column->holder()->forceFill([$name => $value])->getAttributes()[$name] ?? null;
+
+        return is_int($raw) || is_float($raw) || is_string($raw) ? $raw : null;
+    }
+
+    /**
+     * @param  list<mixed>  $record  What names it.
+     * @param  callable(): void  $write
+     */
+    private function alone(array $record, callable $write): void
+    {
+        $store = $this->cache->getStore();
+        $store instanceof LockProvider
+            ? $store->lock('halogen-import:'.hash('sha256', serialize($record)), self::LOCK_SECONDS)->block(self::LOCK_SECONDS, $write)
+            : $write();
+    }
+
+    private static function sent(mixed $value): mixed
+    {
+        return $value instanceof BackedEnum ? $value->value : $value;
+    }
+}

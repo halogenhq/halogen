@@ -16,6 +16,7 @@ use Halogen\Action\KeyBinding;
 use Halogen\Action\LinkAction;
 use Halogen\Action\Modal;
 use Halogen\Action\SaveSectionAction;
+use Halogen\Action\TransferAction;
 use Halogen\Action\UrlAction;
 use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Columns;
@@ -166,6 +167,17 @@ final readonly class ActionSchema
     }
 
     /**
+     * What the dialog of an export or an import asks for.
+     *
+     * @param  \Halogen\Resource<*>  $resource
+     * @return list<Component>|Absent
+     */
+    public function options(Resource $resource, ?BoundAction $options): array|Absent
+    {
+        return $options === null ? Absent::Property : ($this->modal($resource, $options) ?: Absent::Property);
+    }
+
+    /**
      * What the user sees of the action's modal.
      *
      * @param  \Halogen\Resource<*>  $resource
@@ -196,6 +208,7 @@ final readonly class ActionSchema
             $bound->name === 'replicate' => [Icon::Copy, false, true],
             $bound->name === 'edit' => [Icon::Pencil, false, false],
             $bound->name === 'create' => [Icon::Plus, false, false],
+            $shown instanceof TransferAction => [$bound->name === 'export' ? Icon::Download : Icon::Upload, false, false],
             $shown instanceof LinkAction => [Icon::Link, false, false],
             $bound->name === 'detach', $bound->name === 'dissociate' => [Icon::LinkOff, true, true],
             default => [Icon::Eye, false, false],

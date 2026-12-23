@@ -15,6 +15,7 @@ use Halogen\Navigation\NavigationProblems;
 use Halogen\Notifications\StoredNotification;
 use Halogen\PanelResources;
 use Halogen\Panels;
+use Halogen\Transfers\TransferProblems;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -57,6 +58,8 @@ trait InteractsWithPanels
                 ...NavigationProblems::of($definition, $resources),
                 ...$modules->problems(),
                 ...app(UserNotifications::class)->problems($definition),
+                ...app(TransferProblems::class)->declared($definition, $resources),
+                ...app(TransferProblems::class)->migrated($definition, $resources),
             ], $modules, $definition->filesDisk);
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();

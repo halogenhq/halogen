@@ -33,6 +33,7 @@ final readonly class PanelDefinition
      * @param  list<class-string<Widget<NoFilters>>|Placement<NoFilters>>  $widgets
      * @param  array<string, mixed>  $shell  The panel's props that a setter set, by their names.
      * @param  string  $filesDisk  Where an upload waits for its save.
+     * @param  int  $exportsRetention  In days.
      * @param  (Closure(Request): ?string)|null  $localeUsing
      * @param  array<string, string>  $translations  The path of each language's.
      * @param  (Closure(Request): ?string)|null  $timezoneUsing
@@ -53,6 +54,7 @@ final readonly class PanelDefinition
         public array $assetModules,
         public array $shell,
         public string $filesDisk,
+        public int $exportsRetention,
         public ?string $locale,
         public ?Closure $localeUsing,
         public array $translations,

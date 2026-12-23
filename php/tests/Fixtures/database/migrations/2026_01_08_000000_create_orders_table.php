@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('orders', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('publication_id')->constrained();
+            $table->foreignId('issue_id')->nullable()->constrained();
+            $table->foreignId('packer_id')->nullable()->constrained('users');
+            $table->string('reference');
+            $table->string('email');
+            $table->string('status')->default('open');
+            $table->integer('total')->default(0);
+            $table->integer('cost')->nullable();
+            $table->decimal('weight')->nullable();
+            $table->date('sent_on')->nullable();
+            $table->timestamp('paid_at')->nullable();
+            $table->boolean('is_gift')->default(false);
+            $table->json('tags')->nullable();
+            $table->string('note')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('jobs', function (Blueprint $table) {
+            $table->id();
+            $table->string('queue')->index();
+            $table->longText('payload');
+            $table->unsignedTinyInteger('attempts');
+            $table->unsignedInteger('reserved_at')->nullable();
+            $table->unsignedInteger('available_at');
+            $table->unsignedInteger('created_at');
+        });
+        Schema::create('job_batches', function (Blueprint $table) {
+            $table->string('id')->primary();
+            $table->string('name');
+            $table->integer('total_jobs');
+            $table->integer('pending_jobs');
+            $table->integer('failed_jobs');
+            $table->longText('failed_job_ids');
+            $table->mediumText('options')->nullable();
+            $table->integer('cancelled_at')->nullable();
+            $table->integer('created_at');
+            $table->integer('finished_at')->nullable();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('job_batches');
+        Schema::dropIfExists('jobs');
+        Schema::dropIfExists('orders');
+    }
+};

@@ -18,6 +18,11 @@ use Halogen\Tests\Fixtures\Dashboards\DeskDashboard;
 use Halogen\Tests\Fixtures\Dashboards\Faulty\BrokenDashboard;
 use Halogen\Tests\Fixtures\Dashboards\NewsroomDashboard;
 use Halogen\Tests\Fixtures\Dashboards\Visitors;
+use Halogen\Tests\Fixtures\Depot\DepotIssue;
+use Halogen\Tests\Fixtures\Depot\Faulty\BrokenOrderResource;
+use Halogen\Tests\Fixtures\Depot\Order;
+use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Newsroom\Publication;
 use Halogen\Tests\Fixtures\Studio\AboutPage;
 use Halogen\Tests\Fixtures\Studio\CalendarPage;
 use Halogen\Tests\Fixtures\Studio\Faulty\BoardPage;
@@ -29,6 +34,7 @@ use Halogen\Tests\Fixtures\Studio\SiteCluster;
 use Halogen\Tests\Fixtures\Studio\SketchResource;
 use Halogen\Tests\Fixtures\Studio\StoryResource;
 use Halogen\Tests\StudioTestCase;
+use Halogen\Transfers\TransferProblems;
 
 uses(StudioTestCase::class);
 
@@ -158,4 +164,28 @@ it('gives a panel one home, outside every cluster', function () {
 
     expect(fn () => PanelResources::build((clone $panel)->pages([NewsroomDashboard::class, $home::class])->definition(), app()))->toThrow(LogicException::class, 'has the slug [], which')
         ->and(fn () => PanelResources::build((clone $panel)->pages([DeskDashboard::class])->widgets([Visitors::class])->definition(), app()))->toThrow(LogicException::class, 'has widgets() and no home');
+});
+
+it('lists what keeps an export and an import from their files', function () {
+    $panel = Panel::make('faulty')->renderer(PlainRenderer::class)->accessFor('open-admin')->tenant(Publication::class)->resources([BrokenOrderResource::class]);
+
+    $definition = $panel->definition();
+    $resources = PanelResources::build($definition, app());
+    config(['filesystems.disks.public' => ['driver' => 'local', 'root' => storage_path('app/public'), 'url' => '/storage', 'visibility' => 'public']]);
+
+    expect(array_map(fn (string $problem): string => str_replace(BrokenOrderResource::class, '', $problem), array_slice(panelProblems($panel), 1)))->toBe([
+        '::export(): two formats are [csv].',
+        '::export(): two columns are [reference].',
+        '::export(): [packer__password] would tell what '.Editor::class.' hides.',
+        '::export(): [title] names a column of '.DepotIssue::class.", but the resource's model is ".Order::class.'.',
+        '::import(): [total] is no field that the form writes, which an import writes through.',
+        "::import(): [email] has a fallback(), which only a relationship's column takes.",
+        "::import(): [packer.name] finds a record by its title, and the form's field offers none. Make it a Select::relationship().",
+        '::import(): resolveRecord() finds records by [note], which the import has no column of.',
+        '::import(): options() asks for [password], and a queue keeps neither a file nor a password.',
+    ])
+        ->and(app(TransferProblems::class)->declared($definition, $resources))->toBe(['The queue tells the user under the bell that an import or a queued export ended: add databaseNotifications() to the [faulty] panel.'])
+        ->and(app(TransferProblems::class)->declared($panel->databaseNotifications()->definition(), $resources))->toBe([
+            "The files of exports and imports are on [public], a public disk, where anyone reads them. Name a private one with `fileDisk()`, or with the panel's `filesDisk()`.",
+        ]);
 });
