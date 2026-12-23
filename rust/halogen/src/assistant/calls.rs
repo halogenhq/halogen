@@ -220,6 +220,7 @@ impl<U: PanelUser> Calls<'_, U> {
                 self.panel.trans("assistant.did.shared", &[]),
                 Vec::new(),
                 None,
+                None,
             );
         }
         if call.name == SUGGEST_EDITS
