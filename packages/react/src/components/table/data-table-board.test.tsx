@@ -51,10 +51,10 @@ function renderBoard(columns: Column[], props: Partial<ComponentProps<typeof Dat
             defaultPaginationPageOption: 10,
         },
     } as unknown as Resource;
-    render(
+    const board = (data: ResourceRecord[]) => (
         <DataTable
             resource={resource}
-            records={{ data: records, per_page: 10, total: 1 } as never}
+            records={{ data, per_page: 10, total: 1 } as never}
             boardColumns={[
                 { value: 'draft', label: 'Draft', total: 1 },
                 { value: 'ready', label: 'Ready', total: 0 },
@@ -73,8 +73,10 @@ function renderBoard(columns: Column[], props: Partial<ComponentProps<typeof Dat
                 } as never
             }
             {...props}
-        />,
+        />
     );
+    const { rerender } = render(board(records));
+    return (data: ResourceRecord[]) => rerender(board(data));
 }
 
 describe('DataTableBoard', () => {
@@ -139,6 +141,21 @@ describe('DataTableBoard', () => {
                 ],
             }),
         );
+    });
+
+    it('hands the focus of a card that leaves the list to the one that takes its place, or to the last', async () => {
+        const [first, second, third] = ['First', 'Second', 'Third'].map((title, at) => ({
+            ...records[0],
+            id: at + 1,
+            title,
+        }));
+        const show = renderBoard([], { can: { '1': ['view'], '2': ['view'], '3': ['view'] } });
+        show([first, second, third]);
+        (await screen.findByRole('link', { name: 'Second' })).focus();
+        show([first, third]);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Third' })));
+        show([first]);
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('link', { name: 'First' })));
     });
 
     it('offers no move to a user who may not change the record', async () => {

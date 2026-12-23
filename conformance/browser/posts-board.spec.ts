@@ -138,13 +138,18 @@ test.describe('the desk', () => {
             await page.getByRole('menuitemradio', { name: to }).click();
             await saved;
         };
-        await moveTo('Draft', 'In review');
-        await expect(toast(page, `${title} moved to In review`)).toBeVisible();
-        await expect(card(stage(page, 'Draft'), title)).toBeHidden();
-        await expect(stage(page, 'Draft').getByRole('listitem').first().getByRole('link').first()).toBeFocused();
-
-        await page.goto(BOARD);
-        await moveTo('In review', 'Draft');
+        const drafts = stage(page, 'Draft').getByRole('listitem');
+        const place = (await drafts.allInnerTexts()).findIndex((text) => text.includes(title));
+        try {
+            await moveTo('Draft', 'In review');
+            await expect(toast(page, `${title} moved to In review`)).toBeVisible();
+            await expect(card(stage(page, 'Draft'), title)).toBeHidden();
+            await expect(drafts.nth(place).getByRole('link').first()).toBeFocused();
+        } finally {
+            await page.goto(BOARD);
+            await expect(stage(page, 'Draft')).toBeVisible();
+            if (await card(stage(page, 'In review'), title).isVisible()) await moveTo('In review', 'Draft');
+        }
         await expect(card(stage(page, 'Draft'), title)).toBeVisible();
     });
 
