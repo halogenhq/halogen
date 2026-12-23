@@ -179,7 +179,7 @@ it('gives a post the title\'s own tag of the name or the handle', function () {
 
     $manager->store(['name' => $tag->name, 'handle' => 'another'])->assertSaved();
     $manager->store(['name' => 'Another', 'handle' => Str::upper($tag->handle)])->assertSaved();
-    expect($post->tags()->get()->modelKeys())->toBe([$tag->id])->and(Tag::query()->count())->toBe($count);
+    expect($post->tags()->pluck('post_tags.id')->all())->toBe([$tag->id])->and(Tag::query()->count())->toBe($count);
 
     $manager->store(['name' => 'Brand new', 'handle' => 'BrandNew'])->assertSaved();
     expect($post->tags()->pluck('handle')->all())->toContain('brandnew')->and(Tag::query()->count())->toBe($count + 1);
