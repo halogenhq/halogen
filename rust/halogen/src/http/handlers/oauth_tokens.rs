@@ -95,6 +95,7 @@ pub(crate) async fn store<U: PanelUser, I: PanelId>(
                 let asked = AssertionRequest {
                     assertion,
                     client_id: &client.client_id,
+                    client_name: &client.name,
                     issuer: &issuer,
                     resource: &resource,
                 };

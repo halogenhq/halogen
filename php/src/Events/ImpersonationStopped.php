@@ -11,5 +11,6 @@ final readonly class ImpersonationStopped
         public string $panel,
         public int|string|null $actor,
         public int|string|null $impersonated,
+        public ?string $ip,
     ) {}
 }

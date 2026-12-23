@@ -21,6 +21,17 @@ enum LoggedEvent: string
     case LoggedIn = 'logged_in';
     case LoggedOut = 'logged_out';
     case PasswordReset = 'password_reset';
+    case PasswordChanged = 'password_changed';
+    case SecondFactorEnabled = 'second_factor_enabled';
+    case SecondFactorDisabled = 'second_factor_disabled';
+    case RecoveryCodesRegenerated = 'recovery_codes_regenerated';
+    case PasskeyAdded = 'passkey_added';
+    case PasskeyRemoved = 'passkey_removed';
+    case EmailChangeRequested = 'email_change_requested';
+    case EmailChanged = 'email_changed';
+    case EmailChangeReverted = 'email_change_reverted';
+    case ImpersonationStarted = 'impersonation_started';
+    case ImpersonationStopped = 'impersonation_stopped';
     case AccountDeleted = 'account_deleted';
     case AuthorizationDenied = 'authorization_denied';
     case ExportDownloaded = 'export_downloaded';

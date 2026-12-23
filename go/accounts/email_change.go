@@ -24,7 +24,7 @@ type HasEmailChangeVerification interface {
 }
 
 // EmailChangeRequested records the pair of mails sent to the user.
-type EmailChangeRequested struct{ Panel, Actor string }
+type EmailChangeRequested struct{ Panel, Actor, IP string }
 
 // EmailChanged records acceptance of a replacement address.
 type EmailChanged struct{ Panel, Actor, IP string }

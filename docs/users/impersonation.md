@@ -97,7 +97,7 @@ Halogen also checks the admin's own account on every request. If their password 
 
 ## Keeping a record
 
-Halogen fires an `ImpersonationStarted` event and an `ImpersonationStopped` event. Both hold the ID of the admin as :rust[`actor`]:go[`Actor`]:php[`actor`] and of the colleague as :rust[`impersonated`]:go[`Impersonated`]:php[`impersonated`]. You may listen to them and save who acted as whom. The [events page](../reference/events.md) lists their fields.
+Halogen fires an `ImpersonationStarted` event and an `ImpersonationStopped` event. Both hold the ID of the admin as :rust[`actor`]:go[`Actor`]:php[`actor`] and of the colleague as :rust[`impersonated`]:go[`Impersonated`]:php[`impersonated`]. The [activity log](../resources/activity-log.md) keeps who acted as whom, and you may listen to the events yourself. The [events page](../reference/events.md) lists their fields.
 
 Neither switch counts as a login, so :rust[the panel's own `LoggedIn` event]:go[the panel's own `LoggedIn` event]:php[Laravel's `Login` event] isn't fired.
 

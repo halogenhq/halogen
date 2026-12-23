@@ -53,7 +53,7 @@ final readonly class ImpersonationController
     {
         $other = Auth::id();
         $this->impersonation->end($request) ?? abort(404);
-        Dispatch::event(new ImpersonationStopped($this->panel->id, Auth::id(), $other));
+        Dispatch::event(new ImpersonationStopped($this->panel->id, Auth::id(), $other, $request->ip()));
         Inertia::clearHistory();
         Notification::make(Catalog::current()->message('auth.impersonation.stopped'))->status(Status::Success)->send();
 
