@@ -6,10 +6,12 @@ namespace Halogen\Tenancy;
 
 use Halogen\Http\Answers;
 use Halogen\Http\Catalog;
+use Halogen\Http\Middleware\RequireTenantSubscription;
 use Halogen\PanelDefinition;
 use Halogen\Resource;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -89,9 +91,15 @@ final readonly class Subscription
         return $required === [] || $this->isActive() ? $resources : array_diff_key($resources, $required);
     }
 
-    // The boot check reads the resources outside a panel.
+    // A page that opens before the tenant pays, such as its profile, offers all that its form asks for.
+    private static function isOnOpenPage(): bool
+    {
+        return in_array(RequireTenantSubscription::class, Route::current()?->excludedMiddleware() ?? [], true);
+    }
+
+    // The boot check reads the resources outside a panel, and the registration's page is outside every tenant.
     private function settings(): ?TenantSettings
     {
-        return $this->container->bound(PanelDefinition::class) ? $this->container->make(PanelDefinition::class)->tenancy : null;
+        return $this->container->bound(PanelDefinition::class) && $this->current->get() !== null && ! self::isOnOpenPage() ? $this->container->make(PanelDefinition::class)->tenancy : null;
     }
 }

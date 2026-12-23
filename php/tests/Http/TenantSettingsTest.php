@@ -35,6 +35,7 @@ use Halogen\Tests\Fixtures\Newsroom\ArticleResource;
 use Halogen\Tests\Fixtures\Newsroom\ArticleTable;
 use Halogen\Tests\Fixtures\Newsroom\ClosePublication;
 use Halogen\Tests\Fixtures\Newsroom\Editor;
+use Halogen\Tests\Fixtures\Newsroom\EditorChoice;
 use Halogen\Tests\Fixtures\Newsroom\Issue;
 use Halogen\Tests\Fixtures\Newsroom\IssueResource;
 use Halogen\Tests\Fixtures\Newsroom\MastheadPage;
@@ -560,6 +561,45 @@ it('peeks at a record of the tenant that the tenant has paid for', function () {
     }
 
     expect($peeks['forge'])->toEndWith('/peek')->and($peeks['anvil'])->toBeNull();
+});
+
+it('offers all that a page asks for which opens before a tenant pays', function () {
+    $registration = new class extends EditorChoice
+    {
+        public function slug(): string
+        {
+            return 'new';
+        }
+    };
+    $profile = new class extends EditorChoice
+    {
+        public function slug(): string
+        {
+            return 'masthead';
+        }
+    };
+    $other = new class extends EditorChoice
+    {
+        public function slug(): string
+        {
+            return 'other';
+        }
+
+        public function requiresTenantSubscription(): bool
+        {
+            return false;
+        }
+    };
+    tenantPanel(fn (Panel $panel) => $panel->tenantBillingProvider(Paywall::class)->requiresTenantSubscription()
+        ->tenantRegistration($registration::class)->tenantProfile($profile::class)->pages([$other::class]));
+    actingAs($editor = editor(publication('anvil')));
+
+    foreach (['/desk/new', '/desk/anvil/masthead'] as $page) {
+        getJson("{$page}/fields/slug/options")->assertOk()->assertJsonPath('0.label', $editor->name);
+        patchJson($page, ['slug' => (string) $editor->id])->assertRedirect();
+    }
+    getJson('/desk/anvil/other/fields/slug/options')->assertStatus(402);
+    patchJson('/desk/anvil/other', ['slug' => (string) $editor->id])->assertJsonValidationErrorFor('slug');
 });
 
 it('asks a tenant to pay for what is nested under a resource that it pays for', function () {

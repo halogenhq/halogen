@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\Auth;
 use WeakMap;
 
 /**
- * What the gate and the billing provider answer. A page asks the same of a record for its row, its actions and its form, so a request that only
- * reads asks once. A write and a job ask each time, since what they change may change the answer.
+ * What the gate and the billing provider answer. A page asks the same of a record for its row, its actions and its form, so
+ * a request that only reads asks once. A write and a job ask each time, since what they change may change the answer.
  *
  * @internal
  */
