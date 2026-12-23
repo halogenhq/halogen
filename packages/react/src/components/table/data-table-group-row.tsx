@@ -43,9 +43,9 @@ type HeadingProps = GroupProps & {
 export function DataTableGroupRow({ columns, summary, ...group }: HeadingProps & { columns: number }) {
     return (
         <TableRow data-group-row="" className="bg-inset hover:bg-inset">
-            <TableCell colSpan={columns} className="py-1">
+            <TableCell colSpan={columns} className="px-(--cell-padding) py-1">
                 {/* As wide as the table's box at most, where a table that scrolls is wider. */}
-                <div className="sticky start-2 flex w-fit max-w-[calc(100cqw-1rem)] flex-wrap items-center gap-x-3 gap-y-0.5 whitespace-normal">
+                <div className="sticky start-(--cell-padding) flex w-fit max-w-[calc(100cqw-2*var(--cell-padding))] flex-wrap items-center gap-x-3 gap-y-0.5 whitespace-normal">
                     <GroupTitle {...group} />
                     {summary}
                 </div>

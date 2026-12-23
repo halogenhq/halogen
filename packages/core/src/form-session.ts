@@ -49,11 +49,13 @@ import { endSession } from './session-ended';
 import {
     errorMessage,
     failed,
+    isConfirmationRequired,
     isUnauthenticated,
     isVisiting,
     isWriting,
     requestJson,
     subscribeToVisits,
+    visitConfirmation,
 } from './writes';
 import type {
     Component,
@@ -448,17 +450,18 @@ export function createFormSession(initial: FormSessionOptions): FormSession {
         const sent = edits.count;
         runningAction = action.name;
         emit();
-        requestJson<FormActionResult>({
-            method: 'post',
-            url: `${actions.url}/${action.name}`,
-            data: { action: actions.action, key: actions.key, state: values },
-        })
+        const url = `${actions.url}/${action.name}`;
+        const data = { action: actions.action, key: actions.key, state: values };
+        requestJson<FormActionResult>({ method: 'post', url, data })
             .then((result) => {
                 applyPatch(result, sent);
                 if (result.notification) options.notify(result.notification);
                 if (result.redirect) router.visit(result.redirect);
             })
-            .catch(tellFailure)
+            .catch((failure: unknown) => {
+                if (isConfirmationRequired(failure)) visitConfirmation(url, data);
+                else tellFailure(failure);
+            })
             .finally(() => {
                 // The patch has applied, so a save that waited for the action sends the values it set.
                 runningAction = null;

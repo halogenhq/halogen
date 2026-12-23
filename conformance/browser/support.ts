@@ -403,7 +403,14 @@ export async function runRowAction(row: Locator, name: string) {
     const worded = row.getByRole('button', { name, exact: true });
     const menu = row.getByRole('button', { name: 'Open actions' });
     await worded.or(menu).first().waitFor();
-    if (await worded.isVisible()) return worded.click();
+    if (await worded.isVisible()) {
+        try {
+            return await worded.click({ timeout: 10_000 });
+        } catch (error) {
+            // The words fold into the menu as the table's box narrows.
+            if (await worded.isVisible()) throw error;
+        }
+    }
     await menu.click();
     await row.page().getByRole('menuitem', { name, exact: true }).click();
 }

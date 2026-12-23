@@ -276,7 +276,7 @@ Here the manager creates a slug when adding a tag to a product. Renaming the tag
 
 The Edit override also works on a [simple resource](listing-records.md#simple-resources). If Edit opens a separate page, use :rust[`save_record`]:go[`SaveRecordFunc`]:php[`saveRecord`] on the resource instead.
 
-To change just one Delete action, use :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]:php[`DeleteAction::deleteUsing`]. Here the row action clears the customer's contact details. :rust[Other Delete actions keep their usual behaviour:]:go[Other Delete actions keep their usual behaviour:]:php[Deleting a selection works as usual:]
+To change what the Delete button of a record does, use :rust[`DeleteAction::delete_with`]:go[`DeleteFunc`]:php[`DeleteAction::deleteUsing`]. A record may have this button on its row and in the header of its pages. Here both clear the customer's contact details. Deleting a selection removes the customers as usual:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lifecycle_hooks.rs#resources/lifecycle-hooks/replacing-writes-3]{meta='title="src/admin/resources/customers.rs"'}
 
@@ -284,8 +284,18 @@ To change just one Delete action, use :rust[`DeleteAction::delete_with`]:go[`Del
 
 ::include[../../php/examples/shop/docs/app/Hooks/OneAction/CustomerResource.php#resources/lifecycle-hooks/replacing-writes-3]{meta='title="app/Admin/CustomerResource.php"'}
 
+All of these buttons send the same request, so Halogen can't tell them apart. If they don't delete in the same way, the panel :rust[doesn't start]:go[doesn't start]:php[doesn't start while `APP_DEBUG` is on, and its test fails]. Remember the Edit page: its header has a Delete button until you declare :rust[`edit_header_actions`]:go[`EditHeaderActions`]:php[`editHeaderActions`].
+
+:::rust
+Give each button the same function. Halogen can't compare two function pointers or two closures that capture values, so it refuses them. If no button should delete the usual way, use `delete_record` on the resource.
+:::
+
+:::go
+Give each button the same function. A closure or a method such as `r.erase` is a different value each time you write it, so keep it in a variable and pass that to each button. If no button should delete the usual way, use `DeleteRecordFunc` on the resource.
+:::
+
 :::php
-The Delete buttons of a row and of the record's pages must all delete in the same way, or the panel's test fails. This example leaves the button off the Edit page. To keep it there, give both buttons the same method, or use `deleteRecord` on the resource.
+Give each button the same method, as in `$this->erase(...)`. Two closures that you write out are never the same, even with the same code. If no button should delete the usual way, use `deleteRecord` on the resource.
 :::
 
 ## Checking for concurrent edits [#stale-saves]
@@ -310,4 +320,4 @@ Choose the hook for the operation and the values you need.
 | Transactions | `database_transactions` | `DatabaseTransactions`, `WithoutDatabaseTransactions` | | Set the panel default or opt out. |
 | Commit | `db::after_commit` | `db.AfterCommit` | `DB::afterCommit` | Wait for a successful commit. |
 | Resource | `create_record`, `save_record`, `delete_record` | `CreateRecordFunc`, `SaveRecordFunc`, `DeleteRecordFunc` | `createRecord`, `saveRecord`, `deleteRecord` | Replace a model operation. |
-| One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` | `createUsing`, `saveUsing`, `deleteUsing` | Replace a manager's creation, a modal save or one deletion. |
+| One action | `create_with`, `save_with`, `delete_with` | `CreateFunc`, `SaveFunc`, `DeleteFunc` | `createUsing`, `saveUsing`, `deleteUsing` | Replace a manager's creation, a modal save or what the Delete buttons do. |

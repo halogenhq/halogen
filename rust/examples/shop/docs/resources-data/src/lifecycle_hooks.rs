@@ -291,7 +291,7 @@ pub mod replace_saving_deletion {
 
 pub mod replace_one_actions_write {
     //#region resources/lifecycle-hooks/replacing-writes-3
-    use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
+    use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction, ViewAction};
     use halogen::form::{Form, TextInput};
     use halogen::table::{Table, TextColumn};
     use laravel::model::update;
@@ -310,6 +310,12 @@ pub mod replace_one_actions_write {
                     .add::<EditAction>()
                     .add_with::<DeleteAction>(DeleteAction::delete_with(Self::erase)),
             )
+        }
+
+        fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+            actions
+                .add::<ViewAction>()
+                .add_with::<DeleteAction>(DeleteAction::delete_with(Self::erase))
         }
 
         fn form(form: Form<Customer>) -> Form<Customer> {

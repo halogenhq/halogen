@@ -56,7 +56,7 @@ func TestAReplacedWriteNumbersAnOrderAndErasesACustomer(t *testing.T) {
 	}
 }
 
-func TestTheRowMenusDeleteErasesACustomer(t *testing.T) {
+func TestTheDeleteOfOneCustomerErasesThem(t *testing.T) {
 	client := tests.New(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
 		panel := admin.ForProducts(halogen.NewPanel("admin", policies.ViewPanel)).Renderer(react.New()).DatabaseNotifications(admin.Notifications).
 			Resources(admin.Orders(), erasing.Customers(), admin.OrderItems(), admin.Products(), admin.Categories(), admin.Tags())

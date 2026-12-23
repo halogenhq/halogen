@@ -257,6 +257,7 @@ export function useRowsContext({
                     </div>
                 );
             },
+            hasPrimaryAction: hasPrimary,
             menus,
             menuItems: (row, group, trigger) =>
                 withSelected((selected) => <RowMenuItems {...runOf(row, selected)} group={group} trigger={trigger} />),

@@ -34,7 +34,7 @@ test("a list's headers and rows", async ({ page }) => {
         return range.getBoundingClientRect().x;
     });
     const cell = await cellsOf(table.getByRole('row').nth(1)).nth(1).boundingBox();
-    expect(Math.abs(label - cell!.x - 8), 'the header’s label lines up with its cells').toBeLessThan(0.5);
+    expect(Math.abs(label - cell!.x - 12), 'the header’s label lines up with its cells').toBeLessThan(0.5);
 
     await page.goto('/admin/forge/subscribers');
     // The readers, the charts above them and the summaries under them arrive after the page, and the pointer's row
