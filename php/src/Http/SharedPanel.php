@@ -156,6 +156,6 @@ final readonly class SharedPanel
 
     public static function catalogUrl(PanelDefinition $panel, Catalog $catalog): string
     {
-        return route("halogen.{$panel->id}.lang", ['locale' => $catalog->locale, 'id' => StaticFile::hash($catalog->module())], absolute: false);
+        return route("halogen.{$panel->id}.lang", ['file' => "{$catalog->locale}.js", 'id' => StaticFile::hash($catalog->module())], absolute: false);
     }
 }

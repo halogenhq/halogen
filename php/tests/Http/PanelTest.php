@@ -151,7 +151,7 @@ it('serves the messages of a locale as a module, without a session', function ()
 
     expect(json_decode($messages))->toEqual(json_decode((string) file_get_contents(Contract::root().'/packages/core/lang/vi.json')));
     get('/admin/lang/fr.js')->assertNotFound();
-    get('/admin/lang/vi.json')->assertRedirect('/admin/login');
+    get('/admin/lang/vi.json')->assertNotFound();
     get('/admin/lang/..%2Flang%2Fvi.js')->assertRedirect('/admin/login');
 });
 
