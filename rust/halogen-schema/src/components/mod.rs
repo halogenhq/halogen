@@ -58,6 +58,7 @@ mod empty_state;
 mod entry;
 mod field;
 mod fieldset;
+mod file_entry;
 mod file_upload;
 mod flex;
 mod fused_group;
@@ -77,6 +78,7 @@ mod key_value_entry;
 mod markdown_editor;
 mod one_time_code_input;
 mod panel_user;
+mod phone_input;
 mod progress;
 mod radio;
 mod repeatable_entry;
@@ -127,6 +129,7 @@ pub use empty_state::EmptyState;
 pub use entry::{EntryAction, EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
+pub use file_entry::FileEntry;
 pub use file_upload::{AspectRatio, FileUpload, ImageDimensions, PanelLayout};
 pub use flex::Flex;
 pub use fused_group::FusedGroup;
@@ -144,6 +147,7 @@ pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use one_time_code_input::OneTimeCodeInput;
 pub use panel_user::PanelUser;
+pub use phone_input::{PhoneFormat, PhoneInput};
 pub use progress::{ProgressColumn, ProgressEntry, ProgressThreshold, StatProgress};
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
@@ -234,6 +238,8 @@ pub enum BuiltinComponent {
     ColorPicker(ColorPicker),
     /// An [`IconPicker`].
     IconPicker(IconPicker),
+    /// A [`PhoneInput`].
+    PhoneInput(PhoneInput),
     /// A [`TimePicker`].
     TimePicker(TimePicker),
     /// A [`CheckboxList`].
@@ -306,6 +312,8 @@ pub enum BuiltinComponent {
     ProgressEntry(ProgressEntry),
     /// A [`SparklineEntry`].
     SparklineEntry(SparklineEntry),
+    /// A [`FileEntry`].
+    FileEntry(FileEntry),
 }
 
 impl From<BuiltinComponent> for Component {

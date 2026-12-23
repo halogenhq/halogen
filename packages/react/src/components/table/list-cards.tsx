@@ -19,6 +19,7 @@ const DataTableGroupHeading = lazyExport(
     'DataTableGroupHeading',
 );
 // As the table's rows of summaries do, with the first list whose columns summarize their values.
+const GroupSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'GroupSummary');
 const CardsSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'CardsSummary');
 const CardsFooterSummary = lazyExport(() => import('@/components/table/data-table-summary'), 'CardsFooterSummary');
 
@@ -59,9 +60,18 @@ export function ListCards({
     const summaries = use(SummariesContext);
     const placeholder = <CardsLoading label={t('table.loading', { label: resource.pluralModelLabel })} />;
     if (isEmpty) return loading ? placeholder : <div className="rounded-xl border bg-card">{empty}</div>;
-    const summarizes = columns.some((column) => summarizers(column).length > 0);
+    const summarized = columns.filter((column) => summarizers(column).length > 0);
+    const summed = (group: RecordGroup) =>
+        summarized.length > 0 && !!group.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group);
+    // As in the table, a single column's summary is in the group's heading.
+    const headingSummary = (group: RecordGroup) =>
+        summarized.length === 1 && summed(group) ? (
+            <Suspense>
+                <GroupSummary columns={summarized} values={group.summaries as ColumnSummaries} />
+            </Suspense>
+        ) : null;
     const groupSummaries = (group: RecordGroup) =>
-        summarizes && group.summaries && Object.keys(group.summaries).length > 0 && !isCollapsed(group) ? (
+        summarized.length > 1 && summed(group) ? (
             <Suspense>
                 <CardsSummary
                     columns={columns}
@@ -76,7 +86,9 @@ export function ListCards({
             {selectable && <SelectCardsPage />}
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
-                    {run.group && <DataTableGroupHeading {...groupProps(run.group)} />}
+                    {run.group && (
+                        <DataTableGroupHeading summary={headingSummary(run.group)} {...groupProps(run.group)} />
+                    )}
                     {!isCollapsed(run.group) && (
                         <DataTableCards
                             label={
@@ -96,7 +108,7 @@ export function ListCards({
                     {run.group && groupSummaries(run.group)}
                 </Fragment>
             ))}
-            {summarizes && summaries && (
+            {summarized.length > 0 && summaries && (
                 <Suspense>
                     <CardsFooterSummary columns={columns} label={resource.pluralModelLabel} summaries={summaries} />
                 </Suspense>

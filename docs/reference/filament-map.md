@@ -299,7 +299,7 @@ A view page shows these entries:
 | In Filament | In Halogen |
 |---|---|
 | `TextEntry`, `money` | :rust[`TextEntry`, `money`]:go[`NewTextEntry`, `Money`] |
-| `IconEntry`, `ImageEntry`, `ColorEntry` | The same names |
+| `IconEntry`, `ImageEntry`, `ColorEntry` | The same names. A [`FileEntry`](../infolists/file-entry.md) lists files, which Filament leaves to plugins |
 | `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
 | `visible` | :rust[`visible_with`, `visible_for`]:go[`VisibleFunc`, `VisibleFor`] |
 

@@ -24,6 +24,8 @@ func init() {
 		"v1/text-entry.json":               textEntry,
 		"v1/icon-entry.json":               iconEntry,
 		"v1/image-entry.json":              imageEntry,
+		"v1/file-entry.json":               fileEntry,
+		"v1/openable-images.json":          openableImages,
 		"v1/key-value-entry.json":          keyValueEntry,
 		"v1/progress-entry.json":           progressEntry,
 		"v1/sparkline-entry.json":          sparklineEntry,
@@ -239,6 +241,31 @@ func imageEntry(t testing.TB) []conformance.Parts {
 			return entries.New(
 				entries.NewImageEntry(&s.Cover).Alt("The post's cover").Size(160),
 				entries.NewImageEntry(&s.Gallery).Decorative().Circular().Stacked().Limit(2),
+			)
+		}))},
+	}
+}
+
+func fileEntry(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(
+				entries.NewFileEntry(&s.Gallery).Disk("local").Label("Slides"),
+				entries.NewFileEntry(&s.Cover).Disk("local").Label("Poster").Placeholder("No poster"),
+			)
+		}))},
+	}
+}
+
+func openableImages(t testing.TB) []conformance.Parts {
+	return []conformance.Parts{
+		{Infolist: new(infolistOf(t, func(s *article) *entries.Infolist {
+			return entries.New(entries.NewImageEntry(&s.Gallery).Disk("local").Alt("The meetup").Openable().Label("Photos"))
+		}))},
+		{Resource: new(tableOf(t, func(p *article) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewImageColumn(&p.Cover).Disk("local").Alt("The post's cover").Openable(),
 			)
 		}))},
 	}

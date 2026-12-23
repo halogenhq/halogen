@@ -5,6 +5,7 @@ import {
     recordUrl,
     resourceCacheTag,
     type Action,
+    type FileDetailsByPath,
     type FileUrls,
     type Form,
     type FormStore,
@@ -21,6 +22,7 @@ import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type 
 import { DiscardDialog } from '@/components/actions/discard-dialog';
 import { recordHeading } from '@/components/actions/builtin-actions';
 import { controlSurface } from '@/components/fields/control-state';
+import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Suspense } from '@/components/suspense';
@@ -60,6 +62,7 @@ type Props = {
     // A simple resource's form uploads files.
     fileUrls?: FileUrls;
     downloadUrls?: FileUrls;
+    fileDetails?: FileDetailsByPath;
     // The table's, which a save reloads alone.
     only: string[];
     // Create or a row's Edit or View, whose slide-over and width the modal takes.
@@ -180,6 +183,7 @@ export function RecordModal({ resource, modal, action, only }: RecordModalProps)
             optionLabels={modal.optionLabels}
             fileUrls={modal.fileUrls}
             downloadUrls={modal.downloadUrls}
+            fileDetails={modal.fileDetails}
             lockedForm={modal.lockedForm ?? undefined}
             only={only}
             action={action}
@@ -216,6 +220,7 @@ function ManagerForm({
     optionLabels,
     fileUrls,
     downloadUrls,
+    fileDetails,
     only,
     readOnly,
     lockedForm,
@@ -306,20 +311,23 @@ function ManagerForm({
             }}
         >
             <FieldGroup className={className}>
-                <FormRenderer
-                    store={store}
-                    resourceUrl={managerUrl}
-                    optionLabels={optionLabels}
-                    columns={form.columns}
-                    recordKey={record ? recordKey(resource, record) : undefined}
-                    files={
-                        fileUrls && {
-                            target: { resource: resource.slug, record: record && recordKey(resource, record) },
-                            urls: fileUrls,
-                            downloadUrls,
+                <FileProps value={null}>
+                    <FormRenderer
+                        store={store}
+                        resourceUrl={managerUrl}
+                        optionLabels={optionLabels}
+                        columns={form.columns}
+                        recordKey={record ? recordKey(resource, record) : undefined}
+                        files={
+                            fileUrls && {
+                                target: { resource: resource.slug, record: record && recordKey(resource, record) },
+                                urls: fileUrls,
+                                downloadUrls,
+                                details: fileDetails,
+                            }
                         }
-                    }
-                />
+                    />
+                </FileProps>
             </FieldGroup>
             {footer(buttons)}
             {conflicts.length > 0 && (

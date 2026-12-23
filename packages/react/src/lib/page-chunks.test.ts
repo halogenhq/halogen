@@ -90,12 +90,18 @@ describe("a page's chunks", () => {
     });
 
     it("start with a simple list's modal, once its URL opens it", () => {
-        const resource = { form: form(field('Select')) };
+        const resource = { form: form(field('Select')), table: { columns: [] } };
         expect(start('Halogen/Resources/Index', { ...frame, resource })).toEqual([]);
         expect(start('Halogen/Resources/Index', { ...frame, resource, recordModal: {} })).toEqual([
             'Select',
             'recordModal',
         ]);
+    });
+
+    it('start with the phone numbers that a list shows', () => {
+        const columns = [{ component: 'TextColumn', name: 'phone', phone: 'international' }];
+        const resource = { form: form(), table: { columns } };
+        expect(start('Halogen/Resources/Index', { ...frame, resource })).toEqual(['phoneNumber']);
     });
 
     it("start with the content locales' switcher of a form, a list or an infolist that names them", () => {
@@ -107,7 +113,10 @@ describe("a page's chunks", () => {
         expect(start('Halogen/Resources/Create', { resource: { form: translated } })).toEqual([]);
         const props = { ...frame, relationManagers: [] };
         expect(
-            start('Halogen/Resources/Index', { ...props, resource: { form: translated, table: { locales } } }),
+            start('Halogen/Resources/Index', {
+                ...props,
+                resource: { form: translated, table: { columns: [], locales } },
+            }),
         ).toEqual(['localeSwitcher']);
         const infolist = { components: [], locales };
         expect(start('Halogen/Resources/View', { ...props, resource: { form: translated, infolist } })).toEqual([

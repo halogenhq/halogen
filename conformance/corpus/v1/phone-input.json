@@ -1,0 +1,254 @@
+{
+    "description": "PhoneInput, which stores a number in E.164, and the columns and the entries that show one.",
+    "cases": [
+        {
+            "name": "an input of three countries, and one of a national number that isn't the user's own",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "PhoneInput",
+                        "name": "keywords",
+                        "label": "Phone",
+                        "required": false,
+                        "helperText": "The box office.",
+                        "nullable": true,
+                        "defaultCountry": "VN",
+                        "countries": [
+                            "VN",
+                            "SG",
+                            "TH"
+                        ]
+                    },
+                    {
+                        "component": "PhoneInput",
+                        "name": "slug",
+                        "label": "Desk",
+                        "required": true,
+                        "format": "national",
+                        "autocomplete": "off",
+                        "default": "+842438260199"
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "label": "Phone"
+                },
+                {
+                    "label": "Desk"
+                },
+                {
+                    "role": "button",
+                    "name": "Country: Vietnam, VN +84"
+                },
+                {
+                    "text": "The box office."
+                }
+            ]
+        },
+        {
+            "name": "the national number that the record holds",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "PhoneInput",
+                        "name": "keywords",
+                        "label": "Phone",
+                        "required": false,
+                        "nullable": true,
+                        "defaultCountry": "VN",
+                        "format": "national"
+                    }
+                ]
+            },
+            "record": {
+                "id": 7,
+                "keywords": "+842438260199"
+            },
+            "expect": [
+                {
+                    "label": "Phone"
+                },
+                {
+                    "role": "button",
+                    "name": "Country: Vietnam, VN +84"
+                }
+            ]
+        },
+        {
+            "name": "the number on the View page",
+            "operation": "view",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "PhoneInput",
+                        "name": "keywords",
+                        "label": "Phone",
+                        "required": false,
+                        "nullable": true,
+                        "defaultCountry": "VN"
+                    }
+                ]
+            },
+            "record": {
+                "id": 7,
+                "keywords": "+842438260199"
+            },
+            "expect": [
+                {
+                    "role": "link",
+                    "name": "+84 24 3826 0199"
+                }
+            ]
+        },
+        {
+            "name": "columns that show a number with a link that calls it, and a text that is no number as it is",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "category",
+                            "label": "Phone",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "phone": "international"
+                        },
+                        {
+                            "component": "TextColumn",
+                            "name": "slug",
+                            "label": "Desk",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "meta",
+                            "phone": "national"
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Saigon",
+                    "category": "+842438260199",
+                    "slug": "+842438260199"
+                },
+                {
+                    "id": 2,
+                    "title": "Singapore",
+                    "category": "ask at the desk",
+                    "slug": ""
+                }
+            ],
+            "expect": [
+                {
+                    "role": "link",
+                    "name": "+84 24 3826 0199"
+                },
+                {
+                    "role": "link",
+                    "name": "024 3826 0199"
+                },
+                {
+                    "text": "ask at the desk"
+                }
+            ]
+        },
+        {
+            "name": "entries that show a number with a link that calls it",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "TextEntry",
+                        "name": "keywords",
+                        "label": "Phone",
+                        "phone": "international"
+                    },
+                    {
+                        "component": "TextEntry",
+                        "name": "slug",
+                        "label": "Desk",
+                        "phone": "national"
+                    }
+                ]
+            },
+            "record": {
+                "slug": "+842438260199",
+                "keywords": "+6565211234"
+            },
+            "expect": [
+                {
+                    "role": "link",
+                    "name": "+65 6521 1234"
+                },
+                {
+                    "role": "link",
+                    "name": "024 3826 0199"
+                }
+            ]
+        }
+    ]
+}

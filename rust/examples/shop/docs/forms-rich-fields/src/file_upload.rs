@@ -279,7 +279,7 @@ pub mod without_previews {
 pub mod links {
     use crate::models::Product;
     use halogen::form::{FileUpload, Form};
-    fn form(form: Form<Product>) -> Form<Product> {
+    pub fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             //#region forms/file-upload/links
             FileUpload::new(Product::manual).openable().downloadable(),

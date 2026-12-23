@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.6.0-dev.0"
+version = "0.6.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -20,7 +20,7 @@ keywords = ["admin", "admin-panel", "dashboard", "crud", "laravel"]
 categories = ["web-programming"]
 
 [workspace.dependencies]
-halogen-schema = { path = "halogen-schema", version = "=0.6.0-dev.0" }
+halogen-schema = { path = "halogen-schema", version = "=0.6.0" }
 laravel-rust = "0.5.0"
 base64 = "0.23.1"
 # Validates JSON against Halogen's contract: halogen-schema's tests, and `halogen::testing` with `contract-checks`.
@@ -56,6 +56,6 @@ debug = false
 inertia-laravel-rust = "inertia"
 laravel-rust = "laravel"
 
-# A plugin of The Forge's from its own repository builds on this commit's Halogen, as the Forge does.
+# The Forge's published plugins build on this commit's Halogen, as the Forge does.
 [patch.crates-io]
 halogen = { path = "halogen" }

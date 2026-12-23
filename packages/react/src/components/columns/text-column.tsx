@@ -25,12 +25,17 @@ import { Icon } from '@/components/icon';
 import { Peek } from '@/components/peek';
 import { FallbackLocale } from '@/components/patterns/fallback-locale';
 import { StatusBadge } from '@/components/patterns/status-badge';
+import { Suspense } from '@/components/suspense';
 import { Tip } from '@/components/patterns/tip';
 import { Button } from '@/components/ui/button';
 import { copyText } from '@/lib/clipboard';
 import { cn } from '@/lib/cn';
 import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useLanguage, useTranslator } from '@/lib/i18n';
+import { lazyExport } from '@/lib/lazy';
+import { chunks } from '@/lib/page-chunks';
+
+const PhoneNumber = lazyExport(chunks.phoneNumber, 'PhoneNumber');
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
 
@@ -93,7 +98,6 @@ export function TextColumnCell({
     const hidden = column.limitList ? items.length - column.limitList : 0;
     const descriptionValue = own?.description ?? (column.description ? record[column.description] : undefined);
     const icon = own?.icon ?? column.icon;
-    const format: TextFormat = own?.color ? { ...column, colors: [], color: own.color } : column;
     const dateTooltip =
         column.dateTooltip && typeof state === 'string'
             ? formatDate(state, {
@@ -105,6 +109,11 @@ export function TextColumnCell({
               })?.text
             : undefined;
     const tooltip = own?.tooltip ?? column.tooltip ?? dateTooltip;
+    const format: TextFormat = {
+        ...column,
+        ...(own?.color && { colors: [], color: own.color }),
+        linked: !!link || !!tooltip,
+    };
     const clamp = column.lineClamp ? lines(column.lineClamp) : undefined;
     const type = cn(
         column.size && TEXT_SIZES[column.size],
@@ -200,7 +209,7 @@ export function TextColumnCell({
             <Peek
                 url={own?.peek}
                 label={column.label}
-                beside={!!link || !!tooltip || !!column.html}
+                beside={!!link || !!tooltip || !!column.html || !!column.phone}
                 className={cn(truncate && 'block max-w-full')}
             >
                 {wrap(content)}
@@ -289,6 +298,7 @@ export type TextFormat = Pick<
     | 'nameOf'
     | 'format'
     | 'numeric'
+    | 'phone'
     | 'prefix'
     | 'suffix'
     | 'limit'
@@ -299,6 +309,8 @@ export type TextFormat = Pick<
 > & {
     // The codes that `nameOf` names beside the value's, whose name one of them may share.
     codes?: string[];
+    // Whether a link or a button holds the value, where a phone number can't be a link of its own.
+    linked?: boolean;
 };
 
 type ItemProps = { format: TextFormat; item: unknown; last: boolean };
@@ -342,6 +354,13 @@ function formatted(
             <span suppressHydrationWarning>
                 <Cut text={codeName(options.nameOf, item, language, options.codes)} options={options} />
             </span>
+        );
+    }
+    if (options.phone && typeof item === 'string') {
+        return (
+            <Suspense fallback={item}>
+                <PhoneNumber value={item} format={options.phone} linked={!!options.linked} />
+            </Suspense>
         );
     }
     if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');

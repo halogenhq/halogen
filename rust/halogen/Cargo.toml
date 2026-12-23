@@ -16,13 +16,15 @@ include = ["/src", "/resources", "/README.md", "/LICENSE.md"]
 workspace = true
 
 [features]
-default = ["xlsx", "generators", "passkeys"]
+default = ["xlsx", "generators", "passkeys", "phone"]
 # Excel workbooks: queued exports' `ExportFormat::Xlsx`, and imports of `.xlsx` files.
 xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip", "dep:tempfile"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
 generators = ["dep:syn", "dep:proc-macro2"]
 # Passkeys as a second factor (`halogen::accounts::PasskeyAuthentication`), on WebAuthn.
 passkeys = ["dep:webauthn-rs", "dep:uuid"]
+# `form::PhoneInput`, on the numbering plans of libphonenumber.
+phone = ["dep:rlibphonenumber"]
 # `halogen:mcp`, the local server that tells a coding agent of Halogen's docs and the application's panels. A developer
 # turns it on for that command alone, `cargo run --features halogen/dev-mcp -- halogen:mcp`.
 dev-mcp = ["rmcp/macros", "rmcp/transport-io", "halogen-macros/dev-mcp"]
@@ -37,7 +39,7 @@ contract-checks = []
 testing = ["dep:p256", "dep:serde_cbor_2"]
 
 [dependencies]
-halogen-macros = { path = "../halogen-macros", version = "=0.6.0-dev.0" }
+halogen-macros = { path = "../halogen-macros", version = "=0.6.0" }
 halogen-schema.workspace = true
 # `database` without a driver, as laravel-rust's packages guide has a package depend on it: the host's driver
 # feature completes it, so Halogen names no driver.
@@ -89,6 +91,8 @@ mime_guess = "2"
 palette = { version = "0.7.7", default-features = false, features = ["std"] }
 # Reads a brand color in any CSS form, named colors included.
 csscolorparser = "0.9.2"
+# Reads, checks and writes phone numbers by libphonenumber's metadata, for `PhoneInput`.
+rlibphonenumber = { version = "2.2.21", optional = true }
 # Reads a theme preset's stylesheet, as the browser tokenizes it, for its tokens and the files it loads.
 cssparser = { version = "0.38.0", default-features = false }
 # Reads the plugin directory's advisories for `halogen:doctor --advisories`, and compares the versions that they name.

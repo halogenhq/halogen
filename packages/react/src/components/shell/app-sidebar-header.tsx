@@ -173,6 +173,10 @@ function ToggleDivider({ className }: { className?: string }) {
     );
 }
 
+// A crumb keeps its own width up to 5rem, its automatic minimum, so a long record's title gives way before the short
+// words around it.
+const CRUMB = 'w-20 min-w-auto basis-[max-content]';
+
 // A lone crumb that only repeats the page's heading is left out. Below `sm`, a link back to the page above stands for
 // them, named by that crumb's title alone, which the arrow reads as back, and the toggle's divider goes with them when
 // nothing stands for them there.
@@ -200,13 +204,13 @@ export function PageBreadcrumbs({
             <Breadcrumb
                 data-halogen-breadcrumbs=""
                 aria-label={t('layout.breadcrumbs')}
-                className="hidden min-w-0 sm:block"
+                className="hidden min-w-0 flex-1 sm:block"
             >
                 <BreadcrumbList className="flex-nowrap">
                     {crumbs.map((crumb, index) => (
                         <Fragment key={index}>
                             {index > 0 && <BreadcrumbSeparator />}
-                            <BreadcrumbItem className="min-w-0">
+                            <BreadcrumbItem className={CRUMB}>
                                 {index === crumbs.length - 1 ? (
                                     <BreadcrumbPage className="truncate">{crumb.title}</BreadcrumbPage>
                                 ) : crumb.href ? (
@@ -226,7 +230,7 @@ export function PageBreadcrumbs({
                 <Button
                     variant="ghost"
                     size="sm"
-                    className="min-w-0 shrink sm:hidden"
+                    className="min-w-7 shrink justify-start sm:hidden"
                     aria-label={t('layout.back', { title: back.title })}
                     render={<PanelLink href={back.href} />}
                 >

@@ -291,6 +291,22 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             ),
         ),
         (
+            "infolists/image-entry/openable",
+            preview!(infolist: Product, ProductPolicy, infolists::icon_entry::image_entry::openable::infolist),
+        ),
+        (
+            "infolists/file-entry/manual",
+            preview!(infolist: Product, ProductPolicy, infolists::file_entry::manual::infolist),
+        ),
+        (
+            "infolists/file-entry/list",
+            preview!(infolist: Product, ProductPolicy, infolists::file_entry::list::infolist),
+        ),
+        (
+            "infolists/file-entry/file-names",
+            preview!(infolist: Product, ProductPolicy, infolists::file_entry::file_names::infolist),
+        ),
+        (
             "infolists/sparkline-entry/1",
             infolist_scene::<
                 infolists::icon_entry::sparkline_entry::trend::CustomerResource,

@@ -1,6 +1,6 @@
 ---
 title: Image Column
-description: Show photos from URLs or a storage disk and choose how to crop, stack and describe them.
+description: Show photos from URLs or a storage disk, crop, stack and describe them, and open them over the list.
 type: reference
 related:
   - tables/columns
@@ -108,6 +108,20 @@ When the table shows [cards](columns.md#cards), the first image column visible b
 
 ::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/card]{meta='title="admin/columns.go"'}
 
+## Opening the photos
+
+You may let your team open a photo in full size over the list using :rust[`openable`]:go[`Openable`]:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/icon_column/image_column.rs#tables/image-column/openable]{meta='title="src/admin/resources/products.rs"'}
+
+::include[../../go/examples/shop/docs/tables/icon-column/image-column/admin/columns.go#tables/image-column/openable]{meta='title="admin/products.go"'}
+
+A click on a photo then opens it in place of the record. In the viewer, your team may zoom in, download the photo and walk through the others of the same row with the arrow keys. A stack of photos opens at the first one. The [file entry](../infolists/file-entry.md#opening-a-file) opens its files in the same viewer.
+
+The server reads the first bytes of each photo, and only a PNG, JPEG, GIF, WebP or AVIF image opens. This costs one read from the disk for each photo in the list, so use fewer rows on a page if the disk is remote.
+
+This method needs a disk or a visibility. The panel won't start without one.
+
 ## Available methods
 
 An image column also has the [methods that columns share](columns.md).
@@ -123,4 +137,5 @@ An image column also has the [methods that columns share](columns.md).
 | Stack | `stacked`, `overlap`, `ring` | `Stacked`, `Overlap`, `Ring` | Overlap photos and set the space around each one. |
 | Limit | `limit` | `Limit` | Show the first photos and count the rest. |
 | Wrapping | `wrap` | `Wrap` | Let images continue on another line. |
+| Viewer | `openable` | `Openable` | Open a photo over the list. |
 | Card | `card_image` | `CardImage` | Use the first image beside the card title. |

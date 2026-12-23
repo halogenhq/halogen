@@ -28,6 +28,11 @@ pub struct ImageColumn {
     pub stacked: bool,
     /// How many images of a list show, followed by how many more there are.
     pub limit: Option<u32>,
+    /// Whether an image opens over the page, where the user zooms it and goes on to the others. Each
+    /// image that the server checked is a [`FileDetails`](crate::props::FileDetails) in the value in
+    /// place of its URL.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub openable: bool,
     /// The width of each image, in CSS pixels. Without one, an image keeps its aspect ratio at its
     /// height.
     pub image_width: Option<u16>,

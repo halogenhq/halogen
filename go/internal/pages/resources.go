@@ -34,6 +34,7 @@ type ResourcesEdit struct {
 	Discussion               *inertia.Prop               `json:"discussion,omitzero"`
 	DownloadURLs             *inertia.Prop               `json:"downloadUrls,omitzero"`
 	EntryURLs                map[string]string           `json:"entryUrls"`
+	FileDetails              *inertia.Prop               `json:"fileDetails,omitzero"`
 	FileURLs                 *inertia.Prop               `json:"fileUrls,omitzero"`
 	FooterWidgets            []schema.Widget             `json:"footerWidgets"`
 	FormActions              *inertia.Prop               `json:"formActions,omitzero"`
@@ -128,6 +129,7 @@ type ResourcesView struct {
 	// EntryIcons are the drawings of the icons that the record's values name, for IconNodes.
 	EntryIcons               schema.IconNodes            `json:"-"`
 	EntryURLs                map[string]string           `json:"entryUrls"`
+	FileDetails              *inertia.Prop               `json:"fileDetails,omitzero"`
 	FileURLs                 *inertia.Prop               `json:"fileUrls,omitzero"`
 	FooterWidgets            []schema.Widget             `json:"footerWidgets"`
 	HasActivity              *bool                       `json:"hasActivity,omitzero"`

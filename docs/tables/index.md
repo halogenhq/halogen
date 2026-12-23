@@ -39,7 +39,7 @@ Pass `ProductsTable` to the resource's `Table` method. Halogen calls it with a p
 A pointer such as `&p.Price` tells Halogen which field to read on each product. Halogen checks each field when the panel registers, so a mistake such as a date format on a name stops the panel from starting.
 :::
 
-A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders.
+A [text column](text-column.md) can show a price in dollars or a status as a badge. A [relationship column](relationship-columns.md) can show the category's name or count a customer's orders. It can also open a [card with more of the related record](relationship-columns.md#peeking-at-the-related-record), called a peek.
 
 You may also show [photos](image-column.md), [icons](icon-column.md), [color swatches](color-column.md), [progress bars](progress-column.md) and [lines of change over time](sparkline-column.md). If your team counts stock as they walk the shelves, an [editable column](editable-columns.md) lets them update it in place.
 

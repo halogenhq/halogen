@@ -524,6 +524,20 @@ fn scenes() -> Vec<(&'static str, Scene)> {
             form_scene(forms_fields::slider::icon_picker::default::form(Form::new())),
         ),
         (
+            "forms/phone-input/1",
+            form_scene(forms_fields::slider::phone_input::usage::form(Form::new())),
+        ),
+        (
+            "forms/phone-input/only",
+            form_scene(forms_fields::slider::phone_input::only::form(Form::new())),
+        ),
+        (
+            "forms/phone-input/national",
+            form_scene(forms_fields::slider::phone_input::national::form(
+                Form::new(),
+            )),
+        ),
+        (
             "forms/slider/1",
             form_scene(forms_fields::slider::usage::form(Form::new())),
         ),
@@ -672,6 +686,10 @@ fn scenes() -> Vec<(&'static str, Scene)> {
         (
             "forms/file-upload/grid",
             form_scene(forms_rich_fields::file_upload::grid::form(Form::new())),
+        ),
+        (
+            "forms/file-upload/links",
+            form_scene(forms_rich_fields::file_upload::links::form(Form::new())),
         ),
         (
             "forms/file-upload/without-deleting",

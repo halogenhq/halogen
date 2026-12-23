@@ -49,7 +49,7 @@ Register the resource with `.resource::<ProductResource>()` on the panel. The [q
 | Choices | `Select`, `TreeSelect`, `MorphToSelect`, `Radio`, `CheckboxList`, `ToggleButtons` |
 | Flags | `Checkbox`, `Toggle` |
 | Dates and times | `DatePicker`, `DateTimePicker`, `DateRangePicker`, `TimePicker` |
-| Other values | `ColorPicker`, `IconPicker`, `Slider`, `Hidden`, `FileUpload` |
+| Other values | `PhoneInput`, `ColorPicker`, `IconPicker`, `Slider`, `Hidden`, `FileUpload` |
 | Collections | `TagsInput`, `KeyValue`, `Repeater`, `Builder` |
 
 | Columns | `halogen::table` |

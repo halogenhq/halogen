@@ -84,6 +84,7 @@ import (
 	slider "shop/docs/forms/slider/admin"
 	colorpicker "shop/docs/forms/slider/color-picker/admin"
 	iconpicker "shop/docs/forms/slider/icon-picker/admin"
+	phoneinput "shop/docs/forms/slider/phone-input/admin"
 	tagsinput "shop/docs/forms/tags-input/admin"
 	keyvalue "shop/docs/forms/tags-input/key-value/admin"
 	textinput "shop/docs/forms/text-input/admin"
@@ -93,6 +94,7 @@ import (
 	checkbox "shop/docs/forms/toggle/checkbox/admin"
 	validation "shop/docs/forms/validation/admin"
 	entrybasics "shop/docs/infolists/entry-basics/admin"
+	fileentry "shop/docs/infolists/file-entry/admin"
 	iconentry "shop/docs/infolists/icon-entry/admin"
 	infolistsindex "shop/docs/infolists/index/admin"
 	repeatableentry "shop/docs/infolists/repeatable-entry/admin"
@@ -304,6 +306,9 @@ var scenes = map[string]func() resource{
 	"forms/icon-picker/1":                                   category(iconpicker.ShelfIconForm),
 	"forms/icon-picker/only":                                category(iconpicker.GadgetIconForm),
 	"forms/icon-picker/default":                             category(iconpicker.PackageIconForm),
+	"forms/phone-input/1":                                   customer(phoneinput.PhoneForm),
+	"forms/phone-input/only":                                customer(phoneinput.DeliveryPhoneForm),
+	"forms/phone-input/national":                            customer(phoneinput.NationalPhoneForm),
 	"forms/slider/color-picker-1":                           category(colorpicker.AccentForm),
 	"forms/slider/color-picker-3":                           category(colorpicker.OklchAccentForm),
 	"forms/slider/color-picker-alpha":                       category(colorpicker.TranslucentAccentForm),
@@ -332,6 +337,7 @@ var scenes = map[string]func() resource{
 	"forms/file-upload/image-dimensions":                    category(fileupload.SizedImageForm),
 	"forms/file-upload/5":                                   product(fileupload.MovablePhotosForm),
 	"forms/file-upload/grid":                                product(fileupload.PhotoGridForm),
+	"forms/file-upload/links":                               product(fileupload.LinkedManualForm),
 	"forms/file-upload/without-deleting":                    product(fileupload.KeptManualForm),
 	"forms/file-upload/file-names":                          product(fileupload.OriginalNameForm),
 	"forms/text-input/textarea-1":                           order(textarea.OrderNotes),
@@ -529,6 +535,10 @@ var scenes = map[string]func() resource{
 	"infolists/icon-entry/color-entry-1":                        productInfolist(iconentry.ColorsInfolist),
 	"infolists/color-and-progress-entries/copyable":             productInfolist(iconentry.CopyableColorsInfolist),
 	"infolists/icon-entry/stored":                               categoryInfolist(iconentry.ShelfIconInfolist),
+	"infolists/image-entry/openable":                            productInfolist(iconentry.OpenablePhotosInfolist),
+	"infolists/file-entry/manual":                               productInfolist(fileentry.ManualInfolist),
+	"infolists/file-entry/list":                                 productInfolist(fileentry.PhotosInfolist),
+	"infolists/file-entry/file-names":                           productInfolist(fileentry.NamedManualInfolist),
 	"infolists/sparkline-entry/1":                               customerInfolist(iconentry.OrdersPerMonthInfolist),
 	"infolists/sparkline-entry/days":                            customerInfolist(iconentry.OrdersPerDayInfolist),
 	"infolists/sparkline-entry/sum":                             customerInfolist(iconentry.SpentPerMonthInfolist),
@@ -567,6 +577,7 @@ var scenes = map[string]func() resource{
 	"infolists/text-entry/22":                                   orderInfolist(textentry.WarehouseTimeInfolist),
 	"infolists/text-entry/24":                                   productInfolist(textentry.PriceInfolist),
 	"infolists/text-entry/25":                                   orderInfolist(textentry.TotalInfolist),
+	"infolists/text-entry/phone":                                customerInfolist(textentry.PhoneInfolist),
 	"infolists/text-entry/country-name":                         customerInfolist(textentry.CountryNameInfolist),
 	"infolists/text-entry/27":                                   customerInfolist(textentry.TagLinesInfolist),
 	"infolists/text-entry/28":                                   customerInfolist(textentry.TagBulletsInfolist),
@@ -748,6 +759,7 @@ var scenes = map[string]func() resource{
 	"panels/languages/time-zones-4":                   orderTable(func(o *models.Order) *table.Table { return table.New(placedcolumn.Placed(o)) }),
 	"panels/realtime/live-data-5":                     productTable(livedata.ProductsTable),
 	"tables/text-column/text-formatting-12":           orderTable(textformatting.ShippedInBerlinTable),
+	"tables/text-column/text-formatting-phone":        customerTable(textformatting.PhoneTable),
 	"tables/text-column/text-formatting-country-name": customerTable(textformatting.CountryNameTable),
 	"tables/text-column/text-formatting-14":           productTable(textformatting.DollarsTable),
 	"tables/text-column/text-formatting-15":           productTable(textformatting.DozensTable),

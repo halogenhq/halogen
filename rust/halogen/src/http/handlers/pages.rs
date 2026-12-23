@@ -117,6 +117,9 @@ pub(crate) async fn show<P: Page, I: PanelId>(
         .with("isProfile", panel.is_profile(TypeId::of::<P>()))
         .with("headerWidgets", header)
         .with("footerWidgets", footer);
+    if let Some(details) = urls.file_details {
+        props.insert("fileDetails", details);
+    }
     if let Some(mfa) = &panel.auth.multi_factor_authentication
         && panel.is_profile(TypeId::of::<P>())
     {

@@ -269,6 +269,16 @@ By default, timestamps use the panel's [time zone](../panels/languages.md#time-z
 
 A calendar date or a clock time alone has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
+## Showing phone numbers
+
+If your team enters phone numbers with a [phone input](../forms/phone-input.md), use :rust[`phone`]:go[`Phone`] to group the digits and to call the number with a click:
+
+::include[../../rust/examples/shop/docs/tables-columns/src/text_column/text_formatting.rs#tables/text-column/text-formatting-phone]{meta='preview="A Phone column with +1 415 555 0142 and +44 20 7946 0018 as links."'}
+
+::include[../../go/examples/shop/docs/tables/text-column/text-formatting/admin/customers.go#tables/text-column/text-formatting-phone]{meta='title="admin/customers.go"'}
+
+The :rust[`PhoneFormat::National`]:go[`PhoneFormatNational`] format leaves out the calling code, as in `(415) 555-0142`. A cell with a link, an action or a tooltip of its own keeps that in place of the call. Text that isn't a phone number stays as it is.
+
 ## Showing names in place of codes [#country_name]
 
 If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`] to show the country's name in the viewer's language:
@@ -500,6 +510,7 @@ A text column also has the [methods that columns share](columns.md). See [relati
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | Set the length of each part. |
 | Time on hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Show a second format on hover or focus. |
 | Time zone | `timezone` | `Timezone` | Use a named zone for timestamps. |
+| Phone numbers | `phone` | `Phone` | Group a phone number and link it to a call. |
 | Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Show names in place of codes. |
 | Length | `limit`, `words` | `Limit`, `Words` | Cut after a number of characters or words. |
 | Lines | `wrap`, `line_clamp` | `Wrap`, `LineClamp` | Wrap freely or up to a line count. |

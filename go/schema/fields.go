@@ -176,6 +176,37 @@ type IconOptions struct {
 	Total int `json:"total"`
 }
 
+// PhoneFormat is how a phone number is written. The value itself stays in E.164, as in
+// `+842438260199`.
+type PhoneFormat string
+
+// The values of PhoneFormat.
+const (
+	// With the country's calling code, as in `+84 24 3826 0199`.
+	PhoneFormatInternational PhoneFormat = "international"
+	// As its own country dials it, as in `024 3826 0199`.
+	PhoneFormatNational PhoneFormat = "national"
+)
+
+// PhoneInput is a phone number input. The wire carries the number in E.164, as in `+842438260199`,
+// and the text as typed where it isn't a number, which the server refuses.
+type PhoneInput struct {
+	FieldBase
+
+	// Autocomplete is what the browser may fill the input with. It defaults to `tel`.
+	Autocomplete Autocomplete `json:"autocomplete,omitzero"`
+	// Countries is the ISO 3166-1 alpha-2 codes of the countries whose numbers the input takes, in the
+	// order that it offers them. Without it, the input takes any country's.
+	Countries []string `json:"countries,omitzero"`
+	// DefaultCountry is the ISO 3166-1 alpha-2 code of the country that a number without a calling code
+	// belongs to.
+	DefaultCountry *string `json:"defaultCountry,omitzero"`
+	// Format is how the input shows a number. It defaults to PhoneFormatInternational.
+	Format PhoneFormat `json:"format,omitzero"`
+	// Nullable is whether the column takes `null`, which an empty input then sends.
+	Nullable *bool `json:"nullable,omitzero"`
+}
+
 // DateRangePicker is a range of dates, or of dates and times, that one calendar picks from its start
 // to its end: one control over two fields, the two [DateTimePicker]s of its Children, each of which
 // writes its own column as a picker does. Its fields carry its conditions too, so that a range it
@@ -289,7 +320,8 @@ type FileUpload struct {
 	MinSize *int64 `json:"minSize,omitzero"`
 	// Multiple is whether the field holds a list of files.
 	Multiple *bool `json:"multiple,omitzero"`
-	// Openable is whether each stored file offers a link that opens it in a new tab.
+	// Openable is whether each stored file opens over the page, as `fileDetails` says, or downloads when
+	// it has no viewer.
 	Openable *bool `json:"openable,omitzero"`
 	// PanelLayout is how the field lays out its files.
 	PanelLayout PanelLayout `json:"panelLayout,omitzero"`
@@ -394,6 +426,9 @@ type ImageColumn struct {
 	ImageWidth *int64 `json:"imageWidth,omitzero"`
 	// Limit is how many images of a list show, followed by how many more there are.
 	Limit *int64 `json:"limit,omitzero"`
+	// Openable is whether an image opens over the page. The images whose bytes the server found to be
+	// one are then FileDetails in place of their URLs.
+	Openable *bool `json:"openable,omitzero"`
 	// Overlap is how far each stacked image overlaps the one before it, in CSS pixels.
 	Overlap *int64 `json:"overlap,omitzero"`
 	// Ring is the width of the ring around each stacked image, in CSS pixels.

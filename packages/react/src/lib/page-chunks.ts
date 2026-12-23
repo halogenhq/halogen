@@ -21,6 +21,8 @@ export const chunks = {
     tableWidget: () => import('@/components/widgets/table'),
     tableCalendar: () => import('@/components/table/data-table-calendar'),
     screenTable: () => import('@/components/screens/screen-table'),
+    // A phone number, which brings every country's numbering plan.
+    phoneNumber: () => import('@/components/phone-number'),
     dashboardFilters: () => import('@/components/widgets/dashboard-filters'),
     headerActions: () => import('@/components/actions/page-header-actions'),
     // The profile's second factors, with their code inputs.
@@ -76,6 +78,7 @@ const starts: { [Name in PageComponent]?: (props: Props<Name>, url: string) => v
     'Halogen/Resources/Index': ({ resource, query, recordModal, headerWidgets, footerWidgets }) => {
         startWidgets([...headerWidgets, ...footerWidgets]);
         startLocales(resource?.table);
+        if (resource?.table.columns.some((column) => 'phone' in column && column.phone)) void chunks.phoneNumber();
         if (query?.layout === 'calendar') void chunks.tableCalendar();
         if (recordModal) startRecordModal(resource?.form, recordModal.record ? 'edit' : 'create');
     },

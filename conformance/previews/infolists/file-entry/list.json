@@ -1,0 +1,51 @@
+{
+    "infolist": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "FileEntry",
+                "name": "images",
+                "label": "Images"
+            }
+        ]
+    },
+    "record": {
+        "id": 1,
+        "slug": "aria-wireless-headphones",
+        "name": "Aria Wireless Headphones",
+        "sku": "AUD-1001",
+        "price": "249.00",
+        "stock": 25,
+        "status": "active",
+        "featured": true,
+        "images": [
+            {
+                "name": "aria-front.png",
+                "size": 184320,
+                "type": "image/png",
+                "viewer": "image",
+                "url": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='840' height='640' viewBox='0 0 84 64'><rect width='84' height='64' fill='lavender'/><path d='M24 40V30a18 18 0 0 1 36 0v10' fill='none' stroke='midnightblue' stroke-width='5'/><path d='M27 35v12m30-12v12' stroke='midnightblue' stroke-width='12' stroke-linecap='round'/></svg>",
+                "downloadUrl": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='840' height='640' viewBox='0 0 84 64'><rect width='84' height='64' fill='lavender'/><path d='M24 40V30a18 18 0 0 1 36 0v10' fill='none' stroke='midnightblue' stroke-width='5'/><path d='M27 35v12m30-12v12' stroke='midnightblue' stroke-width='12' stroke-linecap='round'/></svg>"
+            },
+            {
+                "name": "aria-side.png",
+                "size": 172800,
+                "type": "image/png",
+                "viewer": "image",
+                "url": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='840' height='640' viewBox='0 0 84 64'><rect width='84' height='64' fill='linen'/><path d='M24 40V30a18 18 0 0 1 36 0v10' fill='none' stroke='saddlebrown' stroke-width='5'/><path d='M27 35v12m30-12v12' stroke='saddlebrown' stroke-width='12' stroke-linecap='round'/></svg>",
+                "downloadUrl": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='840' height='640' viewBox='0 0 84 64'><rect width='84' height='64' fill='linen'/><path d='M24 40V30a18 18 0 0 1 36 0v10' fill='none' stroke='saddlebrown' stroke-width='5'/><path d='M27 35v12m30-12v12' stroke='saddlebrown' stroke-width='12' stroke-linecap='round'/></svg>"
+            },
+            {
+                "name": "aria-case.png",
+                "size": 96512,
+                "type": "image/png",
+                "viewer": "image",
+                "url": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='840' height='640' viewBox='0 0 84 64'><rect width='84' height='64' fill='honeydew'/><path d='M24 40V30a18 18 0 0 1 36 0v10' fill='none' stroke='darkslategray' stroke-width='5'/><path d='M27 35v12m30-12v12' stroke='darkslategray' stroke-width='12' stroke-linecap='round'/></svg>",
+                "downloadUrl": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='840' height='640' viewBox='0 0 84 64'><rect width='84' height='64' fill='honeydew'/><path d='M24 40V30a18 18 0 0 1 36 0v10' fill='none' stroke='darkslategray' stroke-width='5'/><path d='M27 35v12m30-12v12' stroke='darkslategray' stroke-width='12' stroke-linecap='round'/></svg>"
+            }
+        ]
+    }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CursorPaginator, Paginator, SimplePaginator } from './contract.gen';
+import type { CursorPaginator, Paginator, Records, SimplePaginator } from './contract.gen';
 import type { Translator } from './i18n';
 import {
     cappedCount,
@@ -157,14 +157,37 @@ describe('table pagination', () => {
 
     it('sums up the page as the paginator knows it, and a capped total as that many and more', () => {
         const t: Translator = (key, replacements) => `${key} ${JSON.stringify(replacements ?? {})}`;
-        expect(paginationSummary(numbered(2, 9), t)).toBe('table.pagination.range {"from":1,"to":10,"count":90}');
-        expect(paginationSummary(numbered(2, 9), t, 50)).toBe(
-            'table.pagination.capped_range {"from":1,"to":10,"count":50}',
-        );
-        expect(paginationSummary({ ...numbered(1, 0), total: 0 }, t)).toBe('table.pagination.empty {}');
-        const cursor = { data: [{}, {}], next_cursor: null } as unknown as CursorPaginator;
-        expect(paginationSummary(cursor, t)).toBe('table.pagination.results {"count":2}');
+        const summary = (records: Records, capped?: number) =>
+            paginationSummary(records, { modelLabel: 'venue', pluralModelLabel: 'venues' }, t, capped);
+        expect(summary(numbered(2, 9))).toBe('table.pagination.range {"from":1,"to":10,"count":90}');
+        expect(summary(numbered(2, 9), 50)).toBe('table.pagination.capped_range {"from":1,"to":10,"count":50}');
+        expect(summary({ ...numbered(1, 0), total: 0 })).toBe('table.pagination.empty {}');
+        const cursor = { data: [{}, {}], next_cursor: 'abc' } as unknown as CursorPaginator;
+        expect(summary(cursor)).toBe('table.pagination.results {"count":2}');
         const simple = { data: [], from: 11, to: null } as unknown as SimplePaginator;
-        expect(paginationSummary(simple, t)).toBe('table.pagination.simple_range {"from":11,"to":11}');
+        expect(summary(simple)).toBe('table.pagination.simple_range {"from":11,"to":11}');
+    });
+
+    it('counts the records of a list on one page by their label', () => {
+        const t: Translator = (key, replacements) => `${key} ${JSON.stringify(replacements ?? {})}`;
+        const summary = (records: Records, capped?: number) =>
+            paginationSummary(records, { modelLabel: 'venue', pluralModelLabel: 'venues' }, t, capped);
+        const two = { ...numbered(1, 1), data: [{ id: 1 }, { id: 2 }], total: 2 };
+        expect(summary(two)).toBe('table.records {"count":2,"label":"venues"}');
+        expect(summary({ ...two, data: [{ id: 1 }], total: 1 })).toBe('table.records {"count":1,"label":"venue"}');
+        expect(summary(two, 2), 'a capped total may have more').toBe(
+            'table.pagination.capped_range {"from":1,"to":10,"count":2}',
+        );
+        const cursor = { data: [{}, {}], next_cursor: null, prev_cursor: null } as unknown as CursorPaginator;
+        expect(summary(cursor)).toBe('table.records {"count":2,"label":"venues"}');
+        const simple = {
+            data: [{}],
+            current_page: 1,
+            from: 1,
+            to: 1,
+            next_page_url: null,
+        } as unknown as SimplePaginator;
+        expect(summary(simple)).toBe('table.records {"count":1,"label":"venue"}');
+        expect(summary({ ...simple, next_page_url: '/admin/venues?page=2' })).toContain('simple_range');
     });
 });

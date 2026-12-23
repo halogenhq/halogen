@@ -1,0 +1,45 @@
+package files
+
+import (
+	"encoding/hex"
+	"encoding/json/v2"
+	"os"
+	"testing"
+
+	"halogenhq.dev/halogen/schema"
+)
+
+func TestAFilesFirstBytesSayHowItShows(t *testing.T) {
+	file, err := os.ReadFile("../../../conformance/vectors/file-types.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vectors struct {
+		Cases []struct {
+			Name   string             `json:"name"`
+			Bytes  string             `json:"bytes"`
+			Type   *string            `json:"type"`
+			Viewer *schema.FileViewer `json:"viewer"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(file, &vectors); err != nil {
+		t.Fatal(err)
+	}
+	if len(vectors.Cases) == 0 {
+		t.Fatal("no cases")
+	}
+	for _, c := range vectors.Cases {
+		head, err := hex.DecodeString(c.Bytes)
+		if err != nil {
+			t.Fatalf("%s: %v", c.Name, err)
+		}
+		var wantKind string
+		var wantViewer schema.FileViewer
+		if c.Type != nil {
+			wantKind, wantViewer = *c.Type, *c.Viewer
+		}
+		if kind, viewer := viewedAs(head); kind != wantKind || viewer != wantViewer {
+			t.Errorf("%s shows as %q in the %q viewer, not as %q in the %q viewer", c.Name, kind, viewer, wantKind, wantViewer)
+		}
+	}
+}

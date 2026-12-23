@@ -1,4 +1,11 @@
-import { rememberedUrl, startsWords, storageOwnerKey, type Translator, isPanelUrl } from '@halogenhq/core';
+import {
+    rememberedUrl,
+    startsWords,
+    storageOwnerKey,
+    type NavigationItem,
+    type Translator,
+    isPanelUrl,
+} from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandInput, CommandStatus, type ListFilter } from '@ui-sdk/react/command';
@@ -14,12 +21,14 @@ import {
     MessageSquareTextIcon,
     PlusIcon,
     SearchIcon,
+    XIcon,
     ZapIcon,
 } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { reachAssistant } from '@/components/assistant/assistant-button';
 import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
+import { Button } from '@/components/ui/button';
 import {
     Command,
     CommandDialog,
@@ -29,6 +38,7 @@ import {
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
+import { DialogClose } from '@/components/ui/dialog';
 import { InputGroup, InputGroupAddon } from '@/components/ui/input-group';
 import { Kbd, KbdGroup } from '@/components/ui/kbd';
 import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
@@ -111,6 +121,19 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         pathnameOf(target) === pathnameOf(url) && new URL(target, 'http://localhost').searchParams.has('create')
             ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
             : visit(target);
+    const navigationItem = (item: NavigationItem, place: string | undefined) => (
+        <CommandItem
+            key={item.url}
+            value={`page:${item.url}`}
+            label={item.label}
+            keywords={place ? [place] : undefined}
+            onSelect={() => visit(item.url, item.openUrlInNewTab)}
+        >
+            {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
+            <Title>{item.label}</Title>
+            {place && <Detail>{place}</Detail>}
+        </CommandItem>
+    );
     const creatable = panel.creatableResources ?? [];
     // The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
     const recordCommands = search.groups.reduce(
@@ -133,7 +156,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             }}
             title={t('command_palette.title')}
             description={t('command_palette.description')}
-            className="command-menu sm:max-w-lg"
+            className="command-menu max-sm:top-0 max-sm:max-w-none max-sm:rounded-t-none! sm:max-w-lg"
         >
             <Command filter={filter} status={search.status} announcement={announcement} onQueryChange={search.setQuery}>
                 <SearchInput placeholder={t('command_palette.placeholder')} />
@@ -181,19 +204,10 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             </CommandItem>
                         )}
                         {(panel.navigation ?? []).flatMap((group) =>
-                            group.items.map((item) => (
-                                <CommandItem
-                                    key={item.url}
-                                    value={`page:${item.url}`}
-                                    label={item.label}
-                                    keywords={group.label ? [group.label] : undefined}
-                                    onSelect={() => visit(item.url, item.openUrlInNewTab)}
-                                >
-                                    {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
-                                    <Title>{item.label}</Title>
-                                    {group.label && <Detail>{group.label}</Detail>}
-                                </CommandItem>
-                            )),
+                            group.items.flatMap((item) => [
+                                navigationItem(item, group.label),
+                                ...(item.children ?? []).map((child) => navigationItem(child, item.label)),
+                            ]),
                         )}
                     </CommandGroup>
                     <GlobalSearchResults groups={search.groups} visit={visit} />
@@ -264,10 +278,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
 }
 
 // The registry's input sits in a filled box of a fixed height; this one keeps a field's plain boundary, surface and
-// the density's control height.
+// the density's control height. A phone has no Escape, so a button beside it closes the palette there.
 function SearchInput({ placeholder }: { placeholder: string }) {
+    const t = useTranslator();
     return (
-        <div className="p-1 pb-0">
+        <div className="flex items-center gap-1 p-1 pb-0">
             <InputGroup className="h-control dark:bg-transparent">
                 <InputGroupAddon>
                     <SearchIcon aria-hidden="true" />
@@ -279,6 +294,12 @@ function SearchInput({ placeholder }: { placeholder: string }) {
                     className="w-full text-sm outline-hidden placeholder:text-muted-foreground"
                 />
             </InputGroup>
+            <DialogClose
+                render={<Button variant="ghost" size="icon" className="size-control sm:hidden" />}
+                aria-label={t('layout.close')}
+            >
+                <XIcon aria-hidden="true" />
+            </DialogClose>
         </div>
     );
 }

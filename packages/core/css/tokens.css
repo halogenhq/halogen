@@ -317,6 +317,10 @@
     scroll-padding-block: calc(var(--sticky-offset) + 0.5rem) calc(var(--sticky-offset-bottom) + 0.5rem);
 }
 
+:root:has([data-list-selection]) {
+    scroll-padding-top: calc(var(--sticky-offset) + var(--control-h) + 1.5rem);
+}
+
 :root:has([data-section-links]) {
     --sticky-offset: calc(var(--topbar-height) + var(--section-links-height));
 }

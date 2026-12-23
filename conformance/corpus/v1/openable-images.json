@@ -1,0 +1,166 @@
+{
+    "description": "The images of an entry and of a column that open over the page.",
+    "cases": [
+        {
+            "name": "an entry's photos, with one that the server couldn't tell as an image",
+            "infolist": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "ImageEntry",
+                        "name": "gallery",
+                        "label": "Photos",
+                        "alt": "The meetup",
+                        "openable": true
+                    }
+                ]
+            },
+            "record": {
+                "gallery": [
+                    {
+                        "name": "doors.jpg",
+                        "type": "image/jpeg",
+                        "viewer": "image",
+                        "size": 482133,
+                        "url": "/storage/photos/doors.jpg",
+                        "downloadUrl": "/storage/photos/doors.jpg?download",
+                        "expiresAt": 4102444800
+                    },
+                    {
+                        "name": "talk.jpg",
+                        "type": "image/jpeg",
+                        "viewer": "image",
+                        "size": 482133,
+                        "url": "/storage/photos/talk.jpg",
+                        "downloadUrl": "/storage/photos/talk.jpg?download",
+                        "expiresAt": 4102444800
+                    },
+                    "/storage/photos/plan.svg"
+                ]
+            },
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "files.open_image",
+                        "replace": {
+                            "label": "The meetup",
+                            "current": "1",
+                            "total": "2"
+                        }
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "files.open_image",
+                        "replace": {
+                            "label": "The meetup",
+                            "current": "2",
+                            "total": "2"
+                        }
+                    }
+                },
+                {
+                    "role": "img",
+                    "name": "The meetup"
+                }
+            ]
+        },
+        {
+            "name": "a column's cover",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "title"
+                        },
+                        {
+                            "component": "ImageColumn",
+                            "name": "cover",
+                            "label": "Cover",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false,
+                            "card": "image",
+                            "alt": "The post's cover",
+                            "openable": true
+                        }
+                    ],
+                    "filters": [],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "cover": {
+                        "name": "rust.jpg",
+                        "type": "image/jpeg",
+                        "viewer": "image",
+                        "size": 482133,
+                        "url": "/storage/photos/rust.jpg",
+                        "downloadUrl": "/storage/photos/rust.jpg?download",
+                        "expiresAt": 4102444800
+                    }
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "cover": null
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "files.open",
+                        "replace": {
+                            "name": "The post's cover"
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}

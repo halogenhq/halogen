@@ -20,6 +20,7 @@ import {
     type FieldComponent,
     type FieldSnapshot,
     type FieldState,
+    type FileDetailsByPath,
     type FileUrls,
     type FormField,
     type FormStore,
@@ -48,8 +49,8 @@ import { usePanel } from '@/lib/panel-context';
 import { lazyExport } from '@/lib/lazy';
 
 // `target` is what the file fields upload for: a resource's form or a schema page's, or an action's modal. `urls` show
-// the record's files and `downloadUrls` download them, by field path.
-export type FormFiles = { target: UploadTarget; urls?: FileUrls; downloadUrls?: FileUrls };
+// the record's files, `downloadUrls` download them and `details` say what the viewer shows of them, by field path.
+export type FormFiles = { target: UploadTarget; urls?: FileUrls; downloadUrls?: FileUrls; details?: FileDetailsByPath };
 
 // The same object for as long as the form draws the same things, so that only what follows a value draws again with it.
 export type FormContext = {
@@ -97,6 +98,7 @@ const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
 const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
 const ColorPickerField = lazyExport(chunks.ColorPicker, 'ColorPickerField');
 const IconPickerField = lazyExport(chunks.IconPicker, 'IconPickerField');
+const PhoneInputField = lazyExport(chunks.PhoneInput, 'PhoneInputField');
 const OneTimeCodeInputField = lazyExport(chunks.OneTimeCodeInput, 'OneTimeCodeInputField');
 const SliderField = lazyExport(chunks.Slider, 'SliderField');
 const FileUploadField = lazyExport(chunks.FileUpload, 'FileUploadField');
@@ -255,6 +257,8 @@ function Control({ component, field, context }: BuiltinFieldProps) {
             return <ColorPickerField component={component} {...props} />;
         case 'IconPicker':
             return <IconPickerField component={component} {...props} optionsUrl={optionsUrl} path={path} />;
+        case 'PhoneInput':
+            return <PhoneInputField component={component} {...props} />;
         case 'OneTimeCodeInput':
             return <OneTimeCodeInputField component={component} {...props} />;
         case 'TimePicker':
@@ -377,6 +381,7 @@ function FileUploadControl({
             path={path}
             urls={files?.urls?.[path]}
             downloadUrls={files?.downloadUrls?.[path]}
+            details={files?.details?.[path]}
             names={names}
             trackUpload={store.trackUpload}
         />
@@ -470,6 +475,7 @@ function showsReadOnly(component: FieldComponent) {
         case 'DateTimePicker':
         case 'TimePicker':
         case 'ColorPicker':
+        case 'PhoneInput':
         case 'OneTimeCodeInput':
         case 'TagsInput':
         case 'KeyValue':

@@ -129,6 +129,7 @@ pub(crate) fn key_of(kind: RuleKind) -> Option<&'static str> {
         RuleKind::ProhibitedUnless => "validation.prohibited_unless",
         RuleKind::Prohibits => "validation.prohibits",
         RuleKind::Color
+        | RuleKind::Phone
         | RuleKind::MinDate
         | RuleKind::MaxDate
         | RuleKind::AfterDate

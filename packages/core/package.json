@@ -1,6 +1,6 @@
 {
     "name": "@halogenhq/core",
-    "version": "0.6.0-dev.0",
+    "version": "0.6.0",
     "description": "Framework-free frontend code for Halogen, open-source admin panels for Laravel.",
     "keywords": [
         "admin-panel",
@@ -87,6 +87,11 @@
             "@halogenhq/source": "./src/formatted-value.ts",
             "types": "./dist/formatted-value.d.ts",
             "import": "./dist/formatted-value.js"
+        },
+        "./files": {
+            "@halogenhq/source": "./src/files.ts",
+            "types": "./dist/files.d.ts",
+            "import": "./dist/files.js"
         },
         "./filters": {
             "@halogenhq/source": "./src/filters.ts",
@@ -238,6 +243,11 @@
             "types": "./dist/codes.d.ts",
             "import": "./dist/codes.js"
         },
+        "./phone": {
+            "@halogenhq/source": "./src/phone.ts",
+            "types": "./dist/phone.d.ts",
+            "import": "./dist/phone.js"
+        },
         "./collaboration": {
             "@halogenhq/source": "./src/collaboration.ts",
             "types": "./dist/collaboration.d.ts",
@@ -275,6 +285,7 @@
         "dompurify": "^3.5.1",
         "eventsource-parser": "^4.1.3",
         "laravel-precognition": "^2.1.1",
+        "libphonenumber-js": "^1.13.18",
         "marked": "^18.4.2",
         "pusher-js": "^8.6.0",
         "shadcn": "^4.24.1",

@@ -3,7 +3,7 @@ use halogen::action::{
     ReplicateAction,
 };
 use halogen::custom::CustomField;
-use halogen::entries::{IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
+use halogen::entries::{FileEntry, IconEntry, Infolist, ProgressEntry, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     self, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload, FileVisibility, Form,
     FormActions, FormData, FormState, Group, Hidden, Operation, Repeater, RichEditor, RichEditorTool, Select, SplitKey,
@@ -291,6 +291,7 @@ impl halogen::ResourceHooks for MeetupResource {
                     .max_size(20_480)
                     .store_file_names_in(Meetup::slide_names)
                     .downloadable()
+                    .openable()
                     .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
@@ -413,6 +414,12 @@ impl halogen::ResourceHooks for MeetupResource {
                 .color(Color::Gray)
                 .placeholder("No keywords"),
             MediaThumbnails::entry("photos").label("Photos").column_span_full(),
+            // An organiser checks each deck, by its speaker's own name for it, before the event page links to it.
+            FileEntry::new(Meetup::slides)
+                .disk("public")
+                .file_names(Meetup::slide_names)
+                .placeholder("No slides")
+                .column_span_full(),
             RepeatableEntry::new(Meetup::speakers)
                 .placeholder("No guest speakers")
                 .schema((

@@ -297,6 +297,7 @@ where
             record: mut shown,
             file_urls,
             download_urls,
+            file_details,
             entry_urls,
         } = mounted_record(&self.form, operation, data, &access).await?;
         let option_labels = if has_option_labels(&self.form) {
@@ -322,6 +323,9 @@ where
             .with("subNavigation", frame.sub_navigation);
         if let Some(labels) = option_labels {
             props.insert("optionLabels", labels);
+        }
+        if let Some(details) = file_details {
+            props.insert("fileDetails", details);
         }
         if let Some(badges) = frame.sub_navigation_badges {
             props.insert("subNavigationBadges", badges);

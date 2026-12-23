@@ -154,6 +154,9 @@ type Input struct {
 	Related reflect.Type
 	// Codes are the codes of a standard that the field chooses from, or nil.
 	Codes *codes.Options
+	// Describes says what the value is, for a program that fills in the field,
+	// where its type doesn't, or is empty.
+	Describes string
 	// JoinRow is whether the field holds a relation manager's join row,
 	// whose fields Items gives, beside the related record's own.
 	JoinRow bool
@@ -1068,6 +1071,8 @@ func (o Reorder) Position(index, count int) int64 {
 type ImageColumn struct {
 	Name    string
 	Storage files.Storage
+	// Openable is whether the images open over the page.
+	Openable bool
 }
 
 // Aggregate describes a relationship calculation and its destination field.

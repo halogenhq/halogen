@@ -14,6 +14,7 @@ import { Link } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 import { BrowserSuspense } from '@/components/suspense';
 import { ColorEntryContent } from '@/components/entries/color-entry';
+import { FileEntryContent } from '@/components/entries/file-entry';
 import { IconEntryContent } from '@/components/entries/icon-entry';
 import { ImageEntryContent } from '@/components/entries/image-entry';
 import { KeyValueEntryContent } from '@/components/entries/key-value-entry';
@@ -79,18 +80,27 @@ export function EntryView({
     const panel = usePanel();
     const { name, label, hiddenLabel, inlineLabel, helperText, tooltip, alignment } = component;
     const labelId = `${name}-label`;
-    const shown = (
-        <EntryContent component={component} value={value} values={values} renderSchema={renderSchema} nested={nested} />
-    );
     const href = url && isSafeUrl(url) ? url : undefined;
+    const shown = (
+        <EntryContent
+            component={component}
+            value={value}
+            values={values}
+            renderSchema={renderSchema}
+            nested={nested}
+            linked={!!href || !!tooltip}
+        />
+    );
     const newTab = !!component.openUrlInNewTab;
     let content: ReactNode = href ? link(href, newTab, panel.path, shown) : shown;
+    const opensFiles = component.component === 'FileEntry' || ('openable' in component && component.openable === true);
     if (tooltip) {
         // A tooltip shows on hover and on focus of its trigger, which it describes: the value's link, or a button.
         content = (
             <Tooltip>
                 <TooltipTrigger
-                    render={href ? link(href, newTab, panel.path) : undefined}
+                    // A button can't hold the files' own.
+                    render={href ? link(href, newTab, panel.path) : opensFiles ? <div /> : undefined}
                     className={href ? undefined : 'block min-w-0 cursor-default text-start'}
                 >
                     {shown}
@@ -99,7 +109,12 @@ export function EntryView({
             </Tooltip>
         );
     }
-    const holdsControl = !!href || !!tooltip || ('html' in component && !!component.html);
+    const holdsControl =
+        !!href ||
+        !!tooltip ||
+        opensFiles ||
+        ('html' in component && !!component.html) ||
+        ('phone' in component && !!component.phone);
     content = (
         <Peek url={values && peekUrl(values, name)} label={label} beside={holdsControl}>
             {content}
@@ -145,17 +160,26 @@ export function EntryView({
     );
 }
 
-function EntryContent({ component, value, values, renderSchema, nested }: Omit<Props, 'url' | 'renderSuffixAction'>) {
+function EntryContent({
+    component,
+    value,
+    values,
+    renderSchema,
+    nested,
+    linked,
+}: Omit<Props, 'url' | 'renderSuffixAction'> & { linked: boolean }) {
     if (isCustomEntry(component)) {
         return <HostComponent<CustomEntryProps> name={component.component} props={{ component, value }} />;
     }
     switch (component.component) {
         case 'TextEntry':
-            return <TextEntryContent component={component} value={value} />;
+            return <TextEntryContent component={component} value={value} linked={linked} />;
         case 'IconEntry':
             return <IconEntryContent component={component} value={value} />;
         case 'KeyValueEntry':
             return <KeyValueEntryContent component={component} value={value} />;
+        case 'FileEntry':
+            return <FileEntryContent component={component} value={value} />;
         case 'ImageEntry':
             return <ImageEntryContent component={component} value={value} />;
         case 'ColorEntry':

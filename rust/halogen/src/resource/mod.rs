@@ -9,7 +9,7 @@ mod declared;
 pub(crate) mod engine;
 mod exposure;
 mod headers;
-mod keys;
+pub(crate) mod keys;
 mod labels;
 mod lens;
 mod model_resource;

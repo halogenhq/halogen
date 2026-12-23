@@ -263,6 +263,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
         .assert_redirect_contains("/edit");
     let loft = saved("The Forge Loft").await?;
     assert_eq!(loft.postal_code.as_deref(), Some("100000"));
+    assert_eq!(loft.phone.as_deref(), Some("+842438260100"));
     assert_eq!(loft.amenities.0, [Amenity::Wifi, Amenity::Projector]);
     assert_eq!(
         loft.details.0,
@@ -303,6 +304,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
         (json!({ "postal_code": "1000000" }), "postal_code"),
         (json!({ "country_code": "US" }), "country_code"),
         (json!({ "country_code": "V1" }), "country_code"),
+        (json!({ "phone": "+1 415 555 2671" }), "phone"),
         (json!({ "website": "loft.theforge.example" }), "website"),
         (json!({ "amenities": ["sauna"] }), "amenities"),
         (json!({ "details": [["Floor", 2]] }), "details"),

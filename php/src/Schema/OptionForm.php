@@ -8,6 +8,7 @@ final readonly class OptionForm extends WireObject
 {
     /**
      * @param  Map<Map<string>>  $downloadUrls
+     * @param  Map<Map<FileDetails>>|Absent  $fileDetails
      * @param  Map<Map<string>>  $fileUrls
      * @param  Map<list<IconElement>>|Absent  $iconNodes
      * @param  Map<Map<list<IconElement>>|list<SelectOption>|string>  $optionLabels
@@ -21,6 +22,7 @@ final readonly class OptionForm extends WireObject
         public Map $optionLabels,
         public string $resource,
         public string $resourceUrl,
+        public Map|Absent $fileDetails = Absent::Property,
         public Map|Absent $iconNodes = Absent::Property,
         public Map|Absent|null $record = Absent::Property,
         public string|Absent $recordKey = Absent::Property,

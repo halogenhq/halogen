@@ -170,7 +170,7 @@ describe('FileUploadField', () => {
         const { onChange } = controlled(['a.pdf'], (props) => (
             <FileUploadField component={decks} target={posts} {...props} />
         ));
-        expect(screen.getByText('Up to 3 files.')).toBeTruthy();
+        expect(screen.getByText('Up to 3 files')).toBeTruthy();
         choose(pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf'));
         expect(screen.queryByText('d.pdf')).toBeNull();
         await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
@@ -264,7 +264,7 @@ describe('FileUploadField', () => {
         expect((request.mock.calls[0][0] as { data: FormData }).data.get('file')).toMatchObject({ name: 'deck.pdf' });
     });
 
-    it("says a single file's largest size, and the bounds and shape of an image, before a file is chosen", () => {
+    it("says a single file's largest size, and the bounds and shape of an image, on one line before a file is chosen", () => {
         controlled(null, (props) => (
             <FileUploadField
                 component={{
@@ -277,12 +277,12 @@ describe('FileUploadField', () => {
                 {...props}
             />
         ));
-        expect(screen.getByText('Up to 2 MB.')).toBeTruthy();
-        expect(screen.getByText('An aspect ratio of 16:9.')).toBeTruthy();
-        expect(screen.getByText('At least 640 px wide.')).toBeTruthy();
+        expect(screen.getByText('Up to 2 MB').closest('p')!.textContent).toBe(
+            'Up to 2 MB · 16:9 · at least 640 px wide',
+        );
     });
 
-    it('shows stored files under their names, with links that download and open them, and no remove button', () => {
+    it('downloads stored files under their names, opens those with a viewer over the page, and has no remove button', async () => {
         const slides = {
             ...base,
             name: 'slides',
@@ -292,12 +292,22 @@ describe('FileUploadField', () => {
             withoutDeleting: true,
             fileNamesField: 'slide_names',
         };
-        controlled(['slides/x1.pdf'], (props) => (
+        const downloadUrl = '/storage/slides/x1.pdf?signature=d0';
+        controlled(['slides/x1.pdf', 'slides/notes.html'], (props) => (
             <FileUploadField
                 component={slides}
                 target={posts}
-                urls={{ 'slides/x1.pdf': '/storage/slides/x1.pdf' }}
-                downloadUrls={{ 'slides/x1.pdf': '/storage/slides/x1.pdf?signature=d0' }}
+                downloadUrls={{ 'slides/x1.pdf': downloadUrl }}
+                details={{
+                    'slides/x1.pdf': {
+                        name: 'Async Rust.pdf',
+                        type: 'application/pdf',
+                        viewer: 'pdf',
+                        url: '/admin/uploads/pdf?file=a',
+                        downloadUrl,
+                    },
+                    'slides/notes.html': { name: 'notes.html', downloadUrl: '/storage/slides/notes.html?download' },
+                }}
                 names={{ 'slides/x1.pdf': 'Async Rust.pdf' }}
                 {...props}
             />
@@ -307,12 +317,11 @@ describe('FileUploadField', () => {
             '/storage/slides/x1.pdf?signature=d0',
             'Async Rust.pdf',
         ]);
-        const open = screen.getByRole('link', { name: 'Open Async Rust.pdf' });
-        expect(['href', 'target', 'rel'].map((name) => open.getAttribute(name))).toEqual([
-            '/storage/slides/x1.pdf',
-            '_blank',
-            'noopener noreferrer',
-        ]);
+        expect(screen.queryByRole('button', { name: 'Open notes.html' })).toBeNull();
+        expect(screen.getByRole('link', { name: 'Download notes.html' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Open Async Rust.pdf' }));
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.getByRole('dialog').querySelector('iframe')?.title).toBe('Async Rust.pdf');
         expect(screen.queryByRole('button', { name: 'Remove Async Rust.pdf' })).toBeNull();
     });
 

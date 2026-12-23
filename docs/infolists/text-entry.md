@@ -210,6 +210,16 @@ By default, a timestamp uses the [panel's time zone](../panels/languages.md#time
 
 A calendar date or a time of day has no time zone to convert. Halogen rejects a time zone on either kind of field.
 
+## Showing phone numbers
+
+If your team enters phone numbers with a [phone input](../forms/phone-input.md), use :rust[`phone`]:go[`Phone`] to group the digits and to call the number with a click:
+
+::include[../../rust/examples/shop/docs/infolists/src/text_entry.rs#infolists/text-entry/phone]{meta='title="src/admin/resources/customers.rs" preview="A customer’s Phone showing +1 415 555 0142 as a link."'}
+
+::include[../../go/examples/shop/docs/infolists/text-entry/admin/customers.go#infolists/text-entry/phone]{meta='title="admin/customers.go"'}
+
+The :rust[`PhoneFormat::National`]:go[`PhoneFormatNational`] format leaves out the calling code, as in `(415) 555-0142`. An entry with a URL or a tooltip of its own keeps that in place of the call. Text that isn't a phone number stays as it is.
+
 ## Showing names in place of codes
 
 If you store a two-letter country code such as `US`, use :rust[`country_name`]:go[`CountryName`] to show the country's name in the viewer's language:
@@ -474,6 +484,7 @@ A text entry also has the [methods that entries share](entries.md).
 | Detail | `date_style`, `time_style` | `DateStyle`, `TimeStyle` | Set the length of the date and the time. |
 | Hover | `date_tooltip`, `date_time_tooltip`, `time_tooltip`, `since_tooltip` | `DateTooltip`, `DateTimeTooltip`, `TimeTooltip`, `SinceTooltip` | Show another format on hover and focus. |
 | Time zone | `timezone` | `Timezone` | Show a timestamp in one place's time. |
+| Phone numbers | `phone` | `Phone` | Group a phone number and link it to a call. |
 | Codes | `country_name`, `currency_name`, `language_name`, `time_zone_name` | `CountryName`, `CurrencyName`, `LanguageName`, `TimeZoneName` | Show the name of a code. |
 | Length | `limit`, `words`, `line_clamp`, `without_wrap` | `Limit`, `Words`, `LineClamp`, `WithoutWrap` | Limit characters, words or lines. |
 | Text style | `size`, `weight`, `font_family` | `Size`, `Weight`, `FontFamily` | Change the size, weight or font. |

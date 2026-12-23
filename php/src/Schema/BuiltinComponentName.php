@@ -22,6 +22,7 @@ enum BuiltinComponentName: string
     case KeyValue = 'KeyValue';
     case ColorPicker = 'ColorPicker';
     case IconPicker = 'IconPicker';
+    case PhoneInput = 'PhoneInput';
     case TimePicker = 'TimePicker';
     case CheckboxList = 'CheckboxList';
     case Fieldset = 'Fieldset';
@@ -58,4 +59,5 @@ enum BuiltinComponentName: string
     case OneTimeCodeInput = 'OneTimeCodeInput';
     case ProgressEntry = 'ProgressEntry';
     case SparklineEntry = 'SparklineEntry';
+    case FileEntry = 'FileEntry';
 }

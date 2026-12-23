@@ -4309,6 +4309,10 @@ export type PagesShowProps = SharedProps & {
         [k: string]: string;
     };
     /**
+     * The files of the mounted data's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`.
+     */
+    fileDetails?: FileDetailsByPath;
+    /**
      * The URLs of the files that the mounted data's file fields hold.
      */
     fileUrls: FileUrls;
@@ -4641,6 +4645,10 @@ export type ResourcesEditProps = SharedProps & {
         [k: string]: string;
     };
     /**
+     * The files of the record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`.
+     */
+    fileDetails?: FileDetailsByPath;
+    /**
      * The URLs of the files that the record's file fields hold.
      */
     fileUrls: FileUrls;
@@ -4774,6 +4782,10 @@ export type ResourcesViewProps = SharedProps & {
     entryUrls: {
         [k: string]: string;
     };
+    /**
+     * The files of the form's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`.
+     */
+    fileDetails?: FileDetailsByPath;
     /**
      * The URLs of the files that the form's file fields hold, which only the form needs.
      */
@@ -6141,6 +6153,10 @@ export interface RecordView {
         [k: string]: string;
     };
     /**
+     * The files of the form's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`.
+     */
+    fileDetails?: FileDetailsByPath;
+    /**
      * The URLs of the files that the form's file fields hold, which only the form needs.
      */
     fileUrls?: FileUrls;
@@ -6773,6 +6789,13 @@ export type BulkSelection =
           except?: string[];
       };
 /**
+ * How a renderer shows a file over the page.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "FileViewer".
+ */
+export type FileViewer = 'image' | 'pdf' | 'audio' | 'video';
+/**
  * What a bulk action's run did with one selected record.
  *
  * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
@@ -6896,6 +6919,53 @@ export interface ColumnSummaries {
          * The sum of the values.
          */
         sum?: number | string | null;
+    };
+}
+/**
+ * A stored file as an entry, a column or a file field shows it. The server tells an image, a PDF, audio and video by the file's first bytes, never by its name or the type that its disk reports, and only such a file has a `viewer`. HTML, SVG and XML are none of them, so a renderer offers every other file as a download. A file that its disk no longer has carries its `name` alone.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "FileDetails".
+ */
+export interface FileDetails {
+    /**
+     * The signed URL that downloads the file under its name.
+     */
+    downloadUrl?: string;
+    /**
+     * When `url` and `downloadUrl` expire, in seconds since the Unix epoch. A renderer asks for the prop that holds the file again rather than use them past it.
+     */
+    expiresAt?: number;
+    /**
+     * The name that the file had on the computer it came from, where the record keeps it, or the last segment of its path.
+     */
+    name: string;
+    /**
+     * The file's size, in bytes.
+     */
+    size?: number;
+    /**
+     * The MIME type that the file's first bytes show, such as `application/pdf`, which `url` serves it as.
+     */
+    type?: string;
+    /**
+     * The URL that shows the file in the page: signed, for an image, audio and video, or the panel's own for a PDF, which it serves without the sandbox that keeps some browsers from drawing one.
+     */
+    url?: string;
+    /**
+     * How a renderer shows the file over the page. Absent for one that it only downloads.
+     */
+    viewer?: FileViewer;
+}
+/**
+ * The files that a record's `openable` file fields hold, by field and then by path, as `FileUrls` keys its URLs.
+ *
+ * This interface was referenced by `HalogenContractV1Records`'s JSON-Schema
+ * via the `definition` "FileDetailsByPath".
+ */
+export interface FileDetailsByPath {
+    [k: string]: {
+        [k: string]: FileDetails;
     };
 }
 /**
@@ -7487,6 +7557,10 @@ export type ImageColumn = ColumnBase & {
      */
     limit?: number;
     /**
+     * Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.
+     */
+    openable?: boolean;
+    /**
      * How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.
      */
     overlap?: number;
@@ -7780,6 +7854,9 @@ export type BuiltinComponent =
           component: 'IconPicker';
       } & IconPicker)
     | ({
+          component: 'PhoneInput';
+      } & PhoneInput)
+    | ({
           component: 'TimePicker';
       } & TimePicker)
     | ({
@@ -7886,7 +7963,10 @@ export type BuiltinComponent =
       } & ProgressEntry)
     | ({
           component: 'SparklineEntry';
-      } & SparklineEntry);
+      } & SparklineEntry)
+    | ({
+          component: 'FileEntry';
+      } & FileEntry);
 /**
  * A single-line input of text or a number. A number input's value is a JSON number, or `null` for
  * an empty input.
@@ -8679,6 +8759,38 @@ export type IconPicker = FieldBase & {
     nullable?: boolean;
 };
 /**
+ * A phone number input. The wire carries the number in E.164, as in `+842438260199`, and the text as typed
+ * where it isn't a number, which the server refuses.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PhoneInput".
+ */
+export type PhoneInput = FieldBase & {
+    /**
+     * What the browser may fill the input with. It defaults to `tel`.
+     */
+    autocomplete?: Autocomplete;
+    /**
+     * The ISO 3166-1 alpha-2 codes of the countries whose numbers the input takes, in the order that it offers
+     * them. Without it, the input takes any country's.
+     *
+     * @minItems 1
+     */
+    countries?: [string, ...string[]];
+    /**
+     * The ISO 3166-1 alpha-2 code of the country that a number without a calling code belongs to.
+     */
+    defaultCountry?: string;
+    /**
+     * How the input shows a number. It defaults to `international`.
+     */
+    format?: PhoneFormat;
+    /**
+     * Whether the column takes `null`, which an empty input then sends.
+     */
+    nullable?: boolean;
+};
+/**
  * A time of day input: a time input of segments for the hours, the minutes and the seconds, a list
  * of the times its steps allow, or with `native`, the browser's own input. The wire carries the time
  * as `HH:MM:SS`, or `HH:MM` without seconds, which no time zone shifts. An empty input sends `null`.
@@ -9174,7 +9286,7 @@ export type FileUpload = FieldBase & {
      */
     multiple?: boolean;
     /**
-     * Whether each stored file offers a link that opens it in a new tab.
+     * Whether each stored file offers a button that opens it over the page, or downloads one that has no `viewer` in the page's `fileDetails`.
      */
     openable?: boolean;
     /**
@@ -9307,6 +9419,10 @@ export type ImageEntry = EntryBase & {
      * How many images of a list show, followed by how many more there are.
      */
     limit?: number;
+    /**
+     * Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.
+     */
+    openable?: boolean;
     /**
      * How far each stacked image overlaps the one before it, in CSS pixels.
      */
@@ -10020,6 +10136,13 @@ export type SparklineEntry = EntryBase & {
      */
     color?: Color;
 };
+/**
+ * An entry that lists the files whose paths its value holds, each with its name, type and size. The value is a list of `FileDetails`. A file with a `viewer` opens over the page, and any other downloads.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "FileEntry".
+ */
+export type FileEntry = EntryBase;
 /**
  * A filter that Halogen ships, with typed props. The renderer tells built-ins apart by their
  * `component`.
@@ -10960,6 +11083,13 @@ export type PageComponent =
  * via the `definition` "PanelLayout".
  */
 export type PanelLayout = 'list' | 'grid';
+/**
+ * How a phone number is written. The value itself stays in E.164, as in `+842438260199`.
+ *
+ * This interface was referenced by `HalogenContractV1Schema`'s JSON-Schema
+ * via the `definition` "PhoneFormat".
+ */
+export type PhoneFormat = 'international' | 'national';
 /**
  * What kind of value a query builder's constraint compares.
  *
@@ -12154,6 +12284,10 @@ export interface TextFormat {
      * Shows a number in the viewer's locale, or an amount of money in a currency.
      */
     numeric?: NumberFormat;
+    /**
+     * Shows a phone number that the value holds in E.164 in this format, with a link that calls it.
+     */
+    phone?: PhoneFormat;
     /**
      * Text before the value, such as a currency sign.
      */
@@ -14006,6 +14140,10 @@ export interface OptionForm {
      */
     downloadUrls: FileUrls;
     /**
+     * The files of the edited record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`.
+     */
+    fileDetails?: FileDetailsByPath;
+    /**
      * The URLs of the files that the edited record's file fields hold.
      */
     fileUrls: FileUrls;
@@ -14147,6 +14285,10 @@ export interface RecordModal {
      * The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them.
      */
     downloadUrls: FileUrls;
+    /**
+     * The files of the record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`.
+     */
+    fileDetails?: FileDetailsByPath;
     /**
      * The URLs of the files that the record's file fields hold.
      */

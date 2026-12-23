@@ -36,7 +36,7 @@ type place struct {
 var venues = []place{
 	{
 		name: "The Forge Loft", address: "12 Hang Bai, Hoan Kiem", city: "Hanoi", countryCode: "VN",
-		postalCode: "100000", phone: "+84 24 3826 0100", capacity: 80,
+		postalCode: "100000", phone: "+842438260100", capacity: 80,
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityProjector, models.AmenityStepFreeAccess},
 		details:   [][2]string{{"Door code", "2468#"}, {"Wi-Fi", "Forge-Guest"}, {"Contact", "Chi Vo"}},
 		photos:    []string{"venues/hanoi-1.jpg", "venues/hanoi-2.jpg"},
@@ -44,7 +44,7 @@ var venues = []place{
 	},
 	{
 		name: "Saigon Assembly Hall", address: "45 Le Loi, District 1", city: "Ho Chi Minh City", countryCode: "VN",
-		postalCode: "700000", phone: "+84 28 3822 0200", capacity: 150,
+		postalCode: "700000", phone: "+842838220200", capacity: 150,
 		amenities: []models.Amenity{
 			models.AmenityWifi, models.AmenityProjector, models.AmenityParking, models.AmenityStepFreeAccess,
 		},
@@ -54,7 +54,7 @@ var venues = []place{
 	},
 	{
 		name: "Han River Studio", address: "88 Bach Dang, Hai Chau", city: "Da Nang", countryCode: "VN",
-		postalCode: "550000", phone: "+84 236 382 0300", capacity: 40,
+		postalCode: "550000", phone: "+842363820300", capacity: 40,
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityParking},
 		details:   [][2]string{{"Door code", "1357"}, {"Wi-Fi", "HanRiver"}},
 		photos:    []string{"venues/da-nang-1.jpg", "venues/da-nang-2.jpg"},
@@ -62,7 +62,7 @@ var venues = []place{
 	},
 	{
 		name: "Marina Commons", address: "1 Straits View", city: "Singapore", countryCode: "SG",
-		postalCode: "018989", phone: "+65 6800 0400", capacity: 120,
+		postalCode: "018989", phone: "+6568000400", capacity: 120,
 		amenities: []models.Amenity{models.AmenityWifi, models.AmenityProjector, models.AmenityStepFreeAccess},
 		details:   [][2]string{{"Contact", "Level 3 reception"}, {"Wi-Fi", "Commons-Guest"}},
 		photos:    []string{"venues/singapore-1.jpg", "venues/singapore-2.jpg"},
@@ -248,7 +248,7 @@ var topics = [][2]string{
 // The meetups' topics, then five meetups past and three upcoming, the first two with their photos, and the newsroom's
 // latest post invites its readers to the next.
 func events(ctx context.Context) error {
-	if err := store(ctx, "public", slides); err != nil {
+	if err := EventFiles(ctx); err != nil {
 		return err
 	}
 	topicIDs := make(map[string]int64, len(topics))
@@ -261,9 +261,6 @@ func events(ctx context.Context) error {
 	}
 	venueIDs := make([]int64, len(venues))
 	for i, p := range venues {
-		if err := store(ctx, "public", p.photos...); err != nil {
-			return err
-		}
 		venue := models.Venue{
 			Name:        p.name,
 			Address:     p.address,
@@ -316,6 +313,17 @@ type photo struct{ name, file string }
 var meetupPhotos = map[int][]photo{
 	0: {{"Lan Phan on stage", "stage.jpg"}, {"A full house", "audience.jpg"}},
 	1: {{"Tuning at the tables", "workshop.jpg"}},
+}
+
+// EventFiles puts the venues' photos and the past meetup's slides on the
+// public disk.
+func EventFiles(ctx context.Context) error {
+	for _, p := range venues {
+		if err := store(ctx, "public", p.photos...); err != nil {
+			return err
+		}
+	}
+	return store(ctx, "public", slides)
 }
 
 // MeetupPhotos puts the meetups' photos on their disk, where their rows

@@ -106,17 +106,7 @@ type CardsSummaryProps = {
 // from a group's heading. No header names a value's column there, so a summary that its kind's word heads takes its
 // column's label too.
 export function CardsSummary({ columns, heading, headingShown = true, values }: CardsSummaryProps) {
-    const t = useTranslator();
-    const locale = useFormattingLocale();
-    const timeZone = useTimeZone();
-    const items = columns.flatMap((column) =>
-        summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map((text) => ({
-            key: `${column.name}.${text.key}`,
-            column: column.name,
-            term: text.named ? text.label : t('table.summary.column', { column: column.label, summary: text.label }),
-            value: summaryValue(column, text),
-        })),
-    );
+    const items = useSummaryItems(columns, values);
     if (items.length === 0) return null;
     return (
         <section
@@ -129,17 +119,44 @@ export function CardsSummary({ columns, heading, headingShown = true, values }: 
                     {heading}
                 </span>
             )}
-            <dl className="ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5">
-                {items.map(({ key, column, term, value }) => (
-                    <div key={key} className="flex min-w-0 items-baseline gap-1">
-                        <dt className="shrink-0 text-muted-foreground">{term}</dt>
-                        <dd data-column={column} className={cn('font-medium tabular-nums', !values && 'flex')}>
-                            {values ? value : <Skeleton aria-hidden className="h-4 w-16" />}
-                        </dd>
-                    </div>
-                ))}
-            </dl>
+            <SummaryItems items={items} loading={!values} />
         </section>
+    );
+}
+
+// At the end of a group's heading, for a group that sums up a single column.
+export function GroupSummary({ columns, values }: { columns: Column[]; values: ColumnSummaries }) {
+    return <SummaryItems items={useSummaryItems(columns, values)} />;
+}
+
+type SummaryItem = { key: string; column: string; term: string; value: ReactNode };
+
+function useSummaryItems(columns: Column[], values: ColumnSummaries | undefined): SummaryItem[] {
+    const t = useTranslator();
+    const locale = useFormattingLocale();
+    const timeZone = useTimeZone();
+    return columns.flatMap((column) =>
+        summaryTexts(column, values?.[column.name], t, { locale, timeZone }).map((text) => ({
+            key: `${column.name}.${text.key}`,
+            column: column.name,
+            term: text.named ? text.label : t('table.summary.column', { column: column.label, summary: text.label }),
+            value: summaryValue(column, text),
+        })),
+    );
+}
+
+function SummaryItems({ items, loading = false }: { items: SummaryItem[]; loading?: boolean }) {
+    return (
+        <dl className="ms-auto flex min-w-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-0.5">
+            {items.map(({ key, column, term, value }) => (
+                <div key={key} className="flex min-w-0 items-baseline gap-1">
+                    <dt className="shrink-0 text-muted-foreground">{term}</dt>
+                    <dd data-column={column} className={cn('font-medium tabular-nums', loading && 'flex')}>
+                        {loading ? <Skeleton aria-hidden className="h-4 w-16" /> : value}
+                    </dd>
+                </div>
+            ))}
+        </dl>
     );
 }
 

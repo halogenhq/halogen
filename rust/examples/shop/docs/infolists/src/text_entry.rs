@@ -351,6 +351,20 @@ pub mod locale {
     //#endregion infolists/text-entry/26
 }
 
+pub mod phone {
+    use crate::models::*;
+    use halogen::entries::*;
+    //#region infolists/text-entry/phone
+    use halogen::schema::PhoneFormat;
+
+    pub fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((
+            TextEntry::new(Customer::phone).phone(PhoneFormat::International),
+        ))
+    }
+    //#endregion infolists/text-entry/phone
+}
+
 pub mod country_name {
     use crate::models::*;
     use halogen::entries::*;

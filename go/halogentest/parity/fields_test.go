@@ -10,9 +10,11 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 
+	"halogenhq.dev/halogen/entries"
 	"halogenhq.dev/halogen/form"
 	"halogenhq.dev/halogen/halogentest/conformance"
 	"halogenhq.dev/halogen/schema"
+	"halogenhq.dev/halogen/table"
 )
 
 func init() {
@@ -32,6 +34,7 @@ func init() {
 		"v1/key-value.json":                  keyValue,
 		"v1/color-picker.json":               colorPicker,
 		"v1/icon-picker.json":                iconPicker,
+		"v1/phone-input.json":                phoneInput,
 		"v1/text-details.json":               textDetails,
 		"v1/money-input.json":                moneyInput,
 		"v1/choice-details.json":             choiceDetails,
@@ -376,6 +379,41 @@ func iconPicker(t testing.TB) []conformance.Parts {
 		}))},
 		{Form: &picker},
 		{Form: &picker},
+	}
+}
+
+func phoneInput(t testing.TB) []conformance.Parts {
+	phone := func(p *story) *form.PhoneInput {
+		return form.NewPhoneInput(&p.Keywords).Label("Phone").DefaultCountry("VN")
+	}
+
+	return []conformance.Parts{
+		{Form: new(formOf(t, func(p *story) *form.Form {
+			return form.New(
+				phone(p).Only("VN", "SG", "TH").HelperText("The box office."),
+				form.NewPhoneInput(&p.Slug).
+					Label("Desk").
+					Required().
+					Format(schema.PhoneFormatNational).
+					Autocomplete(schema.AutocompleteOff).
+					Default("+842438260199"),
+			)
+		}))},
+		{Form: new(formOf(t, func(p *story) *form.Form { return form.New(phone(p).Format(schema.PhoneFormatNational)) }))},
+		{Form: new(formOf(t, func(p *story) *form.Form { return form.New(phone(p)) }))},
+		{Resource: new(listOf(t, func(p *post) *table.Table {
+			return table.New(
+				table.NewTextColumn(&p.Title),
+				table.NewTextColumn(&p.Category).Label("Phone").Phone(schema.PhoneFormatInternational),
+				table.NewTextColumn(&p.Slug).Label("Desk").Phone(schema.PhoneFormatNational),
+			)
+		}))},
+		{Infolist: new(infolistOf(t, func(p *article) *entries.Infolist {
+			return entries.New(
+				entries.NewTextEntry(&p.Keywords).Label("Phone").Phone(schema.PhoneFormatInternational),
+				entries.NewTextEntry(&p.Slug).Label("Desk").Phone(schema.PhoneFormatNational),
+			)
+		}))},
 	}
 }
 

@@ -34,9 +34,9 @@ pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
 pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
-    FileStorage, KeptUpload, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget, disk,
-    download_urls, file_urls, has_uploads, is_older_than, keep_upload, kept_upload, pending_upload_bytes, record_files,
-    store_files, upload_rules, uploads,
+    FileStorage, KeptUpload, LINK_LIFETIME_MINUTES, RecordFile, Rollback, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS,
+    UploadTarget, disk, download_urls, file_details, file_urls, has_uploads, is_older_than, keep_upload, kept_upload,
+    opens_files, pending_upload_bytes, record_files, store_files, upload_rules, uploads,
 };
 pub use fields::hidden::Hidden;
 pub use fields::icon_picker::IconPicker;
@@ -45,6 +45,8 @@ pub use fields::markdown_editor::MarkdownEditor;
 pub use fields::morph_to_select::{IntoMorphToSelectTypes, MorphToSelect, MorphToSelectType};
 pub(crate) use fields::morph_to_select::{MorphOptions, Written};
 pub use fields::one_time_code_input::OneTimeCodeInput;
+#[cfg(feature = "phone")]
+pub use fields::phone_input::PhoneInput;
 pub use fields::radio::Radio;
 pub use fields::relation::OPTIONS_LIMIT;
 pub(crate) use fields::relation::option_of;
@@ -114,8 +116,8 @@ use crate::resource::unseen::Unseen;
 use crate::schema;
 pub use crate::schema::{
     ActionSize, AspectRatio, Autocapitalize, Autocomplete, ColorFormat, ColumnSpan, Columns, ContainerSize, Derive,
-    GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, Responsive, RichEditorTool,
-    SplitKey, Width,
+    GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, PhoneFormat, Responsive,
+    RichEditorTool, SplitKey, Width,
 };
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.

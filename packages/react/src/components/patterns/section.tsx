@@ -24,7 +24,7 @@ export type SectionProps = Omit<
     // 3 for a section inside another, whose title sits a level down.
     headingLevel?: 2 | 3;
     description?: ReactNode;
-    // At the header's end, before a collapsible section's toggle.
+    // At the header's end, before a collapsible section's toggle, or under its title where the two have no room.
     actions?: ReactNode;
     // Under the content, such as the section's own save.
     footer?: ReactNode;
@@ -63,39 +63,37 @@ export function Section({
     const header = (title || description || actions || collapsible) && (
         <div
             data-slot="section-header"
-            className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2 px-(--section-inset) pt-(--section-inset)"
+            className="flex min-w-0 items-start gap-2 px-(--section-inset) pt-(--section-inset)"
         >
-            <div className="min-w-0">
-                {title && (
-                    <Heading id={headingId} className="flex items-center gap-2 text-section-title">
-                        {icon}
-                        {title}
-                    </Heading>
-                )}
-                {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-            </div>
-            {(actions || collapsible) && (
-                <div className="flex shrink-0 items-center gap-2">
-                    {actions}
-                    {collapsible && (
-                        <CollapsibleTrigger
-                            render={
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    className={cn('relative hit-area', disclosureToggle)}
-                                    aria-labelledby={headingId}
-                                />
-                            }
-                        >
-                            <ChevronDownIcon
-                                aria-hidden="true"
-                                className={cn('transition-transform', expanded && 'rotate-180')}
-                            />
-                        </CollapsibleTrigger>
+            <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0">
+                    {title && (
+                        <Heading id={headingId} className="flex items-center gap-2 text-section-title">
+                            {icon}
+                            {title}
+                        </Heading>
                     )}
+                    {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
                 </div>
+                {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+            </div>
+            {collapsible && (
+                <CollapsibleTrigger
+                    render={
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className={cn('relative hit-area', disclosureToggle)}
+                            aria-labelledby={headingId}
+                        />
+                    }
+                >
+                    <ChevronDownIcon
+                        aria-hidden="true"
+                        className={cn('transition-transform', expanded && 'rotate-180')}
+                    />
+                </CollapsibleTrigger>
             )}
         </div>
     );

@@ -18,26 +18,45 @@ export function awaitsAnotherPage(visit: PendingVisit, location: Pick<Location, 
     return isPageVisit(visit) && !visit.component && visit.url.pathname !== location.pathname;
 }
 
-// A visit that another one supersedes is forgotten for it. Returns the function that stops.
+// Tells the address, as a page's own `url` writes it, that a visit to another page is on its way to, and `undefined` once
+// it lands, fails or gives way to another. A link's click can take over the prefetch that its hover sent, which starts
+// and finishes no visit, so it follows the click from `before`. Returns the function that stops.
+export function watchPageVisits(onVisit: (url: string | undefined) => void): () => void {
+    let pending: string | undefined;
+    const follow = (visit?: PendingVisit) => {
+        if (!visit && pending === undefined) return;
+        pending = visit?.id;
+        onVisit(visit && visit.url.pathname + visit.url.search);
+    };
+    const stops = [
+        router.on('before', (event) => {
+            const { visit } = event.detail;
+            if (visit.async || visit.prefetch) return;
+            const awaited = awaitsAnotherPage(visit, window.location) ? visit : undefined;
+            // Another listener may still refuse the visit, as a changed form's does.
+            queueMicrotask(() => event.defaultPrevented || follow(awaited));
+        }),
+        router.on('finish', ({ detail: { visit } }) => {
+            if (visit.id === pending) follow();
+        }),
+        router.on('navigate', ({ detail: { type, visitId } }) => {
+            if (type === 'history' || visitId === pending) follow();
+        }),
+        router.on('networkError', () => follow()),
+        router.on('httpException', () => follow()),
+    ];
+    return () => stops.forEach((stop) => stop());
+}
+
 export function watchSlowVisits(onSlow: (slow: boolean) => void, delay = SLOW_VISIT_DELAY): () => void {
-    let pending: PendingVisit | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stopStart = router.on('start', (event) => {
-        const { visit } = event.detail;
-        if (!awaitsAnotherPage(visit, window.location)) return;
+    const stop = watchPageVisits((url) => {
         clearTimeout(timer);
-        pending = visit;
-        timer = setTimeout(() => onSlow(true), delay);
-    });
-    const stopFinish = router.on('finish', (event) => {
-        if (event.detail.visit !== pending) return;
-        clearTimeout(timer);
-        pending = undefined;
-        onSlow(false);
+        if (url === undefined) onSlow(false);
+        else timer = setTimeout(() => onSlow(true), delay);
     });
     return () => {
         clearTimeout(timer);
-        stopStart();
-        stopFinish();
+        stop();
     };
 }

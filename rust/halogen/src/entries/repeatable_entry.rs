@@ -383,6 +383,10 @@ impl EntrySpec for RepeatableEntrySpec {
         }
     }
 
+    fn opens_files(&self) -> bool {
+        self.item_entries().into_iter().any(EntrySpec::opens_files)
+    }
+
     fn problems(&self) -> Vec<String> {
         let mut problems = Vec::new();
         if !self.table.is_empty() && self.table.len() != self.components.len() {

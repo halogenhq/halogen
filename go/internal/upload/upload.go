@@ -163,6 +163,58 @@ func DownloadURLs(ctx context.Context, inputs []bind.Input, attributes schema.Re
 	return urls, nil
 }
 
+// OpensFiles reports whether input is an Openable file field, or a field of
+// its items is.
+func OpensFiles(input bind.Input) bool {
+	if input.Upload != nil && input.Upload.Openable {
+		return true
+	}
+	if input.Items == nil {
+		return false
+	}
+	for _, kind := range input.Items.Kinds {
+		if slices.ContainsFunc(kind.Inputs, OpensFiles) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// FileDetails returns what the browser may open of the files that attributes
+// holds in the file fields of inputs that are Openable, by the field's path
+// and the file's, under the names that StoreFileNamesIn keeps, or nil without
+// such a field. A private file has them only when canView, as in [FileURLs].
+func FileDetails(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (schema.FileDetailsByPath, error) {
+	if !slices.ContainsFunc(inputs, OpensFiles) {
+		return nil, nil
+	}
+	held, err := recordFiles(ctx, inputs, attributes, canView)
+	if err != nil {
+		return nil, err
+	}
+	details := schema.FileDetailsByPath{}
+	for path, field := range held {
+		if !field.upload.Openable {
+			continue
+		}
+		named := make([]files.Named, len(field.paths))
+		for i, stored := range field.paths {
+			named[i] = files.Named{Path: stored, Name: field.names[stored]}
+		}
+		read, err := field.upload.Storage.AllDetails(ctx, named)
+		if err != nil {
+			return nil, err
+		}
+		details[path] = map[string]schema.FileDetails{}
+		for i, stored := range field.paths {
+			details[path][stored] = read[i]
+		}
+	}
+
+	return details, nil
+}
+
 func recordFiles(ctx context.Context, inputs []bind.Input, attributes schema.ResourceRecord, canView bool) (map[string]*heldFiles, error) {
 	values := map[string]any{}
 	var lists []bind.Input

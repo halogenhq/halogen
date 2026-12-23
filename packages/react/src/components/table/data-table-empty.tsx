@@ -21,6 +21,8 @@ type Props = {
     resource: Resource;
     // A search or a filter narrows the list, so records may exist but not match: it offers Reset instead.
     narrowed: boolean;
+    // The label of the tab that holds none, unless it is the one that the list opens on.
+    tab: string | undefined;
     createUrl: string | null;
     // The empty state offers those that the table names.
     headerActions: ActionItem[];
@@ -28,7 +30,7 @@ type Props = {
     onReset: () => void;
 };
 
-export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, states, onReset }: Props) {
+export function DataTableEmpty({ resource, narrowed, tab, createUrl, headerActions, states, onReset }: Props) {
     const t = useTranslator();
     const table = resource.table;
     const actions = actionsOf(headerActions)
@@ -37,6 +39,11 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
         .map((action) => ({ ...action, keyBindings: undefined }));
     const label = resource.pluralModelLabel;
     const component = table.emptyStateComponent;
+    const create = createUrl && (
+        <Button className={cn('h-control', colorClass('primary', 'solid'))} render={<CreateLink href={createUrl} />}>
+            {t('resources.actions.new', { label: resource.modelLabel })}
+        </Button>
+    );
 
     if (!narrowed && component) {
         return (
@@ -61,7 +68,10 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
             <p className="font-medium">
                 {narrowed
                     ? t('table.no_results.heading', { label })
-                    : (table.emptyStateHeading ?? t('table.empty_state.heading', { label }))}
+                    : (table.emptyStateHeading ??
+                      (tab
+                          ? t('table.empty_state.heading_in_tab', { label, tab })
+                          : t('table.empty_state.heading', { label })))}
             </p>
             {(narrowed || table.emptyStateDescription) && (
                 <p className="max-w-sm text-sm text-muted-foreground">
@@ -74,17 +84,17 @@ export function DataTableEmpty({ resource, narrowed, createUrl, headerActions, s
                 </Button>
             ) : (
                 (createUrl || actions.length > 0) && (
-                    <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
-                        {actions.length > 0 && (
-                            <ResourceHeaderActions resource={resource} actions={actions} states={states} />
-                        )}
-                        {createUrl && (
-                            <Button
-                                className={cn('h-control', colorClass('primary', 'solid'))}
-                                render={<CreateLink href={createUrl} />}
-                            >
-                                {t('resources.actions.new', { label: resource.modelLabel })}
-                            </Button>
+                    <div className="mt-2 flex w-full flex-col items-center">
+                        {actions.length > 0 ? (
+                            <ResourceHeaderActions
+                                resource={resource}
+                                actions={actions}
+                                states={states}
+                                primary={create}
+                                className="w-full justify-center"
+                            />
+                        ) : (
+                            create
                         )}
                     </div>
                 )

@@ -1331,6 +1331,27 @@
                     "unevaluatedProperties": false
                 },
                 {
+                    "description": "A `PhoneInput`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "PhoneInput"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/PhoneInput"
+                        }
+                    ],
+                    "unevaluatedProperties": false
+                },
+                {
                     "description": "A `TimePicker`.",
                     "type": "object",
                     "allOf": [
@@ -2085,6 +2106,27 @@
                         }
                     ],
                     "unevaluatedProperties": false
+                },
+                {
+                    "description": "A `FileEntry`.",
+                    "type": "object",
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {
+                                "component": {
+                                    "const": "FileEntry"
+                                }
+                            },
+                            "required": [
+                                "component"
+                            ]
+                        },
+                        {
+                            "$ref": "#/$defs/FileEntry"
+                        }
+                    ],
+                    "unevaluatedProperties": false
                 }
             ]
         },
@@ -2106,6 +2148,7 @@
                 "KeyValue",
                 "ColorPicker",
                 "IconPicker",
+                "PhoneInput",
                 "TimePicker",
                 "CheckboxList",
                 "Fieldset",
@@ -2141,7 +2184,8 @@
                 "CodeEntry",
                 "OneTimeCodeInput",
                 "ProgressEntry",
-                "SparklineEntry"
+                "SparklineEntry",
+                "FileEntry"
             ]
         },
         "BuiltinFilter": {
@@ -4890,6 +4934,15 @@
                 }
             ]
         },
+        "FileEntry": {
+            "description": "An entry that lists the files whose paths its value holds, each with its name, type and size. The value is a list of `FileDetails`. A file with a `viewer` opens over the page, and any other downloads.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/EntryBase"
+                }
+            ]
+        },
         "FileUpload": {
             "description": "A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the\nfield submits in the file's place; a file the record already holds is submitted as its stored\npath. The value is a path or a token, or `null`, or with `multiple`, a list of them.\n\nAn image may pass through the browser before it uploads: turned upright by its EXIF orientation,\ncropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to\n`automaticallyResizeToWidth`.",
             "type": "object",
@@ -4989,7 +5042,7 @@
                             "type": "boolean"
                         },
                         "openable": {
-                            "description": "Whether each stored file offers a link that opens it in a new tab.",
+                            "description": "Whether each stored file offers a button that opens it over the page, or downloads one that has no `viewer` in the page's `fileDetails`.",
                             "type": "boolean"
                         },
                         "panelLayout": {
@@ -6015,6 +6068,10 @@
                             "minimum": 0,
                             "type": "integer"
                         },
+                        "openable": {
+                            "description": "Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.",
+                            "type": "boolean"
+                        },
                         "overlap": {
                             "description": "How far each stacked image overlaps the one before it, in CSS pixels. It defaults to 8.",
                             "maximum": 255,
@@ -6112,6 +6169,10 @@
                             "description": "How many images of a list show, followed by how many more there are.",
                             "minimum": 0,
                             "type": "integer"
+                        },
+                        "openable": {
+                            "description": "Whether an image opens over the page, where the user zooms it and goes on to the others. Each image that the server checked is a `FileDetails` in the value in place of its URL.",
+                            "type": "boolean"
                         },
                         "overlap": {
                             "description": "How far each stacked image overlaps the one before it, in CSS pixels.",
@@ -7010,6 +7071,10 @@
                     "$ref": "./records.schema.json#/$defs/FileUrls",
                     "description": "The signed URLs that download the files of the edited record's `downloadable` fields, under their original names where the field keeps them."
                 },
+                "fileDetails": {
+                    "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                    "description": "The files of the edited record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
+                },
                 "fileUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",
                     "description": "The URLs of the files that the edited record's file fields hold."
@@ -7349,6 +7414,57 @@
                 {
                     "const": "grid",
                     "description": "Large thumbnails side by side, for photos."
+                }
+            ]
+        },
+        "PhoneFormat": {
+            "description": "How a phone number is written. The value itself stays in E.164, as in `+842438260199`.",
+            "oneOf": [
+                {
+                    "const": "international",
+                    "description": "With the country's calling code, as in `+84 24 3826 0199`."
+                },
+                {
+                    "const": "national",
+                    "description": "As its own country dials it, as in `024 3826 0199`."
+                }
+            ]
+        },
+        "PhoneInput": {
+            "description": "A phone number input. The wire carries the number in E.164, as in `+842438260199`, and the text as typed\nwhere it isn't a number, which the server refuses.",
+            "type": "object",
+            "allOf": [
+                {
+                    "$ref": "#/$defs/FieldBase"
+                },
+                {
+                    "type": "object",
+                    "properties": {
+                        "autocomplete": {
+                            "$ref": "#/$defs/Autocomplete",
+                            "description": "What the browser may fill the input with. It defaults to `tel`."
+                        },
+                        "countries": {
+                            "description": "The ISO 3166-1 alpha-2 codes of the countries whose numbers the input takes, in the order that it offers\nthem. Without it, the input takes any country's.",
+                            "items": {
+                                "type": "string"
+                            },
+                            "minItems": 1,
+                            "type": "array"
+                        },
+                        "defaultCountry": {
+                            "description": "The ISO 3166-1 alpha-2 code of the country that a number without a calling code belongs to.",
+                            "type": "string"
+                        },
+                        "format": {
+                            "$ref": "#/$defs/PhoneFormat",
+                            "description": "How the input shows a number. It defaults to `international`."
+                        },
+                        "nullable": {
+                            "description": "Whether the column takes `null`, which an empty input then sends.",
+                            "type": "boolean"
+                        }
+                    }
                 }
             ]
         },
@@ -7788,6 +7904,10 @@
                 "downloadUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",
                     "description": "The signed URLs that download the files of the record's `downloadable` fields, under their original names where the field keeps them."
+                },
+                "fileDetails": {
+                    "$ref": "./records.schema.json#/$defs/FileDetailsByPath",
+                    "description": "The files of the record's `openable` fields that the user may open, for the renderer to show over the page. Absent where no field is `openable`."
                 },
                 "fileUrls": {
                     "$ref": "./records.schema.json#/$defs/FileUrls",
@@ -10539,6 +10659,10 @@
                 "numeric": {
                     "$ref": "#/$defs/NumberFormat",
                     "description": "Shows a number in the viewer's locale, or an amount of money in a currency."
+                },
+                "phone": {
+                    "$ref": "#/$defs/PhoneFormat",
+                    "description": "Shows a phone number that the value holds in E.164 in this format, with a link that calls it."
                 },
                 "prefix": {
                     "description": "Text before the value, such as a currency sign.",

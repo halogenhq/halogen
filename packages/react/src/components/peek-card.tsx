@@ -1,6 +1,7 @@
 import type { RecordPeek } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { FileProps } from '@/components/files/file-refresh';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { getJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
@@ -42,5 +43,9 @@ export function PeekCard({ url, loading }: { url: string; loading: ReactNode }) 
         );
     }
     const { infolist, states } = shown.peek;
-    return <InfolistRenderer infolist={infolist} record={states.values} entryUrls={states.urls} />;
+    return (
+        <FileProps value={null}>
+            <InfolistRenderer infolist={infolist} record={states.values} entryUrls={states.urls} />
+        </FileProps>
+    );
 }

@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "A meetup's slides have a URL that shows each deck and one that downloads it, and its speakers' headshots, whose field offers no download, only the first.",
+    "description": "A meetup's slides have a URL that shows each deck and one that downloads it, and opens over the page, and its speakers' headshots, whose field offers no download, only the first.",
     "persona": "moderator",
     "steps": [
         {
@@ -12,6 +12,19 @@
                     "record": { "id": 1, "slides": ["slides/shipping-rust.pdf"], "$etc": true },
                     "fileUrls": { "slides": { "slides/shipping-rust.pdf": "$any" }, "$etc": true },
                     "downloadUrls": { "slides": { "slides/shipping-rust.pdf": "$any" } },
+                    "fileDetails": {
+                        "slides": {
+                            "slides/shipping-rust.pdf": {
+                                "name": "Shipping Rust - Rust in production.pdf",
+                                "size": 651,
+                                "type": "application/pdf",
+                                "viewer": "pdf",
+                                "url": "$any",
+                                "downloadUrl": "$any",
+                                "expiresAt": "$any"
+                            }
+                        }
+                    },
                     "$etc": true
                 }
             }

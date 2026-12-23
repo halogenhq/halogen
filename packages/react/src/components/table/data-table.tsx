@@ -7,6 +7,7 @@ import { SharedMenus, type MenuTarget } from '@/components/actions/action-group-
 import { useActionRunner } from '@/components/actions/action-runner';
 import { ViewModal } from '@/components/actions/view-modal';
 import { RecordsContext } from '@/components/columns/text-column';
+import { FileProps } from '@/components/files/file-refresh';
 import { SharedTips } from '@/components/patterns/tip';
 import { RowsContext } from '@/components/table/data-table-cells';
 import { DataTableLoading, showsCards } from '@/components/table/data-table-loading';
@@ -121,6 +122,10 @@ export function ListTable({
     const cards = !!board || showsCards(resource, narrow);
     // A client-side table sorts and searches in the browser, and a list that scrolls infinitely joins its pages.
     const infinite = !!resource.table.infiniteScroll && !embedded;
+    // A reload of a list that joins its pages brings one of them alone, and a table on no page has no prop.
+    const joined = infinite || !!embedded?.source;
+    const prop = embedded?.prop;
+    const fileProps = useMemo(() => (joined ? null : prop ? [prop] : RECORD_PROPS), [joined, prop]);
     const expansion = useRowExpansion({ resource, base: listBase, embedded: !!embedded, renderExpansion });
     const { expands } = expansion;
     const carried = useMemo(() => (embedded ? undefined : carriedList(resource, query)), [embedded, resource, query]);
@@ -178,13 +183,14 @@ export function ListTable({
         embedded,
         load: embedded?.source?.visit,
     });
-    const { loading: visiting, searched } = useSnapshot(session, (snapshot) => snapshot);
+    const { loading: visiting, pending, searched } = useSnapshot(session, (snapshot) => snapshot);
     const loading = embedded?.source?.loading ?? visiting;
 
     const { table, sorting, rows, paged, runs, shownRows, rowIndexes, isCollapsed, groupProps } = useListTable({
         resource,
         records,
         query,
+        sort: pending.sort ?? query.sort,
         groups,
         client,
         infinite,
@@ -247,6 +253,12 @@ export function ListTable({
     const toolbar = !embedded?.withoutToolbar;
     const narrowed =
         toolbar && (!!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0);
+    const { tabs } = resource.table;
+    const shown = shownTab(resource.table, query);
+    const emptyTab =
+        shown === shownTab(resource.table, { ...query, tab: null })
+            ? undefined
+            : tabs?.find((tab) => tab.name === shown);
     const filtersLayout = resource.table.filtersLayout;
     const { beside, ...listed } = listFilters(
         {
@@ -283,6 +295,7 @@ export function ListTable({
             emptyState={{
                 resource,
                 narrowed,
+                tab: emptyTab?.label,
                 createUrl: canCreate && !embedded && !editInModal ? `${base}/create` : null,
                 headerActions,
                 states: toolbarStates,
@@ -399,15 +412,21 @@ export function ListTable({
                 </Suspense>
             )}
 
-            <RecordsContext value={records}>
-                <RowsContext value={rowsContext}>
-                    <SharedTips>
-                        <SharedMenus groups={rowsContext.menus} items={menuItems}>
-                            {client ? <SummariesContext value={clientSummaries}>{content}</SummariesContext> : content}
-                        </SharedMenus>
-                    </SharedTips>
-                </RowsContext>
-            </RecordsContext>
+            <FileProps value={fileProps}>
+                <RecordsContext value={records}>
+                    <RowsContext value={rowsContext}>
+                        <SharedTips>
+                            <SharedMenus groups={rowsContext.menus} items={menuItems}>
+                                {client ? (
+                                    <SummariesContext value={clientSummaries}>{content}</SummariesContext>
+                                ) : (
+                                    content
+                                )}
+                            </SharedMenus>
+                        </SharedTips>
+                    </RowsContext>
+                </RecordsContext>
+            </FileProps>
 
             {searchCapped && (
                 <p role="status" className="text-sm text-muted-foreground">
@@ -418,7 +437,7 @@ export function ListTable({
             {!embedded?.withoutPagination && !infinite && !board && !calendar && (
                 <DataTablePagination
                     records={paged}
-                    table={resource.table}
+                    resource={resource}
                     searchCapped={searchCapped}
                     label={
                         embedded
@@ -443,7 +462,7 @@ export function ListTable({
             savedViews={views}
             url={url}
             onLayout={setLayout}
-            tab={shownTab(resource.table, query)}
+            tab={pending.tab ?? shown}
             onTab={session.showTab}
             sidebar={listed.sidebar}
             modals={

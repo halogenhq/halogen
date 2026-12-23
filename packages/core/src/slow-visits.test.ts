@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import type { PendingVisit } from '@inertiajs/core';
+import { router } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { awaitsAnotherPage, isPageVisit, SLOW_VISIT_DELAY, watchSlowVisits } from './slow-visits';
+import { awaitsAnotherPage, isPageVisit, SLOW_VISIT_DELAY, watchPageVisits, watchSlowVisits } from './slow-visits';
+
+let ids = 0;
 
 function visit(path: string, options: Partial<PendingVisit> = {}): PendingVisit {
     return {
+        id: `visit-${ids++}`,
         method: 'get',
         url: new URL(path, 'http://localhost'),
         only: [],
@@ -17,9 +21,70 @@ function visit(path: string, options: Partial<PendingVisit> = {}): PendingVisit 
     } as PendingVisit;
 }
 
-function fire(type: 'start' | 'finish', detail: PendingVisit) {
-    document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail: { visit: detail } }));
+function fire(type: 'before' | 'finish', detail: PendingVisit) {
+    document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail: { visit: detail }, cancelable: true }));
 }
+
+// The visit goes out unless a listener refuses it, which its watcher learns once the event is over.
+async function start(detail: PendingVisit) {
+    fire('before', detail);
+    await Promise.resolve();
+}
+
+describe('watchPageVisits', () => {
+    let seen: (string | undefined)[];
+    let stops: (() => void)[];
+
+    beforeEach(() => {
+        window.history.replaceState(null, '', '/admin/posts');
+        seen = [];
+        stops = [watchPageVisits((url) => seen.push(url))];
+    });
+
+    afterEach(() => stops.forEach((stop) => stop()));
+
+    const landed = (detail: object) =>
+        document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { type: 'visit', ...detail } }));
+
+    it('tells the address of the visit from the click until it finishes', async () => {
+        const comments = visit('/admin/comments?tab=pending');
+        await start(comments);
+        expect(seen).toEqual(['/admin/comments?tab=pending']);
+        fire('finish', comments);
+        expect(seen).toEqual(['/admin/comments?tab=pending', undefined]);
+    });
+
+    it('forgets a visit that took over a prefetch, which never finishes, as its page shows', async () => {
+        const comments = visit('/admin/comments');
+        await start(comments);
+        landed({ visitId: 'another' });
+        expect(seen).toEqual(['/admin/comments']);
+        landed({ visitId: comments.id });
+        expect(seen).toEqual(['/admin/comments', undefined]);
+    });
+
+    it('forgets a visit that fails, and one that a visit within the page or the history takes over', async () => {
+        for (const type of ['networkError', 'httpException']) {
+            await start(visit('/admin/comments'));
+            document.dispatchEvent(new CustomEvent(`inertia:${type}`, { detail: {}, cancelable: true }));
+            expect(seen.splice(0)).toEqual(['/admin/comments', undefined]);
+        }
+        await start(visit('/admin/comments'));
+        await start(visit('/admin/posts?page=2'));
+        expect(seen.splice(0)).toEqual(['/admin/comments', undefined]);
+        await start(visit('/admin/comments'));
+        landed({ type: 'history' });
+        expect(seen).toEqual(['/admin/comments', undefined]);
+    });
+
+    it('ignores a prefetch, a reload and a visit that a changed form refuses', async () => {
+        await start(visit('/admin/comments', { prefetch: true, async: true }));
+        await start(visit('/admin/posts', { only: ['records'] }));
+        stops.push(router.on('before', () => false));
+        await start(visit('/admin/comments'));
+        expect(seen).toEqual([]);
+    });
+});
 
 describe('isPageVisit', () => {
     it('holds for a visit that brings a whole page, on another path or the same one', () => {
@@ -74,9 +139,9 @@ describe('watchSlowVisits', () => {
         vi.useRealTimers();
     });
 
-    it('waits the delay before a visit to another page counts as slow, until it finishes', () => {
+    it('waits the delay before a visit to another page counts as slow, until it finishes', async () => {
         const comments = visit('/admin/comments');
-        fire('start', comments);
+        await start(comments);
         vi.advanceTimersByTime(SLOW_VISIT_DELAY - 1);
         expect(slow).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
@@ -85,21 +150,21 @@ describe('watchSlowVisits', () => {
         expect(slow).toHaveBeenLastCalledWith(false);
     });
 
-    it('never calls a visit that lands within the delay slow', () => {
+    it('never calls a visit that lands within the delay slow', async () => {
         const comments = visit('/admin/comments');
-        fire('start', comments);
+        await start(comments);
         vi.advanceTimersByTime(SLOW_VISIT_DELAY - 1);
         fire('finish', comments);
         vi.advanceTimersByTime(SLOW_VISIT_DELAY);
         expect(slow).not.toHaveBeenCalledWith(true);
     });
 
-    it('follows the visit that supersedes another, whose finish it ignores', () => {
+    it('follows the visit that supersedes another, whose finish it ignores', async () => {
         const comments = visit('/admin/comments');
         const tags = visit('/admin/tags');
-        fire('start', comments);
+        await start(comments);
         vi.advanceTimersByTime(SLOW_VISIT_DELAY / 2);
-        fire('start', tags);
+        await start(tags);
         fire('finish', comments);
         vi.advanceTimersByTime(SLOW_VISIT_DELAY / 2);
         expect(slow).not.toHaveBeenCalled();
@@ -109,8 +174,8 @@ describe('watchSlowVisits', () => {
         expect(slow).toHaveBeenLastCalledWith(false);
     });
 
-    it('ignores a reload of the page it is on', () => {
-        fire('start', visit('/admin/posts', { only: ['records'] }));
+    it('ignores a reload of the page it is on', async () => {
+        await start(visit('/admin/posts', { only: ['records'] }));
         vi.advanceTimersByTime(SLOW_VISIT_DELAY * 2);
         expect(slow).not.toHaveBeenCalled();
     });

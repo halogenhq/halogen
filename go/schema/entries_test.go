@@ -12,7 +12,7 @@ import (
 	"halogenhq.dev/halogen/schema"
 )
 
-var entries = []string{"CodeEntry", "ColorEntry", "IconEntry", "ImageEntry", "KeyValueEntry", "RepeatableEntry", "TextEntry"}
+var entries = []string{"CodeEntry", "ColorEntry", "FileEntry", "IconEntry", "ImageEntry", "KeyValueEntry", "RepeatableEntry", "TextEntry"}
 
 func TestEveryEntryOfTheCorpusReadsAndWritesAsItsBuiltin(t *testing.T) {
 	files := jsonFiles(t, filepath.Join(suites, "corpus", "v1"))

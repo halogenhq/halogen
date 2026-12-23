@@ -54,6 +54,15 @@ func (r *resource) bootEntries(probe *bind.Probe, form []bind.Entry) []error {
 		_, inHeader := findActionOf(r.resolved.actions.bound[placeViewHeader], named)
 		return inRecord || inHeader
 	}
+	named := map[string]int{}
+	for _, entry := range infolist.Entries {
+		named[entry.Name]++
+	}
+	for _, entry := range infolist.Entries {
+		if entry.OpensFiles && named[entry.Name] > 1 {
+			problems = append(problems, fmt.Errorf("its infolist has two entries of %s, one of which opens its files: keep one", entry.Name))
+		}
+	}
 	trends := map[string]bool{}
 	for _, entry := range infolist.Entries {
 		if entry.Trend != nil && trends[entry.Name] {
@@ -567,7 +576,7 @@ func (pg *resourcePages) viewEntries(r *web.Request, record any, page *pages.Res
 	maps.Copy(kept, shown.values)
 	page.Record, page.EntryIcons = kept, shown.icons
 	// Only the form reads its selects' labels and its file fields' URLs.
-	page.OptionLabels, page.FileURLs, page.DownloadURLs = nil, nil, nil
+	page.OptionLabels, page.FileURLs, page.DownloadURLs, page.FileDetails = nil, nil, nil, nil
 	for _, section := range shown.lazy {
 		if page.LazyEntries == nil {
 			page.LazyEntries = inertia.Props{}
@@ -640,7 +649,10 @@ func (pg *resourcePages) recordViewOf(r *web.Request, record any) (schema.Record
 	if view.FileURLs, err = upload.FileURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
 		return view, err
 	}
-	view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, true)
+	if view.DownloadURLs, err = upload.DownloadURLs(r, pg.resource.formInputs(), attributes, true); err != nil {
+		return view, err
+	}
+	view.FileDetails, err = upload.FileDetails(r, pg.resource.formInputs(), attributes, true)
 
 	return view, err
 }

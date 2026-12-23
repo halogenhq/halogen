@@ -40,6 +40,7 @@ type BuiltinComponent struct {
 	FileUpload       *FileUpload
 	Hidden           *Hidden
 	IconPicker       *IconPicker
+	PhoneInput       *PhoneInput
 	KeyValue         *KeyValue
 	OneTimeCodeInput *OneTimeCodeInput
 	Radio            *Radio
@@ -78,6 +79,7 @@ type BuiltinComponent struct {
 
 	CodeEntry       *CodeEntry
 	ColorEntry      *ColorEntry
+	FileEntry       *FileEntry
 	IconEntry       *IconEntry
 	ImageEntry      *ImageEntry
 	KeyValueEntry   *KeyValueEntry
@@ -111,6 +113,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "ColorPicker", b.ColorPicker)
 	case b.IconPicker != nil:
 		return encodeTagged(enc, "IconPicker", b.IconPicker)
+	case b.PhoneInput != nil:
+		return encodeTagged(enc, "PhoneInput", b.PhoneInput)
 	case b.DateRangePicker != nil:
 		return encodeTagged(enc, "DateRangePicker", b.DateRangePicker)
 	case b.DateTimePicker != nil:
@@ -189,6 +193,8 @@ func (b BuiltinComponent) MarshalJSONTo(enc *jsontext.Encoder) error {
 		return encodeTagged(enc, "CodeEntry", b.CodeEntry)
 	case b.ColorEntry != nil:
 		return encodeTagged(enc, "ColorEntry", b.ColorEntry)
+	case b.FileEntry != nil:
+		return encodeTagged(enc, "FileEntry", b.FileEntry)
 	case b.IconEntry != nil:
 		return encodeTagged(enc, "IconEntry", b.IconEntry)
 	case b.ImageEntry != nil:
@@ -230,6 +236,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "IconPicker":
 		*b = BuiltinComponent{IconPicker: new(IconPicker)}
 		return decodeTagged(value, b.IconPicker)
+	case "PhoneInput":
+		*b = BuiltinComponent{PhoneInput: new(PhoneInput)}
+		return decodeTagged(value, b.PhoneInput)
 	case "DateRangePicker":
 		*b = BuiltinComponent{DateRangePicker: new(DateRangePicker)}
 		return decodeTagged(value, b.DateRangePicker)
@@ -347,6 +356,9 @@ func (b *BuiltinComponent) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	case "ColorEntry":
 		*b = BuiltinComponent{ColorEntry: new(ColorEntry)}
 		return decodeTagged(value, b.ColorEntry)
+	case "FileEntry":
+		*b = BuiltinComponent{FileEntry: new(FileEntry)}
+		return decodeTagged(value, b.FileEntry)
 	case "IconEntry":
 		*b = BuiltinComponent{IconEntry: new(IconEntry)}
 		return decodeTagged(value, b.IconEntry)

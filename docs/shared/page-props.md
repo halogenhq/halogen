@@ -106,7 +106,7 @@ Many of these pages have more in common:
 - `headerActions`, `headerWidgets` and `footerWidgets` go around the content.
 - `actionStates` says what each action is for this user. Hide an action that has no state. Show a disabled one with its reason.
 - `optionLabels` holds the labels of the values that relationship fields have chosen, so a select shows a name and not an ID.
-- `fileUrls`, `downloadUrls` and `entryUrls` hold the [links of files](records-and-queries.md#files) and entries.
+- `fileUrls`, `downloadUrls` and `fileDetails` hold the [links and the details of files](records-and-queries.md#files), and `entryUrls` the links of entries.
 - `heading` replaces the title at the top, and `breadcrumbs` and `subNavigation` go around it.
 
 If an Edit or View page was opened from a list, its URL has a `list`. Ask for `recordNavigation` once the page shows. It leads to the [previous and next record](records-and-queries.md#links-to-a-lists-records). A resource may turn this off, and then has `withoutRecordNavigation`.

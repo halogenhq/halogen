@@ -13,20 +13,21 @@ use halogen::action::{
     RestoreBulkAction, SaveSectionAction, UrlAction, ViewAction,
 };
 use halogen::entries::{
-    CodeEntry, ColorEntry, EntryRelation, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
+    CodeEntry, ColorEntry, EntryRelation, FileEntry, IconEntry, ImageEntry, Infolist, InfolistActions, KeyValueEntry,
     ProgressEntry, RepeatableEntry, SparklineEntry, TableColumn, TextEntry,
 };
 use halogen::form::FormState;
 use halogen::form::{
     AiAccess, Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker,
     DateTimePicker, Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, IconPicker, KeyValue,
-    Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation, Radio,
-    Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput,
-    Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field,
-    prime,
+    Language, MarkdownEditor, MarkdownEditorTool, MorphToSelect, MorphToSelectType, OneTimeCodeInput, Operation,
+    PhoneInput, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select, Slider, Slot, Step, Tab,
+    Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem,
+    Wizard, field, prime,
 };
 use halogen::form::{
-    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
+    AspectRatio, Autocapitalize, Autocomplete, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout,
+    Pattern, PhoneFormat, SplitKey,
 };
 use halogen::i18n::Label;
 use halogen::import::{ImportAction, ImportColumn};
@@ -893,6 +894,53 @@ fn icon_picker() -> Vec<Built> {
         ),
         picker(),
         picker(),
+    ]
+}
+
+fn phone_input() -> Vec<Built> {
+    let phone = || PhoneInput::new(Post::keywords).label("Phone").default_country("VN");
+    vec![
+        Built::form(
+            Form::<Post>::new()
+                .components((
+                    phone().only(["VN", "SG", "TH"]).helper_text("The box office."),
+                    PhoneInput::new(Post::slug)
+                        .label("Desk")
+                        .required()
+                        .format(PhoneFormat::National)
+                        .autocomplete(Autocomplete::Off)
+                        .default("+842438260199"),
+                ))
+                .to_schema(),
+        ),
+        Built::form(
+            Form::<Post>::new()
+                .components((phone().format(PhoneFormat::National),))
+                .to_schema(),
+        ),
+        Built::form(Form::<Post>::new().components((phone(),)).to_schema()),
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    TextColumn::new(Post::category)
+                        .label("Phone")
+                        .phone(PhoneFormat::International),
+                    TextColumn::new(Post::slug).label("Desk").phone(PhoneFormat::National),
+                ))
+                .to_schema(),
+        ),
+        Built::infolist(
+            Infolist::<Post>::new()
+                .columns(2)
+                .components((
+                    TextEntry::new(Post::keywords)
+                        .label("Phone")
+                        .phone(PhoneFormat::International),
+                    TextEntry::new(Post::slug).label("Desk").phone(PhoneFormat::National),
+                ))
+                .to_schema(),
+        ),
     ]
 }
 
@@ -1910,6 +1958,45 @@ fn image_entry() -> Vec<Built> {
             ))
             .to_schema(),
     )]
+}
+
+fn file_entry() -> Vec<Built> {
+    vec![Built::infolist(
+        Infolist::<Post>::new()
+            .components((
+                FileEntry::new(Post::gallery).disk("local").label("Slides"),
+                FileEntry::new(Post::cover)
+                    .disk("local")
+                    .label("Poster")
+                    .placeholder("No poster"),
+            ))
+            .to_schema(),
+    )]
+}
+
+fn openable_images() -> Vec<Built> {
+    vec![
+        Built::infolist(
+            Infolist::<Post>::new()
+                .components((ImageEntry::new(Post::gallery)
+                    .disk("local")
+                    .alt("The meetup")
+                    .openable()
+                    .label("Photos"),))
+                .to_schema(),
+        ),
+        Built::table(
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title),
+                    ImageColumn::new(Post::cover)
+                        .disk("local")
+                        .alt("The post's cover")
+                        .openable(),
+                ))
+                .to_schema(),
+        ),
+    ]
 }
 
 fn key_value_entry() -> Vec<Built> {
@@ -3540,6 +3627,7 @@ pub fn declarations() -> Vec<Declaration> {
         ("key-value", key_value),
         ("color-picker", color_picker),
         ("icon-picker", icon_picker),
+        ("phone-input", phone_input),
         ("text-details", text_details),
         ("money-input", money_input),
         ("choice-details", choice_details),
@@ -3572,6 +3660,8 @@ pub fn declarations() -> Vec<Declaration> {
         ("text-entry", text_entry),
         ("icon-entry", icon_entry),
         ("image-entry", image_entry),
+        ("file-entry", file_entry),
+        ("openable-images", openable_images),
         ("progress-entry", progress_entry),
         ("sparkline-entry", sparkline_entry),
         ("key-value-entry", key_value_entry),

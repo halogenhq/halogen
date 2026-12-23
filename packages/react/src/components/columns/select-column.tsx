@@ -2,7 +2,7 @@ import { cellState, type SelectColumn, type SelectOption } from '@halogenhq/core
 import { useId, useState, type Ref } from 'react';
 import { CellControl, useCellWrite } from '@/components/columns/cell-write';
 import type { ColumnCellProps } from '@/components/columns/column-cell';
-import { fieldSurface } from '@/components/fields/control-state';
+import { quietSurface } from '@/components/fields/control-state';
 import { useRelatedSearch } from '@/components/fields/select-relationship';
 import { Button } from '@/components/ui/button';
 import { PopupSearch } from '@/components/patterns/popup-search';
@@ -108,7 +108,10 @@ function OptionsCell({ column, value, write }: ColumnCellProps<SelectColumn>) {
                     size="sm"
                     aria-label={column.label}
                     aria-invalid={!!error}
-                    className={cn('w-full', fieldSurface)}
+                    className={cn(
+                        'w-full group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
+                        quietSurface,
+                    )}
                 >
                     <SelectValue>{() => <span className="truncate">{labels[chosen] ?? placeholder}</span>}</SelectValue>
                 </SelectTrigger>
@@ -256,7 +259,10 @@ function CellTrigger({
                 <Button
                     variant="outline"
                     size="sm"
-                    className={cn('h-control-sm w-full justify-between border-input font-normal', fieldSurface)}
+                    className={cn(
+                        'h-control-sm w-full justify-between font-normal group-hover/row:border-input dark:group-hover/row:border-input pointer-fine:-ms-2 pointer-fine:w-[calc(100%+--spacing(2))] pointer-fine:ps-2',
+                        quietSurface,
+                    )}
                 />
             }
         >
