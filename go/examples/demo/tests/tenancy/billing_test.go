@@ -359,7 +359,8 @@ func sectionsDesk() *halogen.Panel[models.User] {
 				Filters(
 					table.NewRelationshipSelectFilter(&p.Category, "name").Searchable(),
 					table.NewRelationshipSelectFilter(&p.Subcategory, "name"),
-				)
+				).
+				Board(table.NewBoard(&p.CategoryID).Relationship(&p.Category, "name"))
 		})
 	staff := panels.NewResource[models.User]().Slug("staff").
 		WithoutTenantScope().
@@ -408,9 +409,11 @@ func TestWhatNeedsTheSubscriptionIsNoOptionWithoutIt(t *testing.T) {
 				t.Errorf("%s answers %d, want %d", path, got.Status, status)
 			}
 		}
-		// A filter's options that come with the list are left out of it.
-		if got := strings.Contains(browser.Get(posts).AssertOK().Body, "Soldering"); got != (slug == "forge") {
-			t.Errorf("the list of %s holds a section's name: %t", slug, got)
+		// The list leaves out the options that come with its filters, and its board's columns.
+		for _, path := range []string{posts, posts + "?layout=board"} {
+			if got := strings.Contains(browser.Get(path).AssertOK().Body, "Soldering"); got != (slug == "forge") {
+				t.Errorf("%s holds a section's name: %t", path, got)
+			}
 		}
 		browser.PatchJSON(posts+"/"+strconv.FormatInt(post.ID, 10)+"/columns/title", map[string]any{"value": "Forging in the heat"}).AssertOK()
 		if stored := client.Find[models.Post](post.ID); stored.Title != "Forging in the heat" {
