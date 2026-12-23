@@ -1,12 +1,6 @@
-import { ComboboxInput } from '@ui-sdk/react/combobox';
-import { SearchIcon } from 'lucide-react';
-import { controlState } from '@/components/fields/control-state';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { cn } from '@/lib/cn';
+import { ComboboxInput } from '@/components/ui/combobox';
 
-// The search at the top of a combobox's popup, in a field's look. The wrapper keeps the registry's content from drawing
-// its input group on the popup's grey slab, which reads as a chosen value rather than a field to type in. A sheet moves
-// the input alone into its header, which `responsive-dialog` gives the same look.
+// The search at the top of a combobox's popup. A sheet moves the input alone into its header.
 export function PopupSearch({
     label,
     placeholder,
@@ -17,18 +11,12 @@ export function PopupSearch({
     autoFocus?: boolean;
 }) {
     return (
-        <div className="p-1 pb-0 group-data-[presentation=sheet]/combobox-content:hidden">
-            <InputGroup className={cn('h-8', controlState({}))}>
-                <InputGroupAddon>
-                    <SearchIcon aria-hidden="true" />
-                </InputGroupAddon>
-                <ComboboxInput
-                    autoFocus={autoFocus}
-                    aria-label={label}
-                    placeholder={placeholder}
-                    render={<InputGroupInput />}
-                />
-            </InputGroup>
-        </div>
+        <ComboboxInput
+            autoFocus={autoFocus}
+            showTrigger={false}
+            aria-label={label}
+            placeholder={placeholder}
+            className="group-data-[presentation=sheet]/combobox-content:hidden"
+        />
     );
 }
