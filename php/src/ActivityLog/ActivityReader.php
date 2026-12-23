@@ -131,7 +131,7 @@ final readonly class ActivityReader
 
             return new ActivityPage(array_map(function (ActivityLogEntry $entry) use ($resource, $record, $projection, $restore, $sources, $users, $sizes): ActivityEntry {
                 $changes = $projection->changes($entry->changes);
-                $restorable = array_map(fn (ActivityChange $change): bool => $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
+                $restorable = array_map(fn (ActivityChange $change): bool => $change->component !== Absent::Property && $restore?->refusal($entry, $changes, $change->field) === null && $restore !== null, $changes);
 
                 return $this->entry($entry, $projection, $users, $sizes, array_map(
                     fn (ActivityChange $change, bool $isRestorable): ActivityChange => $isRestorable

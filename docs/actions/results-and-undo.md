@@ -126,6 +126,8 @@ Halogen compares the record before and after a run, so clients can see what chan
 
 ::include[../../go/examples/shop/docs/actions/results/outcomes/outcomes.go#actions/results-and-undo/changes]{meta='title="admin/move_product.go"'}
 
+::include[../../php/examples/shop/docs/app/Results/Data/MoveProduct.php#actions/results-and-undo/changes]{meta='title="app/Admin/Actions/MoveProduct.php"'}
+
 Pass four values to :rust[`ActionChange::new`]:go[`action.NewChange`]:php[`ActionChange::make`]: a name for your code, a label for people, the value before and the value after. The values may be anything that can be written as JSON. Add :rust[`secret`]:go[`Secret`]:php[`secret`] to the change to hide both values. This only works while an action runs on one record, and returns an error anywhere else.
 
 ## Showing the change right away [#optimistic]
@@ -254,7 +256,7 @@ List :rust[`RestoreAction`]:go[`action.NewRestoreAction`]:php[`RestoreAction`] a
 | File | `downloads`, `download` | `Downloads`, `action.Download` | `downloads`, `download` | Send a file. |
 | Button in a toast | `NotificationAction::run`, `close` | `RunURL`, `Close` | `runUrl`, `close` | Run an action from a toast. |
 | Data | `data` | `Data` | | Add values for scripts and assistants. |
-| Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | | Report a change Halogen can't see. |
+| Outside changes | `changed`, `ActionChange::new`, `secret` | `action.Changed`, `action.NewChange`, `Secret` | `changed`, `ActionChange::make`, `secret` | Report a change Halogen can't see. |
 | Instant change | `optimistic`, `optimistic_with` | `Optimistic`, `OptimisticFunc` | `optimistic`, `optimisticUsing` | Change the row before the server answers. |
 | Columns to change | `RowPatch::new`, `set` | `action.NewRowPatch`, `Set` | `RowPatch::make`, `set` | List the values the row shows. |
 | Version check | `requires_version` | `RequiresVersion` | `requiresVersion` | Stop if the record changed since the user saw it. |

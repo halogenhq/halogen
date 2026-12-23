@@ -125,13 +125,15 @@ If a field is hidden from the reader, the timeline hides its changes too. Haloge
 
 ### Recording what an action changed [#record-an-actions-own-changes]
 
-The log records that an action ran, but it can't see what your code wrote outside the record's own columns. In this example, a product's reorder point is in another table. Report the change from the handler using :rust[`action::changed`]:go[`action.Changed`]:
+The log records that an action ran, but it can't see what your code wrote outside the record's own columns. In this example, a product's reorder point is in another table. Report the change from the handler using :rust[`action::changed`]:go[`action.Changed`]:php[`changed`]:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/activity_log.rs#resources/activity-log/reorder-point]{meta='title="src/admin/actions/set_reorder_point.rs"'}
 
 ::include[../../go/examples/shop/docs/resources/activity-log/reorder/set_reorder_point.go#resources/activity-log/reorder-point]{meta='title="admin/set_reorder_point.go"'}
 
-:rust[`ActionChange::new`]:go[`action.NewChange`] takes a name, a label for the reader, and the values before and after. It only works while an action runs on a record. A bulk action reports the changes of each record in turn.
+::include[../../php/examples/shop/docs/app/ActivityLog/SetReorderPoint.php#resources/activity-log/reorder-point]{meta='title="app/Admin/Actions/SetReorderPoint.php"'}
+
+:rust[`ActionChange::new`]:go[`action.NewChange`]:php[`ActionChange::make`] takes a name, a label for the reader, and the values before and after. It only works while an action runs on a record. A bulk action reports the changes of each record in turn.
 
 ### Keeping a secret out of the log [#keep-a-secret-out]
 
@@ -158,8 +160,12 @@ Everyone who can read the timeline can read a reported value that isn't marked a
 ::::
 
 ::::php
+Halogen can't tell whether a change you report is private. Mark it using `secret`:
+
+::include[../../php/examples/shop/docs/app/ActivityLog/RotateKey.php#resources/activity-log/secret]{meta='title="app/Admin/Actions/RotateKey.php"'}
+
 :::warning
-If your code reads a secret from a column that isn't hidden, encrypted or hashed, the timeline shows its values. Add the column to the model's `#[Hidden]`.
+Everyone who can read the timeline can read a reported value that isn't marked as a secret. The same goes for a column that holds one. If the column isn't hidden, encrypted or hashed, add it to the model's `#[Hidden]`.
 :::
 ::::
 
@@ -295,6 +301,6 @@ These methods keep the log and decide who reads it.
 | Page link | `NavigationItem::activity` | `NewItem`, `VisibleFor` | `NavigationItem::make`, `visibleFor` | Link to the page from the sidebar. |
 | Page address | `ActivityUrl`, `actor`, `url`, `url_in` | `ActivityURL`, `ActivityURLIn` | `ActivityLog::url` | Link to the entries of some people. |
 | Restore | `restorable` | `Restorable` | `isRestorable` | Let your team put back earlier values. |
-| Action's change | `action::changed`, `ActionChange::new` | `action.Changed`, `action.NewChange` |  | Report a value that an action wrote. |
-| Secret | `ActionChange::secret` | `Change.Secret` |  | Hide the values of a reported change. |
+| Action's change | `action::changed`, `ActionChange::new` | `action.Changed`, `action.NewChange` | `changed`, `ActionChange::make` | Report a value that an action wrote. |
+| Secret | `ActionChange::secret` | `Change.Secret` | `ActionChange::secret` | Hide the values of a reported change. |
 | Own entry | `ActivityLogStore::record` | `Log.Record` | `ActivityLog::record` | Record work outside the panel. |

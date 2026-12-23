@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Halogen\ActivityLog;
 
+use Halogen\Action\ActionChange;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Events\Origin;
 use Halogen\Form\Field;
@@ -33,7 +34,7 @@ use Illuminate\Support\Str;
  *
  * @internal
  *
- * @phpstan-type Change array{field: string, old: mixed, new: mixed, masked?: true}
+ * @phpstan-type Change array{field: string, old: mixed, new: mixed, masked?: true, label?: string}
  */
 #[Scoped]
 final readonly class ActivityRecorder
@@ -62,14 +63,15 @@ final readonly class ActivityRecorder
      * @param  Model|null  $after  Null for a deleted one.
      * @param  string|null  $batch  What the records of one run share.
      * @param  array<string, RelatedChange>  $related  What changed of the values that another table holds.
+     * @param  list<ActionChange>  $reported  What the action said that it changed.
      */
-    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = []): void
+    public function write(Resource $resource, string $event, ?Model $before, ?Model $after, ?string $batch = null, ?string $restoredFrom = null, array $related = [], array $reported = []): void
     {
         $record = $after ?? $before;
         if ($record === null || ! $this->keeps($resource)) {
             return;
         }
-        $this->add($event, self::own($resource)->declaredPath(), $record, [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related)], $batch, $restoredFrom);
+        $this->add($event, self::own($resource)->declaredPath(), $record, [...$this->changes($resource, $before, $after === null ? null : self::stored($after)), ...self::ofRelated($related), ...self::ofReported($reported)], $batch, $restoredFrom);
     }
 
     /**
@@ -192,6 +194,15 @@ final readonly class ActivityRecorder
     private static function ofRelated(array $changes): array
     {
         return array_map(fn (string $name, RelatedChange $change): array => ['field' => $name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)], array_keys($changes), array_values($changes));
+    }
+
+    /**
+     * @param  list<ActionChange>  $changes
+     * @return list<Change>
+     */
+    private static function ofReported(array $changes): array
+    {
+        return array_map(fn (ActionChange $change): array => [...($change->isSecret ? self::masked($change->name) : ['field' => $change->name, 'old' => self::plain($change->old), 'new' => self::plain($change->new)]), 'label' => $change->label], $changes);
     }
 
     /** The items of a list without what the form never shows of them, such as a password. */

@@ -470,7 +470,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`createRecord()` in the log:** the record that it saved is logged as created, and one that it found isn't logged.
 - **Faults that the samples found in the package,** each fixed with a test: `ActivityLogEntry::changed()` always answered `false`, and the log's migration couldn't be published.
 - **In The Forge:** the API tokens in Staff → Security, a password that saves on its own, the warning of a guessed password at either login, the demo's reset and the tree of a section's parents.
-- **Waiting:** a change that an action reports to the log is T78.45's.
+- **A change that an action reports:** `$this->changed(ActionChange::make(..))` in an `Action` or a `BulkAction`.
 
 **T78.23 notes**
 - **A plugin** implements `Halogen\Plugin`: `id()`, `schema()` and `register(Panel $panel)`. `plugins()` registers each as it is called, so its links follow those that the panel added before it. Its migrations, config, catalogs, commands and listeners come from its service provider, which Laravel discovers.
@@ -722,7 +722,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A resource that extends another** and inherits its search isn't searched, since its records would come twice.
 - **A plugin** adds stylesheets, routes, render hooks, boot hooks and search providers. The factors, the passkeys, the log and who reads it are the application's alone.
 - **The second factor,** and its set-up where a role requires one, stand before every page, upload, channel and route of the panel, and before each queued job.
-- **Left for their tasks:** an action that names what it changed (T78.45); and a write's origin (T78.49 to T78.51).
+- **Left for their tasks:** a write's origin (T78.49 to T78.51).
 
 **T78.25 notes**
 - **CI:** SQLite and PostgreSQL 19 on a pull request. The full round adds PostgreSQL 15, MySQL 8.4 and 9.7, and MariaDB 10.11 and 12.3, each with the package's suite, The Forge's and Shop's HTTP cases.

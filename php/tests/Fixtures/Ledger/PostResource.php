@@ -53,6 +53,6 @@ final class PostResource extends Resource
 
     public function table(Columns $post): Table
     {
-        return Table::make([TextColumn::make($post->title)])->recordActions([Publish::class, DeleteAction::make()])->toolbarActions([PublishSelected::class, DeleteBulkAction::make()]);
+        return Table::make([TextColumn::make($post->title)])->recordActions([Publish::class, License::class, DeleteAction::make()])->toolbarActions([PublishSelected::class, LicenseSelected::class, DeleteBulkAction::make()]);
     }
 }
