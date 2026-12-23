@@ -9,7 +9,7 @@ use Brick\Math\RoundingMode;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\ModelCast;
 use Halogen\Eloquent\ValueKind;
-use Halogen\Table\Average;
+use Halogen\Table\DecimalAverage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -111,7 +111,7 @@ final readonly class Calculation
 
         return $scale === null
             ? $sum->dividedBy($count, self::AVERAGE_SCALE, RoundingMode::HalfUp)->toFloat()
-            : Average::of((string) $sum->toScale($scale, RoundingMode::HalfUp), $count);
+            : DecimalAverage::of((string) $sum->toScale($scale, RoundingMode::HalfUp), $count);
     }
 
     /** An exact decimal, or a whole number that JSON can't hold, goes over the wire as text. */
@@ -131,6 +131,12 @@ final readonly class Calculation
         $whole = filter_var($text, FILTER_VALIDATE_INT, ['options' => ['min_range' => -self::SAFE_INTEGER, 'max_range' => self::SAFE_INTEGER]]);
 
         return $whole === false ? $text : $whole;
+    }
+
+    /** @param Column<Model, mixed> $column */
+    public static function isExact(Column $column): bool
+    {
+        return (new self(Figure::Sum, $column))->scale() !== null;
     }
 
     /** @return int<0, max>|null */

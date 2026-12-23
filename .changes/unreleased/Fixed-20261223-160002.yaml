@@ -1,0 +1,3 @@
+kind: Fixed
+body: A whole number past 2^53 - 1 in a stat goes to the browser as text and keeps its digits, in Rust and Go.
+time: 2026-12-23T16:00:02.000000+07:00

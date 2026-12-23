@@ -23,6 +23,7 @@ final class InstallCommand extends Command
     {panel=admin : The panel\'s ID in kebab case, which is also its path}
     {--agents : Also writes the skill that tells a coding agent how a panel is written, and prints its server\'s command}
     {--notifications : Shows a bell with the messages that the application keeps for each user}
+    {--saved-views : Keeps the views that each user saves of a list}
     {--discussions : Keeps the discussions of records and pages, which need the notifications}
     {--collaboration : Keeps the drafts of the rich editors that several people write in together}
     {--renderer= : The class of the renderer that draws the panel}';
@@ -65,6 +66,7 @@ final class InstallCommand extends Command
                 'databaseNotifications' => $hasNotifications,
                 'discussions' => $this->option('discussions'),
                 'collaborationDrafts' => $this->option('collaboration'),
+                'savedViews' => $this->option('saved-views'),
             ])))),
         ]);
         if (! ServiceProvider::addProviderToBootstrapFile($provider, $this->laravel->getBootstrapProvidersPath())) {
@@ -80,6 +82,15 @@ final class InstallCommand extends Command
             $this->callSilently('make:notifications-table') === self::SUCCESS
                 ? $this->components->info('The migration of the [notifications] table created.')
                 : $this->components->warn('The [notifications] table has a migration, which stays as it is.');
+        }
+        if ($this->option('saved-views')) {
+            // Published again it takes another date, and creates the table twice.
+            if ($files->glob($this->laravel->databasePath('migrations/*_create_saved_views_table.php')) !== []) {
+                $this->components->warn('The [saved_views] table has a migration, which stays as it is.');
+            } else {
+                $this->callSilently('vendor:publish', ['--tag' => 'halogen-saved-views-migrations']);
+                $this->components->info('The migration of the [saved_views] table created.');
+            }
         }
 
         foreach (array_filter(['discussions', 'collaboration'], fn (string $kept): bool => $this->option($kept) === true) as $kept) {

@@ -65,6 +65,14 @@ it("writes a coding agent's skill, for a panel that exists too", function () {
     expect(File::get(base_path('.agents/skills/halogen-development/SKILL.md')))->toBe('mine');
 });
 
+it('keeps the views of a list, and writes the migration of their table once', function () {
+    ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('The migration of the [saved_views] table created.')->assertSuccessful();
+    ScratchTestCase::command('halogen:install', ['panel' => 'desk', '--renderer' => PlainRenderer::class, '--saved-views' => true])->expectsOutputToContain('has a migration, which stays as it is')->assertSuccessful();
+
+    expect(File::get(app_path('Providers/AdminPanelProvider.php')))->toContain("->accessFor('open-admin')\n            ->savedViews()\n            ->resources([")
+        ->and(File::glob(database_path('migrations/*_create_saved_views_table.php')))->toHaveCount(1);
+});
+
 it('publishes the tables of the discussions and the drafts', function () {
     ScratchTestCase::command('halogen:install', ['--renderer' => PlainRenderer::class, '--discussions' => true, '--collaboration' => true])
         ->expectsOutputToContain("The migration of the panel's discussions published.")

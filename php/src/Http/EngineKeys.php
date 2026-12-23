@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Halogen\Http;
+
+use Closure;
+use Illuminate\Container\Attributes\Scoped;
+
+/**
+ * The keys that a search engine finds, which it's asked for once in a request.
+ *
+ * @internal
+ */
+#[Scoped]
+final class EngineKeys
+{
+    /** The most that a list reads. Past it the user refines the search. */
+    public const int LIMIT = 1000;
+
+    /** @var array<string, list<int|string>> */
+    private array $found = [];
+
+    /**
+     * @param  Closure(string, int): iterable<int|string>  $engine
+     * @return list<int|string>
+     */
+    public function of(Closure $engine, string $search): array
+    {
+        return array_slice($this->read($engine, $search), 0, self::LIMIT);
+    }
+
+    /** @param Closure(string, int): iterable<int|string> $engine */
+    public function isCapped(Closure $engine, string $search): bool
+    {
+        return count($this->read($engine, $search)) > self::LIMIT;
+    }
+
+    /**
+     * @param  Closure(string, int): iterable<int|string>  $engine
+     * @return list<int|string>
+     */
+    private function read(Closure $engine, string $search): array
+    {
+        return $this->found[spl_object_id($engine).":{$search}"] ??= iterator_to_array($engine($search, self::LIMIT + 1), false);
+    }
+}
