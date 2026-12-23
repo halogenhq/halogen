@@ -239,7 +239,7 @@ final class Declarations
                 $this->problems[] = "{$at}: a page's form keeps [version] for what version() answers. Name the field otherwise.";
             }
         }
-        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields)));
+        array_push($this->problems, ...array_map(fn (string $problem): string => "{$at}: {$problem}", InputClass::problems($data, $form->fields, isMounted: (new ReflectionMethod($page, 'mount'))->class !== Page::class)));
     }
 
     /**

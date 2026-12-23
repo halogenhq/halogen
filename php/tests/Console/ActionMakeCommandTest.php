@@ -56,6 +56,42 @@ it('writes an action of the selection, with what its modal asks for', function (
         ->and(File::get(app_path('BackOffice/Actions/ArchiveInput.php')))->toContain('namespace App\BackOffice\Actions;', 'final readonly class ArchiveInput implements Input', 'public ?string $note,');
 });
 
+it("writes an action of a page's header", function () {
+    ScratchTestCase::command('make:halogen-action', ['name' => 'PurgeCache', '--page' => true])->expectsOutputToContain('Add [App\Admin\Actions\PurgeCache::class] to the headerActions() of a page.')->assertSuccessful();
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Invite', '--page' => true, '--input' => true])->assertSuccessful();
+    ScratchTestCase::command('make:halogen-action', ['name' => 'Invite', '--page' => true, '--bulk' => true])->expectsOutputToContain('runs on no record');
+
+    expect(File::get(app_path('Admin/Actions/PurgeCache.php')))->toBe(<<<'PHP'
+        <?php
+
+        namespace App\Admin\Actions;
+
+        use Halogen\Action\ActionResult;
+        use Halogen\Action\Definition;
+        use Halogen\Action\Input;
+        use Halogen\Action\PageAction;
+
+        class PurgeCache extends PageAction
+        {
+            public function ability(): string
+            {
+                return 'open-admin';
+            }
+
+            public function definition(Definition $action): Definition
+            {
+                return $action->requiresConfirmation();
+            }
+
+            public function handle(Input $input): ActionResult
+            {
+                return ActionResult::success('Done.');
+            }
+        }
+
+        PHP)->and(File::get(app_path('Admin/Actions/Invite.php')))->toContain("use Halogen\Form\Textarea;\n\n/** @extends PageAction<InviteInput> */\nclass Invite", 'return $action->schema(InviteInput::class');
+});
+
 it('leaves what exists alone, unless forced', function () {
     File::ensureDirectoryExists(app_path('Admin/Actions'));
     File::put(app_path('Admin/Actions/PublishInput.php'), 'mine');

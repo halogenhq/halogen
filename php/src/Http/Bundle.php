@@ -22,14 +22,6 @@ final class Bundle
     // The files whose names don't change with their contents. The manifest names every other.
     private const array FILES = [self::ENTRY, 'app.css', 'fonts.css', 'manifest.json', 'version.json'];
 
-    // What every renderer's bundle has for the modules of a host to share, beside the renderer's own.
-    private const array SHARED = [
-        '@halogenhq/core' => 'runtime/halogen-core.js',
-        '@halogenhq/core/registry' => 'runtime/halogen-core-registry.js',
-        '@inertiajs/core' => 'runtime/inertia-core.js',
-        '@tiptap/core' => 'runtime/tiptap-core.js',
-    ];
-
     private Manifest $manifest {
         get => $this->manifest ??= Manifest::read("{$this->renderer->directory}/manifest.json");
     }
@@ -87,13 +79,7 @@ final class Bundle
      */
     public function sharedModules(): array
     {
-        return array_map($this->versionedUrl(...), self::specifiers($this->renderer));
-    }
-
-    /** @return array<string, string> The file that each resolves to. */
-    public static function specifiers(RendererBundle $renderer): array
-    {
-        return [...self::SHARED, ...$renderer->sharedModules];
+        return array_map($this->versionedUrl(...), $this->renderer->shared());
     }
 
     // With no `?id=`, as the entry's own import resolves it, so that the browser fetches each chunk once.

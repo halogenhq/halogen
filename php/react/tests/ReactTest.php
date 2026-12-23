@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Halogen\React\Tests;
 
 use Halogen\HalogenServiceProvider;
-use Halogen\Http\Bundle;
 use Halogen\Panel;
 use Halogen\PanelProvider;
 use Halogen\React\React;
@@ -41,7 +40,7 @@ final class ReactTest extends TestCase
     #[Test]
     public function it_shares_its_modules_with_those_of_the_host(): void
     {
-        foreach (Bundle::specifiers((new React)->bundle()) as $file) {
+        foreach ((new React)->bundle()->shared() as $file) {
             $this->get("/vendor/halogen-react/{$file}")->assertOk()->assertHeader('Content-Type', 'text/javascript; charset=utf-8');
         }
     }

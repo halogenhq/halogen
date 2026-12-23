@@ -6,6 +6,14 @@ namespace Halogen;
 
 final readonly class RendererBundle
 {
+    // What every renderer's bundle has for the modules of a host to share, beside the renderer's own.
+    private const array SHARED = [
+        '@halogenhq/core' => 'runtime/halogen-core.js',
+        '@halogenhq/core/registry' => 'runtime/halogen-core-registry.js',
+        '@inertiajs/core' => 'runtime/inertia-core.js',
+        '@tiptap/core' => 'runtime/tiptap-core.js',
+    ];
+
     /**
      * @param  string  $id  A plain name, which the vendor directory `halogen-{id}` takes.
      * @param  string  $directory  The built bundle: `app.js`, `app.css`, `fonts.css`, Vite's `manifest.json` and `version.json`.
@@ -24,4 +32,16 @@ final readonly class RendererBundle
         public string $stubs,
         public array $sharedModules = [],
     ) {}
+
+    /**
+     * The bare specifiers that a host's component shares with the panel, with the file that each resolves to.
+     *
+     * @internal
+     *
+     * @return array<string, string>
+     */
+    public function shared(): array
+    {
+        return [...self::SHARED, ...$this->sharedModules];
+    }
 }
