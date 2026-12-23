@@ -368,6 +368,18 @@ describe('cards', () => {
         expect(open.closest('.float-end')!.className.split(' ')).toContain('pointer-coarse:gap-2.5');
     });
 
+    it("opens a card's record from its blank space, and leaves its controls alone", async () => {
+        onPhone();
+        renderTable();
+        const [card] = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
+        const followed = vi.fn((event: Event) => event.preventDefault());
+        card.querySelector('a[data-row-link]')!.addEventListener('click', followed);
+        fireEvent.click(within(card).getByRole('checkbox', { name: /^Select / }));
+        expect(followed).not.toHaveBeenCalled();
+        fireEvent.click(card);
+        expect(followed).toHaveBeenCalledOnce();
+    });
+
     it('leads a card with its image, whose box stays in place where the image fails or the record has none', async () => {
         onPhone();
         renderTable(

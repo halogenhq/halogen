@@ -54,7 +54,9 @@ export function useRowExpansion({ resource, base, embedded, renderExpansion }: O
             expansion: ({ key, record, expanded }: RowState) =>
                 expanded &&
                 (renderExpansion ? (
-                    <div id={expansionId(key)}>{renderExpansion(record)}</div>
+                    <div id={expansionId(key)} data-without-click="">
+                        {renderExpansion(record)}
+                    </div>
                 ) : (
                     infolist && (
                         <Suspense>

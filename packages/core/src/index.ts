@@ -113,6 +113,7 @@ export { isMember } from './member';
 export {
     type NavigationPlace,
     navigationPlace,
+    recordCrumb,
     matches,
     hasActiveChild,
     navigationItems,
