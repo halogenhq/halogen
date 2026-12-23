@@ -2,21 +2,30 @@
 
 declare(strict_types=1);
 
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\PumpStream;
+use GuzzleHttp\Psr7\Response as HttpResponse;
+use Halogen\Assistant\AnswerStatus;
 use Halogen\Assistant\Conversation;
 use Halogen\Assistant\ConversationMessage;
 use Halogen\Events\AuthorizationDenied;
 use Halogen\Schema\MessageStatus;
+use Halogen\Testing\AssistantAnswer;
 use Halogen\Testing\AssistantTester;
 use Halogen\Testing\Reply;
 use Halogen\Tests\ConversationTestCase;
 use Halogen\Tests\Fixtures\Newsroom\Article;
+use Halogen\Tests\Fixtures\Wire\AidePanelProvider;
 use Halogen\Tests\Fixtures\Wire\Desk;
 use Halogen\Tests\WireTestCase;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Session;
 
 use function Pest\Laravel\actingAs;
+use function Pest\Laravel\freezeTime;
 use function Pest\Laravel\travel;
 
 uses(ConversationTestCase::class);
@@ -27,6 +36,12 @@ function renaming(Desk $desk): array
     $article = ['resource' => 'articles', 'key' => (string) $desk->article->id];
 
     return [Reply::call('get-record', $article), Reply::call('update-record', fn (array $read): array => [...$article, 'values' => ['title' => 'Owning'], 'version' => $read['version']])];
+}
+
+function askedOverHttp(): void
+{
+    config(['ai.providers.desk' => ['driver' => 'openai-compatible', 'url' => 'https://ai.test/v1', 'models' => ['text' => ['default' => 'model']]]]);
+    AidePanelProvider::$assistant?->provider('desk');
 }
 
 it('answers with a stream that its row keeps', function () {
@@ -244,3 +259,100 @@ it('has nothing for who may not open it', function () {
     $url->request('POST', '', ['text' => 'Hi', 'role' => 'system'])->assertUnprocessable()->assertJsonStructure(['errors' => ['body']]);
     $url->share(['type' => 'record', 'resource' => 'articles', 'key' => 1, 'values' => []])->send('Hi')->assertHttpStatus(422)->response->assertJsonStructure(['errors' => ['body']]);
 });
+
+it('refuses an approval that another came before, whatever waits by then', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $create = fn (string $title): Reply => Reply::call('create-record', ['resource' => 'articles', 'values' => ['title' => $title, 'issue_id' => $desk->issue->id, 'author_id' => $desk->ada->id]]);
+    $fake = $this->fakeAssistant($create('Once'), $create('Next'));
+    $chat = $this->panel('aide', $desk->forge)->assistant();
+    $asked = $chat->send('Add it');
+    // The other request answers once this one has read what waits.
+    $first = null;
+    DB::listen(function (QueryExecuted $query) use (&$first, $chat, $asked): void {
+        if ($first === null && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'halogen_conversation_messages')) {
+            $first = false;
+            $first = $chat->approve($asked);
+        }
+    });
+
+    $second = $chat->approve($asked)->assertHttpStatus(409);
+    expect($first)->toBeInstanceOf(AssistantAnswer::class)->and($first?->waiting())->toHaveCount(1)
+        ->and($second->waiting())->toBe([])
+        ->and(Article::query()->where('title', 'Once')->count())->toBe(1);
+    $fake->assertSteps(2);
+});
+
+it('declines what waits when the message comes, and nothing that came to wait since', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $list = Reply::call('delete-record', ['resource' => 'articles', 'key' => (string) $desk->article->id]);
+    $this->fakeAssistant($list);
+    $chat = $this->panel('aide', $desk->forge)->assistant();
+    $chat->send('Delete it');
+    $changed = false;
+    DB::listen(function (QueryExecuted $query) use (&$changed): void {
+        if (! $changed && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'halogen_conversation_messages')) {
+            $changed = true;
+            $answer = ConversationMessage::query()->where('role', 'assistant')->sole();
+            $answer->update(['steps' => [...$answer->steps, 'calls' => 2]]);
+        }
+    });
+
+    $chat->send('Never mind')->assertHttpStatus(409);
+    $chat->show()->assertJsonPath('conversation.status', 'awaitingApproval');
+});
+
+it('writes a row that nothing changed since its last write', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    $this->fakeAssistant(Reply::text('One.'));
+    freezeTime();
+    $this->panel('aide', $desk->forge)->assistant()->send('One');
+    $answer = ConversationMessage::query()->where('role', 'assistant')->sole();
+
+    expect($answer->writeWhile(AnswerStatus::Completed, ['steps' => $answer->steps]))->toBeTrue()
+        ->and($answer->writeWhile(AnswerStatus::Running, ['steps' => $answer->steps]))->toBeFalse();
+});
+
+it('says that it goes on while a provider takes long to begin', function () {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    askedOverHttp();
+    $chat = $this->panel('aide', $desk->forge)->assistant();
+    $seen = null;
+    Http::fake(function () use ($chat, &$seen) {
+        travel(40)->seconds();
+        $seen = $chat->in(Conversation::query()->sole()->id)->show()->json('messages.1.metadata.status');
+
+        return Http::response("data: {\"choices\":[{\"delta\":{\"content\":\"Here.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n", 200, ['Content-Type' => 'text/event-stream']);
+    });
+
+    $chat->send('Go')->assertText('Here.')->assertStatus(MessageStatus::Completed);
+    expect($seen)->toBe('running');
+});
+
+it('ends an answer that streams for more than five minutes', function (string $delta) {
+    /** @var ConversationTestCase $this */
+    $desk = new Desk;
+    actingAs($desk->ada);
+    askedOverHttp();
+    $minutes = 0;
+    $body = new PumpStream(function () use (&$minutes, $delta): ?string {
+        travel(1)->minutes();
+
+        // Each read takes 8 KB.
+        return ++$minutes > 10 ? null : ': '.str_repeat('a', 8192)."\ndata: {\"choices\":[{\"delta\":{$delta}}]}\n\n";
+    });
+    Http::fake(fn () => Create::promiseFor(new HttpResponse(200, ['Content-Type' => 'text/event-stream'], $body)));
+
+    $this->panel('aide', $desk->forge)->assistant()->send('Go')->assertFailed('The answer stopped after 5 minutes. Ask again to go on.');
+    expect($minutes)->toBeLessThan(8);
+})->with([
+    'words' => '{"content":"And on. "}',
+    'the arguments of a call' => '{"tool_calls":[{"index":0,"id":"x","function":{"name":"list-records","arguments":" "}}]}',
+]);

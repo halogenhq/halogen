@@ -187,10 +187,10 @@ final readonly class Conversations
         });
     }
 
-    /** Has the answer that waits run again, once: of two approvals at the same time, one alone. */
+    /** Has the answer run again with the proposals that were read, once: of two approvals at the same time, one alone. */
     public function resume(ConversationMessage $answer): void
     {
-        $answer->writeWhile(AnswerStatus::AwaitingApproval, ['status' => AnswerStatus::Running]) || throw new ConflictHttpException;
+        $answer->writeAsRead(AnswerStatus::AwaitingApproval, ['status' => AnswerStatus::Running]) || throw new ConflictHttpException;
     }
 
     public function questionOf(ConversationMessage $answer): ConversationMessage
@@ -309,7 +309,7 @@ final readonly class Conversations
         $steps->closeCalls();
         $steps->settle();
 
-        return $answer->writeWhile(AnswerStatus::AwaitingApproval, ['status' => AnswerStatus::Completed, 'parts' => StoredParts::write($transcript->parts), 'steps' => $steps->toArray()]);
+        return $answer->writeAsRead(AnswerStatus::AwaitingApproval, ['status' => AnswerStatus::Completed, 'parts' => StoredParts::write($transcript->parts), 'steps' => $steps->toArray()]);
     }
 
     /**

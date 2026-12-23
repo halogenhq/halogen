@@ -53,12 +53,29 @@ final class ConversationMessage extends Model
         $row = self::query()->whereKey($this->id)->where('status', $status)->toBase();
         $changed->setUpdatedAt($values['updated_at'] ?? $this->freshTimestamp());
         // MySQL counts a row that holds the same values already as none.
-        $written = (clone $row)->update($changed->getDirty()) === 1 || ! isset($values['status']) && $row->exists();
+        $dirty = $changed->getDirty();
+        $written = $dirty !== [] && (clone $row)->update($dirty) === 1 || ! isset($values['status']) && $row->exists();
         if ($written) {
             $this->setRawAttributes($changed->getAttributes(), sync: true);
         }
 
         return $written;
+    }
+
+    /**
+     * As `writeWhile()`, where the row holds the steps that this one read too: another request may have answered them, and
+     * the row may have come to the same status again.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public function writeAsRead(AnswerStatus $status, array $values): bool
+    {
+        return $this->getConnection()->transaction(function () use ($status, $values): bool {
+            $row = self::query()->whereKey($this->id)->lockForUpdate()->first(['id', 'steps']);
+
+            // Each write of the steps encrypts them anew.
+            return $row !== null && $row->getRawOriginal('steps') === $this->getRawOriginal('steps') && $this->writeWhile($status, $values);
+        });
     }
 
     /** @return array<string, string> */
