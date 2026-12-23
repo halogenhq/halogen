@@ -16,6 +16,7 @@ use Docs\CustomPages\Header;
 use Docs\CustomPages\Placement;
 use Docs\CustomPages\Query;
 use Docs\CustomPages\Receiving\ReceiveStockPage;
+use Docs\CustomPages\Redirect;
 use Docs\CustomPages\Report;
 use Docs\CustomPages\Settings;
 use Docs\CustomPages\Store;
@@ -83,6 +84,14 @@ it('receives a product whose SKU no other has', function () {
     from('/admin/receive-stock')->patch('/admin/receive-stock', $arrival)->assertInvalid('sku');
     from('/admin/receive-stock')->patch('/admin/receive-stock', [...$arrival, 'sku' => 'LAMP-77'])->assertValid()->assertInertiaFlash('toasts.0.title', 'Product received.');
     expect(Product::query()->where('sku', 'LAMP-77')->value('slug'))->toBe('reading-lamp');
+});
+
+it('leads to the products once it received one', function () {
+    ServesPanel::serve(ServesPanel::panel()->resources([ProductResource::class, CategoryResource::class, TagResource::class])->pages([Redirect\ReceiveStockPage::class]));
+    ServesPanel::signIn(Role::Admin);
+    $arrival = ['name' => 'Reading lamp', 'sku' => 'LAMP-77', 'category_id' => Product::query()->firstOrFail()->category_id, 'price' => '35.00'];
+
+    from('/admin/receive-stock')->patch('/admin/receive-stock', $arrival)->assertValid()->assertRedirect('/admin/products');
 });
 
 it('notices the save of another admin', function (string $page) {

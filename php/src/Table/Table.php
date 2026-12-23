@@ -303,7 +303,7 @@ final class Table
         $this->toolbarActions = [DeleteBulkAction::make()];
     }
 
-    /** @param list<Column|ColumnGroup|CardLayout> $columns With a `Split`, a `Stack` or a `Panel`, the list shows each record as a card. */
+    /** @param list<Column|ColumnGroup|CardLayout> $columns With a `Split`, a `Stack`, a `Panel` or a `contentGrid()`, the list shows each record as a card. */
     public static function make(array $columns): self
     {
         return new self($columns);
@@ -498,7 +498,7 @@ final class Table
     /** @param int|array<string, int> $columns By the size of the filters' container, as in `['default' => 1, 'md' => 2]`. */
     public function filtersFormColumns(int|array $columns): self
     {
-        $this->filtersFormColumns = Responsive::counts($columns);
+        $this->filtersFormColumns = is_int($columns) ? Responsive::columns($columns) : Responsive::counts($columns);
 
         return $this;
     }
@@ -769,10 +769,14 @@ final class Table
         return $this;
     }
 
-    /** @param int|array<string, int> $columns How many cards show side by side, by the size of their container. */
+    /**
+     * Shows each record as a card, this many of them side by side.
+     *
+     * @param  int|array<string, int>  $columns  By the size of the list, as in `['default' => 1, 'md' => 2]`.
+     */
     public function contentGrid(int|array $columns): self
     {
-        $this->contentGrid = Responsive::counts($columns);
+        $this->contentGrid = is_int($columns) ? Responsive::columns($columns) : Responsive::counts($columns);
 
         return $this;
     }
@@ -854,7 +858,6 @@ final class Table
         return $this;
     }
 
-    /** Leaves "Create & create another" out of the create page. */
     public function withoutSavedViews(): self
     {
         $this->hasSavedViews = false;
@@ -862,6 +865,7 @@ final class Table
         return $this;
     }
 
+    /** Leaves "Create & create another" out of the create page. */
     public function withoutCreateAnother(): self
     {
         $this->offersCreateAnother = false;
@@ -945,7 +949,6 @@ final class Table
         return $this;
     }
 
-    /** Shows the records on one page, of up to `maxSelectableRecords()`. */
     /** Loads the next records as the end of the list scrolls into view. */
     public function infiniteScroll(): self
     {
@@ -970,6 +973,7 @@ final class Table
         return $this;
     }
 
+    /** Shows the records on one page, of up to `maxSelectableRecords()`. */
     public function withoutPagination(): self
     {
         $this->pagination = Pagination::None;
@@ -1033,6 +1037,11 @@ final class Table
         ];
     }
 
+    private function showsCards(): bool
+    {
+        return $this->contentGrid !== null || array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout);
+    }
+
     /**
      * How each record lays the shown columns out as a card, or null for rows.
      *
@@ -1043,7 +1052,7 @@ final class Table
      */
     public function layout(array $shown): ?array
     {
-        return array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout)
+        return $this->showsCards()
             ? array_values(array_filter(array_map(fn (Laid $part): ?ColumnLayout => $part->laid($shown), $this->laid)))
             : null;
     }
@@ -1097,7 +1106,6 @@ final class Table
         $tabs = array_map(fn (Tab $tab): string => $tab->name, $this->tabs);
         $smallest = $this->pageSizes === [] ? 0 : min($this->pageSizes);
         $largest = $this->pageSizes === [] ? 0 : max($this->pageSizes);
-        $isLaidOut = array_any($this->laid, fn (Laid $part): bool => $part instanceof CardLayout);
         $groups = array_map(fn (Group $group): string => $group->name(), $this->groups);
         $laidOut = array_merge([], ...array_map(fn (FiltersFormPart $part): array => $part->names(), $this->filtersFormSchema));
         $unknown = array_diff($laidOut, array_map(fn (Filter $filter): string => $filter->name, $this->filters));
@@ -1107,8 +1115,7 @@ final class Table
             'paginated() needs a size of one record at least.' => $smallest < 1,
             "a page of {$largest} records is more than the {$this->maxSelectableRecords} that a selection takes. Lower it, or raise maxSelectableRecords()." => $largest > $this->maxSelectableRecords,
             "defaultPaginationPageOption() [{$this->defaultPageSize}] is none of the page sizes." => $this->defaultPageSize !== null && ! in_array($this->defaultPageSize, $this->pageSizes, true),
-            'a column has a heading of a ColumnGroup, and a card has none. Keep the group, or the Split, the Stack and the Panel.' => $isLaidOut && array_any($this->laid, fn (Laid $part): bool => $part instanceof ColumnGroup),
-            'contentGrid() lays cards side by side, and the table has rows. Lay the columns out in a Split, a Stack or a Panel.' => $this->contentGrid !== null && ! $isLaidOut,
+            'a column has a heading of a ColumnGroup, and a card has none. Keep the group, or the cards.' => $this->showsCards() && array_any($this->laid, fn (Laid $part): bool => $part instanceof ColumnGroup),
             'expandSingle() and a click that expands need what a row opens on: call expand().' => $this->expansion === null && ($this->expandsSingle || $this->recordClick === RecordClick::Expand),
             'expand() takes entries that no fields are among.' => $this->expansion?->hasFields() ?? false,
             'pollingToggle() needs a poll() to pause.' => $this->pausesPolling && $this->pollingSeconds === null,
@@ -1127,6 +1134,7 @@ final class Table
             'board() loads more of each column on its own, and calendar() every record of its days. Drop them, or the pages by cursor.' => ($this->board !== null || $this->calendar !== null) && $this->pagination->isByCursor(),
             'reorderable() needs defaultSort() by its column alone.' => $this->position !== null && array_map(fn (Sort $level): ?string => $level->column?->name(), $this->defaultSort) !== [$this->position->name()],
             'reorderable() needs every record on one page: call withoutPagination().' => $this->position !== null && $this->pagination !== Pagination::None,
+            'reorderable() orders the whole list, and only() keeps some of it off the board. Drop only().' => $this->position !== null && ($this->board->leavesOut ?? false),
             'reorderable() orders the whole list, and a group has an order of its own. Drop the groups.' => $this->position !== null && $this->groups !== [],
             'infiniteScroll() loads its first records with the page. Drop lazyLoaded().' => $this->pagination === Pagination::Scroll && $this->isLazyLoaded,
             'countLimit() needs numbered pages, and one record at least.' => $this->countLimit !== null && ($this->countLimit < 1 || $this->pagination !== Pagination::Numbered),

@@ -11,17 +11,19 @@ filament: QueryBuilder
 
 ## Introduction [#query-builder]
 
-A query builder is a [filter](filters.md) that your team puts together from rules. You decide which fields they may use by passing a list of constraints to the :rust[`constraints`]:go[`Constraints`] method:
+A query builder is a [filter](filters.md) that your team puts together from rules. You decide which fields they may use by passing a list of constraints to the :rust[`constraints`]:go[`Constraints`]:php[`constraints`] method:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-1]{meta='title="src/admin/resources/orders.rs" preview="The open Filters panel with two rules, Ships to starts with United and Status isn’t Cancelled, above the Add rule and Add “or” groups buttons."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-1]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/filters/query-builder-1]{meta='title="app/Admin/OrderResource.php"'}
+
 Each rule has a field, a comparison and, when it needs one, a value. A record must match every rule to stay in the table.
 
 To accept one thing or another, your team may press **Add “or” groups**. Each group holds its own rules, and a record needs to match only one of the groups.
 
-The filter is called **Builder** unless you give it a :rust[`label`]:go[`Label`]. A constraint may have a label too, as above. If a table has two query builders, give one another :rust[`name`]:go[`Name`], as you do for [two filters on one column](filters.md#using-a-column-twice).
+The filter is called **Builder** unless you give it a :rust[`label`]:go[`Label`]:php[`label`]. A constraint may have a label too, as above. If a table has two query builders, give one another :rust[`name`]:go[`Name`]:php[`name`], as you do for [two filters on one column](filters.md#using-a-column-twice).
 
 If a rule in the URL isn't valid, the query builder doesn't filter the table at all.
 
@@ -33,17 +35,21 @@ A text constraint checks what a value contains, starts with, ends with or equals
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/text]{meta='title="admin/customers.go"'}
 
-Every comparison comes with its opposite, such as **doesn't contain**. Capital letters don't matter, except that **equals** follows your database's own rules. If the column may be `null`, your team can also ask whether it is filled or blank.
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/text]{meta='title="app/Admin/CustomerResource.php"'}
+
+Every comparison comes with its opposite, such as **doesn't contain**. :rust[Capital letters don't matter, except that **equals** follows your database's own rules.]:go[Capital letters don't matter, except that **equals** follows your database's own rules.]:php[Capital letters and accents don't matter.]:rust[ If the column may be `null`, your team can also ask whether it is filled or blank.]:go[ If the column may be `null`, your team can also ask whether it is filled or blank.]
 
 ### Choosing the comparisons
 
-If some comparisons don't help your team, you may list the ones to offer using the :rust[`operators`]:go[`Operators`] method. They appear in the order you give:
+If some comparisons don't help your team, you may list the ones to offer using the :rust[`operators`]:go[`Operators`]:php[`operators`] method. They appear in the order you give:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-4]{meta='title="src/admin/resources/customers.rs" preview="An Email rule offering ends with, doesn’t end with, equals and doesn’t equal."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-4]{meta='title="admin/customers.go"'}
 
-This works on text, number and date constraints. :rust[Each has its own list: `TextOperator`, `NumberOperator` and `DateOperator`.]:go[The names start with `schema.QueryOperator`, and the panel won't start if one doesn't fit the constraint.]
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/filters/query-builder-4]{meta='title="app/Admin/CustomerResource.php"'}
+
+This works on text, number and date constraints. :rust[Each has its own list: `TextOperator`, `NumberOperator` and `DateOperator`.]:go[The names start with `schema.QueryOperator`, and the panel won't start if one doesn't fit the constraint.]:php[The panel won't start if a `QueryOperator` doesn't fit the constraint.]
 
 ## Number constraint
 
@@ -52,6 +58,8 @@ A number constraint sets the lowest or highest value to accept, or asks for an e
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/number]{meta='title="src/admin/resources/products.rs" preview="A Stock rule with its comparisons open."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/number]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/number]{meta='title="app/Admin/ProductResource.php"'}
 
 It takes any number column, decimals included.
 
@@ -63,7 +71,15 @@ A date constraint finds records after or before a day, on that day, or in a mont
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/date]{meta='title="admin/orders.go"'}
 
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/date]{meta='title="app/Admin/OrderResource.php"'}
+
+:::rust
 If the column may be `null`, your team can also ask whether the date is filled or blank.
+:::
+
+:::go
+If the column may be `null`, your team can also ask whether the date is filled or blank.
+:::
 
 ## Boolean constraint
 
@@ -73,15 +89,19 @@ A boolean constraint asks whether a column is true or false:
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-5]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/filters/query-builder-5]{meta='title="app/Admin/ProductResource.php"'}
+
 ## Select constraint
 
-A select constraint offers the values and labels you pass to the :rust[`options`]:go[`Options`] method. Your team may choose more than one, and a record matches if it has any of them:
+A select constraint offers the values and labels you pass to the :rust[`options`]:go[`Options`]:php[`options`] method. Your team may choose more than one, and a record matches if it has any of them:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/select]{meta='title="src/admin/resources/orders.rs" preview="A Status rule set to is Waiting for payment, with order 10265 in the list behind it."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/select]{meta='title="admin/orders.go"'}
 
-If the column holds an enum, you may offer all of its values :rust[by passing `OrderStatus::options()`, as the first example does]:go[using `EnumOptions`, as the first example does].
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/select]{meta='title="app/Admin/OrderResource.php"'}
+
+If the column holds an enum, you may offer all of its values :rust[by passing `OrderStatus::options()`, as the first example does]:go[using `EnumOptions`, as the first example does]:php[using `SelectConstraint::enum`, as the first example does].
 
 ## Relationship constraint
 
@@ -91,39 +111,45 @@ A relationship constraint asks whether a record has any related records. Here yo
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/relationship]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/relationship]{meta='title="app/Admin/CustomerResource.php"'}
+
 ## Finding empty values
 
-Text and date constraints notice when a column may be `null`. For a number or a select, add the :rust[`nullable`]:go[`Nullable`] method to offer **is filled** and **is blank**:
+:rust[Text and date constraints notice when a column may be `null`. For a number or a select, add the `nullable` method]:go[Text and date constraints notice when a column may be `null`. For a number or a select, add the `Nullable` method]:php[If a column may be `null`, add the `nullable` method to its constraint] to offer **is filled** and **is blank**:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/query-builder/nullable]{meta='title="src/admin/resources/customers.rs" preview="A Region rule offering is, isn’t, is filled and is blank, with is blank chosen and Poppy Turner in the list."'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/query-builder/nullable]{meta='title="admin/customers.go"'}
 
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/query-builder/nullable]{meta='title="app/Admin/CustomerResource.php"'}
+
 ## Limiting the rules
 
-By default, a query builder accepts 100 rules, with groups up to five levels deep. A long list of rules makes a slow query, so you may lower both limits using :rust[`max_rules` and `max_depth`]:go[`MaxRules` and `MaxDepth`]:
+By default, a query builder accepts 100 rules, with groups up to five levels deep. A long list of rules makes a slow query, so you may lower both limits using :rust[`max_rules` and `max_depth`]:go[`MaxRules` and `MaxDepth`]:php[`maxRules` and `maxDepth`]:
 
 ::include[../../rust/examples/shop/docs/tables-filters/src/filters/query_builder.rs#tables/filters/query-builder-3]{meta='title="src/admin/resources/products.rs"'}
 
 ::include[../../go/examples/shop/docs/tables/filters/query-builder/admin/segments.go#tables/filters/query-builder-3]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/tables/query-builder.php#tables/filters/query-builder-3]{meta='title="app/Admin/ProductResource.php"'}
+
 Neither limit can be zero or higher than its default. With a depth of one, there are no "or" groups.
 
 ## Available methods
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Fields | `constraints` | `Constraints` | Choose what your team may write rules about. |
-| Label | `label` | `Label` | Name the query builder or a constraint. |
-| URL name | `name` | `Name` | Tell two query builders apart. |
-| Limits | `max_rules`, `max_depth` | `MaxRules`, `MaxDepth` | Lower the number of rules or of nested levels. |
-| Text | `TextConstraint` | `NewTextConstraint` | Compare part or all of a text. |
-| Number | `NumberConstraint` | `NewNumberConstraint` | Compare with a number. |
-| Date | `DateConstraint` | `NewDateConstraint` | Compare with a day, a month or a year. |
-| Boolean | `BooleanConstraint` | `NewBooleanConstraint` | Ask whether a value is true. |
-| Select | `SelectConstraint`, `options` | `NewSelectConstraint`, `Options`, `EnumOptions` | Compare with values from a list. |
-| Relationship | `RelationshipConstraint` | `NewRelationshipConstraint` | Ask whether related records exist. |
-| Comparisons | `operators` | `Operators` | Choose the comparisons for text, numbers or dates. |
-| Empty values | `nullable` | `Nullable` | Add **is filled** and **is blank** to a number or select constraint. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Fields | `constraints` | `Constraints` | `constraints` | Choose what your team may write rules about. |
+| Label | `label` | `Label` | `label` | Name the query builder or a constraint. |
+| URL name | `name` | `Name` | `name` | Tell two query builders apart. |
+| Limits | `max_rules`, `max_depth` | `MaxRules`, `MaxDepth` | `maxRules`, `maxDepth` | Lower the number of rules or of nested levels. |
+| Text | `TextConstraint` | `NewTextConstraint` | `TextConstraint` | Compare part or all of a text. |
+| Number | `NumberConstraint` | `NewNumberConstraint` | `NumberConstraint` | Compare with a number. |
+| Date | `DateConstraint` | `NewDateConstraint` | `DateConstraint` | Compare with a day, a month or a year. |
+| Boolean | `BooleanConstraint` | `NewBooleanConstraint` | `BooleanConstraint` | Ask whether a value is true. |
+| Select | `SelectConstraint`, `options` | `NewSelectConstraint`, `Options`, `EnumOptions` | `SelectConstraint`, `options`, `SelectConstraint::enum` | Compare with values from a list. |
+| Relationship | `RelationshipConstraint` | `NewRelationshipConstraint` | `RelationshipConstraint` | Ask whether related records exist. |
+| Comparisons | `operators` | `Operators` | `operators` | Choose the comparisons for text, numbers or dates. |
+| Empty values | `nullable` | `Nullable` | `nullable` | Add **is filled** and **is blank** to a constraint. |
 
 A query builder is a filter, so you may also keep it [in view](filters.md#keeping-a-filter-in-view).

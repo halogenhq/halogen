@@ -7,6 +7,7 @@ use App\Models\Order;
 use Halogen\Eloquent\Columns;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\ContainerSize;
+use Halogen\Schema\VerticalAlignment;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 
@@ -84,5 +85,31 @@ return [
         // #region tables/column-basics/19
         TextColumn::relationship($order->customer->name)->urlToRelated()->openUrlInNewTab(),
         // #endregion tables/column-basics/19
+    ]),
+    'tables/column-basics/4' => Table::make([
+        // #region tables/column-basics/4
+        TextColumn::make($customer->name),
+        TextColumn::count($customer->orders)->label('Number of orders placed')->width('1%')->wrapHeader(),
+        // #endregion tables/column-basics/4
+    ]),
+    'tables/column-basics/13' => Table::make([
+        TextColumn::make($order->notes)->wrap()->width('16rem'),
+        // #region tables/column-basics/13
+        TextColumn::make($order->placed_at)->dateTime()->verticalAlignment(VerticalAlignment::Start),
+        // #endregion tables/column-basics/13
+    ]),
+    'tables/column-basics/15' => Table::make([
+        TextColumn::make($order->number),
+        // #region tables/column-basics/15
+        TextColumn::make($order->notes)->lineClamp(2)->grow(),
+        // #endregion tables/column-basics/15
+    ]),
+    'tables/column-basics/17' => Table::make([
+        // #region tables/column-basics/17
+        TextColumn::make($order->number)->cardTitle(),
+        TextColumn::make($order->shipping_country)->cardDescription(),
+        TextColumn::make($order->status)->badge()->cardBadge(),
+        TextColumn::make($order->total)->money('USD')->cardMeta(),
+        // #endregion tables/column-basics/17
     ]),
 ];
