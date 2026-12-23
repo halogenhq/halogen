@@ -192,7 +192,7 @@ Halogen sends the [schema and values](../getting-started/how-it-works.md) for ea
 
 - On the [list](listing-records.md), your team can search, sort and act on several records together.
 - [Create](creating-records.md) and [Edit](editing-records.md) share a form.:rust[ [View](viewing-records.md) shows it read-only unless you supply an infolist.]:go[ [View](viewing-records.md) shows it read-only unless you supply an infolist.]:php[ View shows it read-only.]
-- :rust[You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).]:go[You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).]:php[You may check a change with a [lifecycle hook](lifecycle-hooks.md).]
+- :rust[You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).]:go[You may check a change with a [lifecycle hook](lifecycle-hooks.md), [restore a deleted record](deleting-records.md) or see who changed it in the [activity log](activity-log.md).]:php[You may check a change with a [lifecycle hook](lifecycle-hooks.md) or [restore a deleted record](deleting-records.md).]
 
 :::rust
 If your team needs another way to find a record, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
@@ -202,19 +202,39 @@ If your team needs another way to find a record, add [global search](global-sear
 If your team needs another way to find a record, add [global search](global-search.md) or a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
 :::
 
+:::php
+If your team needs another way to find a record, add a [lens](lenses.md). You may also give a task its own [record page](record-pages.md) or [import and export records](exporting.md).
+:::
+
 ### Leaving out pages
 
+:::rust
 Suppose your team adds and replaces photos on the product form. A [record store](custom-data-sources.md) can list those files and let an admin delete unused photos.
 
-Use :rust[`without_create_page`]:go[`WithoutCreatePage`] and :rust[`without_edit_page`]:go[`WithoutEditPage`] to leave out the two forms. If the list shows everything your team needs, you may leave out View with :rust[`without_view_page`]:go[`WithoutViewPage`] too:
+Use `without_create_page` and `without_edit_page` to leave out the two forms. If the list shows everything your team needs, you may leave out View with `without_view_page` too:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/record_stores.rs#resources/record-stores/2]{meta='title="src/admin/resources/photos.rs"'}
 
+A resource with its own model takes the same three options. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's `view` still decides who sees a record's private files and its other pages.
+:::
+
+:::go
+Suppose your team adds and replaces photos on the product form. A [record store](custom-data-sources.md) can list those files and let an admin delete unused photos.
+
+Use `WithoutCreatePage` and `WithoutEditPage` to leave out the two forms. If the list shows everything your team needs, you may leave out View with `WithoutViewPage` too:
+
 ::include[../../go/examples/shop/docs/resources/record-stores/admin/photos.go#resources/record-stores/2]{meta='title="admin/photos.go"'}
 
-A resource with its own model takes the same three options. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's :rust[`view`]:go[`View`] still decides who sees a record's private files and its other pages.
+A resource with its own model takes the same three options. Without an edit page, a row of the list opens the View page, and an [editable column](../tables/editable-columns.md) still saves. Without a View page, the policy's `View` still decides who sees a record's private files and its other pages.
+:::
 
-If you list actions yourself, leave out those that open a missing page. The panel doesn't start with one.
+:::php
+Suppose orders only come from your store. Return `false` from `hasCreatePage` on the resource to leave out the Create page and its buttons.
+
+A resource has a View page once its policy has a `view` method. If the list shows everything your team needs, leave the method out. The Edit page always exists, and the policy's `update` decides who may open it.
+:::
+
+If you list actions yourself, leave out those that open a missing page. :rust[The panel doesn't start with one.]:go[The panel doesn't start with one.]:php[The panel's test fails with one.]
 
 ## Available methods
 
@@ -227,4 +247,4 @@ These methods define your first resource.:rust[ See [resource methods](../refere
 | List | `table` | `Table` | `table` | Define the table. |
 | Fields | `form` | `Form` | `form` | Define the form for creating and editing records. |
 | Registration | `resource` | `Resources` | `resources` | Add the resource to a panel. |
-| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` |  | Leave out a page. |
+| Pages | `without_create_page`, `without_edit_page`, `without_view_page` | `WithoutCreatePage`, `WithoutEditPage`, `WithoutViewPage` | `hasCreatePage` | Leave out a page. |

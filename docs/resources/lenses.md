@@ -17,31 +17,33 @@ A lens opens the same records under the same policy. Only the list differs. If y
 
 ## Adding a lens
 
-Return the lenses from :rust[`lenses`]:go[`Lenses`] on the resource. Each one has a name and a table with at least one column. This one also has a query:
+Return the lenses from :rust[`lenses`]:go[`Lenses`]:php[`lenses`] on the resource. Each one has a name and a table with at least one column. This one also has a query:
 
 ::include[../../rust/examples/shop/docs/resources-data/src/lenses.rs#resources/lenses/1]{meta='title="src/admin/resources/products.rs" preview="The To restock list, with the products under ten units and the lowest stock first."'}
 
 ::include[../../go/examples/shop/docs/resources/lenses/admin/products.go#resources/lenses/1]{meta='title="admin/products.go"'}
 
+::include[../../php/examples/shop/docs/app/Lenses/ProductResource.php#resources/lenses/1]{meta='title="app/Admin/ProductResource.php"'}
+
 Links to the main list and its lenses appear beside the table, in the order you return them.
 
 ### Naming the lens
 
-The name you pass to :rust[`Lens::new`]:go[`NewLens`] is part of the URL. This lens is at `/admin/products/lenses/low-stock`. Write the name in kebab case and use each name once per resource. It can't be the name of a tab on the main list, or a word that a record's URL already uses, such as `edit` or `create`. :go[A nested resource can't have it as its slug either.]
+The name you pass to :rust[`Lens::new`]:go[`NewLens`]:php[`Lens::make`] is part of the URL. This lens is at `/admin/products/lenses/low-stock`. Write the name in kebab case and use each name once per resource. It can't be the name of a tab on the main list, or a word that a record's URL already uses, such as `edit` or `create`. :go[A nested resource can't have it as its slug either.]:php[A nested resource can't have it as its slug either.]
 
-By default, the label comes from the name. You may set another using :rust[`label`]:go[`Label`], and add an icon using :rust[`icon`]:go[`Icon`].
+By default, the label comes from the name. You may set another using :rust[`label`]:go[`Label`]:php[`label`], and add an icon using :rust[`icon`]:go[`Icon`]:php[`icon`].
 
 ### Choosing the records
 
-By default, a lens lists every record that the main list can. Use :rust[`query_with`]:go[`QueryFunc`] to keep only some of them. The query it receives already follows the [resource's scope](../users/authorization.md), so your conditions add to it. It also receives the user, in case the list depends on who is reading it.
+By default, a lens lists every record that the main list can. Use :rust[`query_with`]:go[`QueryFunc`]:php[`queryUsing`] to keep only some of them. The query it receives already follows the [resource's scope](../users/authorization.md), so your conditions add to it.:rust[ It also receives the user, in case the list depends on who is reading it.]:go[ It also receives the user, in case the list depends on who is reading it.]:php[ If the list depends on who is reading it, call Laravel's `auth()->user()`.]
 
 Everything on the page follows this query, including tabs, summaries, selected rows and [exports](exporting.md).
 
 ### Building the table
 
-The lens has its own :rust[`table`]:go[`Table`]. You may use any column, filter, tab or group that a resource's table accepts, except for one. A lens can't be :rust[`reorderable`]:go[`Reorderable`], because it shows only part of the list that the order belongs to.
+The lens has its own :rust[`table`]:go[`Table`]:php[`table`]. You may use any column, filter, tab or group that a resource's table accepts:rust[, except for one. A lens can't be `reorderable`, because it shows only part of the list that the order belongs to]:go[, except for one. A lens can't be `Reorderable`, because it shows only part of the list that the order belongs to].
 
-Set the starting order using :rust[`default_sort`]:go[`DefaultSort`]. If some users shouldn't see a column, call :rust[`visible_for`]:go[`VisibleFor`] on it here too, since the main table's rule doesn't carry over.
+Set the starting order using :rust[`default_sort`]:go[`DefaultSort`]:php[`defaultSort`]. If some users shouldn't see a column, call :rust[`visible_for`]:go[`VisibleFor`]:php[`visibleFor`] on it here too, since the main table's rule doesn't carry over.
 
 The widgets of the main list don't appear on a lens.
 
@@ -57,15 +59,17 @@ A good test has a record on each side of the limit:
 
 ::include[../../go/examples/shop/docs/resources/lenses/tests/products_test.go#resources/lenses/2]{meta='title="tests/products_test.go"'}
 
+::include[../../php/examples/shop/tests/Samples/LowStockTest.php#resources/lenses/2]{meta='title="tests/Feature/LowStockTest.php"'}
+
 ## Available methods
 
 These methods define a lens and add it to its resource.
 
-| Option | Rust | Go | Does |
-|---|---|---|---|
-| Registration | `lenses` | `Lenses` | Add lenses to a resource in order. |
-| Name | `Lens::new` | `NewLens` | Create a lens and set the end of its URL. |
-| Label | `label` | `Label` | Change the text of the link and the heading. |
-| Icon | `icon` | `Icon` | Add an icon to the link. |
-| Table | `table` | `Table` | Choose the columns, filters and order. |
-| Query | `query_with` | `QueryFunc` | Choose the records. |
+| Option | Rust | Go | PHP | Does |
+|---|---|---|---|---|
+| Registration | `lenses` | `Lenses` | `lenses` | Add lenses to a resource in order. |
+| Name | `Lens::new` | `NewLens` | `Lens::make` | Create a lens and set the end of its URL. |
+| Label | `label` | `Label` | `label` | Change the text of the link and the heading. |
+| Icon | `icon` | `Icon` | `icon` | Add an icon to the link. |
+| Table | `table` | `Table` | `table` | Choose the columns, filters and order. |
+| Query | `query_with` | `QueryFunc` | `queryUsing` | Choose the records. |

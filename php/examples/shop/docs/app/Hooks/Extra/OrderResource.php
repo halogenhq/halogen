@@ -20,6 +20,7 @@ use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Mail;
+use SensitiveParameter;
 
 /** @extends \Halogen\Resource<Order> */
 final class OrderResource extends Resource
@@ -53,9 +54,9 @@ final class OrderResource extends Resource
         ]);
     }
 
-    public function afterCreate(Model $order): void
+    public function onInputs(Model $order, #[SensitiveParameter] array $inputs): void
     {
-        if (request()->boolean('send_confirmation')) {
+        if ($order->wasRecentlyCreated && ($inputs['send_confirmation'] ?? false)) {
             Mail::to($order->customer)->queue((new OrderConfirmation($order))->afterCommit());
         }
     }
