@@ -93,11 +93,19 @@ it('saves each value with a new record', function () {
         ->and(data_get(page($created), 'record'))->toMatchArray(['stickers' => ['star'], 'slots' => ['front'], 'quota' => 40]);
 });
 
-it('reads the values of a list at once', function () {
-    [, , $article] = gazette();
+it('shows the values in a list, which one call loads, and on the View page', function () {
+    [$publication, , $article] = gazette();
+    $second = $article->replicate()->fill(['title' => 'Second']);
+    $second->save();
     Extra::put($article, 'quota', ['12']);
-    $states = get(GAZETTE, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('gazette'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates']);
-    expect($states->assertOk()->json('props.lazyStates'))->toBe([$article->id => ['quota' => 12]])->and(Stickers::$loads)->toBe(0);
+    Extra::put($second, 'sticker', ['star']);
+    expect(array_column((array) get(GAZETTE)->assertOk()->inertiaProps('records.data'), 'stickers', 'title'))->toEqual(['Forge' => null, 'Second' => ['star']])->and(Stickers::$loads)->toBe(1);
+    $states = fn (): mixed => get(GAZETTE, ['X-Inertia' => 'true', 'X-Inertia-Version' => version('gazette'), 'X-Inertia-Partial-Component' => 'Halogen/Resources/Index', 'X-Inertia-Partial-Data' => 'lazyStates'])->assertOk()->json('props.lazyStates');
+    expect($states())->toEqual([$article->id => ['quota' => 12], $second->id => ['quota' => null]])
+        ->and(wire(get(GAZETTE."/{$article->id}")->assertOk()->inertiaProps('record')))->toMatchArray(['quota' => 12, 'stickers' => null]);
+
+    switchTo(editor($publication));
+    expect($states())->toBeNull()->and(wire(get(GAZETTE."/{$article->id}")->assertOk()->inertiaProps('record')))->not->toHaveKey('quota');
 });
 
 it("refuses what the field's rules and its class refuse, each item at its place", function () {
@@ -285,7 +293,7 @@ describe('a program', function () {
         Extra::put($article, 'quota', ['12']);
         $token = WireTestCase::token($chief, 'gazette');
         $path = "/gazette/forge/api/articles/{$article->id}";
-        $read = WireTestCase::wire($token, 'GET', $path)->assertOk()->assertJsonPath('quota', 12)->assertJsonPath('stickers', []);
+        $read = WireTestCase::wire($token, 'GET', $path)->assertOk()->assertJsonPath('quota', 12)->assertJsonPath('stickers', null);
         $tag = (string) $read->headers->get('ETag');
 
         WireTestCase::wire($token, 'PATCH', $path, ['stickers' => ['burnt']], ['If-Match' => $tag])->assertUnprocessable()->assertJsonPath('errors.0.pointer', '/stickers/0');
@@ -310,7 +318,7 @@ describe('a program', function () {
             ->and((string) WireTestCase::wire($token, 'GET', '/gazette/forge/api/openapi.json')->assertOk()->getContent())->toContain('What is stuck on the page.');
 
         $key = ['resource' => 'articles', 'key' => (string) $article->id];
-        $read = tool($token, 'get-record', $key, path: $path)->assertJsonPath('result.structuredContent.attributes.stickers', []);
+        $read = tool($token, 'get-record', $key, path: $path)->assertJsonPath('result.structuredContent.attributes.stickers', null);
         tool($token, 'update-record', [...$key, 'values' => ['stickers' => ['moon']], 'version' => $read->json('result.structuredContent.version')], path: $path)->assertJsonPath('result.isError', false);
         expect(extras($article, 'sticker'))->toBe(['moon']);
     });

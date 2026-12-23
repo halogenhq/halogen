@@ -11,6 +11,9 @@ use Halogen\Api\ApiAccess;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Eloquent\Relation;
+use Halogen\Entries\CustomEntry;
+use Halogen\Entries\Infolist;
+use Halogen\Entries\TextEntry;
 use Halogen\Form\CheckboxList;
 use Halogen\Form\CustomField;
 use Halogen\Form\Form;
@@ -20,6 +23,7 @@ use Halogen\Imports\ImportColumn;
 use Halogen\Imports\Importer;
 use Halogen\RelatedValues\FileRules;
 use Halogen\Resource;
+use Halogen\Table\CustomColumn;
 use Halogen\Table\Table;
 use Halogen\Table\TextColumn;
 use Halogen\Tests\Fixtures\Newsroom\Article;
@@ -54,9 +58,18 @@ class GazetteArticleResource extends Resource
         ]);
     }
 
+    public function infolist(Columns $article): Infolist
+    {
+        return Infolist::make([
+            TextEntry::make($article->title),
+            TextEntry::loaded('quota', (new Quota)->load(...))->visibleFor('annotate')->suffix(' lines'),
+            CustomEntry::loaded('stickers', 'StickerList', (new Stickers)->load(...)),
+        ]);
+    }
+
     public function table(Columns $article): Table
     {
-        return Table::make([TextColumn::make($article->title), TextColumn::loaded('quota', (new Quota)->load(...))])
+        return Table::make([TextColumn::make($article->title), TextColumn::loaded('quota', (new Quota)->load(...))->visibleFor('annotate'), CustomColumn::loaded('stickers', 'StickerList', (new Stickers)->load(...))])
             ->recordActions([EditAction::make(), ReplicateAction::make()->excludedAttributes([$article->input('slots')])]);
     }
 
