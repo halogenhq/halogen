@@ -7,7 +7,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | Path | Contents |
 |---|---|
 | `src` | `Panel`, the `PanelProvider` that a host extends to register one, `Renderer`, `Resource` with its hooks, `Notification`, and `Declarations`, the boot check that lists every problem in one `InvalidDeclarations` |
-| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine |
+| `src/Eloquent` | How a declaration names a model's columns and relations: `Columns`, `Column`, `Relation`, `RelatedColumn` and `Aggregate`, a relation's count, existence, sum or average. `Dialect` writes the SQL of a search and a sort for each engine, `SearchFolding` folds SQLite's text, and `TableColumns` reads what a table's columns take |
 | `src/Form`, `src/Table` | The builders of fields, layouts, columns, filters and tabs, a panel's `FormDefaults`, a field's rules (`HasRules`) and state (`HasState`), the lists of items (`ListField`), whose fields `FormTree` finds by place and by path, a form's conditions, `field()`, which a condition reads a value with, and a decimal column's average |
 | `src/Entries` | An infolist and its entries. `ShownInfolist` is what one reader sees of it |
 | `src/RichContent` | A rich editor's content: what the sanitizer keeps (`ContentRules`, `ContentHtml`), Markdown, custom blocks, and `RichContentRenderer`, which a host shows it with |
@@ -24,6 +24,7 @@ What is particular to the PHP implementation. The [root guide](../AGENTS.md) hol
 | `src/Export`, `src/Imports`, `src/Transfers` | A list's export and import: the builders (`Exporter`, `Importer`, their columns and a `Format`), what reads and writes a file, and the queue's jobs. `Transfers` holds what both share: where a file is, who asked for it, and the panel, the tenant and the user that a job takes up again |
 | `src/Icons` | An icon picker's search and drawings, and an icon set's rules |
 | `src/Http`, `resources/views` | The panel's routes, its own middleware group, the login, a resource's pages, lists, options, live fields, writes and actions, the pages' shared props, the bundle and the root view |
+| `src/Security` | The Content Security Policy and its reports, the session's lock and what goes to the log |
 | `src/Tenancy` | The tenant of the URL: what the host's models implement, who may open one, `CurrentTenant`, and `TenantOwnership`, which keeps a resource's reads and writes to it |
 | `src/Events` | What a listener may log: a record's write, an action's run, a refusal, an export's download and an import's end. The login's events are Laravel's |
 | `src/Testing`, `resources/contract` | The test kit: `InteractsWithPanels::panel()`, whose resources and relation managers a test visits and writes to, `HalogenPage`, which reads and asserts a page, `PanelResponse`, which asserts a write, and `HttpCases`, with the copy of `contract/v1` that it checks each page against |
