@@ -101,6 +101,7 @@ final readonly class SharedPanel implements ProvidesInertiaProperties
 
         return [
             ...$props,
+            ...$this->panel->look->props(),
             ...$this->panel->shell,
             ...($isMember ? ['creatableResources' => self::kept('creatableResources', $this->creatable(...))] : []),
             ...($isMember && ! isset($this->panel->shell['withoutNavigation']) ? ['navigation' => self::kept('navigation', fn (): array => $this->navigation->groups($user))] : []),

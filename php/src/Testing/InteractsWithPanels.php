@@ -57,10 +57,11 @@ trait InteractsWithPanels
                 ...app(Catalogs::class)->problems($definition),
                 ...NavigationProblems::of($definition, $resources),
                 ...$modules->problems(),
+                ...$definition->look->fileProblems(),
                 ...app(UserNotifications::class)->problems($definition),
                 ...app(TransferProblems::class)->declared($definition, $resources),
                 ...app(TransferProblems::class)->migrated($definition, $resources),
-            ], $modules, $definition->filesDisk);
+            ], $modules, $definition->filesDisk, $definition->look->colors()->registered());
         } catch (InvalidDeclarations $invalid) {
             $problems = $invalid->getMessage();
         }

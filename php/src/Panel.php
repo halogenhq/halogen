@@ -10,9 +10,12 @@ use Halogen\Accounts\Login;
 use Halogen\Accounts\Registration;
 use Halogen\Accounts\RequestPasswordReset;
 use Halogen\Accounts\ResetPassword;
+use Halogen\Appearance\Look;
+use Halogen\Appearance\PageUrl;
 use Halogen\Form\FormDefaults;
 use Halogen\I18n\Catalogs;
 use Halogen\I18n\Timezone;
+use Halogen\Icons\IconSet;
 use Halogen\Navigation\MenuItem;
 use Halogen\Navigation\Navigation;
 use Halogen\Navigation\NavigationBuilder;
@@ -20,9 +23,15 @@ use Halogen\Navigation\NavigationGroup;
 use Halogen\Navigation\NavigationItem;
 use Halogen\Navigation\Sidebar;
 use Halogen\Notifications\NotificationSettings;
+use Halogen\Plugins\PanelPlugins;
+use Halogen\Schema\CustomIcon;
 use Halogen\Schema\DatabaseNotificationsPosition;
+use Halogen\Schema\Density;
+use Halogen\Schema\Icon;
+use Halogen\Schema\IconAlias;
 use Halogen\Schema\NotificationsPosition;
 use Halogen\Schema\SubNavigationPosition;
+use Halogen\Schema\ThemeMode;
 use Halogen\Schema\UserMenuPosition;
 use Halogen\Schema\Width;
 use Halogen\Tenancy\HasTenants;
@@ -38,6 +47,9 @@ use LogicException;
 
 final class Panel
 {
+    /** The version of the schema that this Halogen draws. */
+    public const int SCHEMA = 1;
+
     private string $path;
 
     private ?string $brandName = null;
@@ -77,7 +89,7 @@ final class Panel
     /** @var list<AssetModule> */
     private array $assetModules = [];
 
-    /** @var array<string, bool|SubNavigationPosition|Width> */
+    /** @var array<string, bool|string|Density|SubNavigationPosition|ThemeMode|Width> */
     private array $shell = [];
 
     private ?string $filesDisk = null;
@@ -107,10 +119,16 @@ final class Panel
 
     private readonly NotificationSettings $notifications;
 
+    private readonly PanelPlugins $plugins;
+
+    private readonly Look $look;
+
     private function __construct(private readonly string $id)
     {
         $this->path = $id;
         $this->notifications = new NotificationSettings;
+        $this->plugins = new PanelPlugins;
+        $this->look = new Look;
     }
 
     /** @param string $id In kebab case. The panel is served at `/{id}` unless `path()` says otherwise. */
@@ -125,6 +143,7 @@ final class Panel
 
     public function path(string $path): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->path = trim($path, '/');
 
         return $this;
@@ -133,7 +152,188 @@ final class Panel
     /** The application's name, unless set. */
     public function brandName(string $name): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->brandName = $name;
+
+        return $this;
+    }
+
+    /** @param string $url The logo in place of the panel's name, such as `/logo.svg`. */
+    public function brandLogo(string $url): self
+    {
+        return $this->show(__FUNCTION__, PageUrl::check($url));
+    }
+
+    public function darkModeBrandLogo(string $url): self
+    {
+        return $this->show(__FUNCTION__, PageUrl::check($url));
+    }
+
+    /** @param string $height A CSS length, such as `2rem`. */
+    public function brandLogoHeight(string $height): self
+    {
+        return trim($height) !== '' && strpbrk($height, ';{}<>') === false
+            ? $this->show(__FUNCTION__, $height)
+            : throw new InvalidArgumentException("The logo's height [{$height}] is no CSS length: give one such as `2rem`.");
+    }
+
+    /** @param string $url The logo of a collapsed sidebar, such as a square mark. */
+    public function brandLogoCollapsed(string $url): self
+    {
+        return $this->show(__FUNCTION__, PageUrl::check($url));
+    }
+
+    /** @param string $url The icon of the browser's tab, such as `/favicon.svg`. */
+    public function favicon(string $url): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->look->favicon = PageUrl::check($url);
+
+        return $this;
+    }
+
+    /** @param string $url The icon on a phone's home screen: a PNG, 180 pixels square. */
+    public function touchIcon(string $url): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->look->touchIcon = PageUrl::check($url);
+
+        return $this;
+    }
+
+    /** Lets a browser install the panel as an app, under its name, its touch icon and its theme color. */
+    public function manifest(): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->look->hasManifest = true;
+
+        return $this;
+    }
+
+    public function themeColor(ThemeColor $color): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->look->themeColor = $color;
+
+        return $this;
+    }
+
+    public function colors(Colors $colors): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        $this->look->colors = $colors;
+
+        return $this;
+    }
+
+    public function font(Font $font): self
+    {
+        return $this->write(__FUNCTION__, 'sans', $font);
+    }
+
+    /** The font of code and slugs. */
+    public function monoFont(Font $font): self
+    {
+        return $this->write(__FUNCTION__, 'mono', $font);
+    }
+
+    public function serifFont(Font $font): self
+    {
+        return $this->write(__FUNCTION__, 'serif', $font);
+    }
+
+    public function density(Density $density): self
+    {
+        return $this->show(__FUNCTION__, $density);
+    }
+
+    /** The theme of a user who chose none. The system's, unless set. */
+    public function defaultThemeMode(ThemeMode $mode): self
+    {
+        $this->look->mode = $mode;
+
+        return $this->show(__FUNCTION__, $mode);
+    }
+
+    /** Takes the choice of a theme out of the user menu, and shows the default to everyone. */
+    public function withoutThemeSwitcher(): self
+    {
+        $this->look->isModeFixed = true;
+
+        return $this->show(__FUNCTION__, true);
+    }
+
+    /** Names the application's environment at the top of the panel, everywhere but in production. */
+    public function environmentIndicator(): self
+    {
+        return $this->environmentIndicatorUsing(fn (string $environment): ?EnvironmentIndicator => $environment === 'production' ? null : EnvironmentIndicator::of($environment));
+    }
+
+    /** @param Closure(string): ?EnvironmentIndicator $indicator By the environment's name. Null shows none. */
+    public function environmentIndicatorUsing(Closure $indicator): self
+    {
+        $this->plugins->sets('environmentIndicator');
+        $this->look->environment = $indicator;
+
+        return $this;
+    }
+
+    /** Shows another icon at a place of the panel's own, such as the dashboard's item. */
+    public function icon(IconAlias $place, Icon|CustomIcon $icon): self
+    {
+        $this->plugins->sets("icon({$place->value})");
+        $this->look->icons[$place->value] = $icon;
+
+        return $this;
+    }
+
+    /** Draws the set's icons, and shows those that it gives the panel's places. A later set wins. */
+    public function iconSet(IconSet $set): self
+    {
+        $this->look->draw($set);
+
+        return $this;
+    }
+
+    /** @param string $path The application's own build of the panel's stylesheet, in the public directory, in place of the renderer's: `/build/halogen/theme.css`. */
+    public function theme(string $path): self
+    {
+        $this->plugins->sets(__FUNCTION__);
+        if (preg_match('~^/(?!/)[^?#\\\\\s]+\.css$~D', $path) !== 1 || str_contains($path, '..')) {
+            throw new InvalidArgumentException("The theme [{$path}] is no stylesheet of the public directory: give its path, such as `/build/halogen/theme.css`.");
+        }
+        $this->look->theme = $path;
+
+        return $this;
+    }
+
+    /** Lays a package's theme over the panel's stylesheet. A later one lies over it, and the panel's own colors and fonts over both. */
+    public function themePreset(Theme $theme): self
+    {
+        $this->look->layer($theme);
+
+        return $this;
+    }
+
+    /** The width of the pages without a sidebar, such as the login. */
+    public function simplePageMaxContentWidth(Width $width): self
+    {
+        return $this->show(__FUNCTION__, $width);
+    }
+
+    private function show(string $setting, bool|string|Density|ThemeMode|Width $value): self
+    {
+        $this->plugins->sets($setting);
+        $this->shell[$setting] = $value;
+
+        return $this;
+    }
+
+    /** @param 'sans'|'mono'|'serif' $kind */
+    private function write(string $setting, string $kind, Font $font): self
+    {
+        $this->plugins->sets($setting);
+        $this->look->fonts[$kind] = $font;
 
         return $this;
     }
@@ -141,6 +341,7 @@ final class Panel
     /** @param class-string<Renderer> $renderer */
     public function renderer(string $renderer): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->renderer = new $renderer;
 
         return $this;
@@ -149,6 +350,7 @@ final class Panel
     /** The guard of `config/auth.php` that the users log in to. The application's default, unless set. */
     public function guard(string $guard): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->guard = $guard;
 
         return $this;
@@ -157,6 +359,7 @@ final class Panel
     /** The ability that lets a user in, as `Gate::define()` names it. Only a user whom it allows opens the panel. */
     public function accessFor(string $ability): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->access = $ability;
 
         return $this;
@@ -165,6 +368,7 @@ final class Panel
     /** @param class-string<Login> $page Takes the place of the panel's login page. */
     public function login(string $page): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['login'] = $page;
 
         return $this;
@@ -173,6 +377,7 @@ final class Panel
     /** Leaves the login to the application's own page, its `login` route, which has to lead back to the intended URL. */
     public function withoutLogin(): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['login'] = null;
 
         return $this;
@@ -190,6 +395,7 @@ final class Panel
      */
     public function passwordResetPages(string $request, string $reset): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['requestPasswordReset'] = $request;
         $this->accounts['resetPassword'] = $reset;
 
@@ -199,6 +405,7 @@ final class Panel
     /** @param class-string<Registration<*>> $page Where a guest creates an account. */
     public function registration(string $page): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['registration'] = $page;
 
         return $this;
@@ -207,6 +414,7 @@ final class Panel
     /** Keeps a user out until they open the link sent to their address. The users' model is Laravel's `MustVerifyEmail`. */
     public function emailVerification(): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['verifiesEmail'] = true;
 
         return $this;
@@ -215,6 +423,7 @@ final class Panel
     /** @param class-string<FormPage<*>> $page The user's own page, which leads the user menu and changes their password. */
     public function profile(string $page): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['profile'] = $page;
 
         return $this;
@@ -223,6 +432,7 @@ final class Panel
     /** For how long a confirmed password stands. `auth.password_timeout`, unless set. */
     public function passwordConfirmation(int $seconds): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         if ($seconds < 1) {
             throw new InvalidArgumentException('A password confirmation stands for at least a second.');
         }
@@ -234,6 +444,7 @@ final class Panel
     /** Lets a user delete their own account from the profile, once they confirm their password. */
     public function accountDeletion(): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['deletesAccounts'] = true;
 
         return $this;
@@ -256,6 +467,7 @@ final class Panel
      */
     public function onAccountDeletion(Closure $hook): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->accounts['onDeletion'] = $hook;
 
         return $this;
@@ -270,6 +482,7 @@ final class Panel
      */
     public function userNameUsing(Closure $name): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->accounts['userName'] = $name;
 
         return $this;
@@ -284,6 +497,7 @@ final class Panel
      */
     public function userAvatarUsing(Closure $url): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->accounts['userAvatar'] = $url;
 
         return $this;
@@ -292,6 +506,7 @@ final class Panel
     /** Takes the button that shows a password out of the panel's own password fields. */
     public function withoutRevealablePasswords(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->shell['withoutRevealablePasswords'] = true;
 
         return $this;
@@ -300,6 +515,7 @@ final class Panel
     /** How many logins may fail each minute from one network, which many colleagues may share. Five, unless set. */
     public function loginRateLimit(int $perMinute): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         if ($perMinute < 1) {
             throw new InvalidArgumentException('A login rate limit lets at least one login fail each minute.');
         }
@@ -317,6 +533,7 @@ final class Panel
      */
     public function tenant(string $model): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->tenant = $model;
 
         return $this;
@@ -350,6 +567,28 @@ final class Panel
         return $this;
     }
 
+    /**
+     * Adds what each plugin brings, in their order:
+     *
+     *     ->plugins([Redirects::make()->cluster(WebsiteCluster::class)])
+     *
+     * @param  list<Plugin>  $plugins
+     */
+    public function plugins(array $plugins): self
+    {
+        foreach ($plugins as $plugin) {
+            $this->plugins->add($plugin, $this);
+        }
+
+        return $this;
+    }
+
+    /** Whether the panel added the plugin of the ID, for one that builds on it. */
+    public function hasPlugin(string $id): bool
+    {
+        return isset($this->plugins->all[$id]);
+    }
+
     /** @param list<NavigationGroup> $groups Those of the sidebar, in order. */
     public function navigationGroups(array $groups): self
     {
@@ -379,6 +618,7 @@ final class Panel
      */
     public function navigationUsing(Closure $build): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->navigationUsing = $build;
 
         return $this;
@@ -394,6 +634,7 @@ final class Panel
 
     public function userMenuPosition(UserMenuPosition $position): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->userMenuPosition = $position;
 
         return $this;
@@ -402,6 +643,7 @@ final class Panel
     /** How the sidebar collapses, and its widths. */
     public function sidebar(Sidebar $sidebar): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->sidebar = $sidebar;
 
         return $this;
@@ -410,6 +652,7 @@ final class Panel
     /** Shows the navigation in a bar at the top, in place of the sidebar. */
     public function topNavigation(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->shell['topNavigation'] = true;
 
         return $this;
@@ -417,6 +660,7 @@ final class Panel
 
     public function withoutNavigation(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->shell['withoutNavigation'] = true;
 
         return $this;
@@ -424,6 +668,7 @@ final class Panel
 
     public function withoutBreadcrumbs(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->shell['withoutBreadcrumbs'] = true;
 
         return $this;
@@ -432,6 +677,7 @@ final class Panel
     /** Where a page shows its cluster's pages, or its record's. */
     public function subNavigationPosition(SubNavigationPosition $position): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->shell['subNavigationPosition'] = $position;
 
         return $this;
@@ -440,6 +686,7 @@ final class Panel
     /** How wide a page's content grows. A page may set its own. */
     public function maxContentWidth(Width $width): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->shell['maxContentWidth'] = $width;
 
         return $this;
@@ -452,7 +699,9 @@ final class Panel
      */
     public function assetModules(array $modules): self
     {
-        $this->assetModules = [...$this->assetModules, ...$modules];
+        foreach ($modules as $module) {
+            $this->assetModules[] = $module->of($this->plugins->current);
+        }
 
         return $this;
     }
@@ -460,6 +709,7 @@ final class Panel
     /** The disk where an upload waits for its form's save. It has to be private. The application's default, unless set. */
     public function filesDisk(string $disk): self
     {
+        $this->plugins->hostSets(__FUNCTION__);
         $this->filesDisk = $disk;
 
         return $this;
@@ -471,6 +721,7 @@ final class Panel
      */
     public function exportsRetention(int $days): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->exportsRetention = $days > 0 ? $days : throw new InvalidArgumentException('A file is kept for a day at least.');
 
         return $this;
@@ -479,6 +730,7 @@ final class Panel
     /** The panel's language, such as `vi`. The application's, unless set. */
     public function locale(string $locale): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->locale = $locale;
 
         return $this;
@@ -495,6 +747,7 @@ final class Panel
      */
     public function localeUsing(Closure $locale): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->localeUsing = $locale;
 
         return $this;
@@ -507,6 +760,7 @@ final class Panel
      */
     public function translations(string $locale, string $path): self
     {
+        $this->plugins->sets("translations({$locale})");
         $this->translations[Catalogs::tag($locale)] = $path;
 
         return $this;
@@ -515,6 +769,7 @@ final class Panel
     /** The IANA time zone that the panel shows its times in, such as `Asia/Ho_Chi_Minh`. The application's, unless set. */
     public function timezone(string $timezone): self
     {
+        $this->plugins->sets(__FUNCTION__);
         if (! Timezone::isKnown($timezone)) {
             throw new InvalidArgumentException("The panel's time zone [{$timezone}] isn't in the IANA database.");
         }
@@ -531,6 +786,7 @@ final class Panel
      */
     public function timezoneUsing(Closure $timezone): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->timezoneUsing = $timezone;
 
         return $this;
@@ -539,6 +795,7 @@ final class Panel
     /** What each form gives its fields, as in `formDefaults(FormDefaults::make()->withoutSeconds())`. */
     public function formDefaults(FormDefaults $defaults): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->formDefaults = $defaults;
 
         return $this;
@@ -571,6 +828,7 @@ final class Panel
     /** How often an open page counts the unread ones. Every 30 seconds, unless set. */
     public function databaseNotificationsPollingInterval(int $seconds): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->notifications->pollingInterval = $seconds > 0 ? $seconds : throw new InvalidArgumentException('A page polls at most every second. One that never does is `withoutDatabaseNotificationsPolling()`.');
 
         return $this;
@@ -578,6 +836,7 @@ final class Panel
 
     public function withoutDatabaseNotificationsPolling(): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->notifications->pollingInterval = null;
 
         return $this;
@@ -585,6 +844,7 @@ final class Panel
 
     public function databaseNotificationsPosition(DatabaseNotificationsPosition $position): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->notifications->bell = $position;
 
         return $this;
@@ -593,6 +853,7 @@ final class Panel
     /** Where the toasts show. */
     public function notificationsPosition(NotificationsPosition $position): self
     {
+        $this->plugins->sets(__FUNCTION__);
         $this->notifications->toasts = $position;
 
         return $this;
@@ -601,6 +862,11 @@ final class Panel
     /** @internal */
     public function definition(): PanelDefinition
     {
+        $problems = [...$this->plugins->problems, ...$this->look->problems, ...$this->namespaceProblems()];
+        if ($problems !== []) {
+            throw new InvalidDeclarations($problems);
+        }
+
         return new PanelDefinition(
             id: $this->id,
             path: $this->path,
@@ -629,6 +895,25 @@ final class Panel
             accounts: $this->accounts(),
             notifications: $this->notifications,
             widgets: $this->widgets,
+            plugins: $this->plugins,
+            look: $this->look,
         );
+    }
+
+    /** @return list<string> */
+    private function namespaceProblems(): array
+    {
+        $directories = $problems = [];
+        foreach ($this->assetModules as $module) {
+            if ($module->directory === null) {
+                continue;
+            }
+            $directories[$module->namespace()] ??= $module->directory;
+            if (isset($this->look->presets[$module->namespace()]) || realpath($directories[$module->namespace()]) !== realpath($module->directory)) {
+                $problems[] = "assetModules(): two packages serve their files under [{$module->namespace()}]. Give one another namespace.";
+            }
+        }
+
+        return $problems;
     }
 }

@@ -25,8 +25,10 @@ use Halogen\Http\Controllers\HomeController;
 use Halogen\Http\Controllers\ImportController;
 use Halogen\Http\Controllers\LoginController;
 use Halogen\Http\Controllers\LogoutController;
+use Halogen\Http\Controllers\ManifestController;
 use Halogen\Http\Controllers\OptionFormController;
 use Halogen\Http\Controllers\OptionsController;
+use Halogen\Http\Controllers\PackageFileController;
 use Halogen\Http\Controllers\PageController;
 use Halogen\Http\Controllers\PasswordResetController;
 use Halogen\Http\Controllers\ProfileController;
@@ -35,6 +37,7 @@ use Halogen\Http\Controllers\RelationManagerController;
 use Halogen\Http\Controllers\RelationPageController;
 use Halogen\Http\Controllers\ResourceController;
 use Halogen\Http\Controllers\SelectTableController;
+use Halogen\Http\Controllers\ThemeController;
 use Halogen\Http\Controllers\TransferOptionsController;
 use Halogen\Http\Controllers\UploadController;
 use Halogen\Http\Middleware\AdmitMember;
@@ -101,6 +104,16 @@ final readonly class PanelRoutes
             ->where('file', '.*')
             ->defaults('renderer', $panel->renderer->id);
         $this->router->get("{$panel->path}/lang/{file}", CatalogController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.lang");
+        foreach (array_keys($panel->packages()) as $namespace) {
+            $this->router->get("vendor/{$namespace}/{file}", PackageFileController::class)->where('file', '.*')->defaults('panel', $panel->id)->defaults('namespace', $namespace);
+        }
+        if ($panel->look->theme !== null) {
+            $this->router->get($panel->look->theme, ThemeController::class)->defaults('panel', $panel->id);
+        }
+        if ($panel->look->hasManifest) {
+            // A browser asks for it without the user's cookies.
+            $this->router->get("{$panel->path}/manifest.webmanifest", ManifestController::class)->defaults('panel', $panel->id)->name("halogen.{$panel->id}.manifest");
+        }
         // Its URL is the permission, which the browser's viewers send without the page's headers.
         $this->router->get("{$panel->path}/uploads/{as}", FileController::class)->whereIn('as', ['file', 'pdf', 'download'])->name("halogen.{$panel->id}.uploads.show");
 
