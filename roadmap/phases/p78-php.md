@@ -277,7 +277,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.28 | **PH6's pages.** | `docs/**`'s PHP text | todo |
 | T78.29 | **Table layouts and query power (P48, P49).** | `php/src/Table/**` | todo |
 | T78.30 | **Custom data and large tables (P26, P40).** | `php/src/Table/**`, `src/Database/**` | todo |
-| T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | todo |
+| T78.31 | **Soft deletes and resource structure (P37, P50).** | `php/src/**` (resource structure) | done |
 | T78.32 | **PH7's pages.** | `docs/**`'s PHP text, `php/examples/shop/**` | todo |
 | T78.33 | **Realtime (P38's realtime tasks),** on Laravel's broadcasting, with Reverb in The Forge. | `php/src/Broadcast*` | todo |
 | T78.34 | **Queued work (P39).** See the notes below. | `php/src/{Action,Imports}/**` (queued runs) | todo |
@@ -355,7 +355,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A resource names a relation,** not a column: Eloquent scopes by it (`whereBelongsTo`, `whereAttachedTo`, `whereHas`) and associates with it.
 - **Ownership fails closed.** The boot check runs with `app.debug` alone. Without it, a resource that declares nothing throws in a panel with tenants, an owned one outside a tenant reaches nothing, and a relationship field reaches no record of a model that the panel has no resource of.
 - **A write checks its record last,** after the hooks and the observers, and a record that left the tenant rolls back with a 403.
-- **P50's simple resources:** `isSimple()` leaves out the create, View and edit pages, and the list's `recordModal` starts the modal. T78.31 has the rest.
+- **P50's simple resources:** `isSimple()` leaves out the create, View and edit pages, and the list's `recordModal` starts the modal. The rest is in the notes of T78.31.
 - **`accessFor()` names an ability of Laravel's gate** and has no default. A panel without one fails at boot, and an ability that no one defined lets nobody in.
 - **A policy answers for each page and each write.** Laravel's gate denies what a policy leaves out. `view` falls back to `update` where the policy has no `view`. An ability that takes the record is asked for each row, and a row without it leaves the value out.
 - **A write runs in a transaction** on the locked row, which it reads again through `query()` and the policy. It takes only the fields that the user sees.
@@ -492,7 +492,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The input** reaches no event, no log line of Halogen's and no session: a refused form flashes none of it. A download waits in the cache encrypted, for five minutes and one visit of the user who ran it. A query that fails still logs its bindings, as Laravel does for any write.
 - **An action's URL** is relative, or its scheme is `http`, `https`, `mailto` or `tel`. A run that leads elsewhere fails, and a link of a record's shows nothing.
 - **Differs from Rust and Go:** `optimistic()` and `optimisticUsing()` are two setters, since one reads no record. `make:halogen-action` writes a test with `--test`, where Rust's always does, and takes no `--test` beside `--page`.
-- **For the tasks that own them:** a notification's `runUrl` (T78.21), the password confirmation (T78.22), the restore and the force delete (T78.31), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
+- **For the tasks that own them:** a notification's `runUrl` (T78.21), the password confirmation (T78.22), and queued actions (T78.34). `withoutDatabaseTransactions()` waits for a use.
 - **A modal's form** takes every rule and state of T78.10. `ActionRequest` and `BulkActionRequest` authorize an action and answer its live validation, as `RecordSave` does for a page, and `.../actions/{action}/form-state` runs its live fields. Both spend the 60 live requests of the pages. Its routes keep the spaces of a text, and its options write no session.
 - **A field that `editableFor()` locks** shows read-only in the modal, sends nothing to the action and offers no options.
 - **`currentPassword()` in a modal** is `TextInput::make($input->input('current_password'))`, which needs no parameter of the input's constructor. It spends the five tries of the forms, before the run's transaction. A download asks for it once and keeps it out of the cache, and a footer's action never sees its parent's.
@@ -501,7 +501,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **`pastLabel()`** is what the activity log says that a run did, in the reader's language. T78.35 reads it.
 - **The toast of a delete** names the record.
 - **The ticked rows.** `accessSelectedRecords(CopyCategoryInput::class, fn (Columns $input) => $input->posts)` gives a record's action the keys of the ticked rows, those that the user reaches alone. The action asks its policy for each of them.
-- **In The Forge:** publishing with a schedule beside it, the review, featuring, a change of author, the partner feed, the moderation of comments and a meetup's copy. `php/examples/demo/tests/ActionsTest.php` covers what the HTTP cases don't. `record-action` waits for its toast's undo (T78.31), `replicate` for its toast's undo.
+- **In The Forge:** publishing with a schedule beside it, the review, featuring, a change of author, the partner feed, the moderation of comments and a meetup's copy. `php/examples/demo/tests/ActionsTest.php` covers what the HTTP cases don't. `replicate` waits for its toast's undo.
 - **Run by hand on PostgreSQL and MariaDB.**
 
 **T78.14 notes**
@@ -513,7 +513,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A cursor** is encrypted and bound to the list and its order, since it holds the last row's values. Any other reads as the first page. Such a list sorts by its own columns and a `BelongsTo`'s, and none that may hold null: Laravel can't continue after one. The boot check reads that from the tables, and refuses a related model whose records a global scope or the open tenant may hide.
 - **A list that the tenants share** shows, counts and searches the related records of the open tenant alone. Rust and Go read every tenant's.
 - **Values.** A sum over no record is 0 and an average null. A decimal's sum is its text. `poll()` takes whole seconds, as Laravel's own intervals do. A page takes no more records than a selection.
-- **For the tasks that own them:** a column's disk and openable image (T78.17), the summaries, groups, layouts, `searchableIndividually()` and form filters (T78.29), rows loaded in PHP (T78.30), the trash's filter (T78.31), and an image's ring, overlap and shape (T78.42).
+- **For the tasks that own them:** a column's disk and openable image (T78.17), the summaries, groups, layouts, `searchableIndividually()` and form filters (T78.29), rows loaded in PHP (T78.30), and an image's ring, overlap and shape (T78.42).
 - **The icons' drawings** go with the resource, the page's header, each record's actions, a modal and an option's form, since the browser draws no other. `IconDrawings::in()` finds the icons in what a response holds.
 - **`ColorColumn`** shows a CSS color, or a list of them. An `IconColumn` without `icons()` shows the icon that the record names.
 - **`promoted()`** shows a filter beside the search. The boot check takes three at most, in a layout that opens the others.
@@ -564,10 +564,26 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A manager is a class** that extends `RelationManager<Owner, Related>`. `relationship()` names the relation from the owner's columns, so analysis checks it.
 - **The boot check** refuses what a manager can't run: `ReplicateAction`, a download and a select's option form.
 - **The test kit** starts at `$this->panel('admin', $tenant)`. `resource()` and `relationManager()` visit pages, validate, write and run actions, and what a page shows is asserted on it. A failed assertion says what the page has. Fields' conditions are read as the browser reads them.
-- **The Forge's cases elsewhere:** `relation-managers/owner-scope` (T78.22), `has-many-through` and `lists/url-to-related` (T78.30), and `thread-without-create` (T78.31).
-- **Left for their tasks:** the export of a staff member's posts (T78.22); a create that the application replaces, which reuses a tag (T78.31).
+- **The Forge's cases elsewhere:** `relation-managers/owner-scope` (T78.22), and `has-many-through` and `lists/url-to-related` (T78.30).
+- **Left for their tasks:** the export of a staff member's posts (T78.22).
 - **Not in PHP:** a relation that links one record twice.
 - **In The Forge:** the posts, reviews and beats of the staff, a post's comments, tags and issues, a meetup's issues, a section's comments and a venue's meetups.
+
+**T78.31 notes**
+- **Done:** the trash with its filter, restore and force delete, alone and in bulk; a toast that takes back a delete or an `undoable()` run; nested resources; a record's own pages, to read or to save; lenses; the previous and next record; a create page that its URL fills; `hasCreatePage()`, `createPageRedirect()`, `onInputs()` and `createRecord()`.
+- **Laravel's trait turns the trash on.** A resource whose model has `SoftDeletes` leaves its trash out until `TrashedFilter` asks for it. Without `restore` in the policy, a delete asks for confirmation and its toast offers nothing.
+- **A nested resource** names its parent by `parentRelationship()`. Every route finds the parent in its own resource's scope and asks its `view`, then finds the record through the relation, as Laravel's scoped bindings do. A write asks the parent again, on its locked row. A parent in the trash is a 404 on every route.
+- **A nested resource may delete softly,** which Rust and Go refuse at boot. A restore takes the URL of the record's own parent.
+- **`unique()` on a nested resource** reads the whole table, within the tenant. `parentRecord()` narrows it.
+- **An undo** waits encrypted in the cache for ten minutes under a token that works once, for its user, panel, tenant and resource. It asks for `update` or `restore` again and skips what changed since.
+- **A record's own page** is a `RecordPage` or a `RecordFormPage` that `recordSubNavigation()` lists. It needs `view` on the record and the page's own ability, and a save needs `update` too. Its version is a hash of what it shows, so a save of another field is no conflict. It takes no upload, no action in its form and no live field.
+- **A lens** is `Lens::make('top-writers')` in `Resource::lenses()`. It runs under the policy and the scope of its resource, and a delete from it returns to it. `Sort::count()` orders it by its related records.
+- **A second registration of a model** is a subclass of its resource with another slug.
+- **The neighbours of a record** compare by the list's own order in SQL. A list that `query()` orders is read by its first 1,000 keys. A page asks the policy about 100 records on each side at most.
+- **A URL fills** only what the user may write on a create. It never fills a password, a file, an input that no column holds or a related record.
+- **`createRecord()` may return another record.** The writer links it, checks its tenant and dispatches no `RecordCreated` for it.
+- **In The Forge:** the comments' trash and undo, the agenda under its meetup, a post's SEO preview, a colleague's contact details, Top writers, Archived posts, the double opt-in of a reader, and a post's reused tag.
+- **For the tasks that own them:** the manager that shows a nested resource's own pages, and the archive without tabs (T78.22); the cell that writes under a parent, and the undo that reports what changed since (T78.30); views saved for each parent (T78.29); the roles that Top writers shows (T78.45).
 
 **T78.22 notes**
 - **Accounts** run on Laravel PHP's guards, password broker and `MustVerifyEmail`, with `pragmarx/google2fa` and `web-auth/webauthn-lib` where the account pages need them. Halogen's own pages and flows stay: Fortify is a host's choice, not Halogen's.
