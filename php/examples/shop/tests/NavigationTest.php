@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Admin\CustomerResource;
+use App\Admin\OrderResource;
 use App\Enums\OrderStatus;
 use App\Enums\Role;
 use App\Models\Order;
@@ -19,6 +20,7 @@ use Docs\Navigation\PerUser;
 use Docs\Navigation\Replaced;
 use Docs\Navigation\Snippets;
 use Docs\Navigation\UserMenu;
+use Docs\Testing\OrderResource as OrderResourceOfSamples;
 use Halogen\AssetModule;
 use Halogen\Panel;
 use Halogen\PanelProvider;
@@ -66,6 +68,8 @@ function navigate(string|Panel $panel, Role $role, string $url): array
 }
 
 beforeEach(function () {
+    // Shop's own has a relation manager, whose resource the samples leave out.
+    app()->bind(OrderResource::class, OrderResourceOfSamples::class);
     Gate::define('cancelUnpaid', fn (User $user): bool => $user->isAdmin());
 });
 
