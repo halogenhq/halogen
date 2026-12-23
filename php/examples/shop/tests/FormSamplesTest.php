@@ -37,7 +37,11 @@ use function Pest\Laravel\postJson;
 
 // The samples of docs/app that the pages of the forms show.
 
-/** Serves the sample in place of Shop's own resource of the model. */
+/**
+ * Serves the sample in place of Shop's own resource of the model.
+ *
+ * @param  \Halogen\Resource<*>  $sample
+ */
 function serves(string $own, Resource $sample): void
 {
     app()->bind($own, fn (): Resource => $sample);
