@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"unsafe"
 
 	"go.laravel.com/db"
 
@@ -164,6 +165,7 @@ type DeleteAction struct {
 	delete func(ctx context.Context, record any) error
 	// The type of DeleteFunc's write, which the resource's model must take.
 	writes reflect.Type
+	write  unsafe.Pointer
 }
 
 // NewDeleteAction returns the built-in Delete.
@@ -175,13 +177,20 @@ func NewDeleteAction() *DeleteAction {
 }
 
 // DeleteFunc deletes the record through write in place of the model's
-// delete, for this action alone, such as a record that its domain retires
-// rather than deletes. The delete still authorizes, opens the transaction
-// and runs BeforeDelete, then calls write with the record, and runs the
-// delete's event and AfterDelete.
+// delete, for this action and not the bulk one, such as a record that its
+// domain retires rather than deletes. The delete still authorizes, opens the
+// transaction and runs BeforeDelete, then calls write with the record, and
+// runs the delete's event and AfterDelete.
+//
+// The Delete actions of a resource's rows and its record pages' headers
+// share one URL, so the resource boots only when each has the same write: a
+// function, or one variable that holds a closure or a method value. The edit
+// page has a Delete unless the resource sets EditHeaderActions.
 func (a *DeleteAction) DeleteFunc[M any](write func(ctx context.Context, record *M) error) *DeleteAction {
 	a.writes = reflect.TypeOf(write)
 	a.delete = func(ctx context.Context, record any) error { return write(ctx, rows.As[M](record)) }
+	// A func value points at its closure, and reflect's Pointer at the code alone, which closures over two values share.
+	a.write = *(*unsafe.Pointer)(unsafe.Pointer(&write))
 
 	return a
 }
@@ -192,7 +201,7 @@ func (a *DeleteAction) bindAction(target bind.ActionTarget) (bind.ActionItem, er
 		if err := checkWrite(a.writes, target.Model, "DeleteFunc"); err != nil {
 			return bind.ActionItem{}, err
 		}
-		action.Delete = a.delete
+		action.Delete, action.DeleteWrite = a.delete, a.write
 	}
 
 	return a.shown(action, target)

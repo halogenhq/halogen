@@ -9,6 +9,7 @@ use App\Models\Customer;
 use Halogen\Action\ActionGroup;
 use Halogen\Action\DeleteAction;
 use Halogen\Action\EditAction;
+use Halogen\Action\ViewAction;
 use Halogen\Eloquent\Column;
 use Halogen\Eloquent\Columns;
 use Halogen\Form\Form;
@@ -48,7 +49,10 @@ final class CustomerResource extends Resource
 
     public function editHeaderActions(Columns $customer): array
     {
-        return [];
+        return [
+            ViewAction::make(),
+            DeleteAction::make()->deleteUsing($this->erase(...)),
+        ];
     }
 
     private function erase(Customer $customer): bool
