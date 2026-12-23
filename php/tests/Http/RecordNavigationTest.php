@@ -91,6 +91,15 @@ it('keeps the list through a save, and leaves the neighbours out of a page opene
     expect(propsOf(get("/academy/forge/courses/{$course->id}/edit"), 'ResourcesEditProps'))->not->toHaveKey('recordNavigation');
 });
 
+it('keeps the place of a record that left a list by days', function () {
+    tableOfCourses(fn (Columns $course): Table => Table::make([TextColumn::make($course->title)->searchable()->sortable()])->groups([Group::date($course->created_at)->descending()]));
+    $forge = academy('chief');
+    $on = fn (string $title, string $day): Course => tap(course($forge, $title), fn (Course $course) => $course->forceFill(['created_at' => $day])->save());
+    [$old, $left, $new] = [$on('Rust 1', '2026-03-01 09:00:00'), $on('Go', '2026-03-02 09:00:00'), $on('Rust 3', '2026-03-03 09:00:00')];
+
+    expect(beside($left, 'group=-created_at&search=Rust'))->toBe(['next' => (string) $old->id, 'position' => null, 'previous' => (string) $new->id, 'total' => 2]);
+});
+
 it('finds the record in the order of a grouped list', function () {
     tableOfCourses(fn (Columns $course): Table => Table::make([TextColumn::make($course->title)->sortable()])->groups([Group::make($course->stage)]));
     $forge = academy('chief');

@@ -645,7 +645,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A relation manager** has no cell that writes, no board, no calendar and no order, which the boot check refuses.
 - **Exports and queued runs** read the list's query with its filters, group and search, so they reach the records that the list shows. A file calls a `loaded()` column's closure once for each batch.
 - **An open list** loads its board and its rows' URLs again with its records, and an order tells of its records together.
-- **The neighbours of a record** in a list grouped, sorted by a closure or ordered by relevance are among its first 1,000 keys.
+- **The neighbours of a record** in a list grouped by another value than a day, sorted by a closure or ordered by relevance are among its first 1,000 keys. A record that left such a list has none.
 - **A private file's link** asks the policy's `view` of its record on every surface: a list, a lens, an expanded row, an edit page and a modal. The value is null without it, though `viewAny` alone opens the list and the row.
 - **A column that the user doesn't see** gives no group, search, layout, constraint or summary. A request that names one reads as if it named none. A query builder's tree that names one is dropped whole.
 - **A query builder** takes at most 100 rules on 5 levels.
