@@ -84,7 +84,7 @@ it('changes an email address once its owner opens the link', function () {
         return $to->routes === ['mail' => 'an@example.org'];
     });
     get((string) $link)->assertRedirect('/admin');
-    expect($an->refresh())->email->toBe('an@example.org')->hasVerifiedEmail()->toBeTrue();
+    expect($an->refresh()->email)->toBe('an@example.org')->and($an->hasVerifiedEmail())->toBeTrue();
 });
 
 it('logs staff in with the GitHub account that verified their address, and never opens an account', function () {

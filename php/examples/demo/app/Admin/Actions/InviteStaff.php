@@ -71,8 +71,8 @@ final class InviteStaff extends PageAction
         }
         foreach ($input->staff as $at => $invitee) {
             $colleague = new User;
-            $colleague->forceFill(['name' => $invitee['name'], 'email' => $emails[$at], 'role' => $invitee['role'], 'password' => Invitation::password()])->save();
-            Invitation::send($colleague->refresh());
+            $colleague->forceFill(['name' => $invitee['name'], 'email' => $emails[$at], 'role' => $invitee['role']]);
+            Invitation::send($colleague);
         }
 
         return ActionResult::success(Plural::of(count($emails), ':count colleague invited.', ':count colleagues invited.'));

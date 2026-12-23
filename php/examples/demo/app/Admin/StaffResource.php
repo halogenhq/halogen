@@ -250,16 +250,10 @@ final class StaffResource extends Resource
         return array_combine($zones, array_map(fn (string $zone): string => str_replace('_', ' ', $zone), $zones));
     }
 
-    /** Nobody knows the password of a new colleague, who sets their own. */
-    public function mutateBeforeCreate(array $attributes): array
+    /** As Invite staff on the settings does. */
+    public function createRecord(Model $record): User
     {
-        return [...$attributes, 'password' => Invitation::password()];
-    }
-
-    /** The colleague works on the title that the admin adds them from. */
-    public function afterCreate(Model $user): void
-    {
-        Invitation::send($user);
+        return Invitation::send($record);
     }
 
     public function beforeDelete(Model $user): void

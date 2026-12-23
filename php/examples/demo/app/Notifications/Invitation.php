@@ -20,18 +20,16 @@ final class Invitation extends Notification implements ShouldQueue
 
     public function __construct(private readonly Role $role) {}
 
-    /** Invites a colleague to the title that the admin works in, whose account has the role that the admin chose. */
-    public static function send(User $colleague): void
+    /** Opens the account of a colleague, who joins the title that the admin works in and sets their own password. */
+    public static function send(User $colleague): User
     {
+        // Nobody knows it.
+        $colleague->forceFill(['password' => Str::random(40)])->save();
         $colleague->publications()->attach(app(CurrentTenant::class)->get());
         // The colleague reads no language yet, so the mail is in the admin's.
-        $colleague->notify(new self($colleague->role)->afterCommit()->locale(app()->getLocale()));
-    }
+        $colleague->refresh()->notify(new self($colleague->role)->afterCommit()->locale(app()->getLocale()));
 
-    /** Nobody knows it: the colleague sets their own. */
-    public static function password(): string
-    {
-        return Str::random(40);
+        return $colleague;
     }
 
     /** @return list<string> */
