@@ -1,5 +1,5 @@
 name: First install
-description: Follows the docs' "Installation" and "Quickstart" pages in a new application in `first-install`, up to a record created in the panel.
+description: Follows the docs' "Installation" and "Quickstart" pages in a new application in `first-install`, up to a record created in the panel, and builds what this commit's generators write.
 inputs:
   language:
     description: The application's language, rust or go.
@@ -53,3 +53,9 @@ runs:
         mkdir first-install
         cd first-install
         "$GITHUB_WORKSPACE/.github/actions/first-install/follow.sh"
+    - if: inputs.halogen == 'commit'
+      shell: bash
+      working-directory: first-install/my-app
+      env:
+        APP_LANGUAGE: ${{ inputs.language }}
+      run: '"$GITHUB_WORKSPACE/.github/actions/first-install/generate-$APP_LANGUAGE.sh"'

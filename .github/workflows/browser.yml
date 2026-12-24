@@ -1,0 +1,155 @@
+name: browser
+
+# conformance/browser against each Forge on PostgreSQL, for ci.yml and nightly.yml. No scenario depends on the engine, and
+# the feature tests hold the others.
+
+on:
+  workflow_call:
+    inputs:
+      languages:
+        description: The Forges, as a JSON list of rust, go and php.
+        type: string
+        required: true
+      copies:
+        description: The name of this run's artifact of the copies.
+        type: string
+        default: copies
+      parts:
+        description: The suite's shards, and `trace`, what a page loads and an interaction costs, as a JSON list.
+        type: string
+        default: '[1, 2, 3]'
+      browsers:
+        description: The browsers to install, whose projects run.
+        type: string
+        default: chromium
+
+permissions: {}
+
+jobs:
+  # The console of each Forge that compiles.
+  build:
+    name: build (${{ matrix.language }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        language: ${{ fromJSON(inputs.languages) }}
+        exclude:
+          - language: php
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-copies
+        with:
+          name: ${{ inputs.copies }}
+      - if: matrix.language == 'rust'
+        uses: ./.github/actions/setup-rust
+        with:
+          cache: browser
+      - if: matrix.language == 'rust'
+        run: cargo build -p halogen-demo --profile ci --locked
+        working-directory: rust
+      - if: matrix.language == 'go'
+        uses: ./.github/actions/setup-go
+        with:
+          cache: false
+      - if: matrix.language == 'go'
+        run: go build
+        working-directory: go/examples/demo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forge-${{ matrix.language }}
+          path: ${{ matrix.language == 'rust' && 'rust/target/ci/halogen-demo' || 'go/examples/demo/demo' }}
+          if-no-files-found: error
+          retention-days: 1
+
+  suite:
+    name: ${{ matrix.language }}, ${{ matrix.renderer }} (${{ matrix.part }})
+    needs: build
+    # Playwright supports this Ubuntu, whose release its own image has too.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJSON(inputs.languages) }}
+        renderer: [react]
+        part: ${{ fromJSON(inputs.parts) }}
+    # PostgreSQL's Debian image orders text by its en_US.utf8 locale, as the sorts expect (D41). Alpine's orders it by byte.
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: halogen_demo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      HALOGEN_LANGUAGE: ${{ matrix.language }}
+      FORGE_RENDERER: ${{ matrix.renderer }}
+      DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/halogen_demo
+      E2E_TAG: '@${{ matrix.language }}'
+      REPORT: ${{ matrix.language }}-${{ matrix.renderer }}-${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/use-forge
+        with:
+          copies: ${{ inputs.copies }}
+          language: ${{ matrix.language }}
+      - uses: ./.github/actions/setup-node
+      - run: npm ci
+      - run: npx playwright install --with-deps $BROWSERS
+        env:
+          BROWSERS: ${{ inputs.browsers }}
+      - if: matrix.part != 'trace'
+        run: npx playwright test --shard="$SHARD" $PROJECTS
+        working-directory: conformance/browser
+        env:
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: ${{ env.REPORT }}.zip
+          PROJECTS: ${{ !contains(inputs.browsers, 'webkit') && '--project=*-chromium' || '' }}
+          SHARD: ${{ matrix.part }}/3
+      # A report, but for a page that the server renders, which must paint its content with the document.
+      - if: matrix.part == 'trace'
+        run: npm run trace --workspace halogen-browser
+      # A blob holds the failed tests' traces.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.part == 'trace' && 'trace' || 'blob' }}-${{ env.REPORT }}
+          path: ${{ matrix.part == 'trace' && 'conformance/browser/test-results/trace-*.json' || 'conformance/browser/blob-report' }}
+
+  # One HTML report of the shards of a failed run.
+  report:
+    needs: suite
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: blob-*
+          path: ${{ runner.temp }}/blob-reports
+          merge-multiple: true
+      # A config of its own, as the suite's needs a database to load.
+      - run: npx playwright merge-reports --config conformance/browser/merge.config.ts "$RUNNER_TEMP/blob-reports"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 14
