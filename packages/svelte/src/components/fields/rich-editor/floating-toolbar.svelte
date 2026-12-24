@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { RichEditorTool } from '@halogenhq/core';
-    import { belowToolbar, floatingAnchor, floatingNode, nodeLabel } from '@halogenhq/core/rich-editor';
+    import { floatingAnchor, floatingNode, floatingOptions, nodeLabel } from '@halogenhq/core/rich-editor';
     import type { Editor } from '@tiptap/core';
     import { BubbleMenuPlugin } from '@tiptap/extension-bubble-menu';
     import { Toolbar } from '@ui-sdk/svelte/toolbar';
@@ -41,7 +41,7 @@
                 appendTo: holder,
                 shouldShow: ({ editor }) => editor.isEditable && floatingNode(editor, shown)?.name === node,
                 getReferencedVirtualElement: () => floatingAnchor(from, shown),
-                options: { placement: 'top-start', offset: 8, flip: () => belowToolbar(holder, node) },
+                options: floatingOptions(() => holder, node),
             }),
         );
         return () => {

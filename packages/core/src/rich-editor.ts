@@ -23,10 +23,10 @@ export {
 export { editorAdapter, editorTriggers } from './rich-editor-mentions';
 export {
     RICH_TEXT_TOOLS,
-    belowToolbar,
     colorLabel,
     floatingAnchor,
     floatingNode,
+    floatingOptions,
     groupKey,
     insertMergeTag,
     isToolGroup,

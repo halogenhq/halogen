@@ -8,6 +8,7 @@ import {
     RICH_TEXT_TOOLS,
     colorLabel,
     floatingNode,
+    floatingOptions,
     insertMergeTag,
     nodeLabel,
     setLink,
@@ -90,6 +91,25 @@ describe('floatingNode', () => {
         expect(floatingNode(editor, ['blockquote'])?.name).toBe('blockquote');
         expect(floatingNode(editor, ['blockquote', 'paragraph'])?.name).toBe('paragraph');
         expect(floatingNode(editor, ['table'])).toBeUndefined();
+    });
+});
+
+describe('floatingOptions', () => {
+    it("puts a table's toolbar under it, clear of the main toolbar and of the form's bar", () => {
+        document.body.innerHTML =
+            '<form><div id="box"><div data-editor-toolbar></div></div><div data-sticky-action-bar></div></form>';
+        const place = (selector: string, rect: DOMRect) =>
+            (document.querySelector(selector)!.getBoundingClientRect = () => rect);
+        place('[data-editor-toolbar]', new DOMRect(0, 60, 300, 40));
+        place('[data-sticky-action-bar]', new DOMRect(0, window.innerHeight - 90, 300, 90));
+        const box = () => document.querySelector<HTMLElement>('#box');
+        const table = floatingOptions(box, 'table');
+        expect(table.placement).toBe('bottom-start');
+        expect(table.flip()).toMatchObject({
+            fallbackPlacements: ['right-start', 'top-start'],
+            padding: { top: 100, bottom: 90 },
+        });
+        expect(floatingOptions(box, 'paragraph').placement).toBe('top-start');
     });
 });
 

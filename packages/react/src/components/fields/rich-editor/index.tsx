@@ -291,7 +291,7 @@ function EditorField({
     return (
         <Field data-invalid={!!error} data-disabled={disabled || undefined}>
             <FieldHeading component={component} id={id} />
-            <div ref={box} className="relative">
+            <div ref={box} data-table-toolbar={floating.table && ''} className="relative">
                 <InputGroup
                     aria-disabled={disabled || undefined}
                     className={cn('h-auto flex-col items-stretch', disabled && 'opacity-50')}

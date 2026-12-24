@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { RichEditorTool } from '@halogenhq/core';
-import { belowToolbar, floatingAnchor, floatingNode, nodeLabel } from '@halogenhq/core/rich-editor';
+import { floatingAnchor, floatingNode, floatingOptions, nodeLabel } from '@halogenhq/core/rich-editor';
 import type { Editor } from '@tiptap/vue-3';
 import { BubbleMenu } from '@tiptap/vue-3/menus';
 import { Toolbar } from '@ui-sdk/vue/toolbar';
@@ -30,7 +30,7 @@ const nodes = computed(() => Object.keys(toolbars));
         :append-to="() => container ?? body!"
         :should-show="({ editor }) => editor.isEditable && floatingNode(editor, nodes)?.name === node"
         :get-referenced-virtual-element="() => floatingAnchor(editor, nodes)"
-        :options="{ placement: 'top-start', offset: 8, flip: () => belowToolbar(container, node) }"
+        :options="floatingOptions(() => container, node)"
         class="z-20"
     >
         <SharedTips>
