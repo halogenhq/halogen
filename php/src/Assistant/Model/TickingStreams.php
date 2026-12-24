@@ -11,7 +11,7 @@ use Psr\Http\Message\StreamInterface;
 
 /**
  * Gives up a read of the provider's answer after a second, so that the run shows it lives while the model thinks. The
- * client's own `read_timeout` would end the wait for the answer's headers too.
+ * `read_timeout` of Guzzle 8 would end the wait for the answer's headers too.
  *
  * @internal
  */
