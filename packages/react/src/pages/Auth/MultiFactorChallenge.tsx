@@ -4,9 +4,9 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { CodeField, RecoveryCodeField, useRecoveryCode } from '@/components/multi-factor/code-fields';
 import { OtherMethods } from '@/components/multi-factor/other-methods';
-import { AuthLink, AuthLinkButton } from '@/components/auth-link';
+import { AUTH_LINKS, AuthLink, AuthLinkButton } from '@/components/auth-link';
 import { SubmitButton } from '@/components/submit-button';
-import { FieldError, FieldGroup } from '@/components/ui/field';
+import { FieldDescription, FieldError, FieldGroup } from '@/components/ui/field';
 import AuthLayout from '@/layouts/auth-layout';
 import { useTranslator } from '@/lib/i18n';
 import type { PageLayout } from '@/types';
@@ -31,9 +31,9 @@ export default function MultiFactorChallenge(props: Props) {
     const others = providers.filter((candidate) => candidate.id !== provider?.id);
 
     return (
-        <div className="flex flex-col gap-6">
+        <>
             {recovery || provider?.input.type !== 'passkey' ? (
-                <Form action={url} method="post" resetOnError onSuccess={() => router.flushAll()}>
+                <Form action={url} method="post" noValidate resetOnError onSuccess={() => router.flushAll()}>
                     {({ errors, processing }) => (
                         <FieldGroup>
                             <input type="hidden" name="provider" value={provider?.id ?? ''} />
@@ -52,7 +52,7 @@ export default function MultiFactorChallenge(props: Props) {
                 <PasskeyChallenge url={url} provider={provider.id} options={passkeyOptions} />
             )}
             {((!recovery && resendUrl) || hasRecovery) && (
-                <div className="flex flex-col items-center gap-2">
+                <div className={AUTH_LINKS}>
                     {!recovery && resendUrl && (
                         <AuthLinkButton
                             onClick={() => router.post(resendUrl, {}, { preserveScroll: true, preserveState: true })}
@@ -81,7 +81,7 @@ export default function MultiFactorChallenge(props: Props) {
             ) : (
                 <AuthLink href={loginUrl}>{t('auth.multi_factor.challenge.back')}</AuthLink>
             )}
-        </div>
+        </>
     );
 }
 
@@ -120,9 +120,9 @@ function PasskeyChallenge({ url, provider, options }: { url: string; provider: s
                     {t('auth.multi_factor.challenge.use_passkey')}
                 </SubmitButton>
             ) : (
-                <p className="text-center text-sm text-muted-foreground">
+                <FieldDescription className="text-center">
                     {t('auth.multi_factor.passkey.unsupported')}
-                </p>
+                </FieldDescription>
             )}
             <FieldError>{error}</FieldError>
         </FieldGroup>

@@ -17,10 +17,9 @@ const challenge = {
 } as AuthMultiFactorChallengeProps;
 
 describe('auth pages', () => {
-    it("put the challenge's way back right after its form, with nothing between to take the column's gaps", () => {
+    it("put the challenge's way back right after its form, with nothing between to take the card's gaps", () => {
         const { container } = render(<MultiFactorChallenge {...challenge} />);
-        const column = container.firstElementChild!;
-        expect([...column.children].map((child) => child.tagName)).toEqual(['FORM', 'A']);
+        expect([...container.children].map((child) => child.tagName)).toEqual(['FORM', 'A']);
     });
 
     it('offer the other ways to confirm as links, each to its own provider', () => {

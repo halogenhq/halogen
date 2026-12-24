@@ -14,7 +14,7 @@ import type { LayoutProps } from '@/types';
 type Props = LayoutProps & { children: ReactNode };
 
 // The card starts at one height on every page and grows down, so that its title stays from step to step. On a phone it
-// has no edge.
+// has no edge. Its content spaces what a page returns, a render hook's component included, so a page returns a fragment.
 export default function AuthLayout(props: Props) {
     return (
         <PanelProvider>
@@ -62,7 +62,7 @@ function Shell({ title, description, children }: Props) {
                         </CardTitle>
                         {description && <CardDescription>{description}</CardDescription>}
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="flex flex-col gap-5">
                         <ErrorBoundary resetKey={title} fallback={(retry) => <PageFailed retry={retry} />}>
                             {children}
                         </ErrorBoundary>
