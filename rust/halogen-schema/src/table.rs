@@ -404,6 +404,8 @@ pub struct Calendar {
     pub end: Option<String>,
     /// The model's column that names a record, in place of the resource's record title.
     pub title: Option<String>,
+    /// The color of the records on the days, `primary` unless set.
+    pub color: Option<Color>,
     /// The view that opens when the query names none, the month unless set.
     pub default_view: Option<crate::props::CalendarView>,
     /// Whether the records keep their place.

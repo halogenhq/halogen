@@ -425,7 +425,7 @@ func meetupTable(m *models.Meetup) *table.Table {
 		Searchable(table.NewRelatedSearch(&m.Venue, "city"), table.NewRelatedSearch(&m.AgendaItems, "title")).
 		// Organisers spread the nights over the month, and drag one to the
 		// day that the venue has free.
-		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title)).
+		Calendar(table.NewCalendar(&m.StartsAt).End(&m.EndsAt).Title(&m.Title).Color(schema.CustomColor("chlorine"))).
 		DefaultSortBy(table.NewNamedSort("next_occurrence", table.SortDirectionAsc).QueryFunc(nextOccurrence))
 }
 

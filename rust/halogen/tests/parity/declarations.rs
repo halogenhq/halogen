@@ -2802,6 +2802,15 @@ fn calendar() -> Vec<Built> {
                 )
                 .to_schema(),
         ),
+        Built::table(
+            table()
+                .calendar(
+                    Calendar::new(Post::published_at)
+                        .title(Post::title)
+                        .color(Color::Success),
+                )
+                .to_schema(),
+        ),
     ]
 }
 

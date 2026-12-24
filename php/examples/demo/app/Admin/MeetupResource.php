@@ -61,6 +61,7 @@ use Halogen\Resource;
 use Halogen\ResourceRelationManager;
 use Halogen\Schema\Alignment;
 use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Halogen\Schema\DateStyle;
 use Halogen\Schema\FontWeight;
 use Halogen\Schema\Icon;
@@ -388,7 +389,7 @@ final class MeetupResource extends Resource implements HasNavigationBadge
                     ]),
             ])
             // Organisers spread the nights over the month, and drag one to the day that the venue has free.
-            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title))
+            ->calendar(Calendar::make($meetup->starts_at)->end($meetup->ends_at)->title($meetup->title)->color(new CustomColor('chlorine')))
             // By the city that hosts a meetup too, and by a talk on its agenda.
             ->searchable([$meetup->venue->city, $meetup->agendaItems->title])
             ->defaultSortBy([Sort::using('next_occurrence', self::byNextOccurrence(...))])

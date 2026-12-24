@@ -28,6 +28,7 @@ import (
 // with the start and the end filled in.
 type Calendar struct {
 	start, end, title any
+	color             schema.Color
 	view              schema.CalendarView
 	withoutMoves      bool
 }
@@ -51,6 +52,13 @@ func (c *Calendar) End[V any](end *V) *Calendar {
 // title.
 func (c *Calendar) Title[V any](title *V) *Calendar {
 	c.title = title
+
+	return c
+}
+
+// Color draws the records in color, in place of the panel's primary color.
+func (c *Calendar) Color(color schema.Color) *Calendar {
+	c.color = color
 
 	return c
 }
@@ -90,7 +98,7 @@ func (c *Calendar) bind(probe *bind.Probe, table *bind.Table) error {
 		return err
 	}
 	bound := &bind.Calendar{Start: start.Column, Days: days, View: c.view, Editable: map[string]bind.Editable{}}
-	shown := &schema.Calendar{Start: start.Column, DefaultView: c.view}
+	shown := &schema.Calendar{Start: start.Column, Color: c.color, DefaultView: c.view}
 	if days {
 		shown.WithoutTime = new(true)
 	}

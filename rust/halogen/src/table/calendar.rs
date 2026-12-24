@@ -9,6 +9,7 @@ use crate::i18n;
 use crate::model_column::{DateTime, ModelColumn};
 use crate::resource::TableQuery;
 use crate::schema;
+use crate::schema::Color;
 use crate::schema::props::{CalendarView, ListLayout};
 
 /// A layout that shows a table's records on the days that they take, by month, week, day or as an
@@ -43,6 +44,7 @@ pub(crate) struct CalendarSpec {
     start: &'static str,
     end: Option<&'static str>,
     title: Option<&'static str>,
+    color: Option<Color>,
     view: Option<CalendarView>,
     without_moves: bool,
     moments: Moments,
@@ -57,6 +59,7 @@ impl<M, V: DateTime> Calendar<M, V> {
                 start: start.name(),
                 end: None,
                 title: None,
+                color: None,
                 view: None,
                 without_moves: false,
                 moments: Moments::of::<V>(),
@@ -91,6 +94,12 @@ impl<M, V: DateTime> Calendar<M, V> {
     /// Names each record by `title`, in place of the resource's record title.
     pub fn title<C: ModelColumn<M>>(mut self, title: C) -> Self {
         self.spec.title = Some(title.name());
+        self
+    }
+
+    /// Draws the records in `color`, in place of the panel's primary color.
+    pub fn color(mut self, color: Color) -> Self {
+        self.spec.color = Some(color);
         self
     }
 
@@ -142,6 +151,7 @@ impl CalendarSpec {
             start: self.start.to_owned(),
             end: self.end.map(str::to_owned),
             title: self.title.map(str::to_owned),
+            color: self.color,
             default_view: self.view,
             without_moves: self.without_moves,
             without_time: self.moments.without_time(),
@@ -256,6 +266,7 @@ mod tests {
     fn a_calendar_names_its_columns_and_what_they_hold() {
         let calendar = Calendar::new(Post::EXPIRES_ON)
             .title(Post::TITLE)
+            .color(Color::Success)
             .default_view(CalendarView::Agenda)
             .without_moves();
         assert_eq!(
@@ -263,6 +274,7 @@ mod tests {
             json!({
                 "start": "expires_on",
                 "title": "title",
+                "color": "success",
                 "defaultView": "agenda",
                 "withoutMoves": true,
                 "withoutTime": true,

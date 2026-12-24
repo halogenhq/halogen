@@ -15,6 +15,10 @@ const ROLES = {
     tint: 'bg-(--tone)/10',
     // A tinted surface with its boundary and text: a banner, a callout or a toast.
     surface: 'border-(--tone)/30 bg-(--tone)/10 text-(--tone-text)',
+    // A record on a calendar, under text in the page's colour, as the tint is a strong one.
+    event: 'border-(--tone)/30 border-s-(--tone) bg-(--tone)/30 dark:bg-(--tone)/20',
+    // A small mark that stands alone, such as a day's dot, which holds 3:1 in the colour's text.
+    mark: 'bg-(--tone-text)',
     // A filled control, as the registry's default button.
     solid: 'bg-(--tone) text-(--tone-foreground) hover:bg-(--tone)/80',
     // An outlined control, whose boundary and hover beat the registry's own dark ones.

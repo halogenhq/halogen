@@ -10,6 +10,8 @@ const ROLES: Parameters<typeof colorClass>[1][] = [
     'subtle',
     'tint',
     'surface',
+    'event',
+    'mark',
     'solid',
     'outline',
     'pressed',

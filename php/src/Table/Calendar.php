@@ -14,6 +14,8 @@ use Halogen\I18n\Timezone;
 use Halogen\Schema\Absent;
 use Halogen\Schema\Calendar as Schema;
 use Halogen\Schema\CalendarView;
+use Halogen\Schema\Color;
+use Halogen\Schema\CustomColor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -28,6 +30,8 @@ final class Calendar
 
     /** @var Column<Model, mixed>|null */
     private ?Column $title = null;
+
+    private Color|CustomColor|Absent $color = Absent::Property;
 
     private CalendarView $view = CalendarView::Month;
 
@@ -57,6 +61,14 @@ final class Calendar
     public function title(Column $title): self
     {
         $this->title = $title;
+
+        return $this;
+    }
+
+    /** What draws the records, in place of the panel's primary color. */
+    public function color(Color|CustomColor $color): self
+    {
+        $this->color = $color;
 
         return $this;
     }
@@ -184,6 +196,7 @@ final class Calendar
     {
         return new Schema(
             $this->start->name(),
+            color: $this->color,
             defaultView: $this->view === CalendarView::Month ? Absent::Property : $this->view,
             end: $this->end?->name() ?? Absent::Property,
             title: $this->title?->name() ?? Absent::Property,

@@ -58,6 +58,22 @@ pub mod name_the_records {
     }
 }
 
+pub mod color_the_records {
+    use crate::models::*;
+    use halogen::Color;
+    use halogen::table::*;
+    pub fn table(table: Table<Product>) -> Table<Product> {
+        let table = table.columns((TextColumn::new(Product::name),));
+        //#region tables/calendar/color
+        table.calendar(
+            Calendar::new(Product::sale_starts_at)
+                .end(Product::sale_ends_at)
+                .color(Color::Success),
+        )
+        //#endregion tables/calendar/color
+    }
+}
+
 pub mod open_on_the_week {
     use crate::models::*;
     use halogen::table::*;

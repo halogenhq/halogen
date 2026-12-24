@@ -13307,6 +13307,10 @@ export interface QueryConstraint {
  */
 export interface Calendar {
     /**
+     * The color of the records on the days, `primary` unless set.
+     */
+    color?: Color;
+    /**
      * The view that opens when the query names none, the month unless set.
      */
     defaultView?: CalendarView;

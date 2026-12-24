@@ -1544,6 +1544,8 @@ type BoardColumn struct {
 // `PATCH {panel}/{resource}/{key}/columns/{start}`, with its new end beside the `value`, and one that
 // they resize through `PATCH {panel}/{resource}/{key}/columns/{end}`.
 type Calendar struct {
+	// Color is the color of the records on the days, primary unless set.
+	Color Color `json:"color,omitzero"`
 	// DefaultView is the view that opens when the query names none, the month unless set.
 	DefaultView CalendarView `json:"defaultView,omitzero"`
 	// End is the model's column that holds when a record ends, which may be null: the moment itself,

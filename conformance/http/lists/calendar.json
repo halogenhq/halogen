@@ -1,6 +1,6 @@
 {
     "$schema": "../case.schema.json",
-    "description": "The meetups' calendar reads the records of the days that its view may show around its date, in the panel's time zone: the ones that start on them, and the ones that started before and end later, under the list's search. A moderator moves a meetup by its start with its end beside it, and resizes it by its end, through the route of an editable column. An end before the start is invalid, a stale version moves nothing, a writer may not move a meetup, and the calendar writes no other column.",
+    "description": "The meetups' calendar reads the records of the days that its view may show around its date, in the panel's time zone: the ones that start on them, and the ones that started before and end later, under the list's search, in the color that the table declares. A moderator moves a meetup by its start with its end beside it, and resizes it by its end, through the route of an editable column. An end before the start is invalid, a stale version moves nothing, a writer may not move a meetup, and the calendar writes no other column.",
     "persona": "moderator",
     "steps": [
         {
@@ -42,6 +42,18 @@
                 "status": 200,
                 "component": "Halogen/Resources/Index",
                 "props": {
+                    "resource": {
+                        "table": {
+                            "calendar": {
+                                "start": "starts_at",
+                                "end": "ends_at",
+                                "title": "title",
+                                "color": "custom:chlorine"
+                            },
+                            "$etc": true
+                        },
+                        "$etc": true
+                    },
                     "records": {
                         "data": [
                             {

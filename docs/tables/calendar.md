@@ -65,6 +65,18 @@ By default, a record appears under the title of its resource. If your team knows
 
 ::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/title]{meta='title="app/Admin/ProductResource.php"'}
 
+### Coloring the records
+
+By default, the calendar draws the records in the primary color of your panel. If the primary color is dark, they look gray. To make them stand out, pass another color to the :rust[`color`]:go[`Color`]:php[`color`] method:
+
+::include[../../rust/examples/shop/docs/tables/src/calendar.rs#tables/calendar/color]{meta='title="src/admin/resources/products.rs" preview="The sales of November 2026 as green bars."'}
+
+::include[../../go/examples/shop/docs/tables/calendar/admin/calendars.go#tables/calendar/color]{meta='title="admin/products.go"'}
+
+::include[../../php/examples/shop/docs/tables/calendar.php#tables/calendar/color]{meta='title="app/Admin/ProductResource.php"'}
+
+You may use one of the six colors of the panel or [a color of your own](../panels/appearance.md#adding-a-color).
+
 ## Choosing the first view
 
 Your team may switch between the month, the week, the day and an agenda, which lists the month's records by day. By default, the calendar opens on the month, or on the agenda where a month has no room, as on a phone. To see the orders of a week hour by hour, pass the week to :rust[`default_view`]:go[`DefaultView`]:php[`defaultView`]:
@@ -140,6 +152,7 @@ You may narrow the records with :rust[`query_with`]:go[`QueryFunc`]:php[`queryUs
 | Start | `Calendar::new` | `NewCalendar` | `Calendar::make` | Choose the date that places a record. |
 | End | `end` | `End` | `end` | Show how long a record takes. |
 | Name | `title` | `Title` | `title` | Name the records by another column. |
+| Color | `color` | `Color` | `color` | Draw the records in another color. |
 | First view | `default_view` | `DefaultView` | `defaultView` | Open on the week, the day or the agenda. |
 | Moves | `without_moves` | `WithoutMoves` | `withoutMoves` | Keep the records in place. |
 

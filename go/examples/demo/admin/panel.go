@@ -86,8 +86,9 @@ func Panel() *halogen.Panel[models.User] {
 
 	panel := halogen.NewPanel("admin", policies.ViewPanel).
 		Renderer(renderer).
-		// The sections' swatches, as the theme's chart colors draw their series.
-		Colors(halogen.NewColors().Register("teal", "#1d9999").Register("orange", "#d27908")).
+		// The sections' swatches, as the theme's chart colors draw their series,
+		// and the logo's color, which draws the meetups on their calendar.
+		Colors(halogen.NewColors().Register("teal", "#1d9999").Register("orange", "#d27908").Register("chlorine", "#c9f31d")).
 		BrandLogo("/logo.svg").
 		DarkModeBrandLogo("/logo-dark.svg").
 		BrandLogoHeight("2rem").

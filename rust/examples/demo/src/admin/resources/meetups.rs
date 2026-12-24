@@ -594,7 +594,8 @@ impl halogen::ResourceHooks for MeetupResource {
             .calendar(
                 Calendar::new(Meetup::starts_at)
                     .end(Meetup::ends_at)
-                    .title(Meetup::title),
+                    .title(Meetup::title)
+                    .color(Color::custom("chlorine")),
             )
             // Those still to come, the soonest first, then the cancelled ones, then those past.
             .default_sort_by([Sort::named("next_occurrence", SortDirection::Asc).query_with(
