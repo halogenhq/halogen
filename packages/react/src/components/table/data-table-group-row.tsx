@@ -1,5 +1,6 @@
 import { ChevronRightIcon } from 'lucide-react';
 import { Button } from '@/components/patterns/button';
+import type { HeadingLevel } from '@/components/table/list-frame';
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
 import type { ReactNode } from 'react';
@@ -46,15 +47,15 @@ export function DataTableGroupRow({ columns, summary, ...group }: HeadingProps &
     );
 }
 
-export function DataTableGroupHeading({ summary, ...group }: HeadingProps) {
+export function DataTableGroupHeading({ summary, level: Heading, ...group }: HeadingProps & { level: HeadingLevel }) {
     return (
         <div
             data-group-row=""
             className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md bg-muted px-3 py-1 text-sm"
         >
-            <h3 className="min-w-0">
+            <Heading className="min-w-0">
                 <GroupTitle {...group} />
-            </h3>
+            </Heading>
             {summary}
         </div>
     );

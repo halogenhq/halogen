@@ -5,6 +5,7 @@ import { Fragment, use, type ReactNode } from 'react';
 import { Suspense } from '@/components/suspense';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { SummariesContext } from '@/components/table/late-props';
+import type { HeadingLevel } from '@/components/table/list-frame';
 import type { RowStateOf } from '@/components/table/use-rows-context';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useTranslator } from '@/lib/i18n';
@@ -39,6 +40,8 @@ type Props = {
         onToggle: () => void;
     };
     empty: ReactNode;
+    // Under the heading that the cards stand under, the page's or the table's own.
+    groupLevel: HeadingLevel;
 };
 
 // A list's records as cards, in place of the table's rows.
@@ -54,6 +57,7 @@ export function ListCards({
     isCollapsed,
     groupProps,
     empty,
+    groupLevel,
 }: Props) {
     const t = useTranslator();
     const summaries = use(SummariesContext);
@@ -86,7 +90,11 @@ export function ListCards({
             {runs.map((run, index) => (
                 <Fragment key={run.group ? groupId(run.group) : `rows-${index}`}>
                     {run.group && (
-                        <DataTableGroupHeading summary={headingSummary(run.group)} {...groupProps(run.group)} />
+                        <DataTableGroupHeading
+                            level={groupLevel}
+                            summary={headingSummary(run.group)}
+                            {...groupProps(run.group)}
+                        />
                     )}
                     {!isCollapsed(run.group) && (
                         <DataTableCards

@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { Suspense } from '@/components/suspense';
 import { DataTableGrid } from '@/components/table/data-table-grid';
 import { ListCards } from '@/components/table/list-cards';
+import type { HeadingLevel } from '@/components/table/list-frame';
 import { lazyExport } from '@/lib/lazy';
 
 // The empty state shows only on some visits, so the list's first load leaves its code out.
@@ -17,10 +18,21 @@ type Props = Omit<ComponentProps<typeof DataTableGrid>, 'empty' | 'reordering'> 
     linkColumn: string | undefined;
     reordering: { base: string } | undefined;
     emptyState: ComponentProps<typeof DataTableEmpty>;
+    groupLevel: HeadingLevel;
 };
 
 // A list's records: as cards, or as the table's rows, with the empty state in their place.
-export function ListRows({ cards, isEmpty, selectable, columns, linkColumn, emptyState, reordering, ...grid }: Props) {
+export function ListRows({
+    cards,
+    isEmpty,
+    selectable,
+    columns,
+    linkColumn,
+    emptyState,
+    reordering,
+    groupLevel,
+    ...grid
+}: Props) {
     const empty = (
         <Suspense>
             <DataTableEmpty {...emptyState} />
@@ -35,6 +47,7 @@ export function ListRows({ cards, isEmpty, selectable, columns, linkColumn, empt
                 columns={columns}
                 linkColumn={linkColumn}
                 empty={empty}
+                groupLevel={groupLevel}
             />
         );
     return <DataTableGrid {...grid} empty={empty} reordering={reordering} />;

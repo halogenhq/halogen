@@ -33,7 +33,7 @@ import {
 } from '@/components/table/data-table-props';
 import { DataTableScroll } from '@/components/table/data-table-scroll';
 import { SummariesContext, TabCountsContext } from '@/components/table/late-props';
-import { ListFrame } from '@/components/table/list-frame';
+import { levelUnder, ListFrame } from '@/components/table/list-frame';
 import { listFilters } from '@/components/table/list-filters';
 import { CardsLoading } from '@/components/table/list-cards';
 import { ListRows } from '@/components/table/list-rows';
@@ -362,6 +362,7 @@ export function ListTable({
             columns={shownColumns}
             linkColumn={linkColumns[0]}
             loading={loading}
+            groupLevel={embedded || resource.table.heading ? levelUnder(embedded?.headingLevel ?? 'h2') : 'h2'}
             tableRef={elements.tableElement}
             bar={bar}
             stateOf={stateOf}

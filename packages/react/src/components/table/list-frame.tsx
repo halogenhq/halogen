@@ -14,7 +14,13 @@ const DataTableTabs = lazyExport(() => import('@/components/table/data-table-tab
 // The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
 const SavedViewLayout = lazyExport(() => import('@/components/table/saved-views-menu'), 'SavedViewLayout');
 
-export type HeadingLevel = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+const LEVELS = ['h2', 'h3', 'h4', 'h5', 'h6'] as const;
+
+export type HeadingLevel = (typeof LEVELS)[number];
+
+export function levelUnder(level: HeadingLevel): HeadingLevel {
+    return LEVELS[LEVELS.indexOf(level) + 1] ?? 'h6';
+}
 
 type Props = {
     ref: Ref<HTMLDivElement>;

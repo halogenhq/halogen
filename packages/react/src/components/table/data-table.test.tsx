@@ -1038,6 +1038,18 @@ describe('the table’s query', () => {
         expect(within(table).getByText('Rust in production')).not.toBeNull();
     });
 
+    it.each([
+        [undefined, 2],
+        ['Moderation', 3],
+    ])('heads a phone’s groups a level under the heading above them, %s', async (heading, level) => {
+        onPhone();
+        renderTable(undefined, { heading } as Partial<Resource['table']>, {
+            query: { ...query, group: { name: 'status', descending: false } },
+            groups: [{ key: 'published', title: 'Published', start: 0, count: 2 }],
+        });
+        expect(await screen.findByRole('heading', { name: 'Published', level })).not.toBeNull();
+    });
+
     it('starts groups folded that ask for it, until their row opens them', async () => {
         const table = renderTable(
             undefined,
