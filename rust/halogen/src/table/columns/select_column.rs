@@ -353,6 +353,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::entries::tests::record;
     use crate::model_column::fixtures::{Post, User};
     use crate::options::fixtures::Status;
 
@@ -390,9 +391,8 @@ mod tests {
 
     #[test]
     fn a_choice_takes_a_swatch_beside_its_disabled_state() {
-        let state = |column: SelectColumn<Post, Status>| {
-            serde_json::to_value(column.spec.cell_state(&ErasedRecord::new(&Post, &Value::Null))).unwrap()
-        };
+        let state =
+            |column: SelectColumn<Post, Status>| serde_json::to_value(column.spec.cell_state(&record(&Post))).unwrap();
         let column = || SelectColumn::new(Stage).enum_options();
         assert_eq!(
             state(column().color_with(|_: &Post| Some(Color::Info))),
