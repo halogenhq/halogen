@@ -1064,11 +1064,10 @@ test.describe("the panel's details hold", () => {
         browser,
     }) => {
         const page = await open(browser, DETAILS[2]);
-        await page.goto('/admin/forge/posts');
+        await page.goto('/admin/forge/posts?search=The case for');
         await page.waitForLoadState('networkidle');
         const card = cards(page, 'Posts')
             .filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) })
-            .filter({ has: page.locator('[data-cell-description]') })
             .first();
         const middle = async (part: Locator) => {
             const box = (await part.boundingBox())!;
