@@ -253,6 +253,7 @@
     "auth.password_reset.reset.action": "Reset password",
     "auth.password_reset.reset.invalid": "This password reset link is invalid or has expired.",
     "auth.password_reset.reset.done": "Your password has been reset. You can log in with it now.",
+    "auth.password_reset.reset.access_ended": "Your personal access tokens and connected clients have stopped working. Set up again the ones you still need.",
     "auth.password_reset.expired.title": "This link has expired",
     "auth.password_reset.expired.description": "Password reset links work once, for an hour. Ask for a new one.",
     "auth.password_reset.expired.action": "Request a new link",

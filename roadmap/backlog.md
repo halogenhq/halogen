@@ -11,7 +11,6 @@ None.
 | Feature | Why | Size | Phase |
 |---|---|---|---|
 | The assistant in a record's discussion | D55 keeps it for 1.0 | L | P56 |
-| Choose what a password reset does to a user's access tokens and connected apps: keep them, end them, or let the panel say. An ordinary password change keeps them | One answer in every language, and a line in the docs | S | P54 |
 | Screens inside Claude, ChatGPT and VS Code, through MCP Apps | D50 | L | P55 |
 
 ## Refused
