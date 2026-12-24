@@ -20,7 +20,7 @@ import { chunks } from '@/components/actions/action-chunks';
 import { ActionGroupMenu, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
 import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
-import { isPlacedOutside, recordActionRun, secondary } from '@/components/actions/record-actions';
+import { isPlacedOutside, recordActionRun } from '@/components/actions/record-actions';
 import { useFoldsActions } from '@/components/patterns/page-header';
 import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -161,7 +161,7 @@ export function HeaderActionBar({
                       </DropdownMenuGroup>
                   ),
               }
-            : { key: item.name, control: trigger(item, secondary(item)), menuItem: menuItem(item) },
+            : { key: item.name, control: trigger(item, { outlined: true }), menuItem: menuItem(item) },
     );
     const filled =
         slots.primary && trigger(slots.primary, { color: slots.primary.color ?? 'primary', outlined: false });

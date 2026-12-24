@@ -64,10 +64,13 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                 {color ? (
                                     <ColorPickerSwatch className="absolute inset-0 bg-(--color-picker-color)" />
                                 ) : (
-                                    <SlashIcon
+                                    <span
                                         aria-hidden="true"
-                                        className="absolute inset-0 size-full text-destructive"
-                                    />
+                                        title={t('forms.fields.color.empty')}
+                                        className="absolute inset-0"
+                                    >
+                                        <SlashIcon className="size-full text-destructive" />
+                                    </span>
                                 )}
                             </PopoverTrigger>
                             <PopoverContent anchor={group} align="start" className="w-64">
@@ -89,7 +92,7 @@ export function ColorPickerField(props: FieldProps<ColorPicker>) {
                                     <ColorPickerSlider
                                         channel="alpha"
                                         aria-label={t('forms.fields.color.alpha')}
-                                        className="relative h-3 w-full rounded-full bg-(image:--color-slider-background)"
+                                        className="relative h-3 w-full rounded-full alpha-track"
                                     >
                                         <ColorPickerSliderThumb className="size-4 rounded-full border-2 border-white bg-(--color-picker-color) shadow-sm" />
                                     </ColorPickerSlider>

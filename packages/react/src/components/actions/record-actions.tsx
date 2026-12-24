@@ -71,12 +71,6 @@ export function RecordActions(props: Props) {
 
 export type RowSlots = { primary?: ActionItem; menu?: ActionGroup };
 
-// An action beside a more important one, whose fill alone names the page's main action: its outline keeps a colour that
-// means something, which the primary's doesn't.
-export function secondary(action: Action): Partial<Action> {
-    return { outlined: true, color: action.color === 'primary' ? undefined : action.color };
-}
-
 // Whether the declaration places the action in the open: with a view, or with the width from which its label shows.
 export function isPlacedOutside(action: Action): boolean {
     return !!action.view || !!action.labeledFrom;

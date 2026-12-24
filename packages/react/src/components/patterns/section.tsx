@@ -71,31 +71,32 @@ export function Section({
     const [opened, setOpened] = useState(defaultOpen);
     const expanded = !collapsible || (open ?? opened);
     const Heading = headingLevel === 3 ? 'h3' : 'h2';
-    // Without a description, the title and the actions share a line.
     const header = (title || description || actions || collapsible) && (
-        <CardHeader>
-            {title && (
-                <CardTitle className={cn(!description && 'self-center')}>
-                    <Heading id={headingId} className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
-                        {icon}
-                        {title}
-                    </Heading>
-                </CardTitle>
-            )}
-            {description && <CardDescription>{description}</CardDescription>}
-            {(actions || collapsible) && (
-                <CardAction className={cn('flex items-center gap-2', !description && 'row-span-1')}>
-                    {actions}
-                    {collapsible && (
-                        <CollapsibleTrigger
-                            render={<Button type="button" variant="ghost" size="icon-sm" aria-labelledby={headingId} />}
-                        >
-                            <ChevronDownIcon
-                                aria-hidden="true"
-                                className={cn('transition-transform', expanded && 'rotate-180')}
-                            />
-                        </CollapsibleTrigger>
+        <CardHeader className="gap-y-0">
+            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="flex min-w-0 flex-col gap-1">
+                    {title && (
+                        <CardTitle>
+                            <Heading id={headingId} className="flex items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0">
+                                {icon}
+                                {title}
+                            </Heading>
+                        </CardTitle>
                     )}
+                    {description && <CardDescription>{description}</CardDescription>}
+                </div>
+                {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+            </div>
+            {collapsible && (
+                <CardAction className="row-span-1">
+                    <CollapsibleTrigger
+                        render={<Button type="button" variant="ghost" size="icon-sm" aria-labelledby={headingId} />}
+                    >
+                        <ChevronDownIcon
+                            aria-hidden="true"
+                            className={cn('transition-transform', expanded && 'rotate-180')}
+                        />
+                    </CollapsibleTrigger>
                 </CardAction>
             )}
         </CardHeader>

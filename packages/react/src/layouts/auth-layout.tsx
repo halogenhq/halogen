@@ -28,13 +28,13 @@ function Shell({ title, description, children }: Props) {
     return (
         <main
             data-halogen-density={panel.density}
-            className="flex min-h-svh flex-col items-center gap-4 bg-background p-4 pt-[16svh] md:p-6 md:pt-[16svh]"
+            className="flex min-h-svh flex-col items-center gap-6 bg-background p-4 pt-[16svh] md:p-6 md:pt-[16svh]"
         >
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />
             <div
                 className={cn(
-                    'flex w-full flex-col items-start gap-4',
+                    'flex w-full flex-col items-start gap-6',
                     MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm'],
                 )}
             >

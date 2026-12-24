@@ -108,7 +108,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     </TabsContent>
                 )}
                 {tabs.map((tab) => (
-                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-4 pt-2">
+                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-6 pt-2">
                         {tab.managers?.length
                             ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
                             : manager(tab, false, opened && open === tab.name)}
@@ -173,7 +173,7 @@ function ManagerSection({ tab, badge, heading, eager = false, wait, resource, re
 // Says what the badge counts for assistive technology.
 function TabBadge({ badge }: { badge: NavigationBadge }) {
     return (
-        <StatusBadge solid color={badge.color ?? undefined} title={badge.tooltip ?? undefined}>
+        <StatusBadge color={badge.color ?? undefined} title={badge.tooltip ?? undefined}>
             {badge.label}
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
         </StatusBadge>

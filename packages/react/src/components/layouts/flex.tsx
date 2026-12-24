@@ -59,7 +59,7 @@ export function FlexLayout({ component, className, ...props }: ComponentProps<'d
         <div data-slot="flex-container" className="@container">
             <div
                 data-slot="flex"
-                className={cn('flex flex-col gap-4', rows[component.from ?? 'default'], className)}
+                className={cn('flex flex-col gap-6', rows[component.from ?? 'default'], className)}
                 {...props}
             />
         </div>

@@ -165,7 +165,7 @@ export function MarkdownEditorField(props: Props) {
             <InputGroup className="h-auto">
                 <Tabs value={tab} onValueChange={(next) => next !== null && setTab(next)} className="w-full gap-0">
                     <InputGroupAddon align="block-start" className="border-b">
-                        <TabsList>
+                        <TabsList variant="line">
                             <TabsTrigger value="write">{t('forms.fields.editor.write')}</TabsTrigger>
                             <TabsTrigger value="preview">{t('forms.fields.editor.preview')}</TabsTrigger>
                         </TabsList>

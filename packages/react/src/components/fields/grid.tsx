@@ -18,12 +18,7 @@ export function GridLayout({
         <div data-slot="grid-container" className={cn(!fits && '@container')}>
             <div
                 data-slot="grid"
-                // The cards of a page's sections stand as far apart as its other cards.
-                className={cn(
-                    'grid gap-x-4 gap-y-5 has-[>*>[data-halogen-section]]:gap-y-4',
-                    layout.className,
-                    className,
-                )}
+                className={cn('grid gap-x-4 gap-y-6', layout.className, className)}
                 style={{ ...(layout.style as CSSProperties), ...style }}
                 {...props}
             />
