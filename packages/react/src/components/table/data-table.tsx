@@ -348,7 +348,8 @@ export function ListTable({
                 onApply={session.open}
                 onLayout={setLayout}
                 variant={narrow ? 'outline' : 'ghost'}
-                className={cn(narrow && 'w-full justify-start')}
+                // Its label ends at the edge of the tabs' row, which nothing follows it in.
+                className={cn(narrow ? 'w-full justify-start' : hasTabs && '-me-2.5')}
             />
         </Suspense>
     );

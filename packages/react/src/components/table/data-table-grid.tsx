@@ -80,12 +80,13 @@ const SELECT_CELL = 'w-[2.5rem] min-w-[2.5rem] ps-(--select-padding,var(--cell-p
 // selection's, so that the box lines up with its heading.
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
-    center: 'in-data-tight:[--cell-padding:0.25rem] text-center [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
-    end: 'in-data-tight:[--cell-padding:0.25rem] text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
+    center: 'in-data-tight:ps-1.75 in-data-tight:pe-0.5 text-center [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:mx-auto',
+    end: 'in-data-tight:ps-0.5 in-data-tight:pe-1.75 text-end [&:has([role=checkbox])]:pe-(--cell-padding) [&_:is(svg,[data-slot=skeleton]):not(:is(span,button)_*)]:ms-auto',
 };
 
 // 24 px between the end of a column and the start of the next, and 16 px in a table that would scroll (`useTableFit`).
-// There a column of icons or numbers, which its heading alone keeps wide, takes 4 px on each side.
+// There a column of icons or numbers, which its heading alone keeps wide, takes the room of its heading's button on one
+// side, 7 px, and 2 px on the other.
 const CELL_PADDING = '[--cell-padding:0.75rem] data-tight:[--cell-padding:0.5rem]';
 const CELL = 'px-(--cell-padding) first:ps-(--select-padding,var(--cell-padding)) has-[[data-cell-description]]:py-2.5';
 
