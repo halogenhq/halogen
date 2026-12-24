@@ -102,12 +102,12 @@ A resource's form offers itself to the assistant while it shows (`useFormOffer` 
 
 ## Rich content
 
-- **The rich editor** is TipTap over HTML that the server sanitizes. Its toolbar is a UI SDK Toolbar below `--sticky-offset`, and its state is in `tools-context.tsx`.
-- **Mentions and merge tags** open UI SDK's Trigger Menu. `mentions.ts` adapts TipTap to it, and the discussions' text field uses UI SDK's adapter.
+- **The rich editor** is TipTap over HTML that the server sanitizes. Core's `./rich-editor` holds its extensions, what each tool runs and shows (`RICH_TEXT_TOOLS`, `toolStates`) and how a value reads and is written (`toContent`, `toValue`). The renderer draws it: the toolbar, a UI SDK Toolbar below `--sticky-offset`, with an icon for each tool in `tool-icons.ts`, and its state in `tools-context.tsx`.
+- **Mentions and merge tags** open UI SDK's Trigger Menu. Core's `editorAdapter` adapts TipTap to it, and the discussions' text field uses UI SDK's adapter.
 - **A plugin's extensions** load from the registry before the editor is drawn, once for each set of plugins. One that fails is logged, and the editor works without it.
-- **A custom block** has a form in a dialog, a preview that the server renders and a frame with its buttons.
+- **A custom block** is core's node `CustomBlock`, which the renderer extends with its view: a form in a dialog, a preview that the server renders and a frame with its buttons.
 - **The Markdown editor** is a textarea with a toolbar. Its preview, as a Markdown entry, goes through core's `renderMarkdown` (`./markdown`), `marked` and then DOMPurify, and `withImageSources` gives the pending images their local URLs.
-- **Collaboration** shares a Yjs document through `./collaboration`, over the record's channel and its `collaboration` endpoint.
+- **Collaboration** shares a Yjs document through `./rich-editor-collaboration`, over the record's channel and its `collaboration` endpoint.
 - Markdown and rich text are drawn with the pattern `rich-content`.
 
 ## Multi-factor authentication and passkeys

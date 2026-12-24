@@ -1,12 +1,12 @@
 import { colorClass, type ActionGroup } from '@halogenhq/core';
 import type { BoardLane } from '@halogenhq/core/board';
+import { isSelecting } from '@halogenhq/core/table';
 import { createMenuController, type MenuController } from '@ui-sdk/react/menu';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { use, useRef, type RefObject } from 'react';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/patterns/button';
 import { RowsContext, type RowState } from '@/components/table/data-table-cells';
-import { isSelecting } from '@/components/table/selection-strip';
 import {
     DropdownMenu,
     DropdownMenuContent,

@@ -1,4 +1,4 @@
-import type { Selection } from '@halogenhq/core/table';
+import { isSelecting, type Selection } from '@halogenhq/core/table';
 import { use, type ReactNode } from 'react';
 import { ListCardContext } from '@/components/table/list-frame';
 import { WithSnapshot } from '@/hooks/use-snapshot';
@@ -55,6 +55,3 @@ export function SelectionStrip({ selection, bar, selectPage, sticky, below }: Pr
         </WithSnapshot>
     );
 }
-
-export const isSelecting = ({ keys, allMatching }: { keys: ReadonlySet<string>; allMatching: boolean }) =>
-    allMatching || keys.size > 0;

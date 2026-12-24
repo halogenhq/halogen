@@ -1,4 +1,5 @@
 import type { Resource } from '@halogenhq/core';
+import { showsCards } from '@halogenhq/core/table';
 import { CardsLoading } from '@/components/table/list-cards';
 import { SKELETON_ROWS } from '@/components/table/data-table-grid';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,13 +36,5 @@ export function DataTableLoading({ resource }: { resource: Resource }) {
                 </div>
             ))}
         </div>
-    );
-}
-
-// A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts out,
-// and a table with a columns layout lays its records out as cards at every width.
-export function showsCards(resource: Resource, narrow: boolean) {
-    return (
-        (resource.table.columnsLayout ?? []).length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true)
     );
 }

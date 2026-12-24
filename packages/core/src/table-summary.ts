@@ -1,4 +1,5 @@
 import type {
+    RecordGroup,
     Column,
     ColumnSummaries,
     DateFormat,
@@ -107,4 +108,15 @@ function valueText(column: TextColumn, value: unknown, locale: string, timeZone:
         if (date) return date.text;
     }
     return String(value);
+}
+
+// Where a group's summaries of the columns `summarized` show. A single column's fits the group's heading, and a
+// collapsed group shows nothing but its heading. Without a column in view, a row would show its heading alone.
+export function groupSummaryPlace(
+    group: Pick<RecordGroup, 'summaries'>,
+    summarized: Column[],
+    collapsed: boolean,
+): 'heading' | 'row' | null {
+    if (summarized.length === 0 || Object.keys(group.summaries ?? {}).length === 0) return null;
+    return summarized.length === 1 || collapsed ? 'heading' : 'row';
 }

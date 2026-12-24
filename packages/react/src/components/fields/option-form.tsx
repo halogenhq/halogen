@@ -1,4 +1,4 @@
-import { shownFields, type OptionForm, type SelectOption } from '@halogenhq/core';
+import { shownFields, type OptionForm, type SelectOption, modalWidth } from '@halogenhq/core';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FileProps } from '@/components/files/file-refresh';
 import { FormRenderer } from '@/components/form/form-renderer';
@@ -12,7 +12,6 @@ import { useFormSelector, useFormStore } from '@/hooks/use-form-store';
 import { cn } from '@/lib/cn';
 import { useJson } from '@/lib/http';
 import { useTranslator } from '@/lib/i18n';
-import { modalWidth } from '@/lib/modal-width';
 
 // Keeps the option form's errors off the fields of the page's own form.
 const ERROR_BAG = 'optionForm';

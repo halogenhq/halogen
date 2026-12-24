@@ -1,10 +1,15 @@
-import { type NavigationBadge, type RelationManagerTab, type Resource, type ResourceRecord } from '@halogenhq/core';
+import {
+    type NavigationBadge,
+    type RelationManagerTab,
+    type Resource,
+    type ResourceRecord,
+    managerProp,
+} from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { NameTip } from '@/components/patterns/tip';
 import { StatusBadge } from '@/components/patterns/status-badge';
-import { managerProp } from '@/components/relation-managers/manager-prop';
 import { TableSkeleton } from '@/components/relation-managers/manager-skeleton';
 import { Suspense } from '@/components/suspense';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

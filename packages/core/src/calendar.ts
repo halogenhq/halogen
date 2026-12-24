@@ -132,3 +132,73 @@ export function daysSlot(calendar: Calendar, first: string, last: string, zone: 
     const at = (date: string) => wireOf({ date, time: SLOT.start }, calendar, zone) ?? date;
     return { start: at(first), end: shifted(calendar, at(last), { minutes: SLOT.minutes }, zone) };
 }
+
+// A date and a wall time read the same in every zone.
+export function calendarZone(calendar: Calendar, timeZone: string): string {
+    return calendar.withoutTime || calendar.withoutTimezone ? 'UTC' : timeZone;
+}
+
+// The day in the zone, on whose midnight a grid of days hands it over.
+export function dayText(day: Date, zone: string): string {
+    return partsOf(day.toISOString(), {}, zone).date!;
+}
+
+export function takesDay(calendar: Calendar, span: CalendarSpan, day: string, zone: string): boolean {
+    const dayOf = (value: string) => partsOf(value, calendar, zone).date ?? '';
+    return dayOf(span.start) <= day && day <= dayOf(span.end ?? span.start);
+}
+
+// As a screen reader hears where a record stands.
+export function spanWords(calendar: Calendar, { start, end }: CalendarSpan, zone: string, locale: string): string {
+    const at = (value: string) => new Date(calendar.withoutTimezone ? `${value.slice(0, 19)}Z` : value);
+    const format = new Intl.DateTimeFormat(locale, {
+        dateStyle: 'full',
+        ...(!calendar.withoutTime && { timeStyle: 'short' }),
+        timeZone: zone,
+    });
+    return end ? format.formatRange(at(start), at(end)) : format.format(at(start));
+}
+
+// A moment that the calendar's grid hands over, with its text in the calendar's zone, as the wire holds it.
+export function momentOf(calendar: Calendar, at: Date, text: string): string {
+    if (calendar.withoutTime) return text.slice(0, 10);
+    return calendar.withoutTimezone ? text.slice(0, 19) : at.toISOString();
+}
+
+// Where the user put an event on the grid, which ends a run of days on the day after its last.
+export function placedSpan(
+    calendar: Calendar,
+    event: { start: Date | null; startStr: string; end: Date | null; endStr: string },
+): CalendarSpan {
+    const end = event.end && momentOf(calendar, event.end, event.endStr);
+    return {
+        start: momentOf(calendar, event.start!, event.startStr),
+        end: end && calendar.withoutTime ? dayBefore(end) : end,
+    };
+}
+
+export const SNAP_MINUTES = 15;
+
+// How far an arrow key moves the held record: along the hours of a day in a grid of hours, else over the days.
+export function keyStep(key: string, view: CalendarView, timed: boolean, rtl: boolean): CalendarStep | null {
+    const across = rtl ? -1 : 1;
+    const down = view === 'month' ? 7 : 1;
+    switch (key) {
+        case 'ArrowLeft':
+            return { days: -across };
+        case 'ArrowRight':
+            return { days: across };
+        case 'ArrowUp':
+            return timed ? { minutes: -SNAP_MINUTES } : { days: -down };
+        case 'ArrowDown':
+            return timed ? { minutes: SNAP_MINUTES } : { days: down };
+        default:
+            return null;
+    }
+}
+
+// Whether the record starts on one of the days that the calendar shows, whose end is the midnight after the last.
+export function startsWithin({ start }: CalendarSpan, days: { start: Date; end: Date }): boolean {
+    const at = Date.parse(start);
+    return at >= days.start.getTime() && at < days.end.getTime();
+}

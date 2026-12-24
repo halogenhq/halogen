@@ -40,7 +40,7 @@ The contract, the conformance data outside the browser suite, `@halogenhq/core`,
 - `no-restricted-imports` in the root `.oxlintrc.json`, which refuses a framework's import outside a renderer.
 - `neutrality:check` in the root `package.json`, an `npm ls` that finds no framework under core or the conformance package.
 
-Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream, `libphonenumber-js` for phone numbers. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
+Core may depend on the core packages of Inertia and UI SDK, and on what draws nothing: `marked` and `dompurify` for Markdown, `eventsource-parser` for the assistant's stream, `libphonenumber-js` for phone numbers, `yjs` and the framework-free packages of TipTap for the rich editor. A rule that two renderers would share belongs in core, with its dependency and its test. The renderer imports it from core, with no alias or re-export in between.
 
 | Concern | Owner |
 |---|---|
@@ -49,7 +49,9 @@ Core may depend on the core packages of Inertia and UI SDK, and on what draws no
 | Interface messages | Core's English keys and complete `en` and `vi` translations (D17, D82) |
 | Conditions, values, patches, requests, formats, storage, image and file rules, sanitizing | Core |
 | A keyboard or pointer behaviour that UI SDK lacks | A core primitive over `@ui-sdk/core`, drawn by the renderer |
-| Drawing, icons, charts, editors, the table library | The renderer |
+| What a component decides of its data: a class that depends on it, the columns that show, where a row leads, a chart's rows | A function of core, beside its test |
+| The rich editor's document, extensions and tools | Core, over TipTap's own packages. The renderer binds them to TipTap's adapter for its framework |
+| Markup, static classes, focus, contexts, icons, the chart, calendar, code editor and table libraries | The renderer |
 
 Never edit `contract.gen.ts`. A definition's `title` names its type, and `testing-halogen` has the recipe for a change to the wire.
 
@@ -62,6 +64,7 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `contract.gen.ts`, `types.ts`, `broadcast-events.ts`, `version.ts` | The wire's types, Inertia's augmentation, the broadcasts' names |
 | `components.ts`, `custom.ts`, `elements.ts` | `isBuiltin`, `isLayout` and their like, `placement`, `unreachable`, what an operation shows, and the props that a host's component or element gets |
 | `form-*.ts`, `field-text.ts`, `expr.ts`, `mask.ts` | [Forms](references/forms.md), the assistant's suggestions among them |
+| `part-load-error.ts`, `focus-first-empty.ts`, `relation-managers.ts` | A part whose code didn't arrive and its retry, the field that a dialog's form focuses, the prop of a related table |
 | `table-*.ts`, `saved-views.ts`, `record.ts`, `rows.ts` | [Lists](references/lists.md) |
 | `writes.ts`, `errors.ts`, `undo.ts`, `cache-tags.ts` | Requests, their failures and what they invalidate |
 | `navigation.ts`, `slow-visits.ts`, `toast.ts`, `session-ended.ts`, `stuck.ts`, `login.ts`, `member.ts` | The shell's rules |
@@ -72,10 +75,12 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | Entry | What it holds |
 |---|---|
 | `./registry` | The host's components, pages, elements, icons and editor extensions |
-| `./form-session`, `./page-cards`, `./grid`, `./stepper`, `./sortable` | A form's session, its cards, grids, steps and reordering |
+| `./form-session`, `./form-layout`, `./page-cards`, `./grid`, `./stepper`, `./sortable` | A form's session, which of its layouts hide and what they count, its cards, grids, steps and reordering |
 | `./realtime` | The panel's connection, a record's presence and its live form |
 | `./upload`, `./image`, `./rich-content`, `./date-time`, `./number-input`, `./phone`, `./collaboration` | What one kind of field needs |
 | `./table`, `./rows`, `./filters`, `./date-filter`, `./query-builder`, `./import` | A list's parts |
+| `./rich-editor` | The rich editor's extensions, tools, triggers and value, on TipTap |
+| `./rich-editor-collaboration` | A collaborative editor's shared document and carets, which load Yjs |
 | `./board`, `./calendar` | Where a card or a record goes on a board and a calendar, and what the move writes |
 | `./record-summaries` | The summaries that a client-side table adds up over the records that it holds |
 | `./action-run` | The actions of a page: their modal and their runs |
@@ -86,7 +91,8 @@ Never edit `contract.gen.ts`. A definition's `title` names its type, and `testin
 | `./markdown` | Markdown made safe: a field's or an entry's (`renderMarkdown`), and what the model wrote (`renderAnswer`) |
 | `./side-panel` | The handle that sizes the side panel |
 | `./codes` | The codes of a standard by the names that `Intl` gives them, for a select of codes and for a value that shows one |
-| `./chart`, `./formatted-value`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
+| `./chart`, `./chart-shape` | A chart's marks, height and formats, and the rows and series that its drawing gives its library, which load with the drawing |
+| `./formatted-value`, `./heading`, `./record-modal`, `./tenant-menu`, `./discussions`, `./database-notifications`, `./multi-factor-authentication` | Other parts that load on their own |
 | `./lang/en.json`, `./tokens.css`, `./preset.css`, `./fonts.css`, `./plugin.css` | The catalog and the stylesheets |
 
 A JavaScript entry is an `exports` key with its `@halogenhq/source`, `types` and `import`. `vite.lib.config.ts` reads the keys, so nothing else lists them.

@@ -1,6 +1,6 @@
+import { PartLoadError, resetFailedParts } from '@halogenhq/core';
 import { Component, use, type ReactNode } from 'react';
 import { Button } from '@/components/patterns/button';
-import { PartLoadError, resetFailedParts } from '@/lib/part-load-error';
 import { useTranslator } from '@/lib/i18n';
 import { LocaleContext } from '@/lib/panel-context';
 
