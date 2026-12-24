@@ -1,21 +1,28 @@
 import { onMount } from 'svelte';
 import type { Current } from '@/lib/use-snapshot.svelte';
 
-// Once the first page has hydrated, in the browser alone.
-let hydrated = false;
+// Whether a component that mounts may draw what the browser knows: once the first page has hydrated, or from the start
+// where the server rendered none.
+let hydrated = typeof document !== 'undefined' && !document.querySelector('[data-server-rendered]');
+
+export const isHydrated = () => hydrated;
+
+export function markHydrated() {
+    hydrated = true;
+}
 
 // `false` while the server renders the page and while the browser takes its markup over, whose first render has to draw
 // the same, and `true` once the component has mounted. A component that mounts after the first page has hydrated starts
 // from `true`.
 export function useIsHydrated(): Current<boolean> {
-    let isHydrated = $state(hydrated);
+    let current = $state(hydrated);
     onMount(() => {
         hydrated = true;
-        isHydrated = true;
+        current = true;
     });
     return {
         get current() {
-            return isHydrated;
+            return current;
         },
     };
 }

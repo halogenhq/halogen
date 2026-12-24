@@ -1,6 +1,6 @@
 <script lang="ts">
     import type { Snippet } from 'svelte';
-    import { Button } from '@/components/ui/button';
+    import { Button } from '@/components/patterns/button';
     import { useTranslator } from '@/lib/i18n';
 
     let { children, retry }: { children: Snippet; retry: () => void } = $props();

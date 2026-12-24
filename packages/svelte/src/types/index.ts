@@ -6,3 +6,6 @@ export type LayoutProps = PageLayoutProps<Snippet>;
 
 // A component's own element: the props to spread on it and the content to render inside.
 export type Render = Snippet<[{ props: Record<string, unknown>; children?: Snippet }]>;
+
+// What a prop shows where another renderer's takes a node: words alone, or a snippet.
+export type Content = string | Snippet;

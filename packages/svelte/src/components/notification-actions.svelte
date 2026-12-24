@@ -3,7 +3,7 @@
     import { Link, router } from '@inertiajs/svelte';
     import type { ComponentProps, Snippet } from 'svelte';
     import Icon from '@/components/icon.svelte';
-    import { Button } from '@/components/ui/button';
+    import { Button } from '@/components/patterns/button';
     import { cn } from '@/lib/cn';
     import { toastErrors } from '@/lib/writes';
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { resetFailedParts } from '@halogenhq/core';
     import { untrack, type Snippet } from 'svelte';
 
     // Keeps what a part throws as it draws in the part's place, where the user may try it again. What an event's
@@ -34,5 +35,10 @@
 
 <svelte:boundary onerror={keep}>
     {@render children()}
-    {#snippet failed(error, reset)}{@render fallback(reset, error)}{/snippet}
+    {#snippet failed(error, reset)}
+        {@render fallback(() => {
+            resetFailedParts();
+            reset();
+        }, error)}
+    {/snippet}
 </svelte:boundary>
