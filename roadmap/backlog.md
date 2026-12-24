@@ -4,9 +4,7 @@ Bugs and features that no release has yet. Take a bug before a feature, and the 
 
 ## Bugs
 
-| Bug | Who meets it | Size | Phase |
-|---|---|---|---|
-| A shared draft whose images can't be settled refuses later saves, in Rust | Editors of one text, very rarely | M | P61 |
+None.
 
 ## Features
 

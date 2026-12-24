@@ -1,9 +1,9 @@
 //! A post's article, which its writer and its editor write together during review: their edits
 //! meet in a draft that changes no post until one of them saves, only those who may edit the post
 //! join it, a long feature's draft keeps its whole history on every engine, an image that one of
-//! them attaches is the other's to save too and settles in the draft once saved, a ready post's
-//! frozen article has no draft to join, and a draft that nobody touched for a month goes with the
-//! schedule's `halogen:prune`.
+//! them attaches is the other's to save too and settles in the draft once saved, or stays for the
+//! next save while the draft can't settle, a ready post's frozen article has no draft to join, and a
+//! draft that nobody touched for a month goes with the schedule's `halogen:prune`.
 
 use app::admin::resources::PostResource;
 use app::models::{CollaborationDraft, Post, Role, Stage, User};
@@ -16,6 +16,7 @@ use laravel::broadcast;
 use laravel::http::client::Attachment;
 use laravel::model::{create, update};
 use laravel::storage;
+use laravel::stream::TryStreamExt;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
@@ -540,5 +541,53 @@ async fn a_save_leaves_a_stored_draft_that_nests_too_deep(app: Application) -> l
         .assert_redirect_contains(&format!("/admin/forge/posts/{}", post.id));
     let content = Post::find_or_fail(post.id).await?.content.expect("the article");
     assert!(content.contains("posts/"), "{content}");
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn an_image_whose_draft_cant_settle_is_still_the_editors_to_save(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let local = storage::fake("local")?;
+    let (writer, editor, post) = in_review().await?;
+    let _broadcasts = broadcast::fake();
+    let token = attach(&app, &writer, &post).await.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+    let article = illustrated(&token);
+    app.halogen()
+        .tenant(&forge)
+        .start_draft::<PostResource>(post.id, Post::content, &article)
+        .acting_as_past_challenge(&writer)
+        .await
+        .assert_json_path("accepted", true);
+    let save = |user: &User| {
+        app.halogen()
+            .tenant(&forge)
+            .update_raw::<PostResource>(
+                post.id,
+                json!({ "title": post.title, "content": format!(r#"<img alt="The pipeline" data-id="{token}">"#) }),
+            )
+            .acting_as_past_challenge(user)
+    };
+    let edit_page = format!("/admin/forge/posts/{}", post.id);
+
+    // A draft that can't be read stays as it is, and so does the upload that its image names.
+    let mut draft = CollaborationDraft::query().first_or_fail().await?;
+    update!(draft { state: nested(50_000) }).await?;
+    save(&writer).await.assert_redirect_contains(&edit_page);
+    let waiting: Vec<String> = local.all_files("halogen-tmp").try_collect().await?;
+    assert_eq!(waiting.len(), 1, "{waiting:?}");
+
+    // Minh's form still holds the token, which his save stores and settles.
+    update!(draft { state: article }).await?;
+    save(&editor).await.assert_redirect_contains(&edit_page);
+    let [[Some(path), _]] = &draft_images(&app, &editor, &post).await?[..] else {
+        panic!("the draft holds one image");
+    };
+    assert!(path.starts_with("posts/"), "{path}");
+    local.assert_exists(path).await;
+    let waiting: Vec<String> = local.all_files("halogen-tmp").try_collect().await?;
+    assert!(waiting.is_empty(), "{waiting:?}");
     Ok(())
 }

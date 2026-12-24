@@ -7,7 +7,8 @@ parameters:
         - docs/database/migrations
     configDirectories:
         - docs/maintenance-banner/config
-        - docs/plugins/config
+        - config
+        - docs/app/Plugins/Services/config
     paths:
         - app
         - database

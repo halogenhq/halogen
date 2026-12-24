@@ -18,7 +18,7 @@ abstract class Cluster
     use ShowsInNavigation;
 
     /**
-     * @internal
+     * The cluster of a class, such as the one that an application named to a plugin.
      *
      * @param  class-string<self>  $class
      */

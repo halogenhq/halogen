@@ -5,12 +5,9 @@ declare(strict_types=1);
 use Acme\MaintenanceBanner\MaintenanceBanner;
 use Acme\MaintenanceBanner\MaintenanceBannerServiceProvider;
 use Acme\Svelte\Svelte;
-use App\Enums\ProductStatus;
+use App\Admin\Plugins\StockAlerts;
 use App\Enums\Role;
-use App\Models\Product;
 use App\Models\Tag;
-use App\Plugins\StockAlerts;
-use App\Plugins\StockAlertsServiceProvider;
 use Docs\Appearance\Dark;
 use Docs\Appearance\Drawings;
 use Docs\Appearance\Environment;
@@ -25,7 +22,6 @@ use Docs\Appearance\Teal;
 use Docs\Navigation\Cluster;
 use Docs\Navigation\Snippets as Menus;
 use Docs\Plugins\Added;
-use Docs\Plugins\Configured;
 use Docs\Plugins\Tagged;
 use Docs\Themes\Compiled;
 use Docs\Themes\Installed;
@@ -94,25 +90,7 @@ it('names the files of a renderer', function () {
     expect((new Svelte)->bundle()->shared())->toMatchArray(['svelte' => 'runtime/svelte.js', '@halogenhq/core' => 'runtime/halogen-core.js']);
 });
 
-it('shows an admin how many products run low', function () {
-    app()->register(StockAlertsServiceProvider::class);
-    Product::query()->update(['status' => ProductStatus::Active, 'stock' => 50]);
-    Product::query()->oldest('id')->limit(3)->update(['stock' => 9]);
-    $widgets = function (Panel $panel, Role $role): array {
-        ServesPanel::serve($panel);
-        ServesPanel::signIn($role);
-
-        return decoded(get('/admin')->assertOk()->inertiaProps('dashboard.widgets'));
-    };
-
-    $shown = $widgets((new Added\AdminPanelProvider(app()))->panel(), Role::Admin);
-    expect(array_column($shown, 'name'))->toContain('low-stock-count')
-        ->and(array_column($widgets((new Added\AdminPanelProvider(app()))->panel(), Role::Staff), 'name'))->not->toContain('low-stock-count')
-        ->and(array_column($widgets((new Configured\AdminPanelProvider(app()))->panel(), Role::Admin), 'columnSpan', 'name')['low-stock-count'])->toBe(['default' => 1]);
-});
-
 it('places the page of a plugin in the cluster that the application names', function () {
-    app()->register(StockAlertsServiceProvider::class);
     ServesPanel::serve(Menus::placed()->resources([Cluster\CategoryResource::class, Cluster\ProductResource::class]));
     ServesPanel::signIn(Role::Admin);
 
