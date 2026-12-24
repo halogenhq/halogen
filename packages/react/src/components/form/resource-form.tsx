@@ -25,7 +25,7 @@ import {
 import { usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import { FormActionsBar, FormStatus } from '@/components/form/form-actions-bar';
-import { FormRenderer } from '@/components/form/form-renderer';
+import { cardsWidth, FormRenderer } from '@/components/form/form-renderer';
 import { PanelLink } from '@/components/panel-link';
 import { Banner } from '@/components/patterns/banner';
 import { hasWizard, WizardActions } from '@/components/layouts/wizard-actions';
@@ -337,7 +337,10 @@ function DraftedForm({
                 </WizardActions>
                 <RenderHook hook="formEnd" />
                 {!wizard && (
-                    <FormActionsBar sticky={!!resource.formActionsAreSticky}>
+                    <FormActionsBar
+                        sticky={!!resource.formActionsAreSticky}
+                        className={cardsWidth(resource.form.components, record ? 'edit' : 'create')}
+                    >
                         {submit()}
                         {cancel}
                         {statusLine}

@@ -464,6 +464,11 @@ function ContentItem({ component, place, context }: ItemProps<ContentComponent>)
 // A form's own `maxWidth` lifts it (`formWidth`).
 const CARD_WIDTH = 'max-w-[var(--form-width,48rem)]';
 
+// What stands under the cards ends where the widest does.
+export function cardsWidth(components: Component[], operation: Operation) {
+    return pageCards(components, operation).some((card) => card.fills) ? undefined : CARD_WIDTH;
+}
+
 // Core's `pageCards`: a component that draws its own card shows as it is, and each run of the others sits in a card of
 // its own, where a section is drawn flat. In a card that holds the whole form, a line parts them.
 function Cards({ components, context }: { components: Component[]; context: FormContext }) {

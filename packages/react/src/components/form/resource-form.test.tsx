@@ -56,6 +56,21 @@ function issues(locked: boolean) {
 }
 
 describe('ResourceForm', () => {
+    it.each([
+        ['a form of fields, whose card its bar ends with', [text('title', 'Title')], true],
+        [
+            'a form that takes the page, as its bar does',
+            [{ component: 'RichEditor', name: 'body', label: 'Body' }],
+            false,
+        ],
+    ])('draws %s', (_, components, narrow) => {
+        const resource = { ...issues(false), formActionsAreSticky: true } as Resource;
+        resource.form = { ...resource.form, components: components as Component[] };
+        const { container } = render(<ResourceForm resource={resource} />);
+        const bar = container.querySelector('[data-sticky-action-bar] > *')!;
+        expect(bar.className.includes('--form-width')).toBe(narrow);
+    });
+
     it("moves a locked record's wizard between steps without asking the server to validate (B2)", async () => {
         const fetch = vi.spyOn(globalThis, 'fetch');
         render(<ResourceForm resource={issues(true)} record={{ id: 1, title: 'Spring' }} />);

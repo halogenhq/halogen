@@ -40,7 +40,7 @@ export function SubNavigation({ items, children }: Props) {
         <div
             data-halogen-sub-navigation={position}
             className={cn(
-                'flex min-w-0 gap-4',
+                'flex min-w-0 gap-3 sm:gap-5',
                 column ? 'items-start' : 'flex-col',
                 column && position === 'end' && 'flex-row-reverse',
             )}
