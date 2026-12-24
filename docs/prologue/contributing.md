@@ -35,6 +35,7 @@ A good way to learn an area is to follow one value. Start at the builder that a 
 | `packages/react`, `packages/vue`, `packages/svelte` | The renderers, each with its styles, the templates of the generators and the samples of this documentation |
 | `packages/conformance` | The tests for renderers and custom elements |
 | `rust/halogen-<renderer>`, and `<renderer>` in `go` and `php` | The built renderers, as each language ships them |
+| `examples` | The files that the two demos share in every language, such as the components and the logos |
 | `examples/demo` in `rust`, `go` and `php` | The Forge, the demo of a magazine, with its Redirects plugin |
 | `examples/shop` in `rust`, `go` and `php` | Shop, the store that the samples of this documentation come from |
 
@@ -138,7 +139,7 @@ Shop and The Forge are applications of their own, in `php/examples`. Run `compos
 
 A feature also needs a place in the demo, where others can try it. Put it where a magazine would use it. The demo data must be the same each time, and a test picks its user by role.
 
-Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/rust/examples/demo/README.md#coverage-map), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
+Then add a row to the [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/forge/README.md#coverage-map), with the code and the tests in each language. If the magazine has no use for the feature, add it to the list **Not placed**.
 
 ## Writing the documentation
 

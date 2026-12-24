@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::models::Location;
 
 /// What the `LocationColumn` and `LocationEntry` components receive besides their own props, which
-/// `resources/js/halogen/location.schema.json` describes, with their `Location` under its `$defs`.
+/// `examples/forge/schemas/location.schema.json` describes, with their `Location` under its `$defs`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocationProps {

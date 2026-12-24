@@ -17,7 +17,6 @@ interface Forge {
     reverb: Record<string, string>;
     // The variable that has it ask for the panel's pages from Node.
     ssr: string;
-    overrides: string;
     missing: RegExp[];
     // Whether it runs the Operations plugin.
     hasOperations: boolean;
@@ -44,8 +43,6 @@ const forges: Record<string, Forge> = {
                 'debug/halogen-demo',
             ),
         ),
-        // Its wording of the panel's messages.
-        overrides: 'resources/lang/overrides',
         missing: [],
         hasOperations: true,
     },
@@ -53,7 +50,6 @@ const forges: Record<string, Forge> = {
         app: fileURLToPath(new URL('../../go/examples/demo', import.meta.url)),
         // `go build` names the binary after the module.
         ...compiled(fileURLToPath(new URL('../../go/examples/demo/demo', import.meta.url))),
-        overrides: 'resources/lang/overrides',
         // The scenarios that wait for Go. A pattern reads the project, the file, the run's E2E_TAG and then the title.
         missing: [],
         hasOperations: true,
@@ -77,7 +73,6 @@ const forges: Record<string, Forge> = {
         // It polls the cache for a restart, and ends where the seed has just dropped the cache's table.
         reverb: { CACHE_STORE: 'array' },
         ssr: 'INERTIA_SSR_ENABLED',
-        overrides: 'resources/messages',
         // It runs none of the official plugins but Redirects.
         missing: [/roles\.spec/],
         hasOperations: false,
@@ -94,18 +89,20 @@ if (!(language in forges)) {
 export const forge = Object.assign(forges[language], { language });
 
 const core = fileURLToPath(new URL('../../packages/core/lang', import.meta.url));
+// Every Forge's own words, and its wording of the panel's messages in `overrides`.
+const own = fileURLToPath(new URL('../../examples/forge/lang', import.meta.url));
 
 // The panel's interface messages in `locale`, with The Forge's own wording.
 export function catalog(locale: string): Record<string, string> {
     const messages = JSON.parse(readFileSync(join(core, `${locale}.json`), 'utf8'));
-    const overrides = JSON.parse(readFileSync(join(forge.app, forge.overrides, `${locale}.json`), 'utf8'));
+    const overrides = JSON.parse(readFileSync(join(own, 'overrides', `${locale}.json`), 'utf8'));
     return { ...messages, ...overrides };
 }
 
 // The Forge's own words, written in English, as `locale` reads them from its `lang` file.
 export function translated(locale: string, text: string): string {
     if (locale === 'en') return text;
-    const words = JSON.parse(readFileSync(join(forge.app, 'lang', `${locale}.json`), 'utf8'))[text];
+    const words = JSON.parse(readFileSync(join(own, `${locale}.json`), 'utf8'))[text];
     if (words === undefined) throw new Error(`The Forge's \`${locale}\` words lack "${text}".`);
     // A counted text holds its plural forms. Vietnamese has `other` alone.
     return typeof words === 'string' ? words : words.other;

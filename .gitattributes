@@ -5,7 +5,7 @@
 /rust/halogen-*/ssr/** binary linguist-generated
 /go/*/ssr/dist/** binary linguist-generated
 /php/*/ssr/** binary linguist-generated
-/rust/examples/demo/public/build/** binary linguist-generated
+/examples/forge/frontend/dist/** binary linguist-generated
 /rust/halogen-*/stubs/** linguist-generated
 /go/*/stubs/** linguist-generated
 /go/console/stubs/** -linguist-generated
@@ -23,10 +23,14 @@
 /php/resources/dev-mcp/*.json linguist-generated
 /php/resources/lang/*.json linguist-generated
 /go/examples/demo/admin/script.json linguist-generated
+/go/examples/demo/database/seeders/media/** linguist-generated
+/*/examples/demo/themes/forge/dist/theme.css linguist-generated
+/*/examples/demo/plugins/redirects/dist/** linguist-generated
+/*/examples/demo/plugins/redirects/resources/js/** linguist-generated
+/rust/examples/demo/plugins/redirects/lang/vi.json linguist-generated
+/go/examples/demo/plugins/redirects/lang/vi.json linguist-generated
 /go/examples/demo/lang/vi.json linguist-generated
-/php/examples/demo/lang/vi.json linguist-generated
 /go/examples/demo/resources/lang/** linguist-generated
-/php/examples/demo/resources/messages/** linguist-generated
 /rust/halogen-schema/contract/v1/** linguist-generated
 /go/schema/contract/v1/** linguist-generated
 /php/resources/contract/v1/** linguist-generated

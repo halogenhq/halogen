@@ -127,8 +127,8 @@ final class AdminPanelProvider extends PanelProvider
             ->timezone('Asia/Ho_Chi_Minh')
             ->timezoneUsing(fn (Request $request): ?string => $request->user()?->timezone)
             ->localeUsing(fn (Request $request): ?string => $request->user()->locale ?? $request->getPreferredLanguage(['en', 'vi']))
-            ->translations('en', resource_path('messages/en.json'))
-            ->translations('vi', resource_path('messages/vi.json'))
+            ->translations('en', base_path('../../../examples/forge/lang/overrides/en.json'))
+            ->translations('vi', base_path('../../../examples/forge/lang/overrides/vi.json'))
             // The newsletter goes out in both.
             ->contentLocale('en', 'English')
             ->contentLocale('vi', 'Vietnamese')

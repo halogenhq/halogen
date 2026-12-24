@@ -36,7 +36,7 @@ Rust paths in the following sections start at `rust/halogen/src/` unless a works
 | Program access                            | `records/`, `api/`, `ai/`, `assistant/`, `screens/`                                            |
 | Wire                                      | `contract/v1/`, `rust/halogen-schema/src/`, `go/schema/`                                       |
 | Shared logic and drawing                  | `packages/core/src/`, `packages/{react,vue,svelte}/src/components/`                            |
-| Examples and expected behavior            | `rust/examples/demo/`, `go/examples/demo/`, `conformance/`                                     |
+| Examples and expected behavior            | `examples/forge/`, `{rust,go,php}/examples/demo/`, `conformance/`                              |
 
 When a file grows into a directory, keep its module name. Put the shared declarations and re-exports in `mod.rs`, each concern in a file of its own and the tests beside the behavior they describe.
 
@@ -234,7 +234,7 @@ Declare the component on the server and register the drawing through an asset mo
 
 ## The Forge
 
-Read the [coverage map](../../../rust/examples/demo/README.md#coverage-map) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
+Read the [coverage map](../../../examples/forge/README.md#coverage-map) before choosing a place. The staff work under `/admin/forge` and `/admin/anvil`. Contributors manage drafts in Vietnamese under `/write`. Use the magazine's real workflow, policies based on `Role` and deterministic seed. A domain change includes its create migration, factory, seed and tenant ownership.
 
 Update the shared row with the reason, declarations, tests in each implementation and docs link. If the feature fits nowhere, record it under “Not placed” with its tests. If the magazine requires unsupported behavior, record the gap in the owning phase or backlog. Keep the demo resettable from the user menu and on deployment. For assistant scenarios, use `conformance/assistant/script.json` and its Go demo copy.
 

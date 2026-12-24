@@ -14,7 +14,10 @@ pub async fn publications() -> laravel::Result<()> {
     super::staff().await?;
 
     storage::disk("public")?
-        .put("publications/forge.svg", include_bytes!("../../public/logo-mark.svg"))
+        .put(
+            "publications/forge.svg",
+            include_bytes!("../../../../../examples/forge/media/publications/forge.svg"),
+        )
         .await?;
     let forge = create!(Publication {
         name: "The Forge",

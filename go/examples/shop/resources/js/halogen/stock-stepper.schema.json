@@ -1,14 +1,1 @@
-{
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "StockStepperProps",
-    "description": "What the `StockStepper` component receives from the server's `StockStepperProps`, and under `$defs` its column's value.",
-    "type": "object",
-    "properties": {
-        "step": { "type": "integer", "minimum": 1 }
-    },
-    "required": ["step"],
-    "additionalProperties": false,
-    "$defs": {
-        "StockStepperValue": { "type": "integer" }
-    }
-}
+../../../../../../examples/shop/schemas/stock-stepper.schema.json

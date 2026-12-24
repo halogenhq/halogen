@@ -27,7 +27,7 @@ use function Pest\Laravel\patchJson;
 use function Pest\Laravel\post;
 use function Pest\Laravel\postJson;
 
-const SCHEMAS = __DIR__.'/../../../../rust/examples/demo/resources/js/halogen';
+const SCHEMAS = __DIR__.'/../../../../examples/forge/schemas';
 
 function persona(Role $role): User
 {

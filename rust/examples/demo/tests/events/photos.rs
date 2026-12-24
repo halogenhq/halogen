@@ -335,7 +335,7 @@ async fn slides_whose_actions_listener_fails_stay_with_their_meetup(app: Applica
     let (public, local) = (storage::fake("public")?, storage::fake("local")?);
     let admin = staff(Role::Admin).await?;
     let rust = meetup("Rust night").await?;
-    let deck = include_bytes!("../../database/seeders/media/slides/shipping-rust.pdf").as_slice();
+    let deck = include_bytes!("../../../../../examples/forge/media/slides/shipping-rust.pdf").as_slice();
     let uploaded = app
         .halogen()
         .tenant(&forge)

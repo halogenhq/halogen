@@ -529,7 +529,7 @@ fn an_option_form_in_a_relation_managers_form_fails_the_boot_naming_its_select()
 }
 
 /// A page with a module that lists the venues' map picker alone, as after a component was registered in
-/// `resources/js/halogen-extensions.ts` and left out of the panel's list.
+/// `halogen-extensions.ts` and left out of the panel's list.
 #[test]
 fn a_component_that_no_asset_module_lists_fails_the_boot() {
     let panel = Panel::<User>::new(any_user)

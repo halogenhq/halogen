@@ -136,10 +136,8 @@ test("the page header's rules leave its other buttons and open confirmations alo
     const actions = page.getByRole('group', { name: 'Page actions' });
     for (const width of [1440, 390]) {
         await page.setViewportSize({ width, height: 900 });
-        expect(
-            await discussion.evaluate((button) => getComputedStyle(button).flexGrow),
-            `the Discussion button keeps its own width at ${width}`,
-        ).toBe('0');
+        // A resize replaces the button, so a script could read the one that just left.
+        await expect(discussion, `the Discussion button keeps its own width at ${width}`).toHaveCSS('flex-grow', '0');
         await expect(discussion, `it shows at ${width}`).toBeVisible();
         // A phone's form holds the other actions in its own bar.
         if (width === 390) {

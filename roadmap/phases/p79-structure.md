@@ -4,7 +4,7 @@
 - **Effort:** twelve tasks in six rounds, each round a few pull requests
 - **Source:** the audit of 2026-12-21, `roadmap/research/structure-2026-12-21.md`, and the maintainer's four answers to it (D86)
 - **Milestone:** M6
-- **Depends on:** D85 for the word `language`. T79.9 waits for P78's first release and P71's work in The Forge, which share its files.
+- **Depends on:** D85 for the word `language`.
 - **Priority:** must-v1
 - **Goal:** each language's folder holds only what is that language's, every list of languages in the tooling and CI is data that a third language extends by one entry, and no file takes every pull request's changes.
 
@@ -20,12 +20,12 @@
 | T79.6 | **Copy commits nightly and by hand.** `build.yml` runs on a schedule and on dispatch rather than on every push to `main`. AGENTS.md's CI section says when the copies land. | `.github/workflows/build.yml`, AGENTS.md | done |
 | T79.7 | **An AGENTS.md for each language.** `rust/AGENTS.md` and `go/AGENTS.md` hold that language's commands, names and rules; the root's keeps what every language shares, with one row a language in its tables. | AGENTS.md, `rust/AGENTS.md`, `go/AGENTS.md` and the `CLAUDE.md` beside each | done |
 | T79.8 | **One reusable workflow a language.** `rust.yml` and `go.yml` hold a language's lints, tests, engines, first install and benchmark, and take the round and the framework's version as inputs. `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call them, and `ci` stays the one required check. | `.github/workflows` | done |
-| T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and the Go and PHP Forges read `examples/forge` where they read the Rust tree today. | `examples/`, `rust/examples`, `go/examples`, the Copies table | todo: PHP was written without it, and its Forge reads the Rust Forge's files as Go's does |
+| T79.9 | **The examples' shared half at the top.** `examples/forge` holds The Forge's frontend workspace for every renderer, catalogs, seed media, public assets, plugin elements, theme source, the README's shared sections and the coverage map. `examples/shop` holds Shop's shared files. Each language's app stays in `<language>/examples`, and every Forge reads or links `examples/forge`, or embeds a copy of it. | `examples/`, `rust/examples`, `go/examples`, `php/examples`, the Copies table | done |
 | T79.10 | **The Go engine in `internal`.** The root package's engine moves to `go/internal/engine`, one cluster a pull request: resource, assistant, plugin, tools. The root package keeps what a host calls, and no import path changes. | `go/*.go`, `go/internal/engine` | todo: one cluster at a time |
 | T79.11 | **One name for the account area.** Rust's `halogen::auth` becomes `halogen::accounts`, the name Go's package has, in 0.6.0, with its upgrade note. | `rust/halogen/src/accounts`, docs, the skills | done |
 | T79.12 | **A sweep for what the linters can't see,** over the whole repository: duplicated code, public functions that nothing uses, tests that repeat each other or test the framework, stale docs, comments and roadmap files, and scripts or CI steps that nothing calls. Removals from the public API ship in 0.6.0 with their upgrade notes. | The whole repository, `docs/upgrade` | in progress: the removals from the public API are done in both languages, and the 0.6 upgrade guide lists them. The rest at any time |
 
-**Order.** T79.10 can start at any time, one cluster a pull request. T79.12's rest runs beside other work. T79.9 is last.
+**Order.** T79.10 can start at any time, one cluster a pull request. T79.12's rest runs beside other work.
 
 **Record**
 
@@ -47,3 +47,6 @@
   - **Permissions.** A caller's grant bounds every job of the file, so each call allows `actions: read`, which `bench` alone asks for. Each job still holds only its own.
   - **In the full round,** the crates' checks wait for the copies, under a minute, and `laravel.yml` is called by nothing. The generated plugin compares the languages, so it stays in `full.yml`.
   - **The website** draws its engines figure from the jobs of `full.yml` (`lib/figures.ts`, `ciMatrix`), which it has to read from `rust.yml` and `go.yml` before its next build on this commit.
+- **T79.9:** One npm workspace, `examples/forge/frontend`, builds the components and the theme of the three renderers into one `dist`, so each Forge has one link, `public/build`, and the addresses stay the same. A workspace for each renderer would need three links in each language and three rows in `copies.json` for the same build. The themes came out byte for byte the same, and the modules but for the source paths in their comments.
+  - **Links:** Laravel Rust's `ServeDir`, Laravel Go's `public` handler and PHP's servers follow a link under `public`. Go's `//go:embed` refuses one and reads nothing above its module, so what Go embeds stays a copy. Shop's schemas are links in every language, since only tests read them.
+  - **The deploy's image** took its files with `git archive`, which keeps a link as a link and `public/build` as the commit has it. `prepare.sh` follows the links to the files that the run built.

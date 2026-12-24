@@ -58,27 +58,22 @@ jobs:
               - *workflow
               - 'contract/**'
               - 'conformance/!(browser)/**'
+              - 'examples/**'
               - 'packages/**'
               - 'package.json'
               - 'package-lock.json'
               - 'scripts/**'
-            # What the other languages' Forges read of the Rust one.
-            forge: &forge
-              - 'rust/examples/demo/{lang,plugins,resources,themes}/**'
-              - 'rust/examples/demo/package.json'
-              - 'rust/examples/demo/vite.halogen.config.ts'
             copies:
               - *shared
               - 'conformance/browser/**'
               - '{rust,go,php}/**'
             frontend:
               - *shared
-              - *forge
               - 'conformance/browser/**'
-              - 'rust/examples/shop/resources/**'
               - '{.oxlintrc.json,knip.jsonc,.node-version}'
             rust-lint:
               - *workflow
+              - 'examples/**'
               - 'rust/**'
             rust-test:
               - *shared
@@ -88,14 +83,12 @@ jobs:
               - 'go/**'
             go-test:
               - *shared
-              - *forge
               - 'go/**'
             php-lint:
               - *workflow
               - 'php/**'
             php-test:
               - *shared
-              - *forge
               - 'php/**'
             docs:
               - *workflow
@@ -106,6 +99,7 @@ jobs:
               - '.changie.yaml'
               - '.github/{SECURITY,CONTRIBUTING}.md'
               - 'lychee.toml'
+              - 'examples/shop/**'
               - '{rust,go,php}/examples/shop/**'
               - 'packages/*/samples/**'
               - 'packages/*/package.json'
@@ -114,12 +108,12 @@ jobs:
             # What the browser gets from the Rust Forge, the one that a pull request starts.
             browser:
               - *workflow
-              - *forge
               - 'contract/**'
               - 'conformance/browser/**'
+              - 'examples/forge/**'
               - 'packages/**'
               - 'package-lock.json'
-              - 'rust/examples/demo/{database,src}/**'
+              - 'rust/examples/demo/{database,plugins,public,resources,src,themes}/**'
               - 'rust/halogen/src/http/**'
               - 'rust/halogen/src/csp.rs'
               - 'rust/halogen-*/**'
@@ -139,7 +133,7 @@ jobs:
       - uses: ./.github/actions/build-copies
       - run: npm run copies:check
       # The Redirects plugin's stylesheet is committed with its sources, which the build above rebuilt it from.
-      - run: git diff --exit-code -- rust/examples/demo/plugins/redirects/dist
+      - run: git diff --exit-code -- examples/forge/plugins/redirects/dist
 
   frontend:
     needs: changes
@@ -165,7 +159,7 @@ jobs:
         name: Run a plugin's element cases on the packages that npm gets
         run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what an author resolves
           npm pack --workspace @halogenhq/core --workspace @halogenhq/conformance --pack-destination "$RUNNER_TEMP"
-          cp -R rust/examples/demo/plugins/redirects "$RUNNER_TEMP/plugin"
+          cp -R examples/forge/plugins/redirects "$RUNNER_TEMP/plugin"
           cd "$RUNNER_TEMP/plugin"
           npm install "$RUNNER_TEMP"/halogenhq-*.tgz
           npm test
@@ -175,15 +169,15 @@ jobs:
         name: Build a host's extensions on the packages that npm gets
         run: | # zizmor: ignore[adhoc-packages] the tarballs are this commit's, and the rest is what a host resolves
           npm run build:lib --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte
-          mkdir "$RUNNER_TEMP/host"
-          cp -R rust/examples/demo/{package.json,vite.halogen.config.ts,resources} "$RUNNER_TEMP/host"
-          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte --pack-destination "$RUNNER_TEMP/host"
-          cd "$RUNNER_TEMP/host"
+          mkdir "$RUNNER_TEMP/forge"
+          cp -R examples/forge/{frontend,schemas} "$RUNNER_TEMP/forge"
+          npm pack --workspace @halogenhq/core --workspace @halogenhq/react --workspace @halogenhq/vue --workspace @halogenhq/svelte --pack-destination "$RUNNER_TEMP/forge/frontend"
+          cd "$RUNNER_TEMP/forge/frontend"
           npm install ./halogenhq-*.tgz typescript@6 vue-tsc svelte-check @types/react @types/react-dom
-          npx tsc --noEmit --jsx react-jsx resources/js/halogen-extensions.ts
-          npx vue-tsc --noEmit resources/vue/halogen-extensions.ts
+          npx tsc --noEmit --jsx react-jsx react/halogen-extensions.ts
+          npx vue-tsc --noEmit vue/halogen-extensions.ts
           npx tsc --noEmit node_modules/@halogenhq/svelte/dist/index.d.ts
-          echo '{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "skipLibCheck": true }, "files": ["resources/svelte/halogen-extensions.ts"] }' > tsconfig.svelte.json
+          echo '{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "skipLibCheck": true }, "files": ["svelte/halogen-extensions.ts"] }' > tsconfig.svelte.json
           npx svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings
           node --input-type=module --eval "await import('@halogenhq/react'); await import('@halogenhq/vue')"
           npm run build
@@ -195,10 +189,10 @@ jobs:
               fi
             done
           }
-          imports public/build/halogen-extensions @halogenhq/core/registry @halogenhq/react react react/jsx-runtime
-          imports public/build/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
-          imports public/build/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte svelte/internal/client
-          if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' public/build/{,vue/,svelte/}halogen-extensions; then
+          imports dist/halogen-extensions @halogenhq/core/registry @halogenhq/react react react/jsx-runtime
+          imports dist/vue/halogen-extensions @halogenhq/core/registry @halogenhq/vue vue
+          imports dist/svelte/halogen-extensions @halogenhq/core/registry @halogenhq/svelte svelte svelte/internal/client
+          if grep -rlF -e react.transitional.element -e __v_skip -e svelte.dev/e/ -e '"@ui-sdk/' dist/{,vue/,svelte/}halogen-extensions; then
             echo "::error::An extension bundles its framework or imports UI SDK, which the panel's import map leaves out."
             exit 1
           fi

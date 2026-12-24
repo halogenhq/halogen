@@ -8,7 +8,7 @@ Panel::new(AdminPolicy::view_panel)
     .theme_preset::<halogen_forge_theme::Forge>()
 ```
 
-`dist/theme.css` is the theme, with no build. It targets version 3 of the [theme contract](../../../../../docs/customization/themes.md#following-the-theme-contract), and sets one rule: figures of one width in tables and stats, so that counts line up down a column. The colors, corners and spacing stay Halogen's own.
+`dist/theme.css` is the theme, with no build. It is a copy of [`examples/forge/theme/theme.css`](../../../../../examples/forge/theme/theme.css), which `node scripts/copies.mjs copy examples/forge/theme` writes to every Forge. It targets version 3 of the [theme contract](../../../../../docs/customization/themes.md#following-the-theme-contract), and sets one rule: figures of one width in tables and stats, so that counts line up down a column. The colors, corners and spacing stay Halogen's own.
 
 The portal's blue belongs to that panel rather than the theme, since it tells the two panels apart.
 

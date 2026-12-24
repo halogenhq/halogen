@@ -59,13 +59,13 @@ fn the_venues_host_components_receive_what_their_schemas_describe() {
     assert_custom_props(
         &panel,
         "MapPicker",
-        include_str!("../../resources/js/halogen/map-picker.schema.json"),
+        include_str!("../../../../../examples/forge/schemas/map-picker.schema.json"),
     );
     for component in ["LocationColumn", "LocationEntry"] {
         assert_custom_props(
             &panel,
             component,
-            include_str!("../../resources/js/halogen/location.schema.json"),
+            include_str!("../../../../../examples/forge/schemas/location.schema.json"),
         );
     }
 }

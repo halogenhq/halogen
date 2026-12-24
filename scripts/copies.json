@@ -72,18 +72,13 @@
         "writer": "ci"
     },
     {
-        "source": "rust/examples/demo/lang/vi.json",
-        "targets": { "go": "go/examples/demo/lang/vi.json", "php": "php/examples/demo/lang/vi.json" },
+        "source": "examples/forge/lang/vi.json",
+        "targets": { "go": "go/examples/demo/lang/vi.json" },
         "writer": "ci"
     },
     {
-        "source": "rust/examples/demo/resources/lang",
-        "targets": { "go": "go/examples/demo/resources/lang" },
-        "writer": "ci"
-    },
-    {
-        "source": "rust/examples/demo/resources/lang/overrides",
-        "targets": { "php": "php/examples/demo/resources/messages" },
+        "source": "examples/forge/lang/overrides",
+        "targets": { "go": "go/examples/demo/resources/lang/overrides" },
         "writer": "ci"
     },
     {
@@ -97,10 +92,10 @@
         "build": "node scripts/docs.mjs"
     },
     {
-        "source": "rust/examples/demo/resources",
-        "targets": { "rust": "rust/examples/demo/public/build" },
+        "source": "examples/forge/frontend",
+        "targets": { "all": "examples/forge/frontend/dist" },
         "writer": "ci",
-        "build": "npm run build --workspace halogen-demo"
+        "build": "npm run build --workspace halogen-forge"
     },
     {
         "source": "contract/v1",
@@ -134,6 +129,53 @@
         "targets": {
             "go": "go/examples/demo/admin/script.json",
             "php": "php/examples/demo/resources/assistant/script.json"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "examples/forge/media",
+        "targets": { "go": "go/examples/demo/database/seeders/media" },
+        "writer": "author"
+    },
+    {
+        "source": "examples/forge/theme/theme.css",
+        "targets": {
+            "rust": "rust/examples/demo/themes/forge/dist/theme.css",
+            "go": "go/examples/demo/themes/forge/dist/theme.css",
+            "php": "php/examples/demo/themes/forge/dist/theme.css"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "examples/forge/plugins/redirects/dist",
+        "targets": {
+            "rust": "rust/examples/demo/plugins/redirects/dist",
+            "go": "go/examples/demo/plugins/redirects/dist",
+            "php": "php/examples/demo/plugins/redirects/dist"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "examples/forge/plugins/redirects/lang/vi.json",
+        "targets": {
+            "rust": "rust/examples/demo/plugins/redirects/lang/vi.json",
+            "go": "go/examples/demo/plugins/redirects/lang/vi.json"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "examples/forge/plugins/redirects/resources/js/halogen/broken-links-notice.schema.json",
+        "targets": {
+            "rust": "rust/examples/demo/plugins/redirects/resources/js/halogen/broken-links-notice.schema.json",
+            "go": "go/examples/demo/plugins/redirects/resources/js/halogen/broken-links-notice.schema.json"
+        },
+        "writer": "author"
+    },
+    {
+        "source": "examples/forge/plugins/redirects/resources/js/halogen/redirects-notice.schema.json",
+        "targets": {
+            "rust": "rust/examples/demo/plugins/redirects/resources/js/halogen/redirects-notice.schema.json",
+            "go": "go/examples/demo/plugins/redirects/resources/js/halogen/redirects-notice.schema.json"
         },
         "writer": "author"
     },

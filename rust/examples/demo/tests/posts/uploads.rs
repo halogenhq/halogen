@@ -366,7 +366,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
     local
         .put(
             &waiting,
-            include_bytes!("../../database/seeders/media/avatars/an-pham.png").as_slice(),
+            include_bytes!("../../../../../examples/forge/media/avatars/an-pham.png").as_slice(),
         )
         .await?;
     app.halogen()

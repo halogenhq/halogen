@@ -1,7 +1,7 @@
 // Package forge is The Forge's house style: the theme that the magazine's
 // newsroom and its contributors' portal layer over their renderer's
-// stylesheet. Its stylesheet is the Rust Forge's, from the theme crate
-// rust/examples/demo/themes/forge.
+// stylesheet. Its stylesheet is a copy of examples/forge/theme/theme.css, which
+// every Forge's theme embeds.
 package forge
 
 import (

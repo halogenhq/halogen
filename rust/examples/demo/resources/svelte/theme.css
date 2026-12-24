@@ -1,7 +1,0 @@
-/* The Forge's theme (`resources/css/halogen/theme.css`), over the stylesheet of Svelte's renderer. */
-
-@import '@halogenhq/svelte/app.css';
-
-@import 'leaflet/dist/leaflet.css' layer(components);
-
-@source '.';

@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::models::Location;
 
 /// What the `MapPicker` control receives besides its field's props, which
-/// `resources/js/halogen/map-picker.schema.json` describes, with its `Location` under its `$defs`.
+/// `examples/forge/schemas/map-picker.schema.json` describes, with its `Location` under its `$defs`.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MapPickerProps {

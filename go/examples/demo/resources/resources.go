@@ -14,7 +14,7 @@ var files embed.FS
 var Views, _ = fs.Sub(files, "views")
 
 // The Forge's wording of Halogen's messages for tenants, and what it calls the
-// columns. CI copies them from the Rust Forge's resources/lang.
+// columns. CI copies them from examples/forge/lang.
 var (
 	//go:embed lang/overrides/en.json
 	OverridesEn []byte

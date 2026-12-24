@@ -538,7 +538,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **A layout's actions.** `headerActions()` and `footerActions()` on a section, and `controlActions()` and `footerActions()` on a callout, take classes that extend `FormAction`. One reads and sets the form through `FormState` and runs for whoever may save the form, or fewer with `ability()`. A policy method that takes a record keeps it off the create page. A layout that the user doesn't see runs nothing. `SaveSectionAction` saves its section alone.
 - **An action's modal is a form.** Its closure returns fields and layouts, so conditions, abilities, hidden fields, form defaults, zones and a wizard's `afterValidation()` work as on a page. The boot check walks it. Only a resource's create and edit pages run form actions.
 - **In The Forge:** six forms take their layouts. The panel is in Hanoi's zone and in the language of the staff member, or of a guest's browser. Meetups and issues show Hanoi time in the list as in the form, whoever reads them.
-- **The Forge's copies.** CI copies its Vietnamese words and its panel messages from the Rust Forge. The messages go to `resources/messages`, since Laravel reads `resources/lang` in place of `lang` where it exists.
+- **The Forge's copies.** It reads its media and its panel messages in `examples/forge`, and links its Vietnamese words. A host's messages go to `resources/messages`, since Laravel reads `resources/lang` in place of `lang` where it exists.
 - **Left for their tasks:** the user menu's languages, translated fields and how each language writes amounts (T78.39).
 
 **T78.13 notes**

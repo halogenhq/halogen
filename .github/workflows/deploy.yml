@@ -47,6 +47,9 @@ jobs:
           curl --silent --show-error --fail --output /dev/null --retry 90 --retry-delay 1 --retry-all-errors \
             http://127.0.0.1:8080/admin/login || { docker logs check; exit 1; }
           docker exec check ./halogen-demo halogen:doctor --strict
+          # The repository keeps both behind links, which the image must hold as files.
+          curl --silent --show-error --fail --output /dev/null \
+            http://127.0.0.1:8080/build/halogen/theme.css --output /dev/null http://127.0.0.1:8080/favicon.ico
           # The assistant's HTTP client needs it, and nothing above exercises it.
           docker exec check test -s /etc/ssl/certs/ca-certificates.crt \
             || { echo '::error::The image has no CA certificates, which its HTTP client needs'; exit 1; }

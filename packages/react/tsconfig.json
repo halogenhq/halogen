@@ -16,11 +16,11 @@
             // The docs' samples import the package as a host does.
             "@halogenhq/react": ["./src/index.ts"]
         },
-        // Each sample's folder holds what a host keeps in `resources/js`, beside the props types of Rust Shop.
+        // Each sample's folder holds what a host keeps in `resources/js`, beside the props types of Shop.
         "rootDirs": [
             "./samples/customization/custom-components/halogen",
             "./samples/panels/custom-pages/halogen",
-            "../../rust/examples/shop/resources/js/halogen"
+            "../../examples/shop/schemas"
         ]
     },
     "include": [

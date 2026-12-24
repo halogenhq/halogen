@@ -294,7 +294,7 @@ Send icon drawings alongside the props that refer to them. `icons.Of` in `intern
 
 Keep core and official plugin catalogs complete in English and Vietnamese (D82). Change both `packages/core/lang/en.json` and `packages/core/lang/vi.json` at the repository root when adding a core message. English defines the keys and fallback. Vietnamese uses `.other` for every count, so the English `.one` form doesn't require a Vietnamese counterpart.
 
-CI copies the files to `go/internal/lang` so the published module can embed them. Edit the sources. `internal/lang/lang.go` embeds each file, and `messages.New` loads `lang.English()` and `lang.Vietnamese()` and checks coverage before the host's overrides. See `TestTheVietnameseCatalogWordsEveryMessageOfHalogens` in `examples/demo/tests/panel/languages_test.go`. CI also copies The Forge's application labels and overrides from the Rust example.
+CI copies the files to `go/internal/lang` so the published module can embed them. Edit the sources. `internal/lang/lang.go` embeds each file, and `messages.New` loads `lang.English()` and `lang.Vietnamese()` and checks coverage before the host's overrides. See `TestTheVietnameseCatalogWordsEveryMessageOfHalogens` in `examples/demo/tests/panel/languages_test.go`. CI also copies The Forge's own words and overrides from `examples/forge/lang`.
 
 - Offer Vietnamese with `Locale("vi")` or `Locales`. `Translations` adds another locale or overrides core messages. Unspecified keys keep their translation or use the fallback.
 - An application's and a plugin's own words are translated by Laravel's `lang/<locale>.json` files, by their English text. A plugin registers its embedded files with `Registrar.Translations` in `Install`. Official plugins ship `lang/vi.json`. `halogen:doctor` lists what a panel's locale leaves in English.
@@ -370,4 +370,4 @@ Use `testing-halogen` to select the suite. Follow the maintainer's local limits 
 
 Match `gofmt` to `go.mod` for generic methods. Start an exported name's doc comment with that name. Match errors with `errors.Is` or `errors.AsType`. The module and examples share `go/.golangci.yml`, which enables standard linters, `errorlint` and `revive` and exempts Shop's docs samples from `revive`.
 
-Place a feature in The Forge where the magazine needs it. Rewrite the [coverage map](../../../rust/examples/demo/README.md#coverage-map) with the declaration and tests in each implementation. Use Shop for guide samples. When a capability is missing, record a task in the owning phase before trying to demonstrate it.
+Place a feature in The Forge where the magazine needs it. Rewrite the [coverage map](../../../examples/forge/README.md#coverage-map) with the declaration and tests in each implementation. Use Shop for guide samples. When a capability is missing, record a task in the owning phase before trying to demonstrate it.
