@@ -31,8 +31,8 @@ impl Action<PostResource> for ChangeAuthor {
                 .label("New author")
                 .required(),))
             .fill_with(|post, _: &User| ChangeAuthorInput { user_id: post.user_id })
-            .modal_heading("Hand the post over")
-            .modal_description("The new author can edit, publish and delete it.")
+            .modal_heading("Change author")
+            .modal_description("The new author can edit, publish and delete it")
             .modal_submit_action_label("Change author")
             .modal_icon(Icon::UserPen)
             .modal_width(Width::Medium)
@@ -48,7 +48,7 @@ impl Action<PostResource> for ChangeAuthor {
         if post.user_id == author.id {
             return Err(laravel::abort_with(
                 409,
-                lang::get!(":name already writes this post.", name = author.name),
+                lang::get!(":name already writes this post", name = author.name),
             ));
         }
         post.update().user_id(author.id).await?;
@@ -59,6 +59,6 @@ impl Action<PostResource> for ChangeAuthor {
                 .send_to_database(&author)
                 .await?;
         }
-        Ok(ActionResult::success(lang::get!("Author changed.")))
+        Ok(ActionResult::success(lang::get!("Author changed")))
     }
 }

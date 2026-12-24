@@ -360,7 +360,7 @@ async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -
         ),
         Reply::call("drop-tables", json!({})),
         Reply::call("list-records", json!("posts")),
-        Reply::text("Done."),
+        Reply::text("Done"),
     ]);
     let assistant = app.halogen().tenant(&forge).assistant(&editor);
     let asked = assistant.send("Retitle the pinning draft").await;
@@ -372,7 +372,7 @@ async fn a_provider_s_repeated_ids_name_no_call_of_the_panel(app: Application) -
         .assert_status(MessageStatus::Completed)
         .assert_tool_called(Tool::UpdateRecord)
         .assert_tool_error(Tool::ListRecords, "must be a JSON object")
-        .assert_text("Done.");
+        .assert_text("Done");
     assert_eq!(
         Post::find_or_fail(post.id).await?.title,
         "Pinning, in practice",
@@ -445,7 +445,7 @@ async fn a_request_too_large_for_the_model_says_so(app: Application) -> laravel:
         .assistant(&editor)
         .send("How many comments wait for review?")
         .await
-        .assert_failed("The request is too large for the model.");
+        .assert_failed("Too much for one request.");
     Ok(())
 }
 

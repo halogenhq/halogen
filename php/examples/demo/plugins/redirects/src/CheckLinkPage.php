@@ -80,8 +80,8 @@ final class CheckLinkPage extends FormPage
                 ->label(__('Link'))
                 ->required()
                 ->maxLength(2048)
-                ->helperText(__('Paste the link that the reader sent, such as https://theforge.example/posts/a-headline.')),
-            TextEntry::make($overview->answer)->label(__('Where it leads'))->placeholder(__('Check a link to see where it leads.')),
+                ->helperText(__('For example, https://theforge.example/posts/a-headline')),
+            TextEntry::make($overview->answer)->label(__('Where it leads'))->placeholder(__('Check a link to see where it leads')),
             TextEntry::make($overview->post_links)->label(__('Post links')),
             TextEntry::make($overview->kept)->label(__('Old links kept')),
         ]);
@@ -110,7 +110,7 @@ final class CheckLinkPage extends FormPage
         $redirect = Redirect::query()->where('from_path', $path)->first();
 
         return $redirect === null
-            ? [__(':path has no redirect: the website serves it as it is.', ['path' => $path]), false]
-            : [__(':path leads to :to, with a :code.', ['path' => $path, 'to' => $redirect->to_path, 'code' => (string) $redirect->status->code()]), true];
+            ? [__(':path has no redirect', ['path' => $path]), false]
+            : [__(':path leads to :to, with a :code', ['path' => $path, 'to' => $redirect->to_path, 'code' => (string) $redirect->status->code()]), true];
     }
 }

@@ -38,7 +38,7 @@ func TestATagTypedOnAPostThatTheTitleHasIsTheOneItTakes(t *testing.T) {
 	// The manager's CreateFunc finds the tag by its handle, and the post
 	// takes it.
 	tags.Store(editor.WithoutRedirects(), map[string]any{"name": "Rust lang", "handle": "Rust"}).AssertFound()
-	halogentest.AssertNotified(t, tags.Page(editor), schema.StatusSuccess, "Created.")
+	halogentest.AssertNotified(t, tags.Page(editor), schema.StatusSuccess, "Created")
 	assertTags(t, ctx, &post, "Rust")
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordCreated) bool {
 		return e.Resource == "tags" && fmt.Sprint(e.Key) == key["Rust"]

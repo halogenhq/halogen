@@ -22,8 +22,8 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::{event, mail};
 use serde_json::json;
 
-const CHANGE_SENT: &str = "We've emailed a link to new@example.test. Your address changes once you open it.";
-const CHANGE_EXPIRED: &str = "This link is invalid or has expired.";
+const CHANGE_SENT: &str = "Open the link sent to new@example.test to finish the change";
+const CHANGE_EXPIRED: &str = "This link has expired. Change your address again.";
 
 /// The profile's input, in English.
 fn profile() -> FormData<Profile> {

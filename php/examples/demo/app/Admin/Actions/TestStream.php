@@ -33,10 +33,10 @@ final class TestStream extends FormAction
     public function handle(FormState $state, Columns $columns): ActionResult
     {
         $address = $state->get($columns->stream_url);
-        abort_if($address === null || ! str_starts_with($address, 'https://'), 422, __("Enter the stream's https:// address first."));
+        abort_if($address === null || ! str_starts_with($address, 'https://'), 422, __("Enter the stream's https:// address first"));
 
         return $this->answers($address)
-            ? ActionResult::success(__('The stream answers.'))
+            ? ActionResult::success(__('The stream answers'))
             : ActionResult::notify(Notification::make(__("The stream doesn't answer. Check its address, or start the broadcast."))->status(Status::Warning));
     }
 

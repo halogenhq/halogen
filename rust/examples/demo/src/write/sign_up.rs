@@ -25,11 +25,9 @@ impl Registration for SignUpPage {
         } = fields;
         form.components((
             Callout::new("Write for us")
-                .description(
-                    "Once you verify your email address, an editor adds you to the publications you write for.",
-                )
+                .description("Once you verify your email address, an editor adds you to the publications you write for")
                 .status(Status::Info),
-            name.helper_text("Printed under your articles."),
+            name.helper_text("Shown under your articles"),
             // An address opens one account, whatever its case.
             login
                 .dehydrate_state_with(|email| match email {

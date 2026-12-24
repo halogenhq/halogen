@@ -38,11 +38,10 @@ impl Publish {
             .past_label("Published")
             .color(Color::Success)
             .requires_confirmation()
-            .modal_description_with(|post| lang::get!("Readers see “:title” on the website.", title = post.title))
             .schema((DateTimePicker::new(PublishInput::published_at)
                 .label("Publish at")
                 .min_date(PostResource::FOUNDED_ON)
-                .helper_text("The date readers see, now if empty. To publish later, choose Schedule instead."),))
+                .helper_text("Leave empty to use the current time"),))
             .visible_with(|post| !post.published)
             .requires_version()
     }
@@ -70,7 +69,7 @@ impl Publish {
         // The toast stays until the user closes it or follows its link.
         let url = PostResource::url(ResourcePage::View(&post.id))?;
         Ok(ActionResult::success(
-            Notification::new(lang::get!("Published."))
+            Notification::new(lang::get!("Published"))
                 .body(post.title.clone())
                 .persistent()
                 .actions([NotificationAction::new(lang::get!("View post")).url(url)]),

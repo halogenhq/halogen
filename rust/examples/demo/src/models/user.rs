@@ -328,7 +328,7 @@ pub struct UserPolicy;
 impl UserPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Moderator => Access::deny(lang::get!("Moderators have no staff list.")),
+            Role::Moderator => Access::deny(lang::get!("Moderators have no staff list")),
             _ => Access::allow(),
         }
     }
@@ -342,7 +342,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins invite staff."))
+            Access::deny(lang::get!("Only admins invite staff"))
         }
     }
 
@@ -351,19 +351,19 @@ impl UserPolicy {
         match user.role {
             Role::Admin => Access::allow(),
             Role::Editor if record.role != Role::Admin => Access::allow(),
-            Role::Editor => Access::deny(lang::get!("Only admins edit another admin.")),
+            Role::Editor => Access::deny(lang::get!("Only admins edit another admin")),
             Role::Author | Role::Contributor if record.id == user.id => Access::allow(),
-            _ => Access::deny(lang::get!("You can't edit staff.")),
+            _ => Access::deny(lang::get!("You can't edit staff")),
         }
     }
 
     pub fn delete(user: &User, record: &User) -> Access {
         if user.id == record.id {
-            Access::deny(lang::get!("You can't delete yourself."))
+            Access::deny(lang::get!("You can't delete yourself"))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins delete staff."))
+            Access::deny(lang::get!("Only admins delete staff"))
         }
     }
 
@@ -376,11 +376,11 @@ impl UserPolicy {
     /// always keeps an admin.
     pub fn change_role(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny(lang::get!("You can't change your own role."))
+            Access::deny(lang::get!("You can't change your own role"))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins change roles."))
+            Access::deny(lang::get!("Only admins change roles"))
         }
     }
 
@@ -388,11 +388,11 @@ impl UserPolicy {
     /// codes. Staff manage their own on their profile.
     pub fn reset_multi_factor_authentication(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny(lang::get!("Manage your own on your profile."))
+            Access::deny(lang::get!("Manage your own on your profile"))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins reset multi-factor authentication."))
+            Access::deny(lang::get!("Only admins can reset two-factor authentication"))
         }
     }
 
@@ -401,11 +401,11 @@ impl UserPolicy {
     /// their profile.
     pub fn revoke_ai_access(user: &User, member: &User) -> Access {
         if user.id == member.id {
-            Access::deny(lang::get!("Manage your own on your profile."))
+            Access::deny(lang::get!("Manage your own on your profile"))
         } else if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins revoke a colleague's AI access."))
+            Access::deny(lang::get!("Only admins revoke a colleague's AI access"))
         }
     }
 
@@ -415,7 +415,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins see what a role may do."))
+            Access::deny(lang::get!("Only admins see what a role may do"))
         }
     }
 
@@ -424,7 +424,7 @@ impl UserPolicy {
         if user.is_admin() {
             Access::allow()
         } else {
-            Access::deny(lang::get!("Only admins manage API tokens."))
+            Access::deny(lang::get!("Only admins manage API tokens"))
         }
     }
 }

@@ -96,7 +96,7 @@ func newPolicy[U User]() policy[U] {
 // link leads.
 func readsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanReadLinks() {
-		return auth.Deny(lang.Get(ctx, "The editors keep the website's links."))
+		return auth.Deny(lang.Get(ctx, "The editors keep the website's links"))
 	}
 	return nil
 }
@@ -105,7 +105,7 @@ func readsLinks[U User](ctx context.Context, user *U) error {
 // the ones that lead nowhere and open Search Console.
 func keepsLinks[U User](ctx context.Context, user *U) error {
 	if !(*user).CanKeepLinks() {
-		return auth.Deny(lang.Get(ctx, "The editors keep the website's links."))
+		return auth.Deny(lang.Get(ctx, "The editors keep the website's links"))
 	}
 	return nil
 }

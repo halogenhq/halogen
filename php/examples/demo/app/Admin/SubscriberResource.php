@@ -121,7 +121,7 @@ final class SubscriberResource extends Resource
             // One who confirmed at a meetup's desk needs no email.
             Toggle::make($subscriber->input('send_confirmation'))
                 ->label(__('Send confirmation email'))
-                ->helperText(__('Mails the link that confirms the address, as the website does.'))
+                ->helperText(__('Sends a confirmation email'))
                 ->default(true)
                 ->visibleOn(Operation::Create)
                 ->visibleWhen(field($subscriber->status)->eq(SubscriberStatus::Pending))
@@ -200,7 +200,7 @@ final class SubscriberResource extends Resource
             ->deferFilters()
             ->filtersFormSchema([
                 FiltersSection::make(__('Subscription'), ['status', 'confirmed_at', 'created_at']),
-                FiltersSection::make(__('Segment'), ['builder'])->description(__('Readers who match every rule, or any rule of an Or group.'))->collapsible(),
+                FiltersSection::make(__('Segment'), ['builder'])->collapsible(),
             ])
             ->striped()
             // A search names a reader by their address, which neither the browser nor a saved view keeps.
@@ -231,7 +231,7 @@ final class SubscriberResource extends Resource
         ])->formats(new Xlsx, new Csv)->options(SubscriberExportOptions::class, fn (Columns $options): array => [
             Toggle::make($options->mask_addresses)
                 ->label(__('Mask the addresses'))
-                ->helperText(__("For a sponsor's report. The mailing service needs the whole addresses.")),
+                ->helperText(__("For sponsor reports. Mailing needs full addresses.")),
         ]);
     }
 
@@ -253,7 +253,7 @@ final class SubscriberResource extends Resource
             ->options(SubscriberImportOptions::class, fn (Columns $options): array => [
                 Toggle::make($options->send_confirmation)
                     ->label(__('Send the confirmation email'))
-                    ->helperText(__('Each new address in the file gets an email, and its reader gets the newsletter once they follow the link in it.')),
+                    ->helperText(__('Every new address gets a confirmation email')),
             ]);
     }
 

@@ -42,7 +42,7 @@ func Media() *halogen.StoreResource[stores.MediaFile, models.User] {
 				form.NewFileUpload(&f.Image).Label("Image").Image().Disk("local").PanelLayout(schema.PanelLayoutGrid).Openable().Disabled().WithoutDeletingFilesWithRecord(),
 				form.NewTextInput(&f.Name).
 					Label("File name").
-					HelperText("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.").
+					HelperText("For example, hanoi-meetup-stage.jpg").
 					Required().
 					MaxLength(255),
 			)

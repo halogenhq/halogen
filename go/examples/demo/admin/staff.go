@@ -140,7 +140,7 @@ func Staff(posts *Resource[models.Post]) *Resource[models.User] {
 					HeaderTooltip("What the magazine paid for their posts").
 					VisibleFor(policies.ViewFee),
 				table.NewAvgTextColumn(&u.Posts, "reading_time").Label("Average reading time").
-					WrapHeader().Numeric(1).Suffix(" min").Tooltip("Counted from the content of their posts").Toggleable(),
+					WrapHeader().Numeric(1).Suffix(" min").Toggleable(),
 			).
 				Filters(
 					table.NewTernaryFilter(&u.EmailVerifiedAt).Name("verified").Label("Email verified"),
@@ -224,7 +224,7 @@ func (DownloadFeeStatement) Definition(d *action.Definition[models.User, struct{
 // Authorize lets the admins, who see the fees, download a statement.
 func (DownloadFeeStatement) Authorize(ctx context.Context, user *models.User, _ *models.User) error {
 	if err := policies.ViewFee()(ctx, user); err != nil {
-		return auth.Deny(lang.Get(ctx, "Only admins see what the magazine pays."))
+		return auth.Deny(lang.Get(ctx, "Only admins see what the magazine pays"))
 	}
 
 	return nil

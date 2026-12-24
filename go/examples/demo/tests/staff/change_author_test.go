@@ -47,7 +47,7 @@ func TestChangingTheAuthorWritesItAndDispatchesActionRan(t *testing.T) {
 	record := "/admin/forge/posts/" + strconv.FormatInt(post.ID, 10)
 
 	page := halogentest.CallAction(editor.From("/admin/forge/posts"), record, "change-author", map[string]any{"user_id": author.ID})
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã đổi tác giả.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã đổi tác giả")
 	if changed := client.Find[models.Post](post.ID); changed.UserID != author.ID {
 		t.Fatalf("the post's author is %d, not %d", changed.UserID, author.ID)
 	}
@@ -66,7 +66,7 @@ func TestHandingAPostToTheWriterWhoHasItHalts(t *testing.T) {
 
 	page := halogentest.CallAction(editor.From("/admin/forge/posts"), "/admin/forge/posts/"+strconv.FormatInt(post.ID, 10), "change-author", map[string]any{"user_id": author.ID})
 	halogentest.AssertActionHalted(t, page)
-	halogentest.AssertNotified(t, page, schema.StatusDanger, "An Pham đã là tác giả của bài này.")
+	halogentest.AssertNotified(t, page, schema.StatusDanger, "An Pham đã là tác giả của bài này")
 	events.AssertNotDispatched[halogen.ActionRan]()
 }
 

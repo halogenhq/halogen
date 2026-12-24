@@ -90,7 +90,7 @@ impl Action<MeetupResource> for AddSpeakers {
 
     async fn handle(meetup: &mut Meetup, _user: &User, input: AddSpeakersInput) -> laravel::Result<ActionResult> {
         add(meetup, &input.speakers).await?;
-        Ok(ActionResult::success(lang::get!("Speakers added.")))
+        Ok(ActionResult::success(lang::get!("Speakers added")))
     }
 }
 

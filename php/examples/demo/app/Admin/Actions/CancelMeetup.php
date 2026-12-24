@@ -33,9 +33,9 @@ final class CancelMeetup extends Action
             ->pastLabel(__('Cancelled the meetup'))
             ->color(Color::Danger)
             ->slideOver()
-            ->modalDescriptionUsing(fn (Meetup $meetup): string => __('“:title” comes off the calendar.', ['title' => $meetup->title]))
+            ->modalDescriptionUsing(fn (Meetup $meetup): string => __('“:title” comes off the calendar', ['title' => $meetup->title]))
             ->schema(CancelMeetupInput::class, fn (Columns $input): array => [
-                Textarea::make($input->reason)->helperText(__('The event page tells the registrants.'))->required()->maxLength(500)->rows(4),
+                Textarea::make($input->reason)->helperText(__('The event page tells the registrants'))->required()->maxLength(500)->rows(4),
             ])
             ->modalSubmitActionLabel(__('Cancel meetup'))
             ->visibleUsing(fn (Meetup $meetup): bool => $meetup->cancelled_at === null && $meetup->starts_at->isFuture());
@@ -45,6 +45,6 @@ final class CancelMeetup extends Action
     {
         $record->forceFill(['cancelled_at' => now(), 'cancellation_reason' => $input->reason])->save();
 
-        return ActionResult::notify(Notification::make(__('Meetup cancelled.'))->body($record->title)->status(Status::Success));
+        return ActionResult::notify(Notification::make(__('Meetup cancelled'))->body($record->title)->status(Status::Success));
     }
 }

@@ -28,7 +28,7 @@ impl Action<PostResource> for CopyCategoryToSelected {
             .past_label("Copied the category to other posts")
             .icon(Icon::FolderInput)
             .requires_confirmation()
-            .modal_description("The selected posts take this post's category and subcategory.")
+            .modal_description("Replaces their category and subcategory")
             .modal_submit_action_label("Copy category")
             .access_selected_records(CopyCategoryInput::posts)
             .visible_with(|post| post.category_id.is_some())
@@ -58,9 +58,9 @@ impl Action<PostResource> for CopyCategoryToSelected {
             copied += 1;
         }
         Ok(ActionResult::success(match skipped {
-            0 => lang::get!("Copied the category to :copied posts.", copied = copied),
+            0 => lang::get!("Copied the category to :copied posts", copied = copied),
             _ => lang::get!(
-                "Copied the category to :copied posts; you may not edit :skipped.",
+                "Copied the category to :copied posts; you may not edit :skipped",
                 copied = copied,
                 skipped = skipped
             ),

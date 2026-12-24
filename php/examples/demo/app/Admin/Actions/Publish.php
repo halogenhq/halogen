@@ -41,14 +41,13 @@ final class Publish extends Action
             ->pastLabel(__('Published'))
             ->color(Color::Success)
             ->requiresConfirmation()
-            ->modalDescriptionUsing(fn (Post $post): string => __('Readers see “:title” on the website.', ['title' => $post->title]))
             // Alt and Shift with P, which a field's typing never presses.
             ->keyBindings(KeyBinding::make(Key::P)->alt()->shift())
             ->schema(PublishInput::class, fn (Columns $input): array => [
                 DateTimePicker::make($input->published_at)
                     ->label(__('Publish at'))
                     ->minDate(Carbon::parse('2019-04-01'))
-                    ->helperText(__('The date readers see, now if empty. To publish later, choose Schedule instead.')),
+                    ->helperText(__('Leave empty to use the current time')),
             ])
             ->visibleUsing(fn (Post $post): bool => ! $post->published)
             ->requiresVersion()
@@ -73,7 +72,7 @@ final class Publish extends Action
         }
 
         return ActionResult::notify(
-            Notification::make(__('Published.'))
+            Notification::make(__('Published'))
                 ->body($record->title)
                 ->status(Status::Success)
                 ->persistent()

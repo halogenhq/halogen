@@ -47,11 +47,7 @@ where
     Ok(BrokenLinksNoticeProps {
         count,
         url: laravel::url::route(download::<U, R>, ())?,
-        lead: lang::choice!(
-            count,
-            ":count redirect leads nowhere.",
-            ":count redirects lead nowhere."
-        ),
+        lead: lang::choice!(count, ":count redirect leads nowhere", ":count redirects lead nowhere"),
         download: lang::get!("Download the list"),
     })
 }

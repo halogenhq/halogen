@@ -65,7 +65,7 @@ func Issues() *Resource[models.Issue] {
 		API(func(*models.Issue) *api.Access { return api.NewReadAccess().Action[SendIssue]() }).
 		FormLockedFunc(func(ctx context.Context, issue *models.Issue) (string, error) {
 			if issue.Status == models.IssueStatusSent {
-				return lang.Get(ctx, "This issue has been sent, so it can't change."), nil
+				return lang.Get(ctx, "This issue has been sent, so it can't change"), nil
 			}
 			return "", nil
 		}).
@@ -73,7 +73,6 @@ func Issues() *Resource[models.Issue] {
 			return form.New(form.NewWizard().
 				SkippableOn(schema.OperationEdit).
 				Step(form.NewStep("Compose").
-					Description("The subject line and the editor's note.").
 					Icon(schema.IconPenLine).
 					Schema(
 						form.NewTextInput(&i.Number).Required().MinValue(1).Unique().DisabledOn(schema.OperationEdit),
@@ -81,7 +80,7 @@ func Issues() *Resource[models.Issue] {
 						form.NewTextInput(&i.Preheader).
 							Translatable().
 							MaxLength(150).
-							HelperText("The line that email clients show after the subject, in each reader's language."),
+							HelperText("Shown after the subject in the inbox"),
 						// The week opens with an article, or with the meetup
 						// that comes up.
 						form.NewMorphToSelect(&i.Lead,
@@ -112,22 +111,20 @@ func Issues() *Resource[models.Issue] {
 							),
 					)).
 				Step(form.NewStep("Sections").
-					Description("The headings, stories and sponsors, in order.").
 					Icon(schema.IconLayoutList).
 					Schema(sections(i))).
 				Step(form.NewStep("Sending time").
-					Description("When the issue goes out.").
 					Icon(schema.IconCalendarClock).
 					Schema(
-						form.NewCallout("Issues go out on Hanoi time").
-							Description("The send time is Asia/Ho_Chi_Minh, whatever your own time zone.").
+						form.NewCallout("Sent on Hanoi time").
+							Description("Not your own time zone").
 							Status(schema.StatusWarning),
 						// What the editor checks before scheduling, since a
 						// sent issue can't be taken back.
 						form.NewUnorderedList(
-							"Send a test issue to yourself and read it on a phone.",
-							"Check that every story's link opens.",
-							"Confirm the sponsor's blurb with them.",
+							"Send a test issue to yourself and read it on a phone",
+							"Check that every story's link opens",
+							"Confirm the sponsor's blurb with them",
 						),
 						form.NewToggleButtons(&i.TrackOpens).Boolean().Required().Default(false),
 						// An issue is sent by the mailing, never by hand: the
@@ -221,7 +218,7 @@ func (SendTestIssue) Handle(ctx context.Context, issue *models.Issue, user *mode
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Test sent to :email.", "email", user.Email)), nil
+	return action.Success(lang.Get(ctx, "Test sent to :email", "email", user.Email)), nil
 }
 
 // SendIssue sends an issue to every subscribed reader of its title, from
@@ -237,7 +234,7 @@ func (SendIssue) Definition(d *action.Definition[models.Issue, struct{}]) *actio
 	return d.Label("Send").PastLabel("Sent the issue").
 		RequiresConfirmation().
 		ModalDescriptionFunc(func(ctx context.Context, issue *models.Issue) string {
-			return lang.Get(ctx, "Every subscribed reader receives #:number now.", "number", issue.Number)
+			return lang.Get(ctx, "Every subscribed reader receives #:number now", "number", issue.Number)
 		}).
 		VisibleFunc(func(issue *models.Issue) bool { return issue.Status != models.IssueStatusSent }).
 		DisabledFunc(func(issue *models.Issue) bool { return len(issue.Sections.V) == 0 }).
@@ -270,7 +267,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 		return nil, err
 	}
 	if claimed == 0 {
-		return nil, auth.Deny(lang.Get(ctx, "The issue is already sent."))
+		return nil, auth.Deny(lang.Get(ctx, "Already sent"))
 	}
 	if err := model.Refresh(ctx, issue); err != nil {
 		return nil, err
@@ -280,7 +277,7 @@ func (SendIssue) Handle(ctx context.Context, issue *models.Issue, _ *models.User
 			return nil, err
 		}
 	}
-	return action.Success(lang.Choice(ctx, len(readers), "Sent to 1 reader.", "Sent to :count readers.")), nil
+	return action.Success(lang.Choice(ctx, len(readers), "Sent to 1 reader", "Sent to :count readers")), nil
 }
 
 // SendIssueEmail is one reader's copy of a sent issue. Each reader's is a
@@ -498,7 +495,7 @@ func sections(i *models.Issue) *form.Builder {
 		Block(form.NewBuilderBlock(models.IssueSectionStory, func(s *models.StoryBlock) []form.Component {
 			return []form.Component{
 				form.NewSelect(&s.PostID).Relationship(&s.Post, "title").Label("Post").Searchable().
-					HelperText("The magazine's post that the story is, if it is one.").
+					HelperText("Only if the magazine published it").
 					AfterStateUpdated(fillStory(s)),
 				form.NewTextInput(&s.Title).Required().MaxLength(150),
 				form.NewTextarea(&s.Summary).Required().Rows(3).MaxLength(500),

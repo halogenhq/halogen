@@ -155,7 +155,7 @@ async fn a_step_is_authorized_first(app: Application) -> laravel::Result<()> {
     .await
     .assert_status(403)
     .assert_header("precognition", "true")
-    .assert_json_path("message", "The editors write the newsletter.");
+    .assert_json_path("message", "The editors write the newsletter");
     assert_eq!(Issue::query().count().await?, 0);
     Ok(())
 }
@@ -431,7 +431,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     page.equals("resource.form.components.0.component", "Callout")
         .equals(
             "resource.form.components.0.heading",
-            "This issue has been sent, so it can't change.",
+            "This issue has been sent, so it can't change",
         )
         .equals("resource.form.components.0.status", "warning")
         // The page offers no save to press, nor its shortcut.
@@ -454,7 +454,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "This issue has been sent, so it can't change.");
+        .assert_notified(Status::Danger, "This issue has been sent, so it can't change");
     assert_eq!(Issue::find_or_fail(sent.id).await?.subject, "Sent");
 
     // A draft opens as it always does.
@@ -515,7 +515,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, &format!("Test sent to {}.", editor.email));
+        .assert_notified(Status::Success, &format!("Test sent to {}", editor.email));
     // The note greets the editor, as it will greet each reader.
     let first_name = editor.name.split_whitespace().next().expect("a name");
     mail.assert_sent_where::<Message>(|sent| {
@@ -747,9 +747,9 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Info, "Send is running in the background.");
+        .assert_notified(Status::Info, "Send is running in the background");
     notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
-        notification.title == "Sent to 2 readers." && notification.status == Status::Success
+        notification.title == "Sent to 2 readers" && notification.status == Status::Success
     });
     mail.assert_sent_times::<Message>(2);
     // Each reader's note greets them by their own name, under the preheader in their own language.
@@ -957,7 +957,7 @@ impl halogen::ResourceHooks for ContestedIssueResource {
     async fn form_locked(issue: &Issue, _user: &User) -> Option<String> {
         let mut sending = Issue::find_or_fail(issue.id).await.expect("the issue");
         sending.update().status(IssueStatus::Sent).await.expect("the send");
-        (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change.".to_owned())
+        (issue.status == IssueStatus::Sent).then(|| "This issue has been sent, so it can't change".to_owned())
     }
 }
 
@@ -989,7 +989,7 @@ async fn a_save_without_a_version_checks_the_lock_again_once_it_holds_the_issue(
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "This issue has been sent, so it can't change.");
+        .assert_notified(Status::Danger, "This issue has been sent, so it can't change");
     let issue = Issue::find_or_fail(issue.id).await?;
     assert_eq!((issue.subject.as_str(), issue.status), ("Draft", IssueStatus::Sent));
     Ok(())

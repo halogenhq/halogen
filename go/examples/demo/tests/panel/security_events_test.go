@@ -129,7 +129,7 @@ func TestStaffHearOnceOfAPasswordGuessedAtEitherLogin(t *testing.T) {
 		guest := client.Client.NewBrowser().WithIP(guessed.ip)
 		for range 5 {
 			guest.PostJSON(guessed.path, map[string]any{"email": guessed.email, "password": "guess"}).
-				AssertInvalidMessage("email", "credentials")
+				AssertInvalidMessage("email", "login details")
 		}
 		// The right password waits too, and a second attempt sends no second warning.
 		for range 2 {

@@ -35,7 +35,7 @@ final class SendTestEmail extends FormAction
             ->pastLabel(__('Sent a test email'))
             ->rateLimit(Limit::perHour(5))
             ->rateLimitedNotificationUsing(fn (int $seconds): Notification => Notification::make(__('Five test emails an hour'))
-                ->body(__('Send the next one in :minutes minutes.', ['minutes' => (int) ceil($seconds / 60)]))
+                ->body(__('Send the next one in :minutes minutes', ['minutes' => (int) ceil($seconds / 60)]))
                 ->status(Status::Warning));
     }
 
@@ -50,6 +50,6 @@ final class SendTestEmail extends FormAction
         );
         $user->notify(new TestEmail((string) $state->get($columns->contact_email), (string) $state->get($columns->site_name)));
 
-        return ActionResult::success(__('Test email sent to :email.', ['email' => $user->email]));
+        return ActionResult::success(__('Test email sent to :email', ['email' => $user->email]));
     }
 }

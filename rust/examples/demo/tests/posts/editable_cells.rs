@@ -112,7 +112,7 @@ async fn closing_comments_over_a_newer_save_writes_nothing(app: Application) -> 
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Danger, "The post changed since you opened it.");
+        .assert_notified(Status::Danger, "The post has changed. Reload and try again.");
     assert!(!Post::find_or_fail(post.id).await?.comments_enabled);
     Ok(())
 }

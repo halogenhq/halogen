@@ -204,7 +204,7 @@ func TestADraftGoesToTheEditorsFromItsEditPage(t *testing.T) {
 		t.Errorf("the edit page's header holds %v", names)
 	}
 	page := halogentest.CallAction(writer.From("/write/forge/drafts/2/edit"), "/write/forge/drafts/2", "submit-for-review", nil).AssertOK()
-	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã gửi duyệt.")
+	halogentest.AssertNotified(t, page, schema.StatusSuccess, "Đã gửi duyệt")
 	post := client.Find[models.Post](2)
 	if post.Stage != models.StageInReview {
 		t.Fatalf("the draft is %+v", post.Stage)

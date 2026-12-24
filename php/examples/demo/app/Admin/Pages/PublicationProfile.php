@@ -47,9 +47,9 @@ final class PublicationProfile extends FormPage
     {
         return Form::make([
             TextInput::make($publication->name)->required()->maxLength(255),
-            TextInput::make($publication->tagline)->maxLength(255)->helperText(__("The line under the title on the website's masthead.")),
+            TextInput::make($publication->tagline)->maxLength(255)->helperText(__("Shown under the name on the website")),
             FileUpload::make($publication->logo)->image()->disk('public')->directory('publications')->maxSize(512),
-            ColorPicker::make($publication->color)->label(__('Accent'))->helperText(__("The title's accent on the website.")),
+            ColorPicker::make($publication->color)->label(__('Accent')),
         ]);
     }
 
@@ -64,7 +64,7 @@ final class PublicationProfile extends FormPage
     {
         $this->publication()->forceFill(['name' => $data->name, 'tagline' => $data->tagline, 'logo' => $data->logo, 'color' => $data->color])->save();
 
-        return Notification::make(__('Publication saved.'))->status(Status::Success);
+        return Notification::make(__('Publication saved'))->status(Status::Success);
     }
 
     private function publication(): Publication

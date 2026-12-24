@@ -192,7 +192,7 @@ it('leaves an issue that is out as its readers have it', function () {
     $issues = forge($this)->resource(MeetupResource::class)->relationManager(MeetupIssues::class, (int) $sent->lead_id);
 
     $issues->table()->assertRecordActionHidden(DissociateAction::class, $sent);
-    $issues->update($sent, ['subject' => 'Another subject'])->assertNotified(Status::Danger, "This issue has been sent, so it can't change.");
+    $issues->update($sent, ['subject' => 'Another subject'])->assertNotified(Status::Danger, "This issue has been sent, so it can't change");
     expect($sent->refresh()->subject)->not->toBe('Another subject');
 });
 
@@ -205,7 +205,7 @@ it('calls off a meetup whose venue falls through', function () {
 
     $meetups->table()->assertRecordActionVisible(CancelMeetup::class, $meetup);
     $meetups->callAction(CancelMeetup::class, $meetup)->assertInvalid('reason');
-    $meetups->callAction(CancelMeetup::class, $meetup, ['reason' => 'The hall is flooded.'])->assertSaved()->assertNotified(Status::Success, 'Meetup cancelled.');
+    $meetups->callAction(CancelMeetup::class, $meetup, ['reason' => 'The hall is flooded.'])->assertSaved()->assertNotified(Status::Success, 'Meetup cancelled');
     expect($meetup->refresh()->cancelled_at)->not->toBeNull();
     $meetups->table()->assertRecordActionHidden(CancelMeetup::class, $meetup);
 });

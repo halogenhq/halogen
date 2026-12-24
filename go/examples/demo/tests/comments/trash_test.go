@@ -66,7 +66,7 @@ func TestABulkUndoKeepsALaterDecisionAndClosingForgetsIt(t *testing.T) {
 	undo := halogentest.UndoURL(t, admin.Get(queue).AssertOK())
 	halogentest.CallAction(admin.From(queue).WithoutRedirects(), queue+"/2", "mark-as-spam", nil).AssertFound()
 	admin.From(queue).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
-	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusWarning, "Undone.")
+	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusWarning, "Undone")
 	for id, want := range map[int]models.CommentStatus{1: models.CommentStatusPending, 2: models.CommentStatusSpam} {
 		c := client.Find[models.Comment](id)
 		if c.Status != want {
@@ -91,7 +91,7 @@ func TestBulkRestoreAndErasureReportWrites(t *testing.T) {
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordDeleted) bool { return e.Resource == "comments" && fmt.Sprint(e.Key) == "1" })
 	undo := halogentest.UndoURL(t, admin.Get(queue+"?filter[trashed]=0").AssertOK())
 	admin.From(queue).WithoutRedirects().PostJSON(undo, map[string]any{}).AssertFound()
-	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusSuccess, "Undone.")
+	halogentest.AssertNotified(t, admin.Get(queue).AssertOK(), schema.StatusSuccess, "Undone")
 	halogentest.AssertWriteEvent(t, events, func(e halogen.RecordUpdated) bool { return e.Resource == "comments" && fmt.Sprint(e.Key) == "2" })
 	run("delete")
 	run("restore")

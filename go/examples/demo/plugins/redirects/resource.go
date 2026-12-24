@@ -49,7 +49,7 @@ func redirectResource[U User](policy policy[U]) *halogen.Resource[Redirect, U] {
 					EnumOptions(statuses...).
 					Required().
 					Default(StatusMovedPermanently).
-					HelperText("301 unless the old link comes back."),
+					HelperText("301 unless the old link comes back"),
 			)
 		}).
 		Table(func(r *Redirect) *table.Table {

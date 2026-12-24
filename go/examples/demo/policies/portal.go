@@ -19,7 +19,7 @@ var ViewPortal = ability.New("PortalPolicy", "view_portal", func(ctx context.Con
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "The portal is for the magazine's writers."))
+	return auth.Deny(lang.Get(ctx, "The portal is for the magazine's writers"))
 })
 
 // DeleteOwnPortalAccount lets a freelance writer leave the magazine from
@@ -30,5 +30,5 @@ var DeleteOwnPortalAccount = ability.New("PortalPolicy", "delete_own_account", f
 		return nil
 	}
 
-	return auth.Deny(lang.Get(ctx, "An admin closes a staff account from the Staff list."))
+	return auth.Deny(lang.Get(ctx, "An admin closes a staff account from the Staff list"))
 })

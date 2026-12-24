@@ -63,7 +63,7 @@ func TestLocateOnMapLeavesThePinWhenOpenStreetMapFindsNothing(t *testing.T) {
 	geocoder := httpclienttest.New(client).Respond("nominatim.openstreetmap.org/*", httpclienttest.JSON([]any{}))
 	venues.FormAction("locate-on-map", address()).Record(pinned.ID).Send(t, moderator).
 		AssertNotSet("location").
-		AssertNotification(schema.StatusWarning, "OpenStreetMap không biết địa chỉ này. Hãy tự đặt ghim trên bản đồ.")
+		AssertNotification(schema.StatusWarning, "OpenStreetMap không biết địa chỉ này. Tự đặt ghim trên bản đồ.")
 
 	// No street, so nothing to search for.
 	venues.FormAction("locate-on-map", map[string]any{"city": "Hanoi"}).Send(t, moderator).Response.AssertUnprocessable()
@@ -112,7 +112,7 @@ func TestScheduleAMeetupPlansANightAtTheVenueInTwoSteps(t *testing.T) {
 	if want := time.Date(2027, 3, 4, 11, 0, 0, 0, time.UTC); !meetup.StartsAt.Equal(want) {
 		t.Errorf("the meetup starts at %s", meetup.StartsAt)
 	}
-	halogentest.AssertNotified(t, moderator.Get(meetupURL(meetup)+"/edit").AssertOK(), schema.StatusSuccess, "Đã lên lịch buổi gặp mặt.")
+	halogentest.AssertNotified(t, moderator.Get(meetupURL(meetup)+"/edit").AssertOK(), schema.StatusSuccess, "Đã lên lịch buổi gặp mặt")
 }
 
 func TestTheCommunityTeamCancelsAMeetupFromItsVenueInASlideOver(t *testing.T) {
@@ -151,7 +151,7 @@ func TestTheCommunityTeamCancelsAMeetupFromItsVenueInASlideOver(t *testing.T) {
 	}
 
 	meetups.CallAction(moderator.WithoutRedirects(), coming.ID, "cancel-meetup", reason).AssertFound()
-	halogentest.AssertNotified(t, meetups.Page(moderator).AssertOK(), schema.StatusSuccess, "Đã hủy buổi gặp mặt.")
+	halogentest.AssertNotified(t, meetups.Page(moderator).AssertOK(), schema.StatusSuccess, "Đã hủy buổi gặp mặt")
 	cancelled := client.Find[models.Meetup](coming.ID)
 	if cancelled.CancelledAt == nil || cancelled.CancellationReason == nil || *cancelled.CancellationReason != "The loft floods." {
 		t.Errorf("the meetup is cancelled at %v for %v", cancelled.CancelledAt, cancelled.CancellationReason)

@@ -72,7 +72,7 @@ func (AddSpeakers) Handle(ctx context.Context, meetup *models.Meetup, _ *models.
 		return nil, err
 	}
 
-	return action.Success(lang.Get(ctx, "Speakers added.")), nil
+	return action.Success(lang.Get(ctx, "Speakers added")), nil
 }
 
 // AddSpeakersToSelected adds the same speakers to each selected meetup, such

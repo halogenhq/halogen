@@ -83,7 +83,7 @@ async fn a_staff_writer_and_an_impersonating_admin_keep_the_account(app: Applica
         .expect("the section says why");
     assert_eq!(
         deletion.denial.as_deref(),
-        Some("Quản trị viên đóng tài khoản nhân sự từ danh sách Nhân sự.")
+        Some("Quản trị viên đóng tài khoản nhân sự từ danh sách Nhân sự")
     );
     app.delete("/write/forge/profile")
         .acting_as(&author)

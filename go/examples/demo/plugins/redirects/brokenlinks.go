@@ -70,7 +70,7 @@ func (p *Plugin[U]) brokenLinksNotice(ctx context.Context) (BrokenLinksNoticePro
 	return BrokenLinksNoticeProps{
 		Count:    len(broken),
 		URL:      url,
-		Lead:     lang.Choice(ctx, len(broken), ":count redirect leads nowhere.", ":count redirects lead nowhere."),
+		Lead:     lang.Choice(ctx, len(broken), ":count redirect leads nowhere", ":count redirects lead nowhere"),
 		Download: lang.Get(ctx, "Download the list"),
 	}, err
 }

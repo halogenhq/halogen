@@ -112,10 +112,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
         .await
         .assert_halogen()
         .flash("toasts.0.title", "Import started")
-        .flash(
-            "toasts.0.body",
-            "2 rows are being imported. You'll get a notification once they're done.",
-        )
+        .flash("toasts.0.body", "2 rows. You'll get a notification when they're done.")
         .flash("toasts.0.status", "info");
 
     // The start is on the security trail, whatever its rows become.
@@ -278,7 +275,7 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
     response.assert_unprocessable();
     assert_eq!(
         response.json()["errors"]["mapping.canonical_url"][0],
-        "Choose the file's column for Original URL."
+        "Choose the file's column for Original URL"
     );
     assert!(syndicated("https://partner.example/orphan").await?.is_empty());
     Ok(())

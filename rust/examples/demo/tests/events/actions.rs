@@ -92,7 +92,7 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
         .with_cookies_from(&added)
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Speakers added.");
+        .assert_notified(Status::Success, "Speakers added");
     assert_eq!(
         Meetup::find_or_fail(saved.id).await?.speakers.0,
         [speaker("Minh", 20, None), speaker("Linh", 30, None)],

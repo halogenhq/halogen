@@ -34,12 +34,12 @@ func (CancelMeetup) Definition(d *action.Definition[models.Meetup, CancelMeetupI
 		Color(schema.ColorDanger).
 		SlideOver().
 		ModalDescriptionFunc(func(ctx context.Context, meetup *models.Meetup) string {
-			return lang.Get(ctx, "“:title” comes off the calendar.", "title", meetup.Title)
+			return lang.Get(ctx, "“:title” comes off the calendar", "title", meetup.Title)
 		}).
 		Schema(func(in *CancelMeetupInput) []form.Component {
 			return []form.Component{
 				form.NewTextarea(&in.Reason).
-					HelperText("The event page tells the registrants.").
+					HelperText("The event page tells the registrants").
 					Required().
 					MaxLength(500).
 					Rows(4),
@@ -62,5 +62,5 @@ func (CancelMeetup) Handle(ctx context.Context, meetup *models.Meetup, _ *models
 		return nil, err
 	}
 
-	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Meetup cancelled.")).Body(meetup.Title).Status(schema.StatusSuccess)), nil
+	return action.Notify(halogen.NewNotification(lang.Get(ctx, "Meetup cancelled")).Body(meetup.Title).Status(schema.StatusSuccess)), nil
 }

@@ -33,7 +33,7 @@ pub struct PostTagPolicy;
 impl PostTagPolicy {
     pub fn view_any(user: &User) -> Access {
         match user.role {
-            Role::Contributor => Access::deny(lang::get!("An editor tags your posts.")),
+            Role::Contributor => Access::deny(lang::get!("An editor tags your posts")),
             _ => Access::allow(),
         }
     }
@@ -56,7 +56,7 @@ fn curates(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors curate the tags."))
+        Access::deny(lang::get!("The editors curate the tags"))
     }
 }
 

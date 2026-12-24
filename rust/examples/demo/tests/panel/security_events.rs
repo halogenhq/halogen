@@ -174,7 +174,7 @@ async fn staff_hear_once_of_a_password_guessed_at_either_login(app: Application)
         for _ in 0..5 {
             guess(path, email, "guess", ip)
                 .await
-                .assert_invalid_messages(&[("email", "credentials")]);
+                .assert_invalid_messages(&[("email", "login details")]);
         }
         // The right password waits too, and a second attempt sends no second warning.
         for _ in 0..2 {

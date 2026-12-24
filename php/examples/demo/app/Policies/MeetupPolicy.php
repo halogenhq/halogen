@@ -37,8 +37,8 @@ final class MeetupPolicy
 
         return match (true) {
             $refused->denied() => $refused,
-            $meetup->agendaItems()->where('confirmed', true)->exists() => Response::deny(__("Its agenda has a confirmed slot, which can't be removed, only rescheduled.")),
-            ! $user->role->canEdit() && $meetup->agendaItems()->exists() => Response::deny(__('The editors set the programme: they clear its agenda first.')),
+            $meetup->agendaItems()->where('confirmed', true)->exists() => Response::deny(__("Its agenda has a confirmed slot, which can't be removed, only rescheduled")),
+            ! $user->role->canEdit() && $meetup->agendaItems()->exists() => Response::deny(__('The editors set the programme: they clear its agenda first')),
             default => Response::allow(),
         };
     }
@@ -47,6 +47,6 @@ final class MeetupPolicy
     {
         return $user->role->canModerate()
             ? Response::allow()
-            : Response::deny(__('The community team organises meetups.'));
+            : Response::deny(__('The community team organises meetups'));
     }
 }

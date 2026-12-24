@@ -19,7 +19,7 @@ var CreateComment = ability.New("CommentPolicy", "create", func(ctx context.Cont
 	if user.Role.CanModerate() {
 		return nil
 	}
-	return auth.Deny(lang.Get(ctx, "Only moderators and editors moderate comments."))
+	return auth.Deny(lang.Get(ctx, "Only moderators and editors moderate comments"))
 })
 
 // ModerateComment governs changes to a comment in the queue.

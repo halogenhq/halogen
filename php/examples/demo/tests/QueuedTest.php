@@ -47,7 +47,7 @@ it('unsubscribes a whole list, and says who was left', function () {
     postJson('/admin/forge/subscribers/bulk-actions/unsubscribe-selected', ['keys' => $readers->map(fn (Subscriber $reader): string => (string) $reader->id)->all()])->assertRedirect();
 
     expect($readers->fresh()->pluck('status')->unique()->all())->toBe([SubscriberStatus::Unsubscribed])
-        ->and(lastTold($moderator)['title'])->toBe('Unsubscribe: done for 2, skipped 1.');
+        ->and(lastTold($moderator)['title'])->toBe('Unsubscribe: done for 2, skipped 1');
 });
 
 it('queues each run on its worker', function () {
@@ -85,7 +85,7 @@ it('writes to the selected readers in one email, which shows none the others', f
 
         return $email->hasTo($moderator->email) && count($email->to) === 1 && $readers->every(fn (Subscriber $reader): bool => $email->hasBcc($reader->email));
     });
-    expect(lastTold($moderator)['title'])->toBe('Emailed 2 readers.');
+    expect(lastTold($moderator)['title'])->toBe('Emailed 2 readers');
 });
 
 it('sends an issue once, to the subscribed readers of its title', function () {
@@ -97,7 +97,7 @@ it('sends an issue once, to the subscribed readers of its title', function () {
     Subscriber::query()->whereBelongsTo(magazine())->firstOrFail()->forceFill(['status' => SubscriberStatus::Pending])->save();
     postJson("/admin/forge/issues/{$issue->id}/actions/send-issue")->assertRedirect();
 
-    TestCase::assertDatabaseNotificationSent($editor, 'Sent to 2 readers.');
+    TestCase::assertDatabaseNotificationSent($editor, 'Sent to 2 readers');
     expect($issue->refresh()->only('status', 'readers', 'reached'))->toBe(['status' => IssueStatus::Sent, 'readers' => 2, 'reached' => 2]);
     Notification::assertSentTimes(IssueEmail::class, 2);
     $reader = Subscriber::query()->whereBelongsTo(magazine())->where('status', SubscriberStatus::Subscribed)->firstOrFail();

@@ -421,7 +421,7 @@ async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Appli
             .with_cookies_from(&refused)
             .await
             .assert_halogen()
-            .assert_notified(Status::Danger, "The community team organises meetups.");
+            .assert_notified(Status::Danger, "The community team organises meetups");
     }
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Rust Hanoi");
     Ok(())

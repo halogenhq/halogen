@@ -43,7 +43,7 @@ runPluginElements({
                 props: {
                     count: 2,
                     url: '/admin/redirects/broken-links',
-                    lead: '2 redirects lead nowhere.',
+                    lead: '2 redirects lead nowhere',
                     download: 'Download the list',
                 },
             },
@@ -57,13 +57,13 @@ runPluginElements({
                 props: {
                     postPath: '/posts/',
                     oldLinks: ['/posts/rust-in-2026'],
-                    kept: 'Bài viết đổi tên vẫn giữ các liên kết :path cũ.',
-                    oldLinksLead: 'Các liên kết cũ của bài viết này dẫn về đây: :links.',
+                    kept: 'Bài đổi tên vẫn giữ liên kết :path cũ.',
+                    oldLinksLead: 'Liên kết cũ của bài này dẫn về đây: :links.',
                 },
             },
             expect: [
                 {
-                    text: 'Bài viết đổi tên vẫn giữ các liên kết /posts/ cũ. Các liên kết cũ của bài viết này dẫn về đây: /posts/rust-in-2026.',
+                    text: 'Bài đổi tên vẫn giữ liên kết /posts/ cũ. Liên kết cũ của bài này dẫn về đây: /posts/rust-in-2026.',
                 },
             ],
         },
@@ -75,7 +75,7 @@ runPluginElements({
                 props: {
                     count: 2,
                     url: '/admin/redirects/broken-links',
-                    lead: '2 chuyển hướng không dẫn đến đâu.',
+                    lead: '2 chuyển hướng không dẫn đến đâu',
                     download: 'Tải danh sách về',
                 },
             },

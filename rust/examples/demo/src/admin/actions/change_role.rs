@@ -29,7 +29,6 @@ impl Action<StaffResource> for ChangeRole {
             .schema((Select::new(ChangeRoleInput::role).enum_options().required(),))
             .fill_with(|member, _: &User| ChangeRoleInput { role: member.role })
             .modal_heading("Change their role")
-            .modal_description("Their role decides what they can open and change in the panel.")
             .modal_submit_action_label("Change role")
             .modal_icon(Icon::ShieldUser)
             .modal_width(Width::Medium)
@@ -44,10 +43,10 @@ impl Action<StaffResource> for ChangeRole {
         if member.role == input.role {
             return Err(laravel::abort_with(
                 409,
-                lang::get!(":name already has this role.", name = member.name),
+                lang::get!(":name already has this role", name = member.name),
             ));
         }
         member.update().role(input.role).await?;
-        Ok(ActionResult::success(lang::get!("Role changed.")))
+        Ok(ActionResult::success(lang::get!("Role changed")))
     }
 }

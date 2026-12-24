@@ -213,7 +213,7 @@ async fn an_editor_s_agent_tags_a_post_and_takes_a_tag_off_once_she_confirms_it(
     let asked = mcp.tool(Tool::RunAction, untag).await;
     assert_eq!(
         asked.assert_input_required(),
-        "Detach “Rust” (Post “Async traits, a year on”, Tags)?"
+        "Remove “Rust” (Post “Async traits, a year on”, Tags)?"
     );
     assert_eq!(tagged(&post).await?, [rust.id], "nothing runs before she answers");
     let untagged = mcp.accept(&asked).await;
@@ -267,7 +267,7 @@ async fn a_detach_names_nothing_that_the_client_can_t_read(app: Application) -> 
     let asked = writer.tool(Tool::RunAction, detach(linked.id)).await;
     assert_eq!(
         asked.assert_input_required(),
-        format!("Detach “{}” (Post “{}”, Tags)?", linked.id, post.id)
+        format!("Remove “{}” (Post “{}”, Tags)?", linked.id, post.id)
     );
     Ok(())
 }

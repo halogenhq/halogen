@@ -48,7 +48,7 @@ impl AgendaItemPolicy {
 
     pub fn delete(user: &User, item: &AgendaItem) -> Access {
         if item.confirmed {
-            Access::deny(lang::get!("A confirmed slot can't be removed, only rescheduled."))
+            Access::deny(lang::get!("A confirmed slot can't be removed, only rescheduled"))
         } else {
             programmes(user)
         }
@@ -59,7 +59,7 @@ fn programmes(user: &User) -> Access {
     if user.role.can_edit() {
         Access::allow()
     } else {
-        Access::deny(lang::get!("The editors set the programme."))
+        Access::deny(lang::get!("The editors set the programme"))
     }
 }
 

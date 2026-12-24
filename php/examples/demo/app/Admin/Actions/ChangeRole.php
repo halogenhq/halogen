@@ -34,7 +34,6 @@ final class ChangeRole extends Action
             ->schema(ChangeRoleInput::class, fn (Columns $input): array => [Select::enum($input->role)->required()])
             ->fillUsing(fn (User $member): ChangeRoleInput => new ChangeRoleInput($member->role))
             ->modalHeading(__('Change their role'))
-            ->modalDescription(__('Their role decides what they can open and change in the panel.'))
             ->modalSubmitActionLabel(__('Change role'))
             ->modalIcon(Icon::ShieldUser)
             ->modalWidth(Width::Md)
@@ -43,9 +42,9 @@ final class ChangeRole extends Action
 
     public function handle(Model $record, Input $input): ActionResult
     {
-        abort_if($record->role === $input->role, 409, __(':name already has this role.', ['name' => $record->name]));
+        abort_if($record->role === $input->role, 409, __(':name already has this role', ['name' => $record->name]));
         $record->forceFill(['role' => $input->role])->save();
 
-        return ActionResult::success(__('Role changed.'));
+        return ActionResult::success(__('Role changed'));
     }
 }

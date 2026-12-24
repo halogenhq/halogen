@@ -29,7 +29,7 @@ final class PublishSelected extends BulkAction
             ->label(__('Publish'))
             ->pastLabel(__('Published'))
             ->requiresConfirmation()
-            ->modalDescription(__('Readers see the selected posts that are ready at once.'))
+            ->modalDescription(__('Only posts that are ready are published'))
             ->deselectRecordsAfterCompletion()
             ->rateLimit(Limit::perMinute(10))
             ->visibleUsing(fn (Post $post): bool => ! $post->published)

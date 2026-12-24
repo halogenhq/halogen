@@ -38,12 +38,9 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
     page.assert_can_see_table_records([archived.id])
         .assert_can_not_see_table_records([recent.id, draft.id])
         .equals("resource.pluralModelLabel", "Archived posts")
-        .equals(
-            "heading.subheading",
-            "Posts published more than 90 days ago, for corrections and search updates.",
-        )
+        .equals("heading.subheading", "Published more than 90 days ago")
         .equals("canCreate", false);
-    // The whole shelf keeps every post, under its own subheading.
+    // The whole shelf keeps every post.
     app.halogen()
         .tenant(&forge)
         .index::<PostResource>()
@@ -51,10 +48,7 @@ async fn the_archive_lists_the_posts_published_more_than_90_days_ago(app: Applic
         .await
         .assert_halogen()
         .assert_can_see_table_records([archived.id, recent.id, draft.id])
-        .equals(
-            "heading.subheading",
-            "Every post of the title, from pitch to publication.",
-        )
+        .missing("heading.subheading")
         .equals("canCreate", true);
 
     // The archived post opens under the archive's path, its View tab with it, and a recent one is out

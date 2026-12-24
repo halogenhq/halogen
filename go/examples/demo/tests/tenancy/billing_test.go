@@ -96,7 +96,7 @@ func TestAnUnsubscribedTitlesVisitGoesToItsBillingWithAToast(t *testing.T) {
 	editor.WithoutRedirects().WithHeader("X-Inertia", "true").WithHeader("X-Inertia-Version", version).Get("/press/anvil/tags").
 		AssertStatus(303).
 		AssertRedirect("/press/anvil/billing")
-	halogentest.AssertNotified(t, editor.Get("/press/forge/masthead").AssertOK(), schema.StatusWarning, "The Anvil has no active subscription.")
+	halogentest.AssertNotified(t, editor.Get("/press/forge/masthead").AssertOK(), schema.StatusWarning, "The Anvil has no active subscription")
 	for _, path := range []string{"/press/anvil", "/press/anvil/masthead", "/press/anvil/tags/create"} {
 		editor.WithoutRedirects().Get(path).AssertRedirect("/press/anvil/billing")
 	}

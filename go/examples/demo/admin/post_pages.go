@@ -27,7 +27,7 @@ func postPages() *halogen.SubNavigation[models.Post, models.User] {
 	preview := panels.NewRecordPage[SearchListing, models.Post]("SEO preview").NavigationIcon(schema.IconSearch).
 		Form(func(s *SearchListing) *form.Form {
 			return form.New(
-				form.NewText("Engines cut a title after about 60 characters and a description after about 160."),
+				form.NewText("Engines cut a title after about 60 characters and a description after about 160"),
 				form.NewTextInput(&s.Title).MaxLength(60),
 				form.NewTextInput(&s.Slug).Prefix("/"),
 				form.NewTextarea(&s.Description).MaxLength(160).Autosize(),
@@ -58,7 +58,7 @@ func postHeading(text string) func(context.Context, halogen.RecordLessPage, *mod
 // neither.
 func archivedPosts(posts *Resource[models.Post]) *Resource[models.Post] {
 	label := i18n.LabelOf("Archived posts")
-	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("Posts published more than 90 days ago, for corrections and search updates.")).
+	return posts.Clone().Slug("archived-posts").PluralModelLabel(label).NavigationLabel(label).NavigationIcon(schema.IconArchive).WithoutCreatePage().PageHeadingFunc(postHeading("Published more than 90 days ago")).
 		Table(postsTable).IndexHeaderActions().
 		QueryFunc(func(_ context.Context, q *model.Builder[models.Post], u *models.User) *model.Builder[models.Post] {
 			if u.Role.IsWriter() {

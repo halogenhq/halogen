@@ -281,7 +281,7 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1");
     app.assert_database_missing("users", json!({ "id": departed.id })).await;
     app.assert_database_has("users", json!({ "id": admin.id })).await;
     Ok(())
@@ -320,7 +320,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Warning, "Deleted 1, skipped 1.");
+        .assert_notified(Status::Warning, "Deleted 1, skipped 1");
     app.assert_database_has("users", json!({ "id": writer.id })).await;
     app.assert_database_missing("users", json!({ "id": departed.id })).await;
 

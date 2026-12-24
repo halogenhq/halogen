@@ -30,7 +30,7 @@ final class SignUp extends Registration
     {
         return Form::make([
             Callout::make(__('Write for us'))
-                ->description(__('Once you verify your email address, an editor adds you to the publications you write for.'))
+                ->description(__('Once you verify your email address, an editor adds you to the publications you write for'))
                 ->status(Status::Info),
             TextInput::make($writer->name)
                 ->label('Họ và tên')
@@ -38,7 +38,7 @@ final class SignUp extends Registration
                 ->maxLength(255)
                 ->autocomplete(Autocomplete::Name)
                 ->autofocus()
-                ->helperText(__('Printed under your articles.')),
+                ->helperText(__('Shown under your articles')),
             TextInput::make($writer->email)->label('Địa chỉ email')->email()->required()->maxLength(255)->autocomplete(Autocomplete::Username),
         ])->columns(1);
     }
