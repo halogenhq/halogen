@@ -125,8 +125,8 @@ const message = computed(() => {
                     :placeholder="t('forms.fields.select.search')"
                 />
                 <ComboboxEmpty>{{ message }}</ComboboxEmpty>
-                <ComboboxList v-slot="{ item: key }">
-                    <ComboboxItem :key="key" :value="key" :label="labelFor(key)">
+                <ComboboxList v-slot="{ state }">
+                    <ComboboxItem v-for="key in state.items as string[]" :key="key" :value="key" :label="labelFor(key)">
                         <span class="truncate">{{ labelFor(key) }}</span>
                     </ComboboxItem>
                 </ComboboxList>
