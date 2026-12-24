@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official plugins at 0.2.0 in both languages. Halogen for Laravel PHP is written and unreleased. What is left is releasing it, drawing the panel in Vue and Svelte, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
+Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official plugins at 0.2.0 in both languages. Halogen for Laravel PHP and the Vue and Svelte renderers are written and unreleased. What is left is releasing them, keeping up with Laravel, and getting Halogen used and trusted by people who didn't write it.
 
 | Page | Contents |
 |---|---|
@@ -15,7 +15,7 @@ Halogen for Laravel Rust and Laravel Go is out, at 0.6.3, with eight official pl
 | Step | What | Starts |
 |---|---|---|
 | 1 | [The first release of Halogen for Laravel PHP](#1-the-first-release-of-halogen-for-laravel-php) | in progress |
-| 2 | [Vue and Svelte](#2-vue-and-svelte) | once React's renderer is on the registry's components |
+| 2 | [Vue and Svelte](#2-vue-and-svelte) | written, in the next release from `main` |
 | 3 | [Halogen 0.7.0](#3-halogen-070-on-laravel-10), on Laravel 1.0 | the day Laravel tags it |
 | 4 | [Halogen 1.0](#4-halogen-10) | after a release candidate that others have used |
 
@@ -31,7 +31,10 @@ Two lanes run beside every step: [the first hour and trust](#the-first-hour-and-
 
 ### 2. Vue and Svelte
 
-[P71](phases/p71-vue-and-svelte-renderers.md): `@halogenhq/vue`, then `@halogenhq/svelte`, for Rust, Go and PHP. Each is ported from React's renderer once that is on shadcn's components and UI SDK ([D96](decisions.md#d96-the-panel-is-drawn-with-the-shadcn-registrys-components)), and reaches `main` whole.
+[P71](phases/p71-vue-and-svelte-renderers.md): `@halogenhq/vue` and `@halogenhq/svelte` draw the whole panel in Rust, Go and PHP, on shadcn's components and UI SDK as React's renderer does ([D96](decisions.md#d96-the-panel-is-drawn-with-the-shadcn-registrys-components)). Both are on `main`.
+
+- T71.14: the first release with them. The maintainer publishes each npm package once by hand, and gives the four packages on npm and crates.io their trusted publisher.
+- A green night of the browser suite under each renderer, against the three Forges.
 
 ### 3. Halogen 0.7.0, on Laravel 1.0
 

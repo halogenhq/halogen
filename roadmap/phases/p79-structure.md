@@ -4,7 +4,7 @@
 - **Effort:** twelve tasks in six rounds, each round a few pull requests
 - **Source:** the audit of 2026-12-21, `roadmap/research/structure-2026-12-21.md`, and the maintainer's four answers to it (D86)
 - **Milestone:** M6
-- **Depends on:** D85 for the word `language`.
+- **Depends on:** D85 for the word `language`, and P71 for T79.9's frontend of each renderer.
 - **Priority:** must-v1
 - **Goal:** each language's folder holds only what is that language's, every list of languages in the tooling and CI is data that a third language extends by one entry, and no file takes every pull request's changes.
 
