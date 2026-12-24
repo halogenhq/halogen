@@ -106,7 +106,10 @@ export function RepeatableEntryContent({
             ? 'border-t pt-3'
             : 'border-b py-3 first:pt-0 last:border-b-0 last:pb-0';
     return (
-        <GridLayout columns={gridColumns(component.grid ?? {})} className={rows ? 'gap-y-0' : 'gap-3'}>
+        <GridLayout
+            columns={gridColumns(component.grid ?? {})}
+            className={rows ? 'gap-y-0' : contained ? 'gap-3' : 'gap-6'}
+        >
             {items.map((item, index) => (
                 <div key={index} className={cn('min-w-0', frame)}>
                     {renderSchema(component.children, columns, item)}

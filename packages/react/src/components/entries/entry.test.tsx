@@ -17,6 +17,13 @@ function shown(value: unknown, component: EntryComponent = entry) {
 }
 
 describe('EntryView', () => {
+    it('is the container that its images and colors narrow by, which a copy button beside them would empty', () => {
+        const color = { component: 'ColorEntry', name: 'views', label: 'Views', copyable: true } as EntryComponent;
+        render(<EntryView component={color} value="#0ea5e9" />);
+        const containers = screen.getByRole('group', { name: 'Views' }).querySelectorAll('[class*="@container"]');
+        expect([...containers].map((element) => element.className.split(' ').includes('flex-1'))).toEqual([true]);
+    });
+
     it.each([
         ['a number', 42, '42'],
         ['a boolean', true, 'Yes'],

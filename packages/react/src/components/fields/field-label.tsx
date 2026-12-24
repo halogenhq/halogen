@@ -73,6 +73,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
             {(hint || hintHtml || hintIcon) && (
                 <span
                     id={hintId(id)}
+                    data-field-note=""
                     className={cn(
                         'flex items-center gap-1 text-sm',
                         hintColor ? colorClass(hintColor, 'text') : 'text-muted-foreground',
@@ -195,7 +196,7 @@ export function FieldHelperText({
 }) {
     const { helperText, helperTextHtml, belowContent = [] } = component;
     const helper = hasHelperText(component) && (
-        <FieldDescription id={descriptionId(id)} className="min-w-0 flex-1">
+        <FieldDescription id={descriptionId(id)} data-field-note="" className="min-w-0 flex-1">
             {helperTextHtml ? <Html html={helperTextHtml} /> : helperText}
         </FieldDescription>
     );
