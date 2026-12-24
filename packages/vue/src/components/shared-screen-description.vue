@@ -21,6 +21,6 @@ const writer = computed(() => {
 </script>
 
 <template>
-    {{ description }}
+    <template v-if="description">{{ description }}</template>
     <span class="block">{{ writer }}</span>
 </template>

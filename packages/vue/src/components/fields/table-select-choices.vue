@@ -1,14 +1,16 @@
 <script lang="ts">
+import { computed } from 'vue';
+import type { ActionRunner } from '@/components/actions/action-runner';
+
 const NO_ABILITIES = {};
 
 // The table comes without its actions, so nothing runs.
-const NO_RUNNER = { run: () => {}, running: null, modal: null };
+const NO_RUNNER: ActionRunner = { run: () => {}, running: computed(() => null), modal: () => null };
 </script>
 
 <script setup lang="ts">
 import { recordKey, type SelectOption, type SelectTable } from '@halogenhq/core';
 import type { ListParams } from '@halogenhq/core/table';
-import { computed } from 'vue';
 import type { EmbeddedTable } from '@/components/table/data-table-props';
 import { DataTable } from '@/components/table/data-table';
 
