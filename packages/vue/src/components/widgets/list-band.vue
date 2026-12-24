@@ -55,7 +55,7 @@ const toggleLabel = computed(() => {
             <div
                 v-if="phone || shown"
                 :ref="setPlace"
-                class="flex min-h-14 shrink-0 border-b @5xl/band:w-66 @5xl/band:border-e @5xl/band:border-b-0"
+                class="flex min-h-18.25 shrink-0 border-b sm:min-h-14.25 @5xl/band:w-66 @5xl/band:border-e @5xl/band:border-b-0"
             />
             <section
                 :aria-labelledby="widget.heading ? title : undefined"

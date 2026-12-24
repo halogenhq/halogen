@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Bare } from '@/lib/bare';
 import { cn } from '@/lib/cn';
+import { useIsHydrated } from '@/lib/use-hydrated';
 import type { HeadingLevel } from './context';
 import CountedTabs from './counted-tabs.vue';
 import ListBody from './list-body.vue';
@@ -53,7 +54,10 @@ defineSlots<{
 }>();
 
 const tabs = computed(() => resource.table.tabs ?? []);
-const place = inject(COUNTS_PLACE, shallowRef<HTMLElement | null>(null));
+const countsPlace = inject(COUNTS_PLACE, shallowRef<HTMLElement | null>(null));
+// The band hydrates before the list, whose tabs the server drew in place.
+const isHydrated = useIsHydrated();
+const place = computed(() => (isHydrated.value ? countsPlace.value : null));
 const counted = computed(() => ({
     tabs: tabs.value,
     countLimit: resource.table.countLimit,
