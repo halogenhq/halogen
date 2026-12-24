@@ -582,7 +582,7 @@ v1 is complete when the must-v1 set (D16) is done and verified: that is the gate
 
 **One product version, one release policy (D62).** The npm packages (`@halogenhq/core`, `@halogenhq/react`), the crates (`halogen`, `halogen-schema`, `halogen-macros`, `halogen-react`) and the Go module `halogenhq.dev/halogen` carry one version and are released together, from one changelog and one upgrade guide. A release is tagged `vX.Y.Z` on the release branch's commit, which is merged into `main`. The Go module joins the release train at 0.5.0, as the maintainer decided on 2026-12-17: that release tags `go/v0.5.0` on the commit of `v0.5.0`, since Go requires a module in a subdirectory to prefix its tags with it, and every product release from then on tags Go with the same number. The Go edition then has what Rust's release of that version has. Until then the module is untagged and used by pseudo-version, so no Go version promises an API that Go hasn't reached. A major version of 2 or more changes the Go module's path: Go requires a major version suffix from 2 on, so Halogen 2.0's module is `halogenhq.dev/halogen/v2` and every Go host's imports change with it, while the npm packages and the crates only bump their number; a `go/v2.0.0` tag on a path without `/v2` would make the module unusable. A tag is cut only on green CI and never moved, because Go's module proxy keeps what it fetched; a bad Go version is retracted with a `retract` directive in the next release's `go.mod`. Each release has a GitHub release whose notes are its changelog section; a version with a preview identifier (`-alpha.1`, `-rc.1`) is marked as a prerelease. `v0.1.0` marks the merge of PR #57. The schema version `v` is a separate integer that changes only with an incompatible wire change (D31). The roadmap's README lists the releases and what the next one needs.
 
-**The tool: Craft (P69 T69.11, 2026-12-11).** `.craft.yml` and `.github/workflows/release.yml` release Halogen with Craft 3.17. The maintainer runs the workflow's `prepare` stage with a version once `CHANGELOG.md`'s section for it, which Changie writes (D86), is on `main`: `craft prepare` checks the section (the `simple` changelog policy), writes the version into the three npm packages, their dependencies on each other and the lock file, the Cargo workspace's `workspace.package.version`, the crates' requirements on each other and `Cargo.lock` (its pre-release command, through `npm version`, `npm pkg set` and cargo-edit's `cargo set-version`), commits it on `release/X.Y.Z` and pushes the branch, whose CI runs with the full matrix. The `publish` stage, dispatched from `main` in the `release` environment, has Cargo publish each crate that crates.io doesn't have yet, then runs `craft publish`, which waits for that commit's `ci` and `pack` checks (D73), publishes the npm packages by trusted publishing, tags the commit, writes the GitHub release, merges the branch into `main` and writes the next patch's development version there with the same pre-release command (`postReleaseBump`, D81). The Go module joins by configuration: a second `github` target with `tagPrefix: go/v` and `tagOnly: true`, the last in the same `craft publish`, gated by the same checks and by one of the module as the Go proxy will serve it (P70 T70.44).
+**The tool: Craft (P69 T69.11, 2026-12-11).** `.craft.yml` and `.github/workflows/release.yml` release Halogen with Craft 3.17. The maintainer runs the workflow's `prepare` stage with a version once `CHANGELOG.md`'s section for it, which Changie writes (D86), is on `main`: `craft prepare` checks the section (the `simple` changelog policy), writes the version into the three npm packages, their dependencies on each other and the lock file, the Cargo workspace's `workspace.package.version`, the crates' requirements on each other and `Cargo.lock` (its pre-release command, through `npm version`, `npm pkg set` and cargo-edit's `cargo set-version`), commits it on `release/X.Y.Z` and pushes the branch, whose CI is the night's round (D97). The `publish` stage, dispatched from `main` in the `release` environment, has Cargo publish each crate that crates.io doesn't have yet, then runs `craft publish`, once that commit's `ci`, `pack` and `module` checks have passed (D73), publishes the npm packages by trusted publishing, tags the commit, writes the GitHub release, merges the branch into `main` and writes the next patch's development version there with the same pre-release command (`postReleaseBump`, D81). The Go module joins by configuration: a second `github` target with `tagPrefix: go/v` and `tagOnly: true`, the last in the same `craft publish`, gated by the same checks and by one of the module as the Go proxy will serve it (P70 T70.44).
 
 The two tools were tried against the real repository on 2026-12-11, on the criteria the task set:
 
@@ -597,7 +597,7 @@ The two tools were tried against the real repository on 2026-12-11, on the crite
 
 Craft wins on five criteria and covers the sixth with Cargo's own command; release-please would change Halogen's commit style and still not write the Cargo workspace. Halogen's commit subjects stay imperative. The flow is the one this decision asks for: a manual prepare, CI on the release branch, then a publish that the status check gates. Craft's `crates` target reading only a root manifest is an upstream gap: when a Craft release takes the workspace's path, the workflow's `cargo publish` step becomes the target (D38's rule for a tool Halogen builds on).
 
-The repository `halogenhq/halogen` is public. All work lands through pull requests to `main`, each of which merges by auto-merge once `ci`, the only required check, passes (D72, D73). The release branch passes the same check, with the full matrix, before publication.
+The repository `halogenhq/halogen` is public. All work lands through pull requests to `main`, each of which merges by auto-merge once `ci`, the only required check, passes (D72, D73). The release branch passes the same check, with the night's round, before publication.
 
 Why previews before 1.0: the Laravel editions move weekly, a host needs a Halogen that builds on its edition's current minor, which 0.1.0, on laravel-rust `^0.2`, stopped doing at laravel-rust 0.3.0, and a project that ships often earns the trust that a complete one only promises. The gate governs what v1 promises, not visibility. Until the maintainer published 0.1.0 on 2026-12-08 and opened the repository, this decision kept both the packages and the repository private until the gate.
 
@@ -751,26 +751,43 @@ Within Halogen, `form`, `table`, `entries`, `action` and `widgets` import only `
 
 On 2026-12-14 the maintainer decided that a pull request merges when CI passes. Each pull request turns auto-merge on, and GitHub merges it once `ci`, the only required check (D73), passes. A ruleset on `main` requires that check, and Halogen Bot, which commits the build output after each merge, is on its bypass list.
 
-The maintainer's machine runs no heavy process. Before a push, an agent runs what is cheap there and dear in CI: the formatter, `cargo clippy` on the changed crates in place of `cargo check`, golangci-lint on the changed Go packages, and `npm run check` with `npm run types:check`. Formats, lints and types made 89 of CI's jobs red in the 22 hours to 2026-12-17 01:44 UTC. One test of the change may follow. Rust's and Go's builds and suites, npm's builds and tests and the browser suite are CI's. A release branch passes `ci`, with the full matrix, before `craft publish` releases it.
+The maintainer's machine runs no heavy process. Before a push, an agent runs what is cheap there and dear in CI: the formatter, `cargo clippy` on the changed crates in place of `cargo check`, golangci-lint on the changed Go packages, and `npm run check` with `npm run types:check`. Formats, lints and types made 89 of CI's jobs red in the 22 hours to 2026-12-17 01:44 UTC. One test of the change may follow. The builds, the suites and the browser are CI's (D97). A release branch passes `ci`, with the night's round, before `craft publish` releases it.
 
 Amends:
 - **D8:** CI decides when a pull request merges and when a release is published.
 
-### D73: CI in two rounds behind one check
+### D73: One check gathers CI
 
-On 2026-12-14 the maintainer decided how CI is gated, and on 2026-12-17 asked for what doesn't earn its time to go. The workflows in `.github/workflows` hold it:
-- **One check.** `ci.yml`'s `ci` job needs every other job and fails when one fails or is cancelled (re-actors/alls-green); a job that a pull request's areas leave out is an allowed skip. No path filter skips the workflow, since a skipped workflow leaves its required check pending: a `changes` job compares the pull request with its merge base (dorny/paths-filter) and each heavy job runs under `if:` on its areas. A change to CI runs every job, and closing a pull request cancels its run.
-- **The short round** is `ci.yml`'s own jobs. A pull request runs the areas it changes: the frontend's checks and the copies that every backend job tests with (`npm run copies`); Rust's formatting, lints, dependency rules and tests, with the compile-fail cases on the pinned toolchain alone; Go's formatting, lints, vulnerabilities and tests, with The Forge on PostgreSQL and SQLite and Shop's suite once; the docs' links offline and their pages. A push to `main` or to a release branch runs every job. Runs on `main` go one at a time, each to its end, with the newest push next, and nobody cancels one.
-- **The full round** adds `full.yml` to them on the same commit, each night on `main`, on each push to a release branch and by hand, so a night tests what a release waits for. `full.yml` holds only what the short round leaves out: both Forges, Rust Shop, Go Shop's smoke cases and Redirects on the other supported engines (D41), each framework's latest patch, the browser suite with WebKit, the crates' MSRV and packages, each edition's first install in a new application and the plugin it generates, and a report of the docs' links on the web. One leg per framework release, with no product of engines and frameworks.
-- **The browser suite runs on PostgreSQL,** in both editions, sharded in Playwright's image on arm64: in the full round, and on a pull request only when it carries the `e2e` label. The feature tests hold the other engines.
-- **Each week:** Laravel's next minor, on both `0.x` branches (`laravel.yml`), in a run that fails when Halogen does and that no release waits for (P75 T75.1); and the bench, each edition on PostgreSQL, a report in the job's summary that compares queries, policy calls, sizes and times with its previous passing report and fails only when a request does. A profile is taken by hand.
-- **Build output.** `build.yml` commits the copies as Halogen Bot after each merge that changes their sources. `deploy.yml` deploys The Forge once a day, since each deploy puts the visitors' data back to the seed.
+On 2026-12-14 the maintainer decided how CI is gated, and on 2026-12-17 asked for what doesn't earn its time to go. D97 has the workflows.
+- **One check.** `ci.yml`'s `ci` job needs every other job and fails when one fails or is cancelled (re-actors/alls-green). A job that the changed paths leave out is an allowed skip. No path filter skips the workflow, since a skipped workflow leaves its required check pending: a `changes` job compares the paths (dorny/paths-filter), and each job runs under `if:` on its own filter.
+- **A release passes the night's round** on its own commit, so a night on `main` tests what a release waits for. One leg per framework release, with no product of engines and frameworks.
+- **The browser suite runs on PostgreSQL.** The feature tests hold the other engines.
+- **Runs on `main`** go one at a time, each to its end, and nobody cancels one.
 - **Caches** are for the jobs that each push runs, and one job writes each, on `main` alone.
 
-Why: the first workflows ran 53 legs and about 1,921 job-minutes on every push, and on the Free plan's 20 concurrent jobs a run queued for up to five hours. Their required checks were the jobs' own names, which a path filter would have left pending. In the 22 hours to 2026-12-17 01:44 UTC, about a thousand runs took 386 runner hours, under a quarter of them in green runs. The browser suite's 24 shards on MySQL, MariaDB and SQLite found no failure that a database caused, 73 deploys each wiped the demo, 46 of the 79 runs that started on `main` were cancelled by hand, and `ci.yml` had finished on the commit of two nightly runs in nine, so a night didn't prove a release.
+Why: the first workflows ran 53 legs and about 1,921 job-minutes on every push, and on the Free plan's 20 concurrent jobs a run queued for up to five hours. Their required checks were the jobs' own names, which a path filter would have left pending. The browser suite's 24 shards on MySQL, MariaDB and SQLite found no failure that a database caused, 46 of the 79 runs that started on `main` were cancelled by hand, and `ci.yml` had finished on the commit of two nightly runs in nine, so a night didn't prove a release.
 
 Amends:
-- **D8:** the release branch's CI is ci.yml with the full matrix, and `craft publish` waits for its `ci` and `pack` checks alone.
+- **D8:** the release branch's CI is the night's round, and the release publishes on its `ci`, `pack` and `module` checks.
+
+### D97: CI is three workflows of tests, decided by paths
+
+On 2026-12-24 the maintainer asked for a standard CI/CD without bloat: analyse, clean up, remove.
+- **`ci.yml`** holds the jobs of a pull request, of a push to `main` and of a push to a line such as `release/0.6`. Changed paths decide them on a pull request and on `main`. On `main` they count from its last green run, not from the push: a push that replaces a waiting one tests both, and an area that failed stays in the runs until it passes. A line runs them all.
+- **`nightly.yml`** calls `ci.yml` and adds what a release waits for: the other engines, the frameworks' oldest and latest versions, the browser suite against every Forge with WebKit and the trace, the first installs, the packages and a generated plugin. It runs each night on `main`, by hand on any branch, and on a push to `release/X.Y.Z`. Its last job is named `ci` too, so a release reads one check whichever workflows its line has. The frameworks' `0.x` run each night outside that check.
+- **`browser.yml`** is the suite that both call, with a matrix of languages, renderers and shards. A pull request that changes what the Rust Forge gives the browser starts it by itself, against that Forge, in three shards. It runs on the runner, where installing the browsers takes less than pulling Playwright's image.
+- **PostgreSQL on a pull request,** in every language. SQLite ran the same suites a second time, so the night has it with the other engines, and the race detector with it.
+- **The database images come from Docker Hub,** whose limit GitHub's docs exempt hosted runners from for public images.
+- **No bench in CI.** The benchmarks stay in the Forges, whose READMEs give their commands.
+
+Why: over 300 runs, 58 of the 164 on pull requests did nothing and 51 were cancelled, many by the `labeled` event, and each pull request listed 34 skipped jobs, from the input that switched each language's jobs. A pull request with the browser suite took 311 machine minutes and 83 of wall time, much of it waiting for one of 20 runners. A push to `release/0.6` ran a release's whole round, which `release/X.Y.Z` then ran again. The Go cache alone held 4.7 GB of the repository's 10. Filament, Laravel, Inertia, Vite, axum and SQLx have none of the mirror, the self-made issue, the event for a closed pull request or the switched jobs.
+
+Amends:
+- **D72:** the browser suite starts by the paths that a pull request changes, with no label.
+- **D73:** the workflows, and what each event runs. A night still tests what a release waits for.
+- **D75:** `nightly.yml` tests the frameworks' `0.x`, each night.
+- **D86:** no reusable workflow for each language.
+- **D87 and D88:** the trace is in the night's round, and the bench is run by hand.
 
 ### D74: Performance is measured, then rebuilt where it is slow
 
@@ -800,7 +817,7 @@ The maintainer tied Halogen's minor to Laravel's on 2026-12-16, the day Laravel 
 - **Between two minors, patches.** Halogen's own work ships without breaks. A change that breaks a host waits for the next minor, and no feature reserves a number.
 - **One Laravel minor per Halogen minor:** `laravel-rust = "0.4.0"` and `go.laravel.com v0.4.0` for 0.5. A range over two minors can resolve two copies of Laravel whose types don't match, and one source can't compile on both.
 - **Laravel's own, and ours for the rest.** What a Laravel release covers goes from Halogen in the first minor that requires it. Halogen keeps the part that Laravel's lacks and a person sees.
-- **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on its `0.x`, at a commit that the lock files hold. From the tag on, `main` builds on the release, as it has on 0.5.0 since 2026-12-23, so that a package and a first install resolve as a host's do. `laravel.yml` keeps testing `0.x`. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
+- **Work waits for no tag.** Before a Laravel minor is tagged, `main` builds on its `0.x`, at a commit that the lock files hold. From the tag on, `main` builds on the release, as it has on 0.5.0 since 2026-12-23, so that a package and a first install resolve as a host's do. `nightly.yml` keeps testing `0.x`. A minor on a Laravel minor that `main` has left is cut from a release branch on that minor's tag, as 0.5.0 is from `release/0.5` (D83).
 - **0.4.0 was cut from `main`** on 2026-12-17 with P74 and P75. 0.5.0 is the Go edition's first release, one commit with two tags (D8, P70 T70.44). An emergency 0.4 patch is cut from `v0.4.1`, whose `.craft.yml` has no Go target, so it tags no Go module.
 
 D8, D20 and D29 carry it, and D79 adds 1.0.
@@ -935,7 +952,6 @@ On 2026-12-21 the maintainer asked for the whole repository to be restructured, 
 On the audit's evidence, the rest:
 - **One list of copies,** `scripts/copies.json`, which `scripts/copies.mjs` reads to copy, clean, check and restore, in place of the copies written out in ten places. The browser suite and its actions say `language` for the Forge they run against, and the HTTP cases' schema takes its languages from one list.
 - **The docs' checks in Node,** on Fumadocs' own parser and the list of languages. Rust Shop keeps the checks of its compiled samples.
-- **One reusable workflow per language,** `rust.yml`, `go.yml` and later `php.yml`, which `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call with inputs. `ci` stays the one required check.
 - **Copy commits nightly and by hand** until 1.0, rather than after every merge. CI builds its own copies on every run, so only `go get @main` and git dependencies wait, a day at most.
 - **An AGENTS.md in each language's folder** for its commands, names and rules, and the root's for what every language shares.
 - **PHP's package in `php/`,** split to a read-only repository on each tag for Packagist (P78).
@@ -945,12 +961,12 @@ On the audit's evidence, the rest:
 Why: each language's tree held what all of them share, the copies and CI named each language by hand, and one file took every pull request's changes, so each added language and each pull request cost more than it had to. The audit is `roadmap/research/structure-2026-12-21.md`, and P79 holds the tasks.
 
 Amends:
-- **D73:** `build.yml` commits the copies nightly and by hand. Each language's jobs of every round are in its own workflow.
+- **D73:** `build.yml` commits the copies nightly and by hand.
 - **D62:** the examples' shared half is at the top, beside the languages' folders.
 
 ### D87: Sizes and load counts are measured, never gated
 
-On 2026-12-21 the maintainer dropped the size and load budgets from CI: "bỏ, cleanup mấy cái strict đó đi, ko ai làm vậy hết". A page's JavaScript and The Forge's trace stay as measurements: the performance pages' table and the trace's summary on a run with the `e2e` label. Only server rendering's promise, content that paints with the document, still fails the trace, since it is behaviour, not a number.
+On 2026-12-21 the maintainer dropped the size and load budgets from CI: "bỏ, cleanup mấy cái strict đó đi, ko ai làm vậy hết". A page's JavaScript and The Forge's trace stay as measurements: the performance pages' table and the trace's summary in the night's round. Only server rendering's promise, content that paints with the document, still fails the trace, since it is behaviour, not a number.
 
 Why: each limit sat a fraction of a kilobyte above the last measurement, so most merges of `main` pushed an open pull request over one and cost another CI round. Filament, Refine, React-Admin, shadcn/ui and Inertia gate no size in their CI.
 
@@ -974,8 +990,8 @@ Removed:
 - **The comparison of `halogenhq/plugin-template`** with what the generators write. The two generators' output is still compared with each other, built and tested.
 
 Reports:
-- **The weekly bench** fails only when a request fails. Its comparison with the last passing report and its query plans are in the job's summary.
-- **The links on the web,** in the full round, are a report in the job's summary. The offline check of the docs' links stays a gate.
+- **The bench,** run by hand, fails only when a request fails. Its comparison with a baseline and its query plans are in its report.
+- **The links on the web,** in the night's round, are a report in the job's summary. The offline check of the docs' links stays a gate.
 
 Loosened:
 - **Query counts** hold that a page's queries don't grow with its rows, as Filament's `RecordTest` does, in place of an exact list or number. The policy's calls once per record stay exact.

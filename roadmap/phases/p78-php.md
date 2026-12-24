@@ -174,7 +174,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **CI's matrix:**
   - pull requests test the floor with `composer update --prefer-lowest`;
   - the full round tests the latest release;
-  - `laravel.yml` tests Laravel PHP's current branch and its next major weekly.
+  - `nightly.yml`'s `laravel-next` job tests Laravel PHP's current branch and its next major.
 - **Engines:** PostgreSQL, MySQL, MariaDB and SQLite, as D41. SQL Server stays out, as in Rust and Go.
 
 ## Docs
@@ -210,7 +210,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 ## CI
 
-- **`php.yml`,** the reusable workflow that D86 gives each language (T79.8), with the engine, the framework's version and the round as inputs. `ci.yml`, `full.yml`, `laravel.yml` and `bench.yml` call it, and `ci` stays the one required check (D73).
+- **CI:** `php-lint` and `php-test` in `ci.yml`, and PHP's legs of the engines, the framework's versions, the browser suite and the plugin in `nightly.yml` (D97).
 - **`changes`** filters `php/**`, besides the neutral paths that every language reads.
 - **Lint:** Pint with `--test`, PHPStan with Larastan at its highest level over the package and both applications, `composer validate --strict` and `composer audit`.
 - **Tests:** the package's suites under Testbench, the parity, contract and vector suites, and The Forge and Shop on SQLite and PostgreSQL, at PHP 8.4, with the copies that CI builds on every run.
@@ -221,7 +221,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
   - the browser suite with `HALOGEN_LANGUAGE=php`;
   - a first install on `laravel new`'s skeleton;
   - a generated plugin.
-- **`bench.yml`** adds PHP under PHP-FPM and Octane to P74's benchmark.
+- **The bench** adds PHP under PHP-FPM and Octane to P74's.
 
 ## Waves
 
@@ -289,7 +289,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 | T78.40 | **PH9's pages.** | `docs/**`'s PHP text | done but for a panel's own domain, in `docs/known-missing.json` |
 | T78.41 | **The plugin platform (P65).** See the notes below. | `php/src/Plugin*`, `stubs/plugin`, the template's `php/` half | done but for what the notes leave to other tasks |
 | T78.42 | **The later waves' server work:** what P72 to P77 and the competitor gaps' tasks added on the server, ported as G10 ported W to Z. With them, what the docs of T78.24 found and no other task names: widgets and tables on a custom page, custom filters, a value kept in another table, `stripCharacters()` on tags, the test kit's helpers for exports, imports and a format of one's own, `Form::disabledWhen()`, a hidden top bar, a change of several lists at once, the list of the abilities that a panel checks, and a resource or an action outside the panel's transactions. See the notes below. | `php/src/**` | done but for server rendering |
-| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/e2e.yml` | done but for what the notes leave to other tasks |
+| T78.43 | **The Forge whole and the browser suite.** Every row of the coverage map placed in PHP, and the browser suite with `HALOGEN_LANGUAGE=php`. | `php/examples/demo/**`, `conformance/browser/forge.ts`, `.github/workflows/browser.yml` | done but for what the notes leave to other tasks |
 | T78.44 | **The last pages:** getting started, the tutorial over PHP Shop, the reference, the prologue, custom elements and coming from Filament. See the notes below. | `docs/**`'s PHP text, `php/examples/shop/**` | done but for server rendering (T78.42) |
 | T78.45 | **The official plugins (P66).** See the notes below. | each plugin's `php/` | todo |
 | T78.46 | **The development server (P57)** on `laravel/mcp`'s `Mcp::local`, with the tools, inputs and outputs of `conformance/dev-mcp/server.json`, and the Boost skill. | `php/src/DevMcp/**`, `php/resources/boost/**` | done |
@@ -310,7 +310,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The vocabulary** gains the PHP column and "Where PHP's shape differs", from the Names section above.
 
 - **Done:** the package, its tools, `php.yml` with its callers, `php/AGENTS.md` and the vocabulary. A pull request tests the versions of `composer.lock` on PHP 8.4. The full round tests the oldest versions on 8.4 and the latest on 8.6.
-- **Left:** the skill `writing-halogen-php-packages`, and PHP in `laravel.yml`.
+- **Left:** the skill `writing-halogen-php-packages`, and PHP in `nightly.yml`'s `laravel-next`.
 - **Boost's skills** are templates for an application, chosen by its packages, and the skeleton ships none. `php/` carries none.
 
 **T78.2 notes**
@@ -786,7 +786,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The per-request boot.** Under PHP-FPM a panel builds on every request. A request builds only what it serves: the panel registers its resources and pages by class, the navigation reads each one's label, icon, group and ability, and a resource's form and table are built when a route reaches them.
 - **`halogen:cache`** runs in `php artisan optimize` through `optimizes()`, as `filament:optimize` does. It runs every check, caches discovery and refuses to cache a panel with problems, which fails a deploy as a compile error would.
 - **`halogen:doctor`** reports a production application with no cache.
-- **The benchmark** is `php/examples/demo/bench`, on the cases of the Rust Forge's, under PHP-FPM and Octane. `bench.yml` reports it each week and gates nothing (D87).
+- **The benchmark** is `php/examples/demo/bench`, on the cases of the Rust Forge's, under PHP-FPM and Octane. It runs by hand and gates nothing (D87).
 - **A page asks a policy once.** `Answers` keeps what the gate says for a request that reads. A write, a job and a command ask each time.
 - **A reload builds what it asks for.** A partial reload of the bell, the badges or the records draws neither the form nor the schema.
 - **Measured on SQLite with Laravel's caches,** in milliseconds of CPU, before and after: the login 38 to 7, the posts list 61 to 25, a post's edit page 65 to 25, the bell 45 to 8. The boot takes 2 with `optimize` and 110 without. The posts list asks the policies 93 times, where it asked 191 times. The number of queries fell in no page, and is 10 for the posts list.
@@ -890,7 +890,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 - **The test kit's saved views:** `saveView()`, `updateView()` and `deleteView()` on a resource, `savedView()`, `savedViews()` and `assertSavedViewMissing()` on its list.
 
 **T78.41 notes**
-- **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `full.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
+- **Done:** `make:halogen-plugin`, `make:halogen-theme` and `make:halogen-icon-set`; `assertPluginConforms`, `assertThemeConforms` and `assertIconSetConforms`; the PHP leg of `nightly.yml`'s `plugin` job; and the docs of testing and releasing a plugin, a theme and an icon set.
 - **A generated repository** has its root `composer.json` over `php/` (Plugins in PHP, above), and its workflows need no token. The files that name no language come from the stubs that Rust and Go read, in `stubs/plugin`.
 - **Halogen's requirement** is what the application runs: `^0.7` of a release, `dev-main#<commit>` of the split, or a path repository into `.halogen`, which the `php` workflow checks out at the commit. The release workflow refuses the last two.
 - **Packagist reads the plain tag,** so the release job uploads nothing and waits until Packagist lists it.
@@ -900,7 +900,7 @@ Libraries outside Laravel, chosen on evidence by the wave that needs them: `leag
 
 **T78.43 notes**
 - **Placed:** the website, with its posts, its readers' comments and the house style; the desks' last actions, which are Send test, Schedule a meetup, Upload slides, Download fee statement and Rebuild the search index; and the demo's login, which starts filled in.
-- **The browser suite** runs with `HALOGEN_LANGUAGE=php`. `playwright.config.ts` seeds The Forge and serves it on `php -S` with eight workers, 300 seconds a request and debug off. The `e2e` label runs it in CI.
+- **The browser suite** runs with `HALOGEN_LANGUAGE=php`. `playwright.config.ts` seeds The Forge and serves it on `php -S` with eight workers, 300 seconds a request and debug off. `nightly.yml` runs it in CI.
 - **Reverb** takes the `array` cache there. It polls the cache for a restart every five seconds, and ended when the seed had just dropped the cache's table.
 - **`Section::key()`** names a lazy section whose heading is translated, as a tab's `key()` does. PHP's heading reaches the section in the reader's language, and the key goes in the page's requests.
 - **`roles.spec.ts`** and the Operations half of `reflow.spec.ts` don't run until T78.45 brings the Permissions and Operations plugins (`missing` and `hasOperations` in `forge.ts`).
