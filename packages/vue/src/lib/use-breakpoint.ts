@@ -1,5 +1,6 @@
 import { trim, type ScreenSize } from '@halogenhq/core';
-import { onMounted, readonly, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
+import { onMounted, readonly, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue';
+import { useBrowserState } from '@/lib/use-hydrated';
 
 // The theme's breakpoints stay as its CSS sets them, so each is read once, into one media query list.
 const below = new Map<ScreenSize, MediaQueryList>();
@@ -15,11 +16,14 @@ function mediaBelow(breakpoint: ScreenSize): MediaQueryList | undefined {
     return media;
 }
 
-// As Tailwind's `max-*` variants match, once the component has mounted. The server's markup is a wide window's, so a
-// page that it rendered matches once it has hydrated. Only a component that must switch with the window reads it, such
+// As Tailwind's `max-*` variants match, from the first render on. The server's markup is a wide window's, so a page
+// that it rendered matches once it has hydrated. Only a component that must switch with the window reads it, such
 // as a popover that becomes a bottom sheet on a phone; content follows its container instead.
 export function useIsBelow(breakpoint: MaybeRefOrGetter<ScreenSize>): Readonly<Ref<boolean>> {
-    const matches = ref(false);
+    const matches = useBrowserState(
+        () => false,
+        () => mediaBelow(toValue(breakpoint))?.matches ?? false,
+    );
     onMounted(() =>
         watch(
             () => toValue(breakpoint),
