@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import type { Tab, Tabs as TabsComponent } from '@halogenhq/core';
-import { computed, nextTick, useTemplateRef, watchPostEffect, type ComponentPublicInstance } from 'vue';
+import { computed, useTemplateRef, watchPostEffect, type ComponentPublicInstance } from 'vue';
 import Icon from '@/components/icon.vue';
 import StatusBadge from '@/components/patterns/status-badge.vue';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { elementOf } from '@/lib/element-of';
 import { useTranslator } from '@/lib/i18n';
 import { useIsBelow } from '@/lib/use-breakpoint';
+import { focusRevealed, mayReveal } from '@/lib/use-open-on-invalid';
 import { useQueryKey } from '@/lib/use-query-key';
 import { useSelectedTabInView } from '@/lib/use-selected-tab-in-view';
 
@@ -28,7 +30,7 @@ const narrow = useIsBelow('md');
 const vertical = computed(() => !!component.vertical && !narrow.value);
 const root = useTemplateRef<ComponentPublicInstance>('root');
 const list = useTemplateRef<ComponentPublicInstance>('list');
-useSelectedTabInView(() => (list.value?.$el as HTMLElement | undefined) ?? null, open);
+useSelectedTabInView(() => elementOf(list.value), open);
 
 const shown = computed(() =>
     tabs.map(({ tab, errors, count }) => ({
@@ -41,22 +43,21 @@ const shown = computed(() =>
 );
 
 watchPostEffect((onCleanup) => {
-    const element = root.value?.$el as HTMLElement | undefined;
+    const element = elementOf(root.value);
     if (!element) return;
     // The browser reports every invalid control in turn, then focuses the first, so only the first one's tab opens.
     // It runs microtasks between the reports, which are one task, so the next task ends the round.
     let reported = false;
     const reveal = (event: Event) => {
-        if (reported) return;
+        const control = event.target as HTMLInputElement;
+        if (reported || !mayReveal(control)) return;
         reported = true;
         setTimeout(() => (reported = false));
-        const control = event.target as HTMLInputElement;
         const panels = [...element.querySelectorAll<HTMLElement>('[data-tab]')];
         const key = panels.find((panel) => panel.contains(control))?.dataset.tab;
         if (key === undefined || key === open.value) return;
         setOpen(key);
-        // The browser focuses the control as the events end, before Vue shows it.
-        void nextTick(() => control.reportValidity());
+        focusRevealed(control);
     };
     element.addEventListener('invalid', reveal, true);
     onCleanup(() => element.removeEventListener('invalid', reveal, true));
