@@ -41,7 +41,7 @@ test('Linh connects Claude to The Forge without Delete', async ({ browser, baseU
     expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
 
     await expect(page.getByRole('heading', { name: `Connect Claude ${run} to your account` })).toBeVisible();
-    await expect(page.getByText(`Afterwards you go back to ${CALLBACK}.`)).toBeVisible();
+    await expect(page.getByText(`You'll return to ${CALLBACK}`)).toBeVisible();
     const scopes = page.getByRole('group', { name: 'Let it' });
     await expect(scopes.getByRole('checkbox')).toHaveCount(3);
     await audit(page, 'the consent page');

@@ -44,7 +44,7 @@ async function assignModeratorRole(browser: Browser, role: string) {
     await modal.getByRole('combobox', { name: 'Role' }).click();
     await admin.getByRole('option', { name: role, exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
-    await toast(admin, 'Role changed.').waitFor();
+    await toast(admin, 'Role changed').waitFor();
     await admin.close();
 }
 

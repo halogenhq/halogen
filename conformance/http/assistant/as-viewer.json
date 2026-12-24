@@ -132,7 +132,7 @@
                     {
                         "type": "tool-output-error",
                         "toolCallId": "call-1-1",
-                        "errorText": "Only moderators and editors moderate comments."
+                        "errorText": "Only moderators and editors moderate comments"
                     },
                     {
                         "type": "finish-step"

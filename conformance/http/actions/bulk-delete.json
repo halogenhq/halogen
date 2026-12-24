@@ -36,7 +36,7 @@
                     "toasts": [
                         {
                             "status": "warning",
-                            "title": "Deleted 30, skipped 30.",
+                            "title": "Deleted 30, skipped 30",
                             "body": "The case for query planning, The case for property-based testing, The case for accessible forms and 27 more skipped: Unpublish the post before deleting it."
                         }
                     ]

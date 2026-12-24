@@ -129,7 +129,7 @@
                                         "component": "TextEntry",
                                         "labels": [
                                             { "value": "website", "label": "Trang web" },
-                                            { "value": "panel", "label": "Bảng quản trị" },
+                                            { "value": "panel", "label": "Trang quản trị" },
                                             { "value": "import", "label": "Nhập từ tệp" }
                                         ],
                                         "$etc": true
@@ -150,7 +150,7 @@
                                                     "name": "source",
                                                     "options": [
                                                         { "value": "website", "label": "Trang web" },
-                                                        { "value": "panel", "label": "Bảng quản trị" },
+                                                        { "value": "panel", "label": "Trang quản trị" },
                                                         { "value": "import", "label": "Nhập từ tệp" }
                                                     ],
                                                     "$etc": true

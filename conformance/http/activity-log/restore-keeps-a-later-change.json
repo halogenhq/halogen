@@ -93,7 +93,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "flash": { "toasts": [{ "status": "success", "title": "Đã khôi phục.", "$etc": true }], "$etc": true },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã khôi phục", "$etc": true }], "$etc": true },
                 "props": {
                     "record": {
                         "id": 5,

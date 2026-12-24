@@ -9,7 +9,7 @@
                 "path": "/admin/multi-factor-authentication/passkeys/create",
                 "headers": { "Accept": "application/json" }
             },
-            "response": { "status": 423, "json": { "message": "Confirm your password before you go on." } }
+            "response": { "status": 423, "json": { "message": "Confirm your password to continue" } }
         },
         {
             "request": {
@@ -65,7 +65,7 @@
             "request": { "method": "POST", "path": "/admin/multi-factor-authentication/passkeys", "json": { "name": "Work laptop", "credential": "{}" } },
             "response": {
                 "status": 422,
-                "json": { "message": "$any", "errors": { "credential": ["This passkey couldn't be checked. Try again."] } }
+                "json": { "message": "$any", "errors": { "credential": ["Couldn't check this passkey. Try again."] } }
             }
         },
         {

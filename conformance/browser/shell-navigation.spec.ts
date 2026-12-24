@@ -64,7 +64,7 @@ test("a viewer's 403 renders inside the panel's layout", async ({ browser, error
 
     const response = await page.goto(`${new URL(view!, page.url()).pathname}/edit`);
     expect(response?.status()).toBe(403);
-    await expect(page.getByRole('heading', { level: 1, name: 'Forbidden' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'No access' })).toBeVisible();
     await expect(sidebar(page).getByRole('navigation', { name: 'Navigation' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Posts', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to Posts' })).toBeVisible();

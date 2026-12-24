@@ -49,7 +49,7 @@ async function publishDraft(page: Page, title: string) {
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
     await runRowAction(row, 'Publish');
     await page.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
-    const published = toast(page, 'Published.');
+    const published = toast(page, 'Published');
     await published.waitFor();
     return published;
 }

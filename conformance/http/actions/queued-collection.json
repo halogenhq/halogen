@@ -19,7 +19,7 @@
             "request": { "method": "GET", "path": "/admin/forge/subscribers", "inertia": true },
             "response": {
                 "status": 200, "component": "Halogen/Resources/Index",
-                "flash": { "toasts": [{ "title": "Email is running in the background.", "status": "info", "$etc": true }], "$etc": true }
+                "flash": { "toasts": [{ "title": "Email is running in the background", "status": "info", "$etc": true }], "$etc": true }
             }
         }
     ]

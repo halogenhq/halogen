@@ -35,15 +35,15 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     // Change author: a modal with its heading and description, a relationship select that opens on the post's current
     // author, and its own submit label. Handing the post to the writer who has it halts, and the modal stays open.
     await page.getByRole('menuitem', { name: 'Change author' }).click();
-    const modal = page.getByRole('dialog', { name: 'Hand the post over' });
+    const modal = page.getByRole('dialog', { name: 'Change author' });
     await expect(
-        modal.getByText('The new author can edit, publish and delete it.'),
+        modal.getByText('The new author can edit, publish and delete it'),
         'the modal shows its description',
     ).toHaveCount(1);
     const author = modal.getByRole('combobox', { name: 'New author' });
     await expect(author, 'the modal opens on the current author').toHaveValue('Linh Tran');
     await modal.getByRole('button', { name: 'Change author' }).click();
-    await toast(page, 'Linh Tran already writes this post.').waitFor();
+    await toast(page, 'Linh Tran already writes this post').waitFor();
     await expect(modal, 'the modal stays open when the run halts').toBeVisible();
 
     // A half-filled modal asks before it closes, and keeping on editing keeps the user's choice.
@@ -55,7 +55,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await discard.waitFor({ state: 'detached' });
     await expect(author, 'the modal keeps the choice').toHaveValue('An Pham');
     await modal.getByRole('button', { name: 'Change author' }).click();
-    await toast(page, 'Author changed.').waitFor();
+    await toast(page, 'Author changed').waitFor();
     await expect(modal, 'the run closes the modal and toasts its result').toHaveCount(0);
     await expect(row, 'the row shows the new author').toContainText('An Pham');
     await expect(menu, "the focus returns to the row's menu").toBeFocused();
@@ -67,20 +67,15 @@ test("a draft's actions and their modals", async ({ page, run }) => {
     await author.click();
     await page.getByRole('option', { name: 'Linh Tran', exact: true }).click();
     await modal.getByRole('button', { name: 'Cancel' }).click();
-    await discard.getByRole('button', { name: 'Discard' }).click();
+    await discard.getByRole('button', { name: 'Discard changes' }).click();
     await expect(modal, 'Discard closes the modal').toHaveCount(0);
     await expect(row, 'and runs nothing').toContainText('An Pham');
     await expect(menu, "the focus returns to the row's menu").toBeFocused();
 
-    // Publish asks to confirm in its modal, which describes the run on this post and which Cancel closes without
-    // running. "Schedule instead" opens its own modal over it, and closing that one returns to Publish's.
+    // Publish asks to confirm in its modal, which Cancel closes without running. "Schedule instead" opens its own modal over it, and closing that one returns to Publish's.
     const publish = row.getByRole('button', { name: 'Publish', exact: true });
     await publish.click();
     const confirmation = page.getByRole('dialog', { name: 'Publish' });
-    await expect(
-        confirmation.getByText(`Readers see “${title}” on the website.`),
-        'the modal describes the run on the post',
-    ).toHaveCount(1);
     await expect(confirmation.getByLabel('Publish at', { exact: true }), 'the modal shows the fields').toHaveCount(1);
     const scheduleInstead = confirmation.getByRole('button', { name: 'Schedule instead' });
     await scheduleInstead.click();
@@ -98,7 +93,7 @@ test("a draft's actions and their modals", async ({ page, run }) => {
         .getByRole('dialog', { name: `Publish “${title}”` })
         .getByRole('button', { name: 'Publish', exact: true })
         .click();
-    await toast(page, 'Published.').waitFor();
+    await toast(page, 'Published').waitFor();
     await expect(publish, 'Publish runs once confirmed, and a published post no longer offers it').toHaveCount(0);
 });
 
@@ -188,7 +183,7 @@ test("modals share one footer order, and a confirmation's icon sits by its headi
             .filter({ hasText: title });
         await row.getByRole('button', { name: 'Open actions' }).click();
         await page.getByRole('menuitem', { name: 'Change author' }).click();
-        const modal = page.getByRole('dialog', { name: 'Hand the post over' });
+        const modal = page.getByRole('dialog', { name: 'Change author' });
         const cancel = (await modal.getByRole('button', { name: 'Cancel' }).boundingBox())!;
         const submit = (await modal.getByRole('button', { name: 'Change author' }).boundingBox())!;
         if (width === 1440) {
@@ -233,7 +228,7 @@ test.describe('on a phone', () => {
         await page.goto('/admin/forge/posts/1');
         await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
         await page.getByRole('menuitem', { name: 'Change author' }).click();
-        const modal = page.getByRole('dialog', { name: 'Hand the post over' });
+        const modal = page.getByRole('dialog', { name: 'Change author' });
         const author = modal.getByRole('combobox', { name: 'New author' });
         await author.click();
         const list = page.getByRole('listbox');

@@ -60,7 +60,7 @@ test("a staff member's flat Security sections keep their header and footer apart
 }) => {
     await page.goto('/admin/forge/staff/2/edit?tab=security');
     const password = page.getByRole('group', { name: 'Password' });
-    const description = password.getByText('Leave it blank to keep the current one.');
+    const description = password.getByText('Leave it blank to keep the current one');
     const field = password.getByLabel('Password', { exact: true });
     const gap = (await box(field)).y - ((await box(description)).y + (await box(description)).height);
     expect(gap, "the description doesn't touch the first field (UX-025)").toBeGreaterThanOrEqual(12);

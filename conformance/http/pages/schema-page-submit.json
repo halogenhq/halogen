@@ -11,7 +11,7 @@
                 "props": {
                     "page": {
                         "title": "Settings",
-                        "submitDenial": "Only editors change the settings.",
+                        "submitDenial": "Only editors change the settings",
                         "$etc": true
                     },
                     "record": { "site_name": "The Forge", "contact_email": "newsroom@example.com", "$etc": true },
@@ -56,7 +56,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Pages/Show",
-                "flash": { "toasts": [{ "status": "success", "title": "Đã lưu.", "$etc": true }] },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã lưu", "$etc": true }] },
                 "props": {
                     "page": { "submit": true, "$etc": true },
                     "record": { "site_name": "The Forge Weekly", "$etc": true },

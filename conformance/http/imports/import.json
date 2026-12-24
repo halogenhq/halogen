@@ -28,7 +28,7 @@
                         {
                             "status": "info",
                             "title": "Import started",
-                            "body": "1 row is being imported. You'll get a notification once it's done."
+                            "body": "1 row. You'll get a notification when it's done."
                         }
                     ]
                 },

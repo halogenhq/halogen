@@ -94,7 +94,7 @@
             "response": {
                 "status": 403,
                 "headers": { "content-type": "application/problem+json" },
-                "json": { "title": "Forbidden", "status": 403, "detail": "The editors keep the articles' images." }
+                "json": { "title": "Forbidden", "status": 403, "detail": "The editors keep the articles' images" }
             }
         }
     ]

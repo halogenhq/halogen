@@ -57,7 +57,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
     await audit(page, 'the import dialog');
 
     await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-    await expect(dialog.getByText("Choose the file's column for Title.")).toBeVisible();
+    await expect(dialog.getByText("Choose the file's column for Title")).toBeVisible();
     await dialog.getByRole('combobox', { name: 'Title', exact: true }).click();
     await page.getByRole('option', { name: 'Headline', exact: true }).click();
     await dialog.getByRole('combobox', { name: 'Category' }).click();

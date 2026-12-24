@@ -18,7 +18,7 @@
             "response": {
                 "status": 403,
                 "component": "Halogen/Error",
-                "props": { "error": { "status": 403, "message": "Chỉ quản trị viên mới sửa được quản trị viên khác." }, "$etc": true }
+                "props": { "error": { "status": 403, "message": "Chỉ quản trị viên mới sửa được quản trị viên khác" }, "$etc": true }
             }
         },
         {
@@ -36,7 +36,7 @@
             "response": {
                 "status": 200,
                 "component": "Halogen/Resources/Edit",
-                "flash": { "toasts": [{ "status": "success", "title": "Đã liên kết.", "$etc": true }] },
+                "flash": { "toasts": [{ "status": "success", "title": "Đã thêm", "$etc": true }] },
                 "props": {
                     "relationManager:reviewed_posts": {
                         "records": { "data": [{ "title": "TypeScript 6 in practice", "$etc": true }], "$etc": true },

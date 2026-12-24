@@ -325,7 +325,7 @@ test("an answer's image and outside links draw nothing that leaves the panel", a
     );
     const panel = await openAssistant(page, en);
     const answer = await ask(panel, en, 'Summarise the report');
-    await expect(answer).toContainText('Done.');
+    await expect(answer).toContainText('Done');
     await expect(answer.getByRole('img'), 'the image is not drawn').toHaveCount(0);
     await expect(answer.getByRole('link'), 'the only link stays in the panel').toHaveCount(1);
     await expect(answer.getByRole('link', { name: 'the post', exact: true })).toHaveAttribute(
