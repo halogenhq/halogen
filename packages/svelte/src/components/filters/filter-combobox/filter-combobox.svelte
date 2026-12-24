@@ -154,7 +154,10 @@
         <!-- A button named by the filter's label above and by what it keeps, which it shows. -->
         <ComboboxTrigger {@attach hold} aria-labelledby={`${labelId} ${summaryId}`}>
             {#snippet render({ props, state, children })}
-                <SelectButton class={cn(value === undefined && 'text-muted-foreground')} {...props}>
+                <SelectButton
+                    {...props}
+                    class={cn(props.class as string, value === undefined && 'text-muted-foreground')}
+                >
                     {@render children?.(state)}
                 </SelectButton>
             {/snippet}

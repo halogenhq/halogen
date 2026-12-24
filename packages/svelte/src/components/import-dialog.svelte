@@ -138,6 +138,8 @@
     );
 </script>
 
+{#snippet chosenFile()}<span class="min-w-0 truncate font-medium text-foreground">{file?.name}</span>{/snippet}
+
 <ResponsiveDialog bind:open={() => open, change}>
     <ResponsiveDialogContent class="sm:max-w-lg!">
         <DialogHeader>
@@ -156,9 +158,8 @@
                     invalid={fileErrors.length > 0}
                     ariaDescribedBy={`${id}-file-hint`}
                     onFiles={(files: File[]) => void choose(files[0] ?? null)}
-                >
-                    {#if file}<span class="min-w-0 truncate font-medium text-foreground">{file.name}</span>{/if}
-                </FileDropZone>
+                    children={file ? chosenFile : undefined}
+                />
                 <FieldDescription id={`${id}-file-hint`}>
                     {workbook
                         ? t('imports.dialog.workbook')
