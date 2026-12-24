@@ -86,11 +86,12 @@
         onOpenChangeComplete={(open) => open || button.current?.focus()}
     >
         <ComboboxTrigger {...button.props} aria-label={label}>
-            {#snippet render({ props })}
+            {#snippet render({ props, children, state })}
                 <InputGroupButton {...props} class="relative hit-area text-foreground tabular-nums">
-                    {@render shown()}
+                    {@render children?.(state)}
                 </InputGroupButton>
             {/snippet}
+            {@render shown()}
         </ComboboxTrigger>
         <ComboboxContent
             {anchor}

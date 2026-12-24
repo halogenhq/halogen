@@ -91,10 +91,11 @@
             <GridItems {components} columns={COLUMNS} context={shown.context} />
         </TableCell>
     {/each}
+    <!-- By its elements: spaces between the actions keep `:empty` from matching. -->
     <TableCell
         class={cn(
             'w-0 ps-0 align-top @max-xl/rows:-order-1 @max-xl/rows:w-full',
-            !row.instructions && '@max-xl/rows:has-[>:only-child:empty]:hidden',
+            !row.instructions && '@max-xl/rows:not-has-[>*>*,>:nth-child(2)]:hidden',
             y,
             STACKED,
         )}

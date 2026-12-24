@@ -306,7 +306,7 @@ describe("RepeaterField's modes", () => {
         );
         const table = screen.getByRole('table');
         const headers = within(table).getAllByRole('columnheader');
-        expect(headers.map(textOf)).toEqual(['Order', 'Name *required', 'Lead', 'Email', 'Actions']);
+        expect(headers.map(textOf)).toEqual(['Order', 'Name*required', 'Lead', 'Email', 'Actions']);
         expect(within(table).getAllByRole('row')).toHaveLength(3);
         expect(screen.queryByRole('group', { name: 'Ada' })).toBeNull();
         const name = document.getElementById('members.1.name') as HTMLInputElement;

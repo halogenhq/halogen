@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { PhoneInput } from '@halogenhq/core';
 import { screen, waitFor } from '@testing-library/svelte';
-import { fireEvent } from '@/test/events';
+import { fireEvent, textOf } from '@/test/events';
 import { cleanup } from '@/test/draw.svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { part } from '@/test/parts';
@@ -37,7 +37,9 @@ describe('PhoneInputField', () => {
     it('shows a national number beside its calling code', () => {
         const { input } = draw('+842438260199', { format: 'national' });
         expect(input.value).toBe('024 3826 0199');
-        expect(countryButton('Country: Vietnam, VN +84').textContent).toMatch(/^VN\s+\+84$/);
+        const button = countryButton('Country: Vietnam, VN +84');
+        expect(textOf(button)).toBe('VN +84');
+        expect(button.querySelector('svg'), 'its chevron').not.toBeNull();
     });
 
     it('takes the country of a number that the user pastes', async () => {

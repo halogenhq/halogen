@@ -41,8 +41,9 @@
                         )}
                         style={column.width ? styleOf({ width: column.width, 'min-width': column.width }) : undefined}
                     >
-                        <span class={cn(column.hiddenHeaderLabel && 'sr-only')}>{column.label}</span>
-                        {#if column.required}<RequiredMark />{/if}
+                        <span class={cn(column.hiddenHeaderLabel && 'sr-only')}>
+                            {column.label}
+                        </span>{#if column.required}<RequiredMark />{/if}
                     </TableHead>
                 {/each}
                 <TableHead class="w-0"><span class="sr-only">{t('table.actions.label')}</span></TableHead>

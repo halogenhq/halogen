@@ -22,6 +22,7 @@
 {#snippet trigger(props: object)}
     <InputGroupButton
         {...props}
+        onclick={onRun}
         size={iconOnly ? 'icon-xs' : 'xs'}
         aria-label={iconOnly ? label : undefined}
         disabled={state.disabled === true || running}
@@ -38,11 +39,11 @@
 
 {#if tooltip}
     <Tooltip>
-        <TooltipTrigger onclick={onRun}>
+        <TooltipTrigger>
             {#snippet render({ props })}{@render trigger(props)}{/snippet}
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
     </Tooltip>
 {:else}
-    {@render trigger({ onclick: onRun })}
+    {@render trigger({})}
 {/if}
